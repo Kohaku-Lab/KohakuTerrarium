@@ -54,7 +54,7 @@ Positional：
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
-| `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
+| `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
 | `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。沒有人能回答的問題也計入時間。 |
 | `--task-background-wait` | 秒 | (無) | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束。 |
@@ -77,6 +77,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
   失敗、輸入無法讀取時為 `1`。`/exit` 會在它前面的 turn 之後立刻結束。
 - 還會被觸發器喚醒的生物，或另有自己輸入來源的團隊，會繼續執行到你停止為止；
   除非那些行裡有 `/exit`。
+- 模型的服務沒有回應時，turn 會失敗，除非設定要它[等待](configuration.md#服務沒有回應時)。
 - 答案寫到 stdout；錯誤與工作階段提示寫到 stderr。`ask_user` 的問題會得到「沒有人在」
   的回覆；`permgate` 的問題會等待，stderr 會寫出是哪一個。
 
@@ -96,6 +97,8 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 - 結束碼：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；
   `124` `--task-timeout` 或 `--task-background-wait` 逾時；`130` 被中斷；
   `2` 參數不可用。
+- 模型的服務沒有回應時，以 `1` 結束。要改成[等待](configuration.md#服務沒有回應時)，執行
+  `kt config provider outage NAME on`，或在生物設定的 `controller:` 下寫 `outage: true`。
 - 只執行單一生物：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
 - 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會
   隨行程一起停止。
@@ -406,6 +409,14 @@ kt config provider add [name]
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+供應商的[服務沒有回應時](configuration.md#服務沒有回應時)，生物怎麼做。不給名稱時列出你能用的供應商，只給名稱時顯示那一個。`--tries 0` 表示沒有上限，`default` 回到預設值。`on` 也讓 `kt run --task` 與管線輸入等待；它們只在供應商或生物有設定時才等。修改從下一次出問題時開始生效，執行中的生物也一樣。
+
 #### `kt config provider delete`
 
 ```
@@ -553,7 +564,7 @@ kt config drive {show | registrations | set <field> <value> | apply}
 對某個 provider 做驗證。
 
 ```
-kt login <provider> [--device-auth] [--home-dir PATH]
+kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - 沒有 `base_url` 的 `codex` backend：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
@@ -697,12 +708,12 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 綁定 host。 |
 | `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。 |
-| `--dev` | flag |（無）| 只起 API (前端自己用 `vite dev` 起)。 |
+| `--dev` | flag |（無）| 不需要先 build 前端（另外執行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | | |
 
 ### `kt app`
 
-跑原生桌面版本 (需要 pywebview)。
+在桌面視窗裡打開 KT（需要 pywebview：`pip install "kohakuterrarium[desktop]"`）。
 
 ```
 kt app [--port 8001] [--log-level ...]
@@ -728,7 +739,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 綁定 host。 |
 | `--port` | int | `8001` | 綁定 port。 |
-| `--dev` | flag |（無）| 只起 API，同 `kt web`。 |
+| `--dev` | flag |（無）| 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 | `-f`、`--foreground` | flag |（無）| 在這個終端機裡執行，不 detach。`status` 與 `stop` 也找得到它。 |
 | `--no-resume` | flag |（無）| 不還原 server 上次停止時正在執行的工作階段。 |
@@ -842,14 +853,14 @@ kt host [flags]
 把這台機器以 worker 身分連到 lab host，在前景執行。
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--host` | URL |（無）| host 的 `--lab-bind` 位址，例如 `ws://192.168.1.10:8100`。 |
 | `--token` | str |（無）| host 的 `--lab-token`。 |
-| `--name` | str |（無）| 這個 worker 的名稱，在 host 上必須唯一。 |
+| `--name` | str | 這台電腦的名稱 | 這個 worker 的名稱，在 host 上必須唯一。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 這個 worker 的設定目錄：金鑰、OAuth token、profile、工作階段。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 工作階段檔的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |
@@ -908,7 +919,7 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 
 ### `kt self-update`
 
-更新由 launcher 管理的安裝（安裝腳本或桌面 app）。用 pip 安裝的請用 pip 更新。見 [App update](../guides/app-update.md)。
+更新由 launcher 管理的安裝（安裝腳本或桌面 app）。用 pip 安裝的請用 pip 更新。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出該執行的指令，並以 2 結束。見 [App update](../guides/app-update.md)。
 
 ```
 kt self-update [flags]
@@ -992,11 +1003,11 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 說明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 問答式設定，或用 `--non-interactive` 搭配下列旗標。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公開位址回應的秒數。會把目前目錄註冊為工作區。 |
-| `kt mcp-serve restart [--wait 30]` | 套用變更後的設定。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（預設 30，臨時網址為 120）。 |
+| `kt mcp-serve restart [--download] [--wait 30]` | 套用變更後的設定。臨時網址會換成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。 |
+| `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。`openai` 模式下顯示要在 ChatGPT 中選擇的通道。 |
 | `kt mcp-serve rotate` | 換新密鑰；端點必須已停止。 |
 | `kt mcp-serve workspace add <name> <path>` | 註冊資料夾。 |
 | `kt mcp-serve workspace list` | |
@@ -1010,11 +1021,12 @@ kt mcp logout <name> [--agent <path>]
 | 旗標 | 說明 |
 |---|---|
 | `--non-interactive` | 不詢問；沒給的值沿用已儲存的設定。 |
-| `--mode` | `ngrok`、`cloudflare` 或 `external`（HTTPS 入口由你自己維護）。 |
-| `--origin` | 公開的 HTTPS 位址，不含路徑。 |
+| `--mode` | `cloudflare-quick`（臨時網址，適合先試試）、`ngrok`、`cloudflare-fixed` 或 `cloudflare`（你自己的網域）、`openai`（OpenAI 自己的通道，供 ChatGPT 使用）或 `external`（HTTPS 入口由你自己維護）。 |
+| `--origin` | 公開的 HTTPS 位址，不含路徑。`cloudflare-quick` 與 `openai` 模式不使用。 |
 | `--port` | 本機 port。 |
 | `--ngrok-bin`、`--ngrok-config`、`--clear-ngrok-config` | ngrok 程式與設定檔。 |
 | `--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials` | Cloudflare tunnel。 |
+| `--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file` | OpenAI 的通道：它的程式、ID，以及只放金鑰的檔案。 |
 | `--probe-proxy`、`--clear-probe-proxy` | 檢查公開位址時使用的本機 HTTP proxy。 |
 | `--config`、`--clear-config` | 列出要提供的工具與委派目標的 YAML 檔。 |
 

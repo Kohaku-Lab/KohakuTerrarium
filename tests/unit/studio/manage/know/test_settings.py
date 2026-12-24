@@ -29,6 +29,7 @@ from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.look import know
 from kohakuterrarium.studio.manage.know.settings.entry import ACCESS, NOTHING, Here
 from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, show, visible
+from kohakuterrarium.studio.manage.point.controls import controls
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.file.scope import FolderScope
@@ -39,7 +40,38 @@ SECTIONS = FRONTEND / "features/settings/builtinSections.js"
 CHANGED = FRONTEND / "features/settings/changed/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
 NAMED_BY_THINGS = {
-    *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems")
+    *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
+    "service-outage",
+}
+PLACES = FRONTEND / "features/shell/places/places.js"
+ROW = re.compile(r'<SettingsRow\b(?:[^>"]|"[^"]*")*?\s:?title="([^"]+)"')
+TEXT = re.compile(r"t\([`']([^`']+)[`']")
+# Rows of the settings page that ``kt_set`` does not change, by the text on them, and the
+# entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
+TOLD_ROWS = {
+    "computer.new.": "computer-places",
+    "computer.place.": "computer-places",
+    "density.layout": "look",
+    "joining.": "machines-join",
+    "looks.shown": "pictures",
+    "remote.agents.": "agents",
+    "remote.ask.waits": "devices",
+    "remote.pages.": "public-requests",
+    "remote.public.": "public-requests",
+    "remote.self.title": "devices",
+    "remote.way.": "ways",
+    "settings.desktop.backendTitle": "tray",
+    "settings.desktop.diagnosticsTitle": "tray",
+    "settings.desktop.keychainTitle": "tray",
+    "settings.desktop.runtimeTitle": "tray",
+    "settings.desktop.stayTitle": "tray",
+    "settings.desktop.terminalTitle": "tray",
+    "settings.desktop.updateTitle": "tray",
+    "settings.models.": "models",
+    "setup.connected": "first-model",
+    "setup.practice": "learn",
+    "software.advanced.": "updates",
+    "textSize.place.": "text-size",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
@@ -77,9 +109,11 @@ ROUTES = {
     "/api/audit/ask": "audit",
     "/api/audit/forget": "audit",
     "/api/lab/clients": "machines",
-    "/api/lab/pairing-tokens": "machines",
+    "/api/lab/joining": "machines-join",
+    "/api/lab/pairing-tokens": "machines-join",
     "/api/node/restart": "node",
     "/api/node/start": "node",
+    "/api/remote-access/agents": "agents",
     "/api/remote-access/close": "ways",
     "/api/remote-access/code": "ways",
     "/api/remote-access/devices": "devices",
@@ -169,6 +203,33 @@ def test_every_card_in_a_section_can_be_pointed_at():
             assert "data-place=" in tag, f"{file.name}: {tag}"
 
 
+def test_every_row_of_the_page_is_changed_or_told_of():
+    """A switch added to a card that is there already is not missed."""
+    changed = set(re.findall(r'": "([\w.]+)",$', CHANGED.read_text("utf-8"), re.M))
+    found = set()
+    for folder in ("features/settings", "features/setup/settings"):
+        for file in (FRONTEND / folder).rglob("*.vue"):
+            for title in ROW.findall(file.read_text("utf-8")):
+                found.update(TEXT.findall(title)[:1])
+    assert len(found) > 40
+    told = {row: [k for k in TOLD_ROWS if row.startswith(k)] for row in found - changed}
+    assert not [row for row, by in told.items() if not by]
+    assert {k for by in told.values() for k in by} == set(TOLD_ROWS)
+    assert set(TOLD_ROWS.values()) <= set(IDS)
+
+
+def test_every_page_a_link_can_open_is_told_of():
+    """A new page of the rail gets an entry, or a control that leads to it."""
+    listed = PLACES.read_text("utf-8").partition("const PLACES = {")[2]
+    pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
+    told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
+    told |= {control.place.split("/")[0] for control in controls().values()}
+    # One pearl is opened by its own link, from the page of all.
+    assert pages == told | {"guide", "pearl"}
+    rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
+    assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
+
+
 def test_every_route_that_changes_a_setting_has_an_entry():
     areas = {"/".join(route.split("/")[:3]) for route in ROUTES}
     found = {
@@ -202,6 +263,8 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
     assert unknown == {
         "account",
         "machines",
+        "machines-join",
+        "agents",
         "ways",
         "devices",
         "public-requests",
@@ -228,6 +291,14 @@ async def test_what_only_the_server_knows(tmp_path):
             "takes": True,
             "connected": [{"name": "attic", "version": "3.0", "private": False}],
             "away": ["cellar"],
+            "switch": {
+                "state": "waiting",
+                "reason": "port_in_use",
+                "detail": "",
+                "given": False,
+                "address": None,
+                "creatures": 3,
+            },
         },
         remote={
             "state": "open",
@@ -235,6 +306,13 @@ async def test_what_only_the_server_knows(tmp_path):
             "address": "http://10.0.0.2:8443",
             "devices": ["phone"],
             "public": False,
+            "agents": {
+                "state": "open",
+                "way": "ngrok",
+                "address": "https://a.example/agents/mcp",
+                "names": ["ChatGPT"],
+                "folders": ["/work/site"],
+            },
         },
         logins=[{"title": "No login", "meaning": "m", "level": "others"}],
     )
@@ -242,6 +320,9 @@ async def test_what_only_the_server_knows(tmp_path):
     assert "ann, administrator" in text and "not known" not in text
     assert "this computer and attic; away: cellar" in text
     assert "open over home network, address http://10.0.0.2:8443" in text
+    agents = await show(here, "agents")
+    assert "https://a.example/agents/mcp; ChatGPT" in agents
+    assert "folder: /work/site" in agents
     assert (
         "accounts required (2; new ones: invite), host token set, admin token not"
         in (text)
@@ -249,6 +330,10 @@ async def test_what_only_the_server_knows(tmp_path):
     machines = await show(here, "machines")
     assert "attic: connected, KT 3.0, connection not encrypted" in machines
     assert "(/?open=settings/sites/machines)" in machines
+    switch = await show(here, "machines-join")
+    assert "(/?open=settings/sites/machines-join)" in switch
+    assert "nobody can join now: another program uses its port" in switch
+    assert "machine.switch" in switch and "machines now: 3" in switch
     assert "No login: m" in await show(here, "audit")
 
 
@@ -346,7 +431,8 @@ def test_every_entry_says_whether_a_manager_changes_it():
     assert {e.id for e in ENTRIES if e.by_user == ACCESS} == {
         *("account", "logins", "subscriptions", "keys", "first-model", "config-files"),
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
-        *("ways", "devices", "public-requests", "machines", "audit"),
+        *("ways", "devices", "agents", "public-requests", "audit"),
+        *("machines", "machines-join"),
     }
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
@@ -383,6 +469,10 @@ CHANGES = {
     "spawn": ({"first": 4, "ratio": 0.25}, {"ratio": "x"}),
     "image-context": ({"count": 7}, {"count": 0}),
     "session-summary": ({"source": "off"}, {"source": "tea"}),
+    "service-outage": (
+        {"acme": {"tries": 0, "first_wait": 60}},
+        {"acme": {"tries": -1}},
+    ),
     "models": (None, {"default": "no/such"}),
     "compaction-model": ({"model": "acme/cheap"}, {"model": "no/such"}),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),

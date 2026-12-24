@@ -12,12 +12,16 @@
       <SiteChip class="ml-auto" :node-id="creature.hostId" />
     </div>
 
-    <p v-if="creature.guest" class="text-xs text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
-    <dl v-if="creature.guest" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-test="creature-guest">
+    <ReturnFailed v-if="creature.notBack" :failed="creature.notBack">
+      <p class="m-0 kt-text-caption font-medium text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: creature.name, machine: creature.hostId }) }}</p>
+    </ReturnFailed>
+
+    <p v-if="creature.guest" class="kt-text-caption text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
+    <dl v-if="creature.guest" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 kt-text-caption" data-test="creature-guest">
       <dt class="text-warm-500">{{ t("guests.lastSeen") }}</dt>
       <dd class="text-warm-700 dark:text-warm-300">{{ creature.guest.waiting ? t("guests.waiting") : dateText(new Date(creature.guest.last_seen * 1000), CLOCK_SECONDS) }}</dd>
     </dl>
-    <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+    <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 kt-text-caption">
       <dt class="text-warm-500">{{ t("graph.field.model") }}</dt>
       <dd class="min-w-0 text-warm-700 dark:text-warm-300">
         <CreatureModelPicker v-if="!isAway" :key="`${runtimeGeneration}:${creature.sessionId}:${creature.id}`" :creature="creature" :view="view" /> <span v-else class="font-mono text-warm-700 dark:text-warm-300">{{ creature.model }}</span>
@@ -44,40 +48,40 @@
 
     <section class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.channels") }}</h4>
-      <p v-if="waits && channelRows.length" class="m-0 text-xs text-warm-500" data-test="channels-wait">{{ waits }}</p>
-      <div v-for="row in channelRows" :key="row.name" class="flex items-center gap-2 text-xs">
+      <p v-if="waits && channelRows.length" class="m-0 kt-text-caption text-warm-500" data-test="channels-wait">{{ waits }}</p>
+      <div v-for="row in channelRows" :key="row.name" class="flex items-center gap-2 kt-text-caption">
         <button class="font-mono text-aquamarine-shadow dark:text-aquamarine-light hover:underline truncate text-left flex-1" @click="selectChannel(row.name)">≋ {{ row.name }}</button>
         <button class="kt-graph-toggle" :class="row.send ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.send')" @click="actions.setChannelMembership(creature, row.name, 'send', !row.send)">{{ t("graph.edge.sendShort") }}</button>
         <button class="kt-graph-toggle" :class="row.listen ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.listen')" @click="actions.setChannelMembership(creature, row.name, 'listen', !row.listen)">{{ t("graph.edge.listenShort") }}</button>
       </div>
-      <div v-if="!channelRows.length" class="text-xs text-warm-400">{{ t("graph.empty.noChannels") }}</div>
+      <div v-if="!channelRows.length" class="kt-text-caption text-warm-400">{{ t("graph.empty.noChannels") }}</div>
     </section>
 
     <section v-if="!isAway || wiresIn.length" class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.wires") }}</h4>
-      <div v-for="w in wiresOut" :key="w.id" class="flex items-center gap-2 text-xs">
+      <div v-for="w in wiresOut" :key="w.id" class="flex items-center gap-2 kt-text-caption">
         <span class="text-sapphire dark:text-sapphire-light">◆→</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('edge', w.id)">
           {{ nameOf(w.target) }}<span v-if="w.withContent === false" class="text-warm-400"> · {{ t("graph.edge.ping") }}</span>
         </button>
         <button class="i-carbon-close text-warm-400 hover:text-coral" :title="t('graph.action.remove')" @click="actions.removeEdge(w)" />
       </div>
-      <div v-for="w in wiresIn" :key="w.id" class="flex items-center gap-2 text-xs">
+      <div v-for="w in wiresIn" :key="w.id" class="flex items-center gap-2 kt-text-caption">
         <span class="text-sapphire dark:text-sapphire-light">→◆</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('edge', w.id)">{{ t("graph.edge.from", { name: nameOf(w.source) }) }}</button>
       </div>
-      <div v-if="!wiresOut.length && !wiresIn.length" class="text-xs text-warm-400">{{ t("graph.empty.noWires") }}</div>
+      <div v-if="!wiresOut.length && !wiresIn.length" class="kt-text-caption text-warm-400">{{ t("graph.empty.noWires") }}</div>
     </section>
 
     <section class="flex flex-col gap-1.5" data-test="creature-team">
       <h4 class="kt-graph-section">{{ t("graph.section.lineage") }}</h4>
-      <button v-if="parent" class="text-xs text-left hover:underline" @click="view.select('creature', parent.id)">↑ {{ t("graph.team.madeBy", { name: parent.name }) }}</button>
-      <div v-else class="text-xs text-warm-500">{{ t("graph.team.addedByUser") }}</div>
+      <button v-if="parent" class="kt-text-caption text-left hover:underline" @click="view.select('creature', parent.id)">↑ {{ t("graph.team.madeBy", { name: parent.name }) }}</button>
+      <div v-else class="kt-text-caption text-warm-500">{{ t("graph.team.addedByUser") }}</div>
       <SpawnLimits :actions="actions" :creature="creature" />
-      <button v-for="c in children" :key="c.id" class="text-xs text-left hover:underline" @click="view.select('creature', c.id)">↓ {{ c.name }}</button>
+      <button v-for="c in children" :key="c.id" class="kt-text-caption text-left hover:underline" @click="view.select('creature', c.id)">↓ {{ c.name }}</button>
     </section>
 
-    <section class="pt-2 border-t border-warm-200 dark:border-warm-700">
+    <section v-if="!creature.notBack" class="pt-2 border-t border-warm-200 dark:border-warm-700">
       <button class="kt-graph-action kt-graph-action--danger" @click="$emit('confirm', creatureDeleteRequest(view, actions, t, creature))"><span class="i-carbon-trash-can" />{{ t("graph.action.removeCreature") }}</button>
     </section>
   </div>
@@ -87,6 +91,7 @@
 import { computed, ref, watch } from "vue"
 
 import { offeredAction } from "@/features/cluster/away/absent"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"

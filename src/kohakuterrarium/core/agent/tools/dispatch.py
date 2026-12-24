@@ -47,7 +47,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         self, tool_call: ToolCallEvent
     ) -> tuple[str, asyncio.Task, bool]:
         """Start a tool asynchronously and return its ID, task, and wait mode."""
-        return await start_tool_task(self.executor, tool_call)
+        return await start_tool_task(
+            self.executor, tool_call, foreground=not self.config.background_jobs
+        )
 
     async def _wait_handles(
         self,
@@ -780,3 +782,5 @@ class _TurnResult:
     text_output: list[str] = field(default_factory=list)
     native_mode: bool = False
     native_tool_call_ids: dict[str, str] = field(default_factory=dict)
+    # The error that ended the model request before its answer was whole.
+    fault: Exception | None = None

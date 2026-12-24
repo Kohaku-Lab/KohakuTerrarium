@@ -20,12 +20,18 @@ pytestmark = pytest.mark.timeout(240)
 SCRIPT = [
     {"match": "What is new", "response": "The meeting moved to Friday."},
     {"match": "Which day", "response": "Friday, as I said."},
+    {"match": "Are you asleep", "response": "", "breaks": True},
+    {"match": "Are you asleep", "response": "Only dozing."},
 ]
 
 
 HELPERS = {
-    "kohaku.yaml": "name: helpers\ncreatures:\n  - name: helper\n",
-    "creatures/helper/config.yaml": "name: helper\nsystem_prompt: You help.\n",
+    "kohaku.yaml": "name: helpers\ncreatures:\n  - name: helper\n  - name: plain\n",
+    "creatures/plain/config.yaml": "name: plain\nsystem_prompt: You help.\n",
+    "creatures/helper/config.yaml": (
+        "name: helper\nsystem_prompt: You help.\n"
+        "controller: {outage: {first_wait: 0}}\n"
+    ),
 }
 
 
@@ -66,6 +72,19 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert not quiet, quiet
     for asked in (("--log-level", "INFO"), ("--log-stderr", "on")):
         assert "[INFO]" in kt.run(*task, *asked).stderr
+
+    # While the model does not answer it says so once, beside the answer.
+    waited = kt.run(*task[:-1], "Are you asleep?")
+    assert waited.stdout.strip() == "Only dozing."
+    assert len(waited.stderr.splitlines()) == 1 and "1 of 20" in waited.stderr
+
+    # A creature without a setting for it does not wait where no person is.
+    plain = ("run", "@helpers/creatures/plain", "--no-session")
+    ask, line = ("--task", "Are you asleep?"), "Are you asleep?\n"
+    assert said(*plain, *ask, ends=1) == ""
+    assert "dozing" not in said(*plain, ends=1, lines=line)
+    assert "off" in said("config", "provider", "outage", "openai", "off")
+    assert "openai" in said("config", "provider", "outage")
 
     # The run left one session, and what was said is found in it.
     [saved] = (kt.home / "sessions").glob("*.kohakutr")

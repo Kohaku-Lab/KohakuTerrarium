@@ -1,23 +1,28 @@
 """Pearls of all saved sessions: what the creatures made, whether they run or not.
 
-Mounted at ``/api/pearls``. The list covers the sessions the caller's session list
-shows and opens a session file only to read it, once per change of that file.
+Mounted at ``/api/pearls``, with each pearl by itself below it. The list covers the
+sessions the caller's session list shows and opens a session file only to read it,
+once per change of that file.
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.sessions_v2.creatures.pearls import OwnVersion
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.studio.persistence.projects import annotate_rows, session_scope
+from kohakuterrarium.errors import NotFoundError, SessionLockedError
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -26,49 +31,47 @@ from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_g
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
-if TYPE_CHECKING:
-    from kohakuterrarium.studio.persistence.session_index.pearls import Shelf
-
 delete_pearl_of = deferred(
-    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_of"
+    "kohakuterrarium.studio.sessions.pearls.deletion:delete_pearl_of"
 )
-pearl_of_file = deferred("kohakuterrarium.session.pearls.shelf:pearl_of_file")
-collect_pearls = deferred(
-    "kohakuterrarium.studio.persistence.session_index.pearls:collect_pearls"
+change_pearl_of = deferred(
+    "kohakuterrarium.studio.sessions.pearls.changing:change_pearl_of"
+)
+pearl_file_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_file_of")
+pearl_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_of")
+pearl_text_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_text_of")
+search_pearls = deferred(
+    "kohakuterrarium.studio.persistence.session_index.pearls.search:search_pearls"
+)
+session_row = deferred(
+    "kohakuterrarium.studio.persistence.session_index.pearls.search:session_row"
 )
 
 router = APIRouter()
 
 _PEARL = "/{session_name}/{creature}/{pearl_id}"
+_VERSION = _PEARL + "/versions/{version_id}"
 
-MAX_LIST_LIMIT = 1000
-# How long one request reads session files before it answers with what it has.
+# How long one request reads files before it answers with what it has.
 READ_SECONDS = 1.5
-_SESSION_FIELDS = (
-    "name",
-    "title",
-    "summary",
-    "preview",
-    "agents",
-    "config_path",
-    "terrarium_name",
-    "node_id",
-    "pwd",
-    "project",
-    "status",
-    "last_active",
-)
+
+
+class PageState(BaseModel):
+    """What a page sets of the state it keeps."""
+
+    state: dict[str, Any]
+
+
+class PageMessage(BaseModel):
+    """What a page tells its creature; ``app`` marks what the page's own code says."""
+
+    name: str
+    data: dict[str, Any] = {}
+    origin: Literal["app", "renderer"] = "app"
 
 
 def _list_pearls(
-    listed: Sequence[tuple[Path, str | None]],
-    *,
-    search: str,
-    kind: str | None,
-    limit: int,
-    offset: int,
-    refresh: bool,
-    user_id: int | None,
+    listed: Sequence[tuple[Path, str | None]], *, refresh: bool, **asked: Any
 ) -> dict[str, Any]:
     parts = []
     for session_dir, owner in listed:
@@ -76,59 +79,15 @@ def _list_pearls(
         if refresh:
             reconcile_guarded(session_dir, index, full_rescan=False)
         parts.append((index, owner))
-    joined = JoinedIndex(*parts)
-    shelf = collect_pearls(joined, seconds=READ_SECONDS)
-    view, _ = session_scope(joined, None, user_id=user_id)
-    annotate_rows(view, shelf.sessions.values())
-    found = _matching(shelf, search, kind)
-    limit, offset = max(1, min(limit, MAX_LIST_LIMIT)), max(0, offset)
-    page = found[offset : offset + limit]
-    shown = {pearl["session"] for pearl in page}
-    return {
-        "pearls": page,
-        "sessions": {
-            name: {field: row.get(field) for field in _SESSION_FIELDS}
-            for name, row in shelf.sessions.items()
-            if name in shown
-        },
-        "total": len(found),
-        "unread": shelf.unread,
-    }
-
-
-def _matching(shelf: "Shelf", search: str, kind: str | None) -> list[dict[str, Any]]:
-    """The pearls of ``kind`` whose own or session's words hold every word searched."""
-    words = search.casefold().split()
-
-    def holds(pearl: dict[str, Any]) -> bool:
-        row = shelf.sessions[pearl["session"]]
-        project = row.get("project") or {}
-        text = "\n".join(
-            str(part or "")
-            for part in (
-                pearl["title"],
-                pearl["creature"],
-                pearl["session"],
-                row.get("title"),
-                row.get("summary"),
-                row.get("preview"),
-                row.get("terrarium_name"),
-                project.get("name"),
-            )
-        ).casefold()
-        return all(word in text for word in words)
-
-    return [
-        pearl
-        for pearl in shelf.pearls
-        if kind in (None, pearl["kind"]) and holds(pearl)
-    ]
+    return search_pearls(JoinedIndex(*parts), seconds=READ_SECONDS, **asked)
 
 
 @router.get("")
 async def list_all_pearls(
     search: str = "",
+    title_only: bool = False,
     kind: str | None = None,
+    project: str | None = None,
     limit: int = 60,
     offset: int = 0,
     refresh: bool = False,
@@ -137,15 +96,20 @@ async def list_all_pearls(
 ):
     """The newest version of each pearl, those changed last first.
 
-    ``search`` covers the title, the creature, the session and its project; ``kind``
-    is ``page``, ``doc``, ``code`` or ``image``. ``unread`` counts the sessions not
-    read yet: asking again goes on with them. ``refresh`` looks for new files first.
+    ``search`` covers the title, the creature, the session, its project and the text of
+    pages, documents and code, with ``title_only`` just the title; ``cut`` counts the
+    pearls not found whose text was not searched to its end. ``kind`` is ``page``,
+    ``doc``, ``code`` or ``image``; ``project`` an id, or ``none``. ``unread`` counts the
+    sessions not read yet: asking again goes on with them. ``refresh`` looks for new files
+    first.
     """
     return await run_in_persistence_executor(
         _list_pearls,
         folders.listed(),
         search=search,
-        kind=kind,
+        title_only=title_only,
+        kind=kind or None,
+        project=project or None,
         limit=limit,
         offset=offset,
         refresh=refresh,
@@ -153,18 +117,156 @@ async def list_all_pearls(
     )
 
 
+async def _find(folders: SessionFolders, name: str) -> tuple[Path, Path]:
+    """The file of the session with exactly this name, and its folder."""
+    path, folder = await asyncio.to_thread(folders.locate, name, exact=True)
+    if path is None:
+        raise HTTPException(404, f"Session not found: {name}")
+    return path, folder
+
+
 @router.get(_PEARL)
 async def read_pearl(
     session_name: str,
     creature: str,
     pearl_id: str,
+    service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    """The newest version as this computer has it saved, by the names of its row."""
-    path = await asyncio.to_thread(folders.find, session_name)
-    if path is None:
-        raise HTTPException(404, f"Session not found: {session_name}")
-    return await run_in_persistence_executor(pearl_of_file, path, creature, pearl_id)
+    """One pearl with its versions, by the names of its row; nothing is started for it.
+
+    ``running`` names the session and creature it can be used with now, or is null.
+    ``machine`` is the one that goes on with the session, with ``away`` while that is
+    not connected; what this computer has of it is shown then. ``session`` is its row
+    as in the list.
+    """
+    path, folder = await _find(folders, session_name)
+    found = await pearl_of(service, path, creature, pearl_id)
+    row = await run_in_persistence_executor(
+        lambda: session_row(get_session_index_default(folder), path)
+    )
+    return {**found, "session": row}
+
+
+@router.get(_VERSION)
+async def read_pearl_version(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    version_id: str,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, Any]:
+    """One version; a page comes with its source, data and saved state."""
+    path, _ = await _find(folders, session_name)
+    return await pearl_text_of(service, path, creature, pearl_id, version_id)
+
+
+@router.get(_VERSION + "/content")
+async def read_pearl_content(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    version_id: str,
+    request: Request,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> Response:
+    """The version's content file. It never changes, so browsers may keep it."""
+    path, _ = await _find(folders, session_name)
+    source = await pearl_file_of(service, path, creature, pearl_id, version_id)
+    answer = file_answer(source, request.headers)
+    answer.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+    return answer
+
+
+@contextmanager
+def _told_apart() -> Iterator[None]:
+    """Answer 423 for a session another program has open, 404 for a missing pearl."""
+    try:
+        yield
+    except SessionLockedError as exc:
+        raise HTTPException(423, str(exc)) from exc
+    except NotFoundError:
+        raise
+    except KeyError as exc:
+        # A pearl missing on another machine is reported this way.
+        raise HTTPException(404, "This pearl is not in the session.") from exc
+
+
+async def _change(
+    service: TerrariumService,
+    folders: SessionFolders,
+    pearl: tuple[str, str, str],
+    do: str,
+    **what: Any,
+) -> dict[str, Any]:
+    path, folder = await _find(folders, pearl[0])
+    with _told_apart():
+        return await change_pearl_of(service, path, folder, *pearl[1:], do, **what)
+
+
+@router.post(_PEARL + "/versions")
+async def save_pearl(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    body: OwnVersion,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, Any]:
+    """Append the user's own version, whether the session runs or not.
+
+    ``409`` when a newer one exists than theirs, ``503`` while the machine of the
+    session is away and ``423`` while another program has the session open.
+    """
+    what = body.model_dump()
+    pearl = session_name, creature, pearl_id
+    return await _change(service, folders, pearl, "save", **what)
+
+
+@router.post(_VERSION + "/restore")
+async def restore_pearl(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    version_id: str,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, Any]:
+    """Append an earlier version as the newest one; returns the updated pearls."""
+    pearl = session_name, creature, pearl_id
+    return await _change(service, folders, pearl, "restore", version_id=version_id)
+
+
+@router.post(_PEARL + "/state")
+async def set_pearl_state(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    body: PageState,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, Any]:
+    """Merge ``state`` into what a page keeps, whether the session runs or not."""
+    pearl = session_name, creature, pearl_id
+    await _change(service, folders, pearl, "state", state=body.state)
+    return {"kept": True}
+
+
+@router.post(_PEARL + "/messages")
+async def send_pearl_message(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    body: PageMessage,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, Any]:
+    """Send a page's message to its creature, which has to run; returns the ``status``."""
+    what = body.model_dump()
+    pearl = session_name, creature, pearl_id
+    return await _change(service, folders, pearl, "message", **what)
 
 
 @router.delete(_PEARL)
@@ -180,12 +282,7 @@ async def delete_pearl(
     With ``node_waits``, the machines in ``node`` delete it from their copies of the
     session once they are back.
     """
-    path, folder = await asyncio.to_thread(folders.locate, session_name)
-    if path is None:
-        raise HTTPException(404, f"Session not found: {session_name}")
-    try:
+    path, folder = await _find(folders, session_name)
+    with _told_apart():
         waiting = await delete_pearl_of(service, path, folder, creature, pearl_id)
-    except KeyError as exc:
-        # A pearl missing on another machine is reported this way.
-        raise HTTPException(404, "This pearl is not in the session.") from exc
     return {"node": ", ".join(waiting), "node_waits": bool(waiting)}

@@ -47,6 +47,7 @@ from kohakuterrarium.terrarium.events import (
     EngineEvent,
     EventFilter,
 )
+from kohakuterrarium.terrarium.multi_node.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.channel_edits import (
     remove_channel as _cluster_remove_channel,
     update_channel as _cluster_update_channel,
@@ -102,6 +103,7 @@ from kohakuterrarium.terrarium.multi_node.sending import (
     sends,
 )
 from kohakuterrarium.terrarium.multi_node.team import TeamSync
+from kohakuterrarium.terrarium.multi_node.team_name import TeamNamer, one_name
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import (
@@ -175,6 +177,7 @@ class MultiNodeTerrariumService(
         self.mirror: SessionMirrorWriter | None = None
         # Set where the sessions are saved.
         self.saved_teams: TeamKeeper | None = None
+        self.team_names: TeamNamer | None = None
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.
@@ -188,7 +191,12 @@ class MultiNodeTerrariumService(
         self.on_remote: list[Callable[[str], None]] = []
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
-        self.messages = MessagesToWorkers(host, self._remotes, self._home_for)
+        self.messages = MessagesToWorkers(
+            host,
+            self._remotes,
+            self._home_for,
+            is_missed=self._record.returns.is_missed,
+        )
         # Answers the group tools of a graph on several workers.
         self.group = GroupHost(self)
         self._membership_epoch = 0
@@ -322,9 +330,12 @@ class MultiNodeTerrariumService(
         return dict(self._unanswered)
 
     def place_away(self, session_id: str, name: str) -> tuple[str, str] | None:
-        """Graph and worker of a creature of the session whose worker is away."""
+        """Graph and worker of a creature that the session's team misses."""
         team = self._record.team_of(self, session_id)
-        return self._record.place_away(name, team)
+        if (found := self._record.place_away(name, team)) is not None:
+            return found
+        missed = missed_creature(self, name, session_id)
+        return missed and (missed[0][1], missed[0][0])
 
     def service_for(self, node_id: str) -> TerrariumService:
         """The service of this computer (``"_host"``) or of a connected worker."""
@@ -644,6 +655,7 @@ class MultiNodeTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        into: str | None = None,
     ) -> ConnectionResult:
         async with self._cluster_lock():
             sender_home = await self._resolve_home(sender_id)
@@ -652,21 +664,24 @@ class MultiNodeTerrariumService(
                 raise KeyError(sender_id)
             if receiver_home is None:
                 raise KeyError(receiver_id)
-            if sender_home == receiver_home:
+            async with one_name(self, sender_id, receiver_id, into=into):
+                if sender_home != receiver_home:
+                    return await cross_node_connect(
+                        self,
+                        sender_id,
+                        receiver_id,
+                        sender_home,
+                        receiver_home,
+                        channel,
+                    )
                 here = self.service_for(sender_home)
                 return await change_one_machine(
                     self,
                     (sender_id, receiver_id),
-                    partial(here.connect, sender_id, receiver_id, channel=channel),
+                    partial(
+                        here.connect, sender_id, receiver_id, channel=channel, into=into
+                    ),
                 )
-            return await cross_node_connect(
-                self,
-                sender_id,
-                receiver_id,
-                sender_home,
-                receiver_home,
-                channel,
-            )
 
     async def disconnect(
         self,
@@ -934,7 +949,10 @@ class MultiNodeTerrariumService(
         user's name.
         """
         if join and enabled:
-            async with self._cluster_lock():
+            async with (
+                self._cluster_lock(),
+                one_name(self, creature_id, graph=graph_id),
+            ):
                 await wire_from_elsewhere(
                     self, graph_id, creature_id, channel, direction
                 )
@@ -1051,8 +1069,10 @@ class MultiNodeTerrariumService(
                 for key in ("kind", "created_at", "config_path"):
                     if key in meta and key not in graph:
                         graph[key] = meta[key]
-                if graph.get("name") in (None, "", graph.get("graph_id")):
-                    graph["name"] = meta.get("name") or leading_name(graph)
+                if meta.get("name"):
+                    graph["name"] = meta["name"]
+                elif graph.get("name") in (None, "", graph.get("graph_id")):
+                    graph["name"] = leading_name(graph)
         return {"version": version, "graphs": clustered}
 
     def _fold_clusters(

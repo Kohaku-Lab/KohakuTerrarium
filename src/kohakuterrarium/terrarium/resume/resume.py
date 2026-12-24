@@ -19,6 +19,7 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.session.last_run import leave_open_turns
 from kohakuterrarium.session.machines import (
     HOST_NODE,
     is_of_worker,
@@ -175,6 +176,8 @@ async def resume_new_engine(
     from_worker = is_of_worker(saved)
     ends = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
     cut = await asyncio.to_thread(cut_short, path, HOST_NODE)
+    if cut:
+        await asyncio.to_thread(leave_open_turns, path)
     engine = engine_cls(
         pwd=pwd,
         drive_config=drive_config,

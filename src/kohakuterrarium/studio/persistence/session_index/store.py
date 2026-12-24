@@ -155,6 +155,8 @@ class SessionIndex:
         self._meta.enable_auto_pack()
         self._pearls = KVault(self._path, table="pearls", page_size=PAGE_SIZE)
         self._pearls.enable_auto_pack()
+        self._pearl_texts = KVault(self._path, table="pearl_texts", page_size=PAGE_SIZE)
+        self._pearl_texts.enable_auto_pack()
         self._closed = False
         self._stamp_schema()
         self._hold.take()
@@ -333,6 +335,7 @@ class SessionIndex:
         with self._write_lock:
             self._mark_changed(filename)
             self._pearls.delete(filename)
+            self._pearl_texts.delete(filename)
             existing = self._entries.get(filename, _ABSENT)
             if existing is _ABSENT:
                 return False
@@ -366,6 +369,7 @@ class SessionIndex:
                 logger.warning("clear search failed", error=str(exc), exc_info=True)
             try:
                 self._pearls.clear()
+                self._pearl_texts.clear()
             except Exception as exc:  # noqa: BLE001
                 logger.warning("clear pearls failed", error=str(exc), exc_info=True)
 
@@ -550,10 +554,36 @@ class SessionIndex:
         return self._pearls.get(filename, None)
 
     def keep_pearls(self, filename: str, record: dict[str, Any]) -> None:
-        """Store the pearl list of a session file that is still in the index."""
+        """Store the pearl list of a session file that is still in the index.
+
+        The texts of pearls that are not in it any more go.
+        """
+        with self._write_lock:
+            if self._entries.get(filename) is None:
+                return
+            self._pearls.put(filename, record)
+            if (kept := self._pearl_texts.get(filename, None)) is not None:
+                self._put_texts(filename, kept, before=len(kept["texts"]))
+
+    def pearl_texts(self, filename: str) -> dict[str, Any] | None:
+        """What :meth:`keep_pearl_texts` stored for a session file."""
+        return self._pearl_texts.get(filename, None)
+
+    def keep_pearl_texts(self, filename: str, record: dict[str, Any]) -> None:
+        """Store the ``texts`` of the pearls it has, by the name of their file."""
         with self._write_lock:
             if self._entries.get(filename) is not None:
-                self._pearls.put(filename, record)
+                self._put_texts(filename, record)
+
+    def _put_texts(
+        self, filename: str, record: dict[str, Any], *, before: int = -1
+    ) -> None:
+        """Write the texts of the pearls the session still has, if not ``before`` many."""
+        pearls = (self._pearls.get(filename, None) or {}).get("pearls") or ()
+        named = {pearl["artifact"] for pearl in pearls}
+        texts = {name: one for name, one in record["texts"].items() if name in named}
+        if len(texts) != before:
+            self._pearl_texts.put(filename, {**record, "texts": texts})
 
     def close(self) -> None:
         """Release native SQLite handles immediately.
@@ -579,7 +609,13 @@ class SessionIndex:
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
         self._hold.release()
-        for table in (self._entries, self._search, self._meta, self._pearls):
+        for table in (
+            self._entries,
+            self._search,
+            self._meta,
+            self._pearls,
+            self._pearl_texts,
+        ):
             try:
                 dispose(table)
             except Exception as exc:  # noqa: BLE001

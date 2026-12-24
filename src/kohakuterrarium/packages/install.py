@@ -14,7 +14,6 @@ of this module doesn't know which is running.
 """
 
 import json
-import os
 import shutil
 import time
 import uuid
@@ -26,6 +25,7 @@ from kohakuterrarium.packages import git_backend
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
+from kohakuterrarium.packages.locations import is_entry
 from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.locations import remove_link
@@ -35,6 +35,8 @@ from kohakuterrarium.packages.manifest import _force_rmtree
 from kohakuterrarium.packages.manifest import _install_python_deps
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.manifest import _validate_package
+from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -89,8 +91,7 @@ def ensure(spec: str, *, deps: str = "auto") -> str:
         if source_path.is_dir():
             name = _load_manifest(source_path).get("name", source_path.name)
     else:
-        repo_name = spec.rstrip("/").split("/")[-1]
-        name = repo_name[:-4] if repo_name.endswith(".git") else repo_name
+        name = _repo_name(spec)
 
     if name and get_package_root(name) is not None:
         logger.debug("Package already installed", package=name, spec=spec)
@@ -434,6 +435,11 @@ def _update_from_marketplace(
     return name
 
 
+def _repo_name(url: str) -> str:
+    """The last part of a repository's URL or path (of Windows too), without ``.git``."""
+    return url.replace("\\", "/").rstrip("/").split("/")[-1].removesuffix(".git")
+
+
 def _install_from_git(
     url: str,
     name_override: str | None = None,
@@ -460,16 +466,8 @@ def _install_from_git(
         contract cross-backend without per-backend "is this the same
         ref?" probing.
     """
-    # Determine package name from URL
-    repo_name = url.rstrip("/").split("/")[-1]
-    if repo_name.endswith(".git"):
-        repo_name = repo_name[:-4]
-
-    name = name_override or repo_name
+    name = name_override or _repo_name(url)
     target = _packages_dir() / name
-
-    # Remove any stale .link file (switching from editable to cloned)
-    remove_link(name)
 
     if target.exists():
         if ref:
@@ -504,6 +502,8 @@ def _install_from_git(
             _force_rmtree(target)
             raise
 
+    # The clone takes the place of an editable install.
+    remove_link(name)
     _install_python_deps(target, deps=deps)
     _write_install_info(target, source=url, ref=ref, **(intent or {}))
     logger.info("Package installed", package=name, path=str(target))
@@ -516,7 +516,7 @@ def _swap_in_clone(url: str, target: Path, name: str, *, ref: str) -> None:
     Guarantees: if the clone or manifest validation fails, ``target``
     is left untouched and the user's existing install keeps working.
     Only after a clean validated clone do we touch ``target``.  The
-    swap uses two ``os.replace`` calls so the window where ``target``
+    swap uses two ``replace_file`` calls so the window where ``target``
     doesn't exist is just one filesystem op wide.
     """
     suffix = uuid.uuid4().hex[:8]
@@ -536,7 +536,7 @@ def _swap_in_clone(url: str, target: Path, name: str, *, ref: str) -> None:
     # on the old install), we never touch ``target`` — clean up the
     # validated staging clone so it doesn't leak.
     try:
-        os.replace(target, backup)
+        replace_file(target, backup)
     except OSError:
         if staging.exists():
             _force_rmtree(staging)
@@ -545,9 +545,9 @@ def _swap_in_clone(url: str, target: Path, name: str, *, ref: str) -> None:
     # Move new into place.  If THIS fails, restore the old install
     # from backup so the user keeps something working.
     try:
-        os.replace(staging, target)
+        replace_file(staging, target)
     except OSError:
-        os.replace(backup, target)
+        replace_file(backup, target)
         if staging.exists():
             _force_rmtree(staging)
         raise
@@ -630,31 +630,56 @@ def _install_from_local(
     *,
     deps: str = "auto",
 ) -> str:
-    """Install from local directory (pointer file or copy)."""
+    """Install from local directory (pointer file or copy).
+
+    A folder that lies where the package is installed is used as it is.
+    """
     manifest = _load_manifest(source)
     name = name_override or manifest.get("name", source.name)
     target = _packages_dir() / name
 
-    # Clean up previous install of either kind
-    remove_link(name)
-    if target.exists() or target.is_symlink():
-        if target.is_symlink():
-            target.unlink()
-        else:
-            _force_rmtree(target)
-
-    if editable:
+    if _is_same_folder(source, target):
+        remove_link(name)
+        logger.info("Package is in place", package=name, path=str(target))
+    elif editable:
         # Write a .link pointer file (no symlink, works without admin on Windows)
+        if target.resolve() not in source.resolve().parents:
+            _remove_installed(target)
         write_link(name, source)
         logger.info("Package linked (editable)", package=name, source=str(source))
     else:
-        # Copy
-        shutil.copytree(source, target)
+        # Copied beside it first: the source may lie in the folder it replaces.
+        staging = target.parent / f"{name}.tmp-{uuid.uuid4().hex[:8]}"
+        try:
+            shutil.copytree(source, staging)
+            remove_link(name)
+            _remove_installed(target)
+            replace_file(staging, target)
+        except BaseException:
+            if staging.exists():
+                _force_rmtree(staging)
+            raise
         logger.info("Package installed (copy)", package=name, source=str(source))
 
     _validate_package(source if editable else target, name)
     _install_python_deps(source if editable else target, deps=deps)
     return name
+
+
+def _is_same_folder(source: Path, target: Path) -> bool:
+    """Whether ``source`` is the installed folder itself, not one that is linked there."""
+    return target.is_dir() and not is_link(target) and target.samefile(source)
+
+
+def _remove_installed(target: Path) -> bool:
+    """Remove a cloned or copied package; whether there was one."""
+    if is_link(target):
+        target.unlink()
+    elif target.exists():
+        _force_rmtree(target)
+    else:
+        return False
+    return True
 
 
 def uninstall_package(name: str) -> bool:
@@ -663,21 +688,10 @@ def uninstall_package(name: str) -> bool:
         raise PackageError(
             "The local project is not an installed package and cannot be uninstalled"
         )
-    removed = False
-
-    # Remove .link pointer
-    if remove_link(name):
-        removed = True
-
-    # Remove cloned/copied directory
-    target = _packages_dir() / name
-    if target.exists() or target.is_symlink():
-        if target.is_symlink():
-            target.unlink()
-        else:
-            _force_rmtree(target)
-        removed = True
-
+    if not is_entry(name):
+        return False
+    unlinked = remove_link(name)
+    removed = _remove_installed(_packages_dir() / name) or unlinked
     if removed:
         logger.info("Package uninstalled", package=name)
     return removed

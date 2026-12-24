@@ -24,15 +24,12 @@
       </div>
 
       <SettingsGroup v-if="!saved" :title="t('settings.models.section.model')">
-        <ModelIdentity :form="form" :backends="backends" :provider-label="backendLabel" @provider="changeProvider" />
+        <ModelIdentity v-model:model="form.model" v-model:name="form.name" :provider="form.provider" :backends="backends" :provider-label="backendLabel" @provider="changeProvider" />
       </SettingsGroup>
 
       <SettingsGroup :title="t('settings.models.usual.title')" :description="t('settings.models.usual.hint')">
         <SettingsRow v-for="{ group, chosen, silent } in usual" :key="group.name" :title="groupTitle(group.name)" wraps :data-usual="group.name">
-          <div class="flex flex-wrap gap-1" role="group" :aria-label="groupTitle(group.name)">
-            <button v-if="!silent" type="button" class="chip kt-text-body md:!h-auto md:min-h-7 md:!px-2.5" :class="chipClass(chosen === '')" :aria-pressed="chosen === ''" @click="pickUsual(group, '')">{{ t("settings.models.usual.none") }}</button>
-            <button v-for="option in group.options" :key="option.name" type="button" class="chip kt-text-body md:!h-auto md:min-h-7 md:!px-2.5" :class="chipClass(chosen === option.name)" :aria-pressed="chosen === option.name" :data-usual-option="option.name" @click="pickUsual(group, option.name)">{{ option.name }}</button>
-          </div>
+          <Segments :model-value="chosen" :options="[...(silent ? [] : [{ id: '', label: t('settings.models.usual.none') }]), ...group.options.map((option) => ({ id: option.name, label: option.name }))]" :label="groupTitle(group.name)" @update:model-value="pickUsual(group, $event)" />
         </SettingsRow>
         <SettingsRow wraps :title="t('settings.models.field.context')" :hint="contextWindow ? t('settings.models.contextWindow', { size: formatContext(contextWindow) }) : ''" :status="contextOver ? t('settings.models.contextOver', { size: formatContext(contextWindow) }) : ''" tone="warn">
           <el-input-number v-model="form.max_context" size="small" :min="1024" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.context')" data-field="max_context" @change="(value) => keepNumber('max_context', value)" />
@@ -47,7 +44,7 @@
       <button type="button" class="self-start flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100" :aria-expanded="advancedOpen" data-all-settings @click="advancedOpen = !advancedOpen"><span :class="advancedOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />{{ t("settings.models.allSettings") }}</button>
       <template v-if="advancedOpen">
         <SettingsGroup v-if="saved && !preset.built_in" :title="t('settings.models.section.model')">
-          <ModelIdentity :form="form" :backends="backends" :provider-label="backendLabel" named @provider="changeProvider" />
+          <ModelIdentity v-model:model="form.model" v-model:name="form.name" :provider="form.provider" :backends="backends" :provider-label="backendLabel" named @provider="changeProvider" />
         </SettingsGroup>
 
         <SettingsGroup :title="t('settings.models.section.defaults')" :description="t('settings.models.section.defaultsHint')">
@@ -93,6 +90,7 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import KButton from "@/design/ActionButton.vue"
 import ApiDialectField from "@/features/settings/providers/ApiDialectField.vue"
 import ModelMenu from "@/features/settings/models/list/ModelMenu.vue"
@@ -169,7 +167,7 @@ function changeProvider(provider) {
   form.provider = provider
 }
 
-const backendLabel = (name) => providerName(name, backendOf(name)?.built_in !== false)
+const backendLabel = (name) => providerName(name, backendOf(name)?.built_in !== false, backendOf(name)?.title)
 
 const extraBodyError = computed(() => {
   if (!form.extra_body?.trim()) return ""
@@ -315,7 +313,6 @@ function keepNumber(field, value) {
 
 const pickUsual = (group, name) => keep((fields) => chooseUsual(fields, group, name))
 const groupTitle = (name) => (KNOWN_GROUPS.includes(name) ? t(`settings.models.usual.${name}`) : name)
-const chipClass = (on) => (on ? "border-iolite/40 bg-iolite/10 text-iolite dark:text-iolite-light" : "border-warm-300 dark:border-warm-600 text-warm-600 dark:text-warm-300 hover:border-iolite/50")
 
 function save() {
   if (!canSave.value) return

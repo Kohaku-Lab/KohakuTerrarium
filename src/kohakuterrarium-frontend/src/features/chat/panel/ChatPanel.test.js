@@ -41,17 +41,13 @@ afterEach(() => {
 })
 
 describe("ChatPanel transcript attachment drops", () => {
-  function mountPanel({ groupId = null } = {}) {
+  function mountPanel() {
     const chat = useChatStore("graph_drop")
     chat._instanceId = "graph_drop"
     chat._instanceGraphId = "graph_drop"
     chat.activeTab = "kohaku"
     chat.tabs = ["kohaku"]
     chat.messagesByTab = { kohaku: [] }
-    if (groupId) {
-      chat.groups = { [groupId]: { id: groupId, tabs: ["kohaku"], activeTab: "kohaku" } }
-      chat.focusedGroupId = groupId
-    }
     return mount(ChatPanel, {
       props: {
         instance: {
@@ -59,7 +55,6 @@ describe("ChatPanel transcript attachment drops", () => {
           graph_id: "graph_drop",
           creatures: [{ name: "kohaku", status: "idle" }],
         },
-        groupId,
       },
       global: {
         provide: { chatStore: chat },
@@ -72,11 +67,8 @@ describe("ChatPanel transcript attachment drops", () => {
     return { dataTransfer: { files, types }, preventDefault: vi.fn(), stopPropagation: vi.fn() }
   }
 
-  it.each([
-    ["standalone", null],
-    ["grouped", "group_1"],
-  ])("attaches a file dropped on the %s transcript once", async (_label, groupId) => {
-    const wrapper = mountPanel({ groupId })
+  it("attaches a file dropped on the transcript once", async () => {
+    const wrapper = mountPanel()
     const bubble = wrapper.findComponent({ name: "ChatTranscriptSection" }).element.parentElement
     const dropped = new File(["notes"], "notes.txt", { type: "text/plain" })
     const drop = dragEvent([dropped])
@@ -117,23 +109,6 @@ describe("ChatPanel transcript attachment drops", () => {
     await flushPromises()
 
     expect(wrapper.findAll(".kt-chat-composer__chip")).toHaveLength(1)
-  })
-
-  it("preserves grouped tab drops", async () => {
-    const wrapper = mountPanel({ groupId: "group_1" })
-    const bubble = wrapper.findComponent({ name: "ChatTranscriptSection" }).element.parentElement
-    const drop = dragEvent([], ["application/x-kt-tab"])
-    const onBubbleDrop = vi.spyOn(wrapper.vm.tabDrag, "onBubbleDrop")
-
-    bubble.dispatchEvent(
-      Object.assign(new Event("drop", { bubbles: true, cancelable: true }), drop),
-    )
-    await flushPromises()
-
-    expect(onBubbleDrop).toHaveBeenCalledOnce()
-    expect(drop.preventDefault).toHaveBeenCalled()
-    expect(drop.stopPropagation).toHaveBeenCalledOnce()
-    expect(wrapper.findAll(".kt-chat-composer__chip")).toHaveLength(0)
   })
 })
 
@@ -187,7 +162,10 @@ describe("ChatPanel disconnected sends", () => {
     expect(wrapper.find(".kt-transcript-processing").text()).toContain(
       "recovering model connection",
     )
-    chat._onMessage({ ...status, phase: null, sequence: 3 })
+    chat._onMessage({ ...status, phase: "mcp", sequence: 3 })
+    await flushPromises()
+    expect(wrapper.find(".kt-transcript-processing").text()).toContain("connecting MCP servers")
+    chat._onMessage({ ...status, phase: null, sequence: 4 })
     await flushPromises()
     expect(wrapper.find(".kt-transcript-processing").text()).toContain(
       "streaming + background jobs: 1",
@@ -606,7 +584,7 @@ describe("ChatPanel scroll scheduling", () => {
 })
 
 describe("ChatPanel render window", () => {
-  function mountPanel(chat, { groupId = null } = {}) {
+  function mountPanel(chat) {
     chat._instanceId = "graph_1"
     chat._instanceGraphId = "graph_1"
     if (!chat.activeTab) chat.activeTab = "kohaku"
@@ -620,7 +598,6 @@ describe("ChatPanel render window", () => {
           graph_id: "graph_1",
           creatures: [{ name: "kohaku", status: "idle" }],
         },
-        groupId,
       },
       global: {
         provide: { chatStore: chat },

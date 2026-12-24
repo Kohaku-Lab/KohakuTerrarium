@@ -59,6 +59,7 @@ class CreaturePayload(BaseModel):
     llm: str | None = None
     pwd: str | None = None
     name: str | None = None
+    name_suggested: bool = False
     on_node: str | None = None  # Omission targets the lab host.
     watched: bool = False  # A person sees the session and can be asked.
 
@@ -87,11 +88,12 @@ async def _run_lifecycle_action(
     """
     conversation_id = await _runtime_conversation_id(service, session_id)
     key = conversation_coordination_key(conversation_id, session_dir)
-    action = lifecycle.end_session if verb == "end" else lifecycle.stop_session
+    end = lifecycle.end_session if verb == "end" else lifecycle.stop_session
+
     try:
         return await resume_coordinator.run(
             key,
-            lambda: action(service, session_id),
+            lambda: end(service, session_id),
             intent=f"{verb}:{conversation_id}",
         )
     except RuntimeError as exc:
@@ -122,6 +124,7 @@ async def create_creature_session(
             llm=req.llm,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
         )
@@ -150,6 +153,7 @@ async def create_terrarium_session(
             config_path=req.config_path,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             llm=req.llm,
             on_node=node,
             watched=req.watched,
@@ -182,6 +186,7 @@ async def create_agent_compat(
             llm=req.llm,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
         )
@@ -215,6 +220,7 @@ async def create_terrarium_compat(
             config_path=req.config_path,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             llm=req.llm,
             on_node=node,
             watched=req.watched,

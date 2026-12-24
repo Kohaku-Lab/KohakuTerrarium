@@ -20,6 +20,7 @@ from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import set_remote_backend
+from kohakuterrarium.llm.profiles.outage import set_remote_outage
 from kohakuterrarium.llm.presets.store import (
     forget_remote_preset,
     preset_from_data,
@@ -53,6 +54,7 @@ from kohakuterrarium.terrarium.service.service import (
     creature_to_info,
 )
 from kohakuterrarium.terrarium.session.autosession import end_failed_session
+from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.terrarium.service.wire import (
     pack_channel_info,
     pack_connection_result,
@@ -363,6 +365,7 @@ class TerrariumRuntimeAdapter:
         except Exception:  # pragma: no cover - defensive
             return
         set_remote_backend(backend)
+        set_remote_outage(provider, profile.get("backend_outage"))
         set_remote_preset(provider, name_part, preset)
 
     def _local_service(self) -> LocalTerrariumService:
@@ -454,7 +457,7 @@ class TerrariumRuntimeAdapter:
                     )
                 store = self._engine._session_stores.get(graph.graph_id)
                 if store is not None and (name := msg.body.get("session_name")):
-                    store.meta["name"] = str(name)
+                    write_name(store.meta, str(name), chosen=False)
                 members = self._members_of(graph.graph_id)
                 if defaults:
                     await self._start_recipe(members, graph.graph_id)
@@ -586,6 +589,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["sender_id"],
                     msg.body["receiver_id"],
                     channel=msg.body.get("channel"),
+                    into=msg.body.get("into"),
                 )
                 return {"result": pack_connection_result(result)}
 

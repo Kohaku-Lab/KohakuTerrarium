@@ -5,22 +5,23 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-MAX_ACTIONS = 20
 WAIT_MAX_S = 10.0
 REPEAT_TIMES = 100
-# Seconds a list with a ``repeat`` or a long ``wait`` may take.
+# Seconds a whole list may take, however well it goes on.
 LONG_LIST_S = 600.0
 MAX_TEXT_CHARS = 10000
 SCROLL_DEFAULT_PX = 600
 SCROLL_MAX_PX = 100000
 NAME_SHOWN = 60
+URL_SHOWN = 120
 BUTTONS = ("left", "right", "middle")
 MODIFIERS = ("Alt", "Control", "ControlOrMeta", "Meta", "Shift")
 REF_PATTERN = re.compile(r"(?:f\d+)?e\d+")
 # The fields that name a control by what the page calls it.
-CALLED = ("role", "name", "nth")
+CALLED = ("role", "name", "row", "nth")
 _TARGET = frozenset({"ref", *CALLED})
 FIELDS: dict[str, frozenset[str]] = {
+    "open": frozenset({"url"}),
     "click": _TARGET | {"x", "y", "button", "double", "modifiers"},
     "type": _TARGET | {"text", "secret", "submit", "slowly"},
     "select": _TARGET | {"values"},
@@ -36,10 +37,16 @@ FIELDS: dict[str, frozenset[str]] = {
 }
 KINDS = tuple(FIELDS)
 CONDITIONS = ("text", "text_gone", "control", "control_gone")
+FORM = (
+    'write one condition, such as {"text_gone": "Loading"} or '
+    '{"control": {"name": "Next"}}; there are ' + ", ".join(CONDITIONS)
+)
 ACTION_NEUTRALS: dict[str, Any] = {
+    "url": "",
     "ref": "",
     "role": "",
     "name": "",
+    "row": "",
     "nth": 0,
     "x": 0,
     "y": 0,
@@ -70,23 +77,30 @@ ACTION_NEUTRALS: dict[str, Any] = {
 ALL_FIELDS = frozenset().union(*FIELDS.values())
 
 
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _quoted(name: str) -> str:
+    return json.dumps(_cut(name, NAME_SHOWN), ensure_ascii=False) if name else ""
+
+
 @dataclass(frozen=True)
 class Control:
-    """A control named as the page shows it; ``nth`` picks one of several, from 1."""
+    """A control named as the page shows it; ``row`` and ``nth`` pick one of several.
+
+    ``row`` is text that stands in the same row, ``nth`` counts from 1.
+    """
 
     role: str = ""
     name: str = ""
     nth: int | None = None
+    row: str = ""
 
     def __str__(self) -> str:
-        name = self.name
-        if len(name) > NAME_SHOWN:
-            name = name[: NAME_SHOWN - 1] + "…"
-        said = " ".join(
-            part
-            for part in (self.role, name and json.dumps(name, ensure_ascii=False))
-            if part
-        )
+        said = " ".join(part for part in (self.role, _quoted(self.name)) if part)
+        if self.row:
+            said += f" in the row with {_quoted(self.row)}"
         return f"{said} (nth {self.nth})" if self.nth else said
 
 
@@ -109,6 +123,7 @@ class Action:
 
     index: int
     kind: str
+    url: str | None = None
     ref: str | None = None
     control: Control | None = None
     x: float | None = None
@@ -146,6 +161,8 @@ class Action:
         """``click e5``, ``press Enter``: what was done, never what was typed."""
         target = self.target
         match self.kind:
+            case "open":
+                return f"open {_cut(self.url or '', URL_SHOWN)}"
             case "press":
                 return f"press {self.key}" + (f" on {target}" if target else "")
             case "click" | "hover" if not target:

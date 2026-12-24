@@ -105,6 +105,22 @@ def request_creature(ref: str, draft: str = "", folder: str = "") -> None:
     _next_creature, _next_draft, _next_folder = ref, draft, folder
 
 
+# the session that starts next is shown as the one before was
+_full_screen = False
+
+
+def keep_full_screen(shown: bool) -> None:
+    """Whether the session that starts next opens in full screen, as this one was left."""
+    global _full_screen
+    _full_screen = shown
+
+
+def take_full_screen() -> bool:
+    global _full_screen
+    shown, _full_screen = _full_screen, False
+    return shown
+
+
 def take_next_folder() -> str:
     """The folder of the creature that starts now (once); empty for this one."""
     global _next_folder
@@ -136,10 +152,12 @@ def take_next_session() -> str | None:
 __all__ = [
     "RENDERER_ENV",
     "resume_note",
+    "keep_full_screen",
     "ktui_unavailable",
     "request_creature",
     "request_session",
     "take_next_creature",
+    "take_full_screen",
     "take_next_draft",
     "take_next_folder",
     "take_next_session",

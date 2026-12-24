@@ -1,17 +1,24 @@
 /**
  * Pearls of one creature: what it made, with versions, kept in its session.
- * A `scope` is `{session, creature}`; the creature may run on another machine.
+ * A `scope` is `{session, creature}`; the creature may run on another machine. With `pearl`,
+ * its id, it is that one pearl by the names its session is saved under: it is reached whether
+ * the session runs or not.
  */
 
 import api from "@/platform/api/api"
 import { imageUrl } from "@/platform/api/workspaceFiles"
 
-const base = ({ session, creature }) =>
-  `/sessions/${encodeURIComponent(session)}/creatures/${encodeURIComponent(creature)}/pearls`
-const saved = ({ session, creature, pearl_id: pearlId }) =>
-  `/pearls/${[session, creature, pearlId].map(encodeURIComponent).join("/")}`
+const base = ({ session, creature, pearl }) =>
+  pearl
+    ? `/pearls/${encodeURIComponent(session)}/${encodeURIComponent(creature)}`
+    : `/sessions/${encodeURIComponent(session)}/creatures/${encodeURIComponent(creature)}/pearls`
+const saved = ({ session, creature, pearl }) =>
+  `${base({ session, creature, pearl })}/${encodeURIComponent(pearl)}`
 const one = (scope, pearlId, versionId) =>
   `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
+
+// A deletion arrives even when the page is closed right after it.
+const OUTLIVES_PAGE = { adapter: "fetch", fetchOptions: { keepalive: true } }
 
 // The contents being read, by address.
 const onTheWay = new Map()
@@ -25,12 +32,13 @@ export const pearlsAPI = {
   async session(session) {
     return (await api.get(`/sessions/${encodeURIComponent(session)}/pearls`)).data.creatures
   },
-  /** The newest version of every pearl of all sessions: `{pearls, sessions, total, unread}`. */
+  /** The newest version of every pearl of all sessions: `{pearls, sessions, projects, total, unread}`. */
   async everywhere(params) {
     return (await api.get("/pearls", { params })).data
   },
   /** `{recorded, pearls}` on the branch `branchView` names, or the creature's own. */
   async list(scope, branchView = null) {
+    if (scope.pearl) return { recorded: true, pearls: [(await this.saved(scope)).pearl] }
     const params = branchView ? { branch_view: JSON.stringify(branchView) } : {}
     return (await api.get(base(scope), { params })).data
   },
@@ -64,15 +72,45 @@ export const pearlsAPI = {
   },
   /** Delete a pearl with every version; returns the updated list. */
   async remove(scope, pearlId) {
-    return (await api.delete(`${base(scope)}/${encodeURIComponent(pearlId)}`)).data
+    const url = `${base(scope)}/${encodeURIComponent(pearlId)}`
+    return (await api.delete(url, OUTLIVES_PAGE)).data
   },
-  /** The newest version that this computer has of `{session, creature, pearl_id}`, by their saved names. */
-  async saved(pearl) {
-    return (await api.get(saved(pearl))).data
+  /**
+   * The one pearl of `scope`: `{pearl, creature, state, running, machine, away, session}`.
+   * `running` is the `{session, creature}` it can be used with now, `session` its row.
+   */
+  async saved(scope) {
+    return (await api.get(saved(scope))).data
   },
-  /** Delete a pearl of any session; with `node_waits`, the machines in `node` do it once they are back. */
+  /** The `{session, creature}` that the pearls of a running creature are saved under. */
+  async savedAs(scope) {
+    return (await api.get(`${base(scope)}/saved-as`)).data
+  },
+  /** Merge `state` into what the page of `scope` keeps. */
+  async setState(scope, state) {
+    await api.post(`${saved(scope)}/state`, { state }, OUTLIVES_PAGE)
+  },
+  /** Send `{name, data, origin}` from the page of `scope` to its creature, which has to run. */
+  async send(scope, message) {
+    return (await api.post(`${saved(scope)}/messages`, message)).data.status
+  },
+  /**
+   * Delete a pearl from each of its `in_sessions` that still has it; with `node_waits`,
+   * the machines in `node` do it once they are back.
+   */
   async removeSaved(pearl) {
-    return (await api.delete(saved(pearl))).data
+    const asked = pearl.in_sessions.map((session) =>
+      api.delete(
+        saved({ session, creature: pearl.creature, pearl: pearl.pearl_id }),
+        OUTLIVES_PAGE,
+      ),
+    )
+    const answers = await Promise.allSettled(asked)
+    const failed = answers.find(({ reason }) => reason && reason.response?.status !== 404)
+    if (failed) throw failed.reason
+    const nodes = answers.map(({ value }) => value?.data.node_waits && value.data.node)
+    const node = [...new Set(nodes.filter(Boolean))].join(", ")
+    return { node, node_waits: !!node }
   },
   /** Tell the creature the script errors `[{message, line}]` of its page; `false` for an earlier version. */
   async failed(scope, pearlId, versionId, errors) {

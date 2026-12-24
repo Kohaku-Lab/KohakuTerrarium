@@ -86,6 +86,7 @@ class PythonTool(BaseTool):
             cwd = str(context.working_dir)
         else:
             cwd = self.config.working_dir or os.getcwd()
+        env = {**os.environ, **self.config.env} if self.config.env else None
 
         # Embedded Android runtimes cannot spawn ``sys.executable`` without ART
         # permission failures, so isolation is traded for tool availability.
@@ -100,6 +101,7 @@ class PythonTool(BaseTool):
                 result = await runner.run_subprocess_exec(
                     python_cmd,
                     cwd=cwd,
+                    env=env,
                     timeout=_wait_timeout(timeout),
                     max_output_bytes=self.config.max_output or None,
                 )
@@ -122,6 +124,7 @@ class PythonTool(BaseTool):
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.STDOUT,
                     cwd=cwd,
+                    env=env,
                 )
 
                 try:

@@ -54,7 +54,7 @@
       <!-- Body — contributions grouped by manifest slot.  Shown only
            when expanded (default Element Plus accordion behavior). -->
       <div class="flex flex-col gap-3 px-1 pt-1 pb-2 kt-text-caption">
-        <p v-if="pkg.description" class="text-warm-600 dark:text-warm-400 leading-snug">
+        <p v-if="pkg.description" class="text-warm-600 dark:text-warm-400 leading-snug break-words">
           {{ pkg.description }}
         </p>
 

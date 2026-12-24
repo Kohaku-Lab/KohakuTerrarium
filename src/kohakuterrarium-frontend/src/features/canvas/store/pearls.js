@@ -8,14 +8,13 @@
  * record, see `features/canvas/store/canvas.js`).
  */
 
-import { defineStore } from "pinia"
-import { computed, getCurrentInstance, onScopeDispose, ref } from "vue"
+import { defineStore, getActivePinia, storeToRefs } from "pinia"
+import { computed, getCurrentInstance, ref } from "vue"
 
 import { disposeScopeStore, injectScope, registerScopeDisposer } from "@/platform/scope/useScope"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
-import { keepText, readTexts, textsKey } from "@/features/canvas/waiting/waitingTexts"
+import { usePearlTexts } from "@/features/canvas/store/pearlTexts"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
-import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 
 export const pearlKey = (creature, pearlId) => `pearl:${creature}:${pearlId}`
 export const draftKey = (creature) => `draft:${creature}`
@@ -27,55 +26,52 @@ export function parsePearlKey(key) {
   return { creature, pearlId }
 }
 
-const isSame = (one, other) => JSON.stringify(one) === JSON.stringify(other)
-
-function setupPearlStore(scope) {
+/** `alone` is a pearl on a page of its own, `{session, ...}`: nothing about the view is remembered. */
+function setupPearlStore(scope, alone = null) {
   return () => {
     const prefKey = `kt.v2.canvas.${scope || "default"}`
-    const saved = readLocalJsonPref(prefKey, null) || {}
-    // Creature name -> {session, creature (id), recorded, pearls, deleted: {pearl id: its artifacts}}.
+    const saved = (!alone && readLocalJsonPref(prefKey, null)) || {}
+    // Creature name -> {session, creature (id), saved, recorded, pearls, deleted: {pearl id: its artifacts}}.
+    // Of a `saved` session, session and creature are the names it is saved under.
     const lists = ref({})
     const activeKey = ref(typeof saved.key === "string" ? saved.key : "")
     // The version shown, or "" to follow the newest one.
     const activeVersion = ref(typeof saved.version === "string" ? saved.version : "")
     const open = ref(saved.open === true)
-    // What the user is writing, by entry key: `{basedOn, kind, title, content}`, kept until saved
-    // or dropped. With `waits` it is saved without them, on the host and account in `place`.
-    const session = scope || "default"
-    const drafts = ref(readTexts(session))
+    const texts = usePearlTexts(alone?.session || scope || "default")
+    const { drafts } = storeToRefs(texts)
+    const { draftsAreKept, keptDraft, setDraft } = texts
     const saving = new Map()
     const requests = new Map()
 
-    const pearls = computed(() =>
+    // The keys of those the user deleted and can still take back.
+    const hidden = ref(new Set())
+    const everyPearl = computed(() =>
       Object.entries(lists.value).flatMap(([creature, list]) =>
         list.pearls.map((pearl) => ({
           ...pearl,
           key: pearlKey(creature, pearl.pearl_id),
           creature,
-          scope: { session: list.session, creature: list.creature },
+          scope: {
+            session: list.session,
+            creature: list.creature,
+            ...(list.saved && { pearl: pearl.pearl_id }),
+          },
           latest: pearl.versions[pearl.versions.length - 1],
         })),
       ),
     )
+    const pearls = computed(() => everyPearl.value.filter(({ key }) => !hidden.value.has(key)))
 
-    /** Whether this device holds everything the user is writing. */
-    function draftsAreKept() {
-      const kept = readTexts(session)
-      return Object.entries(drafts.value).every(([key, draft]) => isSame(kept[key], draft))
+    function hide(key) {
+      hidden.value = new Set(hidden.value).add(key)
     }
-
-    /** Another window changed, saved or dropped a text: take that over where this one wrote nothing else. */
-    function takeOver({ key: changed, oldValue }) {
-      if (changed !== textsKey(session)) return
-      const before = JSON.parse(oldValue || "{}")
-      const now = readTexts(session)
-      const own = Object.entries(drafts.value).filter(([key, text]) => !isSame(text, before[key]))
-      drafts.value = { ...now, ...Object.fromEntries(own) }
+    function unhide(key) {
+      hidden.value = new Set([...hidden.value].filter((one) => one !== key))
     }
-    window.addEventListener("storage", takeOver)
-    onScopeDispose(() => window.removeEventListener("storage", takeOver))
 
     function remember() {
+      if (alone) return
       writeLocalJsonPref(prefKey, {
         key: activeKey.value,
         version: activeVersion.value,
@@ -104,23 +100,32 @@ function setupPearlStore(scope) {
 
     /** Whether the user deleted this pearl. */
     function isDeleted(creature, pearlId) {
-      return pearlId in (lists.value[creature]?.deleted || {})
+      return (
+        hidden.value.has(pearlKey(creature, pearlId)) ||
+        pearlId in (lists.value[creature]?.deleted || {})
+      )
     }
 
     /** The ids of all deleted pearls, and the contents they had. */
     const deleted = computed(() => {
       const all = Object.values(lists.value).map((list) => list.deleted || {})
+      const going = everyPearl.value.filter(({ key }) => hidden.value.has(key))
       return {
-        ids: new Set(all.flatMap(Object.keys)),
-        artifacts: all.flatMap(Object.values).flat(),
+        ids: new Set([...all.flatMap(Object.keys), ...going.map((pearl) => pearl.pearl_id)]),
+        artifacts: [
+          ...all.flatMap(Object.values).flat(),
+          ...going.flatMap((pearl) => pearl.versions.map((version) => version.artifact)),
+        ],
       }
     })
 
-    function setList(name, scopeOf, data) {
+    function setList(name, { session, creature, pearl }, data) {
       lists.value = {
         ...lists.value,
         [name]: {
-          ...scopeOf,
+          session,
+          creature,
+          saved: !!pearl,
           recorded: data?.recorded === true,
           pearls: data?.pearls || [],
           deleted: data?.deleted || {},
@@ -128,6 +133,7 @@ function setupPearlStore(scope) {
       }
     }
 
+    /** Before asking for a creature's list: whether the answer is still the newest one. */
     function begin(name) {
       const request = (requests.get(name) || 0) + 1
       requests.set(name, request)
@@ -163,6 +169,16 @@ function setupPearlStore(scope) {
         else if (current()) alone.push(load(name, scopeOf))
       }
       await Promise.all(alone)
+    }
+
+    function forget(name) {
+      requests.set(name, (requests.get(name) || 0) + 1)
+      delete lists.value[name]
+      if (
+        activeKey.value === draftKey(name) ||
+        (activeKey.value.startsWith("pearl:") && parsePearlKey(activeKey.value).creature === name)
+      )
+        select("")
     }
 
     /** Forget creatures that left the session. */
@@ -205,21 +221,6 @@ function setupPearlStore(scope) {
       }
       setDraft(pearl.key, null)
       return data
-    }
-
-    /** The text for the entry `key`, also one that came from another session of this device. */
-    function keptDraft(key) {
-      const kept = drafts.value[key] || readTexts(session)[key]
-      if (kept && !drafts.value[key]) drafts.value = { ...drafts.value, [key]: kept }
-      return kept
-    }
-
-    /** Change what the user writes for the entry `key`; `null` drops it. */
-    function setDraft(key, patch) {
-      const { [key]: before, ...others } = drafts.value
-      const place = patch?.waits ? { place: getRuntimeScope() } : {}
-      drafts.value = patch ? { ...others, [key]: { ...before, ...patch, ...place } } : others
-      keepText(session, key, drafts.value[key])
     }
 
     /** Whether a version came after the one the draft of `pearl` started from. */
@@ -317,14 +318,19 @@ function setupPearlStore(scope) {
       find,
       versionOf,
       recorded,
+      begin,
+      setList,
       load,
       loadSession,
+      forget,
       keepOnly,
       select,
       setOpen,
       isDeleted,
       deleted,
       restore,
+      hide,
+      unhide,
       remove,
       make,
       drafts,
@@ -340,13 +346,13 @@ function setupPearlStore(scope) {
 
 const factories = new Map()
 
-function factoryFor(scope) {
+function factoryFor(scope, alone = null) {
   const key = scope || "default"
   let useFn = factories.get(key)
   if (!useFn) {
-    useFn = defineStore(`pearls:${key}`, setupPearlStore(scope))
+    useFn = defineStore(`pearls:${key}`, setupPearlStore(scope, alone))
     factories.set(key, useFn)
-    if (scope) {
+    if (scope && !alone) {
       registerScopeDisposer(scope, (pinia) => {
         try {
           disposeScopeStore(useFn(pinia), pinia)
@@ -363,4 +369,14 @@ function factoryFor(scope) {
 export function usePearlStore(scope) {
   if (scope !== undefined) return factoryFor(scope)()
   return factoryFor(getCurrentInstance() ? injectScope() : null)()
+}
+
+/** The store of a page that shows only the pearl `{id, session}`; `forget` it with the page. */
+export function useLonePearlStore({ id, session }) {
+  const store = factoryFor(id, { session })()
+  const forget = () => {
+    factories.delete(id)
+    disposeScopeStore(store, getActivePinia())
+  }
+  return { store, forget }
 }

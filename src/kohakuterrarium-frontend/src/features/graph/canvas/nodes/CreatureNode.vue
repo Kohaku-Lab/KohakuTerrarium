@@ -11,7 +11,7 @@
     <div v-else class="kt-graph-head h-full flex flex-col justify-center gap-1 pl-3 pr-4 min-w-0">
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" :title="statusLabel" />
-        <span data-words class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+        <span data-words class="kt-graph-text-name font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
         <span v-if="c.privileged" data-words class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
         <GuestMark v-if="c.guest" data-words class="text-xs" />
         <span class="flex-1" />
@@ -19,7 +19,7 @@
         <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" />
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
-      <div class="flex items-center gap-1.5 min-w-0 text-[11px]">
+      <div class="flex items-center gap-1.5 min-w-0 kt-graph-text-line">
         <span data-words class="whitespace-nowrap" :class="[status.text, c.status === 'away' ? 'truncate shrink-0 max-w-[75%]' : 'shrink-0']">{{ statusLabel }}</span>
         <span data-soft class="flex items-center gap-1.5 min-w-0">
           <span class="text-warm-300 dark:text-warm-600">·</span>
@@ -27,7 +27,7 @@
         </span>
         <FullBadge :creature="c" data-words class="ml-auto" />
       </div>
-      <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
+      <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 kt-graph-text-line font-mono">
         <span v-if="c.subagents.length" data-soft class="min-w-0 truncate px-1 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
         <span v-if="c.status !== 'away'" data-soft class="shrink-0 whitespace-nowrap px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
       </div>

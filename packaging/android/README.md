@@ -20,7 +20,8 @@ generated APK / AAB / Briefcase build outputs live under
 | `sandbox_manifest.toml` | Pinned versions + SHA256 of every static binary, per ABI.  Source of truth for the bundled sandbox. |
 | `fetch_sandbox.py` | CI script: downloads each artifact, verifies SHA256, extracts (tarballs) or copies (direct), lays out `bin/<abi>/<name>`.  Emits `bin/manifest.json` for the runtime extraction helper. |
 | `bin/` (gitignored) | CI-populated.  Do not commit. |
-| `template/` (future) | Customised Briefcase Android template adding the WebView MainActivity + foreground service.  Not present yet — Phase B work. |
+| `template/` | The Java of the app: the WebView activity and the foreground service.  `postcreate.py` copies it in. |
+| `device-checks.md` | What to try on a real phone before an APK is released. |
 
 ## Bumping a binary version
 

@@ -16,10 +16,7 @@ from urllib.parse import quote
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters._worker_channels import (
-    fill_channels,
-    has_rows,
-)
+from kohakuterrarium.laboratory.adapters._worker_channels import fill_channels
 from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs, send_left_runs
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -109,6 +106,12 @@ class WorkerSessionAttacher:
         self._filling: tuple[str, asyncio.Task] | None = None
         # By file, the sessions that ran before a restart.
         self._ran_before: dict[str, str] = {}
+        # Those that did not run here since a restart, however many ago, and their files.
+        self._left = PathList(
+            self._session_dir / f".kt-left-{quote(worker_name, safe='')}.json"
+            if worker_name
+            else None
+        )
         self._catching_up: asyncio.Task | None = None
         self._listed = PathList(
             self._session_dir / f"mirrored-{quote(worker_name, safe='')}.json"
@@ -218,10 +221,9 @@ class WorkerSessionAttacher:
             await self.send_copy(
                 path, part["id"], {"session_id": part["id"], PART_KEY: part}
             )
-        if await asyncio.to_thread(has_rows, path, "subagents"):
-            runs_id = runs_part(part["id"])
-            self._listed.add(runs_id, path)
-            self._complete_runs(runs_id, path, behind=self._ending.get(part["id"]))
+        runs_id = runs_part(part["id"])
+        self._listed.add(runs_id, path)
+        self._complete_runs(runs_id, path, behind=self._ending.get(part["id"]))
         self._listed.remove(session_id)
         return True
 
@@ -356,6 +358,12 @@ class WorkerSessionAttacher:
         tee.attach()
         self._graph_tees[graph_id] = tee
         self._listed.add(graph_id, store.path)
+        tee.ran_in = self._left.get(graph_id)
+        self._left.remove(graph_id)
+
+    def left_in(self, session_id: str) -> Path | None:
+        """The file a session ran in when its program ended; None once it ran again."""
+        return self._left.get(session_id)
 
     async def send_copy(
         self, path: str | Path, session_id: str, changes: Mapping[str, Any]
@@ -378,6 +386,8 @@ class WorkerSessionAttacher:
             item for item in self._listed.items() if item[0] not in self._graph_tees
         ]
         self._ran_before = {str(path): session_id for session_id, path in waiting}
+        for session_id, path in waiting:
+            self._left.add(session_id, path)
 
         async def complete_all() -> None:
             following = []
@@ -629,6 +639,8 @@ class WorkerSessionAttacher:
         self.discard_graph(graph_id)
         if tee is None:
             return
+        if tee.ran_in is not None:
+            self._left.add(graph_id, tee.ran_in)
         try:
             await tee.undo()
         except Exception:

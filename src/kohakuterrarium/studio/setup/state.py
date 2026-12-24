@@ -5,8 +5,6 @@ address. Whether a model works is always asked of the profile code.
 """
 
 import json
-import os
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields, replace
@@ -14,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir, config_path
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -97,14 +96,7 @@ def _from_data(data: Any) -> SetupState:
 
 
 def _write(state: SetupState) -> None:
-    path = _file()
-    fd, staging = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(asdict(state), stream, indent=2)
-        os.replace(staging, path)
-    finally:
-        Path(staging).unlink(missing_ok=True)
+    write_json(_file(), asdict(state))
 
 
 __all__ = ["SetupState", "load", "update"]

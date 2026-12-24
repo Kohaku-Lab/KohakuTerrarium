@@ -1,6 +1,7 @@
 """Paths from strings of a user (``file://`` URLs too), and where they really lead."""
 
 import os
+import stat
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -8,6 +9,7 @@ from kohakuterrarium.utils.deferred import deferred
 
 url2pathname = deferred("urllib.request:url2pathname")
 
+_JUNCTION = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0)
 _LONG = "\\\\?\\"
 _LONG_SHARE = "\\\\?\\UNC\\"
 
@@ -24,6 +26,23 @@ def real_path(path: str | Path) -> Path:
             return Path("\\\\" + text[len(_LONG_SHARE) :])
         return Path(text[len(_LONG) :])
     return Path(text)
+
+
+def named_entry(path: Path) -> Path:
+    """The absolute entry that ``path`` names: a link itself, not where it leads."""
+    if not path.name.strip(". "):
+        return real_path(path)
+    return real_path(path.parent) / path.name
+
+
+def is_link(path: Path) -> bool:
+    """Whether ``path`` is a symbolic link or a junction of Windows (blocking)."""
+    try:
+        found = os.lstat(path)
+    except OSError:
+        return False
+    tag = getattr(found, "st_reparse_tag", 0)
+    return stat.S_ISLNK(found.st_mode) or (tag != 0 and tag == _JUNCTION)
 
 
 def coerce_fs_path(value: str | Path) -> Path:

@@ -14,18 +14,28 @@ OFFER_AFTER_S = 180.0
 RETURN_AFTER_S = 300.0
 # A panel that closed or lost its connection may come back within this time.
 LEFT_AFTER_S = 10.0
+# Used without taking it over, the screen is the creature's again after this long.
+QUIET_AFTER_S = 5.0
 ASK_EVERY_S = 0.5
 
 
 class Control:
-    """The user takes mouse and keyboard, gives them back, or forgets them."""
+    """The user takes mouse and keyboard, gives them back, or forgets them.
+
+    Using a screen that nobody works at takes nothing over: a short while without
+    input is enough for it to be the creature's again.
+    """
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._last_input: float | None = None
         self._left: float | None = None
         self._panels = 0
+        self._in_passing = False
+        self._used = False
         self.waiting = 0
+        # whether the user holds a mouse button down
+        self.pressed = False
 
     @property
     def holder(self) -> str:
@@ -35,14 +45,29 @@ class Control:
     def take(self) -> None:
         self._last_input = self._clock()
         self._left = None
+        self._in_passing = False
 
     def give_back(self) -> None:
         self._last_input = self._left = None
+        self._in_passing = self.pressed = False
+
+    def use(self) -> None:
+        """The user did something on the screen, whoever had it."""
+        in_passing = self._in_passing or self.holder != USER
+        self.take()
+        self._in_passing = in_passing
+        self._used = True
+
+    def was_used(self) -> bool:
+        """Whether the user did something since this was asked last."""
+        used, self._used = self._used, False
+        return used
 
     def touch(self) -> None:
-        """The user did something, or said that they still want it."""
+        """The user said that they still want it."""
         if self.holder == USER:
-            self.take()
+            self._last_input = self._clock()
+            self._left = None
 
     def come(self) -> None:
         """The user opened a panel, or one that lost its connection is back."""
@@ -59,7 +84,11 @@ class Control:
     def state(self) -> dict[str, Any]:
         """What the panel shows; ``returns_in`` is there once the hand-back is offered."""
         holder = self.holder
-        shown: dict[str, Any] = {"holder": holder, "waiting": self.waiting > 0}
+        shown: dict[str, Any] = {
+            "holder": holder,
+            "in_passing": self._in_passing,
+            "waiting": self.waiting > 0,
+        }
         if holder == USER:
             idle = self._clock() - self._last_input
             if idle >= OFFER_AFTER_S:
@@ -90,5 +119,8 @@ class Control:
             return
         now = self._clock()
         gone = self._left is not None and now - self._left >= LEFT_AFTER_S
-        if gone or now - self._last_input >= RETURN_AFTER_S:
+        quiet = (
+            QUIET_AFTER_S if self._in_passing and not self.pressed else RETURN_AFTER_S
+        )
+        if gone or now - self._last_input >= quiet:
             self.give_back()

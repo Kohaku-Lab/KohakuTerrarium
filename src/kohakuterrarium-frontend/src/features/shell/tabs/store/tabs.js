@@ -215,8 +215,8 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** What the History tab was opened to search for, given once. */
-    takeHistorySearch(id) {
+    /** What History or the page of the pearls was opened to search for, given once. */
+    takeSearch(id) {
       const tab = this.byId[id]
       const search = tab?.search || ""
       if (search) {
@@ -224,6 +224,14 @@ export const useTabsStore = defineStore("tabs", {
         this._dirty()
       }
       return search
+    },
+
+    /** Keep what an open tab learnt about what it shows, such as its `name`. */
+    describeTab(id, about) {
+      const tab = this.byId[id]
+      if (!tab || Object.keys(about).every((key) => tab[key] === about[key])) return
+      Object.assign(tab, about)
+      this._dirty()
     },
 
     /** Remember which list of the Library is shown. */
@@ -246,7 +254,8 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
-        if (spec.kind === "saved-sessions" && spec.search) this.byId[spec.id].search = spec.search
+        if (["saved-sessions", "pearls"].includes(spec.kind) && spec.search)
+          this.byId[spec.id].search = spec.search
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
           this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1
@@ -638,7 +647,7 @@ export const useTabsStore = defineStore("tabs", {
 
     // ─── live-attach lifecycle ────────────────────────────────
 
-    /** The chat asked for in the session `target`, `{conversation}`; asked for no longer. */
+    /** The chat asked for in the session `target`, `{conversation, then}`; asked for no longer. */
     takeWantedChat(target) {
       const wanted = this.wantedChats[target]
       delete this.wantedChats[target]
@@ -703,12 +712,12 @@ export const useTabsStore = defineStore("tabs", {
      * Open a surface tab for a running target. `chat` leads to the chat itself, whatever
      * page of the session its tab shows, and to the conversation `meta.initialTab`.
      */
-    async openSurface(target, surface, meta = {}) {
+    async openSurface(target, surface, { then = null, ...meta } = {}) {
       if (surface === "chat") {
         const id = `attach:${target}`
         this.openTab({ kind: "attach", id, target, ...meta })
         if (meta.initialTab) this.byId[id].initialTab = meta.initialTab
-        this.wantedChats[target] = { conversation: meta.initialTab || "" }
+        this.wantedChats[target] = { conversation: meta.initialTab || "", then }
       } else if (surface === "inspector") {
         this.openTab({ kind: "inspector", id: `inspect:${target}`, target, ...meta })
       }
@@ -747,6 +756,7 @@ export const useTabsStore = defineStore("tabs", {
       sessionName,
       pwd,
       name = null,
+      nameSuggested = false,
       attachMode = "chat",
       alsoOpenInspector = false,
       onNode = "_host",
@@ -788,7 +798,7 @@ export const useTabsStore = defineStore("tabs", {
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")
-        id = await instances.create(kind, configPath, pwd, name, { onNode })
+        id = await instances.create(kind, configPath, pwd, name, { onNode, nameSuggested })
       }
       let inst = null
       try {

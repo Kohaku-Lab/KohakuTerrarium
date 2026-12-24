@@ -175,7 +175,7 @@ ENTRIES = (
     Entry(
         "chat-apps",
         "gems",
-        "Talking to Gems from a chat app such as Discord.",
+        "Talking to Gems from a chat app on a phone or computer.",
         _chat_apps,
         "gems",
         more=_links,
@@ -185,7 +185,7 @@ ENTRIES = (
     ),
     Entry(
         "outside-agents",
-        "gems",
+        "symbionts",
         "Agents outside KT, such as Claude Code or Codex, that manage it.",
         _outside_agents,
         "symbionts",

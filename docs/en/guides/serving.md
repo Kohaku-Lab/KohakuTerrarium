@@ -33,7 +33,7 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Surface | Lifecycle | When |
 |---|---|---|
 | `kt web` | Foreground; exits when you Ctrl+C | You want to open `http://127.0.0.1:8001` in a browser on this machine. |
-| `kt app` | Foreground; exits when you close the window | Native-feeling desktop app. Needs `pywebview`. |
+| `kt app` | A window of its own; ends when you close it, unless a [Gems](gems.md) lives in it | You want KT as an app instead of a browser tab. |
 | `kt serve` | Detached daemon; outlives the terminal | Long-running agents, SSH sessions, remote boxes, persistent workflows. |
 
 All three use the same API and frontend. Pick based on lifecycle.
@@ -47,11 +47,11 @@ kt web --dev
 kt web --log-level DEBUG
 ```
 
-- Default host `127.0.0.1`, port `8001` (auto-increments if busy).
-- `--dev` serves API only; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR.
+- Default host `127.0.0.1`, port `8001` (the next free one if it is taken).
+- `--dev` starts without a built page; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR. [Other devices](use-from-outside.md) get the last built page, so build once before you open KT to them.
 - Runs until Ctrl+C.
 
-Without a built frontend you'll see a placeholder; build it once from source:
+From source, `kt web` starts only once the page is built:
 
 ```bash
 npm install --prefix src/kohakuterrarium-frontend
@@ -67,9 +67,9 @@ kt app
 kt app --port 8002
 ```
 
-Opens a native desktop window using pywebview, talking to an embedded API server. PyPI installs include `pywebview`; source installs should use the normal editable install so dependencies are present.
+Opens a desktop window with a server of its own and gives the terminal back. It draws the window with `pywebview`, which a pip or source install gets from the extra `desktop`: `pip install "kohakuterrarium[desktop]"`.
 
-When you close the window, the server stops.
+When you close the window, the server stops. While a Gems lives in it, KT goes on without a window; see [Desktop app](desktop-app.md#kt-app-and-a-gems).
 
 ## `kt serve`
 
@@ -168,13 +168,13 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 
 ## Troubleshooting
 
-- **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.
+- **`kt web` says that `web_dist` was not found.** See the build step above, or use `kt web --dev` and run `npm run dev --prefix src/kohakuterrarium-frontend` separately.
 - **`kt serve status` says the last server ended without notice.** It could not clean up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
 - **`kt serve status` says it is not clear whether the server is running.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
-- **Two instances fighting for port 8001.** `kt web` auto-increments; `kt serve` fails if the configured port is taken. Use `--port`.
+- **Port 8001 is taken.** `kt web` and `kt serve` use the next free port and print the address. Choose another one with `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
 - **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.
-- **`kt app` crashes immediately.** If `pywebview` is missing, reinstall/upgrade `kohakuterrarium`; otherwise fall back to `kt web`.
+- **`kt app` opens no window.** When `pywebview` is missing, the terminal names the command that installs it. For anything else `~/.kohakuterrarium/app.log` says why. `kt web` works without a window.
 
 ## See also
 

@@ -101,6 +101,7 @@ agent = await Agent.build(
 
 | kind | 字段 |
 |---|---|
+| `open` | `url`，在这个标签页载入的地址，和 `browser_navigate` 一样 |
 | `click` | 目标，或以视口像素表示的 `x` / `y`；`button`、`double`、`modifiers` |
 | `type` | 目标；`text`，或 `secret`（已配置的密钥名）；`submit`；`slowly`（仅与 `text` 一起） |
 | `select` | 目标、`values`（选项文字） |
@@ -110,26 +111,32 @@ agent = await Agent.build(
 | `scroll` | 目标（滚动到可见），或 `dx` / `dy` 像素 |
 | `drag` | 起点 `ref` 或 `x` / `y`；终点 `to`（一个 ref）或 `to_x` / `to_y` |
 | `upload` | 目标、`files`（指向本次调用 `files` 列表的下标） |
-| `wait` | `until` 加一个条件，可带 `timeout` 秒数；或 `seconds` |
+| `wait` | `until` 加一个条件，最多等 `seconds` 或 `timeout` 秒；或只给 `seconds` |
 | `repeat` | `steps`；`times`（默认 100）、`until` 加一个条件 |
 | `dialog` | `accept`（默认 true），prompt 对话框用 `text` |
 
 目标可以是快照里的 `ref`，也可以是控件在快照里的 `role` 和 `name`。名称在生物还没看过的页面上也能用，所以一串动作可以跨好几个页面继续下去：
 
 ```json
-[{"kind": "repeat", "times": 50,
+[{"kind": "open", "url": "http://shop.test/orders"},
+ {"kind": "repeat", "times": 50,
   "steps": [{"kind": "click", "role": "button", "name": "More"}],
   "until": {"control_gone": {"role": "button", "name": "More"}}},
- {"kind": "click", "role": "link", "name": "Export"},
+ {"kind": "click", "name": "Edit", "row": "Anna"},
  {"kind": "wait", "until": {"text": "Ready"}, "timeout": 60}]
 ```
 
 - 名称必须整个相同，不分大小写。找不到时会等，最多等 `action_timeout_s`。
-- 有好几个控件都叫这个名称时，什么都不会按：结果会列出它们的 ref 和所在的页面区域，再用 `nth` 选一个（1 是页面上的第一个）。一个都没有时，会列出名称相近的控件。
+- 有好几个控件都叫这个名称时，什么都不会按：结果会列出它们的 ref 和所在的页面区域。`row` 选旁边有这段文字的那一个，`nth` 按顺序选（1 是页面上的第一个）。一个都没有时，会列出名称相近的控件。
+- 页面重新绘制后，每个控件都有新的 ref。这时带旧 ref 的动作会改用角色相同、名称相同、整行文字也相同，而且在同一地址、同一 frame 里的控件，状态会写 `found again as e31`。那一行的文字变了、那一行不见了，或有两行文字相同时，什么都不会按，结果会列出新的 ref。
+- 控件被别的东西盖住时，结果会说明那是什么，以及它有哪些按钮。
+- `open` 就是写在一串动作里的 `browser_navigate`：网络策略、沙箱和下载照样适用；`browser_navigate` 属于 `permgate` 要询问的工具时，也会询问；`browser_navigate` 被关掉时，含有 `open` 的整串动作会被拒绝。地址被拒绝时，这个动作失败，后面的动作不执行。
 - 条件是 `text`、`text_gone`、`control`、`control_gone` 之一。被禁用的控件算作不在。frame 里的文字不看。
 - `repeat` 的条件在每一轮之后检查。所有轮数用完而条件仍不成立时，动作失败并说明原因。中途失败时会指出是第几轮的第几步，例如 `at 1.3.2`。
 
-动作用不到的字段可以传空值。两个字段都可能生效时：非空的 `ref` 优先于 `role` / `name`，它们又优先于 `x` / `y`（`0, 0` 表示没有坐标），`secret` 优先于 `text`（空的 `text` 会清空输入框），`until` 优先于 `seconds`。给属于别种动作的字段传了实际值会被拒绝。
+动作用不到的字段可以传空值。两个字段都可能生效时：非空的 `ref` 优先于 `role` / `name`，它们又优先于 `x` / `y`（`0, 0` 表示没有坐标），`secret` 优先于 `text`（空的 `text` 会清空输入框）。给属于别种动作的字段传了实际值会被拒绝。
+
+`computer_do` 的写法（`do`、`key` 配 `keys`、`ms`、放在 `that` 下的条件）在这里也读得懂，反过来也一样。条件可能有两种意思时会被拒绝，并附上正确写法的例子。
 
 在文本工具格式下，所有参数都以字符串传入，因此 `actions` 也可以是一个 JSON 字符串，或者直接写在调用正文里。
 
@@ -139,7 +146,7 @@ agent = await Agent.build(
 
 1. **打开页面。** `browser_navigate` 返回一行头部信息（`[t1]` 加 URL）和页面文字，也就是 `browser_snapshot` 给出的同一棵清理过的树，每个控件带一个 ref。页面超过 8000 个字符时只列可交互元素，并附一句说明文字被省略。
 2. **需要时再读。** `browser_snapshot` 给出完整页面：标题、文字、控件。页面很大时，用 `query` 或 `interactive` 缩小范围，不要整页读完。ref 的样子是 `e12`；标签页载入新页面后会带前缀，例如 `f1e12` 或 `f2e12`，frame 内的元素带该 frame 的前缀。ref 请照原样使用。ref 只出现在用得上的地方：可交互元素（包括可点击的，或带 checked、expanded、pressed、selected 状态的元素）、frame、对话框、表格、行、article 以及有名称的容器；没有名称的地标和包装层（如 `main`、`list`）没有 ref，从未显示过的 ref 会被拒绝。frame 显示的 origin 与页面不同时，会写在它那一行上，例如 `- iframe [ref=e12] [origin=https://pay.example]:`。
-3. **一次批量操作。** 把同一个意图的所有步骤放进一次 `browser_act`：输入名字、选套餐、勾选框、点击保存，再 `wait` 确认文字出现。动作按顺序执行，遇到第一个失败就停下，其余的报告为未执行。导航被网络策略拦截的动作也算失败；批量操作达到时间上限时正在执行的动作同样算失败，上限为 60 秒，若（`action_timeout_s` + 10 秒）的三倍更长则取后者，再加上每个 `wait` 的 `timeout`；带 `repeat` 时为 10 分钟。之所以要"一个意图一次调用"，是因为同一回合里的多个工具调用是并发执行的，分开调用无法表达"先点、再输入，点失败就停"；而且每次和模型往返，都是浏览任务里最慢的环节。
+3. **一次批量操作。** 把同一个意图的所有步骤放进一次 `browser_act`：输入名字、选套餐、勾选框、点击保存，再 `wait` 确认文字出现。动作按顺序执行，遇到第一个失败就停下，其余的报告为未执行。导航被网络策略拦截的动作也算失败，卡住的动作同样算失败：超过 60 秒还没结束，若（`action_timeout_s` + 10 秒）的三倍更长则取后者，`wait` 再加上它的 `timeout`。一直有进展的一批动作最多可以执行 10 分钟。用户按停止会立刻生效，后面的动作都不执行。之所以要"一个意图一次调用"，是因为同一回合里的多个工具调用是并发执行的，分开调用无法表达"先点、再输入，点失败就停"；而且每次和模型往返，都是浏览任务里最慢的环节。
 4. **读结果。** 在同一页面上的一批动作，结果是变化：自批量操作前那次快照以来新增（`+`）或改变（`~`）的行、换了位置的元素（标为 `(moved)`）、URL 和标题的变化、新开的标签页、对话框、下载以及被拦截的请求，或是 `No change in the page snapshot.`。如果变化会隐藏的比显示的多（筛选掉大部分行、关掉遮罩、变化被截断），结果改为显示整个页面。如果这批动作跳到了新页面或打开了标签页，就像 `browser_navigate` 一样显示那个页面的文字。在报告成功之前，先在结果里确认你想要的结果确实出现了。
 5. **长页面与懒加载。** 要到达很长或懒加载页面的底部，用较大的 `dy` 做 `scroll`（或 `press` `End`），`wait` 新内容出现，重复直到结果显示 `No change in the page snapshot.`。还没有内容的页面会说明它可能仍在加载；`wait` 你期待的文字后再读一次。
 6. **退回到像素。** 没有 ref 的东西（canvas、图表、自定义的拖放区域），用 `browser_screenshot` 看；`click`、`hover`、`drag` 也接受 `x` / `y` 坐标。截图像素就是设备缩放为 1 时的 CSS 像素，所以从图上读出的坐标就是要点击的坐标。带 `boxes` 的 `browser_snapshot` 会以文本形式给出同样的坐标。
@@ -181,7 +188,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 | `allow_host_api` | bool | `false` | 允许本机上的 KohakuTerrarium 服务器：网页界面及其 API、多节点端口、MCP 服务器。 |
 | `secrets` | map | `{}` | 密钥名，各自映射到 `{env: VAR_NAME, origins: [...]}`：存放它的环境变量，以及允许输入它的网页 origin，供 `type` 动作使用。见下文「密钥」。 |
 | `nav_timeout_s` | number | `30` | 导航超时（秒，大于 0，最多 3600）。 |
-| `action_timeout_s` | number | `5` | 每个动作和每次读取页面的超时（秒，大于 0，最多 3600）。一整批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更长则取后者。 |
+| `action_timeout_s` | number | `5` | 每个动作和每次读取页面的超时（秒，大于 0，最多 3600）。`browser_act` 的一个动作超过 60 秒算卡住，若（此值 + 10 秒）的三倍更长则取后者。 |
 | `snapshot_max_chars` | int | `20000` | 快照长度上限（1000–1000000）。被截断的快照末尾会有一行，说明省略了多少以及如何缩小范围。 |
 | `idle_close_s` | number | `600` | 这么多秒没有调用就关闭浏览器（大于 0，最多 86400）。 |
 
@@ -339,7 +346,7 @@ async def summarize_page(url: str, context) -> str:
 
 ## 限制与已知缺口
 
-- 每次 `browser_act` 最多 20 个动作，`repeat` 里的动作只算一次；`wait` 的 `seconds` 最多 10 秒。一批最多 60 秒（`action_timeout_s` 或 `timeout` 较长时更多），带 `repeat` 时为 10 分钟。
+- 每次 `browser_act` 最多执行 10 分钟，动作数量不限。只给 `seconds` 的 `wait` 最多 10 秒。
 - 最多 20 个打开的标签页；`browser_tabs` 会拒绝再开新的，页面超出此数量打开的标签页（或恢复的 profile 带来的标签页）会被关闭并报告。
 - `browser_eval` 的结果在 10000 字符处截断，脚本必须在 `action_timeout_s` 内完成。
 - 截图为 PNG；当 PNG 会超过约 500 KB 时改用 JPEG。仍然太大的图片会被缩小，结果会给出把图片坐标换算回 CSS 像素的倍数；需要缩到某边不足 200 像素的图片不会返回。整页截图和元素截图最高 8000 像素，结果会写明这一点。
@@ -351,7 +358,7 @@ async def summarize_page(url: str, context) -> str:
 - 下载上限约束的是会话保留的文件。超过上限的文件会先被完整下载再删除，所以它们不约束下载进行中的磁盘占用和流量；Chromium 自己的临时下载文件、profile 和缓存也不在上限之内。
 - 网络隔离靠的是过滤代理、DNS 固定（每个连接都连到经过检查的那个地址）和 Chromium 的启动参数。Chromium 以运行生物的用户身份作为普通进程运行，没有操作系统级的进程、文件系统或网络隔离。
 - 浏览器是为受信任的本地用户的 Agent 设计的。「多用户主机」中的限制缩小了非管理员的生物能要求的范围，但它们不是沙箱。多租户服务，或你不信任的生物，需要在浏览器外加一层更强的边界：每个租户一个独立的操作系统用户、容器或虚拟机，并有各自的存储配额和出站网络控制。
-- 不支持：连接到你自己正在运行的 Chrome 或其默认 profile；隐身、反机器人规避或破解验证码（遇到验证码或两步验证提示，应交给用户处理）；控制桌面或其他应用程序。
+- 不支持：连接到你自己正在运行的 Chrome 或其默认 profile；隐身、反机器人规避或破解验证码（遇到验证码或两步验证提示，应交给用户处理）；控制桌面或其他应用程序（见[电脑操作](computer-use.md)）。
 - 尚未实现：专门的浏览子代理、提示注入分类器、提供商原生的 computer-use 工具，以及对既往浏览流程的记忆。
 
 ## 示例
@@ -359,7 +366,7 @@ async def summarize_page(url: str, context) -> str:
 [`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型生物。它启用浏览器，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
 
 ```bash
-kt run examples/agent-apps/web_tester --llm <你的预设>
+kt run examples/agent-apps/web_tester --llm <model>
 ```
 
 ## 疑难排解

@@ -10,7 +10,7 @@ tags:
 
 Every configuration field for creatures, terrariums, LLM profiles,
 MCP servers, and package manifests. File formats: YAML (preferred),
-JSON, TOML. All files support `${VAR}` / `${VAR:default}` env-var
+JSON, TOML; a terrarium recipe is YAML. All files support `${VAR}` / `${VAR:default}` env-var
 interpolation, applied at load time.
 
 For the model of how creatures and terrariums relate, see
@@ -93,9 +93,10 @@ All fields may also be set at the top level for backward compatibility.
 | `variation_selections` | dict[str,str] | `{}` | Per-group variation overrides, `{group_name: option_name}`. See [Variation selector](#variation-selector). |
 | `variation` | str | `""` | Shorthand for a single-option selection; resolved against the preset's groups. |
 | `auth_mode` | str | `""` | Blank (auto), `codex-oauth`, etc. |
-| `api_key_env` | str | `""` | Env var holding the key. |
-| `base_url` | str | `""` | Override endpoint URL. |
+| `api_key_env` | str | `""` | Env var holding the key, for an inline `model` that no preset describes. A profile has its own. |
+| `base_url` | str | `""` | Endpoint URL, for an inline `model` that no preset describes. A profile has its own. |
 | `temperature` | float | `0.7` | Sampling temperature. |
+| `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
 | `reasoning_effort` | str | `"medium"` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
 | `service_tier` | str | `null` | `priority`, `flex`. |
@@ -411,7 +412,7 @@ Dict fields: `{type, module?, class?, options?, ...type-specific keys}`.
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
 | `options` | dict | `{}` | Module-specific options. |
 | `prompt` | str | `"> "` | CLI prompt (plain `cli` input only; ignored by the Rich CLI and TUI). |
-| `exit_commands` | list[str] | `[]` | Strings that trigger exit. |
+| `exit_commands` | list[str] | `[]` | Lines that end the input, beside `/exit`; upper and lower case count the same (`cli` and `cli_nonblocking`; ignored by the Rich CLI and TUI). |
 
 ### Output
 
@@ -438,7 +439,8 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `type` | str | `"builtin"` | `builtin`, `trigger`, `custom`, `package`. |
 | `module` | str | (none) | For `custom` (e.g. `./custom/tools/my_tool.py`) or `package`. |
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
-| `doc` | str | (none) | Override for the skill documentation file. |
+| `doc_mode` | str | the creature's `tool_doc_mode` | `brief`, `standard` or `full`, for this tool alone. |
+| `doc` | str | — | No effect. An older config that sets it loads with a warning. Documentation of your own for a tool goes into `prompts/tools/<name>.md` of the creature's folder. |
 | `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; remaining keys stay in `config.extra`. |
 
 Tool types:
@@ -674,13 +676,14 @@ the same schema; agents declare the ones they want per-config.
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `name` | str | (none) | Plugin identifier. |
-| `type` | str | `"builtin"` | `builtin`, `custom`, `package`. |
+| `type` | str | `"package"` | `custom` for a file, `package` for a Python module. It does not count for an entry without `module`. |
 | `module` | str | (none) | For `custom` (e.g. `./custom/plugins/my.py`) or `package`. |
 | `class` or `class_name` | str | (none) | Class to instantiate. Plugins accept both keys (see `bootstrap/plugins.py`); every other module kind uses `class`. |
 | `description` | str | (none) | Free-form metadata. |
 | `options` | dict | `{}` | Plugin-specific options. |
 
-Shorthand: a bare string is treated as a package-resolved plugin name.
+An entry without `module`, or a bare string, names a built-in plugin or else one of an
+installed package.
 
 Plugins may also add controller commands and termination voters at runtime;
 those are Python-level extension points, not YAML fields on the creature.
@@ -768,7 +771,8 @@ creatures/<name>/
 ```
 
 These subfolder names are conventions only. The loader resolves each
-`module:` path relative to the agent folder via `ModuleLoader`; there
+`module:` path relative to the agent folder via `ModuleLoader`, or to
+the folder of the base config when only that one has the file; there
 is no auto-scan of `tools/` or `subagents/`, so every custom module
 must be declared in `config.yaml`.
 
@@ -912,8 +916,8 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `privileged` | bool | `false` | Make this member a [privileged node](../concepts/multi-agent/privileged-node.md). Without it the member manages only the creatures it spawns. |
 | `channels.listen` | list[str] | `[]` | Channels the creature consumes. |
 | `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. A privileged creature can publish to every channel. |
-| `output_log` | bool | `false` | Capture stdout per creature. |
-| `output_log_size` | int | `100` | Max lines per creature's log buffer. |
+| `output_log` | bool | `false` | Keep what the creature says and does lately in memory, for programs that use KT as a library: [`creature.get_log_entries()` and `creature.get_log_text()`](python.md). It is kept where the creature runs, and starts empty after a resume. |
+| `output_log_size` | int | `100` | How many entries the log keeps; the oldest drops out. An entry is a text or an activity, such as a tool call. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
 
 Channel entry fields:
@@ -1298,6 +1302,53 @@ a tool round before sending a smaller request.
 
 These controls describe `OpenAIProvider`; LiteLLM and native Anthropic clients
 have their own retry behavior.
+
+### While a service does not answer
+
+These retries take seconds. When they are used up and the fault is one that
+passes, the turn stays open: the creature waits and asks again. What it said and
+the tools it ran stay. After half an answer it is told to pick up where that broke
+off, otherwise the same request is sent again. This holds for every provider that
+KT talks to itself, and for sub-agents, whose own time limit stands still meanwhile.
+Agents of other programs, such as Claude Code as a creature, wait in their own way.
+
+| Fault | What happens |
+|---|---|
+| No connection, time-out, `408`, `429`, `5xx`, overloaded, a broken stream | It waits. |
+| `Retry-After`, or a `429` that says when the quota returns | It waits until then, for up to 6 hours; if it takes longer, the turn ends with the error and that time. From the second try on, a time shorter than the usual wait does not count. |
+| No credit or quota left, without a time | The turn ends with the error. |
+| Key refused, unknown model, request refused, context too long | The turn ends with the error, or its own repair takes over. |
+
+The waits are 30 s, 1, 2, 5 and then every 10 minutes, and after 20 tries the turn
+ends with the error. Creatures that wait for the same service ask one after the
+other. A message of the user or a stop ends the wait at once, and another model is
+asked at once. The wait does not count for `max_duration` and `idle_timeout` of
+`termination`. In a [`compose`](../guides/composition.md) flow a creature waits only
+when its config has `outage`, because a flow has retries and fallbacks of its own.
+Without a person, that is with `kt run --task` or lines from a pipe, a creature waits only
+when its config has `outage` or something is set for its provider; the turn ends with the
+error otherwise. A `timeout` given to `agent.run()` runs on during a wait.
+
+The setting of a provider is in `~/.kohakuterrarium/llm_profiles.yaml`; Settings →
+**Providers** and [`kt config provider outage`](cli.md#kt-config-provider-outage)
+write it. A creature on a worker machine takes it over when it starts or its model
+changes. A field that is left out keeps its default:
+
+```yaml
+outage:
+  openrouter:
+    enabled: true     # false: the turn ends with the error at once
+    tries: 20         # 0 has no end
+    first_wait: 30    # seconds; later waits are 2, 4, 10 and 20 times as long
+```
+
+A creature's config names the fields that differ for it, or `false` alone:
+
+```yaml
+controller:
+  llm: openrouter/some-model
+  outage: { tries: 0 }
+```
 
 ### Adding a custom LLM backend provider
 

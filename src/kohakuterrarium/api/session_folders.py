@@ -76,10 +76,13 @@ class SessionFolders:
             (folder, partial) for partial in (False, True) for folder in self._folders
         ]
 
-    def locate(self, name: str) -> tuple[Path | None, Path]:
-        """The file of session ``name`` and its folder; ``None`` when it is unknown."""
+    def locate(self, name: str, *, exact: bool = False) -> tuple[Path | None, Path]:
+        """The file of session ``name`` and its folder; ``None`` when it is unknown.
+
+        A part of a name will do too, unless the ``exact`` one is wanted.
+        """
         for folder, partial in self.attempts():
-            path = resolve_session_path(name, folder, partial=partial)
+            path = resolve_session_path(name, folder, partial=partial and not exact)
             if path is not None:
                 return path, folder
         return None, self.own
@@ -90,11 +93,7 @@ class SessionFolders:
 
     def exact(self, session_id: str) -> Path | None:
         """The file of the session with exactly this id."""
-        for folder in self._folders:
-            path = resolve_session_path(session_id, folder, partial=False)
-            if path is not None:
-                return path
-        return None
+        return self.locate(session_id, exact=True)[0]
 
     def folder_of(self, name: str) -> Path:
         """The folder session ``name`` is in; the caller's own when it is unknown."""

@@ -40,10 +40,11 @@ import { useFinds } from "@/features/shell/palette/find/useFinds"
 import { usePaletteStore } from "@/features/shell/palette/palette"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useBackClose } from "@/platform/navigation/useBackClose"
+import { windowsFollowBack } from "@/platform/navigation/windowBack"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The one search of the shell: sessions, Gems, pages, settings and commands under one field, chosen by touch, pointer or keyboard. */
+/** The one search of the shell: sessions, pearls, Gems, pages, settings and commands under one field, chosen by touch, pointer or keyboard. */
 const palette = usePaletteStore()
 const { t } = useI18n()
 const { compact } = useShellKind()
@@ -103,10 +104,10 @@ function onKey(event) {
   event.preventDefault()
 }
 
-// In the touch shell Back already closes every dialog.
+// In a browser Back closes every dialog already.
 useBackClose(
   () => (open.value = false),
-  () => palette.open && !compact.value,
+  () => palette.open && !windowsFollowBack(),
 )
 
 function focusInput() {

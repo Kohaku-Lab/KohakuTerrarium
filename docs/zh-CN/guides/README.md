@@ -51,7 +51,7 @@ tags:
 - [MCP 指南](mcp.md)：连接 Model Context Protocol 服务器，把它们的工具暴露给生物。
 - [MCP 服务器](mcp-server.md)：向外部 MCP 客户端提供 KT 工具和本地任务委派。
 - [浏览器](browser.md)：`browser` 插件：真正的 Chromium、它的六个工具、网络策略、sandbox 与 permgate。
-- [电脑操作](computer-use.md)：生物自己的屏幕，在 Docker、WSL 里，或 Linux 上你的屏幕旁边。
+- [电脑操作](computer-use.md)：让生物操作屏幕：Docker、WSL 里或 Linux 上你的屏幕旁边的自己的屏幕、后台的 Windows 程序，或 Android 手机。
 
 ## 发布与部署
 
@@ -68,7 +68,8 @@ tags:
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止的 nginx 与 Cloudflare Tunnel 配置。
 - [桌面应用](desktop-app.md)：已安装的应用与 `kt app`、终端命令、本地服务如何受保护、首次运行的放行。
 - [VS Code](vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
-- [应用更新](app-update.md)：桌面 app 通过托管 venv 自我更新（不必重下安装器）。
+- [包管理器](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安装与更新。
+- [应用更新](app-update.md)：桌面应用与一行安装怎么更新自己。
 - [前端布局](frontend-layout.md)：网页界面里一个会话的各个页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。
 - [拆分标签页](split-tabs.md)：并排多个标签页。

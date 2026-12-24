@@ -29,6 +29,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from tests.e2e._kt import Kt, Server, free_port
+from tests.helpers.session_files import without_a_way
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -290,7 +291,7 @@ class Machines:
         }
 
     def drives(self) -> int:
-        """How the server answers for the drives, which only the machine has."""
+        """How the server answers for the drives, of which it has a copy."""
         path = f"/api/sessions/{self.chat.session_id}/drives"
         return self.server.http.get(path).status_code
 
@@ -318,7 +319,8 @@ class Machines:
 
     def resume_here(self, node: str = "_host") -> None:
         path = f"/api/sessions/{self.chat.session_id}/resume"
-        assert (self.picture(), self.kept(), self.drives()) == ("away", KEPT, 404)
+        assert not without_a_way(self.desk.home, self.chat.session_id)
+        assert (self.picture(), self.kept(), self.drives()) == ("away", KEPT, 200)
         assert (self.as_known_last(), self.file()) == ([("bay", "desk")], "away")
         self.server.post(path, {"on_node": node})
         assert (self.picture(), self.chat.shown()) == ("away", ASKED)

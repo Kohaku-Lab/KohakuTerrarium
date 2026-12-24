@@ -7,7 +7,7 @@ import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { creaturePlace, namedFor } from "@/features/session/model/files/reference/creaturePlace"
 
 /**
- * `ask(file, name)` puts the file into the draft and shows it; `say(file, text,
+ * `ask(file, name)` puts the file into the draft, shows it and returns the column; `say(file, text,
  * name)` sends `text` about the file at once and leaves the draft alone. `file`
  * is as for `fileAttachment`; `name` is the creature to ask, by default the one
  * of the shown conversation.
@@ -34,6 +34,7 @@ export function useAskAbout(ctx) {
     // The box of another chat is there first.
     await nextTick()
     column.actions.value?.focus()
+    return column
   }
 
   async function say(file, text, name = "") {

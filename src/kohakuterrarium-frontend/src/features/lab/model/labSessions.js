@@ -27,18 +27,19 @@ export function sessionStatus(creatures) {
   return best
 }
 
-/** One entry per session of `model` (buildGraphModel output). */
-export function buildSessions(model) {
+/** One entry per session of `model` (buildGraphModel output), called as `nameOf(id, name)` says. */
+export function buildSessions(model, nameOf = (_id, name) => name) {
   return model.sessions.map((s) => {
     const creatures = model.creatures
       .filter((c) => c.sessionId === s.id)
       .sort((a, b) => Number(b.privileged) - Number(a.privileged))
     const counts = {}
     for (const c of creatures) counts[c.status] = (counts[c.status] || 0) + 1
+    const busy = creatures.filter((c) => c.status === "busy")
     const hosts = sortHosts([...new Set(creatures.map((c) => c.hostId || HOST_SITE))])
     return {
       id: s.id,
-      name: s.name,
+      name: nameOf(s.id, s.name),
       savedName: s.savedName || "",
       hosts: hosts.length ? hosts : [HOST_SITE],
       creatures,
@@ -49,6 +50,8 @@ export function buildSessions(model) {
       size: creatures.length,
       counts,
       status: sessionStatus(creatures),
+      // Whoever works here waits for the service of its model.
+      outage: busy.length > 0 && busy.every((c) => c.outage),
       channelIds: [...s.channelIds],
     }
   })

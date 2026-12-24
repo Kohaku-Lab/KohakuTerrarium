@@ -77,7 +77,8 @@ def _desktop(here: Here) -> str:
 def _desktop_values(here: Here) -> list[str]:
     return [
         "Where API keys are kept is set by the user on the page. For `kt` in a terminal: "
-        "`kt shims install`, `kt shims uninstall`."
+        "`kt shims install`, `kt shims uninstall`. Updates of the window, a restart of "
+        "the server and the diagnostics are buttons there."
     ]
 
 
@@ -126,6 +127,23 @@ def _devices(here: Here) -> str:
     return counted(remote["devices"]) or "none paired"
 
 
+def _agents(here: Here) -> str:
+    remote = here.server.get("remote")
+    if remote is None:
+        return NOT_KNOWN
+    agents = remote["agents"]
+    known = counted(agents["names"]) or "no agent allowed yet"
+    if agents["state"] != "open":
+        return f"{agents['state']}; {known}"
+    way = WAYS.get(agents["way"], agents["way"])
+    return f"open over {way}, address {agents['address']}; {known}"
+
+
+def _agent_folders(here: Here) -> list[str]:
+    folders = here.server.get("remote", {}).get("agents", {}).get("folders", [])
+    return [f"folder: {path}" for path in folders]
+
+
 def _public(here: Here) -> str:
     remote = here.server.get("remote")
     if remote is None:
@@ -138,7 +156,8 @@ ENTRIES = (
         "appearance",
         "look",
         "Light or dark theme, and the language of the page. Each browser keeps its own; "
-        "this is the last choice.",
+        "this is the last choice. The layout for a computer or a phone is there too, "
+        "chosen by the user on each device.",
         _look,
         "settings",
         host=False,
@@ -174,8 +193,9 @@ ENTRIES = (
     setting(
         "appearance",
         "pictures",
-        "The figures that show in the chat and in the graph what a creature is doing, "
-        "and how large the one in the chat is.",
+        "The small dragon girls that show in the chat and in the graph what a creature "
+        "is doing, and how large the one in the chat is. A creature gets one at random; "
+        "for a Gems the user chooses one, or gives files they drew.",
         _pictures,
         "settings",
         host=False,
@@ -264,6 +284,26 @@ ENTRIES = (
         "use-from-outside",
         words=("phone", "paired"),
         cards=("this-device",),
+        by_user=ACCESS,
+    ),
+    setting(
+        "remote",
+        "agents",
+        "Lets an agent elsewhere, such as ChatGPT or Claude, use files and commands of "
+        "this computer: folders, an address, the agents that were allowed.",
+        _agents,
+        "use-from-outside",
+        more=_agent_folders,
+        matters_in=("mcp-server",),
+        words=("chatgpt", "claude", "connector", "mcp server"),
+        cards=(
+            "agents-requests",
+            "agents-address",
+            "agents-folders",
+            "agents-ways",
+            "agents-add",
+            "agents-list",
+        ),
         by_user=ACCESS,
     ),
     setting(

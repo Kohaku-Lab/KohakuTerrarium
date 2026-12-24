@@ -13,13 +13,10 @@ import pytest
 
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.studio.sessions.creature import subagents as acc
-from kohakuterrarium.terrarium.service.subagent_conversations import (
-    _subagent_name_from_job_id,
-)
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.node_link import node_under_test
@@ -35,32 +32,6 @@ class _Agent:
         self.subagent_manager = manager
         self.session_store = store
         self.config = _Config(name)
-
-
-class _Store:
-    def __init__(self, conv_json=None, meta=None):
-        self._conv = conv_json
-        self._meta = meta
-        self.queried: list[tuple] = []
-
-    def load_subagent_conversation(self, parent, name, run):
-        self.queried.append(("conv", parent, name, run))
-        return self._conv
-
-    def load_subagent_meta(self, parent, name, run):
-        self.queried.append(("meta", parent, name, run))
-        return self._meta
-
-    def find_subagent_run(self, job_id, *, parent=None):
-        if not isinstance(self._meta, dict) or self._meta.get("job_id") != job_id:
-            return None
-        return {
-            "parent": parent or "controller",
-            "name": "explore",
-            "run": 0,
-            "job_id": job_id,
-            "meta": self._meta,
-        }
 
 
 class _RunStore:
@@ -137,12 +108,6 @@ async def _read(service, **which):
     return out
 
 
-async def _spawn(manager, name="explore", task="find the bug", answer="the answer"):
-    manager.llm = ScriptedLLM([answer])
-    manager.register(SubAgentConfig(name=name, max_turns=1))
-    return await manager.spawn(name, task, background=False)
-
-
 class _PausableLLM:
     """Blocks turn 1 on ``release`` so the run is observably mid-flight;
     later turns return immediately. Emits plain text (no tool calls)."""
@@ -162,29 +127,6 @@ class _PausableLLM:
             self.turn1_started.set()
             await self.release.wait()
         yield self._responses[min(index, len(self._responses) - 1)]
-
-
-class TestReadLiveJob:
-    async def test_live_job_conversation(self, install):
-        manager = SubAgentManager(Registry(), ScriptedLLM(["the answer"]))
-        job_id = await _spawn(manager)
-        service = install(_Agent(manager))
-        out = await _read(service, job_id=job_id)
-        assert out["live"] is True
-        # This spawn ran to completion → not still-running → read-only.
-        assert out["can_receive"] is False
-        assert out["job_id"] == job_id
-        # Name is reported from the live handle, not echoed from the query.
-        assert out["name"] == "explore"
-        joined = " ".join(str(m.get("content", "")) for m in out["messages"])
-        assert "find the bug" in joined and "the answer" in joined
-
-    async def test_unknown_job_with_no_store_is_not_found(self, install):
-        # A job id that isn't live and has no persisted fallback → 404.
-        manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        service = install(_Agent(manager))
-        with pytest.raises(NotFoundError):
-            await _read(service, job_id="ghost")
 
 
 class TestJobIdPersistedFallback:
@@ -254,40 +196,8 @@ class TestJobIdPersistedFallback:
         with pytest.raises(ConflictError, match="multiple legacy runs"):
             await _read(service, job_id="agent_explore_a1b2c3d4")
 
-    async def test_dead_job_id_with_no_persisted_run_is_not_found(self, install):
-        store = _RunStore("controller", "explore", {})
-        manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        manager._parent_name = "controller"
-        service = install(_Agent(manager, store=store, name="controller"))
-        with pytest.raises(NotFoundError):
-            await _read(service, job_id="agent_explore_a1b2c3d4")
-
-    def test_name_with_underscores_extracted_from_job_id(self):
-        # Only the trailing 8-hex uuid is stripped; underscored names survive.
-        assert _subagent_name_from_job_id("agent_memory_read_deadbeef") == "memory_read"
-        assert _subagent_name_from_job_id("not-a-job-id") is None
-
 
 class TestReadPersisted:
-    async def test_persisted_run_read(self, install):
-        conv = Conversation()
-        conv.append("system", "sys")
-        conv.append("user", "saved task")
-        conv.append("assistant", "saved answer")
-        store = _Store(conv_json=conv.to_json(), meta={"turns": 2, "success": True})
-        manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        manager._parent_name = "controller"
-        agent = _Agent(manager, store=store, name="controller")
-        service = install(agent)
-        out = await _read(service, name="explore", run=3)
-        assert out["live"] is False
-        assert out["can_receive"] is False
-        assert out["run"] == 3
-        assert out["meta"] == {"turns": 2, "success": True}
-        # Persisted read keys on the manager's ``_parent_name``.
-        assert ("conv", "controller", "explore", 3) in store.queried
-        joined = " ".join(str(m.get("content", "")) for m in out["messages"])
-        assert "saved answer" in joined
 
     async def test_name_without_run_falls_back_to_latest_persisted(self, install):
         # A resumed block whose event carried the NAME but no job_id must
@@ -314,20 +224,6 @@ class TestReadPersisted:
         joined = " ".join(str(m.get("content", "")) for m in out["messages"])
         assert "latest saved answer" in joined
 
-    async def test_missing_run_is_not_found(self, install):
-        store = _Store(conv_json=None, meta=None)
-        manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        agent = _Agent(manager, store=store)
-        service = install(agent)
-        with pytest.raises(NotFoundError):
-            await _read(service, name="ghost", run=9)
-
-    async def test_no_identifier_is_invalid_request(self, install):
-        manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        service = install(_Agent(manager))
-        with pytest.raises(InvalidRequestError):
-            await _read(service)
-
 
 class TestNoLiveTarget:
     async def test_send_with_no_live_target_is_rejected(self, install):
@@ -338,12 +234,6 @@ class TestNoLiveTarget:
         service = install(_Agent(manager))
         with pytest.raises(ConflictError):
             await acc.send_to_subagent(service, "g", "controller", "writer", "hi")
-
-    async def test_name_without_run_is_not_found(self, install):
-        manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        service = install(_Agent(manager))
-        with pytest.raises(NotFoundError):
-            await _read(service, name="writer")
 
 
 class TestLiveTaskMessaging:

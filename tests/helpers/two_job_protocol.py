@@ -2,7 +2,6 @@
 
 import asyncio
 import sys
-from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass, replace
 
@@ -83,24 +82,6 @@ def successors(state: TwoJobState) -> dict[str, TwoJobState]:
             consuming=(),
         )
     return result
-
-
-def transition_cover():
-    """Enumerate reachable states and shortest witnesses for every edge."""
-    initial = TwoJobState()
-    pending, paths = deque([initial]), {initial: ()}
-    edges, traces = set(), set()
-    while pending:
-        state = pending.popleft()
-        for action, target in successors(state).items():
-            trace = paths[state] + (action,)
-            edges.add((state, action, target))
-            traces.add(trace)
-            if target not in paths:
-                paths[target] = trace
-                pending.append(target)
-    prefixes = {trace[:n] for trace in traces for n in range(1, len(trace))}
-    return set(paths), edges, sorted(traces - prefixes, key=lambda x: (len(x), x))
 
 
 class _Work(BaseTool):

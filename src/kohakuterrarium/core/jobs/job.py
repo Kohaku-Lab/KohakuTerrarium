@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -234,14 +235,19 @@ def without_job_list(text: str) -> str:
 def _discard_output(job: JobStatus) -> None:
     """Deletes what a stopped command had written. A finished command's file is gone already,
     or named in its result because the result was cut."""
-    if job.state is not JobState.CANCELLED or job.output_file is None:
+    if job.state is JobState.CANCELLED:
+        _delete_output(job)
+
+
+def _delete_output(job: JobStatus) -> None:
+    if job.output_file is None:
         return
     try:
-        job.output_file.unlink(missing_ok=True)
+        remove_file(job.output_file)
         job.output_file = None
     except OSError as e:
         logger.warning(
-            "Output of a stopped command not deleted",
+            "Output of a command not deleted",
             file_path=str(job.output_file),
             error=str(e),
         )
@@ -329,6 +335,15 @@ class JobStore:
                 self._statuses.pop(job.job_id, None)
                 self._results.pop(job.job_id, None)
                 _discard_output(job)
+
+    def forget(self, job_id: str) -> None:
+        """Let go of a job that is over, with its result and its output file."""
+        job = self._statuses.get(job_id)
+        if job is None or not job.is_complete:
+            return
+        del self._statuses[job_id]
+        self._results.pop(job_id, None)
+        _delete_output(job)
 
     def discard_outputs(self) -> None:
         """Deletes the output files of stopped commands, when their agent ends."""

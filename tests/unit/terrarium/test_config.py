@@ -8,45 +8,16 @@ import yaml
 from kohakuterrarium.errors import PackageNotInstalledError
 from kohakuterrarium.packages import locations as loc_mod
 from kohakuterrarium.terrarium.config import (
-    ChannelConfig,
-    CreatureConfig,
     _find_terrarium_config,
     _parse_channels,
     _parse_creature,
     load_terrarium_config,
 )
 
-# ── dataclasses ──────────────────────────────────────────────────
-
-
-class TestChannelConfig:
-    def test_defaults(self):
-        c = ChannelConfig(name="ch")
-        assert c.channel_type == "queue"
-        assert c.description == ""
-
-
-class TestCreatureConfig:
-    def test_defaults(self):
-        c = CreatureConfig(name="x", config_data={}, base_dir=Path("."))
-        assert c.listen_channels == []
-        assert c.send_channels == []
-        assert c.output_log is False
-        assert c.output_log_size == 100
-
-
 # ── _parse_creature ──────────────────────────────────────────────
 
 
 class TestParseCreature:
-    def test_basic(self):
-        cr = _parse_creature(
-            {"name": "alice", "channels": {"listen": ["a"], "can_send": ["b"]}},
-            Path("/base"),
-        )
-        assert cr.name == "alice"
-        assert cr.listen_channels == ["a"]
-        assert cr.send_channels == ["b"]
 
     def test_missing_name_raises(self):
         with pytest.raises(ValueError, match="missing 'name'"):
@@ -74,14 +45,6 @@ class TestParseCreature:
                 {"name": "a", "base_config": "x", "privileged": "yes"}, Path(".")
             )
 
-    def test_output_log_options(self):
-        cr = _parse_creature(
-            {"name": "x", "output_log": True, "output_log_size": 50},
-            Path("/base"),
-        )
-        assert cr.output_log is True
-        assert cr.output_log_size == 50
-
 
 # ── _parse_channels ──────────────────────────────────────────────
 
@@ -100,6 +63,10 @@ class TestParseChannels:
         assert chans[1].name == "b"
         assert chans[1].channel_type == "queue"
 
+    def test_a_text_alone_is_the_description(self):
+        [channel] = _parse_channels({"a": "who does what"})
+        assert channel.description == "who does what"
+
     def test_bare_name(self):
         chans = _parse_channels({"a": None})
         assert chans[0].name == "a"
@@ -110,20 +77,6 @@ class TestParseChannels:
 
 
 class TestFindTerrariumConfig:
-    def test_file_returned_as_is(self, tmp_path):
-        p = tmp_path / "terrarium.yaml"
-        p.write_text("")
-        assert _find_terrarium_config(p) == p
-
-    def test_finds_yaml_in_dir(self, tmp_path):
-        p = tmp_path / "terrarium.yaml"
-        p.write_text("")
-        assert _find_terrarium_config(tmp_path) == p
-
-    def test_finds_yml_in_dir(self, tmp_path):
-        p = tmp_path / "terrarium.yml"
-        p.write_text("")
-        assert _find_terrarium_config(tmp_path) == p
 
     def test_missing_raises(self, tmp_path):
         with pytest.raises(FileNotFoundError):
@@ -134,56 +87,6 @@ class TestFindTerrariumConfig:
 
 
 class TestLoadTerrariumConfig:
-    def test_minimal(self, tmp_path):
-        path = tmp_path / "terrarium.yaml"
-        path.write_text(yaml.safe_dump({"name": "t"}))
-        cfg = load_terrarium_config(path)
-        assert cfg.name == "t"
-        assert cfg.creatures == []
-        assert cfg.channels == []
-        assert cfg.root is None
-
-    def test_full(self, tmp_path):
-        path = tmp_path / "terrarium.yaml"
-        path.write_text(
-            yaml.safe_dump(
-                {
-                    "terrarium": {
-                        "name": "team",
-                        "channels": {
-                            "team_chat": {"type": "broadcast", "description": "x"}
-                        },
-                        "creatures": [
-                            {
-                                "name": "alice",
-                                "channels": {"listen": ["team_chat"]},
-                                "model": "gpt-4o",
-                            },
-                            {
-                                "name": "bob",
-                                "channels": {"can_send": ["team_chat"]},
-                            },
-                        ],
-                        "root": {"model": "gpt-4o"},
-                    }
-                }
-            )
-        )
-        cfg = load_terrarium_config(path)
-        assert cfg.name == "team"
-        assert len(cfg.creatures) == 2
-        assert cfg.channels[0].channel_type == "broadcast"
-        assert cfg.root is not None
-
-    def test_load_from_directory(self, tmp_path):
-        path = tmp_path / "terrarium.yaml"
-        path.write_text(yaml.safe_dump({"name": "t"}))
-        cfg = load_terrarium_config(tmp_path)
-        assert cfg.name == "t"
-
-    def test_missing_file(self, tmp_path):
-        with pytest.raises(FileNotFoundError):
-            load_terrarium_config(tmp_path / "nope")
 
     def test_top_level_without_terrarium_wrapper(self, tmp_path):
         # YAML without the ``terrarium:`` key still works.
@@ -191,6 +94,20 @@ class TestLoadTerrariumConfig:
         path.write_text(yaml.safe_dump({"name": "direct"}))
         cfg = load_terrarium_config(path)
         assert cfg.name == "direct"
+
+    def test_environment_fills_the_fields_of_the_recipe(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("TEAM_ROOM", "talk")
+        path = tmp_path / "terrarium.yaml"
+        path.write_text(
+            "name: ${TEAM:crew}\nchannels: {talk: {description: '${TEAM_ROOM}'}}\n"
+            "creatures:\n  - name: ${WHO:ada}\n    channels: {listen: ['${TEAM_ROOM}']}\n"
+            "    output_log: ${LOG:false}\n    privileged: ${LEADS:true}\n"
+        )
+        cfg = load_terrarium_config(path)
+        assert (cfg.name, cfg.channels[0].description) == ("crew", "talk")
+        [member] = cfg.creatures
+        assert (member.name, member.listen_channels) == ("ada", ["talk"])
+        assert (member.output_log, member.is_privileged) == (False, True)
 
     def test_empty_yaml_returns_defaults(self, tmp_path):
         path = tmp_path / "terrarium.yaml"

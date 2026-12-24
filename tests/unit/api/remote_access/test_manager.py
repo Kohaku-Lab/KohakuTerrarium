@@ -30,6 +30,7 @@ class _Way:
     """Leads to whatever ``target`` answers for the entrance."""
 
     id = "fake"
+    serves = ("devices", "agents")
     experimental = True
     download = setup = None
 
@@ -42,6 +43,9 @@ class _Way:
     def missing(self):
         return None
 
+    def guest(self):
+        return None
+
     def listen_at(self):
         return "127.0.0.1", 0
 
@@ -49,6 +53,11 @@ class _Way:
         self.listener = listener
         self.line = _Line(self, self._target or f"http://127.0.0.1:{listener.port}")
         return self.line
+
+
+def _gate_of(remote):
+    """The gate behind the open address of the phones."""
+    return remote._phones.opening.gate
 
 
 @pytest.fixture
@@ -187,8 +196,12 @@ async def test_no_code_is_shown_until_the_address_answers(remote_of):
     assert (await _until(remote, "open"))["code"] is not None
 
 
+async def _no_answer(origin, proof):
+    return "unreachable"
+
+
 async def test_an_address_that_never_answers_is_given_up(remote_of):
-    remote = remote_of(_Way(target="http://127.0.0.1:9"))
+    remote = remote_of(_Way(), check=_no_answer)
     await remote.open("fake")
     assert (await _until(remote, "closed", seconds=20))["reason"] == "unreachable"
 
@@ -199,7 +212,7 @@ async def test_an_address_that_leads_past_the_entrance_is_closed(remote_of, app)
     await past.open("fake")
     await _until(past, "open")
     # An entrance whose gate lets everybody in stands for KT's own port.
-    past_gate = past._ways["fake"].listener.gate
+    past_gate = _gate_of(past)
     device, _ = past.devices.add("anybody", "x")
     past_gate._device_of = lambda headers: device
     remote = remote_of(_Way(target=past.status()["address"]))
@@ -294,7 +307,7 @@ async def test_a_fixed_address_that_was_lost_is_opened_again(remote_of):
 
 
 async def test_an_address_that_never_worked_or_let_kt_in_is_not_tried_again(remote_of):
-    never = remote_of(_Way("http://127.0.0.1:9", temporary=False, reopens=True))
+    never = remote_of(_fixed(), check=_no_answer)
     await never.open("fake")
     assert (await _until(never, "closed", seconds=20))["reason"] == "unreachable"
 
@@ -356,12 +369,14 @@ async def test_a_way_that_cannot_open_says_why(remote_of, tmp_path):
     assert remote.status()["ways"] == [
         {
             "id": "home",
+            "serves": ["devices"],
             "experimental": False,
             "missing": "no_network",
             "download": None,
             "fixed": False,
             "setup": None,
             "address": None,
+            "stop_other": None,
         }
     ]
     for way, reason in (("home", "nothing_to_download"), ("nothing", "unknown_way")):
@@ -467,7 +482,7 @@ async def test_nobody_gets_in_while_the_address_closes(remote_of):
     await remote.open("fake")
     await _until(remote, "open")
     address, cookie = await _pair(remote)
-    way.listener.gate.closing = True
+    _gate_of(remote).closing = True
     async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
         for headers in (cookie, {}):
             answer = await phone.get("/api/sessions/active", headers=headers)

@@ -6,6 +6,10 @@ system_prompt_file: system.md
 # It works in every project, not in one folder.
 pwd_guard: "off"
 
+# It has time: a service that does not answer is asked again without end.
+controller:
+  outage: { tries: 0 }
+
 input: { type: none }
 output: { type: stdout }
 

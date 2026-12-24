@@ -33,7 +33,7 @@ from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.names import is_here, places
+from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     is_being_resumed,
@@ -130,14 +130,6 @@ def bind_home(service: object, creature_id: str, node_id: str) -> bool:
     return True
 
 
-def graph_homes(service: object) -> dict[str, str]:
-    """The connected node that holds each graph, as the nodes reported last."""
-    remotes = getattr(service, "_remotes", {})
-    return {
-        graph: node for graph, node, _creature in places(service) if node in remotes
-    }
-
-
 def _note_disputed(service: object, node_id: str, holder: str, what: str) -> bool:
     """Log once that a worker names a creature or graph of another as its own.
 
@@ -198,13 +190,15 @@ async def list_creatures_fanout(
     known = {
         one for entries in service._creature_name_cache.values() for one in entries
     }
+    record = service._record
+    this = record.ask()
     answers = await asyncio.gather(
         *(svc.list_creatures() for _, svc in asked),
         return_exceptions=True,
     )
     # A worker that left while it was asked is known to the record alone.
     answered = [
-        (node_id, resp)
+        (node_id, record.current(node_id, this, resp))
         for (node_id, svc), resp in zip(asked, answers)
         if service._remotes.get(node_id) is svc
     ]
@@ -222,7 +216,6 @@ async def list_creatures_fanout(
         for node_id, resp in answered
         if not isinstance(resp, BaseException)
     }
-    record = service._record
     linked = set(service._cluster_links)
     group = getattr(service, "group", None)
     for node_id in reported.keys() & record.left.keys() if group else ():

@@ -7,7 +7,7 @@
       <span class="ml-auto kt-text-caption text-warm-400">{{ t("saved.readOnly") }}</span>
     </div>
     <div class="flex-1 min-h-0 flex">
-      <div class="saved-list-pane" :class="{ 'w-full': !store.selected }">
+      <div class="saved-list-pane" :class="{ '!w-full': !store.selected }">
         <div v-if="store.loading" class="text-warm-400 kt-text-caption py-6 text-center">{{ t("list.loading") }}</div>
         <div v-else-if="store.list.length === 0" class="text-warm-400 kt-text-caption py-8 text-center px-3">{{ t("saved.none") }}</div>
         <div v-else class="flex flex-col">

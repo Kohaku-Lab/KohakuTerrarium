@@ -26,7 +26,11 @@ def test_a_long_command_is_shown_to_its_last_character():
 
 def test_arguments_are_one_per_line_and_long_ones_are_indented():
     text = detail_of(
-        {"path": "a.py", "content": "one\ntwo\npath: b.py", "options": {"deep": [1]}}
+        {
+            "path": "a.py",
+            "content": "one\ntwo\npath: b.py",
+            "edits": [{"old": "x", "new": "y\npath: c.py"}, {"lines": [1, 2]}],
+        }
     )
     assert text == (
         "path: a.py\n"
@@ -34,8 +38,12 @@ def test_arguments_are_one_per_line_and_long_ones_are_indented():
         "  one\n"
         "  two\n"
         "  path: b.py\n"
-        "options:\n"
-        '  {\n    "deep": [\n      1\n    ]\n  }'
+        "edits:\n"
+        "  - old: x\n"
+        "    new:\n"
+        "      y\n"
+        "      path: c.py\n"
+        "  - lines: [1, 2]"
     )
 
 

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4" data-test="module-settings">
     <div class="flex items-center gap-2 flex-wrap">
-      <button v-for="kind in ['tools', 'plugins']" :key="kind" type="button" class="px-3 py-1.5 rounded-lg kt-text-body" :class="tab === kind ? 'bg-iolite/10 text-iolite' : 'text-warm-500'" :aria-pressed="tab === kind" :disabled="busy" @click="changeView(() => (tab = kind))">{{ t(`settings.modules.${kind}`) }}</button>
+      <button v-for="kind in ['tools', 'plugins']" :key="kind" type="button" class="h-7 px-3 rounded-lg kt-text-body" :class="tab === kind ? 'bg-iolite/10 text-iolite' : 'text-warm-500'" :aria-pressed="tab === kind" :disabled="busy" @click="changeView(() => (tab = kind))">{{ t(`settings.modules.${kind}`) }}</button>
       <el-input :model-value="query" :disabled="busy" @update:model-value="changeView(() => (query = $event))" size="small" clearable class="!w-48 ml-auto max-md:!w-full max-md:order-last" :placeholder="t('settings.modules.filter')" />
       <button v-if="live && tab === 'tools'" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg kt-text-body" :class="byOrigin ? 'bg-iolite/10 text-iolite' : 'text-warm-500'" :aria-pressed="byOrigin" :disabled="busy" data-test="group-by-origin" @click="changeView(() => (byOrigin = !byOrigin))"><span class="i-carbon-group-objects" aria-hidden="true" />{{ t("settings.modules.groupByOrigin") }}</button>
       <span class="max-md:ml-auto max-md:pr-1"><button type="button" class="i-carbon-renew text-warm-500" :aria-label="t('settings.modules.refresh')" :disabled="busy" @click="load" /></span>
@@ -17,10 +17,10 @@
         <span v-else>{{ section.label }}</span>
         <span class="font-mono font-normal text-warm-400">{{ section.items.length }}</span>
       </h3>
-      <div v-for="module in section.items" :key="keyOf(module)" class="rounded-lg border kt-v2-line" :class="{ 'opacity-60': isOff(module) }" :data-module="keyOf(module)">
+      <div v-for="module in section.items" :key="keyOf(module)" class="rounded-lg border kt-v2-line" :data-module="keyOf(module)">
         <div class="flex items-center gap-3 px-3 py-3">
           <component :is="hasOptions(module) ? 'button' : 'div'" :type="hasOptions(module) ? 'button' : undefined" :disabled="hasOptions(module) ? busy : undefined" class="flex-1 min-w-0 text-left" :aria-expanded="hasOptions(module) ? selected === keyOf(module) : undefined" @click="hasOptions(module) && changeView(() => select(module))">
-            <span class="font-mono kt-text-body text-warm-800 dark:text-warm-100">{{ module.name }}</span>
+            <span class="font-mono kt-text-body" :class="isOff(module) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ module.name }}</span>
             <span v-if="module.type === 'native_tool'" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.native") }}</span>
             <span v-if="module.origin && !section.origin" class="ml-2"><ToolOriginBadge :origin="module.origin" /></span>
             <span v-if="isOff(module)" class="ml-2 kt-text-caption font-medium text-warm-500" data-test="off-label">{{ t("settings.modules.off") }}</span>

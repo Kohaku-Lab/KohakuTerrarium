@@ -3,7 +3,7 @@
     <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-2.5 border-b" role="search">
       <label class="kt-v2-edge kt-v2-card !rounded-xl flex-1 min-w-0 h-11 flex items-center gap-2.5 px-3 border focus-within:!border-iolite">
         <span class="i-carbon-search shrink-0 text-lg text-warm-500" />
-        <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="hint" :aria-label="hint" data-test="history-search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
+        <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="hint" :aria-label="hint" data-test="history-search" data-control="history.search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
       </label>
       <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
     </div>
@@ -39,7 +39,7 @@
     </div>
 
     <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" />
-    <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" />
+    <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
 </template>
@@ -68,8 +68,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Every saved session on a phone or tablet: one line to search with the sheet
  * of order and filter beside it, then the sessions under the day they were
- * last active, or under their project. A tap opens the chat of a running one
- * and the reading view of any other; the rest is behind the three dots. The
+ * last active, or under their project. A tap opens the chat of a running one, what can be
+ * done with a damaged one, and the reading view of any other; the rest is behind the three dots. The
  * list grows at its end, is read again when pulled down, and is found as it
  * was left.
  */
@@ -119,7 +119,8 @@ const asksOfRow = (row) => (row.live ? asksOf(waiting.items.value, row.live.runt
 const isOpen = (row) => columns.value === 2 && [`session:${row.key}`, `attach:${row.live?.runtime_id}`].includes(tabs.activeId)
 
 function open(row) {
-  if (row.live) resume(row)
+  if (row.damage) chosenKey.value = row.key
+  else if (row.live) resume(row)
   else view(row)
 }
 

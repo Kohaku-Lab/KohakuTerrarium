@@ -35,6 +35,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.service import history as live_history
 from tests.helpers.host_and_worker import another_worker, host_and_worker
+from tests.helpers.slow_opening import being_opened
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(90)
@@ -246,11 +247,13 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
 async def test_nothing_was_said_here_meanwhile(tmp_path, monkeypatch):
     async with _journey(tmp_path, monkeypatch) as it:
         await it.one.leave()
-        await it.say(it.one.engine, "alone 1", "alone 2")
+        away = await it.say(it.one.engine, "alone 1", "alone 2")
+        _work(away.session_store, "alone a")
         await it.resume("_host")
-        await it.back(True)
-
-        texts, [line] = await it.lines(1, it.shown)
+        async with being_opened(away.session_store.path, monkeypatch):
+            await it.back(True)
+            texts, [line] = await it.lines(1, it.shown)
+            await it.works("alone a")
         assert texts == ["together", "alone 1", "alone 2"]
         assert line["here"] is None
         here = it.one.node.engine

@@ -15,7 +15,7 @@ MACOS_DEFAULT_PYTHON = "3.13"
 FULL_EVENTS = {"schedule", "workflow_dispatch"}
 SHELLS = ("windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm")
 CI_PATHS = (".github/workflows/ci.yml", "scripts/ci_matrix.py")
-SHELL_PATHS = ("packaging/desktop/", *CI_PATHS)
+SHELL_PATHS = ("packaging/desktop/", "packaging/icons/", *CI_PATHS)
 SITE_PATHS = ("site/", "art/", "docs/", "src/kohakuterrarium/", *CI_PATHS)
 
 

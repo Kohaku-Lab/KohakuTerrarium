@@ -13,39 +13,28 @@ except ImportError:  # Windows
     pwd = None
 
 
-class TestResolveConsoleScripts:
-    def test_interpreter_native_layout_wins(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(service.shutil, "which", lambda _name: None)
-        monkeypatch.setattr(service.sys, "exec_prefix", str(tmp_path))
-        bin_script = tmp_path / "bin" / "kt"
-        windows_script = tmp_path / "Scripts" / "kt.exe"
-        bin_script.parent.mkdir()
-        windows_script.parent.mkdir()
-        bin_script.touch()
-        windows_script.touch()
-
-        expected = windows_script if service.os.name == "nt" else bin_script
-        assert service._resolve_kt_executable() == str(expected)
-
-    def test_kt_falls_back_to_windows_virtualenv_scripts(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(service.shutil, "which", lambda _name: None)
-        monkeypatch.setattr(service.sys, "exec_prefix", str(tmp_path))
-        executable = tmp_path / "Scripts" / "kt.exe"
-        executable.parent.mkdir()
-        executable.touch()
-
-        assert service._resolve_kt_executable() == str(executable)
-
-    def test_kt_aio_falls_back_to_windows_virtualenv_scripts(
-        self, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(service.shutil, "which", lambda _name: None)
-        monkeypatch.setattr(service.sys, "exec_prefix", str(tmp_path))
-        executable = tmp_path / "Scripts" / "kt-aio.exe"
-        executable.parent.mkdir()
-        executable.touch()
-
-        assert service._resolve_kt_aio_executable() == str(executable)
+@pytest.mark.parametrize(
+    ("there", "name", "found"),
+    [
+        (("bin/kt", "Scripts/kt.exe"), "kt", None),
+        (("Scripts/kt.exe",), "kt", "Scripts/kt.exe"),
+        (("Scripts/kt-aio.exe",), "kt-aio", "Scripts/kt-aio.exe"),
+    ],
+)
+def test_the_program_of_the_running_python_is_taken(
+    tmp_path, monkeypatch, there, name, found
+):
+    monkeypatch.setattr(service.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(service.sys, "exec_prefix", str(tmp_path))
+    for place in there:
+        (tmp_path / place).parent.mkdir()
+        (tmp_path / place).touch()
+    found = found or there[os.name == "nt"]
+    resolve = {
+        "kt": service._resolve_kt_executable,
+        "kt-aio": service._resolve_kt_aio_executable,
+    }
+    assert resolve[name]() == str(tmp_path / found)
 
 
 posix = pytest.mark.skipif(os.name != "posix", reason="who may enter a folder")
@@ -152,11 +141,3 @@ def test_workers_of_the_system_leave_nothing_behind(tmp_path, monkeypatch, capsy
         assert settings.exists() is stays
         assert not (state / "private" / name).exists()
     assert not state.exists() or not [*state.rglob("*")]
-
-
-class TestRenderEnv:
-    def test_env_renders_kv_lines(self):
-        env = service._render_env({"KT_HOST_TOKEN": "abc123", "KT_HTTP_PORT": "9001"})
-        assert "KT_HOST_TOKEN=abc123" in env
-        assert "KT_HTTP_PORT=9001" in env
-        assert env.endswith("\n")

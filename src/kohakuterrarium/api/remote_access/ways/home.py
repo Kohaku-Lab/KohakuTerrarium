@@ -35,6 +35,8 @@ class HomeWay:
     """Reach KT from devices on the same network, without any tunnel."""
 
     id = "home"
+    # A sign-in needs https, which the home network does not have.
+    serves = ("devices",)
     experimental = False
     temporary = False
     reopens = False
@@ -49,6 +51,9 @@ class HomeWay:
 
     def missing(self) -> str | None:
         return None if self._find_address() else "no_network"
+
+    def guest(self) -> None:
+        return None
 
     def listen_at(self) -> tuple[str, int]:
         address = self._find_address()

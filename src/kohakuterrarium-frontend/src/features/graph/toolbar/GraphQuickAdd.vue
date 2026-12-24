@@ -2,13 +2,11 @@
   <ModalShell @close="$emit('close')">
     <template #title>{{ title }}</template>
     <form :id="formId" ref="formEl" class="flex flex-col gap-3" @submit.prevent="submit">
-      <div class="flex gap-1">
-        <button v-for="k in kinds" :key="k.id" type="button" class="kt-graph-chip" :class="kind === k.id ? 'kt-graph-chip--on' : ''" @click="kind = k.id">{{ k.label }}</button>
-      </div>
+      <Segments v-model="kind" :options="kinds" />
 
-      <div v-if="contextCreature" class="text-xs text-warm-500">{{ contextHint }}</div>
+      <div v-if="contextCreature" class="kt-text-caption text-warm-500">{{ contextHint }}</div>
 
-      <label class="flex flex-col gap-1 text-xs">
+      <label class="flex flex-col gap-1 kt-text-caption">
         <span class="text-warm-500">{{ t("graph.field.session") }}</span>
         <select id="graph-add-session" v-model="sessionId" class="kt-graph-select" :disabled="!!contextCreature || view.lockedSession">
           <option v-for="s in view.model.sessions" :key="s.id" :value="s.id">{{ s.name }}</option>
@@ -16,45 +14,45 @@
       </label>
 
       <template v-if="kind === 'creature'">
-        <label class="flex flex-col gap-1 text-xs">
+        <label class="flex flex-col gap-1 kt-text-caption">
           <span class="text-warm-500">{{ t("graph.quickAdd.config") }}</span>
-          <input id="graph-add-config-filter" v-model="filter" class="input-field text-xs" :placeholder="t('graph.quickAdd.filter')" />
+          <input id="graph-add-config-filter" v-model="filter" class="input-field" :placeholder="t('graph.quickAdd.filter')" />
         </label>
         <div class="max-h-56 overflow-y-auto flex flex-col gap-0.5 border border-warm-200 dark:border-warm-700 rounded p-1">
-          <div v-if="loadingConfigs" class="text-xs text-warm-500 p-2">{{ t("graph.chat.loading") }}</div>
-          <button v-for="cfg in filteredConfigs" :key="cfg.path" type="button" class="text-left px-2 py-1.5 rounded text-xs" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-100 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
+          <div v-if="loadingConfigs" class="kt-text-caption text-warm-500 p-2">{{ t("graph.chat.loading") }}</div>
+          <button v-for="cfg in filteredConfigs" :key="cfg.path" type="button" class="text-left px-2 py-1.5 rounded kt-text-body" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-100 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
             <div class="font-medium">{{ cfg.name }}</div>
             <div v-if="cfg.description" class="text-warm-500 truncate">{{ cfg.description }}</div>
           </button>
-          <div v-if="!loadingConfigs && !filteredConfigs.length" class="text-xs text-warm-400 p-2">{{ t("graph.quickAdd.noConfigs") }}</div>
+          <div v-if="!loadingConfigs && !filteredConfigs.length" class="kt-text-caption text-warm-400 p-2">{{ t("graph.quickAdd.noConfigs") }}</div>
         </div>
-        <label class="flex flex-col gap-1 text-xs">
+        <label class="flex flex-col gap-1 kt-text-caption">
           <span class="text-warm-500">{{ t("graph.quickAdd.name") }}</span>
-          <input id="graph-add-name" v-model="name" class="input-field text-xs font-mono" />
+          <input id="graph-add-name" v-model="name" class="input-field font-mono" />
         </label>
-        <label v-if="contextHandle === 'send'" class="flex flex-col gap-1 text-xs">
+        <label v-if="contextHandle === 'send'" class="flex flex-col gap-1 kt-text-caption">
           <span class="text-warm-500">{{ t("graph.quickAdd.bridgeChannel") }}</span>
-          <input id="graph-add-bridge" v-model="channelName" class="input-field text-xs font-mono" />
+          <input id="graph-add-bridge" v-model="channelName" class="input-field font-mono" />
         </label>
       </template>
 
       <template v-else>
-        <label class="flex flex-col gap-1 text-xs">
+        <label class="flex flex-col gap-1 kt-text-caption">
           <span class="text-warm-500">{{ t("graph.quickAdd.channelName") }}</span>
-          <input id="graph-add-channel" v-model="channelName" class="input-field text-xs font-mono" />
+          <input id="graph-add-channel" v-model="channelName" class="input-field font-mono" />
         </label>
-        <label v-if="!contextCreature" class="flex flex-col gap-1 text-xs">
+        <label v-if="!contextCreature" class="flex flex-col gap-1 kt-text-caption">
           <span class="text-warm-500">{{ t("graph.quickAdd.description") }}</span>
-          <input id="graph-add-channel-desc" v-model="description" class="input-field text-xs" />
+          <input id="graph-add-channel-desc" v-model="description" class="input-field" />
         </label>
       </template>
 
-      <div v-if="nameTaken" class="text-xs text-coral">{{ t("graph.quickAdd.nameTaken") }}</div>
+      <div v-if="nameTaken" class="kt-text-caption text-coral">{{ t("graph.quickAdd.nameTaken") }}</div>
     </form>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <button type="button" class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">{{ t("graph.action.cancel") }}</button>
-        <button type="submit" :form="formId" class="btn-primary text-xs px-3 py-1.5" :disabled="!canSubmit || busy">{{ t("graph.action.create") }}</button>
+        <button type="button" class="btn-secondary px-3 py-1.5" @click="$emit('close')">{{ t("graph.action.cancel") }}</button>
+        <button type="submit" :form="formId" class="btn-primary px-3 py-1.5" :disabled="!canSubmit || busy">{{ t("graph.action.create") }}</button>
       </div>
     </template>
   </ModalShell>
@@ -63,6 +61,7 @@
 <script setup>
 import { computed, onMounted, ref, useId, watch } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import ModalShell from "@/design/ModalShell.vue"
 import { configAPI } from "@/platform/api/api"
 import { channelNodeId } from "@/features/graph/model/data/model"

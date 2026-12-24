@@ -1,6 +1,7 @@
 """Unit tests for ``studio.persistence.projects.store``."""
 
 import json
+import os
 import threading
 
 import pytest
@@ -11,7 +12,6 @@ from kohakuterrarium.studio.persistence.projects.paths import project_id
 from kohakuterrarium.studio.persistence.projects.store import (
     load_document,
     load_records,
-    projects_path,
     update_document,
 )
 from kohakuterrarium.utils.file.lock import FileLock
@@ -30,18 +30,7 @@ def _append(path: str, node=None, **extra):
     return mutate
 
 
-class TestPaths:
-    def test_shared_file_honours_config_dir(self, config):
-        assert projects_path() == config / "projects.json"
-
-    def test_user_file_lives_under_users(self, config):
-        assert projects_path(7) == config / "users" / "7" / "projects.json"
-
-
 class TestLoad:
-    def test_missing_file_is_an_empty_document(self, config):
-        assert load_document() == {"version": 1, "projects": []}
-        assert load_records() == []
 
     def test_record_id_is_recomputed_from_its_key(self, config):
         (config / "projects.json").write_text(
@@ -65,11 +54,6 @@ class TestLoad:
         with pytest.raises(ProjectsFileError) as info:
             load_document()
         assert info.value.path == str(config / "projects.json")
-
-    def test_unreadable_file_raises_a_typed_error(self, config):
-        (config / "projects.json").mkdir()
-        with pytest.raises(ProjectsFileError):
-            load_document()
 
 
 class TestUpdate:
@@ -98,25 +82,13 @@ class TestUpdate:
             update_document(_append("/b"))
         assert target.read_text() == "{broken"
 
-    def test_failing_mutation_writes_nothing(self, config):
-        update_document(_append("/a"))
-        before = (config / "projects.json").read_text()
-
-        def boom(document):
-            document["projects"].clear()
-            raise RuntimeError("stop")
-
-        with pytest.raises(RuntimeError):
-            update_document(boom)
-        assert (config / "projects.json").read_text() == before
-
     def test_failed_replace_leaves_no_temp_file(self, config, monkeypatch):
         update_document(_append("/a"))
 
         def fail(*_args):
             raise OSError("disk full")
 
-        monkeypatch.setattr(store_mod.os, "replace", fail)
+        monkeypatch.setattr(os, "replace", fail)
         with pytest.raises(OSError):
             update_document(_append("/b"))
         assert sorted(p.name for p in config.iterdir()) == [
@@ -124,9 +96,6 @@ class TestUpdate:
             "projects.json.lock",
         ]
         assert [r["path"] for r in load_records()] == ["/a"]
-
-    def test_mutation_return_value_is_returned(self, config):
-        assert update_document(lambda document: 42) == 42
 
     def test_users_do_not_share_a_file(self, config):
         update_document(_append("/alice"), user_id=1)

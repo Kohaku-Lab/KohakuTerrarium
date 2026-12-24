@@ -40,6 +40,7 @@ def test_only_full_runs_take_every_macos_version(event, macos):
         ("pull_request", ["src/a.py", "docs/packaging/desktop/x.md"], False),
         ("pull_request", [], False),
         ("pull_request", ["src/a.py", "packaging/desktop/README.md"], True),
+        ("pull_request", ["packaging/icons/app.icns"], True),
         ("pull_request", [".github/workflows/ci.yml"], True),
         ("pull_request", None, True),
         ("push", None, True),

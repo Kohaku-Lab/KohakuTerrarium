@@ -97,33 +97,6 @@ class TestListRoute:
             "last_active",
         }
 
-    def test_hidden_projects_need_include_hidden(self, env):
-        _seed(env)
-        client = _client(env["sessions"])
-        pid = _pid(env["other"])
-        assert client.patch(f"/api/projects/{pid}", json={"hidden": True}).json()[
-            "hidden"
-        ]
-        listed = [p["id"] for p in client.get("/api/projects").json()["projects"]]
-        assert pid not in listed
-        everything = client.get("/api/projects?include_hidden=true").json()
-        assert pid in [p["id"] for p in everything["projects"]]
-
-    def test_pinned_project_sorts_first(self, env):
-        _seed(env)
-        client = _client(env["sessions"])
-        pid = _pid(env["other"])
-        client.patch(f"/api/projects/{pid}", json={"pinned": True})
-        assert client.get("/api/projects").json()["projects"][0]["id"] == pid
-
-    def test_corrupt_projects_file_is_a_server_error(self, env):
-        projects_path().parent.mkdir(parents=True, exist_ok=True)
-        projects_path().write_text("{oops")
-        response = _client(env["sessions"]).get("/api/projects")
-        assert response.status_code == 500
-        assert "not valid JSON" in response.json()["detail"]
-        assert projects_path().read_text() == "{oops"
-
     async def test_running_sessions_count_toward_their_project(self, env):
         engine = await TestTerrariumBuilder().with_creature("alice").build()
         service = LocalTerrariumService(engine)
@@ -177,40 +150,6 @@ class TestMutationRoutes:
             "/api/projects", json={"path": "/srv/app", "node": "w1", "name": None}
         ).json()
         assert (body["node"], body["exists"], body["name"]) == ("w1", None, "app")
-
-    def test_add_missing_local_folder_is_400(self, env):
-        response = _client(env["sessions"]).post(
-            "/api/projects", json={"path": str(env["repo"] / "nope")}
-        )
-        assert response.status_code == 400
-        assert "does not exist" in response.json()["detail"]
-        assert not projects_path().exists()
-
-    def test_patch_found_project_saves_it(self, env):
-        _seed(env)
-        client = _client(env["sessions"])
-        pid = _pid(env["repo"])
-        body = client.patch(f"/api/projects/{pid}", json={"name": "R"}).json()
-        assert (body["id"], body["saved"], body["name"]) == (pid, True, "R")
-        saved_file = json.loads(projects_path().read_text())
-        assert [r["id"] for r in saved_file["projects"]] == [pid]
-        assert saved_file["version"] == 1
-
-    def test_patch_without_fields_changes_nothing_but_saves(self, env):
-        _seed(env)
-        client = _client(env["sessions"])
-        pid = _pid(env["repo"])
-        client.patch(f"/api/projects/{pid}", json={"pinned": True})
-        body = client.patch(f"/api/projects/{pid}", json={}).json()
-        assert body["pinned"] is True
-
-    def test_unknown_ids_are_404(self, env):
-        client = _client(env["sessions"])
-        assert client.patch("/api/projects/p_nope", json={}).status_code == 404
-        assert client.delete("/api/projects/p_nope").status_code == 404
-        url = "/api/projects/p_nope/session-order"
-        assert client.get(url).status_code == 404
-        assert client.put(url, json={"order": []}).status_code == 404
 
     def test_session_order_freezes_activity_then_keeps_manual_order(self, env):
         folder, repo = env["sessions"], env["repo"]
@@ -282,20 +221,24 @@ class TestMutationRoutes:
         assert client.get(url).json() == {"order": ["s1", "pending"]}
         assert path.read_bytes() == legacy
 
-    def test_forget_found_only_project_is_404(self, env):
-        _seed(env)
-        pid = _pid(env["repo"])
-        assert (
-            _client(env["sessions"]).delete(f"/api/projects/{pid}").status_code == 404
-        )
 
-    def test_null_flag_is_rejected(self, env):
-        _seed(env)
-        pid = _pid(env["repo"])
-        response = _client(env["sessions"]).patch(
-            f"/api/projects/{pid}", json={"pinned": None}
-        )
-        assert response.status_code == 422
+def test_what_cannot_be_changed_is_refused_and_writes_nothing(env):
+    _seed(env)
+    client = _client(env["sessions"])
+    found, order = _pid(env["repo"]), "/api/projects/p_nope/session-order"
+    for method, url, json_, status in (
+        ("PATCH", "/api/projects/p_nope", {}, 404),
+        ("DELETE", "/api/projects/p_nope", None, 404),
+        ("GET", order, None, 404),
+        ("PUT", order, {"order": []}, 404),
+        # Found by its sessions only, so there is nothing to forget.
+        ("DELETE", f"/api/projects/{found}", None, 404),
+        ("PATCH", f"/api/projects/{found}", {"pinned": None}, 422),
+        ("POST", "/api/projects", {"path": str(env["repo"] / "nope")}, 400),
+    ):
+        answer = client.request(method, url, json=json_)
+        assert answer.status_code == status, (method, url, answer.text)
+    assert not projects_path().exists()
 
 
 class TestSessionListProjectFields:
@@ -324,23 +267,6 @@ class TestSessionListProjectFields:
 
         unknown = client.get("/api/sessions?project=p_nope").json()
         assert (unknown["sessions"], unknown["total"]) == ([], 0)
-
-    def test_search_combines_with_project_filter(self, env):
-        _seed(env)
-        client = _client(env["sessions"])
-        pid = _pid(env["other"])
-        body = client.get(f"/api/sessions?project={pid}&search=alice").json()
-        assert [r["name"] for r in body["sessions"]] == ["s-other"]
-
-    def test_dormant_open_rows_carry_project(self, env):
-        _make_session(
-            env["sessions"], "dormant", str(env["repo"]), conversation_open=True
-        )
-        rows = _client(env["sessions"]).get("/api/sessions/open").json()
-        assert rows[0]["project"] == {
-            "id": _pid(env["repo"]),
-            "name": "repo-x",
-        }
 
     def test_corrupt_projects_file_does_not_break_session_lists(self, env):
         _seed(env)

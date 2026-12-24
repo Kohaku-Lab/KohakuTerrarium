@@ -216,7 +216,7 @@ export default {
   "settings.desc.mcp": "MCP servers that creatures can call.",
   "settings.desc.runtime": "How sessions are summarised and which Drives creatures may hold.",
   "settings.desc.account": "Your account and provider usage.",
-  "settings.desc.sites": "Machines connected to this lab.",
+  "settings.desc.sites": "Other computers whose creatures work together with the ones here.",
   "settings.desc.software": "Version, updates, install details and diagnostics.",
   "settings.desc.storage": "What KohakuTerrarium keeps on the disk.",
   "settings.nav.search": "Search settings",
@@ -243,6 +243,9 @@ export default {
   "software.status.available": "Version {version} is available",
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
+  "software.package.updates": "KT was installed by {manager}, which also updates it:",
+  "software.package.noSource": "{manager} does not know our source yet.",
+  "software.package.addSource": "How to add it",
   "software.status.unknown": "Not checked yet",
   "software.status.checked": "Checked {time}",
   "software.action.check": "Check for updates",
@@ -563,6 +566,8 @@ export default {
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
   "chat.bgResultMany": ({ count }) =>
     `${count} background result${count === 1 ? "" : "s"} delivered`,
+  "chat.processingMcp": "KohakUwUing... (connecting MCP servers…)",
+  "chat.processingMcpBg": "KohakUwUing... (connecting MCP servers… + background jobs: {n})",
   "chat.processingRecovery": "KohakUwUing... (recovering model connection…)",
   "chat.processingRecoveryBg":
     "KohakUwUing... (recovering model connection… + background jobs: {n})",
@@ -830,6 +835,7 @@ export default {
   "studio.frame.discard": "Discard",
   "studio.frame.back": "Back",
   "studio.frame.unsaved": "unsaved",
+  "studio.frame.notSaved": "Not saved, your changes are still here: {reason}",
 
   "studio.common.loading": "Loading…",
   "studio.common.error": "Error",
@@ -1167,6 +1173,7 @@ export default {
   "settings.desktop.backendState.restarting": "restarting",
   "settings.desktop.backendState.failed": "stopped",
   "settings.desktop.runtimeTitle": "Runtime",
+  "settings.desktop.runtimePackage": "{version}, installed by {manager}",
   "settings.desktop.runtimeSummary": "Active {active}, shipped with this app {shipped}",
   "settings.desktop.runtimeNewer":
     "This app ships {version}, which replaces the active runtime when the backend restarts.",
@@ -1242,13 +1249,11 @@ export default {
   "shell.stats.errorsAccumulated": "accumulated since startup",
 
   // ─── Cluster (lab-host multi-node UI surface) ───────────────────
-  "cluster.pill.hostOnly": "LAB · host-only",
   "cluster.pill.sites": ({ n }) => `LAB · ${n} machine${n === 1 ? "" : "s"}`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} machine${n === 1 ? "" : "s"} connected to this lab — click for details`,
   "cluster.popover.title": "Connected machines",
   "cluster.popover.close": "Close",
-  "cluster.site.host": "host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "creature" : "creatures"}`,
   "cluster.chat.crossSiteBadge": "cross-machine",
   "cluster.spawn.label": "Run on",
@@ -1256,7 +1261,6 @@ export default {
   "cluster.disconnect.body": ({ site }) => `${site} is away. The chat goes on when it is back.`,
   "cluster.graphEditor.crossSiteEdge": "Cross-machine channel forwarded via terrarium.broadcast",
   "cluster.settings.title": "Machines",
-  "cluster.settings.empty": "No other machine can join while KT runs without lab-host mode.",
   "cluster.settings.headers.site": "Machine",
   "cluster.settings.headers.status": "Status",
   "cluster.settings.headers.creatures": "Creatures",
@@ -1273,23 +1277,11 @@ export default {
   "cluster.settings.isBlocked": "Blocked",
   "cluster.settings.unblock": "Unblock",
   "cluster.settings.unblocked": ({ node }) => `Unblocked ${node}`,
-  "cluster.settings.spawnClient": "Spawn client…",
-  "cluster.settings.rotateToken": "Rotate pairing token",
-  "cluster.settings.rotateConfirm":
-    "Rotate the pairing token? New joins must use the new token; existing connections are not evicted.",
-  "cluster.settings.tokenRotated": "Pairing token rotated — share the new value securely.",
 
-  "cluster.wizard.title": "Spawn a lab client",
-  "cluster.wizard.description":
-    "Run the command below in a terminal of the machine that is to join. Nothing is executed there from here.",
   "cluster.wizard.hostUrl": "Host URL (ws://…)",
-  "cluster.wizard.token": "Pairing token",
-  "cluster.wizard.tokenPlaceholder": "Paste the freshly-rotated token",
-  "cluster.wizard.tokenHint": "Never paste it in chat or commit it to a repo.",
   "cluster.wizard.encrypted": "This connection is encrypted.",
   "cluster.wizard.unencrypted":
     "This connection is not encrypted: others on the network between can read the token, conversations and model logins. That is fine in a network of your own or a VPN; otherwise use a wss:// address.",
-  "cluster.wizard.workerName": "Name of the machine",
   "cluster.wizard.command": "Command",
   "cluster.wizard.copy": "Copy",
   "cluster.wizard.copied": "Command copied to clipboard",
@@ -1519,6 +1511,7 @@ export default {
   "graph.toolbar.channelHubs": "Channel hubs",
   "graph.toolbar.channelInline": "Channels inline",
   "graph.toolbar.search": "Find creature or channel",
+  "graph.toolbar.searchShort": "Search",
   "graph.toolbar.focusHint": "Fade everything outside the selection's neighbourhood",
   "graph.toolbar.focus": "Focus",
   "graph.toolbar.sampleHint": "Preview the graph with generated sample data",
@@ -1526,6 +1519,8 @@ export default {
   "graph.toolbar.sample": ({ name }) => `Sample: ${name}`,
   "graph.toolbar.relayout": "Re-run layout (drops dragged positions)",
   "graph.toolbar.fit": "Fit to view",
+  "graph.note.fits": "The view is fitted already",
+  "graph.note.arranged": "Everything is in its place already",
   "graph.toolbar.hideMinimap": "Hide minimap (Display in the toolbar brings it back)",
   "graph.toolbar.add": "Add",
   "graph.groupBy.auto": "Group: auto",

@@ -12,7 +12,7 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
-    <table v-else class="w-full kt-text-body">
+    <table v-else class="w-full kt-text-body whitespace-nowrap">
       <thead class="kt-text-caption text-warm-500 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.title") }}</th>
@@ -24,14 +24,14 @@
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="row.drive_id" class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40 cursor-pointer" :data-test="`status-drive-${row.drive_id}`" @click="ctx.openSide('drive', { driveId: row.drive_id })">
-          <td class="px-4 py-1.5 font-medium text-warm-800 dark:text-warm-100 truncate max-w-80">{{ row.title || row.drive_id }}</td>
+          <td class="px-4 py-1.5 font-medium text-warm-800 dark:text-warm-100 truncate w-full max-w-0 min-w-32">{{ row.title || row.drive_id }}</td>
           <td class="px-2 py-1.5">
-            <span class="inline-flex items-center gap-1" :class="TONE_TEXT[statusDisplay(row.status).tone]"><span :class="statusDisplay(row.status).icon" />{{ driveStatus(row.status) }}</span>
+            <span class="inline-flex items-center gap-1 whitespace-nowrap" :class="TONE_TEXT[statusDisplay(row.status).tone]"><span :class="statusDisplay(row.status).icon" />{{ driveStatus(row.status) }}</span>
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="kt-text-caption px-2 py-1.5 text-warm-500">{{ row.kind || "—" }}</td>
-          <td class="px-2 py-1.5 text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner) }}</td>
-          <td class="px-4 py-1.5 text-warm-600 dark:text-warm-300">{{ assigneeName(row.assignee_creature_id) }}</td>
+          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner) }}</td>
+          <td class="px-4 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ assigneeName(row.assignee_creature_id) }}</td>
         </tr>
       </tbody>
     </table>

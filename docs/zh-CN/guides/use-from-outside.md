@@ -1,6 +1,6 @@
 ---
 title: 在外面使用
-summary: 用手机或平板使用电脑上的 KT。开关会打开一个有检查的入口，扫描二维码配对设备，并在电脑上允许它。
+summary: 用手机或平板使用电脑上的 KT，或让 ChatGPT 这类 agent 使用电脑。开关会打开一个有检查的入口，扫描二维码配对设备，并在电脑上允许它。
 tags:
   - guides
   - deployment
@@ -9,7 +9,7 @@ tags:
 
 # 在外面使用
 
-这一页说明怎么在手机、平板或另一台电脑上使用你的 KT，以及怎么再关掉。生物仍在这台电脑上运行；要让生物也在第二台电脑上运行，请看 [Laboratory](laboratory.md)。
+这一页说明怎么在手机、平板或另一台电脑上使用你的 KT，以及怎么[让 ChatGPT 这类 agent 使用这台电脑](#让-agent-使用这台电脑)。生物仍在这台电脑上运行；要让生物也在第二台电脑上运行，请看 [Laboratory](laboratory.md)。
 
 电脑上的开关会为其他设备打开一个网址。用手机扫描二维码、核对数字，再允许手机。整个过程不需要密码。
 
@@ -23,6 +23,7 @@ tags:
 | 选择另一种连接方式 | 设置 → **在外面使用** | | `kt serve tunnel --way <way>` |
 | 允许新的设备 | 电脑上的询问 | | `kt serve tunnel` 的询问 |
 | 查看与删除设备 | 设置 → **在外面使用** → **已配对的设备** | | `kt serve tunnel status`、`kt serve tunnel remove <id>` |
+| 让 ChatGPT 这类 agent 进来、看它做了什么、删除它 | 设置 → **在外面使用** → **agent** | | [`kt mcp-serve`](mcp-server.md) |
 
 ## 打开
 
@@ -80,11 +81,12 @@ KT 必须正在运行（`kt serve start` 或桌面应用）。KT 需要登录时
 1. 按 **设置**，粘贴[你账号的密钥](https://dashboard.ngrok.com/get-started/your-authtoken)。KT 把它存在配置文件夹，不会再显示。
 2. 网址留空就使用账号的免费网址，也可以输入付费方案的网址。
 
-ngrok 的免费方案每月有上限（20,000 个请求和 1 GB），第一次打开前会先显示提醒页。如果 `kt mcp-serve` 已经在用同一个 ngrok 网址，两者只能开一个。
+ngrok 的免费方案每月有上限（20,000 个请求和 1 GB），第一次打开前会先显示提醒页。
 
 两种固定网址都一样：
 
 - 原本开着的网址，在 KT 启动时和连接中断后会自动再打开，按 **关闭** 就不会。
+- 如果 `kt mcp-serve` 也开着同一个网址，两边都会说明，见[两个程序用同一个网址](mcp-server.md#两个程序用同一个网址)。
 - 两个 KT 服务器共用同一个配置文件夹时，只有一个会打开这个网址；它停止后由另一个接手。
 - 所有内容都会经过该公司，它看得到。
 - **重新设置**（`kt serve tunnel forget <way>`）会关闭网址，并从 KT 移除它的设置和设备。隧道和 DNS 记录会留在你的 Cloudflare 账号，登录信息会留在 `.cloudflared`。KT 下次会再使用同一个隧道，不再需要的东西请在那里删除。
@@ -100,6 +102,54 @@ ngrok 的免费方案每月有上限（20,000 个请求和 1 GB），第一次�
 ## 已配对的设备
 
 列表会显示每台设备，以及它上次使用的时间。**移除** 会让它立刻断开。设备会一直保持配对，直到你移除它；90 天没有使用的会标示出来。在设备上使用 **设置 → 在外面使用 → 解除配对** 也有相同效果。
+
+## 让 agent 使用这台电脑
+
+ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台电脑的文件夹里工作：读写文件、执行命令。全部都在 **设置 → 在外面使用 → agent**，不需要终端。
+
+1. 选一个或多个文件夹。agent 执行的命令也碰得到电脑的其他地方；文件夹是它工作的位置，不是围墙。
+2. 选 agent 怎么连到这台电脑，也就是[连接方式](#连接方式)里能从互联网连进来的那几种。这里没有家庭网络，因为登录需要加密的网址。
+3. 按 **打开**。页面会显示网址，和 ChatGPT、Claude 等 agent 的步骤。
+4. agent 会打开一个有数字的页面，电脑也会显示同一个数字并询问，按 **允许**。每个 agent 只要一次。
+
+按下 **打开** 或 **显示步骤** 后的 15 分钟内，询问会自动跳出来；之后则列在同一个页面上。一个请求最多等十分钟。
+
+| agent | 怎么进来 |
+|---|---|
+| ChatGPT、claude.ai | 照页面上的步骤贴上网址，再按允许 |
+| Claude Code | `claude mcp add --transport http kt <网址>`，再用 `/mcp` 登录 |
+| 不会登录的 agent | **其他 → 生成网址**：专用、含钥匙的网址。拿到这个网址的人就进得来 |
+
+你的账号要能加入自己的服务器：
+
+- ChatGPT：[商务、企业和教育方案](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)确定能用；商务方案要由管理员或所有者加入。其他方案 OpenAI 没有说明：在 `chatgpt.com/plugins` 按 **+**，没有 **Add custom MCP server** 就是你的账号还不能用。不用到设置里找开发者模式，用不到它。
+- Claude：[每个方案都可以，免费方案一个](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)。Team 和 Enterprise 要由所有者先加入。
+
+**临时网址**每次都不同。KT 结束或连接中断后，要在 ChatGPT 或 Claude 里移除 KT、用新网址重新加入，再允许一次。用你自己的域名或 ngrok 时，重新启动后会自动再打开，不会再问。
+
+**OpenAI 的隧道**只给 ChatGPT 用，没有公开网址。这是实验功能：用 OpenAI 的程序和替身服务试过，还没有用真的账号试过。
+
+1. 在 OpenAI 平台创建一条[隧道](https://platform.openai.com/settings/organization/tunnels)，和一把有隧道 **Read**、**Use** 权限的[密钥](https://platform.openai.com/settings/organization/api-keys)。
+2. 下载 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 并解压。KT 不会代为下载。在 Mac 上请先在终端里运行一次：macOS 可能要你先允许它运行。
+3. 选 **OpenAI 的隧道**，填隧道的代号、密钥，和程序的位置。KT 把密钥存在配置文件夹，不会再显示。然后按 **打开**。
+4. 在 ChatGPT 的 **Connection** 选 **Tunnel**，不用贴网址。
+
+这里没有登录，所以也不会询问：在 OpenAI 能使用这条隧道的人就进得来。ChatGPT 和其他 agent 一样有自己的一行；**移除** 也会关闭隧道。请让页面和 `kt mcp-serve` 各用一条隧道：共用一条时，OpenAI 可能把请求送到[其中任何一边](mcp-server.md#两个程序用同一个网址)，两边都会说明。
+
+每个允许过的 agent 自己一行，看得到上次使用的时间。**详情** 列出 KT 启动后最近的 50 次调用，还有两个开关：
+
+| 开关 | agent 得到什么 |
+|---|---|
+| **使用屏幕** | 在[电脑操作](computer-use.md)选的地方有自己的桌面 |
+| **管理 KT** | 整个 KT，和管理 KT 的[共生者](symbionts.md)一样：会话、生物，和它们的问题 |
+
+改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它们不会自己看。**移除** 会立刻把一个 agent 挡在外面，结束它启动的命令，并删除那些命令的结果，要再允许才能回来。**关闭** 会对所有 agent 这样做。
+
+每个 agent 只看得到自己那些命令的结果。别的 agent 的命令，它只看得到现在正在执行的，看不到输出；挡到它时，它可以停掉。使用同一把密钥的脚本算作同一个 agent。
+
+手机和 agent 是分开的：两边各自打开和关闭。它们可以用同一种连接方式、共用网址，也可以各用一种。agent 碰不到 KT 自己的页面；只开给 agent 的网址，配对过的手机也进不来。
+
+[`kt mcp-serve`](mcp-server.md) 在终端里做同样的事，不需要 KT 服务器。两者用同一份文件夹列表，也可以同时开着，各有自己的网址；同一个固定网址则由先打开的那一个使用。
 
 ## 其他 KohakuTerrarium 的网页
 
@@ -123,6 +173,18 @@ ngrok 的免费方案每月有上限（20,000 个请求和 1 GB），第一次�
 - 没有配对的设备不管请求哪个路径，都只会得到配对页面。
 - 显示二维码前，KT 会像陌生人一样连到自己的网址，之后每 30 分钟再试一次。如果进得去，就会关闭网址。
 - KT 只存储设备密钥的哈希值。
+
+## 前面再加一道 Cloudflare 的登录
+
+用自己的域名时，可以让 Cloudflare 先要求登录，才看得到 KT（Cloudflare Access，属于 Zero Trust）。这不是必要的：KT 自己会检查每个请求。
+
+1. 先在 KT 打开这个网址。
+2. 到 [dash.cloudflare.com](https://dash.cloudflare.com) 打开 **Zero Trust**。第一次要取团队名称并选方案；免费方案也会要你填付款资料，但不收费。
+3. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname**，选 KT 的网址。
+4. 新增一条规则，动作选 **Allow**，对象选 **Emails**，填你自己的邮箱。
+5. 也给 agent 用的话，再打开这个应用：**Edit → Destinations → Manage public paths**，加入 `/agents/*` 和 `/.well-known/*`。这些路径只由 KT 检查；有数字的那个页面仍在登录后面。
+
+KT 检查自己的网址时认得 Cloudflare 的登录，会让网址继续开着。
 
 ## 自己架设的隧道
 

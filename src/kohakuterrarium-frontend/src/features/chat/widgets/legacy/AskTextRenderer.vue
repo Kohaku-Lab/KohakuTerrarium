@@ -6,12 +6,9 @@
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
     <div v-if="spec.prompt" class="kt-text-body py-2 px-1">{{ spec.prompt }}</div>
-    <!-- At a narrow sidebar width the input + Send + Cancel cannot share a
-         row; ``flex-wrap`` drops the buttons below the input instead of
-         overflowing the card, and the min-width floor stops the flex-1
-         input from collapsing to 0px. -->
+    <!-- In a narrow card the buttons stand below the field, which keeps room for words. -->
     <div v-if="!isResolved" class="flex gap-2 items-stretch flex-wrap" data-kept-typing>
-      <el-input v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :type="spec.multiline ? 'textarea' : 'text'" :autosize="spec.multiline ? { minRows: 3, maxRows: 12 } : false" autofocus class="flex-1 !min-w-[4rem]" @keydown.enter.exact.prevent="onSubmit" />
+      <el-input v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :type="spec.multiline ? 'textarea' : 'text'" :autosize="spec.multiline ? { minRows: 3, maxRows: 12 } : false" autofocus class="flex-1 !min-w-[min(100%,12rem)]" @keydown.enter.exact.prevent="onSubmit" />
       <el-button type="primary" :disabled="!textValue.trim()" @click="onSubmit">{{ t("chat.widget.send") }}</el-button>
       <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
     </div>

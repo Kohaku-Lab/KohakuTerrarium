@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.files import newest_sessions
 from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
 from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
@@ -340,3 +341,37 @@ async def test_a_history_joined_from_two_names_moves_as_one(
         assert (said(saved, "alpha"), said(saved, key)) == (["one", "two"], ["other"])
     finally:
         saved.close()
+
+
+async def test_a_new_creature_has_nothing_of_a_removed_one_with_its_name(tmp_path):
+    persistent = [{"name": "persistent"}]
+
+    def worker():
+        return AgentConfig(name="worker", system_prompt="test", plugins=persistent)
+
+    def state_of(creature):
+        messages = creature.agent.controller.conversation.to_messages()
+        return (
+            [one["content"] for one in messages if one["role"] == "user"],
+            creature.agent.plugins.get_plugin("persistent").state.on,
+            "Speak French." in creature.agent.get_system_prompt(),
+        )
+
+    async with Terrarium(session_dir=str(tmp_path), pwd=str(tmp_path)) as engine:
+        lead = await _add(engine, "lead", "lead")
+        llm = ScriptedLLM(["ack"] * 5)
+        old = await engine.add_creature(worker(), graph=lead.graph_id, llm=llm)
+        await old.run("the old task")
+        old.agent.update_system_prompt("Speak French.")
+        old.agent.plugins.get_plugin("persistent").set_mode(True)
+        assert state_of(old) == (["the old task"], True, True)
+        await engine.remove_creature(old)
+        await engine.add_creature(worker(), graph=lead.graph_id, llm=llm)
+
+    [path] = newest_sessions(tmp_path)
+    async with await Terrarium.resume(path, llm=ScriptedLLM(["ack"])) as engine:
+        [new] = [one for one in engine.list_creatures() if one.name == "worker"]
+        assert state_of(new) == ([], False, False)
+        # What the old one said is still in the session.
+        store = new.agent.session_store
+        assert "the old task" in str(store.get_events("worker"))

@@ -7,7 +7,12 @@
 import { offeredAction } from "@/features/cluster/away/absent"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { visibleChannels } from "@/features/session/model/sessionChannels"
-import { creatureState, creatureStatus, isPrivileged } from "@/features/session/model/sessionModel"
+import {
+  creatureState,
+  creatureStatus,
+  creatureWork,
+  isPrivileged,
+} from "@/features/session/model/sessionModel"
 
 /** A token count as "950", "12.3K", "400K", "1M", "2.5M". */
 export function formatTokens(n) {
@@ -110,6 +115,7 @@ export function contextRows(
 export const STATE_TONE = {
   processing: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   idle: "bg-amber/15 text-amber-shadow dark:text-amber-light",
+  outage: "bg-amber/15 text-amber-shadow dark:text-amber-light",
   stopped: "bg-warm-100 dark:bg-warm-800 text-warm-500",
   away: "bg-warm-100 dark:bg-warm-800 text-warm-500",
 }
@@ -117,12 +123,20 @@ export const STATE_TONE = {
 /**
  * One row per creature, privileged first: {id, name, key, status, state, model,
  * tokens, job, homeNode, privileged, action, absence}. `action` is its
- * `offeredAction`, `absence` what `absentLine` needs of one that is away. `state` is its `creatureState`; `job` is the newest running job owned
- * by that creature's tab, or null. Store maps are read by chat tab key.
+ * `offeredAction`, `absence` what `absentLine` needs of one that is away. `state` is
+ * its `creatureState`; `job` is the newest running job owned by that creature's tab,
+ * or null. Store maps are read by chat tab key.
  */
 export function agentRows(
   instance,
-  { tokenUsage = {}, runningJobs = {}, modelByTab = {}, processing = {}, rootName = null } = {},
+  {
+    tokenUsage = {},
+    runningJobs = {},
+    modelByTab = {},
+    processing = {},
+    outages = {},
+    rootName = null,
+  } = {},
 ) {
   const jobsByTab = new Map()
   for (const [id, job] of Object.entries(runningJobs)) {
@@ -141,7 +155,10 @@ export function agentRows(
         name: c.name,
         key,
         status: creatureStatus(c),
-        state: creatureState(creatureStatus(c), processing[key] || jobsByTab.has(key)),
+        state: creatureState(
+          creatureStatus(c),
+          creatureWork({ processingByTab: processing, runningJobs, outageByTab: outages }, key),
+        ),
         model: info.llmName || c.llm_name || info.model || c.model || "",
         tokens: (usage.prompt || 0) + (usage.completion || 0),
         job: jobsByTab.get(key) || null,
@@ -149,7 +166,7 @@ export function agentRows(
         privileged: isPrivileged(c),
         guest: !!c.guest,
         action: offeredAction(c, creatureStatus(c)),
-        absence: { awaySince: c.awaySince, held: c.held, silent: c.silent },
+        absence: { awaySince: c.awaySince, held: c.held, silent: c.silent, notBack: c.notBack },
       }
     })
     .sort((a, b) => Number(b.privileged) - Number(a.privileged))

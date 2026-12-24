@@ -31,13 +31,12 @@ afterEach(() => {
 })
 
 describe("chat store — rename", () => {
-  it("retargets groups, drafts, root alias and rejects stale history", async () => {
+  it("retargets tabs, drafts, root alias and rejects stale history", async () => {
     const chat = useChatStore()
     chat._instanceId = "g"
     chat._instanceGraphId = "g"
     chat.tabs = ["alice", "root", "new"]
     chat.activeTab = "alice"
-    chat.groups = { panel: { tabs: ["alice", "root", "new"], activeTab: "alice", draftText: "" } }
     chat.messagesByTab.alice = [{ id: "m", role: "assistant", content: "Current" }]
     chat._rootSourceName = "leader"
     chat.messagesByTab.root = []
@@ -57,24 +56,20 @@ describe("chat store — rename", () => {
     const stale = chat._resyncHistory("alice", { full: true })
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"))
     localStorage.setItem("kt.chat.draft.g.alice", "draft")
-    localStorage.setItem("kt.chat.draft.g.alice.panel", "group draft")
     chat.processingByTab.new = true
     chat.branchViewByTab.new = { 9: "obsolete" }
     localStorage.setItem("kt.chat.draft.g.new", "obsolete draft")
-    localStorage.removeItem("kt.chat.draft.g.alice")
     chat.retarget("alice", "new")
     expect(chat.processingByTab.new).toBeUndefined()
     expect(chat.branchViewByTab.new).toBeUndefined()
-    expect(localStorage.getItem("kt.chat.draft.g.new")).toBeNull()
+    expect(localStorage.getItem("kt.chat.draft.g.new")).toBe("draft")
+    expect(localStorage.getItem("kt.chat.draft.g.alice")).toBeNull()
     finish({ events: [{ type: "user_message", content: "Obsolete" }] })
     await stale
     expect(chat.messagesByTab.new[0].content).toBe("Current")
     expect(chat.messagesByTab.alice).toBeUndefined()
     expect(chat.activeTab).toBe("new")
     expect(chat.tabs).toEqual(["new", "root"])
-    expect(chat.groups.panel.tabs).toEqual(["new", "root"])
-    expect(chat.groups.panel.activeTab).toBe("new")
-    expect(localStorage.getItem("kt.chat.draft.g.new.panel")).toBe("group draft")
     expect(connect).toHaveBeenCalledWith("g", chat._instanceGeneration, { allTabs: true })
     chat.messagesByTab.chief = [{ content: "obsolete" }]
     finish = null
@@ -561,6 +556,7 @@ describe("chat store — slash commands", () => {
     const [command, message] = wsSend.mock.calls.map(([frame]) => JSON.parse(frame))
     expect(command).toMatchObject({ type: "input", language: "ja" })
     expect(message).not.toHaveProperty("language")
+    expect(message.by).toBe("page")
   })
 
   it("keeps the newest forced inventory when an older request resolves last", async () => {

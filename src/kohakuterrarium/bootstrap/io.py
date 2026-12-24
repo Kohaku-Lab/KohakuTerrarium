@@ -8,7 +8,6 @@ be referenced without repeating module and class paths.
 from typing import Any
 
 from kohakuterrarium.builtins.inputs import (
-    CLIInput,
     create_builtin_input,
     is_builtin_input,
 )
@@ -25,9 +24,12 @@ from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_package_io
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+CLIInput = deferred("kohakuterrarium.builtins.inputs.cli:CLIInput")
 
 
 def _type_of(key: str, kind: Any) -> Any:

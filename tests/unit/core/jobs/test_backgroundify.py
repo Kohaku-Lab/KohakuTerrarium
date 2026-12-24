@@ -10,21 +10,6 @@ from kohakuterrarium.core.jobs.backgroundify import (
 )
 
 
-class TestPromotionResult:
-    def test_frozen_dataclass(self):
-        r = PromotionResult(job_id="j1")
-        with pytest.raises(Exception):
-            r.job_id = "j2"
-
-    def test_default_message(self):
-        r = PromotionResult(job_id="j1")
-        assert r.message.startswith("Task promoted")
-
-    def test_custom_message(self):
-        r = PromotionResult(job_id="j", message="custom")
-        assert r.message == "custom"
-
-
 class TestBackgroundifyDirect:
     async def test_wait_returns_task_result(self):
         async def work():

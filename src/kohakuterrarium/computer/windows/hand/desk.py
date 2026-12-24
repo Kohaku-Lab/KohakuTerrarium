@@ -1,6 +1,12 @@
 """The windows of one desk: which belong on it, where they lie, and which is on top."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+
+from kohakuterrarium.computer.windows.hand.arrivals import CREATURES, USERS, Arrivals
+from kohakuterrarium.computer.windows.hand.documents import Documents
+from kohakuterrarium.computer.windows.hand.listening import Listening
 
 SIZE = (1600, 1000)
 
@@ -38,19 +44,82 @@ class WindowsDesk:
     They lie behind the windows of the user. Which one is on top for the creature is
     kept here, as the order on the monitor belongs to the user. A window of the user
     that is taken in stays where it is on the monitor, and is only drawn on the desk.
+    So is a window of a program of the creature that opened with tabs of the user.
     """
 
-    def __init__(self, api) -> None:
+    def __init__(self, api, arrivals: Arrivals, documents: Documents) -> None:
         self._api = api
+        self._arrivals = arrivals
+        self.documents = documents
+        self.listening = Listening(api)
         self._order: list[int] = []
         # windows of the user on the desk, with their scale
         self._taken: dict[int, float] = {}
+        # own windows that were not put inside the desk yet
+        self._unplaced: set[int] = set()
         left, top, width, height = api.work_area()
         self._corner = left, top
         self.size = min(SIZE[0], width), min(SIZE[1], height)
 
+    def main_of(self, window: DeskWindow) -> int:
+        return self._api.main_of(window.id)
+
     def is_own(self, window: int) -> bool:
-        return self._api.process_of(window) in self._api.children()
+        """Whether it came with the work of the creature."""
+        return self._arrivals.kind(window) != USERS
+
+    def is_to_close(self, window: int) -> bool:
+        """Whether it goes at the end; one the user may have opened stays."""
+        return self._arrivals.kind(window) == CREATURES
+
+    def called_up(self, window: int) -> bool:
+        """Whether a step brought a window forward that the user had open before."""
+        return self._arrivals.called_up(window)
+
+    def just_came(self, window: int) -> bool:
+        return self._arrivals.just_came(window)
+
+    def acted_on(self, window: int) -> bool:
+        return self._arrivals.acted_on(window)
+
+    def acted_in(self) -> int:
+        """The window in which something is done now, or 0."""
+        return next((there for there in self._order if self.acted_on(there)), 0)
+
+    def is_at_work(self) -> bool:
+        """Whether something is being done now that can bring a window forward."""
+        return self._arrivals.is_at_work()
+
+    @contextmanager
+    def acting_on(self, window: int) -> Iterator[None]:
+        """While something is done in a window, it does not get the front by it."""
+        step = self._arrivals.begin(on=window)
+        try:
+            yield
+        finally:
+            self._arrivals.end(step)
+
+    def is_closing_menu(self, window: int) -> bool:
+        """Whether it has no title and is of a program in which a step does something:
+        the front goes on from it to a window of that program."""
+        if self._api.title(window):
+            return False
+        process = self._api.process_of(window)
+        return any(
+            self._api.process_of(there) == process and self.acted_on(there)
+            for there in self._order
+        )
+
+    def went_back(self, window: int) -> None:
+        self._arrivals.went_back(window)
+
+    def show_again(self, window: int) -> None:
+        """Show a window that gave up the front; one of the user where it lay."""
+        above = 0 if self.is_own(window) else self._arrivals.above(window)
+        self._api.show_behind(window, above)
+
+    def was_put_away(self, window: int) -> bool:
+        return self._arrivals.was_put_away(window)
 
     def belongs(self, window: int) -> bool:
         """Which windows are on the desk: those of its own programs, and those taken in."""
@@ -60,14 +129,18 @@ class WindowsDesk:
         """The windows of the desk, the lowest first; new ones are put in their place."""
         there = [window for window in self._api.windows() if self.belongs(window)]
         self._order = [window for window in self._order if window in there]
+        self._unplaced &= set(there)
+        self.documents.keep(there)
         for window in reversed(there):
             own = self._api.main_of(window) not in self._taken
             if window not in self._order:
                 if own:
                     self._welcome(window)
                 self._order.append(window)
-            elif own and self._api.is_minimised(window):
-                self._api.show_behind(window)
+            elif own:
+                if self._api.is_minimised(window):
+                    self._api.show_behind(window)
+                self._place(window)
         shown = [w for w in self._order if not self._api.is_minimised(w)]
         found = (self._described(window) for window in shown)
         return [window for window in found if window.width > 0 and window.height > 0]
@@ -87,10 +160,13 @@ class WindowsDesk:
         """Draw a window of the user on the desk, smaller when it does not fit."""
         if self._api.is_minimised(window):
             self._api.show_behind(window)
+        self._draw_only(window)
+        self._order = [w for w in self._order if w != window]
+
+    def _draw_only(self, window: int) -> None:
         _, _, width, height = self._api.frame(window)
         fits = min(self.size[0] / max(1, width), self.size[1] / max(1, height))
         self._taken[window] = min(1.0, fits)
-        self._order = [w for w in self._order if w != window]
 
     def raise_up(self, window: int) -> None:
         """Put a window on top for the creature, with the dialogs that belong to it."""
@@ -99,15 +175,31 @@ class WindowsDesk:
 
     def press(self, window: DeskWindow, x: float, y: float) -> bool:
         """Press the push button of a dialog at a point of the desk, if one is there."""
+        button = self._api.button_at(window.id, *self.on_screen(window, x, y))
+        return bool(button) and self._api.press(button)
+
+    def on_screen(self, window: DeskWindow, x: float, y: float) -> tuple[int, int]:
+        """Where a point of the desk in this window lies on the monitors."""
         left, top, _, _ = self._api.frame(window.id)
         inner_x, inner_y = window.inside(x, y)
-        button = self._api.button_at(window.id, left + inner_x, top + inner_y)
-        return bool(button) and self._api.press(button)
+        return round(left + inner_x), round(top + inner_y)
 
     def _welcome(self, window: int) -> None:
         """Put a new window behind those of the user, and inside the desk."""
         self._api.show_behind(window)
-        if not self._api.title(window):
+        # a program with a window may hold work, and does not end with the hand
+        self._api.unbind_children()
+        self._unplaced.add(window)
+        self._place(window)
+
+    def _place(self, window: int) -> None:
+        """Put a window inside the desk, once it is certain that it holds nothing of
+        the user."""
+        self._look_inside(window)
+        if window not in self._unplaced or self.documents.is_uncertain(window):
+            return
+        self._unplaced.discard(window)
+        if not self._api.title(window) or window in self._taken:
             return
         left, top, width, height = self._api.frame(window)
         x, y = left - self._corner[0], top - self._corner[1]
@@ -117,6 +209,22 @@ class WindowsDesk:
         if (x, y, width, height) != (fits_x, fits_y, fits_width, fits_height):
             corner = self._corner[0] + fits_x, self._corner[1] + fits_y
             self._api.put(window, (*corner, fits_width, fits_height))
+
+    def meet_new(self) -> None:
+        """Learn whose the tabs in new windows are, also while the creature thinks."""
+        for window in self._api.windows():
+            if self.is_own(window):
+                self._meet(window)
+
+    def _meet(self, window: int) -> None:
+        if not self._api.owner(window) and self._arrivals.is_new(window):
+            self.documents.meet(window, self._arrivals.names_of(window))
+
+    def _look_inside(self, window: int) -> None:
+        """A window with tabs of the user in it is treated as one of theirs."""
+        self._meet(window)
+        if window not in self._taken and self.documents.holds_others(window):
+            self._draw_only(window)
 
     def _described(self, window: int) -> DeskWindow:
         left, top, width, height = self._api.frame(window)

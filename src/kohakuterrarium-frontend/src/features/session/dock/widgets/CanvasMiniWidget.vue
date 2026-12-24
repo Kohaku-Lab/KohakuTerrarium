@@ -9,8 +9,8 @@
         <div class="h-20 w-full flex items-center justify-center bg-warm-100 dark:bg-warm-800 overflow-hidden">
           <PearlPicture v-if="entry.pearl?.kind === 'image'" class="w-full h-full object-cover" :pearl="entry.pearl" />
           <img v-else-if="entry.local?.type === 'image'" :src="entry.local.content" :alt="entry.name" class="w-full h-full object-cover" loading="lazy" />
-          <span v-else-if="entry.pearl || entry.local.type === 'widget'" :class="entry.icon" class="text-2xl text-warm-400" data-test="canvas-mini-widget" />
-          <pre v-else class="w-full h-full p-1.5 kt-text-micro leading-[10px] font-mono text-warm-500 overflow-hidden whitespace-pre">{{ head(entry.local) }}</pre>
+          <span v-else-if="!entry.local || entry.local.type === 'widget'" :class="entry.icon" class="text-2xl text-warm-400" data-test="canvas-mini-widget" />
+          <pre v-else class="self-start flex-1 min-w-0 m-1.5 max-h-[4lh] kt-text-micro leading-snug font-mono text-warm-500 overflow-hidden whitespace-pre">{{ head(entry.local) }}</pre>
         </div>
         <div class="flex items-center gap-1 px-1.5 py-1 min-w-0 w-full">
           <span :class="entry.icon" class="kt-text-body text-warm-400 shrink-0" />

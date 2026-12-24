@@ -1,8 +1,6 @@
 """Tool and plugin defaults used to initialize new Studio sessions."""
 
 import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +10,7 @@ from kohakuterrarium.modules.plugin.option_validation import validate_plugin_opt
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.lock import FileLock
 
 init_plugins = deferred("kohakuterrarium.bootstrap.plugins:init_plugins")
@@ -108,19 +107,8 @@ def patch_defaults(
             entry["enabled"] = enabled
         if watched_only is not None:
             entry["watched_only"] = watched_only
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=path.parent, delete=False
-            ) as handle:
-                temporary = Path(handle.name)
-                json.dump(saved, handle, ensure_ascii=False, indent=2, sort_keys=True)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, path)
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
+        text = json.dumps(saved, ensure_ascii=False, indent=2, sort_keys=True)
+        write_atomic(path, text.encode("utf-8"))
 
     return {
         "options": {**module["options"], **cleaned},

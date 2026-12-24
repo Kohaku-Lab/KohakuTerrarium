@@ -40,6 +40,7 @@ from kohakuterrarium.session.channel_sync import (
     channel_marks,
     keep_channel_message,
 )
+from kohakuterrarium.session.drives.changes import Written, watch_rows
 from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.machines import (
     HOST_KEYS,
@@ -59,7 +60,8 @@ from kohakuterrarium.session.parts import (
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.state_sync.receive import StateReceiver
-from kohakuterrarium.session.state_sync.send import StateTee
+from kohakuterrarium.session.state_sync.send import EVERY, StateTee
+from kohakuterrarium.session.state_sync.shelves import DRIVES, STATE, Shelf
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
@@ -74,6 +76,8 @@ from kohakuterrarium.session.store.records.key_order import (
     event_in_order,
     keep_event_order,
 )
+from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -111,8 +115,8 @@ class SessionEventTee:
     events the queue has no room for are read from the store later. After a lost
     connection the mirror is asked what it has, and gets the rest of the store
     before anything newer. The artifacts follow on their own, so that events never
-    wait for a large file. What the creatures keep goes when no record has
-    to, and the sub-agent runs when nothing else has to.
+    wait for a large file. What the creatures and their Drives keep goes when no record
+    has to, and the sub-agent runs when nothing else has to.
 
     ``held`` is how many events of each namespace the mirror already has; the
     rest is sent first. None means it has everything recorded so far.
@@ -164,6 +168,8 @@ class SessionEventTee:
         self._artifacts: ArtifactTee | None = None
         self._runs: RunTee | None = None
         self._state: StateTee | None = None
+        self._drives: StateTee | None = None
+        self._hear_no_drives: Callable[[], None] = lambda: None
         # Set while the queue holds nothing and nothing out of it is on its way.
         self._quiet = asyncio.Event()
         self._channels = ChannelTee(self._ask_channels, self._read, self._send_channel)
@@ -175,6 +181,8 @@ class SessionEventTee:
         self.rest_sent = True
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
+        # The file the session ran in before its last program ended, if that is known.
+        self.ran_in: Path | None = None
 
     @property
     def held(self) -> dict[str, int]:
@@ -211,8 +219,11 @@ class SessionEventTee:
             if not is_part(self._session_id):
                 self._runs = self._send_runs()
                 self._store.subscribe_runs(self._runs.note)
-                self._state = self._send_state()
+                self._state = self._send_rows(STATE)
                 self._store.subscribe_state(self._state.note)
+                self._drives = self._send_rows(DRIVES)
+                drives = file_key(drive_sidecar_path(self._store.path))
+                self._hear_no_drives = watch_rows(drives, self._on_drives)
         self._attached = True
 
     def _send_artifacts(self) -> ArtifactTee:
@@ -231,8 +242,13 @@ class SessionEventTee:
             free=self._nothing_to_send,
         )
 
-    def _send_state(self) -> StateTee:
+    def _on_drives(self, written: Written) -> None:
+        for key in (EVERY,) if written is None else written:
+            self._drives.note(key)
+
+    def _send_rows(self, shelf: Shelf) -> StateTee:
         return StateTee(
+            shelf,
             self._session_id,
             self._read,
             self._node,
@@ -261,6 +277,7 @@ class SessionEventTee:
             self._store.unsubscribe_runs(self._runs.note)
         if self._state is not None:
             self._store.unsubscribe_state(self._state.note)
+        self._hear_no_drives()
 
     def send_meta(self) -> None:
         """Queue the metadata that changed since it was last queued."""
@@ -311,8 +328,8 @@ class SessionEventTee:
                 )
                 if self._runs is not None:
                     self._runs.closing(self._store)
-                if self._state is not None:
-                    self._state.closing(self._store)
+                for rows in filter(None, (self._state, self._drives)):
+                    rows.closing(self._store)
             # Behind the events that other threads handed to the loop.
             self._loop.call_soon_threadsafe(self._enqueue, ("end", {}), "end")
         return self._pump_task
@@ -326,7 +343,7 @@ class SessionEventTee:
             self._pump_task.cancel()
 
     def _stop_followers(self) -> None:
-        for follower in (self._artifacts, self._runs, self._state):
+        for follower in (self._artifacts, self._runs, self._state, self._drives):
             if follower is not None:
                 follower.stop()
 
@@ -439,8 +456,8 @@ class SessionEventTee:
             if wire_type == "end":
                 self._quiet.set()
                 # A resume reads it from the copy, like the records.
-                if self._state is not None:
-                    self.rest_sent = await self._state.finish()
+                for rows in filter(None, (self._state, self._drives)):
+                    self.rest_sent &= await rows.finish()
                 self.records_sent.set()
                 if self._artifacts is not None:
                     self.rest_sent &= await self._artifacts.finish()
@@ -583,10 +600,12 @@ class SessionEventTee:
             await mirror_ends(self._node, self._session_id, target_node=self._target)
             self._quiet.set()
             try:
-                # A file that lacks events may have older state than the copy.
-                if events and not is_part(self._session_id):
-                    self._state = self._send_state()
-                    self.rest_sent = await self._state.finish()
+                # A row is in the file before it is sent, also where events are not.
+                if not is_part(self._session_id):
+                    self._state = self._send_rows(STATE)
+                    self._drives = self._send_rows(DRIVES)
+                    for rows in (self._state, self._drives):
+                        self.rest_sent &= await rows.finish()
                 self.records_sent.set()
                 self._artifacts = self._send_artifacts()
                 self.rest_sent &= await self._artifacts.finish()
@@ -1376,8 +1395,9 @@ class SessionMirrorWriter:
                 return
             self._stores.pop(session_id, None)
             store.close(update_status=False)
-            for ending in ("", "-wal", "-shm"):
-                path.with_name(path.name + ending).unlink(missing_ok=True)
+            for file in (path, Path(drive_sidecar_path(path))):
+                for ending in ("", "-wal", "-shm"):
+                    file.with_name(file.name + ending).unlink(missing_ok=True)
             shutil.rmtree(artifacts_folder(path), ignore_errors=True)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: withdraw failed for %s", session_id)

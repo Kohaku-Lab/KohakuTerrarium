@@ -11,9 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuvault import KohakuVaultError
+
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.studio.sessions.cluster.members import saved_creatures
+from kohakuterrarium.studio.sessions.cluster.members import creatures_in
 from kohakuterrarium.terrarium.multi_node.absent import know_away
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, Link, record_of
 from kohakuterrarium.utils.file.atomic import read_json, write_json
@@ -38,12 +40,16 @@ class Machine:
 
     ``process`` is the one that ran them, and ``links`` join them with sessions on other
     machines. Those with a session of this computer are known once that runs again.
+    ``cut_off`` ended with an earlier process and did not come back yet; the user left
+    ``given_up`` to be resumed by hand.
     """
 
     process: str
     sessions: frozenset[str]
     links: frozenset[tuple[Link, int]]
     left: float | None
+    cut_off: frozenset[str] = frozenset()
+    given_up: frozenset[str] = frozenset()
 
     def to_data(self, node: str, now: float) -> dict[str, Any]:
         return {
@@ -53,6 +59,8 @@ class Machine:
             "process": self.process,
             "sessions": sorted(self.sessions),
             "links": sorted([sorted(link), refs] for link, refs in self.links),
+            "cut_off": sorted(self.cut_off),
+            "given_up": sorted(self.given_up),
         }
 
 
@@ -96,6 +104,7 @@ class KnownMachines:
         A session counts whose conversation is open and that no other machine took.
         """
         service = self._service
+        returns = record_of(service).returns
         for row in self._rows():
             if row.get("server") != run_state.SERVER_KEY:
                 continue
@@ -109,25 +118,47 @@ class KnownMachines:
                     for link, refs in row["links"]
                 }
                 know_away(service, node, row["seen"], row["process"], sessions, links)
+                noted = {
+                    "cut_off": returns.cut_off,
+                    "given_up": returns.given_up,
+                }
+                for key, places in noted.items():
+                    left = [
+                        one for one in row.get(key) or () if self._is_open_on(one, node)
+                    ]
+                    places |= {(node, one) for one in left}
             except (KeyError, TypeError, ValueError) as exc:
                 logger.warning("a machine is not known any more", error=repr(exc))
         self._saved = self._now()
 
     def _saved_on(self, graph_id: str, node: str) -> list[Any] | None:
         """The creatures of an open session that runs on ``node``, None without one."""
+        if not self._is_open_on(graph_id, node):
+            return None
+        return creatures_in(self._service.mirror.path_of(graph_id), graph_id)
+
+    def _is_open_on(self, graph_id: str, node: str) -> bool:
+        """Whether a saved session is of ``node`` and its conversation was not ended.
+
+        So it counts too when its file cannot be read, which its return tells the user.
+        """
         mirror = self._service.mirror
         path = mirror.path_of(graph_id)
-        if not path.exists() or mirror.owner_of(graph_id) != node:
-            return None
-        if not read_session_meta(path).get("conversation_open", True):
-            return None
-        return saved_creatures(path, graph_id)
+        if not path.exists():
+            return False
+        try:
+            if mirror.owner_of(graph_id) != node:
+                return False
+            return bool(read_session_meta(path).get("conversation_open", True))
+        except (KohakuVaultError, OSError) as exc:
+            logger.warning("a session is not read", path=str(path), error=str(exc))
+            return True
 
     def _now(self) -> dict[str, Machine]:
         """The machines that have sessions, as the record knows them."""
         service, record = self._service, record_of(self._service)
         sessions: dict[str, set[str]] = {}
-        for node, graph_id in record.away.values():
+        for node, graph_id in {*record.away.values(), *record.returns.coming}:
             sessions.setdefault(node, set()).add(graph_id)
         for node, creatures in record.creatures.items():
             if node != HOST_NODE and node not in record.left:
@@ -138,10 +169,19 @@ class KnownMachines:
             **service._cluster_link_refs,
             **record.links,
         }
+        cut_off, given_up = record.returns.cut_off, record.returns.given_up
+        for node, _graph in cut_off | given_up:
+            sessions.setdefault(node, set())
+
+        def on(node: str, places: set[tuple[str, str]]) -> frozenset[str]:
+            return frozenset(graph for machine, graph in places if machine == node)
+
         return {
             node: Machine(
                 process=record.processes.get(node, ""),
                 sessions=frozenset(graphs),
+                cut_off=on(node, cut_off),
+                given_up=on(node, given_up),
                 links=frozenset(
                     (link, count)
                     for link, count in refs.items()
@@ -151,7 +191,7 @@ class KnownMachines:
                 left=record.left.get(node),
             )
             for node, graphs in sessions.items()
-            if graphs
+            if graphs or on(node, cut_off | given_up)
         }
 
     def _rows(self) -> list[dict[str, Any]]:

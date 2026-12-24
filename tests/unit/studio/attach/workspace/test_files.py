@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.attach.workspace.files`."""
+"""The files of a folder that a page shows, writes, moves and deletes."""
 
 import asyncio
 import errno
-import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -11,177 +11,151 @@ import pytest
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
 from tests.helpers.fake_drives import FakeDrives
+from tests.helpers.links import link_folder
 from tests.helpers.loop_witness import LoopWitness
 from tests.helpers.waiting import wait_until
 
-# ── pure helpers ────────────────────────────────────────────
+
+@pytest.fixture
+def folder(tmp_path):
+    """A folder with one file, one folder with a file, and what no tree shows."""
+    (tmp_path / "x.txt").write_text("hello", encoding="utf-8")
+    (tmp_path / "img.bin").write_bytes(b"\xff\xfe\xfd\xfc")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "f.txt").write_text("x")
+    for hidden in (".git", "node_modules", "p.egg-info"):
+        (tmp_path / "empty" / hidden).mkdir(parents=True)
+    return tmp_path
 
 
-class TestValidatePath:
-    def test_valid(self, tmp_path):
-        out = wf._validate_path(str(tmp_path))
-        assert out == tmp_path.resolve()
-
-    def test_file_uri_is_the_named_path(self, tmp_path, monkeypatch):
-        cwd = tmp_path / "cwd"
-        cwd.mkdir()
-        monkeypatch.chdir(cwd)
-        out = wf._validate_path(tmp_path.resolve().as_uri())
-        assert out == tmp_path.resolve()
-        assert not (cwd / "file:").exists()
+async def _refused(asked) -> str:
+    with pytest.raises(WorkspaceFileError) as refused:
+        await asked
+    return refused.value.code
 
 
-class TestParentDirectory:
-    def test_normal(self, tmp_path):
-        out = wf._parent_directory(tmp_path / "x")
-        assert out == str(tmp_path)
-
-    def test_root_returns_none(self):
-        # Filesystem root has no parent (parent == itself).
-        if sys.platform == "win32":
-            root = Path("C:/")
-        else:
-            root = Path("/")
-        # parent of "/" is "/" itself.
-        out = wf._parent_directory(root)
-        assert out is None
+async def test_the_tree_of_a_folder(folder):
+    tree = await wf.get_file_tree(str(folder), 1)
+    rows = {row["name"]: row for row in tree["children"]}
+    assert sorted(rows) == ["empty", "img.bin", "sub", "x.txt"]
+    assert (rows["x.txt"]["type"], rows["x.txt"]["size"]) == ("file", 5)
+    assert rows["sub"]["type"] == "directory" and "children" not in rows["sub"]
+    # What can be opened further: not a folder with only what the tree leaves out.
+    assert (rows["sub"]["has_children"], rows["empty"]["has_children"]) == (True, False)
 
 
-class TestShouldSkip:
-    def test_known_skip(self):
-        assert wf._should_skip(".git")
-        assert wf._should_skip("__pycache__")
-        assert wf._should_skip("node_modules")
+async def test_a_folder_that_may_not_be_read_is_an_empty_one(folder, monkeypatch):
+    listed = Path.iterdir
 
-    def test_egg_info_suffix(self):
-        assert wf._should_skip("project.egg-info")
+    def iterdir(path):
+        if path.name == "sub":
+            raise PermissionError("locked")
+        return listed(path)
 
-    def test_not_skipped(self):
-        assert not wf._should_skip("src")
-
-
-class TestDirEntry:
-    def test_directory(self, tmp_path):
-        out = wf._dir_entry(tmp_path)
-        assert out["type"] == "directory"
-
-    def test_file(self, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("x")
-        out = wf._dir_entry(f)
-        assert out["type"] == "file"
+    monkeypatch.setattr(Path, "iterdir", iterdir)
+    tree = await wf.get_file_tree(str(folder), 3)
+    rows = {row["name"]: row for row in tree["children"]}
+    assert len(rows) == 4 and rows["sub"]["children"] == []
+    browsed = await wf.browse_directories(str(folder / "sub"))
+    assert browsed["directories"] == []
 
 
-class TestHasVisibleChildren:
-    def test_empty(self, tmp_path):
-        assert wf._has_visible_children(tmp_path) is False
-
-    def test_has_child(self, tmp_path):
-        (tmp_path / "f.txt").write_text("x")
-        assert wf._has_visible_children(tmp_path) is True
-
-    def test_all_skipped(self, tmp_path):
-        (tmp_path / ".git").mkdir()
-        (tmp_path / "__pycache__").mkdir()
-        assert wf._has_visible_children(tmp_path) is False
-
-
-class TestBuildTree:
-    def test_file_node(self, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("hello")
-        out = wf._build_tree(f, depth=2)
-        assert out["type"] == "file"
-        assert out["size"] == 5
-
-    def test_dir_node_depth_zero(self, tmp_path):
-        out = wf._build_tree(tmp_path, depth=0)
-        assert "children" not in out
-
-    def test_dir_with_children(self, tmp_path):
-        (tmp_path / "f.txt").write_text("x")
-        (tmp_path / "sub").mkdir()
-        out = wf._build_tree(tmp_path, depth=2)
-        assert "children" in out
-        assert out["has_children"] is True
-
-    def test_skips_filtered_entries(self, tmp_path):
-        (tmp_path / "real.txt").write_text("x")
-        (tmp_path / ".git").mkdir()
-        out = wf._build_tree(tmp_path, depth=1)
-        names = [c["name"] for c in out["children"]]
-        assert ".git" not in names
-        assert "real.txt" in names
+@pytest.mark.parametrize(
+    "name, language",
+    [
+        ("x.py", "python"),
+        ("x.yaml", "yaml"),
+        ("Dockerfile", "dockerfile"),
+        ("makefile", "makefile"),
+        ("CMakeLists.txt", "cmake"),
+        ("x.foobar", "plaintext"),
+    ],
+)
+def test_the_language_of_a_file(name, language):
+    assert wf.detect_language(Path(name)) == language
 
 
-class TestDetectLanguage:
-    def test_python(self):
-        assert wf.detect_language(Path("x.py")) == "python"
+@pytest.mark.parametrize(
+    "act, code",
+    [
+        (lambda at: wf.get_file_tree(f"{at}/x.txt"), "not_a_folder"),
+        (lambda at: wf.browse_directories(f"{at}/ghost"), "missing"),
+        (lambda at: wf.browse_directories(f"{at}/x.txt"), "not_a_folder"),
+        (lambda at: wf.read_file(f"{at}/ghost"), "missing"),
+        (lambda at: wf.read_file(str(at)), "directory"),
+        (lambda at: wf.read_file(f"{at}/img.bin"), "binary"),
+        (lambda at: wf.rename_file(f"{at}/ghost", f"{at}/new"), "missing"),
+        (lambda at: wf.rename_file(f"{at}/img.bin", f"{at}/x.txt"), "exists"),
+        (lambda at: wf.delete_file(f"{at}/ghost"), "missing"),
+        (lambda at: wf.make_directory(f"{at}/sub"), "exists"),
+        (lambda at: wf.upload_file(f"{at}/x.txt/a", _chunks(b"y")), "failed"),
+        (lambda at: wf.upload_file(f"{at}/x.txt", _chunks(b"y")), "exists"),
+        (
+            lambda at: wf.upload_file(f"{at}/sub", _chunks(b"y"), replace=True),
+            "exists",
+        ),
+    ],
+)
+async def test_what_cannot_be_done_has_a_reason_and_changes_nothing(folder, act, code):
+    def everything():
+        return {p: p.is_file() and p.read_bytes() for p in folder.rglob("*")}
 
-    def test_yaml(self):
-        assert wf.detect_language(Path("x.yaml")) == "yaml"
-
-    def test_dockerfile(self):
-        assert wf.detect_language(Path("Dockerfile")) == "dockerfile"
-
-    def test_makefile(self):
-        assert wf.detect_language(Path("makefile")) == "makefile"
-
-    def test_cmake(self):
-        assert wf.detect_language(Path("CMakeLists.txt")) == "cmake"
-
-    def test_unknown(self):
-        assert wf.detect_language(Path("x.foobar")) == "plaintext"
-
-
-# ── async handlers ──────────────────────────────────────────
-
-
-class TestGetFileTree:
-    async def test_not_directory(self, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("x")
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.get_file_tree(str(f))
-        assert exc.value.code == "not_a_folder"
-
-    async def test_depth_floor(self, tmp_path):
-        # depth < 1 → coerced to 1.
-        out = await wf.get_file_tree(str(tmp_path), depth=0)
-        assert out["type"] == "directory"
-
-    async def test_normal(self, tmp_path):
-        (tmp_path / "f.txt").write_text("x")
-        out = await wf.get_file_tree(str(tmp_path))
-        assert any(c["name"] == "f.txt" for c in out["children"])
+    before = everything()
+    assert await _refused(act(folder)) == code
+    assert everything() == before
 
 
-class TestBrowseDirectories:
-    async def test_no_path_returns_roots(self):
-        out = await wf.browse_directories(None)
-        assert out["current"] is None
-        assert out["roots"]
+@pytest.mark.parametrize(
+    "error, code", [(PermissionError("no"), "denied"), (OSError("disk"), "failed")]
+)
+@pytest.mark.parametrize(
+    "step, act",
+    [
+        ("open", lambda at: wf.read_file(f"{at}/x.txt")),
+        ("write_text", lambda at: wf.write_file(f"{at}/x.txt", "new")),
+        ("rename", lambda at: wf.rename_file(f"{at}/x.txt", f"{at}/y.txt")),
+        ("unlink", lambda at: wf.delete_file(f"{at}/x.txt")),
+        ("mkdir", lambda at: wf.make_directory(f"{at}/newd")),
+    ],
+)
+async def test_what_the_system_refuses(folder, monkeypatch, step, act, error, code):
+    def refuse(*_, **__):
+        raise error
 
-    async def test_unknown_path(self, tmp_path):
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.browse_directories(str(tmp_path / "ghost"))
-        assert exc.value.code == "missing"
+    monkeypatch.setattr(Path, step, refuse)
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    assert await _refused(act(folder)) == code
 
-    async def test_not_directory(self, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("x")
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.browse_directories(str(f))
-        assert exc.value.code == "not_a_folder"
 
-    async def test_with_path(self, tmp_path):
-        (tmp_path / "sub1").mkdir()
-        (tmp_path / "sub2").mkdir()
-        (tmp_path / "file.txt").write_text("x")
-        out = await wf.browse_directories(str(tmp_path))
-        names = [d["name"] for d in out["directories"]]
-        assert "sub1" in names
-        assert "file.txt" not in names
+async def test_a_link_goes_and_not_what_it_leads_to(tmp_path):
+    data, project = tmp_path / "data", tmp_path / "project"
+    data.mkdir()
+    project.mkdir()
+    (data / "big.bin").write_bytes(b"x")
+    link_folder(project / "data", data)
+    await wf.rename_file(str(project / "data"), str(project / "moved"))
+    assert (project / "moved" / "big.bin").read_bytes() == b"x"
+    await wf.delete_file(str(project / "moved"))
+    assert not list(project.iterdir())
+    assert (data / "big.bin").read_bytes() == b"x"
+
+
+async def test_a_name_changes_only_its_letter_case(folder):
+    await wf.rename_file(str(folder / "x.txt"), str(folder / "X.txt"))
+    names = {path.name for path in folder.iterdir()}
+    assert "X.txt" in names and "x.txt" not in names
+
+
+async def test_a_file_address_means_the_path_it_names(tmp_path, monkeypatch):
+    here = tmp_path / "here"
+    here.mkdir()
+    monkeypatch.chdir(here)
+    real = tmp_path.resolve() / "real"
+    await wf.make_directory((real / "sessions").as_uri())
+    await wf.write_file((real / "sub" / "x.txt").as_uri(), "hello")
+    assert (real / "sessions").is_dir()
+    assert (real / "sub" / "x.txt").read_text() == "hello"
+    assert list(here.iterdir()) == []
 
 
 def _drive_letters(listing: dict) -> list[str]:
@@ -222,117 +196,6 @@ class TestBrowseDirectoriesWithSlowDrives:
         assert out["current"]["path"] == str(tmp_path)
 
 
-class TestReadFile:
-    async def test_not_found(self, tmp_path):
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.read_file(str(tmp_path / "ghost"))
-        assert exc.value.code == "missing"
-
-    async def test_not_file(self, tmp_path):
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.read_file(str(tmp_path))
-        assert exc.value.code == "directory"
-
-    async def test_binary_rejected(self, tmp_path):
-        f = tmp_path / "img.bin"
-        f.write_bytes(b"\xff\xfe\xfd\xfc")
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.read_file(str(f))
-        assert exc.value.code == "binary"
-
-    async def test_normal(self, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("hello", encoding="utf-8")
-        out = await wf.read_file(str(f))
-        assert out["content"] == "hello"
-        assert out["language"] == "plaintext"
-
-
-class TestWriteFile:
-    async def test_writes(self, tmp_path):
-        target = tmp_path / "sub" / "x.txt"
-        out = await wf.write_file(str(target), "hello")
-        assert out["success"] is True
-        assert target.read_text() == "hello"
-
-    async def test_file_uri_writes_to_the_named_path(self, tmp_path, monkeypatch):
-        cwd = tmp_path / "cwd"
-        cwd.mkdir()
-        monkeypatch.chdir(cwd)
-        target = tmp_path / "real" / "x.txt"
-        out = await wf.write_file(target.resolve().as_uri(), "hello")
-        assert out["success"] is True
-        assert target.read_text() == "hello"
-        assert not (cwd / "file:").exists()
-
-
-class TestRenameFile:
-    async def test_source_missing(self, tmp_path):
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.rename_file(str(tmp_path / "ghost"), str(tmp_path / "new"))
-        assert exc.value.code == "missing"
-
-    async def test_dest_exists(self, tmp_path):
-        a = tmp_path / "a.txt"
-        a.write_text("x")
-        b = tmp_path / "b.txt"
-        b.write_text("y")
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.rename_file(str(a), str(b))
-        assert exc.value.code == "exists"
-
-    async def test_success(self, tmp_path):
-        a = tmp_path / "a.txt"
-        a.write_text("x")
-        b = tmp_path / "b.txt"
-        out = await wf.rename_file(str(a), str(b))
-        assert out["success"]
-        assert b.exists()
-
-
-class TestDeleteFile:
-    async def test_not_found(self, tmp_path):
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.delete_file(str(tmp_path / "ghost"))
-        assert exc.value.code == "missing"
-
-    async def test_delete_file(self, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("x")
-        await wf.delete_file(str(f))
-        assert not f.exists()
-
-    async def test_delete_dir(self, tmp_path):
-        d = tmp_path / "sub"
-        d.mkdir()
-        (d / "f.txt").write_text("x")
-        await wf.delete_file(str(d))
-        assert not d.exists()
-
-
-class TestMakeDirectory:
-    async def test_already_exists(self, tmp_path):
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.make_directory(str(tmp_path))
-        assert exc.value.code == "exists"
-
-    async def test_creates(self, tmp_path):
-        new_dir = tmp_path / "newd"
-        out = await wf.make_directory(str(new_dir))
-        assert out["success"]
-        assert new_dir.is_dir()
-
-    async def test_file_uri_creates_the_named_directory(self, tmp_path, monkeypatch):
-        cwd = tmp_path / "cwd"
-        cwd.mkdir()
-        monkeypatch.chdir(cwd)
-        new_dir = tmp_path / "real" / "sessions"
-        out = await wf.make_directory(new_dir.resolve().as_uri())
-        assert out["success"]
-        assert new_dir.is_dir()
-        assert not (cwd / "file:").exists()
-
-
 async def _chunks(*parts):
     for part in parts:
         if isinstance(part, OSError):
@@ -358,25 +221,15 @@ class TestUpload:
         assert [p.name for p in tmp_path.iterdir()] == ["a.bin"]
         assert target.read_bytes() == b"old"
 
-    async def test_never_replaces_unasked_nor_a_folder(self, tmp_path):
-        (tmp_path / "a").write_text("x")
-        (tmp_path / "folder").mkdir()
-        for name, replace in (("a", False), ("folder", True)):
-            with pytest.raises(WorkspaceFileError) as exc:
-                await wf.upload_file(
-                    str(tmp_path / name), _chunks(b"y"), replace=replace
-                )
-            assert exc.value.code == "exists"
-
 
 class TestFilesystemWorkRunsOffTheLoop:
     async def test_every_operation_leaves_the_loop_free(self, tmp_path, monkeypatch):
         witness = LoopWitness(asyncio.get_running_loop())
         validate = wf._validate_path
 
-        def observed_validate(path_str):
+        def observed_validate(path_str, **how):
             witness.observe()
-            return validate(path_str)
+            return validate(path_str, **how)
 
         monkeypatch.setattr(wf, "_validate_path", observed_validate)
         (tmp_path / "sub").mkdir()

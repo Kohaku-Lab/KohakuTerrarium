@@ -25,8 +25,8 @@ tags:
 |---|---|---|---|
 | 把一个团队写成配方 | | | 含有 `terrarium.yaml` 的文件夹 |
 | 启动 | **新会话** → **由配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
-| 在运行中的会话加入生物或频道 | 会话里 **生物** 或 **频道** 旁的 **+**；关系图 → **添加** | Graph 页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
-| 改变谁听得到谁 | 频道的成员；关系图 | Graph 页 | 配方里的 `channels` 与 `output_wiring` |
+| 在运行中的会话加入生物或频道 | 会话里 **生物** 或 **频道** 旁的 **+**；关系图 → **添加** | 关系图页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
+| 改变谁听得到谁 | 频道的成员；关系图 | 关系图页 | 配方里的 `channels` 与 `output_wiring` |
 | 设置团队能长多大 | 设置 → **生物运行**；单只生物则在关系图里它的详细信息 | `ctrl+k` → **生成的生物** | `kt config spawn` |
 
 ## 设置结构
@@ -147,17 +147,19 @@ async with Terrarium(
 ## 跑生态瓶
 
 ```bash
-kt run @kt-biome/terrariums/swe_team --mode tui
+kt-ui @kt-biome/terrariums/swe_team
 ```
 
-`kt run` 能接生物的地方也能接 recipe：含 `terrarium.yaml` 的文件夹、recipe 文件本身，或包引用。
+[ktui](ktui.md) 显示整个团队：每只生物、每条频道都是一个对话，用 `alt+↑` 与 `alt+↓` 切换。你在频道里写的内容会以 `human` 的身份发送到该频道，没有 root 的团队就是这样拿到第一个任务。关系图页（`alt+2`）显示谁在哪里发送和收听。在网页上，用**新会话**启动团队。
 
-- `--mode tui|cli|ktui`：界面。要看到整个团队并与它对话就指定一个。不给 `--mode` 时，只有在终端里、且没有任何成员带触发器或启动提示，输入的文字才会交给 root；由 Discord bot 或计时器唤醒的团队不需要终端
+`kt-ui` 与 `kt run` 能接生物的地方也能接 recipe：含 `terrarium.yaml` 的文件夹、recipe 文件本身，或包引用。`kt run` 适合脚本，以及没有人看着的团队：
+
+- `--mode ktui|tui|cli`：界面。不给 `--mode` 时，只有在终端里、且没有任何成员带触发器或启动提示，输入的文字才会交给 root；由 Discord bot 或计时器唤醒的团队不需要终端
 - `--llm <profile>`：覆盖每只生物的 LLM
 - `--session <path>` / `--no-session`：持久化
 - `--add <creature>` / `--channel <name>`：这次运行时给 recipe 的图多加成员与频道
 
-`--mode tui` 会为每只生物开一个标签页（先开 root，没有 root 就是第一只生物），也为每条频道开一个 `#channel` 标签页。频道标签页实时显示流量；你在那里输入的内容会以 `human` 的身份发送到该频道，没有 root 的团队就是这样拿到第一个任务。`/channels` 会列出当前生物监听与可发送的频道。`--mode cli` 把 root（或第一只生物）挂到行内 CLI。
+`/channels` 会列出正在对话的生物收听与可发送的频道。`--mode tui` 与 `--mode cli` 是较早的前端，见[CLI 多生物](cli-multi-creature.md)。
 
 ## 特权节点（`root:`）模式
 
@@ -202,6 +204,8 @@ async with Terrarium() as engine:
 ```
 
 跨图的 `connect()` 会合并两个图：environment 取联集，挂著的 session store 合并成一份（`parent_session_ids` 记下血缘），新的 listener 会被注入 `ChannelTrigger`。`disconnect()` 可能把图拆回两边、并把 parent session 复制到两侧。参考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+
+合并后的会话保留用户取的名称。两边都没有或都有时，沿用 `into` 所指生物的会话名称；没有给 `into` 时，沿用生物较多的那个，再看哪个较早开始。
 
 频道接线、组消息和 output wiring 等路由操作只会在调用者当前的逻辑图内解析目标。请优先使用精确的运行时生物 ID；显示名或配置名只有在图内唯一时才会被接受，歧义、过期或属于其他图的目标都会被拒绝。这些操作不会隐式合并彼此断开的图；请先用精确端点调用 `connect()`。
 
@@ -302,9 +306,9 @@ asyncio.run(main())
 - **团队卡住、没人传消息**。 最常见原因：寄件方靠 `send_channel`，但 LLM 忘记调用。两种解：
  - 对确定性 pipeline 边加 `output_wiring:`，框架不会忘。
  - 条件式边必须留在频道的话，就加强寄件方 prompt 对该频道的提醒。
- 打开 `#channel` 标签页（`--mode tui`）或 web UI 的频道视图，即时看频道流量。
-- **生物没有对频道消息做出反应**。 确认 `listen` 有这个频道名字、`ChannelTrigger` 有注册 (在它的标签页输入 `/channels` 会打印接线)。
-- **Root 看不到生物在做什么**。 两条路：把 `report_to_root` 加进该生物的 `can_send` (走频道)；或把 `{to: root, with_content: false}` 加进它的 `output_wiring` (走框架层 lifecycle ping；就算生物不调用 `send_channel` 也会触发)。
+ 在 ktui 或网页上打开那条频道，实时看流量。
+- **生物没有对频道消息做出反应**。 确认 `listen` 有这个频道名字、`ChannelTrigger` 有注册 (在它的对话输入 `/channels` 会打印接线)。
+- **Root 看不到生物在做什么**。 声明 `root:` 时会自动接好 `report_to_root` 频道，所以每只生物都已经能往那里回报。用程序生成的生物要确认在 root 的图里 (在别张图创建的，`connect()` 之前看不到)。不靠 `send_channel` 的 lifecycle ping，就把 `{to: root, with_content: false}` 加进 `output_wiring`。
 - **接线目标没有收到内容**。 确认目标生物在同一个生态瓶、且正在跑。接线以生物名称 (或魔术字符串 `root`) 解析；不存在或停掉的目标会被 log 下来然后跳过。
 - **生物很多的时候启动很慢**。 每只生物各自起自己的 LLM provider 与 trigger manager；启动时间大致随生物数线性增加。
 

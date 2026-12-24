@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from kohakuvault.errors import KohakuVaultError
 
+from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
 from kohakuterrarium.session.occupancy.gate import acquire_legacy, occupied
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.vault.apart.process import run_apart
@@ -30,41 +31,6 @@ from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-DRIVE_SCHEMA_VERSION = 1
-
-# Additive tables let existing sessions initialize Drive storage on first use.
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS drive_meta (key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE IF NOT EXISTS drives (drive_id TEXT PRIMARY KEY, blob TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS drive_assignments (
-    drive_id TEXT PRIMARY KEY, blob TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS drive_deliveries (
-    delivery_id TEXT PRIMARY KEY, drive_id TEXT NOT NULL, blob TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS ix_deliveries_drive ON drive_deliveries(drive_id);
-CREATE TABLE IF NOT EXISTS drive_audit (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT, drive_id TEXT NOT NULL,
-    blob TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS ix_audit_drive ON drive_audit(drive_id);
-CREATE TABLE IF NOT EXISTS drive_progress (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT, drive_id TEXT NOT NULL,
-    blob TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS ix_progress_drive ON drive_progress(drive_id);
-CREATE TABLE IF NOT EXISTS drive_idempotency (
-    actor TEXT NOT NULL, key TEXT NOT NULL, operation_hash TEXT NOT NULL,
-    result_blob TEXT NOT NULL, created_at TEXT NOT NULL,
-    PRIMARY KEY (actor, key));
-CREATE TABLE IF NOT EXISTS drive_outbox (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT, outbox_id TEXT NOT NULL UNIQUE,
-    drive_id TEXT NOT NULL, dispatched INTEGER NOT NULL DEFAULT 0,
-    blob TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS drive_dead_letters (
-    delivery_id TEXT PRIMARY KEY, drive_id TEXT NOT NULL, blob TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS drive_proposals (
-    proposal_id TEXT PRIMARY KEY, drive_id TEXT NOT NULL, blob TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS ix_proposals_drive ON drive_proposals(drive_id);
-"""
-
 
 # Session deletion includes the sidecar's WAL and shared-memory companions.
 _DRIVE_SIDECAR_SUFFIXES: tuple[str, ...] = (".drives", ".drives-wal", ".drives-shm")
@@ -374,7 +340,7 @@ def _rebuild_sidecar_from_legacy(kohakutr_path: str, sidecar_path: str) -> None:
     tmp = Path(sidecar_path + f".migrating.{uuid4().hex}")
     still = is_snapshot_target(source, True)
     try:
-        _, *copied = run_apart("fill", tmp, _SCHEMA, source, orders, still)
+        _, *copied = run_apart("fill", tmp, DRIVE_SCHEMA, source, orders, still)
         tmp.replace(sidecar_path)
     except BaseException:
         _unlink_migration_temps(tmp)

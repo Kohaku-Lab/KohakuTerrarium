@@ -65,7 +65,7 @@ Flags:
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
-| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
+| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
 | `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
@@ -93,6 +93,8 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
   ends it at once after its turn.
 - A creature that a trigger still wakes, or a team with another input of its own, goes on
   until you stop it, unless `/exit` was among the lines.
+- When the model's service does not answer, the turn fails, unless a setting says to
+  [wait](configuration.md#while-a-service-does-not-answer).
 - The answers go to stdout; errors and the session hint go to stderr. A question from
   `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
@@ -116,6 +118,10 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   not start, including a model with no credentials), `124` `--task-timeout`
   or `--task-background-wait` expired, `130` interrupted, `2` unusable
   arguments.
+- When the model's service does not answer, the run fails with `1`. To have it
+  [wait](configuration.md#while-a-service-does-not-answer) instead, run
+  `kt config provider outage NAME on`, or write `outage: true` under `controller:` in the
+  creature's config.
 - Runs a single creature: not combinable with a recipe or with
   `--mode cli|tui|ktui`.
 - Background jobs still running when a limit expires, or when the run
@@ -470,6 +476,18 @@ Same fields as `add`, pre-filled from the current entry.
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+What a creature does [while the service of a provider does not
+answer](configuration.md#while-a-service-does-not-answer). Without a name it lists the
+providers you can use, with a name alone that provider. `--tries 0` has no end, `default` brings
+the defaults back. `on` also has `kt run --task` and piped input wait, which they do only for a
+provider or creature with a setting. A change holds from the next fault on, for running creatures too.
+
 #### `kt config provider delete`
 
 ```
@@ -639,7 +657,7 @@ kt config drive {show | registrations | set <field> <value> | apply}
 Authenticate with a provider.
 
 ```
-kt login <provider> [--device-auth] [--home-dir PATH]
+kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - For `codex` backend with no `base_url`: signs in with ChatGPT in the
@@ -803,12 +821,12 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
 | `--port` | int | `8001` | Bind port. Auto-increments if busy. |
-| `--dev` | flag | (none) | API-only (serve frontend separately via `vite dev`). |
+| `--dev` | flag | (none) | Start without a built page (run `vite dev` separately). |
 | `--log-level` | as `kt run` | | |
 
 ### `kt app`
 
-Run the native desktop build (requires pywebview).
+Open KT in a desktop window (needs pywebview: `pip install "kohakuterrarium[desktop]"`).
 
 ```
 kt app [--port 8001] [--log-level ...]
@@ -838,7 +856,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
 | `--port` | int | `8001` | Bind port. |
-| `--dev` | flag | (none) | API only, as `kt web`. |
+| `--dev` | flag | (none) | As `kt web`. |
 | `--log-level` | as `kt run` | | |
 | `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. `status` and `stop` find it there too. |
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
@@ -961,14 +979,14 @@ kt host [flags]
 Connect this machine to a lab host as a worker, in the foreground.
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--host` | URL | (none) | The host's `--lab-bind` address, e.g. `ws://192.168.1.10:8100`. |
 | `--token` | str | (none) | The host's `--lab-token`. |
-| `--name` | str | (none) | This worker's name, unique on the host. |
+| `--name` | str | name of this computer | This worker's name, unique on the host. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this worker: keys, OAuth tokens, profiles, sessions. |
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
 | `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |
@@ -1037,7 +1055,9 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 ### `kt self-update`
 
 Update an install that the launcher manages (the install script or the desktop
-app). Update a pip install with pip. See [App update](../guides/app-update.md).
+app). Update a pip install with pip. For a KT from a
+[package manager](../guides/package-managers.md) it names the command to run and
+exits with `2`. See [App update](../guides/app-update.md).
 
 ```
 kt self-update [flags]
@@ -1132,11 +1152,11 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. Registers the current folder as a workspace. |
-| `kt mcp-serve restart [--wait 30]` | Applies changed settings. |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. `--download`: get `cloudflared` for it without asking. `--wait`: seconds to wait until the public address answers (default 30, with a temporary address 120). |
+| `kt mcp-serve restart [--download] [--wait 30]` | Applies changed settings. A temporary address becomes a new one. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. |
+| `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. In the `openai` mode, the tunnel to choose in ChatGPT. |
 | `kt mcp-serve rotate` | New secret; the endpoint must be stopped. |
 | `kt mcp-serve workspace add <name> <path>` | Register a folder. |
 | `kt mcp-serve workspace list` | |
@@ -1151,11 +1171,12 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | Flag | Description |
 |---|---|
 | `--non-interactive` | Ask nothing; unset values keep what is saved. |
-| `--mode` | `ngrok`, `cloudflare` or `external` (you run the HTTPS entry yourself). |
-| `--origin` | Public HTTPS address, without a path. |
+| `--mode` | `cloudflare-quick` (a temporary address, to try it out), `ngrok`, `cloudflare-fixed` or `cloudflare` (your own domain), `openai` (OpenAI's own tunnel, for ChatGPT) or `external` (you run the HTTPS entry yourself). |
+| `--origin` | Public HTTPS address, without a path. Not in the modes `cloudflare-quick` and `openai`. |
 | `--port` | Local port. |
 | `--ngrok-bin`, `--ngrok-config`, `--clear-ngrok-config` | ngrok program and config file. |
 | `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials` | Cloudflare tunnel. |
+| `--tunnel-client-bin`, `--openai-tunnel-id`, `--openai-key-file` | OpenAI's tunnel: its program, the ID, and a file that holds the key alone. |
 | `--probe-proxy`, `--clear-probe-proxy` | Local HTTP proxy for the check of the public address. |
 | `--config`, `--clear-config` | YAML file with the tools and delegation targets to offer. |
 

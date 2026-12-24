@@ -2,7 +2,8 @@
 export default {
   en: {
     "settings.section.remote": "Use from outside",
-    "settings.desc.remote": "Use the KT on this computer from your phone or tablet.",
+    "settings.desc.remote":
+      "Use the KT on this computer from your phone, or let an agent such as ChatGPT use this computer.",
     "remote.ways.title": "How other devices reach this computer",
     "remote.ways.hint":
       "Closed until you open it. Your own domain and ngrok open again by themselves when KT restarts; the others do not.",
@@ -11,6 +12,10 @@ export default {
       "Open, and this device came in here. If you close it or open another way, this device is cut off until somebody opens it again.",
     "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
     "remote.reason.open_elsewhere": "Another KT on this computer has this address open.",
+    "remote.shared":
+      "kt mcp-serve has this address open too, so whoever comes in may reach either of the two. To stop that one, run: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve has this address open too, and ngrok leads it to only one of the two. To stop that one, run: {command}",
     "remote.reason.tunnel_ended": "Closed: the tunnel program ended. Open it again.",
     "remote.devices.hint":
       "A device stays paired until you remove it. A removed device is cut off at once and has to pair again.",
@@ -153,7 +158,7 @@ export default {
   },
   "zh-TW": {
     "settings.section.remote": "在外面使用",
-    "settings.desc.remote": "用手機或平板使用這台電腦上的 KT。",
+    "settings.desc.remote": "用手機使用這台電腦上的 KT，或讓 ChatGPT 這類 agent 使用這台電腦。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
       "要自己開啟才會開啟。KT 重新啟動後，你自己的網域和 ngrok 會自動再開啟，其他的不會。",
@@ -162,6 +167,10 @@ export default {
       "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，直到有人再開啟。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
     "remote.reason.open_elsewhere": "這台電腦上的另一個 KT 已經開啟了這個網址。",
+    "remote.shared":
+      "kt mcp-serve 也開著這個網址，所以 agent 或裝置可能連到兩者中的任何一個。要停止那一個，請執行：{command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve 也開著這個網址，而 ngrok 只會把它連到兩者中的一個。要停止那一個，請執行：{command}",
     "remote.reason.tunnel_ended": "已關閉：通道程式結束了，請重新開啟。",
     "remote.devices.hint":
       "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
@@ -291,7 +300,7 @@ export default {
   },
   "zh-CN": {
     "settings.section.remote": "在外面使用",
-    "settings.desc.remote": "用手机或平板使用这台电脑上的 KT。",
+    "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
       "要自己打开才会打开。KT 重新启动后，你自己的域名和 ngrok 会自动再打开，其他的不会。",
@@ -300,6 +309,10 @@ export default {
       "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，直到有人再打开。",
     "remote.state.waiting": "目前连不到，KT 会自己再试。",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
+    "remote.shared":
+      "kt mcp-serve 也开着这个网址，所以 agent 或设备可能连到两者中的任何一个。要停止那一个，请执行：{command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve 也开着这个网址，而 ngrok 只会把它连到两者中的一个。要停止那一个，请执行：{command}",
     "remote.reason.tunnel_ended": "已关闭：隧道程序结束了，请重新打开。",
     "remote.devices.hint":
       "设备配对后一直有效，直到你移除它。移除后它会立刻断开，要再用就得重新配对。",
@@ -429,7 +442,8 @@ export default {
   },
   ja: {
     "settings.section.remote": "外出先で使う",
-    "settings.desc.remote": "このコンピューターの KT をスマートフォンやタブレットから使います。",
+    "settings.desc.remote":
+      "スマートフォンからこのコンピューターの KT を使ったり、ChatGPT のようなエージェントにこのコンピューターを使わせたりします。",
     "remote.ways.title": "ほかの端末からの接続方法",
     "remote.ways.hint":
       "開くまでは閉じています。KT を再起動すると、自分のドメインと ngrok は自動でまた開きます。ほかは開きません。",
@@ -438,6 +452,10 @@ export default {
       "開いています。この端末はここから入っています。閉じるか別の方法を開くと、誰かがまた開くまでこの端末は切断されます。",
     "remote.state.waiting": "今は接続できません。KT が自動でもう一度試します。",
     "remote.reason.open_elsewhere": "このコンピューターの別の KT がこのアドレスを開いています。",
+    "remote.shared":
+      "kt mcp-serve もこのアドレスを開いているため、エージェントや端末がどちらにつながるかは決まりません。そちらを止めるには、次を実行します: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve もこのアドレスを開いていますが、ngrok がつなぐのは片方だけです。そちらを止めるには、次を実行します: {command}",
     "remote.reason.tunnel_ended":
       "閉じました：トンネルのプログラムが終了しました。もう一度開いてください。",
     "remote.devices.hint":
@@ -586,7 +604,8 @@ export default {
   },
   ko: {
     "settings.section.remote": "밖에서 사용",
-    "settings.desc.remote": "이 컴퓨터의 KT를 휴대폰이나 태블릿에서 사용합니다.",
+    "settings.desc.remote":
+      "휴대폰에서 이 컴퓨터의 KT를 쓰거나 ChatGPT 같은 에이전트가 이 컴퓨터를 쓰게 합니다.",
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
     "remote.ways.hint":
       "직접 열기 전에는 닫혀 있습니다. KT를 다시 시작하면 내 도메인과 ngrok은 저절로 다시 열리고 나머지는 열리지 않습니다.",
@@ -595,6 +614,10 @@ export default {
       "열려 있으며 이 기기가 여기로 들어왔습니다. 닫거나 다른 방법을 열면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
     "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
     "remote.reason.open_elsewhere": "이 컴퓨터의 다른 KT가 이 주소를 열고 있습니다.",
+    "remote.shared":
+      "kt mcp-serve도 이 주소를 열고 있어 에이전트나 기기가 둘 중 어느 쪽에든 연결될 수 있습니다. 그쪽을 멈추려면 다음을 실행하세요: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve도 이 주소를 열고 있는데, ngrok은 둘 중 하나로만 연결합니다. 그쪽을 멈추려면 다음을 실행하세요: {command}",
     "remote.reason.tunnel_ended": "닫혔습니다: 터널 프로그램이 끝났습니다. 다시 여세요.",
     "remote.devices.hint":
       "기기는 제거할 때까지 페어링된 상태로 남습니다. 제거한 기기는 바로 연결이 끊기며, 다시 쓰려면 새로 페어링해야 합니다.",
@@ -736,7 +759,8 @@ export default {
   },
   de: {
     "settings.section.remote": "Von außen nutzen",
-    "settings.desc.remote": "KT auf diesem Computer mit Handy oder Tablet nutzen.",
+    "settings.desc.remote":
+      "KT auf diesem Computer vom Handy aus nutzen oder einen Agenten wie ChatGPT diesen Computer nutzen lassen.",
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
     "remote.ways.hint":
       "Geschlossen, bis du es öffnest. Deine eigene Domain und ngrok öffnen sich nach einem Neustart von KT von selbst wieder, die anderen nicht.",
@@ -746,6 +770,10 @@ export default {
     "remote.state.waiting": "Gerade nicht erreichbar. KT versucht es von selbst erneut.",
     "remote.reason.open_elsewhere":
       "Ein anderes KT auf diesem Computer hat diese Adresse geöffnet.",
+    "remote.shared":
+      "kt mcp-serve hat diese Adresse auch offen, ein Agent oder Gerät kann also bei jedem der beiden landen. Das andere beendest du mit: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve hat diese Adresse auch offen, und ngrok führt nur zu einem der beiden. Das andere beendest du mit: {command}",
     "remote.reason.tunnel_ended": "Geschlossen: Das Tunnelprogramm wurde beendet. Öffne es erneut.",
     "remote.devices.hint":
       "Ein Gerät bleibt gekoppelt, bis du es entfernst. Ein entferntes Gerät wird sofort getrennt und muss neu gekoppelt werden.",

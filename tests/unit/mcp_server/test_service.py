@@ -10,7 +10,7 @@ import pytest
 from kohakuterrarium.mcp_server import service
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.records import write_json
-from kohakuterrarium.mcp_server.service import connection_url, start, status, stop
+from kohakuterrarium.mcp_server.service import connection, start, status, stop
 from kohakuterrarium.mcp_server.setup import SetupSession
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
@@ -49,8 +49,8 @@ def test_restart_prevalidates_and_serializes_stop_and_start(tmp_path, monkeypatc
             FileLock(store.command_lock.path).acquire()
         calls.append("stop")
 
-    def started(store, *, wait, locked):
-        assert locked and wait == 40
+    def started(store, *, wait, planned):
+        assert planned[0].public_origin == "https://example.com" and wait == 40
         calls.append("start")
         return {"state": "ready"}
 
@@ -117,19 +117,23 @@ def test_running_snapshot_survives_reconfiguration(tmp_path):
         assert set(snapshot["pending_changes"]) == {"public_origin", "port"}
         assert snapshot["configured"]["public_origin"] == "https://new.example"
         assert original.secret not in str(snapshot)
-        assert connection_url(store) == original.url
-        assert connection_url(store, configured=True) == store.load().url
+        assert connection(store).url == original.url
+        assert connection(store, configured=True).url == store.load().url
         assert store.load_active(run_id) == original
         with pytest.raises(ValueError, match="Active configuration"):
             store.load_active("b" * 32)
-    assert connection_url(store) == store.load().url
+    assert connection(store).url == store.load().url
 
 
-def test_unconfigured_start_does_not_write_configuration(tmp_path):
+def test_a_temporary_run_is_refused_beside_a_running_setup(tmp_path):
     store = EndpointStore(tmp_path / "home")
-    with pytest.raises(ValueError, match="setup"):
-        start(store)
-    assert not store.record_path.exists()
+    record = store.configure(public_origin="https://example.com", tunnel="external")
+    store.save_active("run", record)
+    write_json(store.runtime_path, {"run_id": "run", "state": "ready"})
+    with store.instance_lock:
+        with pytest.raises(RuntimeError, match="stop"):
+            start(store, temporary=True)
+        assert start(store)["public_origin"] == "https://example.com"
 
 
 def test_rotate_preserves_configuration_and_invalidates_stale_setup(tmp_path):
@@ -155,7 +159,7 @@ def test_rotate_preserves_configuration_and_invalidates_stale_setup(tmp_path):
     )
     assert result["rotated"] and not result["running"]
     assert original.secret not in str(result) and rotated.secret not in str(result)
-    assert connection_url(store) == rotated.url
+    assert connection(store).url == rotated.url
     assert status(store)["state"] == "stopped"
     with pytest.raises(ValueError, match="changed"):
         stale.save(original)
@@ -212,29 +216,22 @@ def test_rotate_write_failure_preserves_record_and_releases_locks(
         pass
 
 
-@pytest.mark.parametrize("diagnostic_race", [False, True])
+@pytest.mark.parametrize("lock_is_busy", [False, True])
 def test_start_timeout_reaps_child_before_instance_lock_handoff(
-    tmp_path, monkeypatch, diagnostic_race
+    tmp_path, monkeypatch, lock_is_busy
 ):
     store = EndpointStore(tmp_path / "home")
     store.configure(public_origin="https://example.invalid", tunnel="external")
     original = subprocess.Popen
     boot_gate, boot_marker = tmp_path / "boot-gate", tmp_path / "boot-marker"
     children = []
-    diagnostic_threads = []
+    threads = []
     held, released = threading.Event(), threading.Event()
-    original_release = FileLock.release
 
-    def release_probe(lock):
-        if (
-            threading.current_thread().name == "mcp-status-probe"
-            and lock.path == store.instance_lock.path
-        ):
+    def hold_lock():
+        with FileLock(store.instance_lock.path):
             held.set()
             released.wait(5)
-        original_release(lock)
-
-    monkeypatch.setattr(FileLock, "release", release_probe)
 
     def delayed_start(command, **kwargs):
         child = original(
@@ -252,15 +249,13 @@ def test_start_timeout_reaps_child_before_instance_lock_handoff(
             **kwargs,
         )
         children.append(child)
-        if diagnostic_race:
-            diagnostic = threading.Thread(
-                target=status, args=(store,), name="mcp-status-probe"
-            )
-            diagnostic_threads.append(diagnostic)
-            diagnostic.start()
+        if lock_is_busy:
+            holder = threading.Thread(target=hold_lock)
+            threads.append(holder)
+            holder.start()
             assert held.wait(5)
             timer = threading.Timer(2, released.set)
-            diagnostic_threads.append(timer)
+            threads.append(timer)
             timer.start()
         return child
 
@@ -280,7 +275,7 @@ def test_start_timeout_reaps_child_before_instance_lock_handoff(
     finally:
         boot_gate.touch()
         released.set()
-        for thread in diagnostic_threads:
+        for thread in threads:
             thread.join(timeout=5)
         for child in children:
             if child.poll() is None:

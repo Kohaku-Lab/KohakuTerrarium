@@ -32,7 +32,7 @@ afterEach(() => {
 })
 
 describe("ChatPanel long-session performance", () => {
-  function mountPanel(chat, { groupId = null } = {}) {
+  function mountPanel(chat) {
     chat._instanceId = "graph_1"
     chat._instanceGraphId = "graph_1"
     if (!chat.activeTab) chat.activeTab = "kohaku"
@@ -46,7 +46,6 @@ describe("ChatPanel long-session performance", () => {
           graph_id: "graph_1",
           creatures: [{ name: "kohaku", status: "idle" }],
         },
-        groupId,
       },
       global: {
         provide: { chatStore: chat },
@@ -380,15 +379,14 @@ describe("ChatPanel long-session performance", () => {
     chat.activeTab = "kohaku"
     chat.tabs = ["kohaku", "reviewer"]
     chat.messagesByTab = { kohaku: [], reviewer: [] }
-    const groupId = chat.enableGroups()
-    const wrapper = mountPanel(chat, { groupId })
+    const wrapper = mountPanel(chat)
     await flushPromises()
     frames.clear()
 
     wrapper.find(".chat-messages-viewport").element.dispatchEvent(new Event("scroll"))
     expect(frames.size).toBe(1)
 
-    chat.setGroupActiveTab(groupId, "reviewer")
+    chat.setActiveTab("reviewer")
     await flushPromises()
 
     expect(frames.size).toBe(0)
@@ -409,8 +407,7 @@ describe("ChatPanel long-session performance", () => {
     chat.activeTab = "kohaku"
     chat.tabs = ["kohaku", "reviewer"]
     chat.messagesByTab = { kohaku: [], reviewer: [] }
-    const groupId = chat.enableGroups()
-    const wrapper = mountPanel(chat, { groupId })
+    const wrapper = mountPanel(chat)
     await flushPromises()
 
     chat.messagesByTab.kohaku.push({ id: "m_1", role: "user", content: "force scroll" })
@@ -418,7 +415,7 @@ describe("ChatPanel long-session performance", () => {
     const pendingFrame = [...frames.values()][0]
     expect(pendingFrame).toBeTypeOf("function")
 
-    chat.setGroupActiveTab(groupId, "reviewer")
+    chat.setActiveTab("reviewer")
     await flushPromises()
     const viewport = wrapper.find(".chat-messages-viewport").element
     viewport.scrollTop = 73
@@ -532,8 +529,7 @@ describe("ChatPanel long-session performance", () => {
     }))
     chat.commandInventoryByTab.reviewer = { commands: [], skills: [] }
     chat._commandInventoryFetchedAtByTab.reviewer = Date.now()
-    const groupId = chat.enableGroups()
-    const wrapper = mountPanel(chat, { groupId })
+    const wrapper = mountPanel(chat)
     await flushPromises()
     frames.clear()
 
@@ -563,7 +559,7 @@ describe("ChatPanel long-session performance", () => {
     expect(renderedIds(wrapper)).toHaveLength(300)
     expect(idleCallbacks).toHaveLength(1)
 
-    chat.setGroupActiveTab(groupId, "reviewer")
+    chat.setActiveTab("reviewer")
     await flushPromises()
     expect(idleCancelled.size).toBe(1)
 

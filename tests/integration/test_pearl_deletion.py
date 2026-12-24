@@ -9,21 +9,16 @@ import os
 import re
 import shutil
 import threading
-from contextlib import asynccontextmanager, closing, suppress
+from contextlib import closing, suppress
 from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.errors import add_error_handlers
-from kohakuterrarium.api.routes.persistence import pearls
-from kohakuterrarium.api.routes.persistence.resume import resume
-from kohakuterrarium.api.routes.sessions_v2.creatures import pearls as creature_pearls
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
@@ -42,6 +37,7 @@ from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.host_and_worker import another_worker, host_and_worker
+from tests.helpers.pearl_pages import pearl_pages
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -62,7 +58,7 @@ tools:
 
 
 class DrawingLLM(ScriptedLLM):
-    """Shows the picture that the newest user message names, then says it is done."""
+    """Shows the picture or writes the text that the newest user message names."""
 
     def __init__(self, folder: Path) -> None:
         super().__init__()
@@ -73,13 +69,16 @@ class DrawingLLM(ScriptedLLM):
         request = self._normalize_messages(messages)
         self.call_log.append(request)
         self.call_count += 1
-        asked = re.search(r"draw (\w+)", str(request[-1]["content"]))
+        asked = re.search(r"(draw|write) (\w+)", str(request[-1]["content"]))
         drawn = request[-1]["role"] == "user" and asked
         self.last_tool_calls = []
         if drawn:
-            path = self.folder / f"{asked[1]}.png"
-            shown = json.dumps({"kind": "image", "path": str(path)})
-            call = NativeToolCall(f"call_{self.call_count}", "canvas", shown)
+            path = self.folder / f"{asked[2]}.png"
+            shown = {"kind": "image", "path": str(path)}
+            if asked[1] == "write":
+                shown = {"kind": "doc", "title": asked[2], "content": "Dear all"}
+            name = f"call_{self.call_count}"
+            call = NativeToolCall(name, "canvas", json.dumps(shown))
             self.last_tool_calls = [call]
         yield "" if drawn else "Done."
 
@@ -110,16 +109,117 @@ def client(monkeypatch, tmp_path, llm):
     deps.set_service(None)
 
 
-def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
-    client, llm, tmp_path
-):
+def _start(client, tmp_path) -> tuple[str, str]:
+    """A session with alice: its id, and the address of the creature."""
     folder = tmp_path / "alice"
     folder.mkdir()
     (folder / "config.yaml").write_text(CREATURE, encoding="utf-8")
     asked = {"config_path": str(folder), "pwd": str(tmp_path)}
     made = client.post("/api/sessions/active/agents", json=asked).json()
     session = made["session_id"]
-    base = f"/api/sessions/{session}/creatures/{made['agent_id']}"
+    return session, f"/api/sessions/{session}/creatures/{made['agent_id']}"
+
+
+def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path):
+    session, base = _start(client, tmp_path)
+
+    def cards(**asked) -> list[tuple[str, int]]:
+        """The title of each card, and for how many sessions it stands."""
+        listed.update(client.get("/api/pearls", params=asked).json())
+        return [(one["title"], len(one["in_sessions"])) for one in listed["pearls"]]
+
+    listed: dict = {}
+    client.post(f"{base}/chat", json={"message": "draw chart"})
+    text = "# Garden\n\nTrim the hedge\n"
+    note = {"kind": "doc", "title": "Plan", "content": text}
+    note = client.post(f"{base}/pearls", json=note).json()
+    page = {"kind": "page", "title": "Clock", "content": "<p class=hedge>12:05</p>"}
+    client.post(f"{base}/pearls", json=page)
+    everything = [("Clock", 1), ("Plan", 1), ("chart.png", 1)]
+    assert cards(refresh=True) == everything
+    assert [one["made_by"] for one in listed["pearls"]] == ["user", "user", "creature"]
+    first = listed["pearls"][0]["session"]
+
+    # The text is searched too, and named as the reason where nothing else fits.
+    assert cards(search="HEDGE") == [("Plan", 1)]
+    assert listed["pearls"][0]["in_text"] == ["hedge"]
+    assert cards(search="plan alice") == [("Plan", 1)]
+    assert listed["pearls"][0]["in_text"] == []
+    assert cards(search="hedge castle") == []
+    assert cards(search="plan", title_only=True) == [("Plan", 1)]
+    assert cards(search="hedge", title_only=True) == []
+    assert cards(search="alice", title_only=True) == []
+    ((project, name),) = [one.values() for one in listed["projects"]]
+    assert (name, cards(project=project)) == (tmp_path.name, everything)
+    assert cards(project="none") == []
+
+    events = client.get(f"{base}/history").json()["events"]
+    last = max(event.get("event_id") or 0 for event in events)
+    forked = client.post(f"/api/sessions/{first}/fork", json={"at_event_id": last})
+    assert forked.status_code == 201, forked.text
+    assert cards(refresh=True) == [(title, 2) for title, _ in everything]
+    assert listed["total"] == 3
+    fork = next(name for name in listed["pearls"][0]["in_sessions"] if name != first)
+
+    # Changed by the user, a text stays what the creature made.
+    client.post(f"{base}/chat", json={"message": "write letter"})
+    letter = client.get(f"{base}/pearls").json()["pearls"][-1]
+    changed = {"based_on": letter["versions"][0]["version_id"], "content": "Hello"}
+    address = f"{base}/pearls/{letter['pearl_id']}/versions"
+    assert client.post(address, json=changed).status_code == 200
+    found = cards(refresh=True, search="letter", title_only=True)
+    assert found == [("letter", 1)]
+    pearl = listed["pearls"][0]
+    assert [pearl[key] for key in ("excerpt", "made_by")] == ["Hello", "creature"]
+    client.delete(f"{base}/pearls/{letter['pearl_id']}")
+
+    # A new version makes a pearl of its own.
+    changed = {"based_on": note["pearls"][-1]["versions"][0]["version_id"]}
+    changed |= {"content": "# Garden\n\nDone\n"}
+    address = f"{base}/pearls/{note['pearl_id']}/versions"
+    assert client.post(address, json=changed).status_code == 200
+    apart = [("Plan", 1), ("Clock", 2), ("Plan", 1), ("chart.png", 2)]
+    assert cards(refresh=True) == apart
+    assert cards(search="hedge") == [("Plan", 1)]
+    assert listed["pearls"][0]["in_sessions"] == [fork]
+    # Without one of its copies the card stands for the other.
+    chart = client.get(f"{base}/pearls").json()["pearls"][0]
+    gone = client.delete(f"/api/pearls/{first}/alice/{chart['pearl_id']}")
+    assert gone.status_code == 200, gone.text
+    assert cards(refresh=True, kind="image") == [("chart.png", 1)]
+
+    # A sentence from the middle is found and shown, of a page what its reader sees.
+    novel = "It rained.\n" * 3000 + "Then a wren sang in the ivy.\n" + "Rain.\n" * 99
+    board = (
+        "<style>.wren{}</style><script>let zebra</script><p>One w<b>ren</b> flew</p>"
+    )
+    for kind, title, content in (("doc", "Novel", novel), ("page", "Board", board)):
+        asked = {"kind": kind, "title": title, "content": content}
+        assert client.post(f"{base}/pearls", json=asked).status_code == 200
+    assert cards(refresh=True, search="wren sang") == [("Novel", 1)]
+    assert listed["pearls"][0]["excerpt"].startswith("Then a wren sang in the ivy.")
+    assert cards(search="wren") == [("Board", 1), ("Novel", 1)]
+    assert listed["pearls"][0]["excerpt"] == "One wren flew"
+    assert (cards(search="zebra"), listed["cut"]) == ([], 0)
+    # What stands behind the bound is not found, and the answer says that it may be there.
+    log = {"kind": "code", "title": "Log", "content": "tick " * 50_000 + "magpie"}
+    assert client.post(f"{base}/pearls", json=log).status_code == 200
+    assert (cards(refresh=True, search="magpie"), listed["cut"]) == ([], 1)
+    assert (cards(search="magpie", kind="doc"), listed["cut"]) == ([], 0)
+    assert (cards(search="tick"), listed["cut"]) == ([("Log", 1)], 0)
+
+    # A window that still shows a deleted session deletes no pearl of its fork.
+    assert client.delete(f"/api/sessions/active/{session}").status_code == 200
+    assert client.delete(f"/api/sessions/{first}").status_code == 200
+    gone = client.delete(f"/api/pearls/{first}/alice/{chart['pearl_id']}")
+    assert gone.status_code == 404
+    assert cards(refresh=True, kind="image") == [("chart.png", 1)]
+
+
+def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
+    client, llm, tmp_path
+):
+    session, base = _start(client, tmp_path)
 
     def say(text: str) -> list[dict]:
         answer = client.post(f"{base}/chat", json={"message": text})
@@ -180,7 +280,7 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
     row = listed_everywhere()["Clock"]
     place = f"{row['session']}/{row['creature']}"
     saved = client.get(f"/api/pearls/{place}/{clock}").json()
-    assert (saved["html"], saved["number"]) == ("<p>noon</p>", 1)
+    assert (saved["pearl"]["title"], saved["running"]) == ("Clock", None)
     assert client.delete(f"/api/pearls/{place}/{plan}").status_code == 404
     assert client.delete("/api/pearls/nowhere/alice/x").status_code == 404
     for title in ("map.png", "Clock"):
@@ -198,25 +298,6 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
     for pearl in (f"doc {plan}", f"image {drawn_map['pearl_id']}", f"page {clock}"):
         assert read.count(f"The user deleted {pearl}") == 1
     assert titles() == ["chart.png"]
-
-
-@asynccontextmanager
-async def _pages(one):
-    """The routes of the pearls' page and of a resume, of the server ``one``."""
-    app = FastAPI()
-    add_error_handlers(app)
-    app.dependency_overrides[deps.get_service] = lambda: one.service
-    app.dependency_overrides[deps.resolve_request_session_dir] = lambda: one.sessions
-    app.include_router(pearls.router, prefix="/api/pearls")
-    app.include_router(resume.router, prefix="/api/sessions")
-    app.include_router(creature_pearls.router, prefix="/api/sessions")
-    transport = httpx.ASGITransport(app=app)
-    deps.set_service(one.service)
-    async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-        try:
-            yield http
-        finally:
-            deps.set_service(None)
 
 
 def texts(folder: Path) -> set[str]:
@@ -249,7 +330,7 @@ async def wait_until_true(ask, expected, tries=100) -> None:
 async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
     tmp_path, monkeypatch
 ):
-    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -280,8 +361,8 @@ async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
 
         # While its machine is away it goes from here at once, also for good.
         await one.leave()
-        read = await http.get(place("Second"))
-        assert read.json()["text"] == "# Second"
+        read = (await http.get(place("Second"))).json()
+        assert (read["pearl"]["title"], read["away"]) == ("Second", True)
         gone = await http.delete(place("Second"))
         assert gone.json() == {"node": "w1", "node_waits": True}
         assert (texts(copy), await titles()) == ({"# Third"}, {"Third"})
@@ -327,7 +408,7 @@ async def test_what_a_stopped_session_still_sends_brings_no_deleted_pearl_back(
     tmp_path, monkeypatch, late
 ):
     """Its machine compares the files, or sends one, while the pearl is deleted here."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -382,7 +463,7 @@ async def test_the_answer_is_true_when_the_line_to_the_running_session_breaks(
     tmp_path, monkeypatch, asked, line
 ):
     """The line breaks around the answer, or a file crosses with the deletion."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -480,7 +561,7 @@ async def test_the_answer_is_true_when_the_line_to_the_running_session_breaks(
 
 async def test_the_same_text_kept_again_before_the_answer_stays(tmp_path, monkeypatch):
     """Its file has the name of the deleted one, and is already in the copy."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -510,7 +591,7 @@ async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
     tmp_path, monkeypatch, llm
 ):
     """Its machine ended it, lost its file, or a session goes on here meanwhile."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         away = LocalTerrariumService(one.engine)
 
         async def start(name: str) -> tuple[str, str, Path]:
@@ -589,7 +670,7 @@ async def test_a_session_that_stops_while_its_pearl_is_deleted_loses_it_too(
     tmp_path, monkeypatch, away, before
 ):
     """Its machine stops it before the deletion is recorded, or before the file goes."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         made = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -664,7 +745,7 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
     """A deletion that waits, then a resume that fails here and on another machine."""
     async with (
         host_and_worker(tmp_path, monkeypatch) as one,
-        _pages(one) as http,
+        pearl_pages(one) as http,
         another_worker(one, "w2", tmp_path / "w2") as second,
     ):
         made = await lifecycle.start_creature(
@@ -737,7 +818,7 @@ async def test_what_a_machine_recorded_alone_brings_no_deleted_pearl_back(
     tmp_path, monkeypatch, llm
 ):
     """Its session goes on here, and its own folder still has the text."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         made = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )

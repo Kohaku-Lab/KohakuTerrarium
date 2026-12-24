@@ -21,7 +21,8 @@ agent/
 ├── observability.py       session-info + observer wiring helpers
 ├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
 ├── workspace.py           WorkspaceController   per-agent working directory
-├── mcp.py                 MCP init + prompt wiring
+├── mcp.py                 MCP connections + prompt wiring
+├── mcp_start.py           McpStart              servers connect beside the start; the first turn waits
 ├── helpers.py             attach_session_helpers
 ├── turn/                  driving turns
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
@@ -80,6 +81,19 @@ active conversation and the configuration used for new controllers stay in sync.
 6. **Tests mirror the tree** under `tests/unit/core/agent/`. Patch the module
    that uses a name (`startup.init_plugins`, `turn.input.asyncio.sleep`), not
    the facade.
+
+## While the model's service does not answer
+
+`_run_controller_loop` (`turn/handlers.py`) asks `agent.outage`, an `OutageDesk`
+(`core/outage.py`), what to do with a fault that ended a request. For one that passes
+(`llm/recovery/outage.py`) it waits inside the turn, then sends the same request again,
+or, after half an answer, a `service_back` event that says where to go on. The desk tells
+the output `service_outage` with each wait; a user message, a stop, a model switch and the
+buttons end it. Sub-agents wait at the desk of their creature, and take over the
+creature's new model. A service that says it returns only after more than six hours ends the
+turn; the error carries the time as `returns_at`. The limits of `core/termination.py` and the
+idle time of `run_until_settled` stand still with `OutageDesk.waits`. A request that is only
+sent again begins no new round, so the tries leave nothing in the session.
 
 ## Constructor order
 

@@ -30,6 +30,7 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
+    _user_session_dir,
     user_is_admin,
     user_is_limited,
 )
@@ -54,7 +55,7 @@ from kohakuterrarium.api.auth.users import (
     set_role,
     touch_last_login,
 )
-from kohakuterrarium.api.boot_restore import folder_refusal
+from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.api.typed_rights import rights_now
@@ -70,6 +71,8 @@ from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 
+from tests.helpers.links import link_folder
+from tests.helpers.waiting import wait_until_sync
 from tests.unit.api.auth.test_host_paths import _inputs, _routes
 
 ROUNDS = 4
@@ -177,6 +180,17 @@ def _working_dir(client, sid: str) -> Path:
 
 
 class TestFiles:
+    def test_a_link_belongs_to_the_folder_it_lies_in(self, host):
+        inside, outside = host.closed / "to-open", host.open / "to-deep"
+        link_folder(inside, host.open / "deep")
+        link_folder(outside, host.open / "deep")
+        ann = _as(_app(), ANN)
+        for link, closed in ((inside, True), (outside, False)):
+            answer = ann.post("/api/files/delete", json={"path": str(link)})
+            assert _closed(answer) is closed, answer.text
+            assert os.path.lexists(link) is closed
+        assert (host.open / "deep").is_dir()
+
     def test_a_limited_account_has_a_workspace_without_a_named_folder(self, host):
         _change(ANN, folders=[])
         ann = _as(_app(), ANN)
@@ -744,6 +758,19 @@ class TestSockets:
                 assert closed.value.code == CLOSE_CODE
             assert self._status(tess, url) in (401, 403)
 
+    def test_the_creatures_of_a_deleted_account_stop_and_stay_away(self, host):
+        app = _app()
+        with TestClient(app):
+            sid = _started(_as(app, TESS), host.closed, pwd=str(host.closed))
+            engine = app.state.scopes.peek(TESS).engine
+            [creature] = engine.list_creatures()
+            assert creature.graph_id == sid and creature.is_running
+            assert _as(app, BOSS).delete(f"/api/auth/users/{TESS}").is_success
+            wait_until_sync(lambda: not creature.is_running, timeout=10)
+            assert app.state.scopes.peek(TESS) is None
+            # Nor does a session that was left running come back with the server.
+            assert service_resolver(app)(str(_user_session_dir(TESS))) is None
+
     async def test_a_stopped_server_waits_for_the_look_under_way(
         self, host, monkeypatch
     ):
@@ -840,6 +867,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
     """A new route that takes a path fails until it asks for the caller's folders."""
     app = _app()
     filler = {
+        "name_suggested": False,
         "listen_channels": [],
         "send_channels": [],
         "config_yaml": None,

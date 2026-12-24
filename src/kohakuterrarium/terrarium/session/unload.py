@@ -3,6 +3,7 @@
 import asyncio
 from typing import TYPE_CHECKING
 
+import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.terrarium.graph.checkpoint as checkpoint
 import kohakuterrarium.terrarium.wiring.wiring as wiring
 from kohakuterrarium.terrarium.channels.channels import remove_channel_trigger
@@ -18,7 +19,11 @@ logger = get_logger(__name__)
 
 
 async def unload_session_graph(engine: "Terrarium", graph_id: str) -> tuple[str, ...]:
-    """Unload runtime membership, leaving the saved session open for its owner."""
+    """Unload runtime membership, leaving the saved session open for its owner.
+
+    What its creatures were doing stays on record: this does not count as the user
+    stopping them.
+    """
     graph = engine._topology.graphs.get(graph_id)
     if graph is None:
         raise KeyError(f"graph {graph_id!r} not in engine")
@@ -29,6 +34,8 @@ async def unload_session_graph(engine: "Terrarium", graph_id: str) -> tuple[str,
     manager = runtime.peek_manager(graph_id) if runtime is not None else None
     ready = runtime is not None and graph_id in runtime._registry._ready_graphs
     store = engine._session_stores.get(graph_id)
+    if store is not None:
+        run_state.freeze(store)
     try:
         stops = []
         if engine._drive_runtime is not None:
@@ -74,6 +81,8 @@ async def unload_session_graph(engine: "Terrarium", graph_id: str) -> tuple[str,
             store.checkpoint(hold=True)
 
     except (Exception, asyncio.CancelledError) as failure:
+        if store is not None:
+            run_state.thaw(store)
         if (
             engine._topology.graphs.get(graph_id) is not graph
             or set(creature_ids) != graph.creature_ids

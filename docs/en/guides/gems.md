@@ -67,7 +67,8 @@ It also wakes when
   reaches them with `group_send`;
 - you wake it.
 
-A session you started yourself does not wake it. A wake that fails, for instance
+A session you started yourself does not wake it, and neither does an answer it has
+already read by looking at the session. A wake that fails, for instance
 because the model cannot be reached, is tried again after 5, 30 and 120 minutes
 and then at the usual times.
 
@@ -91,7 +92,13 @@ on. A question that you do not answer within 30 minutes closes, and the creature
 decides by itself. Approvals asked in your own sessions stay yours: a Gems neither
 sees nor answers them.
 
-Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
+While the service of its model does not answer, a Gems tries again without end, every ten
+minutes after the first tries, unless you switched waiting off for that
+[provider](models-and-keys.md#when-the-model-does-not-answer).
+
+Changes it thought of itself go to a branch `gem/<name>`. It works on them in its own
+folder, `gems/<id>/changes`, so nothing new appears next to your projects; with an
+account that is kept to its folder, in `.gems/<id>` there. This is an instruction
 in its prompt, not a lock.
 
 ## Ask it about KT
@@ -222,7 +229,8 @@ answer, files up to 10 MB.
 It sees emoji of servers, stickers and GIFs as pictures, each one once in a
 conversation; a model without pictures reads their names. It can write the emoji of the
 servers its bot is in, and those you upload for the bot on Discord's page, by name:
-`:hypercat:` arrives as the emoji. It can also answer with a reaction. Your reactions
+`:hypercat:` arrives as the emoji. It can also answer with a reaction, or reply to one of
+your messages. It knows the name it has there. Your reactions
 to its messages do not wake it; it reads them with your next message. KT shows the same
 pictures in the conversation. A bot that was invited before KT asked for "Use External
 Emoji" and "Add Reactions" gets these rights when you open its invite link again.
@@ -292,7 +300,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 
 A Gems is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
-ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session.
+ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session and what is in `changes`.
 
 With accounts on, every account has its own Gems. On a
 [laboratory](laboratory.md) host they live on the host and look after the sessions

@@ -25,6 +25,7 @@ from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     build_view,
@@ -45,7 +46,9 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
 
@@ -160,9 +163,7 @@ def _dormant_row(
 ) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
-    display_name = str(row.get("terrarium_name", "") or "")
-    if not display_name:
-        display_name = agents[0] if agents else saved_name
+    display_name = name_in_meta({**row, "name": ""}, saved_name)
     conversation_id = str(row.get("conversation_id") or "")
     return {
         "id": conversation_id,
@@ -294,17 +295,21 @@ async def end_open_conversation(
     session_dir: Path = Depends(resolve_request_session_dir),
 ) -> dict[str, Any]:
     """End a live or dormant conversation without implicitly resuming it."""
-    rows = await asyncio.to_thread(
-        build_open_session_rows, service, session_dir, await live_facts(service)
-    )
-    row = next(
-        (
-            item
-            for item in rows
-            if (item.get("conversation_id") or item.get("id")) == conversation_id
-        ),
-        None,
-    )
+
+    async def find() -> dict[str, Any] | None:
+        rows = await asyncio.to_thread(
+            build_open_session_rows, service, session_dir, await live_facts(service)
+        )
+        return next(
+            (
+                item
+                for item in rows
+                if (item.get("conversation_id") or item.get("id")) == conversation_id
+            ),
+            None,
+        )
+
+    row = await find()
     if row is None:
         raise HTTPException(status_code=404, detail="open conversation not found")
 
@@ -325,6 +330,11 @@ async def end_open_conversation(
     )
 
     async def _end() -> dict[str, Any]:
+        """End it once it is not being resumed any more, as it is then."""
+        async with one_resume(*(() if path is None else (path,))) as waited:
+            return await _end_now((await find() if waited else None) or row)
+
+    async def _end_now(row: dict[str, Any]) -> dict[str, Any]:
         ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
         if row.get("runtime_id"):
             waiting = await lifecycle.end_session(service, str(row["runtime_id"]))
@@ -337,6 +347,8 @@ async def end_open_conversation(
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
         await asyncio.to_thread(_end_saved_conversation, path, session_dir)
+        parts = {str(part["name"]) for part in row.get("parts") or ()}
+        record_of(service).returns.settle_graphs({saved_name, *parts})
         await run_in_persistence_executor(_look_again, session_dir)
         return ended
 

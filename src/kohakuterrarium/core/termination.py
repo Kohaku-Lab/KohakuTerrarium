@@ -96,14 +96,15 @@ class TerminationChecker:
         self._scratchpad_ref: "Scratchpad | None" = None
         self._recent_tool_results: list[Any] = []
         self._clock = WorkClock()
-        self._waits: WaitGroup | None = None
+        self._waits: tuple[WaitGroup, ...] = ()
 
-    def attach_waits(self, waits: WaitGroup) -> None:
-        """Leave the time ``waits`` is paused out of the elapsed time."""
-        if self._waits is not None:
-            self._waits.leave(self._clock)
+    def attach_waits(self, *waits: WaitGroup) -> None:
+        """Leave the time any of ``waits`` is paused out of the elapsed and idle time."""
+        for group in self._waits:
+            group.leave(self._clock)
         self._waits = waits
-        waits.join(self._clock)
+        for group in waits:
+            group.join(self._clock)
 
     def attach_plugins(self, manager: "PluginManager | None") -> None:
         """Wire a PluginManager so plugin-supplied checkers vote."""
@@ -122,13 +123,11 @@ class TerminationChecker:
     def start(self) -> None:
         """Reset counters and begin timing a new agent run."""
         self._start_time = time.monotonic()
-        waits, self._waits = self._waits, None
-        if waits is not None:
-            waits.leave(self._clock)
+        waits = self._waits
+        self.attach_waits()
         self._clock = WorkClock()
-        if waits is not None:
-            self.attach_waits(waits)
-        self._last_activity = self._start_time
+        self.attach_waits(*waits)
+        self._last_activity = 0.0
         self._turn_count = 0
         self._terminated = False
         self._reason = ""
@@ -138,11 +137,11 @@ class TerminationChecker:
     def record_turn(self) -> None:
         """Record a controller turn."""
         self._turn_count += 1
-        self._last_activity = time.monotonic()
+        self._last_activity = self._clock.spent
 
     def record_activity(self) -> None:
         """Record any activity (resets idle timer)."""
-        self._last_activity = time.monotonic()
+        self._last_activity = self._clock.spent
 
     def should_terminate(self, last_output: str = "") -> bool:
         """Return whether a built-in condition or plugin vote stops the run.
@@ -152,8 +151,6 @@ class TerminationChecker:
         """
         if self._terminated:
             return True
-
-        now = time.monotonic()
 
         if self.config.max_turns > 0 and self._turn_count >= self.config.max_turns:
             self._terminated = True
@@ -170,7 +167,7 @@ class TerminationChecker:
                 return True
 
         if self.config.idle_timeout > 0:
-            idle_time = now - self._last_activity
+            idle_time = self._clock.spent - self._last_activity
             if idle_time >= self.config.idle_timeout:
                 self._terminated = True
                 self._reason = f"Idle timeout ({idle_time:.1f}s)"
@@ -186,7 +183,7 @@ class TerminationChecker:
                     return True
 
         if self._plugin_manager is not None:
-            decision = self._run_plugin_checkers(last_output, now)
+            decision = self._run_plugin_checkers(last_output)
             if decision is not None and decision.should_stop:
                 reason = decision.reason or "Plugin vetoed continuation"
                 self._terminated = True
@@ -196,9 +193,7 @@ class TerminationChecker:
 
         return False
 
-    def _run_plugin_checkers(
-        self, last_output: str, now: float
-    ) -> TerminationDecision | None:
+    def _run_plugin_checkers(self, last_output: str) -> TerminationDecision | None:
         """Return the first positive plugin termination vote."""
         manager = self._plugin_manager
         if manager is None:
@@ -220,7 +215,7 @@ class TerminationChecker:
         ctx = TerminationContext(
             turn_count=self._turn_count,
             elapsed=self.elapsed,
-            idle_time=now - self._last_activity if self._last_activity else 0.0,
+            idle_time=self._clock.spent - self._last_activity,
             last_output=last_output,
             scratchpad=self._scratchpad_ref,
             recent_tool_results=list(self._recent_tool_results),

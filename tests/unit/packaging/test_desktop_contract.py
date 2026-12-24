@@ -10,6 +10,9 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS
+from kohakuterrarium.launcher import package_install
+from kohakuterrarium.serving import ending
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart
 from kohakuterrarium.session.files import name_with_version
@@ -41,6 +44,14 @@ def _rust_const(source: str, name: str) -> str:
 def test_launch_token_names_match_the_python_server(backend_rs):
     assert _rust_const(backend_rs, "LAUNCH_ENV") == desktop_launch.LAUNCH_ENV
     assert _rust_const(backend_rs, "QUERY_PARAM") == desktop_launch.QUERY_PARAM
+
+
+def test_the_shell_gives_the_server_the_time_it_may_take_to_save(backend_rs):
+    """A shorter wait would kill it in the middle of saving the sessions."""
+    limit = re.search(
+        r"END_TIMEOUT: Duration = Duration::from_secs\((\d+)\)", backend_rs
+    )
+    assert float(limit[1]) == ending.END_SECONDS
 
 
 def test_launch_url_has_the_shape_the_python_helper_builds(backend_rs):
@@ -358,3 +369,25 @@ def test_commands_the_frontend_calls_exist_in_the_shell():
     for module in (TAURI / "src").rglob("*.rs"):
         shell |= set(re.findall(r"pub (?:async )?fn ([a-z_]+)\(", _text(module)))
     assert called and called <= shell
+
+
+def test_every_package_names_a_manager_the_launcher_knows():
+    """A mark the launcher does not read makes it update a package behind its back."""
+    marks = [
+        (ROOT / "packaging" / "linux" / "build_packages.py", 2),
+        (ROOT / "packaging" / "terminal" / "build_portable.py", 2),
+    ]
+    for path, count in marks:
+        named = re.findall(r'"manager": "([a-z]+)"', _text(path))
+        assert len(named) == count and set(named) <= set(package_install.UPDATE), path
+
+
+def test_every_package_brings_the_commands_kt_shims_writes():
+    portable = _text(ROOT / "packaging" / "terminal" / "build_portable.py")
+    formula = _text(ROOT / "packaging/homebrew/templates/Formula/kt.rb")
+    manifests = _text(ROOT / "packaging" / "winget" / "write_manifests.py")
+    wanted = {name: command or "" for name, command in SHIM_SUBCOMMANDS.items()}
+    assert dict(re.findall(r'"(kt[a-z-]*)": "([a-z]*)"', portable)) == wanted
+    assert dict(re.findall(r'"(kt[a-z-]*)" => "([a-z]*)"', formula)) == wanted
+    listed = re.search(r"for name in \((.*?)\)", manifests)[1]
+    assert re.findall(r'"([^"]+)"', listed) == list(wanted)

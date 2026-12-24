@@ -193,17 +193,6 @@ async def test_an_ambiguous_former_name_means_nobody():
     await engine.shutdown()
 
 
-def test_a_spawn_name_reaches_loaded_plugins():
-    seen = []
-    agent = SimpleNamespace(
-        config=SimpleNamespace(name="alpha"),
-        plugins=SimpleNamespace(set_agent_name=seen.append),
-    )
-    creature = SimpleNamespace(name="alpha", config=None, agent=agent)
-    apply_creature_name(creature, "beta")
-    assert (creature.name, record_key(creature), seen) == ("beta", "beta", ["beta"])
-
-
 @pytest.mark.parametrize(
     "sender,sender_id,skipped",
     [

@@ -103,6 +103,26 @@ def _recorded(
     ]
 
 
+def last_place(store: Any, agent: str) -> dict[str, Any]:
+    """Where a change by the user belongs while ``agent`` does not run.
+
+    That is the last turn of the branch the session shows, as fields for
+    ``append_event``; empty before the first turn.
+    """
+    view = _coerce_branch_view(load_persisted_branch_view(store, agent))
+    digest = store.event_digest(agent)
+    with store.digest_lock:
+        selected = digest.select(view)
+    if not selected:
+        return {}
+    *before, last = sorted(selected)
+    return {
+        "turn_index": last,
+        "branch_id": selected[last],
+        "parent_branch_path": [(turn, selected[turn]) for turn in before],
+    }
+
+
 def list_pearls(
     store: Any, agent: str, branch_view: dict | None = None
 ) -> list[dict[str, Any]]:
@@ -115,21 +135,26 @@ def listed_pearls(
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     """:func:`list_pearls`, and the pearls the user deleted: the artifacts of each."""
     pearls, deleted = read_pearls(_events(store, agent, branch_view, every=False))
-    listed = [
-        {
-            "pearl_id": pearl["pearl_id"],
-            "kind": pearl["kind"],
-            "title": pearl["title"],
-            "surface": pearl["surface"],
-            "in_chat": in_chat(pearl),
-            "versions": [
-                {key: version.get(key) for key in _LISTED}
-                for version in pearl["versions"]
-            ],
-        }
-        for pearl in pearls
-    ]
-    return listed, deleted
+    return [listed_pearl(pearl) for pearl in pearls], deleted
+
+
+def listed_pearl(pearl: dict[str, Any]) -> dict[str, Any]:
+    """A pearl as a list shows it, without page data or content."""
+    return {
+        "pearl_id": pearl["pearl_id"],
+        "kind": pearl["kind"],
+        "title": pearl["title"],
+        "surface": pearl["surface"],
+        "in_chat": in_chat(pearl),
+        "versions": [
+            {key: version.get(key) for key in _LISTED} for version in pearl["versions"]
+        ],
+    }
+
+
+def shown_pearls(store: Any, agent: str) -> list[dict[str, Any]]:
+    """The pearls of the branch ``agent`` shows, with the data and state of pages."""
+    return fold_pearls(_events(store, agent, None, every=False))
 
 
 def in_chat(pearl: dict[str, Any]) -> bool:
@@ -211,6 +236,18 @@ def pearl_with_content(
         ):
             return pearl["pearl_id"]
     return ""
+
+
+def one_pearl(store: Any, agent: str, pearl_id: str) -> tuple[str, dict[str, Any]]:
+    """``(creature, pearl)`` on the branch it shows, as :func:`shown_pearls` gives it.
+
+    ``agent``'s own comes before one of another creature with this id.
+    """
+    for name in session_agents(store, agent):
+        for pearl in shown_pearls(store, name):
+            if pearl["pearl_id"] == pearl_id:
+                return name, pearl
+    raise NotFoundError("This pearl is not in the session.")
 
 
 def find_version(

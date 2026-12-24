@@ -6,16 +6,7 @@
     </div>
 
     <h3 id="history-projects" :class="CAPTION">{{ t("lab.history.project") }}</h3>
-    <div role="radiogroup" aria-labelledby="history-projects">
-      <button v-for="p in choices" :key="p.id" type="button" role="radio" :aria-checked="project === p.id" :class="SHEET_ROW" :data-test="`history-project-${p.id || 'all'}`" @click="pick(p.id)">
-        <span :class="[SHEET_ICON, p.icon]" />
-        <span class="flex-1 min-w-0 truncate"
-          >{{ p.name }}<span v-if="p.node" class="text-sm text-warm-600 dark:text-warm-400"> · {{ t("lab.rail.projects.onNode", { node: p.node }) }}</span></span
-        >
-        <span v-if="p.count != null" class="shrink-0 text-sm text-warm-600 dark:text-warm-400 tabular-nums">{{ p.count }}</span>
-        <span v-if="project === p.id" class="i-carbon-checkmark shrink-0 text-lg text-iolite dark:text-iolite-light" />
-      </button>
-    </div>
+    <ProjectRows :model-value="project" :projects="projects" :all="all" :none="{ count: unassigned }" aria-labelledby="history-projects" @update:model-value="pick" />
 
     <template v-if="sites.length">
       <h3 id="history-machines" :class="CAPTION" class="kt-v2-line border-t">{{ t("lab.history.resumeOn") }}</h3>
@@ -45,8 +36,9 @@ import { computed } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
+import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
 import { SORTS } from "@/features/history/list/useSavedSessions"
-import { NO_PROJECT } from "@/features/shell/store/projects"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -67,12 +59,11 @@ const grouped = defineModel("grouped", { type: Boolean, required: true })
 const emit = defineEmits(["close", "refresh"])
 
 const { t } = useI18n()
-const choices = computed(() => [{ id: "", name: t("lab.history.allProjects"), icon: "i-carbon-folders", count: props.all }, ...props.projects.map((p) => ({ ...p, icon: "i-carbon-folder" })), { id: NO_PROJECT, name: t("lab.history.noProject"), icon: "i-carbon-document-blank", count: props.unassigned }])
 const machines = computed(() => [
   { id: "", name: t("lab.history.lastRan"), icon: "i-carbon-recently-viewed" },
   ...props.sites.map((site) => ({
     id: site.nodeId,
-    name: site.isHost ? t("cluster.site.host") : site.nodeId,
+    name: machineName(site.nodeId, t),
     icon: "i-carbon-bare-metal-server",
   })),
 ])

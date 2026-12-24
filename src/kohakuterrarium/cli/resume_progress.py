@@ -8,6 +8,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
 
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.utils.progress import progress_sink
 
 # An opening shorter than this shows nothing.
@@ -34,7 +36,9 @@ class ProgressLine:
         self._began = time.monotonic()
         self._converting: float | None = None
         self._converted: float | None = None
-        self._step = ""
+        # a step of the conversion was drawn
+        self._told = False
+        self._phase = self._step = ""
         self._share = ""
         self._drawn = ""
         self._ended = threading.Event()
@@ -47,7 +51,8 @@ class ProgressLine:
                 self._converting = now
             elif phase not in _CONVERTING and self._converting is not None:
                 self._converted = self._converted or now - self._converting
-            self._step = _STEPS.get(phase, "")
+            self._phase = phase
+            self._step = say(_STEPS[phase]) if phase in _STEPS else ""
             self._share = f" {100 * done // total}%" if done and total else ""
 
     def run(self) -> None:
@@ -63,6 +68,7 @@ class ProgressLine:
     def _draw(self) -> None:
         if not self._step or self._ended.is_set():
             return
+        self._told |= self._phase in _CONVERTING
         if self._redraws:
             seconds = int(time.monotonic() - self._began)
             self._put(f"{self._step}{self._share} ({seconds} s)")
@@ -72,7 +78,8 @@ class ProgressLine:
             self._drawn = self._step
 
     def _put(self, text: str) -> None:
-        self._stream.write(f"\r{text.ljust(len(self._drawn))}")
+        over = " " * max(0, cells(self._drawn) - cells(text))
+        self._stream.write(f"\r{text}{over}")
         self._stream.flush()
         self._drawn = text
 
@@ -83,11 +90,11 @@ class ProgressLine:
             if self._drawn and self._redraws:
                 self._put("")
                 self._stream.write("\r")
-            if (self._converted or 0) >= SHOWN_AFTER:
-                self._stream.write(
-                    f"Session converted to the present format in {self._converted:.0f} s;"
-                    f" {self._path.name} stays as it was.\n"
-                )
+            if self._told and self._converted is not None:
+                seconds = max(1, round(self._converted))
+                done = "Session converted to the present format in {seconds} s; {name} stays as it was."
+                said = say(done, seconds=seconds, name=self._path.name)
+                self._stream.write(f"{said}\n")
             self._stream.flush()
 
 

@@ -27,8 +27,8 @@ async def healthz() -> dict[str, str]:
 async def readyz(request: Request) -> JSONResponse:
     """Report whether all mode-specific services can accept work.
 
-    With ``lab-host`` it requires that workers can connect; incomplete startup
-    returns 503 so upstream traffic remains withheld.
+    A server started with ``lab-host`` is ready once workers can connect; incomplete
+    startup returns 503 so upstream traffic remains withheld.
     """
     app = request.app
     lab_mode = getattr(app.state, "lab_mode", "standalone")
@@ -36,7 +36,9 @@ async def readyz(request: Request) -> JSONResponse:
 
     if lab_mode == "lab-host":
         door = getattr(app.state, "lab_door", None)
-        if door is None or not door.is_open:
+        joining = getattr(app.state, "joining", None)
+        by_switch = joining is not None and not joining.given
+        if not by_switch and (door is None or not door.is_open):
             body["status"] = "not_ready"
             body["reason"] = "lab transport not listening"
             return JSONResponse(body, status_code=503)

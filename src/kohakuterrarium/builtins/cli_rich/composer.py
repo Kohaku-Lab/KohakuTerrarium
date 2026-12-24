@@ -6,7 +6,6 @@ renderers). It produces a ``prompt_toolkit.widgets.TextArea`` that the
 loop, one bordered input box, no flicker.
 """
 
-import time
 from typing import Callable
 
 from prompt_toolkit.filters import Condition
@@ -22,6 +21,7 @@ from kohakuterrarium.builtins.cli_rich.paste_store import (
     PasteStore,
     should_placeholderize,
 )
+from kohakuterrarium.builtins.cli_rich.pasting import Pasting
 from kohakuterrarium.utils.config_dir import config_subdir
 from kohakuterrarium.utils.logging import get_logger
 
@@ -191,11 +191,7 @@ class Composer:
         self._completer = SlashCommandCompleter()
         self._paste_store = PasteStore()
 
-        # Win32 paste detection prevents embedded newlines from submitting mid-paste.
-        self._last_text_change_ts: float = 0.0
-        self._paste_burst_count: int = 0
-        self._paste_burst_window: float = 0.005
-        self._paste_burst_min_count: int = 3
+        self._pasting = Pasting()
 
         # Dynamic height prevents the composer from consuming the remaining layout.
         self.text_area = TextArea(
@@ -210,26 +206,9 @@ class Composer:
             dont_extend_height=True,
         )
 
-        self.text_area.buffer.on_text_changed += self._record_text_change
+        self.text_area.buffer.on_text_changed += lambda _: self._pasting.changed()
 
         self.key_bindings = self._build_key_bindings()
-
-    def _record_text_change(self, _buf) -> None:
-        """Update the Win32 paste-burst detector after a buffer mutation."""
-        now = time.monotonic()
-        if now - self._last_text_change_ts < self._paste_burst_window:
-            self._paste_burst_count += 1
-        else:
-            self._paste_burst_count = 1
-        self._last_text_change_ts = now
-
-    def _is_pasting(self) -> bool:
-        """Rapid, sustained changes are a Win32 paste, not a person's keys."""
-        since = time.monotonic() - self._last_text_change_ts
-        return (
-            since < self._paste_burst_window
-            and self._paste_burst_count >= self._paste_burst_min_count
-        )
 
     @property
     def paste_store(self) -> PasteStore:
@@ -307,7 +286,10 @@ class Composer:
             if buf.text.startswith("/"):
                 buf.start_completion(select_first=True)
                 return
-            if self._on_focus_next is not None and not self._is_pasting():
+            pasted = bool(buf.text) and self._pasting.goes_on(
+                self._pasting.read_behind(event)
+            )
+            if self._on_focus_next is not None and not pasted:
                 if self._on_focus_next() or not buf.text:
                     return
             buf.insert_text("\t")
@@ -336,7 +318,7 @@ class Composer:
             if buf.complete_state and buf.complete_state.current_completion:
                 buf.apply_completion(buf.complete_state.current_completion)
                 return
-            if self._is_pasting():
+            if self._pasting.takes_line(self._pasting.read_behind(event)):
                 buf.insert_text("\n")
                 return
             text = buf.text
@@ -355,6 +337,7 @@ class Composer:
         @kb.add(Keys.BracketedPaste)
         def _bracketed_paste(event):
             # Bracketed paste arrives as one event, preserving embedded newlines.
+            self._pasting.marked()
             data = event.data or ""
             if not data:
                 return

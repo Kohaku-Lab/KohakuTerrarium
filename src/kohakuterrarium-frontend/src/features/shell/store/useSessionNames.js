@@ -1,0 +1,32 @@
+import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { firstSessionName } from "@/features/shell/store/sessionName"
+
+/**
+ * What each session is called, everywhere it is shown: its own title, else the name its server
+ * gives it. `rowOf` finds its row by the id it runs under or its saved name, and `nameOf` its
+ * name: one of `given` (names the caller knows) when no list has one, "" when nobody has.
+ */
+export function useSessionNames() {
+  const conversations = useConversationsStore()
+  const instances = useInstancesStore()
+
+  /** The session of a machine that is away is saved under the id it runs by. */
+  const awayRow = (id) =>
+    conversations.rows.find((row) => id && !row.runtime_id && row.saved_name === id)
+
+  const rowOf = (id, savedName = "") =>
+    conversations.rows.find(
+      (row) => (id && row.runtime_id === id) || (savedName && row.saved_name === savedName),
+    ) || awayRow(id)
+
+  function nameOf(id, { savedName = "", given = [] } = {}) {
+    const row = rowOf(id, savedName)
+    const running = instances.list.find((one) => id && (one.id === id || one.graph_id === id))
+    const listed = [running?.config_name, running?.session_name]
+    const own = [row?.title, row === awayRow(id) ? row?.config_name : ""]
+    return firstSessionName([...own, ...listed, ...given, row?.config_name], id)
+  }
+
+  return { rowOf, awayRow, nameOf }
+}

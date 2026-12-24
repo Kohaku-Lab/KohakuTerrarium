@@ -15,6 +15,9 @@ from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
+from kohakuterrarium.laboratory.passing import WorkerBusyError
+from kohakuterrarium.session.migrations.v4.copying import building_name, copy_drives
+from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.run_sync.leave_out import (
     discard,
@@ -22,11 +25,16 @@ from kohakuterrarium.session.run_sync.leave_out import (
     without_runs,
 )
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.persistence.one_resume import (
+    GaveWayError,
+    giving_way,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.unanswered import told
+from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -85,6 +93,22 @@ async def _send_file(host: Any, on_node: str, rel: str, path: Path) -> None:
             await asyncio.to_thread(discard, light)
 
 
+async def _send_drives(host: Any, on_node: str, rel: str, path: Path) -> None:
+    """Send the Drives beside a saved session; one whose Drives are damaged goes without."""
+    building = building_name(path)
+    try:
+        drives = await asyncio.to_thread(copy_drives, path, building)
+    except sqlite3.Error as exc:
+        logger.warning("session sent without its drives", error=error_text(exc))
+        drives = None
+    try:
+        if drives is not None:
+            there = drive_sidecar_path(rel)
+            await stream_write_path(host, on_node, "config://", there, drives)
+    finally:
+        await asyncio.to_thread(discard, Path(drive_sidecar_path(building)))
+
+
 async def push_and_resume_member(
     *,
     host,
@@ -101,6 +125,7 @@ async def push_and_resume_member(
     mirror: SessionMirrorWriter | None = None,
     bring: Callable[[], Awaitable[None]] | None = None,
     cut: Mapping[str, Any] | None = None,
+    goes_on: bool = False,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -109,9 +134,53 @@ async def push_and_resume_member(
     are creature ids in use on other workers, which this one then does not give out.
     ``models`` are the selectors of its creatures, whose logins the worker may need.
     ``bring`` puts pictures that the sent history names beside the saved store.
-    ``cut`` names the machine that may have been answering in it.
+    ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
+    turn that ended with the worker's last process goes on without being asked to.
+    Meanwhile nobody opens the file: raises :class:`SessionLockedError` when somebody
+    has it open. A deletion of the session, or of one resumed with it, ends this: 409.
     """
     saved_id = normalize_session_stem(path)
+    with held_as_it_is(path):
+        sending = _push(
+            host,
+            request,
+            path,
+            on_node,
+            saved_id,
+            mirror,
+            bring,
+            {
+                "pwd_override": pwd_override,
+                "workspace_overrides": workspace_overrides,
+                "missing_images": "error",
+                "image_repair_confirmation": image_repair_confirmation,
+                "graph_id": saved_id,
+                "taken_ids": sorted(taken_ids),
+                "closed_members": sorted(closed_members),
+                "models": list(models),
+                "cut": dict(cut or {}),
+                "goes_on": goes_on,
+            },
+            member_id,
+        )
+        try:
+            return await giving_way(sending)
+        except GaveWayError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+async def _push(
+    host: Any,
+    request: Any,
+    path: Path,
+    on_node: str,
+    saved_id: str,
+    mirror: SessionMirrorWriter | None,
+    bring: Callable[[], Awaitable[None]] | None,
+    options: dict[str, Any],
+    member_id: str | None,
+) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
+    """Send the held file and have the worker adopt it with ``options``."""
     if mirror is not None:
         mirror.continue_in(saved_id, path)
         mirror.hand_over(saved_id, on_node, by=request)
@@ -124,6 +193,7 @@ async def push_and_resume_member(
     try:
         await _send_file(host, on_node, rel, path)
         transferred = True
+        await _send_drives(host, on_node, rel, path)
         if bring is not None:
             await bring()
         send_large = await send_artifacts(host, on_node, rel, path)
@@ -164,16 +234,8 @@ async def push_and_resume_member(
                 # Older workers consume the absolute path while updated workers
                 # resolve scope+rel against their own config root.
                 "path": worker_path,
-                "pwd_override": pwd_override,
-                "workspace_overrides": workspace_overrides,
-                "missing_images": "error",
-                "image_repair_confirmation": image_repair_confirmation,
                 "resume_token": resume_token,
-                "graph_id": saved_id,
-                "taken_ids": sorted(taken_ids),
-                "closed_members": sorted(closed_members),
-                "models": list(models),
-                "cut": dict(cut or {}),
+                **options,
             },
         )
         worker_response = await _resume_on_worker(host, on_node, verb, resume_body)
@@ -194,10 +256,11 @@ async def push_and_resume_member(
             kind = error.get("kind") if isinstance(error, dict) else None
             status = 400 if kind in ("invalid", "not_found") else 502
             message = error.get("message", "") if isinstance(error, dict) else ""
+            busy = isinstance(error, dict) and error.get("busy") is True
             raise HTTPException(
                 status_code=status,
                 detail=f"worker {on_node!r} resume failed: {message}",
-            )
+            ) from (WorkerBusyError(message) if busy else None)
         sid = worker_response.get("session_id", "")
         if not isinstance(sid, str) or not sid:
             raise HTTPException(

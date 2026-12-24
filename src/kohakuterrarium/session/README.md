@@ -24,9 +24,10 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `output/`           | `output` (`SessionOutput`), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
 | `attach/`           | `agent` (methods bound onto `Agent`), `service` (host-scoped attach/detach), `compat` (legacy re-exports)                      |
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
+| `drives/`           | The Drives beside a session file as rows: `schema`, `rows` (read, write, delete), `changes` (tells who listens which rows were written) |
 | `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
 | `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
-| `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (the `state` table: what creatures and plugins keep, behind the records) and `run_sync/` (conversations of sub-agents, last in line) |
+| `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, and the Drives; `shelves.py` names both) and `run_sync/` (conversations of sub-agents, last in line) |
 | `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
@@ -48,7 +49,7 @@ One rule for session files, the session index and every other KohakuVault file:
 | ------------------------------------------------ | ----------------------------------------------------------------- |
 | a query, check, copy or repair by `sqlite3`      | `vault/apart/process.py`: a small process of its own (about 25 ms) |
 | `sqlite3` on a file nobody else can have open    | `connect_private` in the same module                              |
-| plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `open_beside`, `close_beside` |
+| plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `read_beside`, `open_beside`, `close_beside` |
 | opening it with KohakuVault                      | under an occupancy lease, a `FileHold` or `beside.using`          |
 
 `tests/unit/test_database_files.py` fails on any other place that opens one. On
@@ -75,8 +76,15 @@ not in the copy does not come back.
 | `conversation`, `messages`, `turn_rollup` | read out of the events when needed |
 | `jobs` | nothing writes it |
 
-Pictures and other files of the session are sent (`artifact_sync/`). The goals beside the
-session file (`<file>.drives`) are not.
+Beside the session file, pictures and other files are sent (`artifact_sync/`), and the
+Drives (`<file>.drives`) are sent row by row. The copy only keeps them: a Drive wakes a
+creature on the machine that runs the session and nowhere else. Files that are true of one
+machine only (locks, a division under way) stay. A new kind of file needs a line in
+`tests/helpers/session_files.py`, which two journeys compare with what is there.
+
+A machine that is alive but cut off goes on with its sessions, their Drives too. When the
+user resumes one elsewhere meanwhile, it runs at both until the machine is back; then its
+Drives are detached there first.
 
 ## Known limits
 

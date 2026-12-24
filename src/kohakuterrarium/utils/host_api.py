@@ -8,10 +8,10 @@ server on the same machine; the browser keeps web pages away from every kind.
 import atexit
 import ipaddress
 import os
-import socket
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.lan_address import is_own_address
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process_identity import is_running
 
@@ -113,16 +113,6 @@ def is_loopback(host: str) -> bool:
 
 def is_own_server(address: IPAddress, port: int) -> bool:
     """Whether ``address:port`` is a KohakuTerrarium server on this machine."""
-    return port in ports(API, LAB, MCP) and _is_this_machine(address)
-
-
-def _is_this_machine(address: IPAddress) -> bool:
-    if address.is_loopback:
-        return True
-    family = socket.AF_INET if address.version == 4 else socket.AF_INET6
-    try:
-        with socket.socket(family, socket.SOCK_DGRAM) as probe:
-            probe.bind((str(address), 0))
-    except OSError:
-        return False
-    return True
+    return port in ports(API, LAB, MCP) and (
+        address.is_loopback or is_own_address(str(address))
+    )

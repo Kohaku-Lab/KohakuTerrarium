@@ -140,10 +140,11 @@ export function creatureStatus(c) {
   return c?.running === false || c?.status === "stopped" ? "stopped" : "running"
 }
 
-/** `{absence: {awaySince, held, silent}}` of a mapped creature whose machine is away, else `{}`. */
+/** `{absence: {awaySince, held, silent, notBack}}` of a mapped creature that is away, else `{}`. */
 export function absenceIn(c) {
   if (creatureStatus(c) !== "away") return {}
-  return { absence: { awaySince: c.awaySince, held: c.held, silent: c.silent } }
+  const { awaySince, held, silent, notBack } = c
+  return { absence: { awaySince, held, silent, notBack } }
 }
 
 /** Whether the creature of chat tab `key` streams or has a tool or sub-agent running. */
@@ -154,6 +155,29 @@ export function isCreatureBusy(chat, key) {
   )
 }
 
+/**
+ * What the creature of chat tab `key` does, as `creatureState` takes it: "outage" while its
+ * model's service does not answer it, else whether it is busy.
+ */
+export function creatureWork(chat, key) {
+  const outage = chat?.outageByTab?.[key]
+  return outage && !outage.who ? "outage" : isCreatureBusy(chat, key)
+}
+
+/** The same for a whole session: "outage" only while no other creature of it works. */
+export function sessionWork(chat) {
+  const waits = new Set(
+    Object.entries(chat?.outageByTab || {})
+      .filter(([, outage]) => outage && !outage.who)
+      .map(([key]) => key),
+  )
+  if (!waits.size) return isSessionBusy(chat)
+  const works = Object.entries(chat.processingByTab || {}).some(
+    ([key, on]) => on && !waits.has(key),
+  )
+  return works || "outage"
+}
+
 /** Whether any creature of the session works or has a job running. */
 export function isSessionBusy(chat) {
   return (
@@ -162,9 +186,10 @@ export function isSessionBusy(chat) {
   )
 }
 
-/** "stopped", "away", "processing" or "idle", for the mark of a creature or session with this status. */
+/** "stopped", "away", "outage", "processing" or "idle", for the mark of a creature or session with this status; `busy` is what `creatureWork` or `sessionWork` gives. */
 export function creatureState(status, busy) {
   if (status === "stopped" || status === "away") return status
+  if (busy === "outage") return busy
   return busy ? "processing" : "idle"
 }
 
@@ -186,12 +211,20 @@ export function dockItems(facts) {
       title: usage.title,
       show: usage.tokens > 0,
     },
+    { id: "screen", icon: "i-carbon-screen", target: "side", show: facts.screens > 0 },
     { id: "drives", icon: "i-carbon-task", count: facts.drives, show: facts.drives > 0 },
     { id: "jobs", icon: "i-carbon-in-progress", count: facts.jobs, show: facts.jobs > 0 },
     { id: "canvas", icon: "i-carbon-image", count: facts.artifacts, show: facts.artifacts > 0 },
   ]
     .filter((i) => i.show)
     .map(({ show: _show, ...rest }) => rest)
+}
+
+/** Every screen the creatures of a session have, as `{ creature, place }`. */
+export function screensOf(instance) {
+  return (instance?.creatures || []).flatMap((c) =>
+    c?.name ? (c.screens || []).map((place) => ({ creature: c.name, place })) : [],
+  )
 }
 
 /**
@@ -212,7 +245,8 @@ export const MORE_ITEMS = [
 
 const DRIVES_ITEM = { id: "drives", icon: "i-carbon-task", target: "widget" }
 
-/** The "More" menu now: with no drive yet the dock shows no Drives item, so the menu is the way to the first one. */
+/** The "More" menu now: what the dock shows no button for, such as Drives before there is one. */
 export function moreItems(facts = {}) {
-  return facts.drives ? MORE_ITEMS : [DRIVES_ITEM, ...MORE_ITEMS]
+  const items = facts.screens ? MORE_ITEMS.filter((item) => item.id !== "screen") : MORE_ITEMS
+  return facts.drives ? items : [DRIVES_ITEM, ...items]
 }

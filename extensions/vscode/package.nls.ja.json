@@ -1,8 +1,8 @@
 {
   "description": "コードのとなりで KohakuTerrarium のクリーチャーと作業します。チャット、グラフ、キャンバス、元に戻せる変更。",
-  "ask": "KohakuTerrarium: ここについて聞く",
-  "fix": "KohakuTerrarium: ここを直す",
-  "explain": "KohakuTerrarium: ここを説明する",
+  "ask": "ここについて聞く",
+  "fix": "ここを直す",
+  "explain": "ここを説明する",
   "openTab": "エディターのタブで開く",
   "reload": "再読み込み",
   "configure": "KohakuTerrarium のアドレスを設定",

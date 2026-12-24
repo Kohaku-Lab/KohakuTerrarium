@@ -30,6 +30,7 @@ export function useAppUpdate() {
     active: null,
     installed: [],
     launcher_install: false,
+    package: null,
     platform: null,
     py_abi: null,
     last_check_at: null,
@@ -41,7 +42,7 @@ export function useAppUpdate() {
   const error = ref("")
   const progress = useUpdateProgressStore()
 
-  const managed = computed(() => state.launcher_install)
+  const managed = computed(() => state.launcher_install && !state.package)
   const target = computed(() => form.pinned || probe.latest)
   const previous = computed(
     () => (state.installed || []).find((item) => item.version !== state.active?.version) || null,
@@ -50,9 +51,9 @@ export function useAppUpdate() {
     () => managed.value && !busy.value && !progress.running && previous.value !== null,
   )
 
-  // unmanaged: outside the launcher; unknown: not probed yet.
+  // unmanaged: neither the launcher nor a package manager; unknown: not probed yet.
   const status = computed(() => {
-    if (!managed.value) return "unmanaged"
+    if (!managed.value && !state.package) return "unmanaged"
     if (probe.updateAvailable === null) return "unknown"
     return probe.updateAvailable ? "available" : "current"
   })
@@ -72,6 +73,7 @@ export function useAppUpdate() {
     state.active = payload.active || null
     state.installed = payload.installed || []
     state.launcher_install = !!payload.launcher_install
+    state.package = payload.package || null
     state.platform = payload.platform || null
     state.py_abi = payload.py_abi || null
     state.last_check_at = payload.last_check_at || null
@@ -188,7 +190,7 @@ export function useAppUpdate() {
 
   onMounted(async () => {
     await load()
-    if (!managed.value) return
+    if (!managed.value && !state.package) return
     try {
       await probeFeed()
     } catch (err) {

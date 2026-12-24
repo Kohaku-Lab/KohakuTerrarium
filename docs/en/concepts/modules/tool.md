@@ -142,9 +142,9 @@ creature of a terrarium).
 
 ## What you can therefore do
 
-- **Tools as message busses.** `send_message` writes to a channel; a
-  `ChannelTrigger` on another creature reads it. Two tools + one
-  trigger reproduce a group-chat pattern with zero new primitives.
+- **Tools as message busses.** `send_channel` writes to a channel; the
+  `ChannelTrigger` on every listener receives it. One tool + one trigger
+  make a [group chat](../patterns.md) with zero new primitives.
 - **Tools as state handles.** `context.session.scratchpad` is a classic
   KV API; any cooperating tools can rendezvous through it.
 - **Tools that install triggers.** Any universal trigger class

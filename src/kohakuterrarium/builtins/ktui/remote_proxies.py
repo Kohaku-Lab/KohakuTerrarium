@@ -125,6 +125,23 @@ class RemoteRouter:
         return True, "sent"
 
 
+class RemoteOutage:
+    """The buttons on a wait for a model's service, in the server."""
+
+    def __init__(self, agent: "RemoteAgent"):
+        self._agent = agent
+
+    def try_now(self) -> None:
+        self._tell(stop=False)
+
+    def stop_trying(self) -> None:
+        self._tell(stop=True)
+
+    def _tell(self, stop: bool) -> None:
+        session = self._agent.session
+        session.spawn(session.post(self._agent._path("outage"), {"stop": stop}))
+
+
 class RemoteWorkspace:
     def __init__(self, agent: "RemoteAgent"):
         self.agent = agent
@@ -162,6 +179,7 @@ class RemoteAgent:
         self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
         self.workspace = RemoteWorkspace(self)
+        self.outage = RemoteOutage(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
         self.session_store = RemoteHistory()
@@ -203,7 +221,12 @@ class RemoteAgent:
         if isinstance(content, list):
             # attachments travel as content-part dicts
             content = [p.to_dict() if hasattr(p, "to_dict") else p for p in content]
-        frame = {"type": "input", "content": content, "target": self.config.name}
+        frame = {
+            "type": "input",
+            "content": content,
+            "target": self.config.name,
+            "by": "ktui",
+        }
         if pending_id:
             frame["event_id"] = pending_id
         away = absence_of(self.session.creatures.get(self.creature_id))
@@ -211,7 +234,7 @@ class RemoteAgent:
             self.session.send_frame(frame)
             return
         # the socket reaches only who is there; the server keeps this one
-        body = {"content": content, "event_id": pending_id or uuid4().hex}
+        body = {"content": content, "event_id": pending_id or uuid4().hex, "by": "ktui"}
         self.session.spawn(self._send_later(body, away.machine))
 
     async def _send_later(self, body: dict[str, Any], machine: str) -> None:

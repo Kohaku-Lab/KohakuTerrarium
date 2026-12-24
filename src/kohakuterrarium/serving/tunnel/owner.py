@@ -4,15 +4,17 @@ It ends the program when the pipe from KT closes, which also happens when KT cra
 On Windows the program also ends with this process, whatever ends it.
 """
 
+import json
 import os
 import sys
 
 from kohakuterrarium.utils.owned_child import run_owned
-from kohakuterrarium.utils.process_job import join_own_job
 
 OWNER = "kohakuterrarium.serving.tunnel.owner"
 # First argument for a program whose own children, such as a browser, stay.
 ALONE = "--alone"
+# Holds, as JSON, the variables KT sets for the program.
+GIVEN = "KT_TUNNEL_GIVEN"
 
 # What a tunnel program may know of KT's environment, which can hold keys.
 _PASSED = frozenset(
@@ -51,8 +53,9 @@ _PASSED = frozenset(
 
 
 def passed_environment(env: dict[str, str]) -> dict[str, str]:
-    """The part of KT's environment a tunnel program gets."""
-    return {key: value for key, value in env.items() if key.upper() in _PASSED}
+    """The part of KT's environment a tunnel program gets, and what KT set for it."""
+    passed = {key: value for key, value in env.items() if key.upper() in _PASSED}
+    return {**passed, **json.loads(env.get(GIVEN) or "{}")}
 
 
 def main() -> int:
@@ -63,11 +66,8 @@ def main() -> int:
     if not command:
         return 2
     try:
-        if os.name == "nt" and not alone:
-            join_own_job()
-        return run_owned(
-            command, sys.stdin.buffer, env=passed_environment(dict(os.environ))
-        )
+        env = passed_environment(dict(os.environ))
+        return run_owned(command, sys.stdin.buffer, env=env, alone=alone)
     except OSError as exc:
         sys.stderr.write(f"tunnel program not started: {exc.strerror or exc}\n")
         return 1

@@ -173,7 +173,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.6",
+    "kohakutui>=0.3.7",
 ]
 
 full = [
@@ -212,6 +212,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.studio.gems" = ["creature/*"]
 "kohakuterrarium.studio.manage.point" = ["controls.json"]
 "kohakuterrarium.computer.linux.system" = ["Dockerfile", "*.sh", "tint2rc"]
+"kohakuterrarium.api.remote_access.agents.signin" = ["page.html"]
 "kohakuterrarium.api.remote_access.pairing" = ["page.html"]
 "kohakuterrarium.looks" = ["looks.json"]
 "kohakuterrarium.llm.sign_in" = ["page.html"]
@@ -315,7 +316,8 @@ build_gradle_dependencies = [
 # String.join, startForegroundService) that need 26 without desugaring.
 min_os_version = "26"
 # targetSdk/compileSdk 35 (Android 15): the Briefcase template references an
-# API-35 attribute, and 35 is the Play Store baseline for new uploads.
+# API-35 attribute, KohakuHostService overrides onTimeout(int, int), which
+# exists since 35, and 35 is the Play Store baseline for new uploads.
 target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.

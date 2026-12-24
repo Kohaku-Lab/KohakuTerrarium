@@ -3,9 +3,10 @@
 A drive's canonical home is the worker owning its graph repository. Routing
 tracks drive, delivery, and proposal homes, verifies uniqueness across connected
 workers, and quarantines IDs claimed by multiple homes. Fan-out reads union worker
-results but treat duplicate writers as an integrity failure. Because delivery
-fencing is not yet integrated end to end, a move to a different home is refused
-rather than risking late dispatch from the previous writer. Helpers accept the
+results but treat duplicate writers as an integrity failure. A drive moves to
+a different home with its session, when the user resumes that there. Because delivery
+fencing is not yet integrated end to end, any other move is refused rather than
+risking late dispatch from the previous writer. Helpers accept the
 service explicitly and use deterministic, injected fencing tokens.
 """
 
@@ -25,6 +26,7 @@ from kohakuterrarium.terrarium.drive.fencing import (
 )
 from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.record import resumed_at
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -59,7 +61,7 @@ class DriveHomeMovedError(DriveError):
     Fencing tokens exist but are not yet validated throughout delivery admission,
     so a late dispatch from the old writer cannot be rejected mechanically. Home
     resolution and routed writes therefore refuse every cross-worker movement
-    until end-to-end fencing is available.
+    until end-to-end fencing is available, but for a session resumed elsewhere.
     """
 
     def __init__(self, drive_id: str, *, old_home: str, new_home: str) -> None:
@@ -157,6 +159,11 @@ class DriveRouteCache:
 
     def last_drive_home(self, drive_id: str) -> str | None:
         return self._last_drive.get(drive_id)
+
+    def forget_drive_home(self, drive_id: str) -> None:
+        """Let the drive have another home than the last one."""
+        self.invalidate_drive(drive_id)
+        self._last_drive.pop(drive_id, None)
 
     def put_drive_home(self, drive_id: str, node_id: str) -> None:
         # Manual warming has no generation proof and lasts only while the node
@@ -352,6 +359,19 @@ def _refuse_move(
         raise DriveHomeMovedError(drive_id, old_home=last, new_home=home_node)
 
 
+async def _went_with_its_session(service: Any, drive_id: str, node_id: str) -> bool:
+    """Whether a drive is on ``node_id`` because the user resumed its session there."""
+    for graph_id in resumed_at(service, node_id):
+        try:
+            await service._remotes[node_id].assert_drive_in_graph(
+                drive_id, graph_id, actor=ROUTE_ACTOR, is_privileged=True
+            )
+        except DriveError:
+            continue
+        return True
+    return False
+
+
 async def resolve_drive_home(
     service: Any,
     drive_id: str,
@@ -363,7 +383,7 @@ async def resolve_drive_home(
 
     No claimant means unavailable when the sticky home is offline, otherwise not
     found. Multiple claimants are an integrity error. Movement to a different
-    known home is refused before updating the cache.
+    known home is refused before updating the cache, unless it went with its session.
     """
     cache: DriveRouteCache = service._drive_routes
 
@@ -377,15 +397,24 @@ async def resolve_drive_home(
     def fence(home_node: str) -> None:
         _refuse_move(service, cache, drive_id, home_node)
 
-    home = await _resolve_service_home(
-        service,
-        cache,
-        "drive",
-        drive_id,
-        probe,
-        fence=fence,
-        use_cache=use_cache,
-    )
+    async def resolved() -> VerifiedHome | None:
+        return await _resolve_service_home(
+            service,
+            cache,
+            "drive",
+            drive_id,
+            probe,
+            fence=fence,
+            use_cache=use_cache,
+        )
+
+    try:
+        home = await resolved()
+    except DriveHomeMovedError as moved:
+        if not await _went_with_its_session(service, drive_id, moved.new_home):
+            raise
+        cache.forget_drive_home(drive_id)
+        home = await resolved()
     if home is not None:
         return home.node_id
     last = cache.last_drive_home(drive_id)
@@ -436,6 +465,24 @@ async def resolve_proposal_home(service: Any, proposal_id: str) -> str:
     if home is None:
         raise DriveValidationError(f"no pending proposal {proposal_id!r}")
     return home.node_id
+
+
+async def read_at_home(
+    service: Any,
+    drive_id: str,
+    read: Callable[[Any], Awaitable[Any]],
+    *,
+    actor: ActorRef = ROUTE_ACTOR,
+) -> Any:
+    """Read from the home of a drive; one that left the known home is looked for."""
+    known = await resolve_drive_home(service, drive_id, actor=actor)
+    try:
+        return await read(service.service_for(known))
+    except DriveNotFoundError:
+        home = await resolve_drive_home(service, drive_id, actor=actor, use_cache=False)
+        if home == known:
+            raise
+    return await read(service.service_for(home))
 
 
 async def route_drive_write(
@@ -542,6 +589,7 @@ __all__ = [
     "VerifiedHome",
     "fanout_list_views",
     "monotonic_token_counter",
+    "read_at_home",
     "resolve_delivery_home",
     "resolve_drive_home",
     "resolve_proposal_home",

@@ -2,12 +2,18 @@
 
 import os
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.utils.file import atomic
-from kohakuterrarium.utils.file.atomic import read_json, write_atomic, write_json
+from kohakuterrarium.utils.file.atomic import (
+    read_json,
+    remove_file,
+    write_atomic,
+    write_json,
+)
 
 
 def test_write_makes_folders_and_leaves_no_temporary_file(tmp_path):
@@ -63,6 +69,17 @@ def test_a_reader_waits_while_the_file_is_replaced(tmp_path, monkeypatch):
     assert read_json(path) == ["kept"]
 
 
+def test_a_file_is_deleted_once_its_writer_lets_go(tmp_path):
+    held = tmp_path / "out.log"
+    writer = held.open("wb")
+    letting_go = threading.Timer(0.05, writer.close)
+    letting_go.start()
+    remove_file(held)
+    letting_go.join()
+    assert not held.exists()
+    remove_file(held)
+
+
 def test_read_json_of_missing_and_broken_files(tmp_path):
     (tmp_path / "broken").write_text("{", encoding="utf-8")
     assert read_json(tmp_path / "missing") is None
@@ -98,3 +115,24 @@ def test_keep_access_keeps_the_access_list(tmp_path):
     assert rules() == before
     write_atomic(path, b"newer")
     assert rules() != before
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a rename has no gap elsewhere")
+def test_a_saved_file_is_never_missing(tmp_path):
+    """A creature that loads its config at that moment would say it has none."""
+    path = tmp_path / "config.yaml"
+    path.write_bytes(b"0")
+    saved, missing = threading.Event(), []
+
+    def look():
+        while not saved.is_set():
+            if not os.path.lexists(path):
+                missing.append(1)
+
+    looking = threading.Thread(target=look)
+    looking.start()
+    for number in range(300):
+        write_atomic(path, str(number).encode(), keep_access=True)
+    saved.set()
+    looking.join()
+    assert not missing

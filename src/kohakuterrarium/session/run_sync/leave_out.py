@@ -56,8 +56,14 @@ def whole_copy(path: Path) -> Path | None:
     live = live_store_for(path)
     if live is not None:
         live.flush()
-    if not needs_its_log(path):
-        return None
+    return own_copy(path) if needs_its_log(path) else None
+
+
+def own_copy(path: Path) -> Path:
+    """A copy of the session at ``path`` as it is now, also of one that is open.
+
+    The caller deletes it with :func:`discard`. Reads and writes files.
+    """
     copy = building_name(path.with_name(f"whole-{path.name}"))
     try:
         copy_database(path, copy)
@@ -85,4 +91,4 @@ def _conversations(path: Path) -> list[tuple[bytes]]:
     return found if total > _LITTLE_BYTES else []
 
 
-__all__ = ["discard", "whole_copy", "without_runs"]
+__all__ = ["discard", "own_copy", "whole_copy", "without_runs"]

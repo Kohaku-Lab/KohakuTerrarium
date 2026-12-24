@@ -12,7 +12,7 @@
           <template #aside><NodeScope v-model="providerNode" /></template>
           <div class="flex flex-col gap-4">
             <div v-if="providerNode === '_host'" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-test="providers-show">
-              <p class="provider-section-hint flex-1 min-w-60">{{ t("connect.providers") }}</p>
+              <p class="provider-section-hint !mt-0 flex-1 min-w-60">{{ t("connect.providers") }}</p>
               <KButton @click="connectModel({ show: true })">{{ t("connect.show") }}</KButton>
             </div>
             <section v-if="oauthBackends.length" class="kt-v2-card p-4 provider-section" data-place="subscriptions" data-provider-section="oauth">
@@ -60,6 +60,7 @@
                 <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="false" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
               </div>
             </section>
+            <OutageSettings v-if="providerNode === '_host'" :backends="backends" @saved="loadBackends" />
           </div>
         </SectionShell>
 
@@ -146,7 +147,7 @@
 
         <!-- ════════════════════════ Sites (lab cluster) ════════════════════════ -->
         <SectionShell v-if="section.id === 'sites'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <SitesPane data-place="machines" />
+          <SitesPane />
         </SectionShell>
 
         <!-- ════════════════════════ Agent runtime: sessions + drives ════════════════════════ -->
@@ -208,6 +209,7 @@ import { onShownAgain } from "@/features/session/settings/useSectionTarget"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import DriveSettingsPanel from "@/features/drives/settings/DriveSettingsPanel.vue"
 import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue"
+import OutageSettings from "@/features/settings/providers/OutageSettings.vue"
 import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
 import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"

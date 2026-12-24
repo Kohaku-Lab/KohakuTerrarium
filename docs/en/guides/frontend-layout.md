@@ -25,7 +25,7 @@ See also: [Serving](serving.md) for how to open the dashboard.
 | Ctrl+3 | Status | creatures, channels, drives, jobs, token use, context, compactions |
 | Ctrl+4 | Workspace | files, the editor, and the chat |
 | Ctrl+5 | Debug | server log, trace, system prompt with its changes, events |
-| Ctrl+6 | Settings | models, plugins, modules, triggers, extensions, environment, cost |
+| Ctrl+6 | Settings | models, tools and plugins, workspace, environment, triggers, cost, extensions |
 
 When tabs are split into groups and no session has the focus, a digit that matches a group focuses that
 group instead. See [Splitting tabs](split-tabs.md).
@@ -49,7 +49,7 @@ its button in the dock takes it away again.
 ### The side view
 
 One view beside the chat at a time: canvas, a file, a sub-agent's run, a second look at a conversation,
-a drive, the terminal, the graph, or a pinned window. Drag its edge to change the width.
+a drive, the terminal, the screen a creature works on, the graph, or a pinned window. Drag its edge to change the width.
 
 The terminal is a PTY shell (bash / PowerShell) in the creature's working directory.
 
@@ -101,7 +101,7 @@ too.
 ## A session in its own window
 
 The command "Session: pop out into its own window" and the menu of a tab open the session in a window of
-its own.
+its own. The desktop app has more ways, see [its guide](desktop-app.md#session-windows).
 
 ## On a phone
 
@@ -136,6 +136,7 @@ KT, in groups:
   line opens History with everything that was found.
 - **Gems** and their chat apps, or the way to a first Gems.
 - **Settings**, by the words the search in Settings knows, and the **pages** of KT.
+- **Pearls**, by title, below everything else. The last line opens the page **Pearls** with the search.
 - **Commands**: a new session, the practice session, the pages and tools of the session on screen,
   the running creatures, and the commands of extensions.
 

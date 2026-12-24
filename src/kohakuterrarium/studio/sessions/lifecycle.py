@@ -7,6 +7,7 @@ is implemented by the sibling ``creature_*.py`` modules.
 
 from contextlib import suppress
 from dataclasses import asdict, replace
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.serde import pack_agent_config, stringify_paths
@@ -28,6 +29,7 @@ from kohakuterrarium.studio.node.sessions.here import (
     session_of_creature,
     successor_here,
 )
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-exports
@@ -44,6 +46,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
     free_in_team,
     of_team,
+    mark_name_chosen,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -71,7 +74,7 @@ from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -107,12 +110,14 @@ async def start_creature(
     on_node: str = "_host",
     watched: bool = False,
     comes_back: bool = True,
+    name_suggested: bool = False,
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
     ``watched`` says that a person sees the session, who may be asked before
     it changes something. Without ``comes_back`` a start on this computer that is cut
     off is not taken up again by KT: whoever asked for it starts anew.
+    ``name_suggested`` says that nobody typed ``name``.
 
     ``config_path`` may be a path or a ``@pkg/...`` reference; ``config``
     is an already-loaded :class:`AgentConfig`.  Exactly one is required.
@@ -140,6 +145,8 @@ async def start_creature(
                 watched=watched,
                 comes_back=comes_back,
             )
+        if name and not name_suggested:
+            await mark_name_chosen(service, started["session_id"], on_node)
         return Session(**started)
 
     defaults = session_defaults(watched)
@@ -204,6 +211,8 @@ async def start_creature(
         # a live status fetch; older workers omit the field.
         "capabilities": normalize_capabilities(getattr(info, "capabilities", None)),
     }
+    if name and not name_suggested:
+        await mark_name_chosen(service, sid, on_node)
     logger.info(
         "Remote creature session started",
         session_id=sid,
@@ -273,15 +282,16 @@ async def start_terrarium(
     llm: str | None = None,
     on_node: str = "_host",
     watched: bool = False,
+    name_suggested: bool = False,
 ) -> Session:
     """Apply a recipe into a fresh graph; start every creature.
 
-    ``watched`` is the one of :func:`start_creature`.
+    ``watched`` and ``name_suggested`` are those of :func:`start_creature`.
 
     ``on_node`` is this computer or a connected worker.
     """
     if on_node != "_host" and isinstance(service, MultiNodeTerrariumService):
-        return await _start_remote_terrarium(
+        session = await _start_remote_terrarium(
             service,
             config_path=config_path,
             name=name,
@@ -290,6 +300,9 @@ async def start_terrarium(
             on_node=on_node,
             watched=watched,
         )
+        if name and not name_suggested:
+            await mark_name_chosen(service, session.session_id, on_node)
+        return session
 
     with cut_off_told(service, "_host", asked=False):
         started = await ask_here(
@@ -303,6 +316,8 @@ async def start_terrarium(
             watched=watched,
             apart=ids_taken(service),
         )
+    if name and not name_suggested:
+        await mark_name_chosen(service, started["session_id"], on_node)
     return Session(**started)
 
 
@@ -365,7 +380,8 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
             )
         )
     listings = cluster_fold.fold_session_listings(out, service)
-    if not record_of(service).left:
+    record = record_of(service)
+    if not record.left and not record.returns.failed:
         return listings
     return [
         replace(
@@ -559,7 +575,17 @@ async def _present_session(service: "TerrariumService", session_id: str) -> Sess
 async def rename_session(
     service: "TerrariumService", session_id: str, name: str
 ) -> Session:
-    """Change the display name of a session; a creature alone in it takes it too."""
+    """Change the display name of a session; a creature alone in it takes it too.
+
+    One that is just being resumed gets the name once it runs.
+    """
+    async with one_resume(*_being_resumed(service, session_id)):
+        return await _rename_session_now(service, session_id, name)
+
+
+async def _rename_session_now(
+    service: "TerrariumService", session_id: str, name: str
+) -> Session:
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
@@ -581,8 +607,18 @@ async def rename_creature(
 ) -> dict:
     """Rename a creature and return its status; a solo one's session goes with it.
 
-    The name of its machine follows when a teammate on another one has it already.
+    The name of its machine follows when a teammate on another one has it already. One
+    whose session is just being resumed gets the name once it runs.
     """
+    async with one_resume(
+        *_being_resumed(service, _missed_graph(service, creature_id))
+    ):
+        return await _rename_creature_now(service, creature_id, name)
+
+
+async def _rename_creature_now(
+    service: "TerrariumService", creature_id: str, name: str
+) -> dict:
     if is_creature_here(service, creature_id):
         name = free_in_team(service, creature_id, (name or "").strip())
         return await ask_here(
@@ -634,6 +670,31 @@ def keep_session(service: "TerrariumService", session_id: str) -> bool:
 
 
 async def _stop_session(
+    service, session_id: str, *, end_conversation: bool
+) -> list[dict[str, str]]:
+    """Stop a session with its team, once none of it is being resumed any more."""
+    async with one_resume(*_being_resumed(service, session_id)):
+        return await _stop_now(service, session_id, end_conversation=end_conversation)
+
+
+def _missed_graph(service, creature_id: str) -> str:
+    """The session that is to bring a creature back, empty when none is."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return ""
+    return record_of(service).returns.graph_of(creature_id)
+
+
+def _being_resumed(service, session_id: str) -> list[Path]:
+    """The files of the session and its team that a machine is just getting."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return []
+    team = record_of(service).team_of(service, session_id)
+    return [
+        service.mirror.path_of(one) for one in team if is_being_resumed(service, one)
+    ]
+
+
+async def _stop_now(
     service, session_id: str, *, end_conversation: bool
 ) -> list[dict[str, str]]:
     team = session_scope(service, session_id)

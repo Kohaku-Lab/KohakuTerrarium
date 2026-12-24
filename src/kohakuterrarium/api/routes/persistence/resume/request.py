@@ -4,16 +4,26 @@ from typing import Any
 from pathlib import Path
 
 from fastapi import HTTPException
-from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.errors import SessionDamagedError, SessionNotResumableError
+from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.repair.damage import damaged_error, is_empty_file
 from kohakuterrarium.session.resume.target import resolve_resume_path
 
 
 def canonical_resume_path(path: Path, session_dir: Path) -> Path:
     """Resolve within the request namespace before preflight or coordination."""
     try:
-        return resolve_resume_path(path, session_dir=session_dir)
+        found = resolve_resume_path(path, session_dir=session_dir)
+        if is_empty_file(found):
+            raise damaged_error(found)
+        with SessionReadView(found) as view:
+            if not view.has_rows("meta"):
+                raise SessionNotResumableError(f"There is no session in {found.name}")
+        return found
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SessionDamagedError:
+        raise
     except SessionNotResumableError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 

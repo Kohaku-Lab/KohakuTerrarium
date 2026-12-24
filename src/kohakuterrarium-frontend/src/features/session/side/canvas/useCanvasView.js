@@ -12,7 +12,6 @@ import { ElMessage } from "element-plus"
 import { pointingAttachment } from "@/features/canvas/pointing/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/files/conversationFiles"
-import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { artifactFileName, artifactViewer } from "@/features/session/model/widgets/widgetData"
 import { copyImage, copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -22,7 +21,8 @@ import { filesAPI } from "@/platform/api/api"
 
 export function useCanvasView() {
   const canvas = useSessionCanvas()
-  const ctx = useSessionV2()
+  // The session around it; none for a pearl on a page of its own.
+  const { ctx } = canvas
   const { t } = useI18n()
 
   const viewer = ref(null)
@@ -64,6 +64,7 @@ export function useCanvasView() {
   })
   const canPoint = computed(
     () =>
+      !!ctx &&
       !!active.value?.pearl &&
       !editing.value &&
       !(comparing.value && older.value) &&
@@ -146,7 +147,7 @@ export function useCanvasView() {
         },
       { id: "copy", icon: "i-carbon-copy", label: t("pearl.copy") },
       !!entry.pearl &&
-        canvas.isLive.value && {
+        (canvas.isLive.value || !!canvas.alone) && {
           id: "delete",
           icon: "i-carbon-trash-can",
           label: t("common.delete"),
@@ -198,6 +199,8 @@ export function useCanvasView() {
       return copied ? ElMessage.success(t("pearl.copied")) : ElMessage.error(t("pearl.copyFailed"))
     }
     if (id === "saveToFolder") return saveToFolder()
+    if (id === "alone") return canvas.openAlone(active.value.pearl)
+    if (id === "session") return canvas.alone.openSession()
     if (id === "delete") return remove(active.value.pearl)
     try {
       await download()
@@ -210,6 +213,7 @@ export function useCanvasView() {
   function why(error, pearl) {
     const machine = canvas.awayFrom(pearl)
     if (machine) return t("machine.away", { machine })
+    if (error?.response?.status === 423) return t("pearl.held")
     return error?.response?.data?.detail || error?.message || String(error)
   }
 
@@ -253,22 +257,31 @@ export function useCanvasView() {
     const { pearl } = active.value
     try {
       const { name, blob } = await pearlFile(pearl, version.value)
-      const { path } = await filesAPI.saveNew(pearl.scope, name, blob)
+      const { path } = await filesAPI.saveNew(canvas.filesScope?.() || pearl.scope, name, blob)
       ElMessage.success(t("pearl.savedAs", { path }))
     } catch (error) {
       ElMessage.error(t("pearl.saveFailed", { error: why(error, pearl) }))
     }
   }
 
-  /** Delete `pearl` after asking; a place in it that the user pointed at goes too. */
+  /** Delete `pearl`, for some seconds with a way back; a place in it that the user pointed at goes too. */
   async function remove(pearl) {
     const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
-    const done = await deletePearl(t, pearl, { remove: () => canvas.pearls.remove(pearl) })
-    if (!done) return
-    for (const column of [ctx.column, ctx.secondColumn]) {
-      const kept = column?.attachments.value.filter((one) => one.pearlKey !== pearl.key)
-      if (kept) column.attachments.value = kept
-    }
+    const { pearls } = canvas
+    pearls.hide(pearl.key)
+    deletePearl(t, pearl, {
+      back: () => pearls.unhide(pearl.key),
+      onUndo: () => canvas.select(pearl.key),
+      async remove() {
+        const done = await pearls.remove(pearl)
+        pearls.unhide(pearl.key)
+        for (const column of [ctx?.column, ctx?.secondColumn]) {
+          const kept = column?.attachments.value.filter((one) => one.pearlKey !== pearl.key)
+          if (kept) column.attachments.value = kept
+        }
+        return done
+      },
+    })
   }
 
   async function copy() {
@@ -293,7 +306,7 @@ export function useCanvasView() {
         const { kind } = pearl
         canvas.pearls.setDraft(pearl.key, { basedOn, kind, title, content: text, waits: true })
         // A phone has no editor that says it.
-        if (ctx.phone.value) ElMessage.info(t("pearl.waits", { machine }))
+        if (canvas.phone.value) ElMessage.info(t("pearl.waits", { machine }))
         canvas.select(pearl.key)
       } else await canvas.pearls.restore(pearl, id)
     } catch (error) {

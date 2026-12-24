@@ -34,7 +34,7 @@ _FIELD = re.compile(r"^(title|summary):[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 _TERM = re.compile(r"[a-z0-9][a-z0-9_.+-]*|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
 # Words of a question that say nothing about its subject.
 _ASKING = frozenset(
-    "an and any are at be can do doe for from have how in is it kt long many me much my "
+    "an and any are at be can did do doe for from have how in is it kt long many me much my "
     "of or other own same some that the there this thi to use using want what when where "
     "which why with you your".split()
 )

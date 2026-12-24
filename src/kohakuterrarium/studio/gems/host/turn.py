@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.core.ways import ALONG
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
 from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.look import cut, live_exchanges
@@ -33,10 +34,12 @@ async def run_turn(
     text: str,
     reasons: list[str],
     pictures: list[dict[str, Any]],
+    ways: list[dict[str, Any]],
 ) -> TurnReport:
     """Give ``text`` to the creature as an event of a timer and wait for its turn.
 
-    ``pictures`` are parts of a message that belong to it.
+    ``pictures`` are parts of a message that belong to it, ``ways`` those of the
+    letters in it.
     """
     report = TurnReport()
 
@@ -63,7 +66,7 @@ async def run_turn(
             if pictures
             else text
         ),
-        context={"trigger": "gem"},
+        context={"trigger": "gem", ALONG: ways},
     )
     event.notice = EventNotice(
         "trigger_fired",
@@ -93,4 +96,17 @@ async def run_turn(
     return report
 
 
-__all__ = ["TurnReport", "run_turn"]
+def cost_of(store: Any, agent: str, turns: list[int]) -> TurnReport:
+    """What these turns of a creature cost, as its session has recorded them."""
+    report, calls = TurnReport(), store.event_digest(agent).tally.turns
+    for turn in turns:
+        used = store.get_turn_rollup(agent, turn) or {}
+        report.tokens_in += used.get("tokens_in") or 0
+        report.tokens_cached += used.get("tokens_cached") or 0
+        report.tokens_out += used.get("tokens_out") or 0
+        with store.digest_lock:
+            report.calls += calls[turn][1] if turn in calls else 0
+    return report
+
+
+__all__ = ["TurnReport", "cost_of", "run_turn"]

@@ -33,7 +33,7 @@ tags:
 | Surface | Lifecycle | 使用时机 |
 |---|---|---|
 | `kt web` | 前景执行；Ctrl+C 即结束 | 你想在本地浏览器打开 `http://127.0.0.1:8001`。 |
-| `kt app` | 前景执行；关闭视窗即结束 | 想要有原生桌面感的 app。需要 `pywebview`。 |
+| `kt app` | 自己的窗口；关闭就结束，除非里面住着 [Gems](gems.md) | 想把 KT 当成应用，而不是浏览器标签页。 |
 | `kt serve` | 分离式 daemon；关掉终端机后仍存活 | 长时间工作的 agent、SSH 工作、远端主机、持久化流程。 |
 
 三者都使用相同的 API 与前端。请依生命周期需求选择。
@@ -47,11 +47,11 @@ kt web --dev
 kt web --log-level DEBUG
 ```
 
-- 默认 host 是 `127.0.0.1`，port 是 `8001`（若被占用会自动递增）。
-- `--dev` 只提供 API；前端 HMR 请另外执行 `npm run dev --prefix src/kohakuterrarium-frontend`。
+- 默认 host 是 `127.0.0.1`，port 是 `8001`（被占用时用下一个空着的）。
+- `--dev` 不需要先 build 前端；HMR 请另外执行 `npm run dev --prefix src/kohakuterrarium-frontend`。[从其他设备使用](use-from-outside.md)时，看到的是最后一次 build 的页面，所以开放之前先 build 一次。
 - 会一直跑到你按 Ctrl+C。
 
-如果前端还没 build，你会看到 placeholder，从原始码建一次即可：
+从源码运行时，要先 build 好网页，`kt web` 才能启动：
 
 ```bash
 npm install --prefix src/kohakuterrarium-frontend
@@ -67,9 +67,9 @@ kt app
 kt app --port 8002
 ```
 
-它会通过 pywebview 开一个原生桌面视窗，背后连的是内嵌 API 服务器。PyPI 安装包含 `pywebview`；从源码安装时请使用正常 editable install，确保依赖已安装。
+它会打开桌面窗口，带着自己的服务器，终端可以继续使用。窗口由 `pywebview` 画出；用 pip 或源码安装时，它在 `desktop` 这个 extra 里：`pip install "kohakuterrarium[desktop]"`。
 
-关闭视窗后，服务器也会一起停止。
+关闭窗口后，服务器也会一起停止。里面住着 Gems 时，KT 会在没有窗口的情况下继续运行，见[桌面应用](desktop-app.md#kt-app-与-gems)。
 
 ## `kt serve`
 
@@ -168,13 +168,13 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 ## 疑难排解
 
-- **`kt web` 打印 "frontend not built"**。 请先做上面的 build，或用 `kt web --dev` 并另外跑 `vite dev`。
+- **`kt web` 说找不到 `web_dist`。** 请先做上面的 build，或用 `kt web --dev` 并另外执行 `npm run dev --prefix src/kohakuterrarium-frontend`。
 - **`kt serve status` 说上一个服务器没有收尾就结束了**。 它来不及清理 (崩溃、`kill -9`、重新开机)。再跑一次 `kt serve start`，它会删除旧文件。
 - **`kt serve status` 说无法确定服务器是否在运行**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
-- **两个实例在抢 port 8001**。 `kt web` 会自动递增；`kt serve` 若设置的 port 被占用则会失败。请改用 `--port`。
+- **port 8001 被占用。** `kt web` 与 `kt serve` 会用下一个空着的 port，并打印网址。要自己选就用 `--port`。
 - **`kt web` 没有自动打开浏览器**。 它只会打印 URL，请自己打开。
 - **从另一台主机连不到 daemon**。 你绑的是 `127.0.0.1`。请先设置登录（见[身份验证](authentication.md)），再用 `--host 0.0.0.0` 重启。启动信息会列出其他设备可用的地址；未设置登录时会警告：能连到服务器的任何人都能在这台电脑上执行命令。
-- **`kt app` 一启动就崩溃**。如果缺少 `pywebview`，请重新安装/升级 `kohakuterrarium`；否则可退回用 `kt web`。
+- **`kt app` 没有打开窗口。** 缺少 `pywebview` 时，终端会写出安装它的命令；其他原因写在 `~/.kohakuterrarium/app.log`。`kt web` 不需要窗口。
 
 ## 延伸阅读
 

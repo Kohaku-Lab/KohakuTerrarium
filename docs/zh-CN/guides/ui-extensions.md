@@ -92,7 +92,7 @@ ui:
 - 只要有 `inline` 的贡献就必须有 `entry`；只要有 `isolation: frame` 的贡献就必须有 `frame`（而且在 `root` 里面）。
 - `plugin:` / `tool:` / `trigger:` 所有者必须是这个包自己的 manifest 在 `plugins:` / `tools:` / `triggers:` 字段声明的模块。（随 dashboard 附带的内置贡献例外。）
 - `sdk` 是以逗号分隔的 `>= <= > < = ^ ~` 比较式列表。
-- 无效的块只让那个包标为损坏；错误显示在 Catalog，那个包的界面不会加载。
+- 无效的块只让那个包标为损坏；错误显示在资源库，那个包的界面不会加载。
 
 `isolation: frame` 把贡献当成网页，在沙箱 iframe 里运行；见[框架隔离](#框架隔离)。
 
@@ -157,7 +157,7 @@ SDK 1.1 有 `NewSessionDialog` 与 `openChat`；使用它们的包必须声明 `
 
 `useWorkContext()` 返回只读的 Vue computed ref，反映 **dashboard 当前会话标签页**的整体活动。
 
-`useSession()` 取得调用它的组件所在的会话；`useWorkContext()` 则跟随聚焦的标签页，那个标签页不是运行中会话的视图时（例如设置、Catalog 或离线的已保存会话）返回 `null`。它汇整那个会话里被观察的生物已有的聊天与注意事项（不含频道标签页），不会另开一个监控。切换 dashboard 主机后，在聚焦的会话绑定到所选主机之前返回 `null`；旧绑定的事件不会被当成新主机的工作。
+`useSession()` 取得调用它的组件所在的会话；`useWorkContext()` 则跟随聚焦的标签页，那个标签页不是运行中会话的视图时（例如设置、资源库或离线的已保存会话）返回 `null`。它汇整那个会话里被观察的生物已有的聊天与注意事项（不含频道标签页），不会另开一个监控。切换 dashboard 主机后，在聚焦的会话绑定到所选主机之前返回 `null`；旧绑定的事件不会被当成新主机的工作。
 
 陪伴类的组件可以用 `useWorkContext({ retainLast: true })`，在用户看预览或设置时继续观察上一个聚焦的运行中会话标签页。追踪从扩展主机启动时就开始，早于组件挂上。聚焦另一个运行中的会话会改变绑定；关闭它的标签页或切换主机会清除。这观察的是已有的聊天连接，不会打开后台监控。
 
@@ -750,7 +750,7 @@ server → {"type": "overflow", "dropped": 12}
 - 已安装包的扫描与启用的选择缓存约 2 秒；安装、卸载与启用开关立刻生效，manifest 的其他修改在这段时间内生效。
 - 每项贡献都画在错误边界里：崩溃时显示带「重试」的错误卡片，绝不弄坏 dashboard。
 - 扩展的 JS 在 dashboard 的来源里运行，有完整的访问权，信任程度和包的 Python 代码相同。
-- **启用／停用**：Catalog → Installed 会显示包有界面，并附开关（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理权限）。已安装的包在关掉之前都是启用的，有没有用户账户都一样。
+- **启用／停用**：资源库 → 已安装 会显示包有界面，并附开关（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理权限）。已安装的包在关掉之前都是启用的，有没有用户账户都一样。
 - 切换到另一个主机（或用户）会放下那个主机的扩展，加载新主机的。
 - 原始的 `ui.api` router 是所有者 RPC 表达不了时的**备用**（文件下载、流式传输）。它在 `/api/ext/<pkg>/` 下提供，使用主机的认证与状态；主机要求用户账户时，匿名请求在到达包之前就得到 401。请用 `kohakuterrarium.api.ext` 的辅助函数（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要导入 `api.auth`。
 - 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。router 里有路由使用 `current_engine` 也可以：生物有自己的进程时，整个 router 都在那个进程里运行，WebSocket 与流式传输也一样。这时它与 `ui.handler` 和服务器（`request.app.state`）不共享内存，也看不到已连接机器上的生物和其他账户的生物（主机有账户时，`call_all` 在那里回答 501）。

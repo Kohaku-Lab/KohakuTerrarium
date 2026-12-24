@@ -39,7 +39,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [MCP](mcp.md): registering MCP servers per-agent or globally.
 - [MCP server](mcp-server.md): expose KT tools and local delegation to external MCP clients.
 - [Browser](browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
-- [Computer use](computer-use.md): a screen of their own for creatures, in Docker, in WSL or beside yours on Linux.
+- [Computer use](computer-use.md): screens for creatures: one of their own in Docker, in WSL or beside yours on Linux, Windows programs in the background, or an Android phone.
 - [Packages](packages.md): `kohaku.yaml` manifests, install modes, publishing.
 - [UI extensions](ui-extensions.md): package-owned settings/overlays, owner RPC, shared controls and observed session work.
 
@@ -70,7 +70,8 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.
 - [Desktop app](desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [VS Code](vscode.md): your creatures beside your code, installed and started from the editor.
-- [App update](app-update.md): how the desktop app self-updates via its managed venv (no installer re-download).
+- [Package managers](package-managers.md): install and update with apt, dnf, winget or Homebrew.
+- [App update](app-update.md): how the desktop app and the one-line install update themselves.
 - [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
 - [Two conversations at once](multi-chat.md): a second conversation beside the first.
 - [Splitting tabs](split-tabs.md): several tabs side by side.

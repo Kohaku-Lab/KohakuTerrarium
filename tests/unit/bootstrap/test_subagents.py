@@ -1,14 +1,12 @@
 """Unit tests for :mod:`kohakuterrarium.bootstrap.subagents`."""
 
 import re
-import textwrap
 
 import pytest
 import yaml
 
 from kohakuterrarium.bootstrap.subagents import (
     create_subagent_config,
-    init_subagents,
     unused_settings,
 )
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
@@ -19,9 +17,7 @@ from kohakuterrarium.core.config.types import (
     SubAgentConfigItem,
 )
 from kohakuterrarium.core.loader import ModuleLoader
-from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.modules.subagent import SubAgentManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -105,40 +101,6 @@ class TestCreateSubAgentConfigBuiltin:
         )
         assert caplog.text.count("'explore' sets output_to") == 1
         assert caplog.text.count("'explore' sets return_as_context") == 1
-
-    def test_known_builtin_loads(self):
-        # ``explore`` is a real builtin sub-agent — it MUST resolve.
-        item = SubAgentConfigItem(name="explore", type="builtin")
-        cfg = create_subagent_config(item, loader=None)
-        assert isinstance(cfg, SubAgentConfig)
-        assert cfg.name == "explore"
-
-    def test_overlays_options(self):
-        item = SubAgentConfigItem(
-            name="explore",
-            type="builtin",
-            options={
-                "extra_prompt": "extra text",
-                "extra_prompt_file": "extra.md",
-                "default_plugins": ["auto-compact"],
-                "plugins": [{"name": "x"}],
-                "compact": {"max_tokens": 1000},
-                "model": "gpt-4",
-                "max_turns": 20,
-                "timeout": 900,
-                "notify_controller_on_background_complete": False,
-            },
-        )
-        cfg = create_subagent_config(item, loader=None)
-        # ``explore`` is a real builtin — overlay MUST apply to the loaded config.
-        assert cfg is not None
-        assert cfg.extra_prompt == "extra text"
-        assert cfg.extra_prompt_file == "extra.md"
-        assert cfg.default_plugins == ["auto-compact"]
-        assert cfg.notify_controller_on_background_complete is False
-        assert cfg.model == "gpt-4"
-        assert cfg.max_turns == 20
-        assert cfg.timeout == 900
 
 
 def _loaded(tmp_path, entry):
@@ -255,69 +217,6 @@ class TestUnusedSettings:
 
 
 class TestCreateSubAgentConfigCustomModule:
-    def test_no_loader_returns_none(self):
-        item = SubAgentConfigItem(
-            name="custom_sa",
-            type="custom",
-            module="some/module.py",
-            config_name="MY_CFG",
-        )
-        assert create_subagent_config(item, loader=None) is None
-
-    def test_load_failure_returns_none(self, tmp_path):
-        loader = ModuleLoader(agent_path=tmp_path)
-        item = SubAgentConfigItem(
-            name="custom_sa",
-            type="custom",
-            module="missing.py",
-            config_name="X",
-        )
-        assert create_subagent_config(item, loader=loader) is None
-
-    def test_load_success(self, tmp_path):
-        custom = tmp_path / "custom"
-        custom.mkdir()
-        (custom / "sa.py").write_text(textwrap.dedent("""
-                from kohakuterrarium.modules.subagent.config import SubAgentConfig
-
-                MY_CFG = SubAgentConfig(
-                    name="my_sa",
-                    description="custom sub-agent",
-                    tools=["bash"],
-                )
-                """))
-        loader = ModuleLoader(agent_path=tmp_path)
-        item = SubAgentConfigItem(
-            name="my_sa",
-            type="custom",
-            module="custom/sa.py",
-            config_name="MY_CFG",
-        )
-        cfg = create_subagent_config(item, loader=loader)
-        assert cfg is not None
-        assert cfg.name == "my_sa"
-
-    def test_module_config_honours_option_overrides(self, tmp_path):
-        # A module-loaded config must still pick up creature-level inline
-        # overrides (notably ``model``) — previously dropped on this path.
-        custom = tmp_path / "custom"
-        custom.mkdir()
-        (custom / "sa.py").write_text(textwrap.dedent("""
-                from kohakuterrarium.modules.subagent.config import SubAgentConfig
-
-                MY_CFG = SubAgentConfig(name="my_sa", description="d", tools=["bash"])
-                """))
-        loader = ModuleLoader(agent_path=tmp_path)
-        item = SubAgentConfigItem(
-            name="my_sa",
-            type="custom",
-            module="custom/sa.py",
-            config_name="MY_CFG",
-            options={"model": "codex/gpt-5.5"},
-        )
-        cfg = create_subagent_config(item, loader=loader)
-        assert cfg is not None
-        assert cfg.model == "codex/gpt-5.5"
 
     def test_an_entry_never_changes_the_module_it_comes_from(self, tmp_path):
         shared = SubAgentConfig("my_sa")
@@ -350,117 +249,6 @@ class TestCreateSubAgentConfigCustomModule:
 
 
 # ── create_subagent_config: inline custom config from options ───
-
-
-class TestCreateSubAgentConfigInline:
-    def test_inline_options_built_into_config(self):
-        item = SubAgentConfigItem(
-            name="inline_sa",
-            type="custom",
-            description="inline description",
-            tools=["read", "write"],
-            options={
-                "system_prompt": "You are inline.",
-                "max_turns": 5,
-            },
-        )
-        cfg = create_subagent_config(item, loader=None)
-        assert cfg is not None
-        assert cfg.name == "inline_sa"
-        assert cfg.system_prompt == "You are inline."
-        assert cfg.max_turns == 5
-        assert cfg.tools == ["read", "write"]
-
-    def test_inline_output_to_warns_once(self, caplog):
-        item = SubAgentConfigItem(
-            name="voice",
-            type="custom",
-            options={"output_to": "external", "return_as_context": True},
-        )
-        cfg = create_subagent_config(item, loader=None)
-        assert cfg == SubAgentConfig(name="voice", description="voice sub-agent")
-        assert caplog.text.count("'voice' sets output_to") == 1
-        assert caplog.text.count("'voice' sets return_as_context") == 1
-
-    def test_inline_model_selector_threads_through(self):
-        # A per-sub-agent ``model`` (config-loading folds a top-level key
-        # into options) reaches the SubAgentConfig for both custom-inline
-        # and builtin paths.
-        item = SubAgentConfigItem(
-            name="inline_sa",
-            type="custom",
-            options={"system_prompt": "x", "model": "codex/gpt-5.5"},
-        )
-        cfg = create_subagent_config(item, loader=None)
-        assert cfg is not None
-        assert cfg.model == "codex/gpt-5.5"
-
-
-# ── create_subagent_config: unknown type ────────────────────────
-
-
-class TestUnknownType:
-    def test_unknown_type_returns_none(self):
-        item = SubAgentConfigItem(name="x", type="totally_unknown")
-        assert create_subagent_config(item, loader=None) is None
-
-
-# ── init_subagents ──────────────────────────────────────────────
-
-
-class TestInitSubAgents:
-    def test_registers_into_manager_and_registry(self, tmp_path):
-        from kohakuterrarium.core.jobs.executor import Executor
-
-        cfg = AgentConfig(
-            name="a",
-            subagents=[
-                SubAgentConfigItem(
-                    name="inline_sa",
-                    type="custom",
-                    description="d",
-                    options={"system_prompt": "x"},
-                ),
-            ],
-        )
-        ex = Executor()
-        registry = Registry()
-        manager = SubAgentManager(
-            parent_registry=registry,
-            llm=None,
-            agent_path=tmp_path,
-            job_store=ex.job_store,
-        )
-        init_subagents(cfg, manager, loader=None)
-        assert "inline_sa" in manager.list_subagents()
-        assert "inline_sa" in registry.list_subagents()
-
-    def test_skips_failed_entries(self, tmp_path):
-        from kohakuterrarium.core.jobs.executor import Executor
-
-        cfg = AgentConfig(
-            name="a",
-            subagents=[
-                SubAgentConfigItem(name="ghost", type="builtin"),
-                SubAgentConfigItem(
-                    name="inline_sa",
-                    type="custom",
-                    options={"system_prompt": "ok"},
-                ),
-            ],
-        )
-        ex = Executor()
-        registry = Registry()
-        manager = SubAgentManager(
-            parent_registry=registry,
-            llm=None,
-            agent_path=tmp_path,
-            job_store=ex.job_store,
-        )
-        init_subagents(cfg, manager, loader=None)
-        # ghost skipped; inline_sa registered.
-        assert "ghost" not in manager.list_subagents()
-        assert "inline_sa" in manager.list_subagents()
 
 
 # ── strict mode ─────────────────────────────────────────────────

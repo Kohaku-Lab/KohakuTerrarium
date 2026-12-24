@@ -1,7 +1,10 @@
 """The members of a saved team whose machine is away while the others resume.
 
 They stay in the team, and are resumed on their machine once it is back. So is a
-member that ended with the process of its machine while its team runs on.
+member that ended with the process of its machine while its team runs on, and every
+session that ran on a machine which went down together with this host. Why one did not
+come back is kept in :mod:`~kohakuterrarium.terrarium.multi_node.returns`; what may
+work a little later is tried again a few times.
 """
 
 import asyncio
@@ -15,14 +18,29 @@ from fastapi import HTTPException
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.laboratory.passing import may_pass
+from kohakuterrarium.session.files import same_session
+from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.studio.persistence.one_resume import (
+    by_itself,
+    leave_as_it_is,
+)
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fold import absent_members
-from kohakuterrarium.studio.sessions.cluster.members import saved_creatures
+from kohakuterrarium.studio.sessions.cluster.members import (
+    creatures_in,
+    saved_creatures,
+)
 from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, record_of
+from kohakuterrarium.terrarium.multi_node.record import (
+    HOST_NODE,
+    record_of,
+    teams_changed,
+)
+from kohakuterrarium.terrarium.multi_node.returns import FailedReturn, Place
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
@@ -31,8 +49,9 @@ logger = get_logger(__name__)
 # In the metadata of a saved session: False once its conversation was ended.
 OPEN_KEY = "conversation_open"
 
-# Resumes the session of a file with those of its team that run or can.
-Rejoin = Callable[[Any, Path, WorkFolders], Awaitable[None]]
+# Resumes the session of a file with those of its team that run or can; gives those
+# that did not come back, each with the error that kept it away.
+Rejoin = Callable[[Any, Path, WorkFolders], Awaitable[Mapping[Place, Exception]]]
 
 _rejoin: list[Rejoin] = []
 # Service -> the folders its account may work in now (requires blocking).
@@ -119,6 +138,25 @@ async def who_returns(
     return returning, expected
 
 
+async def without_ended(
+    there: Collection[ClusterMember],
+    running: Collection[str],
+    asked: Path,
+    find: Callable[[ClusterMember], Path | None],
+) -> list[ClusterMember]:
+    """Those of a running team to resume when the session of ``asked`` is opened.
+
+    A member that was ended comes back only when it is asked for itself.
+    """
+    left = []
+    for one in there:
+        path = await asyncio.to_thread(find, one)
+        own = path is None or same_session(path, asked)
+        if own or one.sid in running or not await _has_ended(path):
+            left.append(one)
+    return left
+
+
 def rejoins_teams(function: Rejoin) -> Rejoin:
     """Register what brings the session of a file back to its team."""
     _rejoin[:] = [function]
@@ -130,40 +168,180 @@ def know_folders(service: Any, folders: Callable[[], WorkFolders]) -> None:
     _folders[service] = folders
 
 
-async def bring_back(service: Any, path: Path) -> None:
-    """Resume the session of a file with its team; one without a team stays as it is.
+async def bring_back(
+    service: Any, path: Path, place: Place | None = None, *, again: bool = False
+) -> None:
+    """Resume the session of a file with its team, or alone if it is to come back so.
 
-    A failure is logged: the user can still resume it.
+    Why one of them did not come back is noted; ``again`` when this follows such a
+    note by itself. ``place`` is where the session of ``path`` runs, if on a worker.
     """
     if not _rejoin or service not in _folders:
         return
     try:
-        await _rejoin[0](service, path, await asyncio.to_thread(_folders[service]))
+        folders = await asyncio.to_thread(_folders[service])
+        with by_itself():
+            missed = await _rejoin[0](service, path, folders)
     except Exception as exc:  # noqa: BLE001 - a background step ends here
-        logger.warning(
-            "a session did not come back to its team",
-            path=str(path),
-            error=error_text(exc),
+        missed = {place or (HOST_NODE, normalize_session_stem(path)): exc}
+    for missing, exc in missed.items():
+        await _note_failed(service, missing, exc, again=again)
+
+
+async def _note_failed(
+    service: Any, place: Place, exc: Exception, *, again: bool = False
+) -> None:
+    """Keep why a session did not come back, for the user and for the next try.
+
+    One of this computer is in the list of what ran here, with its own reason.
+    """
+    node, graph_id = place
+    path = service.mirror.path_of(graph_id)
+    note: FailedReturn | None = None
+    if node != HOST_NODE:
+        returns = record_of(service).returns
+        creatures = returns.had.get(place) or await asyncio.to_thread(
+            creatures_in, path, graph_id
         )
+        note = returns.fail(
+            place,
+            _reason(exc),
+            str(path),
+            not_removed(service, graph_id, creatures, node),
+            may_pass=may_pass(exc),
+            again=again,
+        )
+    logger.warning(
+        "a session did not come back",
+        node=node,
+        path=str(path),
+        error=error_text(exc),
+        again_at=note and note.again_at,
+    )
+
+
+def _reason(exc: Exception) -> str:
+    """What an error says to the user."""
+    if not isinstance(exc, HTTPException):
+        return error_text(exc)
+    if isinstance(exc.detail, dict):
+        return str(exc.detail.get("message") or exc.detail.get("code") or exc.detail)
+    return str(exc.detail)
+
+
+async def _bring_one_back(service: Any, place: Place, *, again: bool = False) -> None:
+    """Resume one session of a worker that is missed; an old reason goes or is renewed."""
+    returns = record_of(service).returns
+    before = returns.failed.get(place)
+    if is_missed(service, place):
+        alone = place in returns.cut_off
+        if alone:
+            returns.coming.add(place)
+        path = service.mirror.path_of(place[1])
+        await bring_back(service, path, place, again=again)
+        # One that a new connection interrupts is still coming.
+        if alone and place[0] in service.connected_nodes():
+            returns.coming.discard(place)
+    if before is not None and returns.failed.get(place) is before:
+        returns.failed.pop(place)
 
 
 async def bring_members_back(service: Any, node: str) -> None:
-    """Resume on a machine that is back what the running teams miss of it.
-
-    Who is still missing is tried again once another member came back or was deleted.
-    """
+    """Resume on a machine that is back what the running teams miss of it."""
     record = record_of(service)
-    before: set[tuple[str, str]] = set()
-    while (missing := {one for one in record.awaited if one[0] == node}) != before:
-        before = missing
-        for place in missing:
-            running = graph_homes(service).keys()
-            team = record.team_of(service, place[1])
-            path = service.mirror.path_of(place[1])
-            if place not in record.awaited or not team & running:
-                continue
-            if not await stays_away(service, path, node):
-                await bring_back(service, path)
+    for place in sorted(one for one in record.awaited if one[0] == node):
+        if place in record.returns.given_up or not _is_missed_by_team(service, place):
+            continue
+        if not await stays_away(service, service.mirror.path_of(place[1]), node):
+            await _bring_one_back(service, place)
+
+
+async def _comes_by_itself(service: Any, place: Place) -> bool:
+    """Whether a session is still to come back, and not with one of this computer."""
+    node, graph_id = place
+    mirror = service.mirror
+    path = mirror.path_of(graph_id)
+    if graph_id in graph_homes(service) or not path.exists():
+        return False
+    try:
+        if mirror.owner_of(graph_id) != node:
+            return False
+        meta = await asyncio.to_thread(read_session_meta, path, keys=(TEAM_KEY,))
+        if any(one.get("on_node") == HOST_NODE for one in meta.get(TEAM_KEY) or ()):
+            return False
+        return not await stays_away(service, path, node)
+    except Exception as exc:  # noqa: BLE001 - one file must not hold up the others
+        await _note_failed(service, place, exc)
+        return False
+
+
+async def bring_sessions_back(service: Any, node: str) -> None:
+    """Resume on a machine what ended with its last process while this host was down.
+
+    A team with a session of this computer comes back with that one. What does not come
+    back is ``cut off`` until it is resumed or ended; what a new connection interrupts
+    waits.
+    """
+    returns = record_of(service).returns
+    for place in {o for o in returns.cut_off - returns.given_up if o[0] == node}:
+        by_team = _is_missed_by_team(service, place)
+        if not by_team and await _comes_by_itself(service, place):
+            returns.coming.add(place)
+    for place in sorted(one for one in returns.coming if one[0] == node):
+        if await _comes_by_itself(service, place):
+            await _bring_one_back(service, place)
+        elif node in service.connected_nodes():
+            returns.coming.discard(place)
+    teams_changed(service)
+
+
+async def keep_trying(service: Any, node: str) -> None:
+    """Bring back a little later what a passing failure kept away from a machine.
+
+    Runs for as long as that is connected; each session is tried a few times only, see
+    :data:`~kohakuterrarium.terrarium.multi_node.returns.WAITS`.
+    """
+    returns = record_of(service).returns
+    while True:
+        for place in await returns.due(node):
+            await _bring_one_back(service, place, again=True)
+
+
+def _is_missed_by_team(service: Any, place: Place) -> bool:
+    """Whether a session does not run and others of its team do."""
+    record, running = record_of(service), graph_homes(service).keys()
+    if place not in record.awaited or place[1] in running:
+        return False
+    return bool(record.team_of(service, place[1]) & running)
+
+
+def is_missed(service: Any, place: Place) -> bool:
+    """Whether a session of a worker is still to come back, alone or to its team."""
+    if place in record_of(service).returns.cut_off:
+        return place[1] not in graph_homes(service)
+    return _is_missed_by_team(service, place)
+
+
+def missed_sessions(service: Any) -> dict[Place, FailedReturn]:
+    """The sessions of workers that failed to come back and still do not run."""
+    failed = record_of(service).returns.failed
+    return {place: why for place, why in failed.items() if is_missed(service, place)}
+
+
+async def try_now(service: Any, place: Place) -> FailedReturn | None:
+    """Bring a session back because the user asks for it; why it failed again."""
+    await _bring_one_back(service, place)
+    return missed_sessions(service).get(place)
+
+
+def leave_to_user(service: Any, place: Place) -> None:
+    """Try a session no more by itself and forget why it did not come back.
+
+    A try that runs ends; the others of its team go on.
+    """
+    record_of(service).returns.dismiss(place)
+    leave_as_it_is(service.mirror.path_of(place[1]))
+    teams_changed(service)
 
 
 async def expect_members(
@@ -195,10 +373,18 @@ async def expect_members(
 __all__ = [
     "bring_back",
     "bring_members_back",
+    "bring_sessions_back",
     "by_presence",
     "expect_members",
+    "is_missed",
+    "keep_trying",
     "know_folders",
+    "leave_to_user",
+    "missed_sessions",
     "one_team_at_a_time",
     "rejoins_teams",
+    "stays_away",
+    "try_now",
     "who_returns",
+    "without_ended",
 ]

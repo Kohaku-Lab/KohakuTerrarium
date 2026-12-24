@@ -1,7 +1,7 @@
 /** Rows of a phone session: its conversations and what each creature runs on, from the instance and the chat store. */
 
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { conversationOptions, isCreatureBusy } from "@/features/session/model/sessionModel"
+import { conversationOptions, creatureWork } from "@/features/session/model/sessionModel"
 
 /** The model a creature runs, live from the chat store first. */
 export function modelOfCreature(instance, chat, name) {
@@ -40,7 +40,7 @@ export function conversationRows(instance, chat) {
   const channels = new Map((instance?.channels || []).map((c) => [c.name, c]))
   return conversationOptions(instance, rootName).map((o) => ({
     ...o,
-    busy: isCreatureBusy(chat, o.key),
+    busy: creatureWork(chat, o.key),
     unread: o.key === chat?.activeTab ? 0 : chat?.unreadCounts?.[o.key] || 0,
     active: o.key === chat?.activeTab,
     detail:

@@ -9,7 +9,7 @@
         <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
         <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
         <span v-if="turnState && !asks.length" class="flex items-center gap-2 kt-text-micro" :class="statusColor" data-test="rail-turn">
-          <span class="truncate">{{ t(statusKey) }}</span>
+          <span class="truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
         </span>
         <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name)) }}</span>
@@ -23,7 +23,7 @@
     <button class="w-5 h-5 flex items-center justify-center rounded kt-text-micro font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat">C</button>
     <button class="w-5 h-5 flex items-center justify-center rounded kt-text-micro font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector">I</button>
 
-    <button type="button" class="w-5 h-5 shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
+    <button type="button" class="w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
       <RailContextMenu v-if="menuPosition" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" />
@@ -89,12 +89,13 @@ const statusDot = computed(() => {
     }[props.instance.status] ?? "bg-warm-400"
   )
 })
-const statusKey = computed(() => `lab.rail.turn.${turnState.value}`)
+const statusKey = computed(() => (turnState.value === "outage" ? "outage.waiting" : `lab.rail.turn.${turnState.value}`))
 const statusColor = computed(
   () =>
     ({
       running: "text-sapphire-shadow dark:text-sapphire-light",
       waiting: "text-amber-shadow dark:text-amber",
+      outage: "text-amber-shadow dark:text-amber",
       completed: "text-sage-ink",
       stopped: "text-amber-shadow dark:text-amber",
       failed: "text-coral-shadow dark:text-coral",

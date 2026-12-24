@@ -11,15 +11,17 @@
       <KButton v-else-if="way.missing === 'setup_needed'" size="sm" :aria-expanded="settingUp" :data-control="`way.set-up:${way.id}`" data-action="set-up" @click="settingUp = !settingUp">{{ t("remote.setup.start") }}</KButton>
       <KButton v-else size="sm" :variant="other ? 'secondary' : 'primary'" :disabled="remote.busy || Boolean(way.missing)" :data-control="`way.open:${way.id}`" data-action="open" @click="remote.open(way.id)">{{ t("remote.open") }}</KButton>
     </SettingsRow>
+    <SharedAddress v-if="mine" class="px-4 pb-3" :way="way" />
     <WaySetup v-if="way.missing === 'setup_needed' && (settingUp || way.setup.busy)" :way="way" />
   </div>
 </template>
 
 <script setup>
 import { computed, ref } from "vue"
-import { ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
+import { agreesToDownload, megabytes } from "@/features/settings/remote/askDownload"
+import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
@@ -46,7 +48,6 @@ const settled = computed(() => props.way.fixed && !props.way.setup)
 /** How many paired devices go with the address. */
 const devices = computed(() => remote.status.devices.filter((device) => device.place === props.way.address).length)
 const settingUp = ref(false)
-const megabytes = (bytes) => Math.round(bytes / 1e6)
 
 const reason = computed(() => props.way.download?.reason || (mine.value && remote.status.reason) || props.way.missing)
 const note = computed(() => {
@@ -63,13 +64,7 @@ const tone = computed(() => {
 })
 
 async function download() {
-  const { name, source, size } = props.way.download
-  try {
-    await ElMessageBox.confirm(t("remote.download.confirm", { name, source, size: megabytes(size) }), t("remote.download.title"), { confirmButtonText: t("remote.download"), cancelButtonText: t("common.cancel") })
-  } catch {
-    return
-  }
-  await remote.download(props.way.id)
+  if (await agreesToDownload(props.way.download, t)) await remote.download(props.way.id)
 }
 
 async function forget() {

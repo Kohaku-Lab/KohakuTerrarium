@@ -38,12 +38,14 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.machines import MIRROR_FOLDER
@@ -55,6 +57,7 @@ from kohakuterrarium.studio.persistence.old_files import (
     delete_old_files,
     find_old_files,
 )
+from kohakuterrarium.studio.persistence.one_resume import one_deletion
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     session_scope,
@@ -71,7 +74,6 @@ from kohakuterrarium.studio.persistence.session_index.refresh import (
 from kohakuterrarium.studio.persistence.store import (
     all_versions_for_session,
     disk_usage,
-    resolve_session_path_in,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import live as _live
@@ -312,6 +314,7 @@ async def list_sessions(
     rows = found.get("sessions", [])
     judge_worker_rows(rows, service, mirror)
     await run_in_persistence_executor(say_coming, request.app, folders, rows)
+    await run_in_persistence_executor(say_gems_coming, request.app, folders, rows)
     return found
 
 
@@ -340,12 +343,7 @@ async def _stop_live_session_holders(
     with a lock error naming this same process. Ending the session first
     releases the store, the lock and the live-registry row.
     """
-    targets = all_versions_for_session(session_name, session_dir)
-    if not targets:
-        resolved = resolve_session_path_in(session_name, session_dir)
-        if resolved is not None:
-            targets = [resolved]
-    for path in targets:
+    for path in all_versions_for_session(session_name, session_dir):
         row = _live.live_sessions().get(path)
         session_id = (row or {}).get("session_id")
         if session_id:
@@ -402,17 +400,33 @@ async def delete_session(
 ):
     """Delete every file belonging to one logical saved session.
 
-    Versioned and rollback files are removed together. Raw stems are accepted
-    through fuzzy lookup for session names that omit the canonical suffix.
+    Versioned and rollback files are removed together. The name is the exact one.
     A session that is still running is stopped first so its writer lock is
     released before the file family is detached. With ``artifacts`` its pictures,
     videos and other files go too, unless another session may show them, and its
     desktops. The copies on the machines that ran it go now, or when the machine
     is back. With ``team`` the sessions that are one with it on other machines, which
-    the list shows as one row, are deleted too.
+    the list shows as one row, are deleted too. A resume that still goes on is ended.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
     names = await _names(session_name, team, session_dir, service, folders)
+    files = await run_in_persistence_executor(
+        lambda: [
+            p for name in names for p in all_versions_for_session(name, session_dir)
+        ]
+    )
+    async with one_deletion(*files):
+        return await _delete(session_name, names, session_dir, service, artifacts)
+
+
+async def _delete(
+    session_name: str,
+    names: list[str],
+    session_dir: Path,
+    service: Any,
+    artifacts: bool,
+) -> dict[str, Any]:
+    """Delete the sessions ``names``, which nobody resumes meanwhile."""
     for name in names:
         await _stop_live_session_holders(name, session_dir, service)
     try:
@@ -425,7 +439,7 @@ async def delete_session(
         )
     except (HTTPException, NodeLostError, NodeStoppedError, RequestTimeoutError):
         raise
-    except (PermissionError, OSError) as e:
+    except (SessionLockedError, OSError) as e:
         # An open SQLite or WAL handle makes deletion a transient resource
         # conflict rather than an internal server failure.
         raise HTTPException(

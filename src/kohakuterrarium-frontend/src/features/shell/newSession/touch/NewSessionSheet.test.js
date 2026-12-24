@@ -96,6 +96,7 @@ describe("the phone's New session sheet", () => {
       configPath: "@b/creatures/coder",
       pwd: "/srv/home",
       name: "amber-tide",
+      nameSuggested: true,
       attachMode: "chat",
       onNode: "_host",
     })

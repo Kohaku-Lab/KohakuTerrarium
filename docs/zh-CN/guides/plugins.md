@@ -302,7 +302,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-内置子代理已经使用 `auto-compact` 和带有这些最小选项的 `budget` 插件。完整说明见[子代理指南](sub-agents.md)。
+内置子代理已经有 `budget`：`explore`、`critic` 与 `fork` 会收到收尾的提醒，其他的使用上面的选项和 `auto-compact`。完整说明见[子代理指南](sub-agents.md)。
 
 ## 实例：为什么 `sandbox` 是插件，不是框架功能
 

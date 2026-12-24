@@ -1,0 +1,3 @@
+/apt/pool/:tag/:file https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/:tag/:file 302
+/apt/* https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/package-index/apt/:splat 302
+/rpm/* https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/package-index/rpm/:splat 302

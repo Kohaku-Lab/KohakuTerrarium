@@ -6,10 +6,11 @@ its key here. One without a translation is said in English.
 
 from typing import Any
 
-from rich.cells import cell_len
-
 from kohakuterrarium.builtins.command_words import de, ja, ko, zh_cn, zh_tw
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.language import DEFAULT, closest
+
+cell_len = deferred("rich.cells:cell_len")
 
 WORDS: dict[str, dict[str, str]] = {
     "zh-TW": zh_tw.WORDS,

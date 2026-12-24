@@ -46,7 +46,7 @@ user-facing UI (web / CLI / TUI / desktop)
 一個行程、沒有網路：沒有連接埠等待 worker，這台電腦上的生物也不會等待
 其他機器。這就是 `kt serve` 預設啟動的樣子。`kt run` 直接使用引擎。
 
-### 有 worker（`--mode lab-host` + lab-clients）
+### 有 worker（設定 → 機器或 `--mode lab-host`，加上 lab-clients）
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -97,7 +97,7 @@ Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 `laboratory/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
 已連線的 worker，以及它們工作階段的副本。沒有帳戶的伺服器只有一個。啟用
 [使用者帳戶](../guides/authentication.md#第-4-層使用者帳戶)時每個帳戶有自己的，
-彼此不共用任何東西。`--mode lab-host` 為所有帳戶的 worker 開啟同一個位址；
+彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳戶的 worker 開啟同一個位址；
 worker 出示的 token 決定它加入哪一個主機。
 
 ## 為什麼用 WebSocket
@@ -257,7 +257,8 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 - 你自己刪除頻道時，在線的節點會立即刪除它；離線的節點回來後再刪除，除非圖裡那時已有同名的新頻道。主機的 session 資料夾裡會留一筆記錄等它回來，主機重新啟動後也有效。
 - 沒有主機時，生物仍然可以變更團隊中位於自己節點的部分。
 - 圖在某個節點上的部分斷開，但其他節點上的生物仍把它們連在一起時，仍然是同一個圖。
-- Drive 留在被指派生物所在的節點。
+- Drive 留在被指派生物所在的節點。使用者在另一個節點上 resume 工作階段
+  時，它會隨工作階段一起過去。
 
 ## Session：以事件同步做鏡像
 
@@ -284,14 +285,18 @@ worker 在掛上 store 的當下，也會安裝一個
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
    同。送出前先詢問鏡像已有什麼。
 6. 送出生物和外掛保存的狀態（type `state` 和 `state_piece`）：計時
-   器和其他觸發器、釘選的訊息、已知檔案、計數、scratchpad、外部程式
-   的對話，以及外掛用 `set_state` 和 `set_session_state` 保存的內
+   器和其他觸發器、釘選的訊息、已知檔案、計數、scratchpad、等待輪到
+   的輸入、哪些生物被使用者停止、外部程式的對話，以及外掛用 `set_state` 和 `set_session_state` 保存的內
    容。`state` 表的每一列都會送出，只有
    `session/store/records/state_rows.py` 裡列出的除外；被刪除的列在
    鏡像裡也會刪除。送出在沒有記錄等待時進行：短時間內的多次寫入合併
    送出，而且只送鏡像沒有的列。工作階段結束時，這些內容送達之後工作
    階段才算送完，因為 resume 從鏡像讀取它們。超過 8 MiB 的值，或不
    是一般資料的值，留在 worker，並寫入其日誌。
+   工作階段檔案旁邊的 Drive 也以同樣的方式逐列送出（type `drives` 和
+   `drives_piece`）。所以機器離線時仍能讀取目標，工作階段在哪裡
+   resume，目標就在哪裡。鏡像不會因此喚醒任何生物：只有執行該工作
+   階段的機器才會。
 7. 送出每個已結束的子代理的對話（type `runs` 和 `run_piece`），一次
    一小塊，而且只在沒有其他內容等待時送出。中斷的傳輸會從停下的地
    方繼續。

@@ -25,6 +25,7 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ResumeFolders,
     limit_resume,
 )
+from kohakuterrarium.api.routes.persistence.resume.missed import resuming
 from kohakuterrarium.api.routes.persistence.resume.remote import (
     RemoteMirrorSnapshot,
     snapshot_mirror,
@@ -41,14 +42,15 @@ from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
-from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
-from kohakuterrarium.terrarium.multi_node.record import resumed_on
+from kohakuterrarium.terrarium.multi_node.record import cut_off_on, resumed_on
+from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -137,6 +139,11 @@ def members_to_resume(
 def graph_of(member: ClusterMember) -> str:
     """The graph a member runs as: its file is called after that."""
     return member.file or member.sid
+
+
+def place_of(member: ClusterMember) -> Place:
+    """The machine of a member and the graph it runs as."""
+    return member.on_node, graph_of(member)
 
 
 def home_of(members: list[ClusterMember] | None, sid: str) -> str | None:
@@ -386,28 +393,29 @@ async def resume_cluster(
 
     folders: dict[str, ResumeFolders] = {}
     for member in ordered:
-        if member.sid in running:
-            continue
-        await wait_for_the_rest(service, paths[member.sid])
-        chosen = folders[member.sid] = await limit_resume(
-            work,
-            paths[member.sid],
-            service=service,
-            node=member.on_node,
-            pwd=member_pwds[member.sid],
-            overrides=member_overrides[member.sid],
-        )
-        if member.on_node == HOST_NODE:
-            await check_here(paths[member.sid], chosen)
-            continue
-        await worker_workspace_preflight(
-            host,
-            paths[member.sid],
-            member.on_node,
-            replacements=chosen.overrides,
-            pwd_override=chosen.pwd,
-            closed_members=chosen.closed,
-        )
+        with resuming(member):
+            if member.sid in running:
+                continue
+            await wait_for_the_rest(service, paths[member.sid])
+            chosen = folders[member.sid] = await limit_resume(
+                work,
+                paths[member.sid],
+                service=service,
+                node=member.on_node,
+                pwd=member_pwds[member.sid],
+                overrides=member_overrides[member.sid],
+            )
+            if member.on_node == HOST_NODE:
+                await check_here(paths[member.sid], chosen)
+                continue
+            await worker_workspace_preflight(
+                host,
+                paths[member.sid],
+                member.on_node,
+                replacements=chosen.overrides,
+                pwd_override=chosen.pwd,
+                closed_members=chosen.closed,
+            )
 
     resumed: dict[str, tuple[str, dict, str]] = {}
     remote_paths: dict[str, str] = {}
@@ -427,83 +435,85 @@ async def resume_cluster(
 
     try:
         for member in ordered:
-            if member.sid in running:
-                graph_id, node = running[member.sid]
-                meta = await asyncio.to_thread(read_session_meta, paths[member.sid])
-                resumed[member.sid] = (graph_id, meta, node)
-                resumed_ids |= graph_members(service, graph_id)
-                continue
-            if member.on_node == HOST_NODE:
-                claim.resumes.add(normalize_session_stem(paths[member.sid]))
-                before = await asyncio.to_thread(snapshot_mirror, paths[member.sid])
-                session = await resume_here(
-                    service,
-                    request,
-                    paths[member.sid],
-                    folders[member.sid],
-                    work=work,
+            with resuming(member):
+                if member.sid in running:
+                    graph_id, node = running[member.sid]
+                    meta = await asyncio.to_thread(read_session_meta, paths[member.sid])
+                    resumed[member.sid] = (graph_id, meta, node)
+                    resumed_ids |= graph_members(service, graph_id)
+                    continue
+                if member.on_node == HOST_NODE:
+                    claim.resumes.add(normalize_session_stem(paths[member.sid]))
+                    before = await asyncio.to_thread(snapshot_mirror, paths[member.sid])
+                    session = await resume_here(
+                        service,
+                        request,
+                        paths[member.sid],
+                        folders[member.sid],
+                        work=work,
+                        image_repair_confirmation=(
+                            member_image_repair_confirmations or {}
+                        ).get(member.sid),
+                        member_id=member.sid,
+                    )
+                    saved_here = paths_here(service)[session.session_id]
+                    resumed[member.sid] = (
+                        session.session_id,
+                        await asyncio.to_thread(read_session_meta, saved_here),
+                        HOST_NODE,
+                    )
+                    saved_before.append(before)
+                    worker_creatures_by_member[member.sid] = session.creatures
+                    resumed_ids.update(c["creature_id"] for c in session.creatures)
+                    continue
+                choose = await asyncio.to_thread(choose_for_saved, paths[member.sid])
+                models = await asyncio.to_thread(saved_models, paths[member.sid])
+                known[member.sid] = await asyncio.to_thread(
+                    saved_event_ends, paths[member.sid]
+                )
+                cut = await asyncio.to_thread(
+                    cut_short, paths[member.sid], member.on_node, workers_of(service)
+                )
+                (
+                    new_sid,
+                    new_meta,
+                    _member_pwd_exists,
+                    remote_session_path,
+                    worker_creatures,
+                ) = await push_and_resume_member(
+                    host=host,
+                    request=request,
+                    path=paths[member.sid],
+                    on_node=member.on_node,
+                    pwd_override=folders[member.sid].pwd,
+                    workspace_overrides=folders[member.sid].overrides,
+                    closed_members=folders[member.sid].closed,
                     image_repair_confirmation=(
                         member_image_repair_confirmations or {}
                     ).get(member.sid),
                     member_id=member.sid,
+                    taken_ids=resumed_ids
+                    | await claim.take(
+                        member.on_node,
+                        choose,
+                        resumes=normalize_session_stem(paths[member.sid]),
+                    ),
+                    models=models,
+                    mirror=service.mirror,
+                    cut=cut,
+                    goes_on=cut_off_on(service, graph_of(member)) == member.on_node,
+                    bring=bringing_pictures(
+                        service, service.mirror, work, paths[member.sid], member.on_node
+                    ),
                 )
-                saved_here = paths_here(service)[session.session_id]
-                resumed[member.sid] = (
-                    session.session_id,
-                    await asyncio.to_thread(read_session_meta, saved_here),
-                    HOST_NODE,
+                resumed_ids.update(
+                    str(item["creature_id"])
+                    for item in worker_creatures
+                    if item.get("creature_id")
                 )
-                saved_before.append(before)
-                worker_creatures_by_member[member.sid] = session.creatures
-                resumed_ids.update(c["creature_id"] for c in session.creatures)
-                continue
-            choose = await asyncio.to_thread(choose_for_saved, paths[member.sid])
-            models = await asyncio.to_thread(saved_models, paths[member.sid])
-            known[member.sid] = await asyncio.to_thread(
-                saved_event_ends, paths[member.sid]
-            )
-            cut = await asyncio.to_thread(
-                cut_short, paths[member.sid], member.on_node, workers_of(service)
-            )
-            (
-                new_sid,
-                new_meta,
-                _member_pwd_exists,
-                remote_session_path,
-                worker_creatures,
-            ) = await push_and_resume_member(
-                host=host,
-                request=request,
-                path=paths[member.sid],
-                on_node=member.on_node,
-                pwd_override=folders[member.sid].pwd,
-                workspace_overrides=folders[member.sid].overrides,
-                closed_members=folders[member.sid].closed,
-                image_repair_confirmation=(member_image_repair_confirmations or {}).get(
-                    member.sid
-                ),
-                member_id=member.sid,
-                taken_ids=resumed_ids
-                | await claim.take(
-                    member.on_node,
-                    choose,
-                    resumes=normalize_session_stem(paths[member.sid]),
-                ),
-                models=models,
-                mirror=service.mirror,
-                cut=cut,
-                bring=bringing_pictures(
-                    service, service.mirror, work, paths[member.sid], member.on_node
-                ),
-            )
-            resumed_ids.update(
-                str(item["creature_id"])
-                for item in worker_creatures
-                if item.get("creature_id")
-            )
-            resumed[member.sid] = (new_sid, new_meta, member.on_node)
-            remote_paths[member.sid] = remote_session_path
-            worker_creatures_by_member[member.sid] = worker_creatures
+                resumed[member.sid] = (new_sid, new_meta, member.on_node)
+                remote_paths[member.sid] = remote_session_path
+                worker_creatures_by_member[member.sid] = worker_creatures
         new_session_ids = [new_sid for new_sid, _meta, _node in resumed.values()]
         if len(set(new_session_ids)) != len(new_session_ids):
             raise RuntimeError("workers returned duplicate resumed session ids")
@@ -667,7 +677,9 @@ async def resume_cluster(
             if member.sid in running or resumed[member.sid][0] in team:
                 continue
             connected_pairs.append((primary_cid, peer_cid))
-            await service.connect(primary_cid, peer_cid, channel="default")
+            await service.connect(
+                primary_cid, peer_cid, channel="default", into=primary_cid
+            )
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,

@@ -9,6 +9,10 @@ from typing import Any
 
 import httpx
 
+from kohakuterrarium.cli.program_download import (
+    agreed_to_download,
+    show_progress,
+)
 from kohakuterrarium.cli.qr_terminal import print_qr
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts, wrapped
@@ -186,7 +190,9 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         reason = status["reason"]
         said = _reason(reason, status["reason_detail"]) or say("it was closed")
         print(say("Not open: {reason}.", reason=said))
+        _print_other_program(status)
         return 1
+    _print_other_program(status)
     if status["code"] is None and status["request"] is None:
         status = server.ask("POST", "/code")
     if status["code"]:
@@ -242,27 +248,13 @@ def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
         return False
     if download is None:
         return True
-    size = download["size"] / 1e6
-    _print_wrapped(
-        "This way needs {name}, a program by Cloudflare. KT would download it from "
-        "{source} ({size} MB) and check its fingerprint. Cloudflare's terms apply: "
-        "cloudflare.com/website-terms",
-        name=download["name"],
-        source=download["source"],
-        size=f"{size:.0f}",
-    )
-    if not sys.stdin.isatty():
-        print(say("Not downloaded: run this in a terminal to answer."))
+    if not agreed_to_download(download["name"], download["source"], download["size"]):
         return False
-    if input(say("Download it? [y/N] ")).strip().lower() not in ("y", "yes"):
-        print(say("Not downloaded."))
-        return False
+    size = download["size"]
     status = server.ask("POST", f"/ways/{way}/download")
     download = _part(status, way, "download")
     while download is not None and download["done"] is not None:
-        done, whole = f"{download['done'] / 1e6:.0f}", f"{size:.0f}"
-        far = say("{done} of {size} MB", done=done, size=whole)
-        print(f"\r  {far}", end="", flush=True)
+        show_progress(download["done"], size)
         time.sleep(_POLL_SECONDS)
         download = _part(server.ask("GET"), way, "download")
     print()
@@ -315,7 +307,7 @@ def _wait_for_setup(server: _Server, way: str) -> None:
 
 def _part(status: dict[str, Any], way: str, part: str) -> Any:
     ways = [entry for entry in status["ways"] if entry["id"] == way]
-    return ways[0][part] if ways else None
+    return ways[0].get(part) if ways else None
 
 
 def _way_id(name: str) -> str:
@@ -365,6 +357,23 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
     return allow
 
 
+def _print_other_program(status: dict[str, Any]) -> None:
+    """Say it when ``kt mcp-serve`` has the address open at the same time."""
+    way = status["way"]
+    stop = _part(status, way, "stop_other") if way else None
+    if not stop:
+        return
+    either = (
+        "`kt mcp-serve` has this address open too, so a device may reach either of the "
+        "two. To stop that one: {command}"
+    )
+    only_one = (
+        "`kt mcp-serve` has this address open too, and ngrok leads it to only one of "
+        "the two. To stop that one: {command}"
+    )
+    _print_wrapped(only_one if way == "ngrok" else either, command=stop)
+
+
 def _print_status(status: dict[str, Any]) -> None:
     print(say(_STATES.get(status["state"], "Use from other devices is closed.")))
     if status["address"]:
@@ -374,6 +383,7 @@ def _print_status(status: dict[str, Any]) -> None:
         again = "Not open because {reason}; trying again by itself."
         waits = status["state"] == "waiting"
         print("  " + say(again if waits else "Not open: {reason}.", reason=said))
+    _print_other_program(status)
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
         last = say("last used {time}", time=used)

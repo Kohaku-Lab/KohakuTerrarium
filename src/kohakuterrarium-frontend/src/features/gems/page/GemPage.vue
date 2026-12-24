@@ -1,6 +1,6 @@
 <template>
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="gem-page">
-    <header class="kt-v2-chrome shrink-0 px-4 sm:px-6 pt-3">
+    <header class="kt-v2-chrome kt-v2-tabbar shrink-0 px-4 sm:px-6 pt-3">
       <div v-if="gem" class="flex items-center gap-3 flex-wrap">
         <GemFace :look="gem.look" :state="gem.state" :size="44" :figure="72" :class="{ 'mt-4': looksShown }" />
         <div class="flex-1 min-w-40">

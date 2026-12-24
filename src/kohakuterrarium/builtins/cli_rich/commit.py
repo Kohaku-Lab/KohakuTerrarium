@@ -412,7 +412,8 @@ class SessionReplay:
         if etype == "processing_error":
             self._flush_text_buffer()
             kind, error = data.get("error_type") or "Error", data.get("error", "")
-            label, text = map(escape, said_error(str(kind), str(error)))
+            said = said_error(str(kind), str(error), returns_at=data.get("returns_at"))
+            label, text = map(escape, said)
             self._committer.text(f"[red]✗ {label}:[/red] {text}")
             return
 

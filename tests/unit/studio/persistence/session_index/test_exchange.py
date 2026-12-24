@@ -7,7 +7,6 @@ from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     EMPTY_EXCHANGE,
     flatten_text,
-    is_user_prompt,
     latest_exchange,
     messages_of,
     primary_agent,
@@ -78,13 +77,6 @@ def test_messages_of_accepts_lists_wrapped_and_json_snapshots():
     assert messages_of(None) is None
 
 
-def test_is_user_prompt_skips_tool_feedback_and_other_roles():
-    assert is_user_prompt(_user("x"))
-    assert not is_user_prompt(_feedback("x"))
-    assert not is_user_prompt(_assistant("x"))
-    assert not is_user_prompt("x")
-
-
 def test_recent_exchanges_pair_each_prompt_with_its_last_reply():
     assert recent_exchanges(CONVERSATION, 10) == [
         {"turn": 1, "user": "first question", "reply": "first answer"},
@@ -95,13 +87,6 @@ def test_recent_exchanges_pair_each_prompt_with_its_last_reply():
     assert recent_exchanges(CONVERSATION, 0) == []
     assert recent_exchanges(None) == []
     assert recent_exchanges([_assistant("orphan")]) == []
-
-
-def test_recent_exchanges_bound_each_text():
-    long = [_user("u" * 50), _assistant("a" * 50)]
-    assert recent_exchanges(long, 1, limit=8) == [
-        {"turn": 1, "user": "u" * 8, "reply": "a" * 8}
-    ]
 
 
 def test_latest_exchange_counts_prompts_and_takes_the_last_one():

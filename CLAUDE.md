@@ -535,7 +535,6 @@ src/kohakuterrarium/
 │   │                         #   backend check), chrome / titlebar / attention (native chrome)
 │   ├── tunnel/               # Tunnel programs for api/remote_access: owner process, cloudflared
 │   │                         #   (release fingerprints, download, both addresses), ngrok
-│   ├── events.py             # Legacy serving event dataclasses
 │   └── process_metrics.py    # Process-wide metrics aggregator (canonical subscriber)
 │
 ├── terrarium/                # Terrarium runtime engine (multi-agent graphs)
@@ -667,7 +666,7 @@ src/kohakuterrarium/
 ├── validate.py               # kt.validate.config/llm/creature/ping: pre-flight checks
 │                             #   that raise typed errors; `kt doctor` wraps these
 ├── __briefcase__.py          # Briefcase desktop entry: delegates to launcher.main
-├── app_icon.{ico,icns,png}   # Desktop app icons
+├── app_icons/                # Icons of the apps, made by packaging/icons/make_icons.py
 └── web_dist/                 # Built Vue frontend (output of `npm run build`)
 ```
 

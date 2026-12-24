@@ -2,7 +2,7 @@
 
 The tables walk the routes ``create_app`` mounts, so a new one is covered as soon as
 it exists: an unpaired device reaches none of them, and a paired one all of them. The one
-thing kept for the computer, allowing a new device, is refused by its own route.
+thing kept for the computer, allowing a new device or agent, is refused by its own routes.
 """
 
 import pytest
@@ -133,7 +133,7 @@ def test_a_paired_device_reaches_every_route(app, tmp_path):
     assert kt.devices == {"iPhone, Safari"}
 
 
-def test_only_allowing_a_new_device_is_kept_for_the_computer(app, tmp_path):
+def test_only_allowing_somebody_new_is_kept_for_the_computer(app, tmp_path):
     base = "/api/remote-access"
     entrance = Entrance(app, tmp_path)
     paired = entrance.pair()
@@ -146,4 +146,7 @@ def test_only_allowing_a_new_device_is_kept_for_the_computer(app, tmp_path):
             for answer in [client.request(*route, headers=paired, json={"allow": True})]
             if answer.status_code in (401, 403)
         ]
-    assert kept == [("POST", f"{base}/requests/x")]
+    assert kept == [
+        ("POST", f"{base}/agents/requests/x"),
+        ("POST", f"{base}/requests/x"),
+    ]

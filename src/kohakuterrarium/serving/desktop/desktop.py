@@ -27,6 +27,7 @@ from kohakuterrarium.serving.desktop.webview_probe import (
     INSTALL_HINT,
     native_window_available,
 )
+from kohakuterrarium.serving.ending import END_SECONDS
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.desktop_launch import (
     LAUNCH_ENV,
@@ -132,13 +133,15 @@ def _set_icon_windows(icon_path: Path) -> None:
         if not icon_path.exists():
             return
         user32 = ctypes.windll.user32
-        hicon = user32.LoadImageW(None, str(icon_path), 1, 0, 0, 0x00000010)
-        if not hicon:
-            return
         hwnd = user32.FindWindowW(None, "KohakuTerrarium")
-        if hwnd:
-            user32.SendMessageW(hwnd, 0x0080, 0, hicon)
-            user32.SendMessageW(hwnd, 0x0080, 1, hicon)
+        if not hwnd:
+            return
+        # WM_SETICON takes a small icon (title bar) and a large one (taskbar).
+        for kind, metric in ((0, 49), (1, 11)):
+            side = user32.GetSystemMetrics(metric)
+            hicon = user32.LoadImageW(None, str(icon_path), 1, side, side, 0x00000010)
+            if hicon:
+                user32.SendMessageW(hwnd, 0x0080, kind, hicon)
     except Exception:
         pass
 
@@ -296,7 +299,7 @@ def _stop_server_child(child, state_path: Path | None = None) -> None:
     if state_path is not None:
         try:
             state_path.write_text(json.dumps({"status": "shutdown"}), encoding="utf-8")
-            child.wait(timeout=_STOP_SECONDS)
+            child.wait(timeout=END_SECONDS)
             return
         except (OSError, TimeoutError, subprocess.TimeoutExpired):
             pass
@@ -329,7 +332,8 @@ class _OwnServer:
     @staticmethod
     def _part_from(process: ServerProcess, path: Path, quits: bool) -> None:
         try:
-            if not quits and leave_server(process, path, _STOP_SECONDS):
+            can_stay = not isinstance(process, _InProcessServer)
+            if can_stay and not quits and leave_server(process, path, _STOP_SECONDS):
                 return
             _stop_server_child(process, path)
             path.unlink(missing_ok=True)
@@ -399,8 +403,8 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     webview = _load_webview()
     configure_webview_settings(webview)
     icons_dir = Path(__file__).parents[2] / "app_icons"
-    icon_ico = icons_dir / "window.ico"
-    icon_png = icons_dir / "window.png"
+    icon_ico = icons_dir / "app.ico"
+    icon_png = icons_dir / "app.png"
     if sys.platform == "win32":
         _set_windows_app_id()
     own = _OwnServer()

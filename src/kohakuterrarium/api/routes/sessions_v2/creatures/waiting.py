@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.api.schemas import ContentPartPayload
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.studio.attach.held_inputs import (
     ChatPlace,
@@ -25,6 +26,7 @@ from kohakuterrarium.studio.attach.held_inputs import (
 )
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
@@ -36,11 +38,13 @@ router = APIRouter()
 
 
 class TypedInput(BaseModel):
-    """What a user typed; ``event_id`` is the page's own id for it."""
+    """What a user typed; ``event_id`` is the page's own id for it, ``by`` which side
+    of KT it is."""
 
     content: str | list[ContentPartPayload]
     event_id: str
     branch_view: dict[str, int] | None = None
+    by: str | None = None
 
     def to_frame(self, target: str) -> dict[str, Any]:
         """The frame a chat websocket would carry it in."""
@@ -51,7 +55,7 @@ class TypedInput(BaseModel):
 async def _find(
     service: TerrariumService, session_id: str, called: str
 ) -> tuple[str, str]:
-    """The id of a creature and its machine, which may be away."""
+    """The id of a creature and its machine, which may be away or miss its session."""
     info = await find_session_creature(service, session_id, called)
     several = isinstance(service, MultiNodeTerrariumService)
     if info is not None:
@@ -60,6 +64,9 @@ async def _find(
     one = unheard_creature(service, called, session_id) if several else None
     if one is not None:
         return one.creature_id, one.node
+    if several and (missed := missed_creature(service, called, session_id)):
+        (node, _graph_id), found_id = missed
+        return found_id, node
     # A server that was started again learns of a session when its machine is back.
     found = addressee(service, session_id, called)
     if found is None and several:
@@ -83,7 +90,10 @@ async def send_input(
     frame = confirmed_as(body.to_frame(creature_id), body.event_id)
     if node in ("", HOST_NODE):
         args = {**place.to_args(authority), "frame": frame}
-        await service.node_call("attach.input", args, creature=found)
+        try:
+            await service.node_call("attach.input", args, creature=found)
+        except KeyError as exc:
+            raise HTTPException(404, error_text(exc)) from exc
         return {"waiting": None}
     if _entry(service, found, body.event_id) is None:
         message = input_message(authority, place, node, frame)
