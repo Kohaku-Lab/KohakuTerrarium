@@ -484,29 +484,35 @@ def test_what_is_kept_beside_the_talk_is_there_without_its_machine(tmp_path):
         assert both.kept() == {**KEPT, "texts": {"Shopping": "flour, eggs"}}
 
 
-def _has_work(both: Machines, work: str) -> list[bool]:
-    """Whether the only sub-agent run ends with ``work``, as a page of the running and
-    one of the saved session reads it."""
+def _works(both: Machines) -> list[set[str]]:
+    """How each sub-agent run ends, as a page of the running and one of the saved
+    session reads it."""
     session_id, server = both.chat.session_id, both.server
     events = both.chat.page()["events"]
-    [job] = {e["job_id"] for e in events if e["type"] == "subagent_call"}
+    jobs = {e["job_id"] for e in events if e["type"] == "subagent_call"}
     ways = (
         (f"/api/sessions/{session_id}/creatures/bay/subagents/conversation", {}),
         (f"/api/sessions/{session_id}/subagents/conversation", {"parent": "bay"}),
     )
     found = []
     for path, params in ways:
-        answer = server.http.get(path, params={"job_id": job, **params})
-        messages = answer.json()["messages"] if answer.is_success else []
-        found.append(bool(messages) and messages[-1]["content"] == work)
+        answers = [server.http.get(path, params={"job_id": j, **params}) for j in jobs]
+        talks = [one.json()["messages"] if one.is_success else [] for one in answers]
+        found.append({talk[-1]["content"] if talk else "nothing" for talk in talks})
     return found
 
 
 def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
+    """Also that of a machine which went on alone while the host did the same."""
     work = "looked at a shelf; " * 60_000
+    slow = {"chunk_size": 1, "delay_per_chunk": 0.1}
+    more = "One moment, please. " * 4 + "[/explore]survey more[explore/]"
     script = [
         {"response": "[/explore]survey it all[explore/]", "match": "Look around"},
         {"response": work, "match": "survey it all", "chunk_size": 4000},
+        {"response": "Going on.", "match": "Go on"},
+        {"response": more, "match": "Look again", **slow},
+        {"response": "seen at the desk", "match": "survey more"},
         {
             "response": "[/wake_later]\n@@seconds=3600\n@@note=look at the kiln\n"
             "[wake_later/]",
@@ -524,7 +530,12 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
         },
         "All is well.",
     ]
-    host, desk = Kt(tmp_path / "host", ["Never asked."]), Kt(tmp_path / "desk", script)
+    here = [
+        {"response": "[/explore]survey here[explore/]", "match": "Look here"},
+        {"response": "seen at the host", "match": "survey here"},
+        "The host is done.",
+    ]
+    host, desk = Kt(tmp_path / "host", here), Kt(tmp_path / "desk", script)
     folder = desk.home / "bay"
     folder.mkdir()
     (folder / "config.yaml").write_text(
@@ -551,7 +562,7 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
         [timer] = chat.triggers()
         chat.say("Look around")
         wait_until_sync(lambda: chat.shown()[-1:] == ["All is well."], what="the end")
-        assert _has_work(both, work) == [True, True]
+        assert _works(both) == [{work}, {work}]
         assert "is on" in chat.command("persistent", "on")
         chat.say("Wait for it")
         wait_until_sync(
@@ -565,16 +576,16 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
             what="the summary",
         )
         [copy] = host.sessions(".kohakutr")
-        wait_until_sync(lambda: _has_run(copy), what="the copy", timeout=60)
+        wait_until_sync(lambda: _runs_in(copy) == 1, what="the copy", timeout=60)
         with _before_it_had_runs(copy):
-            assert _has_work(both, work) == [True, True]
+            assert _works(both) == [{work}, {work}]
             both.cable.pull()
             wait_until_sync(lambda: not both.connected(), what="the desk to be away")
             path = f"/api/sessions/{chat.session_id}/subagents/conversation"
             which = {"parent": "bay", "name": "explore", "run": 0}
             missing = server.http.get(path, params=which)
             assert (missing.status_code, "desk" in missing.text) == (404, True)
-        assert _has_work(both, work) == [True, True]
+        assert _works(both) == [{work}, {work}]
 
         both.cable.plugged = True
         wait_until_sync(both.connected, what="the desk", timeout=90)
@@ -587,11 +598,28 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
         chat.ask("Read the glazes")
         assert "cellar" in chat.results()[-1]
         chat.say("Go on")
-        wait_until_sync(lambda: "Go on" in chat.shown(), what="the session at the desk")
-        assert _has_work(both, work) == [True, True]
+        wait_until_sync(lambda: chat.shown()[-1] == "Going on.", what="the desk")
+        assert _works(both) == [{work}, {work}]
         sent = [path for path in desk.sessions(".kohakutr") if "resume" in path.parts]
         saved = copy.stat().st_size - len(work) / 2
         assert sent and all(path.stat().st_size < saved for path in sent)
+
+        chat.say("Look again")
+        wait_until_sync(lambda: chat.shown()[-1] == "Look again", what="the question")
+        both.cable.pull()
+        wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        server.post(f"/api/sessions/{chat.session_id}/resume", {"on_node": "_host"})
+        chat.say("Look here")
+        wait_until_sync(
+            lambda: chat.shown()[-1] == "The host is done.", what="the host"
+        )
+        assert _works(both) == [{work, "seen at the host"}] * 2
+        wait_until_sync(lambda: max(map(_runs_in, sent)) == 2, what="the desk's work")
+        both.cable.plugged = True
+        wait_until_sync(chat.lines, what="the line", timeout=90)
+        every = {work, "seen at the host", "seen at the desk"}
+        wait_until_sync(lambda: _works(both) == [every, every], what="the work there")
+        assert chat.shown()[-1] == "The host is done."
 
 
 @contextmanager
@@ -609,9 +637,9 @@ def _before_it_had_runs(path):
         runs.close()
 
 
-def _has_run(path) -> bool:
+def _runs_in(path) -> int:
     store = SessionStore.open_readonly(path)
     try:
-        return bool(store.list_subagent_runs())
+        return len(store.list_subagent_runs())
     finally:
         store.close(update_status=False)

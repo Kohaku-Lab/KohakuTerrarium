@@ -18,7 +18,9 @@ def recipe_models(recipe: TerrariumConfig) -> list[str] | None:
     found: dict[str, None] = {}
     for member in members:
         try:
-            config = build_agent_config(member.config_data, member.base_dir)
+            config = build_agent_config(
+                member.config_data, member.base_dir, place=member.place
+            )
         except Exception as exc:
             logger.warning(
                 "models of a recipe member not read", recipe=recipe.name, error=str(exc)

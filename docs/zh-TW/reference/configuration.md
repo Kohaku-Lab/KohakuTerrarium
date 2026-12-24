@@ -388,6 +388,8 @@ subagents:
 | `prompt` | str |（無）| 觸發器觸發時注入的預設 prompt。 |
 | `options` | dict | `{}` | 觸發器專屬選項。 |
 
+條目可以只寫名稱：`triggers: [timer]`，已安裝的套件提供的觸發器也可以。`channel`、`custom` 和 `package` 只寫名稱不夠。
+
 各型別常見選項：
 
 - `timer`：`interval` (秒)、`immediate` (bool，預設 `false`)。
@@ -888,6 +890,21 @@ presets:
         <option>:
           <dotted.path>: value
 ```
+
+使用者改過的內建模型只存差異：`changes` 是不同的值，巢狀方式和 preset 相同；`removed` 是使用者拿掉的項目的路徑。其餘都是所安裝的 KT 版本內建的樣子。自己有 `model` 的項目則整個取代內建模型。
+
+```yaml
+presets:
+  openai:
+    gpt-5.5:
+      changes:
+        max_context: 200000
+        extra_body: {reasoning: {effort: low}}
+      removed:
+        - [temperature]
+```
+
+`base_url` 在這台電腦或它的網路裡、又沒有寫 `api_key_env` 的後端，沒有金鑰也算可用。
 
 標準的 `backend_type` 值是：
 

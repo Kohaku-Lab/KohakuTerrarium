@@ -277,8 +277,8 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
 - `target`: a creature folder or package reference to build with strict checks. A
-  sub-agent setting that means nothing, or a built-in sub-agent that KT does not
-  have, is listed with `!` and fails nothing.
+  key that KT does not know but that looks like one it knows, a sub-agent setting
+  that means nothing, or a built-in sub-agent that KT does not have, is listed with `!` and fails nothing.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
@@ -483,7 +483,7 @@ settings, for example the default model or a Gems, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 
-Manage LLM presets.
+Manage models: your own and changed ones, and those KT ships.
 
 #### `kt config llm list`
 

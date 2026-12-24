@@ -15,7 +15,7 @@ function deferred() {
   return { promise, resolve, reject }
 }
 
-function setup(names = ["mimo", "qwen"], loaded = true) {
+function setup(names = ["mimo", "qwen"], loaded = true, savedFirst = false) {
   const pending = []
   const api = {
     getBackends: vi.fn(async () => ({
@@ -31,7 +31,7 @@ function setup(names = ["mimo", "qwen"], loaded = true) {
   const provider = ref(names[0])
   const scope = effectScope()
   const inventory = { catalog: api, models: ref([]), hasLoaded: ref(loaded) }
-  const catalog = scope.run(() => useSwitcherCatalog(inventory, open, provider))
+  const catalog = scope.run(() => useSwitcherCatalog(inventory, open, provider, savedFirst))
   return { api, pending, open, provider, inventory, catalog, scope }
 }
 
@@ -52,8 +52,12 @@ describe("useSwitcherCatalog", () => {
   it.each([
     ["user preset", [{ provider: "mimo", name: "mine", source: "user" }], 0],
     ["empty inventory", [], 1],
-  ])("waits for the first saved inventory before discovering: %s", async (_, presets, count) => {
-    const { api, open, inventory, scope } = setup(["mimo"], false)
+    ["built-in preset", [{ provider: "mimo", name: "shipped", source: "preset" }], 1],
+    ["built-in preset for a setting", [{ provider: "mimo", name: "x", source: "preset" }], 0, true],
+    ["empty inventory for a setting", [], 1, true],
+  ])("waits for the first saved inventory before discovering: %s", async (...row) => {
+    const [, presets, count, savedFirst] = row
+    const { api, open, inventory, scope } = setup(["mimo"], false, savedFirst)
     open.value = true
     await flushPromises()
     expect(api.getBackends).toHaveBeenCalledOnce()

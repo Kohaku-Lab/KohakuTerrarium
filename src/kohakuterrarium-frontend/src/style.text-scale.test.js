@@ -18,8 +18,6 @@ const OWN_SIZES = [
   "features/chat/widgets/ktui/",
   // A field nobody sees.
   "platform/clipboard/clipboard.js",
-  "features/settings/models/",
-  "features/settings/providers/",
 ]
 
 const UTILITY = /(?<![\w-])text-(?:xs|sm|base|lg|xl|\[[\d.]+(?:px|rem|em)\])(?![\w-])/g

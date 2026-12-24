@@ -6,6 +6,8 @@
  * is_default, variation_groups}.
  */
 
+import { byFamily } from "@/features/models/inventory/modelOrder"
+
 export const providerOf = (m) => m?.provider || m?.login_provider || "unknown"
 
 /** {provider, name, selections} of a selector; bare names have no provider. */
@@ -61,9 +63,8 @@ export function providerList(models, query = "") {
 /** One provider's presets matching `query`, available first, then by name. */
 export function presetsFor(models, provider, query = "") {
   const q = query.trim().toLowerCase()
-  return (models || [])
-    .filter((m) => providerOf(m) === provider && matches(m, q))
-    .sort((a, b) => byAvailability(a, b) || a.name.localeCompare(b.name))
+  const found = (models || []).filter((m) => providerOf(m) === provider && matches(m, q))
+  return byFamily(found).sort(byAvailability)
 }
 
 /** The inventory entry `selector` names: exact provider/name, else a bare-name or model-id match. */

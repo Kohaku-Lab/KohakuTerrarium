@@ -1,9 +1,9 @@
 """Sub-agent run metadata and conversations."""
 
+import threading
 import time
 from collections.abc import Callable, Collection
-from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, BinaryIO, NamedTuple
 
 from kohakuterrarium.session.store.events.counters import restore_subagent_counters
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
@@ -30,6 +30,7 @@ class SubagentRecordsMixin:
 
     def _init_subagents(self) -> None:
         self._subagent_runs: dict[str, int] = {}
+        self._numbering = threading.Lock()
         # Told the key of each run that was saved.
         self._run_subscribers: list[Callable[[RunKey], None]] = []
 
@@ -48,9 +49,17 @@ class SubagentRecordsMixin:
     def next_subagent_run(self, parent: str, name: str) -> int:
         """Get the next run index for a sub-agent."""
         sa_key = f"{parent}:{name}"
-        run = self._subagent_runs.get(sa_key, 0)
-        self._subagent_runs[sa_key] = run + 1
+        with self._numbering:
+            run = self._subagent_runs.get(sa_key, 0)
+            self._subagent_runs[sa_key] = run + 1
         return run
+
+    def free_subagent_run(self, parent: str, name: str) -> RunKey:
+        """A number that no run has, also none that another machine sent."""
+        while True:
+            key = RunKey(parent, name, self.next_subagent_run(parent, name))
+            if self.load_subagent_meta(*key) is None:
+                return key
 
     def reserve_subagent_runs(
         self, other: "SubagentRecordsMixin", parent: Callable[[str], str]
@@ -84,15 +93,14 @@ class SubagentRecordsMixin:
             told(RunKey(parent, name, run))
 
     def keep_subagent(
-        self, key: RunKey, meta: dict, conversation: Path | None = None
+        self, key: RunKey, meta: dict, conversation: BinaryIO | None = None
     ) -> None:
-        """Save a run of another machine, its conversation from a file of JSON text.
+        """Save a run of another machine, its conversation from an open file.
 
-        The file is never whole in memory.
+        The conversation is never whole in memory.
         """
         if conversation is not None:
-            with conversation.open("rb") as file:
-                self.subagents.put_file(f"{key.prefix}:conversation", file)
+            self.subagents.put_file(f"{key.prefix}:conversation", conversation)
         self.subagents[f"{key.prefix}:meta"] = meta
 
     def subagent_metas(self, keys: Collection[RunKey]) -> dict[RunKey, dict]:

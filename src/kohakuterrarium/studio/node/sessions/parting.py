@@ -12,6 +12,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
+from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.persistence.workspace_move import is_idle
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -60,6 +61,7 @@ async def _bring_in(engine: Any, session_id: str, file: Path) -> None:
             await store.run(add_branch, store, away, rows, {})
         else:
             await _add_live(agent, store, away, rows)
+    await store.run(bring_runs, store, file)
     # Whoever has the part deletes it next, so it has to be in the file.
     await store.run(store.flush)
 

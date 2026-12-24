@@ -16,13 +16,22 @@ from urllib.parse import quote
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters._worker_channels import fill_channels
-from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs
+from kohakuterrarium.laboratory.adapters._worker_channels import (
+    fill_channels,
+    has_rows,
+)
+from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs, send_left_runs
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
-from kohakuterrarium.session.parts import PART_KEY, is_part
+from kohakuterrarium.session.parts import (
+    PART_KEY,
+    is_part,
+    is_runs_part,
+    runs_part,
+)
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.ends import has_more_than
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.sync import (
@@ -64,12 +73,14 @@ class _Ending:
     """A session that no longer runs and is still being sent.
 
     ``records`` is set once the controller has its records, or cannot get them.
-    ``pump`` is what still sends the events of its last run.
+    ``pump`` is what still sends the events of its last run. ``of`` is the session when
+    this is a part of one.
     """
 
     records: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task | None = None
     pump: asyncio.Task | None = None
+    of: str = ""
 
 
 class WorkerSessionAttacher:
@@ -209,6 +220,10 @@ class WorkerSessionAttacher:
             await self.send_copy(
                 path, part["id"], {"session_id": part["id"], PART_KEY: part}
             )
+        if await asyncio.to_thread(has_rows, path, "subagents"):
+            runs_id = runs_part(part["id"])
+            self._listed.add(runs_id, path)
+            self._complete_runs(runs_id, path, behind=self._ending.get(part["id"]))
         self._listed.remove(session_id)
         return True
 
@@ -268,6 +283,8 @@ class WorkerSessionAttacher:
 
         What is still on its way is sent before.
         """
+        if is_runs_part(session_id):
+            return self._complete_runs(session_id, path)
         records = asyncio.Event()
         before = self._ending.get(session_id)
 
@@ -296,6 +313,28 @@ class WorkerSessionAttacher:
                     self._listed.remove(session_id)
 
         return self._keep_until_done(session_id, complete, records)
+
+    def _complete_runs(
+        self, part_id: str, path: Path, *, behind: _Ending | None = None
+    ) -> _Ending:
+        """Send the sub-agent runs of a session that another machine has now.
+
+        They go ``behind`` what this one recorded of it alone.
+        """
+
+        async def complete() -> None:
+            meta = await asyncio.to_thread(read_session_meta, path)
+            ending.of = str(meta.get("session_id") or "")
+            if behind is not None:
+                await asyncio.wait([behind.task])
+            if await send_left_runs(self._node, part_id, ending.of, path):
+                await part_sent(self._node, part_id)
+                self._listed.remove(part_id)
+
+        records = asyncio.Event()
+        records.set()
+        ending = self._keep_until_done(part_id, complete, records)
+        return ending
 
     def _session_at(self, path: str) -> str | None:
         """The session whose file is ``path``."""
@@ -337,7 +376,8 @@ class WorkerSessionAttacher:
         if await mirror_ends(self._node, session_id) is None:
             raise RuntimeError(f"the controller did not take {session_id!r}")
         self._listed.add(session_id, path)
-        self._complete(session_id, Path(path))
+        ending = self._complete(session_id, Path(path))
+        ending.of = str((changes.get(PART_KEY) or {}).get("session_id") or "")
 
     def catch_up(self) -> None:
         """Start completing the mirrors of sessions that ran before a restart."""
@@ -615,9 +655,11 @@ class WorkerSessionAttacher:
         self._deleting.add(session_id)
         try:
             work = []
-            if (ending := self._ending.pop(session_id, None)) is not None:
-                ending.records.set()
-                work += filter(None, (ending.task, ending.pump))
+            parts = [one for one, at in self._ending.items() if at.of == session_id]
+            for one in (session_id, *parts):
+                if (ending := self._ending.pop(one, None)) is not None:
+                    ending.records.set()
+                    work += filter(None, (ending.task, ending.pump))
             if self._filling is not None and self._filling[0] == session_id:
                 work.append(self._filling[1])
             for task in work:
@@ -625,7 +667,8 @@ class WorkerSessionAttacher:
             if work:
                 await asyncio.wait(work)
             yield
-            self._listed.remove(session_id)
+            for one in (session_id, *parts):
+                self._listed.remove(one)
         finally:
             self._deleting.discard(session_id)
 

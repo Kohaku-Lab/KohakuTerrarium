@@ -607,10 +607,10 @@ session is stopped by then:
   with the same line before it.
 - Every absence gets its own line and branch, each creature its own. A worker that has a
   part of a team brings back the conversations of its creatures only.
-- Pictures and pearls come along. The files the creature changed stay in the folder on
-  that worker, and a note at the end of the branch tells the creature so. Its drives,
-  its memory and the conversations its sub-agents had meanwhile stay in the file on that
-  worker.
+- Pictures and pearls come along, and the conversations its sub-agents had follow a little
+  later. The files the creature changed stay in the folder on that worker, and a note at
+  the end of the branch tells the creature so. Its drives and its memory from that time
+  stay in the file on that worker.
 
 If the session was joined with another or divided meanwhile, there is no one conversation
 to add a branch to. Then it becomes a saved session with the name of the worker

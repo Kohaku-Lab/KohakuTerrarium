@@ -64,7 +64,7 @@ it("lets Back leave the page it shows", async () => {
   expect(tabs.activeId).toBe("dashboard")
 })
 
-it("shows the four main pages in a bar that a page on top and the keyboard take away", async () => {
+it("shows the main pages in a bar that a page on top and the keyboard take away", async () => {
   const tabs = useTabsStore()
   tabs.openTab({ kind: "dashboard", id: "dashboard" })
   start(390, 844)

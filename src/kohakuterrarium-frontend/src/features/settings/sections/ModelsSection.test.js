@@ -3,11 +3,14 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ presets: [] }))
+const server = vi.hoisted(() => ({ presets: [], standard: "", compaction: "" }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   configAPI: { getModels: async () => structuredClone(server.presets) },
   settingsAPI: {
+    getDefaultModel: async () => ({ default_model: server.standard }),
+    getCompactModel: async () => ({ compact_model: server.compaction }),
+    setDefaultModel: async (name) => ({ default_model: (server.standard = name) }),
     saveProfile: async (payload) => {
       const { create_only, ...profile } = payload
       const at = server.presets.findIndex((one) => one.name === profile.name)
@@ -47,26 +50,33 @@ async function change(name, fields) {
   await flushPromises()
 }
 
+const PICK = { props: ["value"], template: "<i>{{ value }}</i>" }
+
 async function openSection() {
   const section = mount(ModelsSection, {
     props: { backends: [{ name: "gateway", backend_type: "openai" }] },
-    global: { plugins: [ElementPlus], stubs: { CompactModel: true } },
+    global: { plugins: [ElementPlus], stubs: { ModelPick: PICK } },
   })
   await flushPromises()
-  const pick = (name) =>
-    section.get(`[data-control="model.pick:gateway/${name}"]`).trigger("click").then(flushPromises)
+  const press = (selector) => section.get(selector).trigger("click").then(flushPromises)
+  const pick = async (name) => {
+    if (section.find("[data-models-back]").exists()) await press("[data-models-back]")
+    await press(`[data-control="model.pick:gateway/${name}"]`)
+    await press("[data-all-settings]")
+  }
   const model = () => section.get('[data-field="model"]')
   const effort = () => section.get('input[placeholder="low / medium / high"]')
   const option = () => section.get("[data-variation-option]").findAll("input")[1]
   const save = () => section.get('[data-action="save"]').trigger("click").then(flushPromises)
   await pick("one")
-  return { section, pick, model, effort, option, save }
+  return { section, press, pick, model, effort, option, save }
 }
 
 beforeEach(() => {
   setActivePinia(createPinia())
   watched.length = 0
   server.presets = [preset("one"), preset("two")]
+  Object.assign(server, { standard: "gateway/two@speed=fast", compaction: "" })
 })
 
 it("keeps what is being typed when the list is read again, and shows the rest as it is now", async () => {
@@ -104,4 +114,15 @@ it("shows another model as it is saved, whatever was typed in the one before", a
   expect(model().element.value).toBe("two-model")
   await pick("one")
   expect(model().element.value).toBe("one-model")
+})
+
+it("says which model is the default, also with an option of it, and makes the open one the default", async () => {
+  const { section, press } = await openSection()
+  const marked = () =>
+    section.findAll("[data-model-row]").filter((row) => row.find("[data-default-mark]").exists())
+  expect(marked().map((row) => row.text())).toEqual([expect.stringContaining("two")])
+  await press('[data-action="set-default"]')
+  expect(section.get("[data-place=default-model] i").text()).toBe("gateway/one")
+  await press("[data-models-back]")
+  expect(marked().map((row) => row.text())).toEqual([expect.stringContaining("one")])
 })

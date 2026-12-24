@@ -12,7 +12,7 @@ from kohakuterrarium.llm.profiles.context import format_context_size
 
 OFFER = "offer:"
 AGAIN = "again:"
-SAVED_AS = "preset"
+SAVED_AS = "model"
 READ_AGAIN = "read this list again"
 
 

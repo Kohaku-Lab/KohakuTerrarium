@@ -16,6 +16,7 @@ import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/features/shell/palette/layoutEvents"
+import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
 import { accessOf } from "@/features/models/inventory/modelAccess"
 
 import ModelSwitcherShared from "./ModelSwitcherShared.vue"
@@ -171,6 +172,7 @@ provideModelSwitcherContext({
   modelAccess: computed(() => accessOf(creatureForTarget(instance.value, selectedTarget.value))),
   selectTarget,
   switchModel,
+  saveForNew: useForNewCreatures(),
   inventory,
   onHostChange: (callback) =>
     watch(
