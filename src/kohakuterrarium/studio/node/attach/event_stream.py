@@ -493,6 +493,9 @@ _STREAM_METADATA_KEYS = (
     "channel",
     "sender",
     "message_id",
+    # The message a channel message answers.
+    "reply_to",
+    "quote",
     # The channel messages a turn answered in the creature's own chat.
     "answered",
     "content",

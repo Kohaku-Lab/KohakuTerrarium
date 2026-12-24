@@ -19,6 +19,7 @@ import threading
 from contextlib import ExitStack, contextmanager, suppress
 
 import pytest
+from kohakuvault import KVault
 
 from kohakuterrarium.session.file_note import notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
@@ -563,8 +564,14 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
         )
         [copy] = host.sessions(".kohakutr")
         wait_until_sync(lambda: _has_run(copy), what="the copy", timeout=60)
-        both.cable.pull()
-        wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        with _before_it_had_runs(copy):
+            assert _has_work(both, work) == [True, True]
+            both.cable.pull()
+            wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+            path = f"/api/sessions/{chat.session_id}/subagents/conversation"
+            which = {"parent": "bay", "name": "explore", "run": 0}
+            missing = server.http.get(path, params=which)
+            assert (missing.status_code, "desk" in missing.text) == (404, True)
         assert _has_work(both, work) == [True, True]
 
         both.cable.plugged = True
@@ -583,6 +590,21 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
         sent = [path for path in desk.sessions(".kohakutr") if "resume" in path.parts]
         saved = copy.stat().st_size - len(work) / 2
         assert sent and all(path.stat().st_size < saved for path in sent)
+
+
+@contextmanager
+def _before_it_had_runs(path):
+    """A session file without its sub-agent runs, which it has again afterwards."""
+    runs = KVault(str(path), table="subagents")
+    try:
+        kept = {key: runs[key] for key in list(runs.keys())}
+        for key in kept:
+            del runs[key]
+        yield
+        for key, value in kept.items():
+            runs[key] = value
+    finally:
+        runs.close()
 
 
 def _has_run(path) -> bool:

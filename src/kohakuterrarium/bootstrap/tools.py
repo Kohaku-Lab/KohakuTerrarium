@@ -194,7 +194,7 @@ def create_tool(
                 return tool
             except CodeLeftOutError:
                 raise
-            except ModuleLoadError as e:
+            except (ModuleLoadError, TypeError) as e:
                 if strict:
                     raise ConfigError(
                         f"Failed to load custom tool " f"{tool_config.name!r}: {e}"

@@ -256,12 +256,26 @@ WORDS = {
         "이보다 이전 턴은 없습니다",
         "keine älteren Durchgänge als diese",
     ),
-    "older messages not shown · the channel's history keeps them": (
-        "更早的訊息沒有顯示 · 頻道的記錄裡都有",
-        "更早的消息没有显示 · 频道的记录里都有",
-        "以前のメッセージは表示していません · チャンネルの履歴に残っています",
-        "이전 메시지는 표시하지 않음 · 채널 기록에 남아 있습니다",
-        "ältere Nachrichten nicht gezeigt · der Verlauf des Kanals behält sie",
+    "older messages not shown": (
+        "更早的訊息沒有顯示",
+        "更早的消息没有显示",
+        "以前のメッセージは表示していません",
+        "이전 메시지는 표시하지 않음",
+        "ältere Nachrichten nicht gezeigt",
+    ),
+    "/older (or a click, or ctrl+↑ then l) loads more": (
+        "/older（或點一下，或 ctrl+↑ 再按 l）載入更多",
+        "/older（或点一下，或 ctrl+↑ 再按 l）加载更多",
+        "/older（クリック、または ctrl+↑ のあと l）でさらに読み込み",
+        "/older(또는 클릭, 또는 ctrl+↑ 후 l)로 더 불러오기",
+        "/older (oder ein Klick, oder ctrl+↑, dann l) lädt mehr",
+    ),
+    "no older messages than these": (
+        "沒有更早的訊息了",
+        "没有更早的消息了",
+        "これより前のメッセージはありません",
+        "이보다 이전 메시지는 없습니다",
+        "keine älteren Nachrichten als diese",
     ),
     "resumed session": (
         "接續的工作階段",

@@ -14,6 +14,7 @@ from kohakuterrarium.api.routes.persistence.open_sessions import (
 )
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.event_inbox import EventEnvelope
@@ -79,7 +80,7 @@ async def test_turn_failures_do_not_break_roster_or_open_rows(
         assert creature.get_status()["turn"] is None
 
     try:
-        rows = await list_open_sessions(tmp_path, service, None)
+        rows = await list_open_sessions(SessionFolders(tmp_path), service, None)
         assert rows[0]["turn"]["state"] == "running"
 
         (info,) = await service.list_creatures()
@@ -90,11 +91,17 @@ async def test_turn_failures_do_not_break_roster_or_open_rows(
 
         monkeypatch.setattr(service, "list_creatures", worker_roster)
         expected = [{**rows[0], "turn": None}]
-        assert await list_open_sessions(tmp_path, service, None) == expected
+        assert (
+            await list_open_sessions(SessionFolders(tmp_path), service, None)
+            == expected
+        )
 
         snapshot["state"] = "running"
         del snapshot["started_at"]
-        assert await list_open_sessions(tmp_path, service, None) == expected
+        assert (
+            await list_open_sessions(SessionFolders(tmp_path), service, None)
+            == expected
+        )
         assert "Failed to attach open session turns" in caplog.text
     finally:
         close_session_index()
@@ -260,7 +267,7 @@ async def test_a_row_names_who_waits_while_another_creature_works(engine, tmp_pa
 
     try:
         service = LocalTerrariumService(engine)
-        (row,) = await list_open_sessions(tmp_path, service, None)
+        (row,) = await list_open_sessions(SessionFolders(tmp_path), service, None)
         assert row["waiting"] == ["asks"]
         asked = {"id": "question", "tool": "bash", "subagent": "", "count": 1}
         assert row["asks"] == [{"creature": "asks", **asked, "text": "rm -rf build"}]
@@ -275,7 +282,7 @@ async def test_a_row_names_who_waits_while_another_creature_works(engine, tmp_pa
         asks.agent.output_router.submit_reply(UIReply("question", "deny", {}))
         assert (await waits).action_id == "deny"
         jobs.update_status("now", JobState.DONE)
-        (row,) = await list_open_sessions(tmp_path, service, None)
+        (row,) = await list_open_sessions(SessionFolders(tmp_path), service, None)
         assert (row["waiting"], row["asks"]) == ([], [])
         assert row["turn"]["job"] is None
     finally:

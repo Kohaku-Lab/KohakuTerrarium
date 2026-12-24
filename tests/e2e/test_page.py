@@ -7,8 +7,10 @@ loads the page again, types while the connection ends, and goes on after the
 server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
 A window opened over the conversation moves none of its lines, until it is pinned.
-A tab in the background goes over to the session its own was joined to. They
-find the session again by words of it.
+A tab in the background goes over to the session its own was joined to. An answer
+in their channel says whom it answers, there and in the chat of who hears it, and
+the creature itself reads that name as its own. They find the session again by
+words of it.
 
 Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
@@ -48,6 +50,10 @@ SCRIPT = [
     {"match": "And this one", "response": "That one too."},
     {"match": "Are you there", "response": "Yes, still here."},
     {"match": "Is this one lost", "response": "No, here it is."},
+    {
+        "match": "Tell the others",
+        "response": "[/send_channel]\n@@channel=plan\nI take the minutes.\n[send_channel/]",
+    },
     {"response": "That step is over."},
 ]
 
@@ -302,6 +308,42 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows("That step is over.", times=2)
         assert not (kt.work / "budget.txt").exists(), "written although denied"
 
+        # The figure of the creature leans on the input and covers no words.
+        figure = page.locator("[data-test=edge-figure][data-up=true] img")
+        figure.wait_for(timeout=SHOWN)
+        said = page.get_by_text("That step is over.", exact=True).last
+
+        def stands_free() -> bool:
+            last, drawn = said.bounding_box(), figure.bounding_box()
+            return last["y"] + last["height"] <= drawn["y"]
+
+        wait_until_sync(stands_free, what="the last line to stand above the figure")
+
+        # She stands beside the dock and beside a window that is open over the page.
+        def stands_beside(*others) -> bool:
+            her = figure.bounding_box()
+            boxes = [page.locator(f"{name}:visible").bounding_box() for name in others]
+            return her["width"] > 0 and all(
+                box["x"] >= her["x"] + her["width"]
+                or box["y"] + box["height"] <= her["y"]
+                for box in boxes
+            )
+
+        whole = page.viewport_size
+        for width in (1240, 1440, 1800):
+            page.set_viewport_size({"width": width, "height": 760})
+            alone = f"the figure to stand beside the dock at {width}"
+            wait_until_sync(
+                lambda: stands_beside("[data-test=v2-dock-slot]"), what=alone
+            )
+            page.locator("[data-test=v2-dock-more]").click()
+            page.locator("[data-test=v2-more-agents]").click()
+            names = ("[data-test=v2-dock-slot]", "section[data-test=v2-widget-agents]")
+            both = f"the figure to stand beside the window at {width}"
+            wait_until_sync(lambda: stands_beside(*names), what=both)
+            page.locator("[data-test=v2-window-close]").click()
+        page.set_viewport_size(whole)
+
         # Loading the page again shows the same conversation, nothing asked twice.
         assert talk() == WORDS
         page.reload()
@@ -424,7 +466,62 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             "() => document.querySelectorAll(\"[data-tab-id^='attach:']\").length === 1",
             timeout=SOON,
         )
+
+        # They answer what the clerk said in the channel of the two.
+        [sid] = [one["session_id"] for one in server.get("/api/sessions/active")]
+        made = server.get(f"/api/sessions/active/{sid}")["creatures"]
+        ids = {one["name"]: one["creature_id"] for one in made}
+        # A session started in the page gives its creature a name of its own.
+        [first] = set(ids) - {"clerk"}
+        for cid in ids.values():
+            for way in ("listen", "send"):
+                server.post(
+                    f"/api/sessions/topology/{sid}/creatures/{cid}/wire",
+                    {"channel": "plan", "direction": way, "enabled": True},
+                )
+        at = f"{sid}/creatures/{ids['clerk']}"
+        tell_clerk("Tell the others")
+        surfaces.click()
+        page.locator("[data-test='switch-ch:plan']").click(timeout=SHOWN)
+        minutes = page.locator("article.room-row", has_text="I take the minutes.")
+        minutes.hover(timeout=SHOWN)
+        minutes.locator("[data-test=room-reply]").click()
+        say("Good, thank you.")
+        quote = page.locator("[data-test=room-quote]:visible")
+        quote.wait_for(timeout=SHOWN)
+        whom = re.compile(r"clerk\s*I take the minutes\.")
+        assert whom.fullmatch(quote.inner_text())
+        page.locator(f"[data-test='switch-{first}']").click()
+        heard = page.locator("[data-testid=inbound-messages]", has=quote).last
+        for again in (False, True):
+            if again:
+                page.reload()
+            heard.get_by_text("Good, thank you.").wait_for(timeout=SHOWN)
+            assert whom.fullmatch(heard.locator(quote).inner_text())
+        # A click on the quote leads to the message in the channel.
+        heard.locator(quote).click()
+        lit = page.locator(".room-row--flash", has_text="I take the minutes.")
+        lit.first.wait_for(timeout=SHOWN)
         page.close()
+
+        # Both read the name the clerk has for itself, and it knows its own words.
+        for name, author in ((first, "clerk's"), ("clerk", "your")):
+            of = f"/api/sessions/{sid}/creatures/{ids[name]}"
+            line = f'(in reply to {author} message: "I take the minutes.")'
+            wait_until_sync(
+                lambda: json.dumps(line)[1:-1]
+                in json.dumps(server.get(f"{of}/history")),
+                what=f"{line} in what {name} read",
+            )
+            assert f"You are `{name}`" in str(server.get(f"{of}/system-prompt"))
+        # Under another name it is told so, before anybody answers it again.
+        clerk_at = f"{sid}/creatures/{ids['clerk']}"
+        server.post(f"/api/sessions/active/{clerk_at}/rename", {"name": "scribe"})
+        wait_until_sync(
+            lambda: "You are `scribe`"
+            in str(server.get(f"/api/sessions/{clerk_at}/system-prompt")),
+            what="the new name in the clerk's prompt",
+        )
     assert errors == []
 
 

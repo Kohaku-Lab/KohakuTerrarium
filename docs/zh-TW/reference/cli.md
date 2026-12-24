@@ -888,7 +888,7 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin invitations list` | 未使用的邀請。 |
 | `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 預設不會過期。`--limited` 和 `--folder` 與 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
-| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好與工作階段移給某個使用者。`--dry-run` 只印出會移動什麼。 |
+| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好、專案與工作階段移給某個使用者。開著的工作階段留在原處，結束碼為 `1`。`--dry-run` 只印出會移動什麼。 |
 
 ### `kt self-update`
 

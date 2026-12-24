@@ -403,7 +403,7 @@ After a Creature is cancelled, explicitly continuing the same server-owned sessi
 | `events` | Keeps only the latest 2,000 events; reports eviction with `truncated` / `earliest_cursor` |
 | `conversation` | Pages through a mutable snapshot; compaction or an in-progress turn may shift offsets |
 
-Creature sessions are kept until explicitly closed, until their workspace is removed, or until the server stops; cancelling a run does not delete history needed to continue. The server does not connect to other KT processes, import arbitrary saved conversations, or automatically restore jobs or sessions after its own restart.
+Creature sessions are kept until explicitly closed, until their workspace is removed, or until the server stops; cancelling a run does not delete history needed to continue. The server does not connect to other KT processes, import arbitrary saved sessions, or automatically restore jobs or sessions after its own restart.
 
 Creature persistence uses ordinary `.kohakutr` files under `<environment>/mcp-serve/sessions/<workspace runtime instance_id>/`. Retained files do not mean the original MCP handles are still usable: those handles are valid only for the lifetime of the current workspace runtime.
 

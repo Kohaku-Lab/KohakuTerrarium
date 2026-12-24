@@ -64,7 +64,7 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Environment / 环境
 
-整个生态瓶**共享** 的状态：共享频道 registry 加上选用的共享 context dict。生物预设私有、共享需明确 opt-in：它们只看得到自己明确 listen 的共享频道。完整说明：[会话与环境](modules/session-and-environment.md)。
+整个生态瓶**共享** 的状态：共享频道 registry 加上选用的共享 context dict。生物默认私有、共享需明确 opt-in：它们只看得到自己明确 listen 的共享频道。完整说明：[会话与环境](modules/session-and-environment.md)。
 
 ## Memory / 记忆
 

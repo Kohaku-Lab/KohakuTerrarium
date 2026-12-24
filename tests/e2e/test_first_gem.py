@@ -109,6 +109,7 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             part("lab-search").wait_for()
             look_for_a_gem()
             part("gem-setup").wait_for()
+            part("gem-look-jade").tap()
             for _ in range(3):
                 part("gem-next").tap()
             part("gem-wants-chat").tap()
@@ -133,4 +134,8 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             assert [(link["app"], link["name"]) for link in links] == [
                 ("hello", "Hellobot")
             ]
+
+            # The first page shows it with the face that was chosen.
+            page.goto(server.url)
+            part(f"gem-row-{gem['id']}").locator("[data-look=jade] img").wait_for()
             assert not errors

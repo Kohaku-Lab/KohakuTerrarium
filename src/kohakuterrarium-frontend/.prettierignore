@@ -3,3 +3,4 @@ node_modules/
 *.min.js
 auto-imports.d.ts
 components.d.ts
+src/features/looks/pictures/**

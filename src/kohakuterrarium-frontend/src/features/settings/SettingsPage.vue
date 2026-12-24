@@ -242,6 +242,7 @@ import { invalidateProviderModels } from "@/platform/api/providerModels"
 
 const auth = useAuthStore()
 import { configAPI, settingsAPI } from "@/platform/api/api"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
 import { MCP_TRANSPORT_OPTIONS, transportOption } from "@/features/settings/modules/mcpTransports"
 
@@ -503,13 +504,18 @@ const shownKeyBackends = computed(() => (showUnconfiguredKeys.value ? keyBackend
 const packageBackends = computed(() => backendsWithAuth.value.filter((b) => b.source === "package"))
 const customBackends = computed(() => backendsWithAuth.value.filter((b) => !b.built_in && !packageBackends.value.includes(b)))
 
+/** Tell why a list stays empty; an account that may not read it is told by the page. */
+function sayNotLoaded(err) {
+  if (err?.response?.status !== 403) ElMessage.error(t("settings.listNotLoaded", { error: apiErrorDetail(err) }))
+}
+
 async function loadBackends() {
   try {
     const data = await settingsAPI.getBackends()
     backends.value = data.backends || []
     presetsPlace.value = data.stored_in || PRESETS_FILE
-  } catch {
-    /* ignore */
+  } catch (err) {
+    sayNotLoaded(err)
   }
 }
 
@@ -636,8 +642,8 @@ async function loadMCP() {
   try {
     const data = await settingsAPI.listMCP()
     mcpServers.value = data.servers || []
-  } catch {
-    /* ignore */
+  } catch (err) {
+    sayNotLoaded(err)
   }
 }
 

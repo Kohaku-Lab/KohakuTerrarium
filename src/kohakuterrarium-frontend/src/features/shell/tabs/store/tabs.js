@@ -87,6 +87,10 @@ export const useTabsStore = defineStore("tabs", {
     /** Monotonic group-id allocator → `tg_<n>`. */
     _groupCounter: 0,
 
+    /** Sessions asked to show their chat, until they do: target → {conversation}.
+     *  @type {Record<string, {conversation: string}>} */
+    wantedChats: {},
+
     /** Informational policy-hint cache. Not used to gate surfaces. */
     /** @type {Record<string, string[]>} */
     policyHints: {},
@@ -632,6 +636,13 @@ export const useTabsStore = defineStore("tabs", {
 
     // ─── live-attach lifecycle ────────────────────────────────
 
+    /** The chat asked for in the session `target`, `{conversation}`; asked for no longer. */
+    takeWantedChat(target) {
+      const wanted = this.wantedChats[target]
+      delete this.wantedChats[target]
+      return wanted || null
+    },
+
     renameSavedViewer(name, title) {
       for (const tab of Object.values(this.byId)) {
         if (tab.kind === "session-viewer" && tab.name === name) tab.config_name = title
@@ -686,10 +697,16 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** Open a surface tab for a running target. */
+    /**
+     * Open a surface tab for a running target. `chat` leads to the chat itself, whatever
+     * page of the session its tab shows, and to the conversation `meta.initialTab`.
+     */
     async openSurface(target, surface, meta = {}) {
       if (surface === "chat") {
-        this.openTab({ kind: "attach", id: `attach:${target}`, target, ...meta })
+        const id = `attach:${target}`
+        this.openTab({ kind: "attach", id, target, ...meta })
+        if (meta.initialTab) this.byId[id].initialTab = meta.initialTab
+        this.wantedChats[target] = { conversation: meta.initialTab || "" }
       } else if (surface === "inspector") {
         this.openTab({ kind: "inspector", id: `inspect:${target}`, target, ...meta })
       }
@@ -711,6 +728,7 @@ export const useTabsStore = defineStore("tabs", {
 
     /** Close one surface for a target. Keeps engine session running. */
     async closeSurface(target, surface) {
+      if (surface === "chat") delete this.wantedChats[target]
       const id = surface === "chat" ? `attach:${target}` : `inspect:${target}`
       this.closeTab(id)
     },
