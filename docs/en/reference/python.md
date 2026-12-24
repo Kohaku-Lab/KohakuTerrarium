@@ -500,7 +500,10 @@ Lifecycle / introspection:
 - `await creature.start()` / `await creature.stop()`: idempotent.
 - `creature.get_status() -> dict`: model, provider, session_id,
   tools, subagents, pwd, channels, privilege.
-- `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`.
+- `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`:
+  the newest entries (`timestamp`, `content`, `entry_type`, `metadata`) and the newest
+  texts of a recipe member with [`output_log: true`](configuration.md#terrarium-config-terrariumyaml);
+  empty for any other creature.
 
 ---
 
