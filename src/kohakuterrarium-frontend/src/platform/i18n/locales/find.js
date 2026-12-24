@@ -92,7 +92,7 @@ export default {
     "find.words.stats": "統計 用量 花費 費用 數字 代幣",
     "find.words.admin": "使用者 帳號 邀請 成員 管理員",
     "find.words.guide": "說明 文件 教學 幫助 手冊 怎麼用",
-    "find.words.symbiont": "共生體 外部 代理 邀請",
+    "find.words.symbiont": "共生者 共生體 外部 代理 邀請",
   },
   "zh-CN": {
     "find.group.first": "从这里开始",
@@ -138,7 +138,7 @@ export default {
     "find.words.stats": "统计 用量 花费 费用 数字 令牌",
     "find.words.admin": "用户 账号 邀请 成员 管理员",
     "find.words.guide": "说明 文档 教程 帮助 手册 怎么用",
-    "find.words.symbiont": "共生体 外部 代理 邀请",
+    "find.words.symbiont": "共生者 共生体 外部 代理 邀请",
   },
   ja: {
     "find.group.first": "ここから始める",

@@ -33,7 +33,7 @@ left it.
 
 - Matching is exact: whitespace, indentation, punctuation, and case all count.
 - An edit fails when `old` is absent, or appears more than once without
-  `replace_all`.
+  `replace_all`. The error shows the closest place to copy.
 - The three policies differ only in what reaches disk after a failure:
   **strict** writes nothing, **partial** (`strict=false`) writes the edits
   before the first failure, **best_effort** writes every edit that matched.

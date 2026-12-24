@@ -49,7 +49,7 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把日誌也顯示在終端機（stderr）；日誌一定會寫進 `~/.kohakuterrarium/logs/` 裡的檔案。`auto` = 給了 `--log-level`，而且 `--mode` 不是 `cli`、`tui`、`ktui` 時顯示；沒給 `--log-level` 就只顯示錯誤，而執行任務、輸入文字或用管線傳入文字時連錯誤的日誌也不顯示，因為執行本身會印出錯誤。`on` = 永遠顯示；`off` = 永不。需要在 stderr 看到完整日誌的服務，用 `--log-stderr on` 啟動。 |
 | `--session` | path | 自動 | 要寫入的工作階段檔；相對路徑從目前資料夾算起。不給路徑時，在工作階段資料夾裡建一個新檔。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
-| `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
+| `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
@@ -190,6 +190,7 @@ kt ui attach [session] [flags]
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
+kt attach --forget [--url URL]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
@@ -197,8 +198,9 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`，沒有則是這台機器上的 server | 要連線的 KT server。 |
 | `--creature` | str |（無）| 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
+| `--forget` | 旗標 | 關 | 忘記為 `--url` 的 server 記住的登入；沒給時，忘記唯一記住的那個。 |
 
-server 會問來的是誰時，直接在終端機裡回答：先是 host token，再來是帳號與密碼。它們只在這次執行期間保留；設定 `KT_HOST_TOKEN` 就不會問 token。連線中斷時會怎樣，見[別處的伺服器](../guides/terminal-commands.md#別處的伺服器)。
+server 會問來的是誰時，直接在終端機裡回答：先是 host token，再來是帳號與密碼。登入會依 server 的位址和 API 金鑰一起記在這台電腦上，直到你忘記它，或 server 不再接受；設定 `KT_HOST_TOKEN` 就不會問 token。連線中斷時會怎樣，見[別處的伺服器](../guides/terminal-commands.md#別處的伺服器)。
 
 ### `kt setup`
 
@@ -321,10 +323,10 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 
 ### `kt uninstall`
 
-移除已安裝的套件。
+移除已安裝的套件。不寫名稱時，會列出已安裝的套件，並說明怎麼移除 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
 
 ```
-kt uninstall <name>
+kt uninstall [<name>]
 ```
 
 ### `kt update`
@@ -453,7 +455,7 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm show`
 
-印出完整 preset：name、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning effort、service tier、目前的 variation selection (若有)、preset 宣告的 variation group 與對應 selector 範例 (例如 `anthropic/claude-opus-4.7@reasoning=xhigh`)，以及 `extra_body`。
+印出完整 preset：name、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning effort、service tier、目前的 variation selection (若有)、preset 宣告的 variation group 與對應 selector 範例 (例如 `anthropic/claude-opus-5.6@reasoning=xhigh`)，以及 `extra_body`。
 
 ```
 kt config llm show <name>
@@ -963,17 +965,16 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令、它們在 PATH 裡的項目、伺服器與 worker 的登入啟動項目，以及執行環境。從那裡執行的背景伺服器會先停止。
+從這台電腦移除 KohakuTerrarium，不管它是怎麼安裝的。它會列出要移除和要留下的東西並問一次：背景伺服器、伺服器與 worker 的登入啟動項目、KT 做的指令與它們在 PATH 裡的項目、一行安裝的執行環境，以及 KT 下載的東西。由 pip、uv、pipx、[套件管理工具](../guides/package-managers.md)或桌面應用程式安裝的程式會留下，最後一行會寫出移除它的指令。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`：連同設定、工作階段與套件一起移除（整個 `~/.kohakuterrarium`）。
+- `--purge`：連同工作階段、設定、金鑰與套件（整個 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系統鑰匙圈裡的內容一起移除。
 - `-y`、`--yes`：不詢問。
 
-用 pip 或 pipx 安裝的 KohakuTerrarium 會留下，請用 `pip uninstall kohakuterrarium` 或
-`pipx uninstall kohakuterrarium` 移除。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出移除套件的指令。
+什麼都沒有移除時，結束代碼是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。
 
 ---
 

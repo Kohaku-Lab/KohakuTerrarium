@@ -32,6 +32,18 @@ def is_answerable_message(message: object) -> bool:
     return _user_role_kind(message) not in _NOT_ANSWERABLE
 
 
+def is_summary_message(message: object) -> bool:
+    """Whether a message is the summary that a compaction left."""
+    if (getattr(message, "metadata", None) or {}).get("compact_summary"):
+        return True
+    content = getattr(message, "content", None)
+    return (
+        getattr(message, "role", None) == "assistant"
+        and isinstance(content, str)
+        and content.startswith("[Previous context summary (compact round ")
+    )
+
+
 def joined_answer(message: object) -> bool:
     """Whether a message came while the model answered and is no part of the answer.
 

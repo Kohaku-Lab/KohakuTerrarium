@@ -21,6 +21,9 @@ from kohakuterrarium.llm.codex.auth import (
     valid_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.llm.presets.shipped.build import SUCCESSOR
+from kohakuterrarium.llm.presets.shipped.retired import RETIRED
+from kohakuterrarium.llm.presets.shipped.shelf import SHELVES, recommended
 from kohakuterrarium.llm.profiles.companies import info
 from kohakuterrarium.llm.recovery.service import (
     ServiceAnswer,
@@ -37,16 +40,17 @@ AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
 
-DEFAULT_CODEX_SEARCH_MODEL = "gpt-5.6-luna"
-CODEX_SEARCH_MODELS = (
-    "gpt-6.1-sol",
-    "gpt-6-sol",
-    "gpt-6-luna",
-    "gpt-6-astra",
-    "gpt-5.6-luna",
-    "gpt-5.6-terra",
-    "gpt-5.6-sol",
-)
+CODEX_SEARCH_MODELS = tuple(recommended("codex"))
+DEFAULT_CODEX_SEARCH_MODEL = "gpt-6-luna"
+# What an option saved for another model of the subscription means.
+CODEX_SEARCH_ALIASES = {
+    **{
+        name: body[SUCCESSOR]
+        for name, body in SHELVES["codex"].items()
+        if body.get(SUCCESSOR)
+    },
+    **{name: new for (owner, name), new in RETIRED.items() if owner == "codex"},
+}
 _TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "msclkid"})
 # 200 is an answer that broke off.
 _MAY_PASS = frozenset({200, 408, 409, 429})

@@ -1172,7 +1172,8 @@ class TestLoadConversationFallback:
 
         reopened = SessionStore(str(path))
         try:
-            assert reopened.max_event_id("alice") == eid  # lagging counter
+            # The table decides, not the counter that was left behind.
+            assert reopened.max_event_id("alice") == eid + 1
             true_max = max(evt["event_id"] for evt in reopened.get_events("alice"))
             assert true_max == eid + 1  # table holds a newer event
             counting = _CountingStore(reopened)

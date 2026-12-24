@@ -3,14 +3,14 @@
 export default {
   en: {},
   "zh-TW": {
-    "settings.drive.registration.generic.description": "不透明規格的驅力，需手動提交終態提議。",
-    "settings.drive.registration.goal.description": "持久目標推進策略。",
+    "settings.drive.registration.generic.description": "照你寫的內容去做，生物回報做完就結束。",
+    "settings.drive.registration.goal.description": "讓生物一直朝一個目標努力，直到達成。",
     "studio.starters.creatures.blank.label": "只聊天",
     "studio.starters.creatures.blank.summary":
       "不帶工具的生物。幫它設定性格和用途，之後再加入模組。",
     "studio.starters.creatures.coder.label": "在資料夾裡工作",
     "studio.starters.creatures.coder.summary":
-      "在工作目錄裡讀取、編輯和執行檔案，還帶一個負責探索的助手。",
+      "在工作資料夾裡讀取、編輯和執行檔案，還帶一個負責探索的助手。",
     "studio.starters.creatures.researcher.label": "上網研究",
     "studio.starters.creatures.researcher.summary": "搜尋並閱讀網頁，然後寫出附帶來源的研究結果。",
     "studio.starters.inputs.blank.label": "從檔案讀取行",
@@ -42,7 +42,7 @@ export default {
     "studio.starters.tools.web_api.label": "呼叫 Web API",
     "studio.starters.tools.web_api.summary": "透過 HTTP 請求一個 URL，把回應內容交給模型。",
     "studio.starters.tools.workspace_file.label": "操作工作區",
-    "studio.starters.tools.workspace_file.summary": "取得生物的上下文，路徑按它的工作目錄解析。",
+    "studio.starters.tools.workspace_file.summary": "取得生物的上下文，路徑按它的工作資料夾解析。",
     "studio.starters.triggers.blank.label": "定時喚醒",
     "studio.starters.triggers.blank.summary":
       "每隔幾秒用它的提示詞喚醒生物；在選項裡設定 interval。",
@@ -51,13 +51,13 @@ export default {
       "輪詢一個檔案，檔案被修改時喚醒生物；在選項裡設定 path。",
   },
   "zh-CN": {
-    "settings.drive.registration.generic.description": "不透明规格的驱力，需手动提交终态提议。",
-    "settings.drive.registration.goal.description": "持久目标推进策略。",
+    "settings.drive.registration.generic.description": "按你写的内容去做，生物报告做完就结束。",
+    "settings.drive.registration.goal.description": "让生物一直朝一个目标努力，直到达成。",
     "studio.starters.creatures.blank.label": "只聊天",
     "studio.starters.creatures.blank.summary": "不带工具的生物。给它设定性格和用途，之后再加模块。",
     "studio.starters.creatures.coder.label": "在文件夹里干活",
     "studio.starters.creatures.coder.summary":
-      "在工作目录里读取、编辑和运行文件，还带一个负责探索的助手。",
+      "在工作文件夹里读取、编辑和运行文件，还带一个负责探索的助手。",
     "studio.starters.creatures.researcher.label": "上网调研",
     "studio.starters.creatures.researcher.summary": "搜索并阅读网页，然后写出带来源的调研结果。",
     "studio.starters.inputs.blank.label": "从文件读取行",
@@ -87,9 +87,9 @@ export default {
     "studio.starters.tools.long_job.label": "运行长任务",
     "studio.starters.tools.long_job.summary": "在后台运行；生物继续工作，任务结束时会收到通知。",
     "studio.starters.tools.web_api.label": "调用 Web API",
-    "studio.starters.tools.web_api.summary": "通过 HTTP 请求一个 URL，把响应内容交给模型。",
+    "studio.starters.tools.web_api.summary": "通过 HTTP 请求一个 URL，把回应内容交给模型。",
     "studio.starters.tools.workspace_file.label": "操作工作区",
-    "studio.starters.tools.workspace_file.summary": "拿到生物的上下文，路径按它的工作目录解析。",
+    "studio.starters.tools.workspace_file.summary": "拿到生物的上下文，路径按它的工作文件夹解析。",
     "studio.starters.triggers.blank.label": "定时唤醒",
     "studio.starters.triggers.blank.summary":
       "每隔几秒用它的提示词唤醒生物；在选项里设置 interval。",
@@ -99,8 +99,8 @@ export default {
   },
   ja: {
     "settings.drive.registration.generic.description":
-      "自由形式のドライブ。終了の提案は手動で行います。",
-    "settings.drive.registration.goal.description": "長く続く目標を追い続ける方針。",
+      "書かれた内容のとおりに進め、クリーチャーが終わったと報告すると終了します。",
+    "settings.drive.registration.goal.description": "ひとつの目標を、達成するまで追い続けます。",
     "studio.starters.creatures.blank.label": "会話だけ",
     "studio.starters.creatures.blank.summary":
       "ツールなしのクリーチャー。性格と目的を決めて、モジュールは後から追加できます。",
@@ -155,8 +155,8 @@ export default {
   },
   de: {
     "settings.drive.registration.generic.description":
-      "Drive mit freiem Inhalt; das Ende wird von Hand vorgeschlagen.",
-    "settings.drive.registration.goal.description": "Verfolgt ein dauerhaftes Ziel.",
+      "Folgt dem, was du hineinschreibst, und endet, wenn die Kreatur es als erledigt meldet.",
+    "settings.drive.registration.goal.description": "Verfolgt ein Ziel, bis es erreicht ist.",
     "studio.starters.creatures.blank.label": "Nur chatten",
     "studio.starters.creatures.blank.summary":
       "Eine Kreatur ohne Werkzeuge. Gib ihr Charakter und Zweck; Module kommen später dazu.",
@@ -211,8 +211,8 @@ export default {
   },
   ko: {
     "settings.drive.registration.generic.description":
-      "자유 형식 드라이브. 종료 제안은 수동으로 제출합니다.",
-    "settings.drive.registration.goal.description": "오래 지속되는 목표를 추진하는 정책.",
+      "적어 준 내용대로 진행하고, 크리처가 끝났다고 알리면 종료됩니다.",
+    "settings.drive.registration.goal.description": "하나의 목표를 이룰 때까지 계속 추진합니다.",
     "studio.starters.creatures.blank.label": "대화만",
     "studio.starters.creatures.blank.summary":
       "도구가 없는 크리처입니다. 성격과 목적을 정하고 모듈은 나중에 추가하세요.",

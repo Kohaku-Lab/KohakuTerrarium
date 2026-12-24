@@ -33,7 +33,7 @@ const ROLES = [
   "designer",
 ]
 const TOPICS = ["tasks", "reviews", "findings", "status", "drafts", "alerts", "specs", "results"]
-const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-5.5", "claude-haiku-4-5"]
+const MODELS = ["claude-opus-5-6", "claude-sonnet-5-6", "gpt-6.2-sol", "claude-haiku-5-5"]
 const STATUS_ROLL = [
   ["busy", 0.25],
   ["idle", 0.55],

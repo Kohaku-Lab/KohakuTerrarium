@@ -12,9 +12,13 @@ const bare = (text) =>
 /** Whether the provider's id of a model says more than its name. */
 export const idDiffers = (model) => bare(model.model) !== bare(model.name)
 
-/** The models of one provider: those in use, then the user's own, then the others, newest first. */
+/** The models of one provider: those in use, the user's own, the recommended ones, then the others. */
 function ordered(models, inUse) {
-  const rank = (model) => (inUse.has(presetKey(model)) ? 0 : model.source === "user" ? 1 : 2)
+  const rank = (model) => {
+    if (inUse.has(presetKey(model))) return 0
+    if (model.source === "user") return 1
+    return model.front === false ? 3 : 2
+  }
   return byFamily(models).sort((a, b) => rank(a) - rank(b))
 }
 

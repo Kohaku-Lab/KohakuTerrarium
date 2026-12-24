@@ -11,6 +11,7 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 
 import DriveDetail from "@/features/drives/DriveDetail.vue"
 import DriveEditor from "@/features/drives/DriveEditor.vue"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -29,7 +30,7 @@ const actions = useDriveActions(store, { sessionId: ctx.sessionId })
 const driveId = computed(() => props.payload.driveId || null)
 const record = computed(() => (driveId.value ? store.records[driveId.value] || null : null))
 
-const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
+const names = computed(() => creatureNames(ctx.instance.value))
 
 const editing = ref(false)
 

@@ -161,8 +161,6 @@ export default {
   "advanced.newFileHint": "This file does not exist yet — saving will create it.",
   "advanced.saved": ({ name }) => `Saved ${name}`,
   "advanced.notExist": "(not created)",
-  "advanced.unsaved": "Unsaved changes",
-  "advanced.discardConfirm": "Discard unsaved changes?",
   "about.installWrapper": "(wrapper-managed venv)",
   "about.installUser": "(user install)",
   "about.runtime": "Runtime",
@@ -625,16 +623,16 @@ export default {
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
   "app.errorAtLine": "line {line}: {message}",
-  "app.notLoaded": "Nothing loads from {host}: a page has no network and only known hosts.",
+  "app.notLoaded": "Nothing loads from {host}: only https addresses can be allowed.",
   "app.errorTold": "The creature reads this too.",
-  "app.notAllowed": "{hosts} did not load: not an allowed host.",
+  "app.notAllowed":
+    "{hosts} did not load; once you allow it, the page can load from there and send to it.",
   "app.allowHere": "Allow here",
   "app.allowAlways": "Always allow",
-  "app.allowHint": "This page may load pictures, styles, fonts and scripts from {hosts}",
-  "app.allowAlwaysHint": "Every page may load pictures, styles, fonts and scripts from {hosts}",
-  "app.hosts": "Hosts that every page may load from",
-  "app.hostsHint":
-    "You allowed them above a page. Pages may load pictures, styles, fonts and scripts from them.",
+  "app.allowHint": "This page may load from {hosts} and send to it",
+  "app.allowAlwaysHint": "Every page may load from {hosts} and send to it",
+  "app.hosts": "Hosts that every page may load from and send to",
+  "app.hostsHint": "You allowed them above a page.",
   "app.hostRemove": "Remove",
   "app.dismiss": "Dismiss",
   "chat.processingWaitingBg": "KohakUwUing... (waiting on background jobs: {n})",
@@ -667,7 +665,6 @@ export default {
     `${name} is ${size}, over the ${limit} attachment limit.`,
   "chat.attachmentNotImage": ({ name }) => `${name} is not a recognised image.`,
   "chat.disconnected": "Disconnected — reconnecting…",
-  "chat.dropToAttach": "Drop files to attach",
   "chat.queueShowMore": ({ count }) => `+${count} more queued`,
   "chat.showEarlier": ({ count }) => `Show ${count} earlier message${count === 1 ? "" : "s"}`,
   "chat.queueCollapse": "Show fewer",
@@ -681,10 +678,6 @@ export default {
   "chat.pendingShow": "show",
   "chat.attachFile": "Attach file",
   "chat.attachImage": "Attach image",
-  "chat.replaceAttachment": ({ name }) => `Replace ${name}`,
-  "chat.removeAttachment": ({ name }) => `Remove ${name}`,
-  "chat.editMergedTextDisabled":
-    "This message has multiple interleaved text blocks. Merged text editing is disabled; you can still change attachments or save unchanged.",
   "chat.moreActions": "More actions",
   "chat.toolBatchHeader": ({ count }) => `${count} tool call${count === 1 ? "" : "s"}`,
   "chat.toolBatchExpand": "Expand tool calls",
@@ -833,7 +826,6 @@ export default {
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.pickerTitle": "Pick model",
-  "studio.model.search": "Search model or provider…",
   "studio.model.refresh": "Refresh",
   "studio.model.letUserChoose": "Let user choose (inherit default)",
   "studio.model.letUserChooseHint":
@@ -842,7 +834,6 @@ export default {
   "studio.model.orPick": "Or pick a specific preset",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "(unavailable)",
-  "studio.model.noMatch": "No matching models.",
 
   // ─── Module options dialog ──────────────────────────────────
   "studio.moduleOptions.module": "Module path",

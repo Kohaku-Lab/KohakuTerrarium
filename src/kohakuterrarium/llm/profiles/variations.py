@@ -12,6 +12,7 @@ from kohakuterrarium.llm.profiles.context import (
     format_context_size,
     parse_context_size,
 )
+from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, nearest_level
 from kohakuterrarium.llm.profiles.types import LLMPreset
 
 # Variation patches are constrained to model-facing preset fields.
@@ -134,7 +135,10 @@ def normalize_variation_selections(
     selection_map: dict[str, str],
     preset: LLMPreset,
 ) -> dict[str, str]:
-    """Resolve shorthand and validate every selected group and option."""
+    """Resolve shorthand and validate every selected group and option.
+
+    A thinking level that the model does not have becomes the nearest it has.
+    """
     groups = preset.variation_groups or {}
     selections = dict(selection_map or {})
     normalized: dict[str, str] = {}
@@ -158,6 +162,8 @@ def normalize_variation_selections(
             or context_size_or_none(shorthand) is not None
         ):
             selections.setdefault(CONTEXT_SELECTION_KEY, shorthand)
+        elif not matching_groups and (near := _nearest_group(shorthand, groups)):
+            selections.setdefault(near, shorthand)
         elif not matching_groups:
             raise ValueError(
                 f"Unknown variation option '{shorthand}' for preset '{preset.name}'"
@@ -190,6 +196,8 @@ def normalize_variation_selections(
             if replacement in group_options:
                 normalized[group_name] = replacement
             continue
+        if option_name not in group_options and group_name in REASONING_GROUPS:
+            option_name = nearest_level(option_name, group_options) or option_name
         if option_name not in group_options:
             raise ValueError(
                 f"Unknown variation option '{option_name}' in group '{group_name}' "
@@ -198,6 +206,13 @@ def normalize_variation_selections(
         normalized[group_name] = option_name
 
     return normalized
+
+
+def _nearest_group(level: str, groups: dict[str, Any]) -> str:
+    """The group of thinking levels that has one near ``level``."""
+    return next(
+        (g for g in REASONING_GROUPS if nearest_level(level, groups.get(g) or {})), ""
+    )
 
 
 def apply_variation_groups(

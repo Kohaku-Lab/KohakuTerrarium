@@ -1,0 +1,261 @@
+"""Whoever lives in ktui and what those who manage KT, and agents outside it, want of them.
+
+A real server with a session, a Gems, a guest and a Symbiont that run ``kt-link``; the keys
+go in through ``App.inject`` and the screen is read.
+"""
+
+import asyncio
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+from kohakutui import App
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.builtins.ktui import interactions, shell
+from kohakuterrarium.builtins.ktui.asked import managers
+from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.gem_life import CREATURE, Mind, Minds, call
+from tests.helpers.local_server import serving
+from tests.helpers.outside_agent import Machine
+from tests.helpers.waiting import wait_until
+
+LAMP = (
+    "--- a/lamp\n+++ b/lamp\n@@ -1,2 +1,2 @@\n old wall\n-dim light\n+{light} light\n"
+)
+
+
+class _Terminal:
+    """The screen and the keys of an ``App``."""
+
+    def __init__(self, app: App) -> None:
+        self._app = app
+
+    @property
+    def screen(self) -> str:
+        return "\n".join(self._app.screen())
+
+    def keys(self, *names: str) -> None:
+        self._app.inject(*({"key": name} for name in names))
+
+    def text(self, text: str) -> None:
+        self._app.inject({"text": text})
+
+    async def line(self, text: str) -> None:
+        self.text(text)
+        await asyncio.sleep(0.2)
+        self.keys("enter")
+
+    async def _once(self, seen: Callable[[], bool], what: str) -> None:
+        try:
+            await wait_until(seen, timeout=20, what=what)
+        except AssertionError as late:
+            raise AssertionError(f"{late}\n{self.screen}") from None
+
+    async def shows(self, *texts: str) -> None:
+        for text in texts:
+            await self._once(lambda: text in self.screen, text)
+
+    async def hides(self, text: str) -> None:
+        await self._once(lambda: text not in self.screen, f"no {text}")
+
+    async def answers(self, label: str) -> None:
+        """Opens what waits and presses the number of ``label``."""
+        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
+        self.keys("f2")
+        await self.presses(label)
+
+    async def presses(self, label: str) -> None:
+        offered = re.compile(rf"(\d) {re.escape(label)}")
+        await self._once(lambda: bool(offered.search(self.screen)), label)
+        self.text(offered.search(self.screen)[1])
+
+    async def says(self, words: str) -> None:
+        """Answers what waits, a question with nothing to choose, in words."""
+        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
+        self.keys("f2")
+        await self.shows("answer below")
+        if "In my own words" in self.screen:
+            await self.presses("In my own words")
+            await self.hides("In my own words")
+        await self.line(words)
+
+
+async def _invited(http: httpx.AsyncClient, folder: Path, name: str, path: str):
+    """A machine whose agent took the invitation given out at ``path``."""
+    agent = Machine(folder)
+    made = await http.post(path, json={"at": str(http.base_url).rstrip("/")})
+    [join] = re.findall(r"kt-link (join .*)", made.json()["text"])
+    code, said = await agent.run(*join.split(), "--name", name)
+    assert code == 0, said
+    return agent
+
+
+async def _started(http: httpx.AsyncClient, folder: Path, title: str = "") -> str:
+    body = {
+        "config_path": str(folder),
+        "pwd": str(folder),
+        "name": title or folder.name,
+    }
+    made = await http.post("/api/sessions/active/creature", json=body)
+    return made.json()["session_id"]
+
+
+def test_who_manages_kt_is_seen_and_answered_in_ktui(monkeypatch, tmp_path):
+    """The cards of a guest, a Symbiont and a Gems in one queue; a remark on a line, the next
+    version with what is new in it; then the list of agents outside KT: what each did last,
+    in every session, a message to one, and taking one out."""
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
+    monkeypatch.setattr(managers, "LOOKS_EVERY", 0.1)
+    minds = Minds()
+    install_llm_seam(monkeypatch, lambda: Mind(minds))
+    for name in ("alice", "bob", "jewel"):
+        (tmp_path / name).mkdir()
+        config = CREATURE.format(name=name)
+        (tmp_path / name / "config.yaml").write_text(config, encoding="utf-8")
+    approvals.choose(True)
+    set_service(LocalTerrariumService(Terrarium(session_dir=str(sessions))))
+    try:
+        with serving(create_app()) as url:
+            asyncio.run(_story(url, tmp_path, minds, monkeypatch))
+    finally:
+        set_service(None)
+
+
+async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
+    async with httpx.AsyncClient(base_url=url, timeout=30) as http:
+        here = await _started(http, folder / "alice")
+        there = await _started(http, folder / "bob", "painter")
+        guests = "/api/sessions/{}/guests/invitations"
+        guest = await _invited(http, folder / "g", "Codex", guests.format(here))
+        far = await _invited(http, folder / "f", "Claude", guests.format(there))
+        boss = await _invited(http, folder / "m", "Boss", "/api/symbionts/invitations")
+        # The user calls it by its config; its session has a title of its own.
+        code, said = await far.run("send", "bob", "look at the wall")
+        assert code == 0 and "Sent to painter" in said
+        apps: list[App] = []
+
+        def opened(**given) -> App:
+            apps.append(App(backend="test", size=(120, 40), **given))
+            return apps[-1]
+
+        monkeypatch.setattr(shell, "App", opened)
+        run = asyncio.create_task(attach_ktui(url, here, renderer="fullscreen"))
+        try:
+            await wait_until(lambda: apps or run.done(), what="the terminal")
+            terminal = _Terminal(apps[0])
+            await terminal.shows("message alice")
+            await _versions(terminal, boss)
+            await _a_remark_of_a_manager(terminal, guest, boss)
+            await _a_gems(terminal, http, minds, folder / "jewel")
+            await _the_list(terminal, boss)
+            await terminal.line("/exit")
+            assert await asyncio.wait_for(run, 20) == 0
+        finally:
+            for app in apps:
+                app.stop()
+            run.cancel()
+
+
+async def _versions(terminal: _Terminal, boss: Machine) -> None:
+    lamp = boss.folder / "lamp.diff"
+    lamp.write_text(LAMP.format(light="bright"), encoding="utf-8")
+    code, said = await boss.run("ask", "user", "Take the lamp?", "--yes", "I hang it",
+                                "--show", "lamp.diff")  # fmt: skip
+    assert code == 0, said
+    question = re.search(r"q_[0-9a-f]{6}", said)[0]
+    await terminal.shows("Take the lamp?", "Boss", "lamp.diff")
+    await terminal.answers("Say something to a line")
+    await terminal.shows("Which line?", "+bright light")
+    terminal.text("bright")
+    await asyncio.sleep(0.2)
+    terminal.keys("enter")
+    await terminal.shows("lamp.diff lamp:2")
+    await terminal.line("warm, not bright")
+    await terminal.presses("Send the 1 remark")
+    _, heard = await boss.run("wait", "--for", "20")
+    assert "- lamp.diff lamp:2 `+bright light`: warm, not bright" in heard
+
+    lamp.write_text(LAMP.format(light="warm"), encoding="utf-8")
+    code, said = await boss.run("ask", "user", "Take this one?", "--yes", "I hang it",
+                                "--show", "lamp.diff", "--id", question)  # fmt: skip
+    assert code == 0, said
+    await terminal.shows("Take this one?")
+    terminal.keys("alt+3")
+    await terminal.shows("You said to version 1", "warm, not bright")
+    await terminal.shows("New since version 1:", "warm light", "version 2")
+    await terminal.answers("Yes")
+    assert "yes" in (await boss.run("wait", "--for", "20"))[1]
+    await terminal.hides("Take this one?")
+
+    # A version that a newer one takes the place of is not "answered".
+    _, said = await boss.run("ask", "user", "Shall I go on?")
+    question = re.search(r"q_[0-9a-f]{6}", said)[0]
+    await terminal.shows("Shall I go on?")
+    terminal.keys("alt+1")
+    await boss.run("ask", "user", "Or stop here?", "--id", question)
+    await terminal.shows(
+        "Shall I go on? · replaced by a newer version", "Or stop here?"
+    )
+    await terminal.says("go on")
+    assert "go on" in (await boss.run("wait", "--for", "20"))[1]
+
+
+async def _a_remark_of_a_manager(terminal, guest: Machine, boss: Machine) -> None:
+    await guest.run("ask", "user", "Is the login fine?", "--yes", "I merge it")
+    await terminal.shows("Is the login fine?", "Codex")
+    _, seen = await boss.run("call", "kt_look", "at=waiting")
+    [asked] = set(re.findall(r"q_[0-9a-f]{6}-1", seen))
+    await boss.run("call", "kt_send", f"to={asked}", "text=Fine by me")
+    await terminal.shows("Boss says: Fine by me")
+    await terminal.answers("Yes")
+    assert "yes" in (await guest.run("wait", "--for", "20"))[1]
+
+
+async def _a_gems(terminal, http: httpx.AsyncClient, minds: Minds, jewel: Path) -> None:
+    minds.gem = [call("ask", title="Which tests first?", wait="false"), "I go on."]
+    ruby = {"name": "Ruby", "creature": str(jewel), "purpose": "keep it tidy"}
+    assert (await http.post("/api/gems", json=ruby)).status_code == 200
+    await terminal.shows("Which tests first?", "Ruby")
+    await terminal.says("the slow ones")
+    await wait_until(
+        lambda: any("the slow ones" in read for read in minds.read), what="its answer"
+    )
+    [row] = (await http.get("/api/gems")).json()
+    assert row["questions"] == []
+
+
+async def _the_list(terminal: _Terminal, boss: Machine) -> None:
+    await boss.run("send", "user", "All lamps are up")
+    await terminal.shows("Boss writes to you: All lamps are up")
+    await terminal.line("/invite")
+    await terminal.shows("◇ Codex", "asked you: Is the login fine?")
+    await terminal.shows("◇ Claude", "in painter", "wrote to painter: look at the wall")
+    await terminal.shows("◇ Boss", "manages KT", "wrote to you: All lamps are up")
+    terminal.text("Boss")
+    await asyncio.sleep(0.2)
+    terminal.keys("enter")
+    await terminal.shows("Write to it", "you: Or stop here? → go on")
+    await terminal.shows("wrote to alice: Fine by me")
+    terminal.keys("enter")
+    await terminal.shows("Write to Boss")
+    await terminal.line("thank you")
+    assert "thank you" in (await boss.run("wait", "--for", "20"))[1]
+
+    await terminal.line("/invite")
+    await terminal.shows("◇ Claude")
+    terminal.text("Claude")
+    await asyncio.sleep(0.2)
+    terminal.keys("enter")
+    await terminal.shows("Take it out")
+    terminal.keys("enter")
+    await terminal.shows("removed Claude")

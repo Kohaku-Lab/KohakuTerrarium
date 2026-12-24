@@ -129,7 +129,7 @@ export default {
     "gems.look.part.still": "静止",
     "gems.look.part.work": "工作中",
     "gems.look.part.wait": "等待",
-    "gems.look.part.idle": "闲置",
+    "gems.look.part.idle": "空闲",
     "gems.look.part.sleep": "睡觉",
     "gems.look.part.face": "脸",
     "gems.look.about.still": "没有动作的时候就是这张。",

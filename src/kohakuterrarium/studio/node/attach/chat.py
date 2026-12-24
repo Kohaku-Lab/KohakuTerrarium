@@ -110,14 +110,14 @@ def _handle_ui_reply(
     action_id = data.get("action_id", "")
     values = data.get("values") or {}
     user = data.get("user")
-    ts = data.get("ts") or time.time()
+    ts = data.get("ts")
 
     reply = UIReply(
         event_id=event_id,
         action_id=action_id,
         values=values if isinstance(values, dict) else {},
         user=user if isinstance(user, str) else None,
-        timestamp=float(ts) if isinstance(ts, (int, float)) else time.time(),
+        timestamp=float(ts) if isinstance(ts, (int, float)) else 0.0,
     )
 
     try:

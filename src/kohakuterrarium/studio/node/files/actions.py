@@ -47,8 +47,6 @@ async def browse(
     limits = current_limits()
     if limits is None or limits.scope.everywhere:
         found = await files.browse_directories(path)
-        home = files.root_entry(Path.home())
-        found["roots"] = [home, *(one for one in found["roots"] if one != home)]
     else:
         found = await files.browse_open_folders(
             path, limits.scope.named, lambda one: bool(judge(one, "read"))

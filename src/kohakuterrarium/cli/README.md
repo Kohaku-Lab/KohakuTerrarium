@@ -43,7 +43,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `service.py`     | Multi-node service runner (+ `lab_client.py`)                                                                            |
 | `login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`serving/at_login/`) |
 | `self_update.py` | Launcher-managed self-update                                                                                             |
-| `self_uninstall.py` | `kt self-uninstall`: remove the commands and the runtime the one-line installer put here |
+| `uninstall/`     | `kt self-uninstall` (`command.py`): what of this computer belongs to this KT (`own.py`), its commands, downloads, window files, system services and keychain logins, and what removes the program itself |
 | `version.py`     | `kt --version` report (Python, git, platform, install source)                                                            |
 
 The top-level `kt run` entry point invokes `cli/__init__.py:main()` via the

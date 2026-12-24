@@ -47,8 +47,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "--task läuft ohne Oberfläche; --mode {mode} weglassen",
     ),
     "--task runs a single creature, not a recipe": (
-        "--task 只能執行一個生物，不能執行團隊",
-        "--task 只能运行一个生物，不能运行团队",
+        "--task 只能執行一隻生物，不能執行團隊",
+        "--task 只能运行一只生物，不能运行团队",
         "--task で実行できるのは 1 体のクリーチャーで、チームではありません",
         "--task 는 크리처 하나만 실행하며 팀은 실행하지 않습니다",
         "--task führt eine einzelne Kreatur aus, kein Team",
@@ -76,14 +76,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Waiting for background work: {jobs}": (
         "正在等背景工作：{jobs}",
-        "正在等后台工作：{jobs}",
+        "正在等后台任务：{jobs}",
         "バックグラウンドの作業を待っています: {jobs}",
         "백그라운드 작업을 기다리는 중: {jobs}",
         "Warten auf Arbeit im Hintergrund: {jobs}",
     ),
     "Waiting up to {seconds} s for background work (--task-background-wait): {jobs}": (
         "最多等背景工作 {seconds} 秒（--task-background-wait）：{jobs}",
-        "最多等后台工作 {seconds} 秒（--task-background-wait）：{jobs}",
+        "最多等后台任务 {seconds} 秒（--task-background-wait）：{jobs}",
         "バックグラウンドの作業を最大 {seconds} 秒待ちます（--task-background-wait）: {jobs}",
         "백그라운드 작업을 최대 {seconds}초 기다립니다(--task-background-wait): {jobs}",
         "Warten auf Arbeit im Hintergrund, höchstens {seconds} s (--task-background-wait): {jobs}",
@@ -105,7 +105,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Still waiting after {hours} h for background work: {jobs}": (
         "已經 {hours} 小時，還在等背景工作：{jobs}",
-        "已经 {hours} 小时，还在等后台工作：{jobs}",
+        "已经 {hours} 小时，还在等后台任务：{jobs}",
         "{hours} 時間たちましたが、まだバックグラウンドの作業を待っています: {jobs}",
         "{hours}시간이 지났고 아직 백그라운드 작업을 기다리는 중: {jobs}",
         "Seit {hours} h Warten auf Arbeit im Hintergrund: {jobs}",
@@ -183,7 +183,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Keine Sitzung passt zu „{query}“. Alle: {command}",
     ),
     "Session is already open for writing in {name} (pid {pid}): {path}. Close it there, or open it read-only to view.": (
-        "這個工作階段已經在 {name}（行程 {pid}）裡開著：{path}。先在那裡關掉它。",
+        "這個工作階段已經在 {name}（程序 {pid}）裡開著：{path}。先在那裡關掉它。",
         "这个会话已经在 {name}（进程 {pid}）里开着：{path}。先在那里关掉它。",
         "このセッションは {name}（プロセス {pid}）で開かれています: {path}。先にそちらで閉じてください。",
         "이 세션은 이미 {name}(프로세스 {pid})에서 열려 있습니다: {path}. 먼저 거기서 닫으세요.",

@@ -31,8 +31,8 @@ export default {
     "chat.row.screenReturned": "你把畫面還回去了，生物會接著做下去。",
   },
   "zh-CN": {
-    "outage.line": "{service} 的服务没有响应。",
-    "outage.lineOf": "{service} 的服务没有响应 {who}。",
+    "outage.line": "{service} 的服务没有回应。",
+    "outage.lineOf": "{service} 的服务没有回应 {who}。",
     "outage.again": "{time} 再试一次（{count}）",
     "outage.nth": "第 {nth} 次，共 {of} 次",
     "outage.nthOnly": "第 {nth} 次",
