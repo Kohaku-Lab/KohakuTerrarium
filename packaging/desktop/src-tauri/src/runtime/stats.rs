@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use sysinfo::{ProcessesToUpdate, System};
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 
 /// One process as the system reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +44,11 @@ pub fn tree_usage(root: u32, rows: &[Row]) -> Option<(u64, usize)> {
 /// Memory of the process tree under `root` right now, or `None` when it is not running.
 pub fn collect(root: u32) -> Option<(u64, usize)> {
     let mut system = System::new().ok()?;
-    system.refresh_processes(ProcessesToUpdate::All, true);
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_memory(),
+    );
     let rows: Vec<Row> = system
         .processes()
         .iter()
