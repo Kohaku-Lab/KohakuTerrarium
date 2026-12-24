@@ -331,7 +331,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 工作階段 metadata 與可用 target。
 
-- Response：`{"session_name", "meta", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。
+- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。`summary` 是工作階段的摘要，`preview` 是沒有名字也沒有摘要的工作階段裡第一句說的話。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
@@ -410,7 +410,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-切換模組。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此生物
+打開或關閉模組：`{"enabled": true}` 或 `{"enabled": false}` 是它應有的狀態，沒有請求內容時則翻轉。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此生物
 關閉或開啟該工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存），並回傳
 `{"name": "lab_query", "enabled": false, "warning": ""}`；關閉框架工具（`info`、`skill`、
 `send_channel`、`group_send`）時 `warning` 不為空。找不到該類型與名稱的模組時回傳 404
@@ -438,7 +438,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。回應中的 `waiting` 列出要等機器回來才會移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
 
 ### 執行中生物的 job
@@ -1029,7 +1029,7 @@ KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{
 
 #### `PATCH /api/settings/mcp/{name}`
 
-body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位）。Response：`{"status": "saved", "name", "server"}`。
+body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位）。`based_on` 是修改時所依據的列表條目：伺服器在此期間已變更時回傳 409，不儲存。Response：`{"status": "saved", "name", "server"}`。
 
 #### `POST /api/settings/mcp/{name}/test`
 
@@ -1081,7 +1081,7 @@ Response：`{"status": "removed", "name"}`。
 |---|---|
 | `/api/configs/creatures`、`/api/configs/terrariums` | `/api/catalog/creatures-scan`、`/api/catalog/terrariums-scan` |
 | `/api/configs/…` | `/api/catalog/…`，用於 `models`、`commands` 與 `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`；`/api/registry/remote` 是 `/api/catalog/registry` |
+| `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
 | `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`modules`、`skills`、`templates`、`validate` 與 `workspace` |
 | `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
@@ -1257,6 +1257,8 @@ Request / response 用到的 Pydantic 模型。
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | 是 | |
 | `sender` | str | 否 | `"human"` |
+| `reply_to` | `str \| None` | 否 | `null` |
+| `message_id` | str | 否 | `""` |
 
 ### `WireChannel`
 

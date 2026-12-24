@@ -436,14 +436,18 @@ export const terrariumAPI = {
     return data
   },
 
-  /** `replyTo` is the id of the message in the channel that this one answers. */
-  async sendToChannel(id, channelName, content, sender = "human", replyTo = null) {
+  /**
+   * Send a message to a channel; one that is sent again with the same `messageId` counts
+   * once. `replyTo` is the id of the message in the channel that this one answers.
+   */
+  async sendToChannel(id, channelName, content, sender = "human", replyTo = null, messageId = "") {
     const { data } = await api.post(
       `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channelName)}/send`,
       {
         content,
         sender,
         ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(messageId ? { message_id: messageId } : {}),
       },
     )
     return data
@@ -708,13 +712,6 @@ export const terrariumAPI = {
     return data
   },
 
-  async togglePlugin(id, target, pluginName) {
-    const { data } = await api.post(
-      `/sessions/${id}/creatures/${encodeTarget(target)}/plugins/${encodeURIComponent(pluginName)}/toggle`,
-    )
-    return data
-  },
-
   async listTriggers(id, target) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/triggers`)
     return data
@@ -897,10 +894,11 @@ export const moduleAPI = {
     return data
   },
 
-  /** Toggle a plugin, tool or native tool on or off; tool responses carry a `warning` string. */
-  async toggle(sessionId, creatureId, moduleType, name) {
+  /** Turn a plugin, tool or native tool on or off; tool responses carry a `warning` string. */
+  async toggle(sessionId, creatureId, moduleType, name, enabled) {
     const { data } = await api.post(
       `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/modules/${encodeURIComponent(moduleType)}/${encodeURIComponent(name)}/toggle`,
+      { enabled },
     )
     return data
   },
@@ -1736,7 +1734,8 @@ export const settingsAPI = {
   },
   /**
    * Partial in-place edit of an existing MCP server.
-   * Send only the fields you want to change.
+   * Send only the fields you want to change. With ``based_on``, the row it
+   * was made from, a server that changed since answers 409 and saves nothing.
    * @param {string} name
    * @param {object} patch
    */
@@ -1814,10 +1813,6 @@ const DEPENDENCY_INSTALL = { timeout: 0 }
 export const registryAPI = {
   async listLocal() {
     const { data } = await api.get("/registry")
-    return data
-  },
-  async listRemote() {
-    const { data } = await api.get("/registry/remote")
     return data
   },
   async install(url, name) {

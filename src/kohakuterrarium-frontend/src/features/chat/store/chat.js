@@ -9,6 +9,7 @@ import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
+import { guestWordsActions } from "./guestWords"
 import { queueChangeActions } from "./queueChanges"
 import { secondTabActions } from "./secondTab"
 import { shownTabActions } from "./shownTabs"
@@ -44,6 +45,13 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import {
+  channelMessageId,
+  forgetUnsure,
+  idFor,
+  placeIn,
+  sendUnder,
+} from "@/features/chat/store/sentAgain"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -2483,6 +2491,8 @@ const _chatStoreOptions = {
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
     unreadCounts: {},
+    /** Conversations with agents outside KT. */
+    guestTabs: [],
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
     /** @type {Object<string, object[]>} What is attached to the draft of each conversation */
@@ -2865,6 +2875,7 @@ const _chatStoreOptions = {
     ...secondTabActions,
     ...queueChangeActions,
     ...shownTabActions,
+    ...guestWordsActions,
     ...awayActions,
     ...unansweredActions,
     isWorkspaceMovePending(runtimeId) {
@@ -3063,6 +3074,7 @@ const _chatStoreOptions = {
       this._addTab(tabKey)
       this._keepSecondTabApart(tabKey)
       this.activeTab = tabKey
+      delete this.unreadCounts[tabKey]
       this._saveTabs()
       this.ensureVisibleHistory(tabKey)
     },
@@ -3236,9 +3248,10 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none.
+     * creature which file is open beside the chat, empty for none. `beside`: it is not
+     * the draft of the conversation.
      */
-    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null, beside = false } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3269,23 +3282,33 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
+      const place = placeIn(this, tab, beside)
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
-        noteDelivery(
-          await terrariumAPI.sendToChannel(
+        const said = [contentParts, replyTo]
+        const id = idFor(place, said, channelMessageId)
+        const post = () =>
+          terrariumAPI.sendToChannel(
             this._instanceGraphId,
             tab.slice(3),
             contentParts,
             "human",
-            ...(replyTo ? [replyTo] : []),
-          ),
-        )
+            replyTo || null,
+            id,
+          )
+        noteDelivery(await sendUnder(id, place, said, post))
         return
       }
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
       // as the pending id; the ``input_queued`` ack confirms the slot.
-      const eventId = `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const mint = () => `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const eventId = idFor(place, contentParts, mint)
+      if (this._isShown(tab, eventId)) {
+        // Sent again after a missing answer, and there already.
+        forgetUnsure(place)
+        return
+      }
       const msg = { ...inputRow(contentParts, eventId, now), _inputEchoPending: true }
       const target = tab
       const payload = { type: "input", target, content: contentParts, event_id: eventId }
@@ -3297,7 +3320,12 @@ const _chatStoreOptions = {
       payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)
+      if ((!connected && !held) || away) {
+        const post = () => this._sendWithoutChat(tab, msg, payload)
+        return sendUnder(eventId, place, contentParts, post)
+      }
+      // From here on `_unanswered` sends it again.
+      forgetUnsure(place)
 
       if (this.processingByTab[tab]) {
         // Don't put in main chat — hold in this tab's queue, shown
@@ -3319,6 +3347,12 @@ const _chatStoreOptions = {
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
+    },
+
+    /** Whether the conversation or its queue has the message `eventId`. */
+    _isShown(tab, eventId) {
+      const rows = [...(this.queuedMessagesByTab[tab] || []), ...(this.messagesByTab[tab] || [])]
+      return rows.some((row) => row.eventId === eventId)
     },
 
     /** What a row holds of a message with this content. */
@@ -3956,6 +3990,8 @@ const _chatStoreOptions = {
         // Promote queued user messages (agent is now processing them)
         this._promoteQueuedMessages(source)
       } else if (data.type === "processing_end") {
+        if (!onScreen && !data.replay && !data.history)
+          this.noteGuestWords(source, this._attentionStreamTextByTab[source])
         if (source) this.branchOperationByTab[source] = null
         // A confirmed queued follow-up starts its own turn right after this
         // frame; hold ``processingByTab`` true (and history snapshots

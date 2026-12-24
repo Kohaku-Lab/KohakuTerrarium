@@ -134,12 +134,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처에 지정된 모델도 기본 모델도 없습니다. 터미널에서 {command}을(를) 실행해 연결하고 기본값으로 두거나, 크리처 설정에 'llm: <profile>'을 추가하세요.",
         "Die Kreatur nennt kein Modell und es gibt kein Standardmodell. Führe {command} im Terminal aus, um eines zu verbinden und zum Standard zu machen, oder ergänze 'llm: <profile>' in der Konfiguration der Kreatur.",
     ),
-    "No LLM profile resolves for '{selector}'": (
-        "找不到模型「{selector}」",
-        "找不到模型“{selector}”",
-        "モデル「{selector}」が見つかりません",
-        "모델 '{selector}'을(를) 찾을 수 없습니다",
-        "Ein Modell '{selector}' gibt es nicht",
+    "Model profile not found: {selector}. Did you mean {names}?": (
+        "沒有叫「{selector}」的模型。是不是 {names}？",
+        "没有叫“{selector}”的模型。是不是 {names}？",
+        "「{selector}」というモデルはありません。{names} のことですか？",
+        "'{selector}' 라는 모델이 없습니다. {names} 인가요?",
+        "Kein Modell heißt „{selector}“. Ist {names} gemeint?",
     ),
     "Model profile not found: {selector}": (
         "找不到模型：{selector}",

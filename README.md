@@ -129,9 +129,10 @@ At the end it opens `kt setup`, which connects a model and starts your first ses
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
-Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip into a virtual environment (only Python 3.12 and newer is tested; current Linux distributions refuse `pip install` outside one):
 
 ```bash
+python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
 # optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
 ```

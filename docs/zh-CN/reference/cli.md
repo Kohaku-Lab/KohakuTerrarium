@@ -124,6 +124,7 @@ Positional：
 | `--log-level` | 同 `kt run` | | |
 | `--log-stderr` | 同 `kt run` | `auto` | `on` 把日志也显示在终端。 |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 开 `kt ui` 的前端，`cli` 与 `plain` 开 rich CLI，`tui` 开全屏 TUI。没有终端时，`plain` 或不给旗标会读标准输入的每一行，和 `kt run` 一样。 |
+| `--here` | flag |（无）| 工作节点上的会话改在这台电脑上继续。不加时会在那个工作节点上继续。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
 | `--llm` | str | | 覆盖这次 resume 的 LLM profile。支持 variation 选择器简写。 |
 
@@ -131,6 +132,10 @@ Positional：
 
 - `.kohakutr` 与旧的 `.kt` 扩展名都接受、会自动去掉。
 - 有好几个符合时（例如两个同名的），会全部列出来让你选。
+- 工作节点上的会话也在列表里，并写出它的机器（`在 bay 上`）。它由这台电脑上运行中的 KT（`kt serve`
+  或应用）在那个工作节点上恢复，并像 `kt attach` 一样显示在 ktui 里：离开 ktui 后它会继续运行。
+  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；不读标准输入。`--pwd` 是工作节点上的文件夹。
+  工作节点离线或没有运行 KT 时，会用一句话说明，exit code 为 1。
 
 ### `kt list`
 
@@ -172,13 +177,13 @@ kt ui attach [session] [flags]
 | `--session`、`--no-session`、`--add`、`--channel` | 启动 | 同 `kt run`。 |
 | `--daemon` | 启动 | 在后台的 KT server 里运行会话。`/exit` 只会离开，会话继续；用 `kt ui attach` 回来。 |
 | `--url` | 启动、`attach` | 要使用的 KT server。默认是 `kt serve` 运行的那个。 |
-| `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
+| `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 这次运行的布局。 |
 
 ### `kt attach`
 
-在 ktui 里打开 KT server（`kt serve` / `kt web`）中运行的会话。离开时只会断开，会话继续。
+在 ktui 里打开 KT server（`kt serve`、`kt web`、应用）中运行的会话。离开时只会断开，会话继续。`session` 是它的标题或代号。
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
@@ -186,7 +191,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--url` | str | `kt serve` 的 server | 要连接的 KT server。 |
+| `--url` | str | 这台机器上的 server | 要连接的 KT server。 |
 | `--creature` | str |（无）| 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 这次运行的布局。 |
 
@@ -483,7 +488,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。这台电脑上运行中的 KT 会在下一回合采用。
 
 ```
 kt config key set <provider> [value]
@@ -550,8 +555,9 @@ kt config drive {show | registrations | set <field> <value> | apply}
 - `registrations`：列出已安装的 Drive 注册项及其 enabled / 加载状态。
 - `set <field> <value>`：设一个运行时字段或切换一个注册项，然后保存
   （CAS 检查）。字段形式：运行时字段（`enabled true`、
-  `max_active_per_creature 8`）或 `registration:<name> on|off`（例如
-  `registration:generic on`）。
+  `max_active_per_creature 8`、`retry.max_attempts 3`）或
+  `registration:<name> on|off`（例如 `registration:generic on`）。不存在的名称会报错，
+  并列出可用的名称。
 - `apply`：校验已保存设置能否解析；报告
   `restart_required` / `rejected`（运行中的服务器在重启时，或在设置页按**应用**后，才拾取有效文件）。
 
@@ -947,6 +953,9 @@ kt self-uninstall [--purge] [-y|--yes]
 - `--purge`：连同配置、会话与套件一起移除（整个 `~/.kohakuterrarium`）。
 - `-y`、`--yes`：不询问。
 
+用 pip 或 pipx 安装的 KohakuTerrarium 会留下，请用 `pip uninstall kohakuterrarium` 或
+`pipx uninstall kohakuterrarium` 移除。
+
 ---
 
 ## Extension
@@ -1057,6 +1066,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每个 provider 的 `api_key_env` 指到的变数。 |
 | `KT_LOOP_STALL_MS` | 服务器进程：事件循环超过这么多毫秒没有响应时，记录它停在哪里。默认 `500`，最小 `20`；设为 `0` 则关闭。见[服务部署](../guides/serving.md#服务器停止响应时)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 服务器进程：两条此类日志之间的最短间隔（秒）。默认 `10`。 |
+| `KT_SECRET_STORE` | API 密钥存放的位置：`file` 或 `keychain`。优先于设置里的开关，此时开关会锁定。 |
 | `KT_NODE_PROCESS` | 服务器进程：`separate` 让生物在自己的进程里运行，`same` 则在服务器里。优先于 `node.json`；见[节点进程](configuration.md#节点进程-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆盖指定 shell 的 executable（例如 `KT_BASH_PATH`）；优先于 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在没有指定 shell 专用覆盖时，覆盖 `bash` 工具使用的 shell executable。 |

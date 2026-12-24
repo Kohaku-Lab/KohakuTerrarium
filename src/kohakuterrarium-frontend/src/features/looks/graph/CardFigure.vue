@@ -34,15 +34,16 @@ import { situationOf } from "@/features/looks/play/situation"
 import { lookOf } from "@/features/looks/store/catalog"
 import { looksShown } from "@/features/looks/store/shown"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
-import { boxesAt, freePlace, isUnder, leastAt, lineEnds, placeInside, sizeAt } from "@/features/looks/graph/standing"
+import { FIRST_ROW, boxesAt, edgeAbove, freePlace, isUnder, leastAt, lineEnds, placeInside, sizeAt } from "@/features/looks/graph/standing"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
 import { useSleep } from "@/features/looks/play/useSleep"
 
 /**
  * A creature with its card in the graph while something happens to it: standing on the
- * upper edge where there is room for all of her, else in the card, on its lower edge at
- * the right end, until the pointer comes to the card. She never touches the card of
- * another, a port or the end of a line. Where she stands in the card, what she covers of
+ * upper edge where there is room for all of her, above the head of a group on the edge
+ * of the group, else in the card, on its lower edge at the right end, until the pointer
+ * comes to the card. She never touches the card of another, the head of a group, a port
+ * or the end of a line. Where she stands in the card, what she covers of
  * `data-soft` fades and `data-words` stays free. An idle one comes up while the pointer
  * is on a card with room above it, or on her.
  */
@@ -77,8 +78,8 @@ const { node } = useNode()
 const layer = ref(null)
 const place = computed(() => {
   const { x, y } = node.computedPosition
-  const { size, out, inside, round, wide = 1 } = end.value
-  return { "--size": `${size}px`, "--out": `${out}px`, "--round": round, "--past": `${(size * (wide - 1)) / 2}px`, left: `${x}px`, top: `${inside ? y + node.dimensions.height : y}px`, width: `${node.dimensions.width}px`, opacity: props.dimmed || pulling.value || onPort.value ? 0.25 : 1 }
+  const { size, out, inside, round, wide = 1, lift = 0 } = end.value
+  return { "--size": `${size}px`, "--out": `${out}px`, "--round": round, "--past": `${(size * (wide - 1)) / 2}px`, left: `${x}px`, top: `${inside ? y + node.dimensions.height : y - lift}px`, width: `${node.dimensions.width}px`, opacity: props.dimmed || pulling.value || onPort.value ? 0.25 : 1 }
 })
 const pull = inject("ktPortPull", null)
 // A line pulled from a port is seen through her.
@@ -120,27 +121,30 @@ function around(card) {
   }
   const boxes = (el, names) => [...el.querySelectorAll(names)].map(boxOf)
   const others = []
-  const reach = size.value * 2
+  const groups = []
+  const reach = size.value * 2 + FIRST_ROW
   for (const { id, type, computedPosition: at, dimensions } of getNodes.value) {
     if (id === node.id || at.y >= card.y + card.height || at.y + dimensions.height <= card.y - reach) continue
     if (at.x >= card.x + card.width + reach || at.x + dimensions.width <= card.x - reach) continue
     const other = layer.value.querySelector(`.vue-flow__node[data-id="${CSS.escape(id)}"]`)
-    // A group lies behind its members; only its name is in the way.
-    if (type !== "group") others.push({ ...at, ...dimensions })
-    if (other) others.push(...boxes(other, type === "group" ? "[data-words]" : PORTS))
+    // A group lies behind its members; only its head is in the way.
+    ;(type === "group" ? groups : others).push({ ...at, ...dimensions })
+    if (other) others.push(...boxes(other, type === "group" ? ".kt-graph-backdrop-head" : PORTS))
   }
   const { y, zoom } = viewport.value
   others.push({ x: -FAR, y: -y / zoom - FAR, width: 2 * FAR, height: FAR })
   const figures = [...standing.entries()].filter(([who, at]) => who !== me && at.layer === layer.value && (at.asks || !asks.value)).flatMap(([, at]) => at.boxes)
   const held = [...getEdges.value.flatMap(({ data }) => lineEnds(data)), ...boxes(mine, PORTS), ...figures]
-  return { others, held, boxOf, words: boxes(mine, "[data-words]"), soft: boxes(mine, "[data-soft]"), menu: node.selected ? boxes(mine, ".kt-graph-more") : [] }
+  return { others, held, boxOf, lift: edgeAbove(card, groups), words: boxes(mine, "[data-words]"), soft: boxes(mine, "[data-soft]"), menu: node.selected ? boxes(mine, ".kt-graph-more") : [] }
 }
 
 /** Her place on or in `card`, null for none. */
-function findPlace(card, { others, held, words, soft, menu }) {
-  for (const form of forms.value) {
-    const at = freePlace(card, form, [...others, ...held], stands)
-    if (at) return { ...form, ...at }
+function findPlace(card, { others, held, words, soft, menu, lift }) {
+  for (const rise of lift ? [0, lift] : [0]) {
+    for (const form of forms.value) {
+      const at = freePlace({ ...card, y: card.y - rise }, form, [...others, ...held], stands)
+      if (at) return { ...form, ...at, lift: rise }
+    }
   }
   if (!acts.value) return null
   for (const form of forms.value.filter(({ helpers }) => !helpers)) {
@@ -173,6 +177,7 @@ let last = null
 function stays(card) {
   if (!dragged.value || last?.forms !== forms.value || last.acts !== acts.value) return false
   if (!last.at) return !last.driven
+  if (last.at.lift) return false
   const cards = getNodes.value.filter(({ id, type }) => id !== node.id && type !== "group")
   return !isUnder(
     cards.map((n) => ({ ...n.computedPosition, ...n.dimensions })),
@@ -203,7 +208,7 @@ watchPostEffect(() => {
   if (at && JSON.stringify(at) !== JSON.stringify(end.value)) end.value = at
   fade(at?.inside && up.value ? coveredIn(card, at, near.boxOf) : [])
   if (!at || at.inside || !acts.value) standing.delete(me)
-  else stand(me, { layer: layer.value, asks: asks.value, boxes: boxesAt(at.side, card, at, at.out) })
+  else stand(me, { layer: layer.value, asks: asks.value, boxes: boxesAt(at.side, { ...card, y: card.y - at.lift }, at, at.out) })
 })
 
 let faded = []

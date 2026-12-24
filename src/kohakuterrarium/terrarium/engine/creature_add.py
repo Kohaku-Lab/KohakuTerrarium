@@ -156,6 +156,7 @@ async def add_creature(
     _channels.bind_creature_to_environment(creature, graph_env)
     _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
+    engine._runtime_prompt.follow(creature)
     creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)

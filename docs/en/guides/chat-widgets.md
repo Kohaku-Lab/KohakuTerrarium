@@ -94,13 +94,13 @@ Here is the split:
 </ui>
 ```
 
-- A block starts with `<ui` at the start of a line, outside fenced code, and
-  ends at the matching `</ui>`.
+- A block starts with `<ui` at the start of a line, outside fenced code. A
+  `</ui>` at the start of a line ends it, whatever is still open inside.
 - `<state>` declares values inputs change (`bind`); `<let>` declares computed
   values, re-evaluated when state changes.
 - `name="text"` may contain `{expr}`; `name={expr}` is a constant (number,
   list, `{key: value}` object) or an expression over state; a bare `name` is
-  true. `{{` is a literal brace.
+  true. Braces around something that is no expression stay as written.
 - Text between tags is content: Markdown for `text`, the value of `stat`,
   `badge` and `heading`, a button's label, and raw text for `code` and
   `diagram`.
@@ -125,9 +125,14 @@ one conformance file, `tests/fixtures/kt_ui_markup.json`.
 | Action | `button` (`set` changes state, `send` posts a message), `form` (`send` with the values its inputs bind) |
 | Repeat | `each` (`items` expression, `as` name; adds `index`) |
 
-Each `accordion` is one collapsible panel with a required `title` and child
-components. `date="2026-12-01"` adds a date after the title, in the reader's
-own language and form. Write several panels as siblings:
+A `card` takes an `icon` (a name of the `icon` component) and a `tone`, which
+colours its edge. `kv` lays its fields out in up to four `columns`. A form for an
+answer is a card with inputs and a `button send`; `<link style="button">` is a link
+that looks like a button.
+
+Each `accordion` is one collapsible panel with a `title` and child components.
+`date="2026-12-01"` adds a date after the title, in the reader's own language and
+form. Several panels are siblings:
 
 ```
 <ui>
@@ -135,9 +140,6 @@ own language and form. Write several panels as siblings:
   <accordion title="Two"><text>Second</text></accordion>
 </ui>
 ```
-
-An `items` attribute is not supported on `accordion`; entries such as
-`{title, content}` do not replace its title and children.
 
 ### Files from the working directory
 
@@ -176,21 +178,40 @@ An `items` attribute is not supported on `accordion`; entries such as
 
 Numbers, strings, `true` / `false` / `null`, lists, `{key: value}` objects;
 names from state, `let` and `each`; `.key` and `[i]`; `+ - * / % **`,
-comparisons, `and` / `or` / `not`, `a ? b : c`. Functions: `round floor ceil
+comparisons, `and` / `or` / `not`, `a ? b : c`; `list.map(x => …)` or
+`list.map((x, i) => …)` computes a list, such as the data of a chart. Functions: `round floor ceil
 abs min max sum avg len pow sqrt clamp fmt pct range join keys values str
-num`. Limits: 2 KB per expression, 10 000 evaluation steps, ranges of at most
+num`. Limits: 64 KB per expression, 100 000 evaluation steps, ranges of at most
 1000 items. Both sides pass `tests/fixtures/kt_ui_expressions.json`.
 
-### When a block is wrong
+### What a block may look like
 
-A block that does not convert or validate shows as an error box with its
-source; the rest of the reply is unaffected. On its next request the model
-gets one short note naming each failed block and its errors, for example
-`root.children[0].value: is required`. The note includes the props and,
-where available, a short example for up to three affected components.
-Validation paths identify the affected component even when it is nested or
-the error only names a missing property. Invalid attributes remain invalid;
-the model receives guidance for its next reply, not an automatic rewrite.
+A reply is drawn as it was meant, also when it is not written exactly as above:
+
+- **The end.** A block without `</ui>` ends after its last component; what
+  follows is Markdown again. When a component inside is still open, it ends at a
+  blank line followed by Markdown, such as a heading. Components that were not
+  closed close themselves.
+- **Values.** `value="200"` is a number and `open="true"` is a switch where the
+  property wants one. Lists and objects may stand in quotes, as JSON, as a
+  JavaScript object or as `a, b`, and may hold comments and trailing commas.
+- **Names.** Usual synonyms work (`title` for a `stat` label, `variant` for
+  `tone`), and so do HTML tags: `<li>`, `<tr>`, `<option>`, `<p>` and `<h2>`
+  become the component they stand for. `class`, `style` and `id` are ignored.
+- **Markdown** may stand directly inside a component that takes children.
+
+A mistake costs the part it is in. An unknown component shows its children or its
+text, a component with an unreadable property is drawn without it, and one that
+cannot be drawn leaves a small line with its name. Only a block with nothing to
+draw in it is shown as its source, folded.
+
+The creature hears only of what did not reach the user. Its next request then
+carries a short note with the number of the block, the reason, and the properties
+of up to three components, for example
+`- block 2: <pie3>: there is no such component`. A repair is not mentioned.
+
+While a reply streams, a block shows what has arrived so far. The parts already
+drawn stay as they are when the rest comes.
 
 ### In the terminal
 

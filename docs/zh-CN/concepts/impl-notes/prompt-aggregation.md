@@ -67,14 +67,15 @@ tools:
 | 6 | 插件贡献 | 已注册的插件返回内容 |
 | 7 | `## Skills` | 技能 registry 不是空的 |
 | 8 | `## Working with the group` | 生物所在的图有频道或 wire |
-| 9 | `## Your team` | 生物与其他生物同在一张图 |
-| 10 | `## Untrusted content` | `include_hints_in_prompt` |
-| 11 | `## Calling functions` | `tool_format != "native"` |
-| 12 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
-| 13 | `## Execution model` | `include_hints_in_prompt`，且有可见的工具或子代理；见下文 |
-| 14 | 工作目录，一行 | `include_hints_in_prompt`，有在其中工作的可见工具，且基础提示词没有写出它 |
+| 9 | `## Your place in the group` | 同 8：它的名字、频道与输出 wire |
+| 10 | `## Your team` | 生物与其他生物同在一张图 |
+| 11 | `## Untrusted content` | `include_hints_in_prompt` |
+| 12 | `## Calling functions` | `tool_format != "native"` |
+| 13 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
+| 14 | `## Execution model` | `include_hints_in_prompt`，且有可见的工具或子代理；见下文 |
+| 15 | 工作目录，一行 | `include_hints_in_prompt`，有在其中工作的可见工具，且基础提示词没有写出它 |
 
-第 8 与第 9 区段由 `terrarium/runtime_prompt.py` 生成，放在有标记包围的块里，并在每次拓扑改变时重新组合，因此不会过时。单独的生物在这两段花费零字节；一接上线，块就会出现。
+第 8 至第 10 区段由 `terrarium/runtime_prompt.py` 生成，放在有标记包围的块里，并在每次拓扑改变时重新组合，因此不会过时。单独的生物在这几段花费零字节；一接上线，块就会出现。这些区段不重复群组工具的描述已经说明的内容；随每个频道或 wire 改变的部分自成一个区段，所以告知这种改变时不必重述其余部分。
 
 ### 对话进行中的改变
 

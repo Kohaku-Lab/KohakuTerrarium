@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown" @dragstart="onNativeDrag" @pointerdown.capture="answered = false">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => $emit('hover', node.type === 'group' ? null : node.id)" @node-mouse-leave="$emit('hover', null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
       <template #zoom-pane><slot name="zoom" /></template>
       <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
       <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
@@ -33,6 +33,7 @@ import { useThemeStore } from "@/platform/theme/theme"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 import { GEM } from "@/design/format/colors"
+import { shownStatus } from "@/features/graph/graphTheme"
 import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
 import { usePinch } from "@/features/graph/views/shared/usePinch"
@@ -320,6 +321,17 @@ function lineAt({ edge, event }, step = 1) {
   return props.edges.find((e) => e.id === id)
 }
 
+let pointedNode = null
+function point(id) {
+  pointedNode = id
+  emit("hover", id)
+}
+// A node that goes away under the pointer sends no leave.
+watch(
+  () => props.nodes,
+  (nodes) => pointedNode && !nodes.some((n) => n.id === pointedNode) && point(null),
+)
+
 // The line under the pointer, and where on the canvas the pointer is.
 const pointed = shallowRef(null)
 function onEdgePoint(at) {
@@ -382,13 +394,13 @@ function onKeydown(e) {
   }
 }
 
-const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
+const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, asks: GEM.amber.main, outage: GEM.amber.main, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
 
 function minimapColor(node) {
   const target = node.data?.target
   if (node.type === "group") return "transparent"
   if (target?.kind === "channel") return GEM.aquamarine.main
-  if (target?.kind === "creature") return MINIMAP_STATUS[target.item.status] || GEM.amber.light
+  if (target?.kind === "creature") return MINIMAP_STATUS[shownStatus(target.item)] || GEM.amber.light
   return "#C5BFB7"
 }
 

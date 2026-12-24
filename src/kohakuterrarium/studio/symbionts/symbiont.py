@@ -439,7 +439,7 @@ def _state(member: Member) -> str:
     if not member.machine:
         return state
     away = f"{member.machine} is away, was " if member.away else ""
-    return f"{away}{state}" if away else f"{state} on {member.machine}"
+    return f"{away}{state}" if away else f"on {member.machine}: {state}"
 
 
 def _words(outcome: Outcome) -> dict[str, Any]:

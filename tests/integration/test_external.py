@@ -144,6 +144,20 @@ class TestExternalIntegration:
                 )
             )
 
+            # --- a failed turn is told as such over the wire -------------
+            for fails in (("raise", "boom"), ("end", "error", "no quota")):
+                agent.queue([("text", "half of it"), fails])
+                await agent.run("again", raise_on_error=False)
+                await _until(
+                    lambda: any(
+                        "did not finish" in text and fails[-1] in text
+                        for text in (
+                            str(m.get("content"))
+                            for m in alice.agent.conversation_history
+                        )
+                    )
+                )
+
             # --- interrupt ----------------------------------------------
             agent.queue([("wait",), ("text", "late")])
             turn = asyncio.create_task(ext.agent.run("long job"))

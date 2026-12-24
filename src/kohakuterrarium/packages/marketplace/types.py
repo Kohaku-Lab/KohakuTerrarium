@@ -7,6 +7,8 @@ dependency arrow goes one way only (marketplace ← marketplace_types).
 
 from dataclasses import dataclass
 
+from kohakuterrarium.utils.secrets import hide_logins
+
 # ──────────────────────────────────────────────────────────────────
 # Typed errors
 # ──────────────────────────────────────────────────────────────────
@@ -77,3 +79,7 @@ class MarketplaceSource:
 
     def to_dict(self) -> dict[str, str]:
         return {"alias": self.alias, "url": self.url, "added": self.added}
+
+    def shown(self) -> dict[str, str]:
+        """The source as a page or a terminal shows it: without the login to it."""
+        return self.to_dict() | {"url": hide_logins(self.url)}

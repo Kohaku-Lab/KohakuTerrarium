@@ -255,6 +255,8 @@ export default {
   "settings.desktop.keychainTitle": "API キーをシステムのキーチェーンに保存",
   "settings.desktop.keychainHint":
     "プロバイダーのキーをキーファイルから {backend} に移します。オフにすると元に戻ります。",
+  "settings.desktop.keychainLocked":
+    "KT の環境で {variable} が設定されていて、それで決まります。ここで選ぶには、それを外して KT を起動し直してください。",
   "settings.desktop.keychainFailed": "キーを移動できませんでした。何も変更されていません。",
   "desktop.openFailed": "{path} を開けませんでした: {reason}",
   "settings.desktop.summonTitle": "呼び出しショートカット",
@@ -336,6 +338,8 @@ export default {
   "settings.mcp.args": "引数（スペース区切り）",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "サーバーを追加",
+  "settings.mcp.nameTaken": "同じ名前のサーバーが既にあります。保存すると置き換えられます。",
+  "settings.mcp.replace": "置き換える",
   "settings.mcp.added": "MCP サーバー「{name}」を追加しました",
   "settings.mcp.addFailed": "MCP サーバーの追加に失敗しました",
   "settings.mcp.removed": "MCP サーバー「{name}」を削除しました",
@@ -357,6 +361,9 @@ export default {
   "settings.mcp.usageNone": "インストール済みのクリーチャー / テラリウムから参照されていません。",
   "settings.mcp.saved": ({ name }) => `MCP サーバー「${name}」を保存しました`,
   "settings.mcp.saveFailed": "MCP サーバーの保存に失敗しました",
+  "settings.mcp.newer":
+    "このサーバーは、開いたあとに別の場所で変更されました。保存するとその変更を上書きします。",
+  "settings.mcp.loadNewer": "新しい設定を読み込む",
   "settings.mcp.removeFailed": "削除に失敗しました",
   "settings.mcp.transportStdio": "stdio（サブプロセス）",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP（リモート推奨）",
@@ -736,6 +743,8 @@ export default {
   "graph.section.members": "メンバー",
   "graph.summary.counts":
     "クリーチャー {creatures} · 作業中 {busy} · チャンネル {channels} · 配線 {wires}",
+  "graph.asks.count": "あなたの返事待ち {n}",
+  "graph.asks.next": "返事を待っている次のクリーチャーのチャットを開く",
   "graph.summary.sample": "サンプルデータ",
   "graph.summary.sampleData": "サンプル",
   "graph.summary.keys":
@@ -834,7 +843,6 @@ export default {
   "settings.drive.records": "記録:",
   "settings.drive.section.limits": "スケジューラーと上限",
   "settings.drive.section.retry": "再試行と待ち時間",
-  "settings.drive.section.retention": "保存期間",
   "settings.drive.section.budgets": "データ量の上限（バイト）",
   "settings.drive.field.dispatcherConcurrency": "同時に配信する数",
   "settings.drive.field.maxActivePerCreature": "クリーチャーごとの最大稼働数",
@@ -844,12 +852,6 @@ export default {
   "settings.drive.field.initialBackoff": "最初の待ち時間（秒）",
   "settings.drive.field.maxBackoff": "最大の待ち時間（秒）",
   "settings.drive.field.jitter": "ゆらぎ（0–1）",
-  "settings.drive.field.terminalDays": "終了したもの（日）",
-  "settings.drive.field.deadLetterDays": "配信不能（日）",
-  "settings.drive.field.ackedDeliveryDays": "確認済みの配信（日）",
-  "settings.drive.field.supersededDeliveryDays": "置き換えられた配信（日）",
-  "settings.drive.field.progressMaxCount": "進捗の最大件数",
-  "settings.drive.field.progressMaxAgeDays": "進捗の保存日数（日）",
   "settings.drive.field.specMaxBytes": "仕様の最大バイト数",
   "settings.drive.field.presentationMaxBytes": "表示データの最大バイト数",
   "settings.drive.field.metadataMaxBytes": "メタデータの最大バイト数",

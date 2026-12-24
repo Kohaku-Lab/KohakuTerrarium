@@ -151,6 +151,7 @@ Flags:
 | `--log-level` | as `kt run` | | |
 | `--log-stderr` | as `kt run` | `auto` | `on` shows the log in the terminal too. |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` opens the front end of `kt ui`, `cli` and `plain` the rich CLI, `tui` the full-screen TUI. Without a terminal, `plain` or no flag reads the lines of standard input, as `kt run` does. |
+| `--here` | flag | (none) | Go on on this computer with a session that a worker has. Without it the session goes on on that worker. |
 | `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. |
 | `--llm` | str | | Override LLM profile for the resumed session. Supports the variation-selector shorthand. |
 
@@ -158,6 +159,11 @@ Behaviour:
 
 - `.kohakutr` and legacy `.kt` extensions are accepted and stripped.
 - Several sessions that fit, two of the same title for example, are listed to choose from.
+- A session that a worker has is in the list with its machine (`on bay`). It is resumed on
+  that worker by the KT that runs on this computer, `kt serve` or the app, and ktui shows it
+  as `kt attach` does: leaving ktui leaves it running. `cli` and `plain` open ktui inline, `tui`
+  in full screen; lines of standard input are not read. `--pwd` is a folder of the worker.
+  When the worker is away or no KT runs, a sentence says so with exit code 1.
 
 ### `kt list`
 
@@ -203,14 +209,14 @@ Without a creature, the launcher opens.
 | `--session`, `--no-session`, `--add`, `--channel` | start | As `kt run`. |
 | `--daemon` | start | Run the session in the background KT server. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. |
 | `--url` | start, `attach` | The KT server to use. Default: the one `kt serve` runs. |
-| `--pwd`, `--last`, `--missing-images` | `resume` | As `kt resume`. |
+| `--pwd`, `--last`, `--here`, `--missing-images` | `resume` | As `kt resume`. |
 | `--creature` | `attach` | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--inline`, `--hybrid`, `--fullscreen` | all | Layout for this run. |
 
 ### `kt attach`
 
-Open a session that runs in a KT server (`kt serve` / `kt web`) in ktui.
-Leaving detaches; the session goes on.
+Open a session that runs in a KT server (`kt serve`, `kt web`, the app) in ktui.
+Leaving detaches; the session goes on. `session` is its title or id.
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
@@ -218,7 +224,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--url` | str | `kt serve`'s server | KT server to connect to. |
+| `--url` | str | the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
 
@@ -566,7 +572,8 @@ masked value.
 #### `kt config key set`
 
 Save an API key to `~/.kohakuterrarium/api_keys.yaml`. Prompts
-(masked) if `value` is omitted.
+(masked) if `value` is omitted. A KT that runs on this computer takes it at
+its next turn.
 
 ```
 kt config key set <provider> [value]
@@ -642,8 +649,9 @@ kt config drive {show | registrations | set <field> <value> | apply}
   enabled / load status.
 - `set <field> <value>`: set a runtime field or toggle a registration,
   then save (CAS-checked). Field forms: a runtime field (`enabled true`,
-  `max_active_per_creature 8`) or `registration:<name> on|off` (e.g.
-  `registration:generic on`).
+  `max_active_per_creature 8`, `retry.max_attempts 3`) or
+  `registration:<name> on|off` (e.g. `registration:generic on`). A name that
+  does not exist is an error that lists the names that do.
 - `apply`: validate that the saved settings resolve; reports
   `restart_required` / `rejected` (a running server picks up a valid file
   on restart, or with **Apply** in Settings).
@@ -1085,6 +1093,9 @@ kt self-uninstall [--purge] [-y|--yes]
   `~/.kohakuterrarium`).
 - `-y`, `--yes`: do not ask.
 
+A KohakuTerrarium that pip or pipx installed stays; remove it with
+`pip uninstall kohakuterrarium` or `pipx uninstall kohakuterrarium`.
+
 ---
 
 ## Extensions
@@ -1205,6 +1216,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
 | `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
 | `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
+| `KT_SECRET_STORE` | Where API keys are kept: `file` or `keychain`. Goes before the switch in Settings, which is then locked. |
 | `KT_NODE_PROCESS` | Server processes: `separate` runs the creatures in a process of their own, `same` in the server. Goes before `node.json`; see [Node process](configuration.md#node-process-nodejson). |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |
 | `KT_SHELL_PATH` | Generic shell executable override used by the `bash` tool when no per-shell override is set. |

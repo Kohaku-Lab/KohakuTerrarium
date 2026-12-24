@@ -1975,13 +1975,45 @@ class TestKtuiWorkflow:
 
             fields = [
                 {"name": "a", "label": "First", "value": "x"},
-                {"name": "b", "label": "Second", "control": "select", "options": ["y"]},
+                {
+                    "name": "b",
+                    "label": "Second",
+                    "control": "select",
+                    "options": ["y", "z"],
+                    "value": "y",
+                },
+                {
+                    "name": "c",
+                    "label": "Only with z",
+                    "hint": "what c is for",
+                    "when": lambda values: values["b"] == "z",
+                },
             ]
             form = asyncio.create_task(shell.forms.ask("A form", fields))
             await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
             await tab_shows("form", 3)
             app.inject({"key": "esc"}, {"key": "esc"})
             assert await asyncio.wait_for(form, 10) is None
+            await _until(lambda: "A form" not in "\n".join(app.screen()), "it closed")
+            # a field that a choice brings along comes and goes with it, and so does
+            # what was typed there
+            form = asyncio.create_task(shell.forms.ask("A form", fields))
+            await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
+            assert "Only with z" not in "\n".join(app.screen())
+            app.inject({"key": "tab"}, {"key": "right"})
+            await _until(
+                lambda: "Only with z" in "\n".join(app.screen())
+                and "what c is for" in "\n".join(app.screen()),
+                "the field of z",
+            )
+            app.inject({"key": "tab"}, {"text": "typed"})
+            await _until(lambda: "typed" in "\n".join(app.screen()), "what is typed")
+            app.inject({"key": "backtab"}, {"key": "left"})
+            await _until(
+                lambda: "Only with z" not in "\n".join(app.screen()), "without it"
+            )
+            app.inject({"key": "tab"}, {"key": "enter"})
+            assert await asyncio.wait_for(form, 10) == {"a": "x", "b": "y"}
             # the Settings page: every value on the left, the section's rows beside it
             secret = "sk-proj-0123456789abcdefghij"
             save_api_key("openai", secret)
@@ -2445,6 +2477,7 @@ class TestKtuiWorkflow:
         (creature / "config.yaml").write_text(
             "name: alice\nsystem_prompt: test\ntool_format: bracket\n"
             "input:\n  type: none\noutput:\n  type: stdout\n"
+            "compact:\n  keep_recent_turn: 8\n"
             "tools:\n  - name: ask_user\n    type: builtin\n"
             "  - name: bash\n    type: builtin\n",
             encoding="utf-8",
@@ -2512,6 +2545,7 @@ class TestKtuiWorkflow:
         screen = lambda: "\n".join(app.screen())  # noqa: E731
         await _until(lambda: shell.composer is not None and bool(redrawn), "the link")
         redrawn.clear()
+        await _until(lambda: "keep_recent_turns" in screen(), "the slip in its config")
 
         await _type(app, "hello")
         await _until(lambda: "served answer" in screen(), "the served reply")
@@ -2709,7 +2743,9 @@ class TestKtuiWorkflow:
         app.inject({"key": "alt+x"})
         await _until(lambda: not shell.is_busy(shell.focused), "the turn given up")
         await _until(lambda: "(1 of 20)" not in screen(), "the line gone")
-        await _until(lambda: "ConnectionError" in screen(), "what was wrong")
+        await _until(
+            lambda: "ScriptedLLM does not answer" in screen(), "what was wrong"
+        )
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")

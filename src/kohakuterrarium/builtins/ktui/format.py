@@ -47,6 +47,17 @@ def literal(text: Any) -> str:
 BATCH_TITLE = "tool calls"
 
 
+# "400: C:/a/config.yaml: ", as a refusal about a config file begins.
+_FILE_IN_FRONT = re.compile(
+    r"^(?:\d+: )?(?:(?!: ).)*[\\/]([^\\/:]+\.(?:ya?ml|json|toml)): "
+)
+
+
+def reason_line(text: str) -> str:
+    """A reason for a notice of one line: a config file in front by its name alone."""
+    return _FILE_IN_FRONT.sub(r"\1: ", one_line(text, 600))
+
+
 def one_line(text: Any, limit: int = 80) -> str:
     """First line of ``text``, cut to ``limit`` columns of a terminal."""
     line = str(text or "").strip().split("\n", 1)[0]
@@ -73,13 +84,13 @@ def args_preview(tool: str, args: Any, limit: int = 72) -> str:
     return one_line(" ".join(shown), limit)
 
 
-def result_summary(output: Any) -> str:
+def result_summary(output: Any, limit: int = 80) -> str:
     """What a folded tool cell says about its result: a line count or the one line."""
     text = str(output or "").rstrip()
     if not text:
         return say("no output")
     lines = text.count("\n") + 1
-    return say("{lines} lines", lines=lines) if lines > 1 else one_line(text, 60)
+    return say("{lines} lines", lines=lines) if lines > 1 else one_line(text, limit)
 
 
 def duration(seconds: float) -> str:

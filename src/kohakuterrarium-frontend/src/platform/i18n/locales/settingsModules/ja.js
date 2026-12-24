@@ -116,13 +116,8 @@ export default {
   "settings.moduleField.network.doc":
     "対応するウェブ・サブプロセス操作のネットワーク権限を上書きします。",
   "settings.moduleField.syscall.label": "サブプロセスの機能",
-  "settings.moduleField.syscall.doc": "サブプロセス操作の機能範囲を指定します。",
-  "settings.moduleField.env.label": "環境変数",
-  "settings.moduleField.env.doc":
-    "記録されるだけです。何を選んでも、コマンドはすべての環境変数を受け取ります。",
-  "settings.moduleField.tmp.label": "一時ディレクトリ",
-  "settings.moduleField.tmp.doc":
-    "記録されるだけです。コマンドはシステムの一時ディレクトリを使います。",
+  "settings.moduleField.syscall.doc":
+    "クリーチャーが実行できるコマンドです。「ファイルシステム」はファイルの書き込みを拒否しているときは実行できず、「シェル」は常に実行できます。",
   "settings.moduleField.fs_deny.label": "アクセス禁止パス",
   "settings.moduleField.fs_deny.doc": "広いファイル権限があっても、これらのパスは拒否します。",
   "settings.moduleField.network_allowlist.label": "許可するホスト",
@@ -192,11 +187,6 @@ export default {
   "settings.moduleValue.pure": "純粋な計算",
   "settings.moduleValue.fs": "ファイルシステム",
   "settings.moduleValue.shell": "シェル",
-  "settings.moduleValue.any": "任意",
-  "settings.moduleValue.filtered": "フィルター済み",
-  "settings.moduleValue.inherit": "継承",
-  "settings.moduleValue.private": "専用",
-  "settings.moduleValue.shared": "共有",
   "settings.moduleValue.require": "必須",
   "settings.moduleValue.modal": "ダイアログ",
   "settings.moduleValue.chat": "チャット",

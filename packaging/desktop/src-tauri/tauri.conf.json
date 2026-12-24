@@ -50,6 +50,7 @@
       "nsis": {
         "installMode": "currentUser",
         "installerHooks": "nsis-hooks.nsh",
+        "customLanguageFiles": { "English": "nsis-english.nsh" },
         "installerIcon": "../../../src/kohakuterrarium/app_icons/app.ico",
         "uninstallerIcon": "../../../src/kohakuterrarium/app_icons/app.ico"
       }

@@ -23,7 +23,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
 | Copy it into a new one | | `/fork` | |
 | Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
-| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher | |
+| Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
@@ -316,6 +316,9 @@ kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
 ```
+
+A session that a [worker](laboratory.md) has goes on on that worker, through the KT that runs on
+this computer; the list names its machine. `--here` goes on with it on this computer.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 

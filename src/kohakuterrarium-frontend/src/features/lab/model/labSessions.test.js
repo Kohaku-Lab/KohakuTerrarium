@@ -46,6 +46,15 @@ describe("lab sessions", () => {
     expect(sessions[1].edges).toEqual([])
   })
 
+  it("counts who waits for the user apart from who works", () => {
+    const creatures = [
+      creature("w1", { is_processing: true }),
+      creature("w2", { is_processing: true, turn: { state: "waiting" } }),
+    ]
+    const [session] = buildSessions(buildGraphModel({ graphs: [{ graph_id: "a", creatures }] }))
+    expect(session.counts).toEqual({ busy: 1, asks: 1 })
+  })
+
   it("says that a session waits for a model's service only while nobody else in it works", () => {
     const outage = { service: "relay", at: "2026-01-01T00:00:00Z", try: 1, of: 20, who: "" }
     const working = (id, told) =>

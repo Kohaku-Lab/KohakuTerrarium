@@ -9,6 +9,7 @@
       <span class="grow shrink-0 flex items-center gap-1 kt-graph-text-line font-mono text-warm-500" :title="t('graph.group.counts', { n: g.creatureIds.length, busy: g.busy })">
         <span class="i-carbon-bot text-xs shrink-0" />{{ g.creatureIds.length }}
         <span v-if="g.busy" class="inline-flex items-center gap-0.5 text-aquamarine"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ g.busy }}</span>
+        <span v-if="g.asks" class="inline-flex items-center gap-0.5 text-amber-shadow dark:text-amber-light font-medium" :title="t('graph.asks.count', { n: g.asks })" data-test="graph-group-asks"><span class="i-carbon-warning-alt text-amber text-sm" />{{ g.asks }}</span>
       </span>
       <GraphSlots variant="badge" kind="group" :item="g" />
       <button class="nodrag text-warm-500 hover:text-iolite p-0.5 rounded shrink-0" :title="t('graph.group.collapse')" @click.stop="data.onToggleCollapse(g.id)">

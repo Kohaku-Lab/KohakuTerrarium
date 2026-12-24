@@ -145,5 +145,8 @@ class RemoteModules:
         path = self._path(cid, f"{kind}/{name}/options")
         return await self.session.put(path, {"values": values}) or {}
 
-    async def toggle_module(self, cid: str, kind: str, name: str) -> dict:
-        return await self.session.post(self._path(cid, f"{kind}/{name}/toggle")) or {}
+    async def toggle_module(
+        self, cid: str, kind: str, name: str, enabled: bool | None = None
+    ) -> dict:
+        path = self._path(cid, f"{kind}/{name}/toggle")
+        return await self.session.post(path, {"enabled": enabled}) or {}

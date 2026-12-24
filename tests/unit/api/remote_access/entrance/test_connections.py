@@ -70,6 +70,27 @@ async def test_the_sockets_of_a_removed_device_close_and_others_stay():
     assert connections.connected == set()
 
 
+async def test_a_device_that_another_server_removed_loses_its_socket():
+    allowed, heard = ["phone", "tablet"], []
+    connections = Connections(lambda: None, lambda: list(allowed), look=0.01)
+
+    async def listen(scope, receive, send):
+        heard.append((await receive())["code"])
+
+    phone, phone_task = await _open(connections, "phone", listen)
+    tablet, tablet_task = await _open(connections, "tablet", listen)
+    allowed.remove("phone")
+    await asyncio.wait_for(phone_task, 5)
+    assert phone.sent == [{"type": "websocket.close", "code": DEVICE_REMOVED}]
+    assert connections.connected == {"tablet"} and tablet.sent == []
+    # One that comes after everybody left is looked after too.
+    allowed.remove("tablet")
+    await asyncio.wait_for(tablet_task, 5)
+    _, late = await _open(connections, "phone", listen)
+    await asyncio.wait_for(late, 5)
+    assert heard == [DEVICE_REMOVED] * 3
+
+
 @pytest.mark.parametrize("code", [ENTRANCE_CLOSED, ADDRESS_CLOSED])
 async def test_closing_the_entrance_ends_every_socket(code):
     connections = Connections(lambda: None)

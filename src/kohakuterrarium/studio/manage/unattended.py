@@ -23,11 +23,16 @@ def started_by(store: Any) -> dict[str, Any]:
     return mark if isinstance(mark, dict) else {}
 
 
+def mark_of(kind: str, manager: str, call: str, *, name: str = "") -> dict[str, Any]:
+    """What a session keeps of the manager that started it."""
+    return {"kind": kind, "id": manager, "name": name, "call": call, "seen": []}
+
+
 async def mark_started(
     store: Any, kind: str, manager: str, call: str, *, name: str = ""
 ) -> None:
     """Write down who started the session of ``store``."""
-    mark = {"kind": kind, "id": manager, "name": name, "call": call, "seen": []}
+    mark = mark_of(kind, manager, call, name=name)
     await store.run(store.meta.__setitem__, STARTED_BY, mark)
 
 
@@ -68,4 +73,11 @@ async def ungate(service: Any, session_id: str) -> None:
         await store.run(store.meta.__setitem__, STARTED_BY, {**mark, "seen": seen})
 
 
-__all__ = ["STARTED_BY", "clear_started", "mark_started", "started_by", "ungate"]
+__all__ = [
+    "STARTED_BY",
+    "clear_started",
+    "mark_of",
+    "mark_started",
+    "started_by",
+    "ungate",
+]

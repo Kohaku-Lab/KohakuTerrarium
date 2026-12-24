@@ -72,7 +72,7 @@ recipe 物件不變——recipe 從不攜帶 Drive 欄位（見
 [recipe 只管圖結構](terrariums.md)）。把同一個 recipe 套用到兩個引擎上
 可能得到不同的 Drive 能力，因為不同的是引擎參數，而不是 recipe。
 
-`DriveRuntimeConfig` 是排程器 / 重試 / 保留 / 載荷限制所在之處；每個欄位
+`DriveRuntimeConfig` 是排程器 / 重試 / 載荷限制所在之處；每個欄位
 及其預設值都在 [設定參考](../reference/configuration.md)裡。
 
 ## 建立與管理 Drive

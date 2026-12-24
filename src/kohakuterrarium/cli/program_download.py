@@ -4,6 +4,7 @@ import sys
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import wrapped
+from kohakuterrarium.utils.console import is_terminal
 
 _LINE = 78
 
@@ -23,8 +24,7 @@ def agreed_to_download(name: str, source: str, size: int, unasked: str = "") -> 
     )
     print("\n".join(wrapped(needed, _LINE)))
     try:
-        # The null device of Windows calls itself a terminal and has no answer.
-        answer = input(say("Download it? [y/N] ")) if sys.stdin.isatty() else None
+        answer = input(say("Download it? [y/N] ")) if is_terminal(sys.stdin) else None
     except EOFError:
         print()
         answer = None

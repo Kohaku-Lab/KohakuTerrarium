@@ -165,7 +165,14 @@ def _kv(parent: Slot, node: dict, scope: dict) -> None:
         for f in items(node.get("fields"), scope)
         if isinstance(f, dict)
     ]
-    parent.add(KV(fields=fields))
+    count = int(number(node.get("columns"), scope) or 1)
+    if count < 2 or len(fields) < 2:
+        parent.add(KV(fields=fields))
+        return
+    row = parent.add(Columns(count=count, gap=3, min_width=20))
+    size = -(-len(fields) // count)
+    for at in range(0, len(fields), size):
+        row.add(KV(fields=fields[at : at + size]))
 
 
 def _list(parent: Slot, node: dict, scope: dict) -> None:

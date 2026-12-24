@@ -8,17 +8,44 @@
  * arity, limit).
  */
 
-export const MAX_EXPR_CHARS = 2048
-export const MAX_STEPS = 10000
+// a table or a chart written out as one list is an expression too
+export const MAX_EXPR_CHARS = 64 * 1024
+export const MAX_STEPS = 100000
 export const MAX_DEPTH = 64
+// how deep the tree of an expression may be: a sum of n parts is n deep
+const MAX_HEIGHT = 200
 export const MAX_RANGE = 1000
 
+/** The key of a value whose own key was forgotten, see ``parseLoose``. */
+export const UNNAMED = ""
 export const KEYWORDS = new Set(["true", "false", "null", "and", "or", "not"])
-const TWO_CHAR_OPS = new Set(["**", "==", "!=", "<=", ">="])
-const ONE_CHAR_OPS = "+-*/%<>?:()[],.{}"
-const ESCAPES = { n: "\n", t: "\t", r: "\r", "\\": "\\", '"': '"', "'": "'" }
+const TWO_CHAR_OPS = new Set(["**", "==", "!=", "<=", ">=", "=>"])
+const ONE_CHAR_OPS = "+-*/%<>?:()[],.{}!"
+const WORD_OPS = { "&&": "and", "||": "or" }
+const WORDS = { True: "true", False: "false", None: "null", undefined: "null" }
+const ESCAPES = {
+  n: "\n",
+  t: "\t",
+  r: "\r",
+  "\\": "\\",
+  '"': '"',
+  "'": "'",
+  "`": "`",
+  "/": "/",
+}
+const CODE_POINT = /u([0-9a-fA-F]{4})/y
+// what may follow the closing quote of a string in an expression
+const AFTER_STRING = /\s*(?:[,\]})?:+\-*/%<>=!&|.]|$|(?:and|or)\b)/y
+const NAME = /[\p{L}_][\p{L}\p{N}_]*/uy
+const OPENS = { "(": ")", "[": "]", "{": "}" }
 const CMP_OPS = new Set(["==", "!=", "<", "<=", ">", ">="])
 const NUMBER_TEXT = /^\s*-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/
+
+/** The match of a sticky ``pattern`` that starts at ``i``. */
+function matchAt(pattern, text, i) {
+  pattern.lastIndex = i
+  return pattern.exec(text)
+}
 
 export class ExprError extends Error {
   constructor(code, message) {
@@ -28,9 +55,52 @@ export class ExprError extends Error {
 }
 
 const isDigit = (c) => c >= "0" && c <= "9"
-const isAlpha = (c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z")
 
-function tokenize(text) {
+/**
+ * Index just past the string that starts at ``text[i]`` (a quote), or -1. ``loose`` takes a
+ * quote inside the words for one of them: it ends the string only where the expression can
+ * go on.
+ */
+export function stringEnd(text, i, end, loose = false) {
+  const quote = text[i]
+  const body = end < text.length ? text.slice(0, end) : text
+  let j = i + 1
+  while (j < end) {
+    if (text[j] === "\\") {
+      j += 2
+      continue
+    }
+    if (text[j] === quote && (!loose || quote === "`" || matchAt(AFTER_STRING, body, j + 1)))
+      return j + 1
+    j += 1
+  }
+  return -1
+}
+
+function unescape(body) {
+  let out = ""
+  let i = 0
+  while (i < body.length) {
+    const following = body[i + 1]
+    if (body[i] !== "\\" || following === undefined) {
+      out += body[i]
+      i += 1
+      continue
+    }
+    const point = matchAt(CODE_POINT, body, i + 1)
+    if (point) {
+      out += String.fromCharCode(parseInt(point[1], 16))
+      i += 6
+    } else {
+      // an escape of nothing known is a backslash that was meant
+      out += Object.hasOwn(ESCAPES, following) ? ESCAPES[following] : "\\" + following
+      i += 2
+    }
+  }
+  return out
+}
+
+function tokenize(text, loose = false) {
   const tokens = []
   let i = 0
   const n = text.length
@@ -38,6 +108,9 @@ function tokenize(text) {
     const ch = text[i]
     if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
       i += 1
+    } else if (text.startsWith("/*", i)) {
+      const shut = text.indexOf("*/", i + 2)
+      i = shut < 0 ? n : shut + 2
     } else if (isDigit(ch) || (ch === "." && i + 1 < n && isDigit(text[i + 1]))) {
       let j = i
       while (j < n && isDigit(text[j])) j += 1
@@ -55,31 +128,24 @@ function tokenize(text) {
       }
       tokens.push(["num", Number(text.slice(i, j))])
       i = j
-    } else if (ch === '"' || ch === "'") {
-      let j = i + 1
-      let out = ""
-      for (;;) {
-        if (j >= n) throw new ExprError("syntax", "unterminated string")
-        const c = text[j]
-        if (c === ch) break
-        if (c === "\\") {
-          if (j + 1 >= n || !(text[j + 1] in ESCAPES))
-            throw new ExprError("syntax", "bad escape in string")
-          out += ESCAPES[text[j + 1]]
-          j += 2
-          continue
-        }
-        out += c
-        j += 1
-      }
-      tokens.push(["str", out])
-      i = j + 1
-    } else if (isAlpha(ch) || ch === "_") {
-      let j = i
-      while (j < n && (isAlpha(text[j]) || isDigit(text[j]) || text[j] === "_")) j += 1
-      const word = text.slice(i, j)
-      tokens.push([KEYWORDS.has(word) ? "kw" : "name", word])
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      const j = stringEnd(text, i, n, loose)
+      if (j < 0) throw new ExprError("syntax", "unterminated string")
+      const body = text.slice(i + 1, j - 1)
+      if (ch === "`" && body.includes("${")) tokens.push(...joined(body))
+      else tokens.push(["str", unescape(body)])
       i = j
+    } else if (matchAt(NAME, text, i)) {
+      const written = matchAt(NAME, text, i)[0]
+      const word = Object.hasOwn(WORDS, written) ? WORDS[written] : written
+      tokens.push([KEYWORDS.has(word) ? "kw" : "name", word])
+      i += written.length
+    } else if (["===", "!=="].includes(text.slice(i, i + 3))) {
+      tokens.push(["op", text.slice(i, i + 2)])
+      i += 3
+    } else if (Object.hasOwn(WORD_OPS, text.slice(i, i + 2))) {
+      tokens.push(["kw", WORD_OPS[text.slice(i, i + 2)]])
+      i += 2
     } else if (TWO_CHAR_OPS.has(text.slice(i, i + 2))) {
       tokens.push(["op", text.slice(i, i + 2)])
       i += 2
@@ -94,9 +160,39 @@ function tokenize(text) {
   return tokens
 }
 
+/** The tokens of a ```…${expr}…``` string: its parts, added up. */
+function joined(body) {
+  const tokens = [
+    ["op", "("],
+    ["str", ""],
+  ]
+  body.split(/\$\{([^{}]*)\}/).forEach((part, i) => {
+    if (i % 2) tokens.push(["op", "+"], ["op", "("], ...tokenize(part).slice(0, -1), ["op", ")"])
+    else if (part) tokens.push(["op", "+"], ["str", unescape(part)])
+  })
+  return [...tokens, ["op", ")"]]
+}
+
+/** ``tokens`` with the brackets that were forgotten, and without those too many. */
+function balanced(tokens) {
+  const out = []
+  const waiting = []
+  for (const [kind, value] of tokens) {
+    if (kind === "op" && Object.hasOwn(OPENS, value)) waiting.push(OPENS[value])
+    else if (kind === "op" && ")]}".includes(value)) {
+      if (!waiting.includes(value)) continue
+      while (waiting.at(-1) !== value) out.push(["op", waiting.pop()])
+      waiting.pop()
+    } else if (kind === "end") while (waiting.length) out.push(["op", waiting.pop()])
+    out.push([kind, value])
+  }
+  return out
+}
+
 class Parser {
-  constructor(tokens) {
+  constructor(tokens, loose = false) {
     this.tokens = tokens
+    this.loose = loose
     this.pos = 0
     this.depth = 0
   }
@@ -183,6 +279,13 @@ class Parser {
     return left
   }
   unary() {
+    if (this.at("op", "!")) {
+      this.take()
+      this.enter()
+      const node = ["not", this.unary()]
+      this.depth -= 1
+      return node
+    }
     if (this.peek()[0] === "op" && (this.peek()[1] === "-" || this.peek()[1] === "+")) {
       const op = this.take()[1]
       this.enter()
@@ -209,7 +312,13 @@ class Parser {
         this.take()
         const [tk, tv] = this.take()
         if (tk !== "name" && tk !== "kw") throw new ExprError("syntax", "expected a key after '.'")
-        node = ["member", node, tv]
+        if (tv === "map" && this.at("op", "(")) {
+          this.take()
+          node = ["map", node, ...this.arrow()]
+        } else if (Object.hasOwn(METHODS, tv) && this.at("op", "(")) {
+          this.take()
+          node = ["call", METHODS[tv], [node, ...this.items(")")]]
+        } else node = ["member", node, tv]
       } else if (this.at("op", "[")) {
         this.take()
         const index = this.ternary()
@@ -220,6 +329,21 @@ class Parser {
       }
     }
   }
+  /** The names and the body of ``x => …`` or ``(x, i) => …`` up to its ``)``. */
+  arrow() {
+    const names = []
+    if (this.at("op", "(")) {
+      do {
+        this.take()
+        names.push(this.expect("name")[1])
+      } while (this.at("op", ","))
+      this.expect("op", ")")
+    } else names.push(this.expect("name")[1])
+    this.expect("op", "=>")
+    const body = this.ternary()
+    this.expect("op", ")")
+    return [names.slice(0, 2), body]
+  }
   primary() {
     const [tk, tv] = this.take()
     if (tk === "num" || tk === "str") return ["lit", tv]
@@ -227,13 +351,18 @@ class Parser {
       return ["lit", tv === "true" ? true : tv === "false" ? false : null]
     }
     if (tk === "name") {
-      if (this.at("op", "(")) {
-        if (!Object.hasOwn(FUNCTIONS, tv))
-          throw new ExprError("unknown_function", `unknown function ${tv}`)
+      let name = tv
+      if (name === "Math" && this.at("op", ".")) {
         this.take()
-        return ["call", tv, this.items(")")]
+        name = this.take()[1]
       }
-      return ["name", tv]
+      if (!this.at("op", "(")) return ["name", name]
+      const called = Object.hasOwn(FUNCTIONS, name)
+        ? name
+        : Object.hasOwn(ALIASES, name) && ALIASES[name]
+      if (!called) throw new ExprError("unknown_function", `unknown function ${name}`)
+      this.take()
+      return ["call", called, this.items(")")]
     }
     if (tk === "op" && tv === "(") {
       const inner = this.ternary()
@@ -245,25 +374,30 @@ class Parser {
     throw new ExprError("syntax", "unexpected token")
   }
   entries() {
-    const entries = []
-    const seen = new Set()
+    const entries = new Map()
     while (!this.at("op", "}")) {
       const [tk, tv] = this.take()
-      if (tk !== "name" && tk !== "str") throw new ExprError("syntax", "expected an object key")
-      if (seen.has(tv)) throw new ExprError("syntax", `duplicate key ${JSON.stringify(tv)}`)
-      seen.add(tv)
-      this.expect("op", ":")
-      entries.push([tv, this.ternary()])
+      if (!["num", "name", "kw", "str"].includes(tk))
+        throw new ExprError("syntax", "an object key is a name or a string")
+      const key = String(tv)
+      if (this.loose && tk === "str" && !this.at("op", ":")) {
+        // a value whose key was forgotten
+        entries.set(UNNAMED, ["lit", key])
+      } else {
+        this.expect("op", ":")
+        entries.set(key, this.ternary())
+      }
       if (this.at("op", ",")) this.take()
       else if (!this.at("op", "}")) throw new ExprError("syntax", "expected ',' or '}'")
     }
     this.take()
-    return entries
+    return [...entries]
   }
   items(close) {
     const items = []
     while (!this.at("op", close)) {
       items.push(this.ternary())
+      while (this.loose && this.at("op", ",") && this.tokens[this.pos + 1][1] === ",") this.take()
       if (this.at("op", ",")) this.take()
       else if (!this.at("op", close)) throw new ExprError("syntax", `expected ',' or '${close}'`)
     }
@@ -277,16 +411,58 @@ export function parse(text) {
   if (typeof text !== "string") throw new ExprError("syntax", "expression must be a string")
   if (text.length > MAX_EXPR_CHARS)
     throw new ExprError("limit", `expression longer than ${MAX_EXPR_CHARS} chars`)
-  const parser = new Parser(tokenize(text))
+  return whole(new Parser(tokenize(text)))
+}
+
+/**
+ * As ``parse``, and where that fails, with quotes inside words, forgotten brackets and
+ * forgotten keys put right.
+ */
+export function parseLoose(text) {
+  try {
+    return parse(text)
+  } catch (strict) {
+    if (strict.code !== "syntax") throw strict
+    try {
+      return whole(new Parser(balanced(tokenize(text, true)), true))
+    } catch {
+      throw strict
+    }
+  }
+}
+
+function whole(parser) {
   const node = parser.ternary()
   if (!parser.at("end")) throw new ExprError("syntax", "unexpected token after the expression")
+  if (parser.tokens.length > MAX_HEIGHT && isHigher(node, MAX_HEIGHT))
+    throw new ExprError("limit", "expression nests too deeply")
   return node
+}
+
+/** Whether the arrays of a tree stand more than ``limit`` deep in one another. */
+function isHigher(node, limit) {
+  let level = [node]
+  for (let depth = 0; level.length; depth++) {
+    if (depth >= limit) return true
+    level = level.flat().filter(Array.isArray)
+  }
+  return false
 }
 
 // ── values ──────────────────────────────────────────────────────────────
 
 const isNum = (v) => typeof v === "number"
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
+
+/**
+ * ``value`` as arithmetic takes it: true is 1, false and null are 0, and a text that is a
+ * number is that number; null for anything else.
+ */
+function numeric(value) {
+  if (value === null || value === undefined || typeof value === "boolean") return value ? 1 : 0
+  if (typeof value === "string") return NUMBER_TEXT.test(value) ? Number(value) : null
+  return isNum(value) ? value : null
+}
 
 function typeName(v) {
   if (v === null || v === undefined) return "null"
@@ -384,8 +560,8 @@ class Evaluator {
       }
       case "neg":
       case "pos": {
-        const value = this.run(node[1])
-        if (!isNum(value)) throw new ExprError("type", `expected number, got ${typeName(value)}`)
+        const value = numeric(this.run(node[1]))
+        if (value === null) throw new ExprError("type", "expected number, got text")
         return node[0] === "neg" ? -value : value
       }
       case "not":
@@ -408,16 +584,32 @@ class Evaluator {
         const args = node[2].map((arg) => this.run(arg))
         return FUNCTIONS[node[1]](this, ...args)
       }
+      case "map":
+        return this.map(this.run(node[1]), node[2], node[3])
       case "bin":
         return binary(node[1], this.run(node[2]), this.run(node[3]))
     }
     throw new ExprError("syntax", "bad expression node")
+  }
+  /** The value of ``body`` for each of ``items``; ``names`` are the item and its index. */
+  map(items, names, body) {
+    if (items === null || items === undefined) return null
+    if (!Array.isArray(items)) throw new ExprError("type", `cannot map ${typeName(items)}`)
+    const outer = this.scope
+    this.scope = { ...outer }
+    const out = items.map((item, i) => {
+      names.forEach((name, at) => (this.scope[name] = at ? i : item))
+      return this.run(body)
+    })
+    this.scope = outer
+    return out
   }
 }
 
 function member(obj, key) {
   if (obj === null || obj === undefined) return null
   if (isObj(obj)) return Object.hasOwn(obj, key) ? obj[key] : null
+  if (key === "length" && (Array.isArray(obj) || typeof obj === "string")) return obj.length
   throw new ExprError("type", `cannot read .${key} of ${typeName(obj)}`)
 }
 
@@ -454,27 +646,34 @@ function binary(op, a, b) {
     case "<=":
     case ">":
     case ">=": {
-      const ok = (isNum(a) && isNum(b)) || (typeof a === "string" && typeof b === "string")
-      if (!ok) throw new ExprError("type", `cannot compare ${typeName(a)} and ${typeName(b)}`)
-      if (op === "<") return a < b
-      if (op === "<=") return a <= b
-      if (op === ">") return a > b
-      return a >= b
+      const words = typeof a === "string" && typeof b === "string"
+      const [left, right] = words ? [a, b] : [numeric(a), numeric(b)]
+      if (left === null || right === null)
+        throw new ExprError("type", `cannot compare ${typeName(a)} and ${typeName(b)}`)
+      if (op === "<") return left < right
+      if (op === "<=") return left <= right
+      if (op === ">") return left > right
+      return left >= right
     }
-    case "+": {
-      if (isNum(a) && isNum(b)) return finite(a + b)
+    case "+":
       if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b]
-      if (
-        (typeof a === "string" || typeof b === "string") &&
-        [a, b].every((v) => typeof v === "string" || isNum(v))
-      ) {
-        return toDisplay(a) + toDisplay(b)
+      if (typeof a === "string" || typeof b === "string") {
+        if (![a, b].some((v) => v && typeof v === "object")) return toDisplay(a) + toDisplay(b)
+        throw new ExprError("type", `cannot add ${typeName(a)} and ${typeName(b)}`)
       }
-      throw new ExprError("type", `cannot add ${typeName(a)} and ${typeName(b)}`)
-    }
   }
-  if (!(isNum(a) && isNum(b))) throw new ExprError("type", `'${op}' needs numbers`)
+  const [x, y] = [numeric(a), numeric(b)]
+  if (x === null || y === null) {
+    if (op === "+") throw new ExprError("type", `cannot add ${typeName(a)} and ${typeName(b)}`)
+    throw new ExprError("type", `'${op}' needs numbers`)
+  }
+  return arithmetic(op, x, y)
+}
+
+function arithmetic(op, a, b) {
   switch (op) {
+    case "+":
+      return finite(a + b)
     case "-":
       return finite(a - b)
     case "*":
@@ -492,12 +691,13 @@ function binary(op, a, b) {
 // ── functions ───────────────────────────────────────────────────────────
 
 function numArg(name, v) {
-  if (!isNum(v)) throw new ExprError("type", `${name}() expects a number, got ${typeName(v)}`)
-  return v
+  const number = numeric(v)
+  if (number === null) throw new ExprError("type", `${name}() expects a number, got ${typeName(v)}`)
+  return number
 }
 
-function intArg(name, v) {
-  numArg(name, v)
+function intArg(name, value) {
+  const v = numArg(name, value)
   if (v !== Math.floor(v)) throw new ExprError("type", `${name}() expects a whole number`)
   return v
 }
@@ -602,10 +802,7 @@ export const FUNCTIONS = {
   min: minMax("min", Math.min),
   num(ev, ...args) {
     arity("num", args, 1, 1)
-    const v = args[0]
-    if (isNum(v)) return v
-    if (typeof v === "string" && NUMBER_TEXT.test(v)) return finite(Number(v.trim()))
-    return null
+    return isNum(args[0]) || typeof args[0] === "string" ? numeric(args[0]) : null
   },
   pct(ev, ...args) {
     arity("pct", args, 1, 2)
@@ -658,6 +855,23 @@ export const FUNCTIONS = {
   },
 }
 
+// Other names for a function, and the methods of JavaScript that one of them stands for.
+const ALIASES = {
+  Number: "num",
+  String: "str",
+  average: "avg",
+  count: "len",
+  format: "fmt",
+  float: "num",
+  int: "num",
+  length: "len",
+  mean: "avg",
+  parseFloat: "num",
+  parseInt: "num",
+  percent: "pct",
+}
+const METHODS = { join: "join", toFixed: "fmt", toLocaleString: "str", toString: "str" }
+
 /** Names an AST reads from its scope (function names excluded). */
 export function freeNames(node, out = new Set()) {
   switch (node[0]) {
@@ -677,6 +891,10 @@ export function freeNames(node, out = new Set()) {
       break
     case "member":
       freeNames(node[1], out)
+      break
+    case "map":
+      freeNames(node[1], out)
+      for (const name of freeNames(node[3])) if (!node[2].includes(name)) out.add(name)
       break
     default:
       for (const child of node.slice(1)) if (Array.isArray(child)) freeNames(child, out)

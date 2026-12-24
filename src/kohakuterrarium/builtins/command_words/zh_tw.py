@@ -52,8 +52,10 @@ WORDS = {
     "Show available commands": "顯示可用命令",
     "List running jobs for the focused creature": "列出目前聚焦的生物正在執行的工作",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "顯示或修改記憶：[name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | clear"
     ),
+    "<name>": "<名稱>",
+    "<text>": "<內容>",
     "List models or switch: /model [name]": "列出模型或切換：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 供應商原生工具）。/module enable|disable|set|edit|reset <name> …"
@@ -567,14 +569,10 @@ WORDS = {
     "size unknown": "大小不明",
     "session {id}": "工作階段 {id}",
     "No model is connected": "還沒有連接模型",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "沒有叫「{name}」的模型。是不是 {names}？"
+    ),
     "Model profile not found: {name}": "沒有叫「{name}」的模型。",
-    "Unknown built-in tool: '{name}'": ("沒有叫「{name}」的內建工具"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}：`system_prompt_file` 寫的 {path} 不存在"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}：KT 不認得 `{key}` 這個設定；是不是 `{meant}`？"
-    ),
     "The service of the model cannot be reached": "連不上模型的服務",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 連接模型，再把訊息送一次。對話都還在。"

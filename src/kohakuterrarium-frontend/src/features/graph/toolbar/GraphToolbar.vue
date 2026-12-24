@@ -51,7 +51,7 @@
 
       <div class="relative flex-1 min-w-28 max-w-64">
         <span class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 kt-text-body text-warm-400" />
-        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.searchShort')" :title="t('graph.toolbar.search')" :aria-label="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
+        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.searchShort')" :title="t('graph.toolbar.search')" :aria-label="t('graph.toolbar.search')" @keydown.escape="leaveSearch" @keydown.enter="$event.isComposing || $emit('find')" />
       </div>
 
       <div class="ml-auto flex items-center gap-2 shrink-0">
@@ -78,13 +78,14 @@ import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { EDGE_STYLES, GROUP_MODES, VIEW_LAYERS, useGraphViewStore } from "@/features/graph/store/view"
 import { SAMPLE_PRESETS } from "@/features/graph/model/data/sample"
 import { PRIVILEGED_LINK_MODES } from "@/features/graph/model/views/flow"
+import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
   storeKey: { type: String, required: true },
   compact: { type: Boolean, default: false },
 })
-const emit = defineEmits(["fit", "relayout", "quick-add", "invite", "new-session"])
+const emit = defineEmits(["fit", "relayout", "quick-add", "invite", "new-session", "find"])
 
 const { t } = useI18n()
 const view = useGraphViewStore(props.storeKey)
@@ -170,6 +171,12 @@ function pickAdd(id) {
   if (id === "session") emit("new-session")
   else if (id === "guest") emit("invite")
   else emit("quick-add", id)
+}
+
+/** Empty the search and give the keys back to the canvas. */
+function leaveSearch(event) {
+  view.search = ""
+  toCanvas(event.target)
 }
 
 defineExpose({ focusSearch: () => searchEl.value?.focus() })

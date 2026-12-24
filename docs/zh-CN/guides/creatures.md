@@ -64,7 +64,7 @@ tools:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high      # Codex；其他供应商：llm: <model>@reasoning=high
+  reasoning_effort: high
 tools:
   - name: my_tool          # 新工具，会附加进去
     type: custom
@@ -287,13 +287,13 @@ termination:
 
 ## Session key
 
-多只生物可通过设置 `session_key` 共享同一个 `Session`（记忆 + channels）：
+在同一个程序里用 `Agent.build` 创建的生物，写了同一个 `session_key` 就共用同一个 `Session`（memory 笔记 + 频道）：
 
 ```yaml
 session_key: shared_workspace
 ```
 
-默认值是生物的 `name`。在生态瓶中，每只生物都有自己的私有 `Session` 与共享 `Environment`；见 [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md)。
+没有设置时，生物用自己的 `Session`；`kt run`、网页与应用里的生物不论设置什么，一律用自己的。在生态瓶中，每只生物都有自己的私有 `Session` 与共享 `Environment`；见 [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md)。
 
 ## 框架命令
 
@@ -337,7 +337,7 @@ session_key: shared_workspace
 ```yaml
 input:
   type: cli                  # 或：cli_nonblocking、tui、none、custom、package
-  prompt: "> "
+  prompt: "> "               # 纯文本终端；默认是 creature 的名字
   exit_commands: ["exit", "quit"]
 
 output:

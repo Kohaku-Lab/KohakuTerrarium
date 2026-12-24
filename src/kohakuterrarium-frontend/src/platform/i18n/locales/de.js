@@ -264,6 +264,8 @@ export default {
   "settings.desktop.keychainTitle": "API-Schlüssel im System-Schlüsselbund speichern",
   "settings.desktop.keychainHint":
     "Die Schlüssel der Anbieter wandern aus der Schlüsseldatei nach {backend}. Beim Ausschalten kommen sie zurück.",
+  "settings.desktop.keychainLocked":
+    "{variable} ist in der Umgebung von KT gesetzt und bestimmt das. Um hier zu wählen, die Variable entfernen und KT neu starten.",
   "settings.desktop.keychainFailed":
     "Die Schlüssel konnten nicht verschoben werden. Es wurde nichts geändert.",
   "desktop.openFailed": "{path} konnte nicht geöffnet werden: {reason}",
@@ -348,6 +350,9 @@ export default {
   "settings.mcp.args": "Argumente (durch Leerzeichen getrennt)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "Server hinzufügen",
+  "settings.mcp.nameTaken":
+    "Es gibt bereits einen Server mit diesem Namen; beim Speichern wird er ersetzt.",
+  "settings.mcp.replace": "Ersetzen",
   "settings.mcp.added": 'MCP-Server "{name}" hinzugefügt',
   "settings.mcp.addFailed": "Hinzufügen des MCP-Servers fehlgeschlagen",
   "settings.mcp.removed": 'MCP-Server "{name}" entfernt',
@@ -370,6 +375,9 @@ export default {
   "settings.mcp.usageNone": "Wird von keiner installierten Kreatur oder Terrarium referenziert.",
   "settings.mcp.saved": ({ name }) => `MCP-Server "${name}" gespeichert`,
   "settings.mcp.saveFailed": "Speichern des MCP-Servers fehlgeschlagen",
+  "settings.mcp.newer":
+    "Dieser Server wurde anderswo geändert, seit du ihn geöffnet hast. Speichern überschreibt diese Änderung.",
+  "settings.mcp.loadNewer": "Neuere Einstellungen laden",
   "settings.mcp.removeFailed": "Entfernen fehlgeschlagen",
   "settings.mcp.transportStdio": "stdio (Subprozess)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP (empfohlen für Remote)",
@@ -1533,6 +1541,8 @@ export default {
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+  "graph.asks.count": ({ n }) => (n === 1 ? "1 wartet auf dich" : `${n} warten auf dich`),
+  "graph.asks.next": "Chat der nächsten Kreatur öffnen, die auf dich wartet",
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":
@@ -1635,7 +1645,6 @@ export default {
   "settings.drive.records": "Einträge:",
   "settings.drive.section.limits": "Zeitplanung und Grenzen",
   "settings.drive.section.retry": "Wiederholen und Warten",
-  "settings.drive.section.retention": "Aufbewahrung",
   "settings.drive.section.budgets": "Größengrenzen (Bytes)",
   "settings.drive.field.dispatcherConcurrency": "Gleichzeitige Zustellungen",
   "settings.drive.field.maxActivePerCreature": "Aktive je Kreatur, höchstens",
@@ -1645,12 +1654,6 @@ export default {
   "settings.drive.field.initialBackoff": "Erste Wartezeit (s)",
   "settings.drive.field.maxBackoff": "Längste Wartezeit (s)",
   "settings.drive.field.jitter": "Streuung (0–1)",
-  "settings.drive.field.terminalDays": "Beendete (Tage)",
-  "settings.drive.field.deadLetterDays": "Unzustellbare (Tage)",
-  "settings.drive.field.ackedDeliveryDays": "Bestätigte Zustellungen (Tage)",
-  "settings.drive.field.supersededDeliveryDays": "Ersetzte Zustellungen (Tage)",
-  "settings.drive.field.progressMaxCount": "Fortschrittseinträge, höchstens",
-  "settings.drive.field.progressMaxAgeDays": "Fortschritt aufbewahren (Tage)",
   "settings.drive.field.specMaxBytes": "Beschreibung, max. Bytes",
   "settings.drive.field.presentationMaxBytes": "Darstellung, max. Bytes",
   "settings.drive.field.metadataMaxBytes": "Metadaten, max. Bytes",

@@ -40,20 +40,24 @@ DEFAULT_DENY_PATHS: tuple[str, ...] = (
 
 _FS_LEVELS: tuple[str, ...] = ("deny", "workspace", "broad")
 _NETWORK_LEVELS: tuple[str, ...] = ("deny", "allow")
-_SYSCALL_LEVELS: tuple[str, ...] = ("pure", "fs", "shell", "any")
-_TMP_LEVELS: tuple[str, ...] = ("private", "shared")
-_ENV_LEVELS: tuple[str, ...] = ("filtered", "inherit")
+SYSCALL_LEVELS: tuple[str, ...] = ("pure", "fs", "shell")
 _RISK_LEVELS: tuple[str, ...] = ("safe", "low", "medium", "high")
 
 _AXIS_LEVELS: dict[str, tuple[str, ...]] = {
     "fs_read": _FS_LEVELS,
     "fs_write": _FS_LEVELS,
     "network": _NETWORK_LEVELS,
-    "syscall": _SYSCALL_LEVELS,
-    "tmp": _TMP_LEVELS,
-    "env": _ENV_LEVELS,
+    "syscall": SYSCALL_LEVELS,
     "risk": _RISK_LEVELS,
 }
+
+# What a config may still say of a sandbox and nothing acts on.
+WITHOUT_EFFECT: tuple[str, ...] = ("env", "tmp")
+
+
+def current_syscall(level: Any) -> Any:
+    """The offered level that ``level`` stands for."""
+    return "shell" if level == "any" else level
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,14 +68,13 @@ class SandboxProfile:
     fs_write: str = "deny"
     network: str = "deny"
     syscall: str = "pure"
-    tmp: str = "private"
-    env: str = "filtered"
     risk: str = "safe"
     fs_deny: tuple[str, ...] = field(default_factory=lambda: DEFAULT_DENY_PATHS)
     network_allowlist: tuple[str, ...] = field(default_factory=tuple)
     name: str = "custom"
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "syscall", current_syscall(self.syscall))
         for axis, levels in _AXIS_LEVELS.items():
             value = getattr(self, axis)
             if value not in levels:
@@ -94,8 +97,6 @@ class SandboxProfile:
             "fs_write": self.fs_write,
             "network": self.network,
             "syscall": self.syscall,
-            "tmp": self.tmp,
-            "env": self.env,
             "risk": self.risk,
             "fs_deny": list(self.fs_deny),
             "network_allowlist": list(self.network_allowlist),
@@ -109,8 +110,6 @@ class SandboxProfile:
             fs_write=str(data.get("fs_write", "deny")),
             network=str(data.get("network", "deny")),
             syscall=str(data.get("syscall", "pure")),
-            tmp=str(data.get("tmp", "private")),
-            env=str(data.get("env", "filtered")),
             risk=str(data.get("risk", "safe")),
             fs_deny=tuple(data.get("fs_deny", DEFAULT_DENY_PATHS) or ()),
             network_allowlist=tuple(data.get("network_allowlist") or ()),
@@ -153,8 +152,6 @@ def profile_intersection(
         fs_write=narrower_axis("fs_write", left.fs_write, right.fs_write),
         network=narrower_axis("network", left.network, right.network),
         syscall=narrower_axis("syscall", left.syscall, right.syscall),
-        tmp=narrower_axis("tmp", left.tmp, right.tmp),
-        env=narrower_axis("env", left.env, right.env),
         risk=risk_max(left.risk, right.risk),
         fs_deny=tuple(sorted(set(left.fs_deny) | set(right.fs_deny))),
         network_allowlist=_intersect_network_allowlist(

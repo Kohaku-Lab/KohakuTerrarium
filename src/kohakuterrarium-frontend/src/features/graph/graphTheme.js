@@ -8,7 +8,9 @@
 
 import { GEM } from "@/design/format/colors"
 import { machineName } from "@/features/cluster/machineName"
-import { HOST_SITE } from "@/features/graph/model/data/model"
+import { HOST_SITE, asksUser } from "@/features/graph/model/data/model"
+
+export { asksUser }
 
 export const EDGE_COLOR = Object.freeze({
   channel: GEM.aquamarine.main,
@@ -43,10 +45,13 @@ export function statusStyle(status) {
 
 /** What the sign of a creature shows: that it asks the user something, or that its service does not answer, goes before working and idle. */
 export function shownStatus(creature) {
-  const { asks, outage, status } = creature
-  if (status !== "busy" && status !== "idle") return status
-  return asks ? "asks" : outage ? "outage" : status
+  const { outage, status } = creature
+  if (asksUser(creature)) return "asks"
+  return outage && (status === "busy" || status === "idle") ? "outage" : status
 }
+
+/** The frame of the card of a creature that waits for the user. */
+export const ASKS_FRAME = "border-amber ring-2 ring-amber/40"
 
 const STATUS_KEY = Object.freeze({ asks: "touch.ask.waits", outage: "outage.state" })
 

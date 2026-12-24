@@ -62,7 +62,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 11 finds words by their beginning, and Chinese, Japanese and Korean
 # ones inside a sentence.
 # Version 12 has the latest exchange of sessions that ran on another machine.
-SCHEMA_VERSION = 12
+# Version 13 has what was said first as the preview.
+SCHEMA_VERSION = 13
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -91,6 +92,7 @@ class SessionIndexEntry:
     file_mtime: float
     file_size: int
 
+    # What was said first.
     preview: str
     config_path: str
     agents: list[str]
@@ -262,8 +264,9 @@ class SessionIndexEntry:
 
     @property
     def shown(self) -> str:
-        """What a list calls the session: its title, else what it is about; "" when new."""
-        said = (self.title, self.summary, self.last_user, self.preview)
+        """What a list calls the session: its title, else what it is about, else what was
+        said first in it; "" when new."""
+        said = (self.title, self.summary, self.preview)
         return next((text for text in said if text.strip()), "")
 
     @classmethod

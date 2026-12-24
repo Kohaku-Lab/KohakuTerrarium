@@ -152,7 +152,7 @@ async function toggle(module, enabled) {
   notice.value = ""
   let failure = ""
   try {
-    const result = sessionId ? await moduleAPI.toggle(sessionId, creatureId, module.type, module.name) : await moduleDefaultsAPI.patch(module.type, module.name, { enabled })
+    const result = sessionId ? await moduleAPI.toggle(sessionId, creatureId, module.type, module.name, enabled) : await moduleDefaultsAPI.patch(module.type, module.name, { enabled })
     module.enabled = result.enabled
     if (result.warning) notice.value = t("settings.modules.toggleWarning", { name: module.name, warning: result.warning })
   } catch (err) {

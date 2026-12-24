@@ -157,7 +157,11 @@ def _write_configs(server, root: Path) -> None:
         config = {
             "name": creature,
             "system_prompt": f"You are {creature}.",
-            "controller": {"llm": f"{model}/m", "tool_format": "native"},
+            "controller": {
+                "llm": f"{model}/m",
+                "tool_format": "native",
+                "temperature": 0.3,
+            },
             "subagents": [{"name": "explore", "type": "builtin"}],
             "input": {"type": "none"},
             "output": {"type": "none"},
@@ -237,23 +241,36 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             await rests(bob, "completed")
             went_on = server.chats[3]["messages"]
             assert "write the plan" in _texts(server.chats[3])
-            assert went_on[-1]["content"] == GO_ON_TEXT
+            assert went_on[-1]["content"].endswith(GO_ON_TEXT)
             assert "The plan." in _texts(server.chats[4])
+
+            # Another key is saved between two turns: the next one uses it at once.
+            server.key = "newer"
+            save_api_key("relay", "newer")
+            before = len(server.chats)
+            assert (await bob.agent.run("read it again")).ok
+            assert len(server.chats) == before + 1
 
             # A wrong address is corrected while they run.
             server.script.clear()
+            before = len(server.chats)
             backend = {"name": "relay", "backend_type": "openai"}
             wrong = server.base_url.removesuffix("/v1") + "/shop"
             save_backend(LLMBackend(**backend, base_url=wrong))
             alice.agent.switch_model("relay/m")
             result = await alice.agent.run("next", raise_on_error=False)
             assert result.error_details["refusal"]["kind"] == "address"
+            await wait_until(lambda: len(server.chats) == before + 1, timeout=20)
             await rests(bob, "completed")
             save_backend(LLMBackend(**backend, base_url=server.base_url))
+            asked = len(server.chats)
             assert alice.go_on()
             await rests(alice, "completed")
+            # What her config writes about the model goes along to the right address.
+            assert server.chats[asked]["temperature"] == 0.3
 
             # A sub-agent that is refused gives its parent the reason to work with.
+            await wait_until(lambda: len(server.chats) == asked + 2, timeout=20)
             await rests(bob, "completed")
             for edge in engine.list_output_wiring(alice):
                 await engine.unwire_output(alice, edge["id"])

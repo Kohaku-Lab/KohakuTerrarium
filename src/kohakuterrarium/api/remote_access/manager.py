@@ -54,7 +54,7 @@ class RemoteAccess:
         self.folder = folder
         self.desk = PairingDesk(self._note_change)
         self.devices = DeviceStore(folder / "devices.json")
-        self.connections = Connections(self._note_change)
+        self.connections = Connections(self._note_change, self.devices.ids)
         self._app = app
         self._given_ways = ways
         self.public = public or PublicRequests(AppState({"auth_config": AuthConfig()}))
