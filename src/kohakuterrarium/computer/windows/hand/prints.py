@@ -54,13 +54,6 @@ class _Sheet:
         self._gdi.DeleteDC(self.context)
 
 
-def _is_one_colour(image: Image.Image) -> bool:
-    few = image.resize((16, 16), Image.NEAREST)
-    return all(
-        all(low == high for low, high in some.getextrema()) for some in (few, image)
-    )
-
-
 class Print:
     """One window, drawn again and again; tells whether it looks different."""
 
@@ -133,11 +126,7 @@ class Print:
             return False, None
         left, top = frame[0] - box.left, frame[1] - box.top
         inside = (left, top, left + frame[2], top + frame[3])
-        image = now.image(tuple(round(edge * share) for edge in inside))
-        if _is_one_colour(image):
-            # one colour is what a window gives that Windows cannot draw
-            return True, None
-        return True, image
+        return True, now.image(tuple(round(edge * share) for edge in inside))
 
     def _drawn_at(self) -> float:
         """How large the program draws, of the size it has on the monitor."""

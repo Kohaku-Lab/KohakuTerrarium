@@ -121,7 +121,7 @@ async def main() -> None:
             left = await asyncio.to_thread(close_programs, api, desk)
             said = {"left": left}
         else:
-            with view.beside(request["op"] == "step"):
+            with view.beside(request):
                 said = await _answered(hand.answer, request)
         write(request, said)
     if left is None:

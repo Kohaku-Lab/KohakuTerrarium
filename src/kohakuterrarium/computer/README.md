@@ -128,8 +128,10 @@ picture is put together from the windows of the desk alone.
   them lie behind the user's.
 - **The live view** (`hand/view.py`) has each window drawn by Windows (`PrintWindow`) and
   compared: 30 times a second while something moves, four times a second when not, never
-  when nobody watches. The driver, which takes a tenth of a second, is asked once a second
-  for windows Windows cannot draw. The hand answers `view` beside a step that runs.
+  when nobody watches. Windows may draw black or an old picture of a program that the
+  graphics card draws, so the driver, which takes a tenth of a second, is asked for its
+  own: before a window is first shown, after a step, and every five seconds. A window
+  where the two differ is shown as the driver sees it. `view` is answered beside a step.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to

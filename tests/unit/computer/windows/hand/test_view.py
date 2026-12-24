@@ -11,13 +11,16 @@ from kohakuterrarium.computer.windows.hand.view import DeskView
 from tests.helpers.fake_windows import FakeApi, FakeDriver, FakePrint, desk_of
 
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 128, 0)
+CLICK = {"op": "step", "step": {"do": "click"}}
+SCRIPT = {"op": "step", "step": {"do": "run"}}
 
 
 @pytest.fixture
 def api(monkeypatch):
     monkeypatch.setattr(module, "MOVING_EVERY_S", 0.005)
     monkeypatch.setattr(module, "STILL_EVERY_S", 0.01)
-    monkeypatch.setattr(module, "DRIVER_EVERY_S", 0.0)
+    monkeypatch.setattr(module, "DRIVER_EVERY_S", 0.005)
+    monkeypatch.setattr(module, "SETTLED_S", 0.02)
     api = FakeApi()
     api.open(1, "Paint", (150, 80, 400, 300), colour="blue")
     return api
@@ -25,14 +28,16 @@ def api(monkeypatch):
 
 @pytest.fixture
 def view(api):
-    asked, undrawn, freed = [], set(), []
+    asked, black, frozen, freed = [], set(), set(), []
+    driver = FakeDriver(api)
     view = DeskView(
         desk_of(api),
-        FakeDriver(api),
-        lambda window: FakePrint(api, window, undrawn, asked, freed),
+        driver,
+        lambda window: FakePrint(api, window, black, frozen, asked, freed),
         api,
     )
-    view.asked, view.undrawn, view.freed = asked, undrawn, freed
+    view.asked, view.black, view.frozen, view.freed = asked, black, frozen, freed
+    view.driver = driver
     return view
 
 
@@ -81,13 +86,50 @@ async def test_a_window_that_moves_or_goes_is_a_change_too(view, api):
     assert not near(image, (500, 450), BLUE)
 
 
-async def test_the_driver_draws_what_windows_cannot_but_never_during_a_step(view, api):
-    view.undrawn.add(1)
+async def test_a_window_that_windows_draws_black_never_shows_so(view, api):
+    view.black.add(1)
     first, image = await look(view)
     assert near(image, (100, 100), BLUE)
-    with view.beside(step=True):
+    api.there[1].colour = "red"
+    _, image = await look(view, first)
+    assert near(image, (100, 100), RED)
+
+
+async def test_a_window_that_stays_old_after_a_step_is_seen_through(view, api):
+    first, _ = await look(view)
+    view.frozen.add(1)
+    with view.beside(CLICK):
+        api.there[1].colour = "red"
+        assert await look(view, first, wait=0.03) == (first, None)
+    second, image = await look(view, first)
+    assert near(image, (100, 100), RED)
+    # Windows draws it right again, and is taken for it
+    view.frozen.clear()
+    await look(view, second, wait=0.1)
+    asked = view.driver.pictures
+    await look(view, second, wait=0.1)
+    assert view.driver.pictures == asked
+
+
+async def test_the_driver_is_free_during_a_step_but_helps_beside_a_script(view, api):
+    view.black.add(1)
+    first, _ = await look(view)
+    with view.beside(CLICK):
+        asked = view.driver.pictures
         api.there[1].colour = "green"
         assert await look(view, first, wait=0.03) == (first, None)
+        assert view.driver.pictures == asked
+    with view.beside(SCRIPT):
+        _, image = await look(view, first)
+        assert near(image, (100, 100), GREEN)
+
+
+async def test_a_program_that_does_not_answer_holds_no_picture_up(view, api):
+    api.open(2, "Slow", (600, 80, 200, 200), colour="red")
+    view.driver.silent.add(2)
+    first, image = await look(view)
+    assert near(image, (100, 100), BLUE)
+    api.there[1].colour = "green"
     _, image = await look(view, first)
     assert near(image, (100, 100), GREEN)
 
