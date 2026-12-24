@@ -3,6 +3,7 @@
  * machine of its first part is away.
  */
 
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useChatStore } from "@/features/chat/store/chat"
 import { moveDrafts } from "@/features/session/chat/drafts"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
@@ -27,8 +28,8 @@ function placeIn(loaded, tab, before) {
 }
 
 /**
- * Let `tab` show `loaded` where its reader was, with what is typed there; a tab nobody
- * looks at moves no other one.
+ * Let `tab` show `loaded` where its reader was, with what is typed there and the pearl it
+ * was opened for; a tab nobody looks at moves no other one.
  */
 export function followJoined(tab, before, loaded) {
   const tabs = useTabsStore()
@@ -37,6 +38,7 @@ export function followJoined(tab, before, loaded) {
   const { config_name, type } = loaded
   const read = useChatStore(tab.target).activeTab
   moveDrafts(tab.target, loaded.id, place && read ? { [read]: place } : {})
+  useWantedPearl().move(tab.target, loaded.id)
   tabs.followSession(tab.target, loaded.id, { config_name, type, initialTab: place })
   if (place && moves) useChatStore(loaded.id).openTab(place)
 }

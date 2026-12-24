@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useChatStore } from "@/features/chat/store/chat"
 import { draftKeyFor } from "@/features/session/chat/drafts"
 import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
@@ -52,6 +53,14 @@ describe("a tab whose session was joined to another one", () => {
     expect(tabs.tabs.map(({ target }) => target)).toEqual(["team"])
     expect(useChatStore("team").activeTab).toBe(place)
     expect(localStorage.getItem(draftKeyFor("team", place))).toBe(at ? "half a thought" : null)
+  })
+
+  it("takes along the pearl it was opened for", () => {
+    const tabs = open("solo")
+    const wanted = useWantedPearl()
+    wanted.want("solo", { pearlId: "chart", creature: "otto" })
+    followJoined(tabs.byId["attach:solo"], null, JOINED)
+    expect(wanted.bySession).toEqual({ team: { pearlId: "chart", creature: "otto" } })
   })
 
   it("leaves the team the canvas and the tab it has of its own", () => {
