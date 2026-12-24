@@ -2705,6 +2705,9 @@ class TestKtuiWorkflow:
             ScriptEntry("you said blue"),
             slow,
             ScriptEntry("all of it"),
+            ScriptEntry("under way " * 24, "big job", 0.3),
+            ScriptEntry("the second first", match="and lastly"),
+            ScriptEntry("then the first", match="and firstly"),
             ScriptEntry(_handed_in(tmp_path), match="mend it"),
             ScriptEntry("mended, and I go on"),
             ScriptEntry("then I leave it out", match="without the lamp"),
@@ -2858,6 +2861,18 @@ class TestKtuiWorkflow:
         await _until(lambda: "all of it" in screen(), "the reply to the others")
         assert said().count("hurry please") == screen().count("hurry please") == 3
         assert "queued" not in screen()
+
+        # ctrl+s in the empty input sends the last of them alone, the other goes on waiting
+        await _type(app, "a big job")
+        await _until(lambda: "under way" in screen(), "the big job begun")
+        await _type(app, "and firstly")
+        await _type(app, "and lastly")
+        await _until(lambda: "ctrl+s send now" in screen(), "the key for it")
+        await _settled()
+        app.inject({"key": "ctrl+s"})
+        await _until(lambda: "then the first" in screen(), "the reply to the other")
+        assert said()[-3:] == ["a big job", "and lastly", "and firstly"]
+        assert "the second first" in screen() and "queued" not in screen()
         await _work_handed_in(shell, app, tmp_path, url)
 
         await _type(app, "/help")

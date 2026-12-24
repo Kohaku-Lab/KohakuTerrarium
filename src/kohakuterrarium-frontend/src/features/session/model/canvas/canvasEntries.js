@@ -51,7 +51,7 @@ export function canvasEntries({
 }) {
   const pictures = new Set([
     ...pearls
-      .filter((pearl) => pearl.kind === "image")
+      .filter((pearl) => ["image", "video"].includes(pearl.kind))
       .flatMap((pearl) => pearl.versions.map((version) => version.artifact)),
     ...deleted.artifacts,
   ])

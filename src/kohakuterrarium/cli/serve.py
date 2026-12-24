@@ -15,6 +15,7 @@ from kohakuterrarium.cli._config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
 )
+from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.words import say, serve as sentences, told
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
@@ -630,6 +631,7 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
         print(say("The KT server is not running."))
         return 0
 
+    since = time.time()
     try:
         _ask_to_end(runtime["state"], pid)
     except OSError as e:
@@ -649,6 +651,7 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
 
     _remove_runtime_files()
     print(say("The KT server has stopped (process {pid}).", pid=pid))
+    tell_unsaved(since)
     return 0
 
 
@@ -780,6 +783,7 @@ def serve_restart_cli(args: argparse.Namespace) -> int:
 
 def run_server_internal(args: argparse.Namespace) -> int:
     """Run the internal foreground web-server entry point."""
+    since = time.time()
     run_web_server(
         host=args.host,
         port=args.port,
@@ -792,6 +796,8 @@ def run_server_internal(args: argparse.Namespace) -> int:
         lab_token=getattr(args, "lab_token", None),
         idle_exit=getattr(args, "idle_exit", None),
     )
+    if getattr(args, "in_terminal", False):
+        tell_unsaved(since)
     return 0
 
 

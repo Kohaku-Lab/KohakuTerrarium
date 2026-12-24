@@ -6,8 +6,6 @@ from ctypes import wintypes
 
 from kohakuterrarium.computer.windows.hand.entrance.keys import key_event
 
-# The user typed this short a time ago: a key held for the creature could meet theirs.
-TYPES_MS = 1000
 _DOWN, _UP, _CHARACTER = 0x100, 0x101, 0x102
 _DOWN_WITH_ALT, _UP_WITH_ALT, _ALT_IS_HELD = 0x104, 0x105, 0x20000000
 _RELEASED, _EXTENDED = 0xC0000000, 0x01000000
@@ -41,12 +39,12 @@ class Keyboard:
         ]
         user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
 
-    def meets_user(self, window: int) -> int:
-        """The front window when the user types in it and it shares its keys with this
-        one, as two windows of one program do; or 0."""
+    def shared_with(self, window: int) -> int:
+        """The front window when it shares its keys with this one, as two windows of one
+        program do; or 0."""
         front = self._api.front()
         shares = front and self._thread(front) == self._thread(window)
-        return front if shares and self._api.idle_ms() < TYPES_MS else 0
+        return front if shares else 0
 
     def is_needed(self, window: int) -> bool:
         """Whether the part that listens loses the keys of the driver."""

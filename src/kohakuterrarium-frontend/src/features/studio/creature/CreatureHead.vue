@@ -17,7 +17,7 @@
     <KButton size="sm" variant="secondary" :disabled="!dirty || saving" @click="$emit('discard')">
       {{ t("studio.frame.discard") }}
     </KButton>
-    <KButton size="sm" variant="primary" :icon="saving ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-save'" :disabled="!dirty || saving" @click="$emit('save')">
+    <KButton size="sm" variant="primary" :icon="saving ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-save'" :disabled="!dirty || saving" title="Ctrl/Cmd-S" @click="$emit('save')">
       {{ saving ? t("studio.frame.saving") : t("studio.frame.save") }}
     </KButton>
   </div>

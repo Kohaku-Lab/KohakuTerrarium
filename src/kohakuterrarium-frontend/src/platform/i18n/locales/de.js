@@ -77,8 +77,7 @@ export default {
   "sessions.failedTitle": "Sitzungen konnten nicht geladen werden",
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
   "sessions.noSavedHint": "KT speichert jede Sitzung von selbst. Beginne eine mit „Neue Sitzung“.",
-  "sessions.searchPlaceholder":
-    "Sitzungen nach Name, Konfiguration, Kreaturen oder Vorschau durchsuchen...",
+  "sessions.searchPlaceholder": "Titel, Zusammenfassung, Ordner, Kreaturen und Gesagtes",
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
   "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
   "sessions.resuming": "Wird fortgesetzt...",
@@ -559,22 +558,14 @@ export default {
   "studio.creature.identity.reasoningHint":
     "Wie gründlich das Modell nachdenkt. Übernehmen = Standard des Modells.",
   "studio.creature.identity.toolFormatHint":
-    "Wie Werkzeugaufrufe übergeben werden – native nutzt die Werkzeug-API des Modells.",
+    "Wie sie Werkzeugaufrufe schreibt. native ist das, wofür heutige Modelle gemacht sind.",
   "studio.creature.identity.temperatureHint": "Leer: Standard des Modells.",
   "studio.creature.identity.temperatureDefault": "Standard (vom Modell)",
   "studio.creature.identity.maxMessages": "Max. Nachrichten",
   "studio.creature.identity.maxMessagesPlaceholder": "0 (unbegrenzt)",
-  "studio.creature.identity.modelHint":
-    "Das Modell wählst du unten in der Statusleiste. Ohne Auswahl entscheidet, wer die Kreatur startet.",
 
   // ─── Model picker (status footer) ───────────────────────────
-  "studio.model.pickerTitle": "Modell wählen",
   "studio.model.refresh": "Neu laden",
-  "studio.model.letUserChoose": "Beim Start wählen lassen (Standard übernehmen)",
-  "studio.model.letUserChooseHint":
-    "Kein Modell festlegen – es gilt der eingestellte Standard (`kt model default`).",
-  "studio.model.letUserChooseShort": "Standard der Nutzer",
-  "studio.model.orPick": "Oder eine bestimmte Vorgabe wählen",
   "studio.model.userDefault": "Standard",
   "studio.model.notAvailable": "(nicht verfügbar)",
 
@@ -599,44 +590,37 @@ export default {
 
   "studio.common.loading": "Wird geladen…",
   "studio.common.error": "Fehler",
-  "studio.common.empty": "Noch nichts hier.",
   "studio.common.cancel": "Abbrechen",
   "studio.common.confirm": "Bestätigen",
   "studio.common.delete": "Löschen",
   "studio.common.close": "Schließen",
 
-  "studio.creature.pool.title": "Modulsammlung",
+  "studio.creature.pool.title": "Was sie nutzen kann",
   "studio.creature.pool.noTools": "Keine Werkzeuge im Katalog.",
   "studio.creature.pool.noSubagents": "Keine Sub-Agenten im Katalog.",
   "studio.creature.pool.noTriggers": "Keine Trigger im Katalog.",
   "studio.creature.pool.noPlugins": "Keine Plugins im Katalog.",
 
-  "studio.creature.identity.title": "Steckbrief",
   "studio.creature.identity.name": "Name",
   "studio.creature.identity.version": "Version",
-  "studio.creature.identity.baseConfig": "Basiskonfiguration",
-  "studio.creature.identity.noBase": "(keine – eigenständige Kreatur)",
+  "studio.creature.identity.baseConfig": "Baut auf",
+  "studio.creature.identity.noBase": "(nichts, eigenständig)",
   "studio.creature.identity.description": "Beschreibung",
   "studio.creature.identity.noDescription": "(keine Beschreibung)",
-  "studio.creature.identity.controller": "Controller",
-  "studio.creature.identity.modelDefault": "(Standard aus `kt model default`)",
   "studio.creature.identity.reasoning": "Reasoning-Aufwand",
   "studio.creature.identity.toolFormat": "Werkzeugformat",
   "studio.creature.identity.temperature": "Temperature",
 
   "studio.creature.systemPrompt.title": "System-Prompt",
   "studio.creature.systemPrompt.none": "(kein System-Prompt eingerichtet)",
-  "studio.creature.systemPrompt.modeConcat": "concat – wird an den Prompt von {base} angefügt",
-  "studio.creature.systemPrompt.modeReplace": "replace – der Prompt der Basis wird verworfen",
+  "studio.creature.systemPrompt.modeConcat": "Folgt auf den Prompt von {base}",
+  "studio.creature.systemPrompt.modeReplace": "Ersetzt den Prompt der Kreatur, auf der sie aufbaut",
 
-  "studio.creature.modules.title": "Eingebundene Module",
-  "studio.creature.modules.empty":
-    "Keine Module eingebunden. Klicke links auf Einträge, um sie hinzuzufügen.",
-  "studio.creature.modules.addHint":
-    "Klicke in der Sammlung auf einen Eintrag, um ihn hinzuzufügen – oder nutze den Knopf „Hinzufügen“ im Bereich rechts.",
+  "studio.creature.modules.title": "Was sie nutzt",
+  "studio.creature.modules.empty": "Noch nichts. Ein Klick links fügt etwas hinzu.",
   "studio.creature.modules.remove": "Entfernen",
-  "studio.creature.modules.convertOverride": "In eigenen Eintrag umwandeln",
-  "studio.creature.modules.inheritedFrom": "geerbt von base_config",
+  "studio.creature.modules.convertOverride": "Für diese Kreatur einstellen",
+  "studio.creature.modules.inheritedFrom": "Kommt von der Kreatur, auf der sie aufbaut",
   "studio.creature.modules.expand": "Optionen aufklappen",
   "studio.creature.modules.collapse": "Einklappen",
 
@@ -647,24 +631,8 @@ export default {
   "studio.creature.advanced.mcp": "MCP-Server",
   "studio.creature.advanced.compact": "Verdichtung",
 
-  "studio.creature.detail.summary": "Zusammenfassung",
-  "studio.creature.detail.catalog": "Katalogeintrag",
-  "studio.creature.detail.slot": "Eingebundener Slot",
-  "studio.creature.detail.name": "Kreatur",
-  "studio.creature.detail.resolvedModel": "Wirksames Modell",
-  "studio.creature.detail.inheritance": "Vererbung",
-  "studio.creature.detail.tools": "Werkzeuge",
-  "studio.creature.detail.subagents": "Sub-Agenten",
-  "studio.creature.detail.triggers": "Trigger",
-  "studio.creature.detail.plugins": "Plugins",
-  "studio.creature.detail.hoverHint":
-    "Fahre in der Sammlung oder der Liste über einen Eintrag, um Einzelheiten zu sehen.",
-  "studio.creature.detail.noDescription": "(keine Beschreibung verfügbar)",
-  "studio.creature.detail.executionMode": "Ausführungsart",
-  "studio.creature.detail.needsContext": "Braucht Kontext",
   "studio.creature.detail.add": "Hinzufügen",
   "studio.creature.detail.remove": "Entfernen",
-  "studio.creature.detail.wired": "eingebunden",
 
   "studio.creature.validation.warnings": ({ count }) =>
     count === 1 ? "1 Einstellung ohne Wirkung" : `${count} Einstellungen ohne Wirkung`,
@@ -691,9 +659,9 @@ export default {
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Formular",
   "studio.module.mode.simpleHint": "Formularbasierter Editor. Sicher für die meisten Werkzeuge.",
-  "studio.module.mode.raw": "Rohtext",
+  "studio.module.mode.raw": "Ganze Datei",
   "studio.module.mode.rawHint": "Den vollständigen Python-Quelltext direkt bearbeiten.",
-  "studio.module.raw.auto": "Rohmodus",
+  "studio.module.raw.auto": "nur als Datei",
   "studio.module.refused.body": "{part}, Zeile {line} ist kein gültiges Python: {reason}",
   "studio.module.refused.source": "Zeile {line} ist kein gültiges Python: {reason}",
   "studio.module.refused.toForm": "Das Formular kann diesen Quelltext nicht anzeigen: {reason}",
@@ -703,8 +671,7 @@ export default {
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
     `Für ${kind} gibt es noch keinen formularbasierten Editor.`,
-  "studio.module.simpleNotAvailableHint":
-    "Wechsle oben in den Rohmodus, um den vollständigen Python-Quelltext direkt zu bearbeiten.",
+  "studio.module.simpleNotAvailableHint": "Wechsle oben zur ganzen Datei, um es zu bearbeiten.",
 
   "studio.module.guard.notEditable": ({ kind, name }) =>
     `${kind}/${name} ist hier nicht bearbeitbar.`,
@@ -713,41 +680,36 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `Keine Arbeitsbereichsdatei für ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Erstelle es über das Dashboard oder prüfe den Namen.",
+  "studio.module.notFound.hint": "Erstelle es im Studio oder prüfe den Namen.",
 
-  "studio.module.preview.title": "Verbraucher-Vorschau",
-  "studio.module.preview.hint":
-    "Was eine Kreatur sieht, wenn sie dieses Modul einbindet. Wird nach jedem Speichern aktualisiert.",
-  "studio.module.preview.schemaTitle": "Optionsformular",
-  "studio.module.preview.noParams": "Keine konfigurierbaren Optionen für dieses Modul.",
+  "studio.module.preview.schemaTitle": "Optionen, die eine Kreatur setzen kann",
   "studio.module.preview.usedInTitle": "Genutzt von Kreaturen",
   "studio.module.preview.renameTitle": "Umbenennen trennt bestehende Einbindungen",
   "studio.module.preview.renameHint": ({ old, count }) =>
     `${count === 1 ? "1 Kreatur bindet" : `${count} Kreaturen binden`} derzeit ${old} ein. Ohne Anpassung dieser Einbindungen schlägt es nach dem Umbenennen zur Laufzeit fehl.`,
 
-  "studio.module.peers.empty": "Noch keine anderen Arbeitsbereichs-Module dieser Art.",
-
-  "studio.module.form.identity": "Steckbrief",
+  "studio.module.form.identity": "Grunddaten",
   "studio.module.form.toolName": "Werkzeugname",
   "studio.module.form.toolNameHint":
-    "snake_case. Dateiname ohne Endung und Kennung in Werkzeugaufrufen.",
+    "So ruft das Modell es auf, so heißt auch die Datei: like_this.",
   "studio.module.form.className": "Klassenname",
   "studio.module.form.classNameHint": "PascalCase. Leer: wird aus dem Werkzeugnamen abgeleitet.",
   "studio.module.form.description": "Beschreibung",
   "studio.module.form.descriptionHint":
-    "Eine Zeile, die der Controller bei der Werkzeugauswahl sieht.",
+    "Das liest das Modell, wenn es entscheidet, ob es das nutzt.",
   "studio.module.form.descriptionPlaceholder": "Was dieses Werkzeug tut.",
   "studio.module.form.behavior": "Verhalten",
   "studio.module.form.executionMode": "Ausführungsart",
   "studio.module.form.executionModeHint":
-    "direct = wartet auf das Ergebnis, background = läuft nebenher und meldet sich, stateful = über mehrere Runden.",
-  "studio.module.form.flags": "Schalter",
-  "studio.module.form.needsContext": "ToolContext übergeben (working_dir, session, …)",
-  "studio.module.form.requireManualRead": "Vor der Nutzung muss ##info## gelesen werden",
+    "direct: Die Kreatur wartet auf die Antwort. background: Sie macht weiter und erfährt es später. stateful: über mehrere Runden.",
+  "studio.module.form.needsContext":
+    "Der Code bekommt auch `context`: den Arbeitsordner, die Sitzung",
+  "studio.module.form.requireManualRead":
+    "Die Kreatur muss vor der ersten Nutzung die Dokumentation lesen",
   "studio.module.form.params": "Parameter",
-  "studio.module.form.executeBody": "Inhalt von _execute",
+  "studio.module.form.executeBody": "Code",
   "studio.module.form.executeBodyHint":
-    "Der Inhalt von `async def _execute(self, args)`. Gibt ein ToolResult zurück.",
+    'Python. args enthält die Parameter von oben; geantwortet wird mit return ToolResult(output="…").',
 
   "studio.module.params.empty": "Noch keine Parameter.",
   "studio.module.params.add": "Parameter hinzufügen",
@@ -758,12 +720,11 @@ export default {
   "studio.module.params.moveUp": "Nach oben",
   "studio.module.params.moveDown": "Nach unten",
 
-  "studio.module.doc.sectionTitle": "Skill-Dokumentation",
+  "studio.module.doc.sectionTitle": "Dokumentation",
   "studio.module.doc.edit": "Bearbeiten",
-  "studio.module.doc.empty":
-    "Noch keine begleitende .md-Datei; klicke auf Bearbeiten, um eine anzulegen. Das Framework stellt sie zur Laufzeit über `##info##` bereit.",
+  "studio.module.doc.empty": "Noch nichts geschrieben.",
   "studio.module.doc.hint":
-    "Markdown-Datei neben der Moduldatei. Die Kreatur liest sie, wenn sie die vollständige Dokumentation des Werkzeugs anfordert.",
+    "Das liest die Kreatur, wenn sie wissen will, wie man es benutzt. Eine Markdown-Datei neben dem Modul.",
   "studio.module.doc.tabLabel": "Dokumentation",
   "studio.module.doc.headTitle": "Dokumentation – {name}",
   "studio.module.doc.confirmClose":
@@ -1202,7 +1163,7 @@ export default {
   "shell.tab.closeLeft": "Tabs links davon schließen",
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
-  "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.dashboardLocked": "Der Labor-Tab lässt sich nicht schließen",
   "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",
@@ -1215,6 +1176,8 @@ export default {
   "shell.stats.storage": "Speicher",
   "shell.stats.savedSessions": "Gespeicherte Sitzungen",
   "shell.stats.sessionData": "Sitzungsdaten",
+  "shell.stats.oldFiles": "Alte Sitzungsdateien",
+  "shell.stats.searchIndexes": "Suchindizes",
   "shell.stats.generatedMedia": "Erzeugte Medien",
   "shell.stats.totalOnDisk": "Insgesamt belegt",
   "shell.stats.oldest": "Älteste",
@@ -1650,6 +1613,9 @@ export default {
   "lab.rail.projects.running": "{n} aktiv",
   "lab.rail.projects.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
   "lab.new.title": "Neue Sitzung",
+  "lab.new.run": "{name} ausführen",
+  "lab.studio.open": "{name} in Studio öffnen",
+  "lab.studio.edit": "In Studio ändern",
   "lab.new.mode.creature": "Aus einer Konfiguration",
   "lab.new.mode.creature.hint": "Mit einer Kreatur beginnen; sie kann ihr eigenes Team aufbauen",
   "lab.new.mode.terrarium": "Aus einem Rezept",

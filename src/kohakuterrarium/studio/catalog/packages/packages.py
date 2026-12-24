@@ -10,7 +10,6 @@ from pathlib import Path
 
 import yaml
 
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.errors import PackageLibrariesError
 from kohakuterrarium.packages.installed.needed import notes_on_use
 from kohakuterrarium.packages.installed.report import Report
@@ -26,6 +25,7 @@ told_apart = deferred("kohakuterrarium.utils.refusal:told_apart")
 can_update = deferred("kohakuterrarium.packages.installed.record:can_update")
 complete_package = deferred("kohakuterrarium.packages.install:complete_package")
 head_commit = deferred("kohakuterrarium.packages.git_backend:head_commit")
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 installs_again = deferred("kohakuterrarium.packages.installed.record:installs_again")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
 lacking = deferred("kohakuterrarium.packages.libraries.restore:lacking")

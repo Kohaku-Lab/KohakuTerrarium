@@ -102,9 +102,9 @@ beforeEach(() => {
   server = {
     projects: [
       P("pinned", { pinned: true, saved: true }),
-      P("busy", { running_count: 2 }),
+      P("busy", { running_count: 2, above: "shop" }),
       P("gone", { exists: false }),
-      P("far", { node: "worker-1" }),
+      P("far", { node: "worker-1", above: "worker-1" }),
     ],
     unassigned: { session_count: 5, running_count: 0, last_active: null },
   }
@@ -141,6 +141,9 @@ describe("RailProjects: list", () => {
     expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
     const names = w.findAll('[data-test="project-name"]').map((n) => n.text())
     expect(names).toEqual(["PINNED", "BUSY", "GONE", "FAR"])
+    expect(projectRow(w, "busy").find('[data-test="project-above"]').text()).toBe("shop")
+    // Its machine stands there already.
+    expect(projectRow(w, "far").find('[data-test="project-above"]').exists()).toBe(false)
     expect(projectRow(w, "pinned").find('[data-test="project-pinned"]').exists()).toBe(true)
     expect(projectRow(w, "busy").find('[data-test="project-running"]').text()).toBe("2")
     expect(projectRow(w, "pinned").find('[data-test="project-running"]').exists()).toBe(false)

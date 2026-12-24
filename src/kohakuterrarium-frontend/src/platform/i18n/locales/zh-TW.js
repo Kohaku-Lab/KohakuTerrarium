@@ -91,7 +91,7 @@ export default {
   "sessions.failedTitle": "載入工作階段失敗",
   "sessions.noSaved": "沒有已儲存的工作階段",
   "sessions.noSavedHint": "KT 會自動儲存每個工作階段。用「新工作階段」開始一個。",
-  "sessions.searchPlaceholder": "依名稱、設定、生物、預覽內容搜尋工作階段...",
+  "sessions.searchPlaceholder": "標題、摘要、資料夾、生物，以及說過的話",
   "sessions.noMatch": '找不到符合 "{query}" 的工作階段',
   "sessions.agentCount": ({ count }) => `${count} 隻生物`,
   "sessions.resuming": "正在恢復...",
@@ -756,20 +756,15 @@ export default {
   // ─── Identity 新增 key ─────────────────────────────────────
   "studio.creature.identity.inheritDefault": "（使用預設）",
   "studio.creature.identity.reasoningHint": "模型推理深度。使用預設 = 依模型預設值。",
-  "studio.creature.identity.toolFormatHint": "工具呼叫的寫法；native 使用模型自己的工具呼叫 API。",
+  "studio.creature.identity.toolFormatHint":
+    "它用什麼格式呼叫工具。native 是現在的模型本來就會的方式。",
   "studio.creature.identity.temperatureHint": "留空以使用模型預設值。",
   "studio.creature.identity.temperatureDefault": "預設（由模型決定）",
   "studio.creature.identity.maxMessages": "最大訊息數",
   "studio.creature.identity.maxMessagesPlaceholder": "0（無上限）",
-  "studio.creature.identity.modelHint": "模型在底部的狀態列選擇。不設定時，執行時再由使用者選。",
 
   // ─── 模型選擇器 ────────────────────────────────────────────
-  "studio.model.pickerTitle": "選擇模型",
   "studio.model.refresh": "重新整理",
-  "studio.model.letUserChoose": "讓使用者選（使用預設）",
-  "studio.model.letUserChooseHint": "不指定模型，執行時用使用者的預設模型（`kt model default`）。",
-  "studio.model.letUserChooseShort": "使用者預設",
-  "studio.model.orPick": "或指定一個預設集",
   "studio.model.userDefault": "預設",
   "studio.model.notAvailable": "（不可用）",
 
@@ -794,43 +789,37 @@ export default {
 
   "studio.common.loading": "載入中…",
   "studio.common.error": "錯誤",
-  "studio.common.empty": "目前沒有內容。",
   "studio.common.cancel": "取消",
   "studio.common.confirm": "確認",
   "studio.common.delete": "刪除",
   "studio.common.close": "關閉",
 
-  "studio.creature.pool.title": "模組池",
+  "studio.creature.pool.title": "可以用的東西",
   "studio.creature.pool.noTools": "目錄中沒有工具。",
   "studio.creature.pool.noSubagents": "目錄中沒有子代理。",
   "studio.creature.pool.noTriggers": "目錄中沒有觸發器。",
   "studio.creature.pool.noPlugins": "目錄中沒有外掛。",
 
-  "studio.creature.identity.title": "基本設定",
   "studio.creature.identity.name": "名稱",
   "studio.creature.identity.version": "版本",
-  "studio.creature.identity.baseConfig": "基礎設定",
+  "studio.creature.identity.baseConfig": "以哪個生物為基礎",
   "studio.creature.identity.noBase": "（沒有，獨立的生物）",
   "studio.creature.identity.description": "描述",
   "studio.creature.identity.noDescription": "（沒有描述）",
-  "studio.creature.identity.controller": "控制器",
-  "studio.creature.identity.modelDefault": "（`kt model default` 的預設模型）",
   "studio.creature.identity.reasoning": "推理強度",
   "studio.creature.identity.toolFormat": "工具格式",
   "studio.creature.identity.temperature": "溫度",
 
   "studio.creature.systemPrompt.title": "系統提示詞",
   "studio.creature.systemPrompt.none": "（沒有設定系統提示詞）",
-  "studio.creature.systemPrompt.modeConcat": "concat 模式 — 附加於 {base} 的基礎提示之後",
-  "studio.creature.systemPrompt.modeReplace": "replace 模式 — 捨棄基礎提示",
+  "studio.creature.systemPrompt.modeConcat": "接在 {base} 的提示詞之後",
+  "studio.creature.systemPrompt.modeReplace": "取代原本生物的提示詞",
 
-  "studio.creature.modules.title": "已接上的模組",
-  "studio.creature.modules.empty": "還沒有接上任何模組。點左側的項目就能加入。",
-  "studio.creature.modules.addHint":
-    "點模組池裡的項目就能加入；也可以打開右側的細節面板，按「加入」。",
+  "studio.creature.modules.title": "它用的東西",
+  "studio.creature.modules.empty": "還沒有。點左邊的項目就能加入。",
   "studio.creature.modules.remove": "移除",
-  "studio.creature.modules.convertOverride": "轉為覆寫",
-  "studio.creature.modules.inheritedFrom": "從 base_config 繼承",
+  "studio.creature.modules.convertOverride": "為這隻生物單獨設定",
+  "studio.creature.modules.inheritedFrom": "來自它所依據的生物",
   "studio.creature.modules.expand": "展開選項",
   "studio.creature.modules.collapse": "收起",
 
@@ -841,23 +830,8 @@ export default {
   "studio.creature.advanced.mcp": "MCP 伺服器",
   "studio.creature.advanced.compact": "壓縮",
 
-  "studio.creature.detail.summary": "摘要",
-  "studio.creature.detail.catalog": "目錄項目",
-  "studio.creature.detail.slot": "接上的位置",
-  "studio.creature.detail.name": "生物",
-  "studio.creature.detail.resolvedModel": "解析後的模型",
-  "studio.creature.detail.inheritance": "繼承",
-  "studio.creature.detail.tools": "工具",
-  "studio.creature.detail.subagents": "子代理",
-  "studio.creature.detail.triggers": "觸發器",
-  "studio.creature.detail.plugins": "外掛",
-  "studio.creature.detail.hoverHint": "把滑鼠移到模組池或已接上的模組上，可以看到細節。",
-  "studio.creature.detail.noDescription": "（沒有描述）",
-  "studio.creature.detail.executionMode": "執行模式",
-  "studio.creature.detail.needsContext": "需要上下文",
   "studio.creature.detail.add": "加入",
   "studio.creature.detail.remove": "移除",
-  "studio.creature.detail.wired": "已接上",
 
   "studio.creature.validation.warnings": ({ count }) => `${count} 項設定沒有作用`,
   "studio.creature.validation.title": ({ count }) => `${count} 項錯誤，請先修正再儲存`,
@@ -878,11 +852,11 @@ export default {
   "studio.picker.makeFolder": "建立",
 
   // ─── 模組編輯器 (Phase 5) ────────────────────────────────
-  "studio.module.mode.simple": "簡易",
+  "studio.module.mode.simple": "表單",
   "studio.module.mode.simpleHint": "用表單編輯，適合大多數工具。",
-  "studio.module.mode.raw": "原始",
+  "studio.module.mode.raw": "整個檔案",
   "studio.module.mode.rawHint": "直接編輯完整 Python 原始碼。",
-  "studio.module.raw.auto": "自動原始",
+  "studio.module.raw.auto": "只能以檔案編輯",
   "studio.module.refused.body": "{part} 第 {line} 行不是有效的 Python：{reason}",
   "studio.module.refused.source": "第 {line} 行不是有效的 Python：{reason}",
   "studio.module.refused.toForm": "表單無法顯示這份原始碼：{reason}",
@@ -890,45 +864,38 @@ export default {
   "studio.module.warnings": ({ n }) => `${n} 則警告`,
 
   "studio.module.simpleNotAvailable": ({ kind }) => `尚未為 ${kind} 提供表單編輯器。`,
-  "studio.module.simpleNotAvailableHint": "請切換至上方「原始」模式直接編輯 Python 原始碼。",
+  "studio.module.simpleNotAvailableHint": "請切換到上方的「整個檔案」編輯。",
 
   "studio.module.guard.notEditable": ({ kind, name }) => `${kind}/${name} 無法於此編輯。`,
   "studio.module.guard.hint": "此模組定義於工作區之外 — Studio 僅編輯 <root>/modules/ 之下的檔案。",
 
   "studio.module.notFound.title": ({ kind, name }) => `找不到 ${kind}/${name} 的工作區檔案。`,
-  "studio.module.notFound.hint": "可以在儀表板建立，或檢查名稱有沒有寫錯。",
+  "studio.module.notFound.hint": "可以在 Studio 建立，或檢查名稱有沒有寫錯。",
 
-  "studio.module.preview.title": "生物看到的樣子",
-  "studio.module.preview.hint": ({ kind }) =>
-    `生物接上這個 ${kind.replace(/s$/, "")} 時看到的內容。每次儲存後更新。`,
-  "studio.module.preview.schemaTitle": "選項表單",
-  "studio.module.preview.noParams": "此模組沒有可設定的選項。",
+  "studio.module.preview.schemaTitle": "生物可以設定的選項",
   "studio.module.preview.usedInTitle": "使用此模組的生物",
   "studio.module.preview.renameTitle": "改名會讓已經接上它的生物出錯",
   "studio.module.preview.renameHint": ({ old, count }) =>
     `目前有 ${count} 隻生物接上了 ${old}。改名後如果沒有跟著改，執行時會失敗。`,
 
-  "studio.module.peers.empty": "此類型尚無其他工作區模組。",
-
-  "studio.module.form.identity": "識別",
+  "studio.module.form.identity": "基本資料",
   "studio.module.form.toolName": "工具名稱",
-  "studio.module.form.toolNameHint": "snake_case。會用作檔名，也是呼叫工具時的名稱。",
+  "studio.module.form.toolNameHint": "模型用這個名稱呼叫它，也是檔名，寫成 like_this。",
   "studio.module.form.className": "類別名稱",
   "studio.module.form.classNameHint": "PascalCase。留空就從工具名稱產生。",
   "studio.module.form.description": "描述",
-  "studio.module.form.descriptionHint": "生物挑選工具時看到的那一行。",
+  "studio.module.form.descriptionHint": "模型決定要不要用它時讀的就是這一行。",
   "studio.module.form.descriptionPlaceholder": "這個工具的功能。",
   "studio.module.form.behavior": "行為",
   "studio.module.form.executionMode": "執行模式",
   "studio.module.form.executionModeHint":
-    "direct = 等它做完，background = 在背景執行，stateful = 可來回好幾輪。",
-  "studio.module.form.flags": "旗標",
-  "studio.module.form.needsContext": "傳入 ToolContext（working_dir、session 等）",
-  "studio.module.form.requireManualRead": "使用前必須先用 ##info## 讀說明",
+    "direct：生物等它回答。background：生物先繼續，稍後收到結果。stateful：分成多輪進行。",
+  "studio.module.form.needsContext": "程式也收到 `context`：工作資料夾、工作階段",
+  "studio.module.form.requireManualRead": "生物第一次使用前必須先讀它的說明文件",
   "studio.module.form.params": "參數",
-  "studio.module.form.executeBody": "_execute 主體",
+  "studio.module.form.executeBody": "程式碼",
   "studio.module.form.executeBodyHint":
-    "`async def _execute(self, args)` 的函式主體。請回傳 ToolResult。",
+    'Python。上面的參數在 args 裡；用 return ToolResult(output="…") 回答。',
 
   "studio.module.params.empty": "尚無參數。",
   "studio.module.params.add": "新增參數",
@@ -939,12 +906,10 @@ export default {
   "studio.module.params.moveUp": "上移",
   "studio.module.params.moveDown": "下移",
 
-  "studio.module.doc.sectionTitle": "技能文件",
+  "studio.module.doc.sectionTitle": "說明文件",
   "studio.module.doc.edit": "編輯",
-  "studio.module.doc.empty":
-    "還沒有 .md 說明檔，按「編輯」就能建立。生物執行時用 `##info##` 讀它。",
-  "studio.module.doc.hint":
-    "放在模組檔案旁邊的 Markdown 文件。生物要看工具的完整說明時，讀的就是它。",
+  "studio.module.doc.empty": "還沒有寫。",
+  "studio.module.doc.hint": "生物想知道怎麼用它時讀的內容。是模組旁邊的一個 Markdown 檔。",
   "studio.module.doc.tabLabel": "說明文件",
   "studio.module.doc.headTitle": ({ name }) => `文件編輯 — ${name}`,
   "studio.module.doc.confirmClose": "說明文件還沒儲存。不儲存就關閉嗎？",
@@ -1000,7 +965,7 @@ export default {
   "studio.module.form.hookBodies": "Hook 實作",
 
   "studio.module.optionsSchema.intro":
-    "每一列是這個外掛 `options:` 裡的一個鍵。生物接上這個外掛時，編輯頁會用表單顯示這些鍵，不用自己編輯 JSON。",
+    "每一列描述一個此外掛 `options:` 字典中的鍵。接入此外掛的生物將看到欄位表單，而非原始 JSON 編輯器。",
 
   // ─── 工具多選 ─────────────────────────────────────────
   "studio.module.tools.searchPlaceholder": "搜尋工具…",
@@ -1121,7 +1086,7 @@ export default {
   "shell.tab.closeOthers": "關閉其他分頁",
   "shell.tab.closeLeft": "關閉左側分頁",
   "shell.tab.closeRight": "關閉右側分頁",
-  "shell.tab.dashboardLocked": "儀表板分頁無法關閉",
+  "shell.tab.dashboardLocked": "實驗室分頁無法關閉",
   "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "檢視器",
   "shell.tab.suffix.creature": "生物",
@@ -1134,6 +1099,8 @@ export default {
   "shell.stats.storage": "儲存",
   "shell.stats.savedSessions": "已儲存的工作階段",
   "shell.stats.sessionData": "工作階段資料",
+  "shell.stats.oldFiles": "舊的工作階段檔",
+  "shell.stats.searchIndexes": "搜尋索引",
   "shell.stats.generatedMedia": "生成媒體",
   "shell.stats.totalOnDisk": "磁碟總量",
   "shell.stats.oldest": "最舊",

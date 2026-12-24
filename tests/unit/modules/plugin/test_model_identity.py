@@ -35,9 +35,7 @@ def test_unprofiled_client_prefers_a_usable_live_model():
 
 
 def test_profile_identity_is_detached_and_read_only(monkeypatch):
-    monkeypatch.setattr(
-        "kohakuterrarium.bootstrap.llm.backend_api_key", lambda *_: "test"
-    )
+    monkeypatch.setattr("kohakuterrarium.llm.create.backend_api_key", lambda *_: "test")
     profile = LLMProfile(
         name="alias",
         model="request-model",
@@ -65,9 +63,7 @@ def test_profile_identity_is_detached_and_read_only(monkeypatch):
 
 
 def test_missing_profile_is_not_a_known_empty_selection(monkeypatch):
-    monkeypatch.setattr(
-        "kohakuterrarium.bootstrap.llm.backend_api_key", lambda *_: "test"
-    )
+    monkeypatch.setattr("kohakuterrarium.llm.create.backend_api_key", lambda *_: "test")
     profile = LLMProfile(name="alias", model="same", backend_type="fake_test")
     provider = coerce_llm_provider(profile, AgentConfig(name="probe"))
     provider.provider_name = "transport-default"

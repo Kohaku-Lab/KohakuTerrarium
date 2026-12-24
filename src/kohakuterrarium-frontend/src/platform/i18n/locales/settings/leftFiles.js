@@ -1,6 +1,9 @@
 // Texts about files on the disk the user may delete: of deleted sessions, old ones, and of KT itself.
 export default {
   en: {
+    "settings.space.title": "Disk space used",
+    "settings.space.hint":
+      "A session of an older KT gets a new file when you continue it, and any session gets a search index when you search in it. Nothing else is converted.",
     "settings.stored.title": "Left on the disk",
     "settings.left.row": "Files of deleted sessions",
     "settings.left.hint":
@@ -38,6 +41,9 @@ export default {
     "settings.copies.libraries": "Libraries for Python {version}",
   },
   "zh-TW": {
+    "settings.space.title": "使用的磁碟空間",
+    "settings.space.hint":
+      "舊版 KT 的工作階段，在你繼續它時才會有新檔案；任何工作階段，在你搜尋它時才會有搜尋索引。其他的都不會轉換。",
     "settings.stored.title": "留在磁碟上的",
     "settings.left.row": "已刪除工作階段的檔案",
     "settings.left.hint":
@@ -73,6 +79,9 @@ export default {
     "settings.copies.libraries": "給 Python {version} 用的函式庫",
   },
   "zh-CN": {
+    "settings.space.title": "使用的磁盘空间",
+    "settings.space.hint":
+      "旧版 KT 的会话，在你继续它时才会有新文件；任何会话，在你搜索它时才会有搜索索引。其他的都不会转换。",
     "settings.stored.title": "留在磁盘上的",
     "settings.left.row": "已删除会话的文件",
     "settings.left.hint":
@@ -107,6 +116,9 @@ export default {
     "settings.copies.libraries": "给 Python {version} 用的库",
   },
   ja: {
+    "settings.space.title": "ディスク使用量",
+    "settings.space.hint":
+      "以前の KT のセッションは、続きを始めたときに新しいファイルができます。検索インデックスは、そのセッション内を検索したときにできます。それ以外は変換されません。",
     "settings.stored.title": "ディスクに残っているもの",
     "settings.left.row": "削除したセッションのファイル",
     "settings.left.hint":
@@ -144,6 +156,9 @@ export default {
     "settings.copies.libraries": "Python {version} 用のライブラリ",
   },
   ko: {
+    "settings.space.title": "디스크 사용량",
+    "settings.space.hint":
+      "이전 KT의 세션은 이어서 할 때 새 파일이 생기고, 검색 색인은 그 세션 안에서 검색할 때 생깁니다. 그 밖의 것은 변환되지 않습니다.",
     "settings.stored.title": "디스크에 남은 것",
     "settings.left.row": "삭제한 세션의 파일",
     "settings.left.hint":
@@ -179,6 +194,9 @@ export default {
     "settings.copies.libraries": "Python {version}용 라이브러리",
   },
   de: {
+    "settings.space.title": "Belegter Speicherplatz",
+    "settings.space.hint":
+      "Eine Sitzung eines älteren KT bekommt eine neue Datei, wenn du sie fortsetzt, und jede Sitzung einen Suchindex, wenn du in ihr suchst. Sonst wird nichts umgewandelt.",
     "settings.stored.title": "Noch auf der Festplatte",
     "settings.left.row": "Dateien gelöschter Sitzungen",
     "settings.left.hint":

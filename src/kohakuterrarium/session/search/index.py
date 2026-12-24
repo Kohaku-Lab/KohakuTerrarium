@@ -36,6 +36,7 @@ from kohakuterrarium.session.search.results import (
 )
 from kohakuterrarium.session.search.source_events import ListedEvents, StoredEvents
 from kohakuterrarium.session.search.tables import keywords as keyword_table
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.keywords import (
     KeywordTable,
@@ -58,7 +59,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-STATE_TABLE = "memory_state"
 # Bounds of one indexing step; the first one reached ends it.
 STEP_EVENTS = 256
 STEP_ROWS = 256
@@ -105,11 +105,10 @@ class VectorBatch:
 class HistoryIndex:
     """Search index over session event history.
 
-    Manages the keyword and vector indexes kept in the session's own SQLite
-    file, or at ``db_path`` beside the session file ``inside``, which is then only
-    read. With a caller's open Store, a search follows the same persisted
-    branch view as Resume; without one it uses the default selection. The
-    Store remains caller-owned. Every method blocks. Other handles, in this
+    Manages the keyword and vector indexes at ``db_path``, beside the session file
+    ``inside``, which is only read, or without one in the session file itself. With
+    a caller's open Store, a search follows the same persisted branch view as Resume;
+    without one it uses the default selection. The Store remains caller-owned. Every method blocks. Other handles, in this
     process or another one, may extend the same index at the same time.
     """
 
@@ -167,7 +166,12 @@ class HistoryIndex:
         self._previous = (
             PreviousIndex(self._resources, db_path, self._state)
             if self._inside is None
-            else VectorsInside(self._resources, Path(self._inside), STATE_TABLE)
+            else VectorsInside(
+                self._resources,
+                Path(self._inside),
+                STATE_TABLE,
+                still=self._store.read_only,
+            )
         )
 
     def close(self) -> None:
@@ -198,6 +202,19 @@ class HistoryIndex:
         if self.embeds:
             with self._writing:
                 self._vectors.activate(embedder.identity, embedder.dimensions)
+
+    @property
+    def model(self) -> dict | None:
+        """The embedding settings its vectors were made with last, if they are known."""
+        return self._vectors.model
+
+    def remember_model(self, settings: dict[str, Any]) -> None:
+        """Have later searches use these settings; those that name no model are not kept."""
+        settings = {key: value for key, value in settings.items() if value}
+        if settings.get("provider") in (None, "auto", "none") or settings == self.model:
+            return
+        with self._writing:
+            self._vectors.model = settings
 
     def _space(self) -> dict | None:
         """The vectors of the attached model, else of the one used last."""
@@ -342,10 +359,11 @@ class HistoryIndex:
             self._prepare_tables()
             self._retire(self._index.agent_number(agent))
 
-    def forget_others(self, agents: Sequence[str]) -> None:
-        """Leave out every agent that is none of ``agents``."""
-        for agent in set(self.indexed_agents()).difference(agents):
-            self.reset(agent)
+    def forget_others(self) -> None:
+        """Leave out every agent that the Store has no events of."""
+        for agent in self.indexed_agents():
+            if not self._store.event_count(agent):
+                self.reset(agent)
 
     def index_events(
         self, agent: str, events: Sequence[dict], start_from: int = 0

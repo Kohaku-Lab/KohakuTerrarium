@@ -32,7 +32,13 @@ from kohakuterrarium.session.repair.damage import (
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.repair.words import UNREADABLE
-from kohakuterrarium.session.search.saved_files import index_files, remove_index
+from kohakuterrarium.session.search.index_files import (
+    has_vectors_beside,
+    index_files,
+    remove_index,
+)
+from kohakuterrarium.session.search.tables.previous_keys import DIMENSIONS_KEY
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.stored_vectors import has_vectors
 from kohakuterrarium.session.store import SessionStore
@@ -145,8 +151,13 @@ def _events_of(reader: SessionReadView, agent: str) -> Iterator[Any]:
     return (event for _, event in reader.items("events", prefix=f"{agent}:e"))
 
 
-def _has_vector_index(reader: SessionReadView) -> bool:
-    return has_vectors(partial(reader.get, VECTORS))
+def _has_vector_index(reader: SessionReadView, path: Path) -> bool:
+    """Whether there are vectors, in the file, in that of KT 2.2 or beside it."""
+    return (
+        has_vectors(partial(reader.get, VECTORS))
+        or bool(reader.get(STATE_TABLE, DIMENSIONS_KEY))
+        or has_vectors_beside(path)
+    )
 
 
 def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
@@ -186,7 +197,7 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 path=path,
                 meta=meta,
                 preview=preview,
-                has_vector_index=_has_vector_index(reader),
+                has_vector_index=_has_vector_index(reader, path),
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),

@@ -1,6 +1,6 @@
 ---
 title: 提示詞聚合
-summary: 框架在一個回合裡加入什麼、依什麼順序，以及在什麼條件下加入。
+summary: 框架在一輪裡加入什麼、依什麼順序，以及在什麼條件下加入。
 tags:
   - concepts
   - impl-notes
@@ -11,12 +11,12 @@ tags:
 
 ## 這要解決的問題
 
-代理的「system prompt」不是一個字串，甚至不只是一份內容。每個回合有兩樣東西會送到模型：
+agent 的「系統提示詞」不是一個字串，甚至不只是一份內容。每一輪有兩樣東西會送到模型：
 
-1. 組裝好的 system prompt，以及
+1. 組裝好的系統提示詞，以及
 2. 原生工具 schema，由供應商另外傳送。
 
-對有 20 個可呼叫項目的生物來說，schema 是比較大的那一半。只看 prompt 的計算，量到的是比較小的那一半。
+對有 20 個可呼叫項目的生物來說，schema 是比較大的那一半。只看提示詞的計算，量到的是比較小的那一半。
 
 兩者都由框架負責。它加入的是生物作者無從得知的一切：工具如何派發、背景工作代表什麼、現在有哪些頻道、送達的訊息如何標記。生物自己負責的是「它是誰」。
 
@@ -26,10 +26,10 @@ tags:
 
 ## 曾考慮的方案
 
-- **手寫 prompt。** 很脆弱，每加一個工具就會壞。
-- **永遠附上完整文件。** 完整但負擔不起：光是工具文件就有數萬 token。
-- **按需載入。** 只附名稱與描述，其餘讓代理用 `info` 取得。這是業界「逐步揭露」的做法，也就是 `standard` 模式。
-- **每個工具各自選擇。** 取捨並非對每個工具都相同：有三個互相影響的策略旗標的工具值得內嵌，讀檔工具則不必。
+- **手寫提示詞。** 很脆弱，每加一個工具就會壞。
+- **永遠附上完整文件。** 完整但負擔不起：光是工具文件就有數萬 Token。
+- **按需載入。** 只附名稱與描述，其餘讓 agent 用 `info` 取得。這是業界「逐步揭露」的做法，也就是 `standard` 模式。
+- **每個工具各自選擇。** 取捨並非對每個工具都相同：有三個互相影響的策略標記的工具值得內嵌，讀檔工具則不必。
 
 ## 實際的做法
 
@@ -55,11 +55,11 @@ tools:
 
 ### 區段的順序與條件
 
-`prompt/aggregator.py:prompt_sections` 依固定順序輸出這些區段，讓供應商端的 prompt 快取看到穩定的前綴：
+`prompt/aggregator.py:prompt_sections` 依固定順序輸出這些區段，讓供應商端的提示詞快取看到穩定的前綴：
 
 | # | 區段 | 輸出條件 |
 | --- | --- | --- |
-| 1 | 生物的基礎 prompt | 一律 |
+| 1 | 生物的基礎提示詞 | 一律 |
 | 2 | `## Presenting your answer` | 有外掛透過 `presentation_contribution()` 回傳內容 |
 | 3 | `## Available Functions` | `tool_format != "native"` |
 | 4 | `## Function Documentation` | 有工具的層級為 `full` |
@@ -73,13 +73,13 @@ tools:
 | 12 | `## Calling functions` | `tool_format != "native"` |
 | 13 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
 | 14 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或子代理；見下文 |
-| 15 | 工作目錄，一行 | `include_hints_in_prompt`，有在其中工作的可見工具，且基礎提示詞沒有寫出它 |
+| 15 | 工作資料夾，一行 | `include_hints_in_prompt`，有在其中工作的可見工具，且基礎提示詞沒有寫出它 |
 
 第 8 至第 10 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時重新組合，因此不會過時。單獨的生物在這幾段花費零位元組；一接上線，區塊就會出現。這些區段不重複群組工具的描述已經說明的內容；隨每個頻道或 wire 改變的部分自成一個區段，所以告知這種改變時不必重述其餘部分。
 
 ### 對話進行中的改變
 
-供應商從對話的開頭開始快取：先是工具，再是 system prompt，然後是訊息。所以請求一旦送出，KT 就讓那次請求的 system prompt、固定訊息與工具清單保持原樣。每次請求之前，`core/agent/prompt/` 會詢問外掛的 `get_prompt_content`，逐個區段比較模型已經知道的內容與現在成立的內容，把差異放在最新一則訊息旁邊，使用者看不到這段文字：
+供應商從對話的開頭開始快取：先是工具，再是系統提示詞，然後是訊息。所以請求一旦送出，KT 就讓那次請求的系統提示詞、固定訊息與工具清單保持原樣。每次請求之前，`core/agent/prompt/` 會詢問外掛的 `get_prompt_content`，逐個區段比較模型已經知道的內容與現在成立的內容，把差異放在最新一則訊息旁邊，使用者看不到這段文字：
 
 - 新的或改變的區段給出全文；結束的、或恢復原樣的區段只用一行；
 - 關掉、隱藏或已移除的工具用一行說明。它的 schema 留在清單裡，但呼叫它不會執行；
@@ -88,7 +88,7 @@ tools:
 
 兩次請求之間的多個改變合成一段附加；改了又改回來的不會產生附加。
 
-以下情況會重新建立 system prompt，附加內容隨之離開上下文：壓縮或清除之後、`update_system_prompt(..., replace=True)`、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時（`llm/cache_lifetime.py`：Claude 是 5 分鐘或 1 小時，GPT-5.6 起是 30 分鐘或 12 小時，更早的 GPT 與沒有說明的供應商是 24 小時）。恢復的工作階段沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
+以下情況會重新建立系統提示詞，附加內容隨之離開上下文：壓縮或清除之後、`update_system_prompt(..., replace=True)`、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時（`llm/cache_lifetime.py`：Claude 是 5 分鐘或 1 小時，GPT-5.6 起是 30 分鐘或 12 小時，更早的 GPT 與沒有說明的供應商是 24 小時）。恢復的工作階段沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
 
 ### schema 的建構
 
@@ -119,7 +119,7 @@ tools:
 
 ## 維持不變的條件
 
-- **具確定性。** 相同的設定、registry 與外掛集合，產生逐位元組穩定的 prompt。
+- **具確定性。** 相同的設定、registry 與外掛集合，產生逐位元組穩定的提示詞。
 - **兩份內容不重複。** 供應商已經以 schema 傳送的東西，不在文字裡再說一次。
 - **條件是雙向的。** 每個區段的出現*與*不出現，都在 `tests/unit/prompt/test_aggregator.py` 中斷言。
 - **有預算。** 參考生物的框架內容超過目標時，`tests/integration/test_prompt_budget.py` 會讓建置失敗。
@@ -137,6 +137,6 @@ tools:
 
 ## 另請參閱
 
-- [Plugin](../modules/plugin.md)：在執行時貢獻 prompt 區段。
-- [Tool](../modules/tool.md)：工具文件如何註冊。
-- [reference/configuration.md：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)
+- [外掛](../modules/plugin.md)：在執行時貢獻提示詞區段。
+- [工具](../modules/tool.md)：工具文件如何註冊。
+- [設定檔參考：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)

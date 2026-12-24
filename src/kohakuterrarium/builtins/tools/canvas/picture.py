@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.builtins.tools.media.svg import check_svg
+from kohakuterrarium.core.tools.output import artifact_served_url, safe_name
+from kohakuterrarium.session.pearls.record import IMAGE_TYPES
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -16,7 +18,7 @@ Image = deferred_module("PIL.Image")
 logger = get_logger(__name__)
 
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
-SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
+SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"})
 _SUFFIX_OF_FORMAT = {"PNG": "png", "JPEG": "jpg", "GIF": "gif", "WEBP": "webp"}
 
 
@@ -30,7 +32,7 @@ class Picture:
 
     @property
     def media_type(self) -> str:
-        return f"image/{'jpeg' if self.suffix == 'jpg' else self.suffix}"
+        return IMAGE_TYPES[self.suffix]
 
 
 def load_picture(path: Path) -> Picture:
@@ -47,13 +49,23 @@ def load_picture(path: Path) -> Picture:
             f"Max: {MAX_IMAGE_BYTES // (1024 * 1024)}MB."
         )
     data = path.read_bytes()
+    if path.suffix.lower() == ".svg":
+        check_svg(data)
+        return Picture(path, data, "svg")
     suffix = _SUFFIX_OF_FORMAT.get(_format_of(data) or "")
     if suffix is None:
         raise ValueError(
             f"File {path.name} is not a valid image, or its format is unsupported "
-            "(need PNG / JPEG / WEBP / GIF)."
+            "(need PNG / JPEG / WEBP / GIF / SVG)."
         )
     return Picture(path, data, suffix)
+
+
+def drawing(name: str, text: str) -> Picture:
+    """The SVG ``text`` as a picture; raises ``ValueError`` when it is none."""
+    data = text.encode("utf-8")
+    check_svg(data)
+    return Picture(Path(f"{safe_name(name)[:60]}.svg"), data, "svg")
 
 
 def keep_picture(store: Any, picture: Picture) -> tuple[str, str]:
@@ -87,4 +99,4 @@ def _format_of(data: bytes) -> str | None:
         return None
 
 
-__all__ = ["Picture", "keep_picture", "load_picture"]
+__all__ = ["Picture", "drawing", "keep_picture", "load_picture"]

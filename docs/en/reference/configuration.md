@@ -668,12 +668,12 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
-| `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. |
+| `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. A number written here also holds after a switch to another model, unless that has a smaller window. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
 | `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
-| `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. |
+| `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. After one that came to nothing it doubles with each further failure, up to ten minutes. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
 
 ### Output wiring
@@ -1552,7 +1552,7 @@ To add a new transport implementation in code, create a `BaseLLMProvider`
 subclass under `src/kohakuterrarium/llm/`, implement `_stream_chat()` and
 `_complete_chat()` using KohakuTerrarium's OpenAI-shaped internal message
 dicts, add the backend type to `validate_backend_type()`, and extend
-`bootstrap/llm.py` so resolved `LLMProfile.backend_type` instantiates it.
+`llm/create.py` so resolved `LLMProfile.backend_type` instantiates it.
 Keep provider-specific request/response conversion at that boundary; do not
 change controller or conversation storage for one provider.
 

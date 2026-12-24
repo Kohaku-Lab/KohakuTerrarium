@@ -66,6 +66,7 @@ export function useCanvasView() {
     () =>
       !!ctx &&
       !!active.value?.pearl &&
+      active.value.pearl.kind !== "video" &&
       !editing.value &&
       !(comparing.value && older.value) &&
       canvas.isLive.value,
@@ -145,7 +146,11 @@ export function useCanvasView() {
           icon: "i-carbon-folder-add",
           label: t("pearl.saveToFolder"),
         },
-      { id: "copy", icon: "i-carbon-copy", label: t("pearl.copy") },
+      entry.pearl?.kind !== "video" && {
+        id: "copy",
+        icon: "i-carbon-copy",
+        label: t("pearl.copy"),
+      },
       !!entry.pearl &&
         (canvas.isLive.value || !!canvas.alone) && {
           id: "delete",

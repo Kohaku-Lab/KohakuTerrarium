@@ -33,6 +33,7 @@ from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
     cut_error,
     normalize_tool_result,
+    noted,
     with_note,
 )
 from kohakuterrarium.llm.media.reference import store_media_scope
@@ -40,7 +41,11 @@ from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
-from kohakuterrarium.session.pearls.generated import MADE_OF, keep_generated
+from kohakuterrarium.session.pearls.generated import (
+    MADE_OF,
+    keep_generated,
+    place_of,
+)
 from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
@@ -385,9 +390,11 @@ class Executor(ExecutorContextMixin):
                     result = await execute(args)
             if notes and result.success:
                 result.output = with_note(result.output, "\n".join(notes))
-            made_of = None
+            made = place = None
             if isinstance(result.metadata, dict):
-                made_of = result.metadata.pop(MADE_OF, None)
+                made = result.metadata.pop(MADE_OF, None)
+            if made is not None:
+                place = await place_of(self._agent, made)
             if result.error is not None:
                 result.error = cut_error(result.error, tool)
             normalized, metadata = normalize_tool_result(
@@ -395,13 +402,24 @@ class Executor(ExecutorContextMixin):
                 result,
                 job_id=job_id,
                 artifact_store=self._artifact_store,
+                image_name=place.title if place else "",
             )
             whole = metadata.get("raw_output_path")
-            if whole and (guard := getattr(context, "path_guard", None)):
+            guard = getattr(context, "path_guard", None)
+            if whole and guard:
                 guard.allow_session_path(whole)
-            if made_of:
-                urls = [kept["url"] for kept in metadata.get("artifacts") or []]
-                await keep_generated(self._agent, urls, **made_of)
+            if place is not None:
+                stored = [
+                    one["relative_path"] for one in metadata.get("artifacts") or ()
+                ]
+                files = [made.artifact] if made.artifact else stored
+                note = await keep_generated(self._agent, files, place, made.kind)
+                if note:
+                    normalized = noted(normalized, note)
+                    for name in files if guard else ():
+                        guard.allow_session_path(
+                            self._artifact_store.artifacts_dir / name
+                        )
             job_result = JobResult(
                 job_id=job_id,
                 output=normalized.output,

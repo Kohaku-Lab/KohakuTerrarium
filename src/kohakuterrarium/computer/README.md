@@ -119,8 +119,9 @@ picture is put together from the windows of the desk alone.
   on the desk, smaller when they do not fit.
 - **Beside the user.** `hand/user.py` tells typing and clicks from the time of the last
   input, the pointer, the mouse button and the front window, without hooks and without
-  reading a key. A step for the window the user works in is not done; `steps/beside.py`
-  asks again until they have stopped for two seconds.
+  reading a key. Moving the mouse is not work, also not by less than a pixel. A step for
+  the window the user works in is not done; `steps/beside.py` asks again until they have
+  stopped for two seconds.
 - **The end.** `hand/leaving.py` asks its own windows to close. One that stays open, as
   it asks about unsaved work, is let go of the job and its task bar button flashes; the
   other programs end with the hand. It runs also when KT itself ends.
