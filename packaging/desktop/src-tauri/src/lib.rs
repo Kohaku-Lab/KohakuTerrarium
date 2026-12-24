@@ -309,6 +309,10 @@ pub fn run() {
                     deliver_deep_link(&handle, url.to_string());
                 }
             });
+            // the link this start came from was read before anybody listened
+            for url in app.deep_link().get_current()?.into_iter().flatten() {
+                deliver_deep_link(app.handle(), url.to_string());
+            }
             backend::start(app.handle().clone());
             Ok(())
         })
