@@ -6,7 +6,8 @@ same functions as ``kt config``, kt-cli's settings and the web settings page:
 * **Models**: add or edit a preset (name, provider, model id, context and output sizes,
   and what its provider sends of output size, temperature, reasoning effort and service
   tier), delete one of yours, make one the default.
-* **MCP servers**: add, edit, delete.
+* **MCP servers**: add, edit, delete, take over those of Claude Code or Codex in the folder
+  of the focused creature.
 * **Drives**: create a drive with a goal for the focused creature.
 
 Each entry opens a menu of its actions, then a form (``forms.py``).
@@ -15,10 +16,12 @@ Each entry opens a menu of its actions, then a form (``forms.py``).
 import asyncio
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Confirm, Picker
 
+from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.builtins.ktui.models.offers import model_label
@@ -48,6 +51,7 @@ from kohakuterrarium.studio.identity.llm.backends import (
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 from kohakuterrarium.studio.identity.llm.uses import told
+from kohakuterrarium.studio.identity.mcp import found
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
 from kohakuterrarium.utils.logging import get_logger
 
@@ -57,6 +61,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 ADD_PROVIDER = "cfg:provider:"
+FOUND = "cfg:found:"
 TRANSPORTS = list(MCP_TRANSPORT_CHOICES)
 EFFORTS = ["", *(level for level in REASONING_ORDER if level != "off")]
 
@@ -83,13 +88,35 @@ def model_rows() -> list[dict]:
     return rows
 
 
+def found_rows(folder: str) -> list[dict]:
+    """The row that offers the servers other agents have in ``folder``, if there are any."""
+    servers = _to_start(found.find([folder] if folder else [])["servers"])
+    if not servers:
+        return []
+    said = many(
+        len(servers),
+        "found: {n} server of Claude Code or Codex",
+        "found: {n} servers of Claude Code or Codex",
+    )
+    names = ", ".join(one["name"] for one in servers)
+    return [{"label": said, "detail": names, "value": FOUND, "tone": "info"}]
+
+
 def mcp_rows() -> list[dict]:
     rows = [
         {
             "label": s.get("name", "?"),
             "detail": " · ".join(
                 str(p)
-                for p in (s.get("transport", "stdio"), s.get("command") or s.get("url"))
+                for p in (
+                    s.get("transport", "stdio"),
+                    s.get("command") or s.get("url"),
+                    (
+                        say("only in {folder}", folder=s["folder"])
+                        if s.get("folder")
+                        else ""
+                    ),
+                )
                 if p
             ),
             "value": f"cfg:mcp:{s.get('name', '')}",
@@ -117,6 +144,27 @@ _OUTAGE = {
 def _number(text: str) -> float | None:
     """An optional number; raises ``ValueError`` for what is none."""
     return float(text) if text.strip() else None
+
+
+def _to_start(servers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The found servers that KT could start and that are not turned off there."""
+    return [one for one in servers if not one["why_not"] and not one["off"]]
+
+
+def _found_detail(one: dict[str, Any]) -> str:
+    """What a found server runs, and what is in its way."""
+    told = [
+        one["target"],
+        say("KT cannot use it: {why}", why=one["why_not"]) if one["why_not"] else "",
+        say("turned off there") if one["off"] else "",
+        (
+            say("not set: {names}", names=", ".join(one["missing"]))
+            if one["missing"]
+            else ""
+        ),
+        Path(one["file"]).name,
+    ]
+    return " · ".join(filter(None, told))
 
 
 async def _check_model(values: dict[str, str]) -> dict[str, str]:
@@ -158,6 +206,8 @@ class ConfigEdit:
                     await self.model(name)
                 case "mcp":
                     await self.mcp(name)
+                case "found":
+                    await self.found()
                 case "goal":
                     await self.shell.chrome.pages.work.new_goal()
         except Exception as exc:
@@ -533,6 +583,35 @@ class ConfigEdit:
 
     # -- MCP ------------------------------------------------------------
 
+    async def found(self) -> None:
+        """The servers of Claude Code or Codex in the creature's folder, to take over."""
+        shell = self.shell
+        folder = working_dir(shell.focused.agent)
+        folders = [folder] if folder else []
+        while servers := (await asyncio.to_thread(found.find, folders))["servers"]:
+            on = _to_start(servers)
+            if not on:
+                return
+            rows = [
+                {"label": one["name"], "detail": _found_detail(one), "value": one["id"]}
+                for one in servers
+            ]
+            if len(on) > 1:
+                rows.insert(0, {"label": say("take over all"), "value": "all"})
+            title = say("Take over a server of Claude Code or Codex")
+            answer = await shell.panel(Picker(items=rows, title=title))
+            if not answer:
+                return
+            ids = [one["id"] for one in on] if answer == "all" else [str(answer)]
+            names = await asyncio.to_thread(found.take_over, folders, ids)
+            if not names:
+                told = next((s["why_not"] for s in servers if s["id"] == answer), "")
+                shell.app.notify(say("KT cannot use it: {why}", why=told), "error")
+                continue
+            saved = "MCP server {new} saved · new sessions use it"
+            shell.app.notify(say(saved, new=", ".join(names)), "success")
+            shell.refresh()
+
     async def mcp(self, name: str) -> None:
         shell = self.shell
         servers = load_servers()
@@ -598,6 +677,7 @@ class ConfigEdit:
                 "command": values["command"].strip(),
                 "url": values["url"].strip(),
                 "connect_timeout": _number(values["connect_timeout"]),
+                **{k: server[k] for k in ("folder", "cwd") if server.get(k)},
                 "args": server.get("args", []),
                 "env": server.get("env", {}),
                 "headers": server.get("headers", {}),

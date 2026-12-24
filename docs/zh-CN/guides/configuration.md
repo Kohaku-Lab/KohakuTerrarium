@@ -436,6 +436,8 @@ KT 先找这只生物自己的那一项，再找它从哪只包里的生物改�
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
+项目指的是工作文件夹，以及它上面直到 Git 根目录的每一层，近的优先。`claude` 也包括 `.claude/commands`，`agents` 也包括 `~/.codex/prompts` 的提示。
+
 都没有写时，三个来源都会看。名称相同时，表格里下面的优先，项目的优先于用户的。生物要写完整的名称，例如 `"@/creatures/work"`。改了之后要开新的会话，列表才会更新。这只决定从哪里找技能，不影响生物读得到哪些文件，也不影响包里的技能。
 
 文件写错时，生物还是会启动，但没有技能，并在日志里写一笔警告。Studio 会显示错误。

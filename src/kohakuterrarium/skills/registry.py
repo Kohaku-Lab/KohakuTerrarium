@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
+from kohakuterrarium.skills.placeholders import fill, fill_prompt, remarks
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -34,19 +35,41 @@ class Skill:
     enabled: bool = True
     paths: list[str] = field(default_factory=list)
     allowed_tools: list[str] = field(default_factory=list)
+    # Whether it stands in the "/" menu of the user.
+    user_invocable: bool = True
+    # The names of its arguments, in the order they are typed.
+    arguments: list[str] = field(default_factory=list)
+    # A custom prompt of Codex, which counts its arguments from 1.
+    codex_prompt: bool = False
+    project_dir: Path | None = None
 
-    def render_body(self) -> str:
-        """Return instructions with the known directory for bundled resources."""
+    def render_body(self, arguments: str | None = None) -> str:
+        """The instructions with what a reader needs to follow them.
+
+        ``arguments`` are put where the text has a place for them; without any the
+        places stay.
+        """
         body = self.body or ""
-        if self.base_dir is None:
-            return body
-        return (
-            f"Skill directory: {self.base_dir}\n"
-            "Resolve relative paths to bundled references, scripts, and assets "
-            "against this directory; use absolute paths in tool calls. "
-            "Keep explicit project-relative paths relative to the project.\n\n"
-            f"{body}"
-        )
+        for name, folder in (
+            ("${CLAUDE_SKILL_DIR}", self.base_dir),
+            ("${CLAUDE_PROJECT_DIR}", self.project_dir),
+        ):
+            if folder is not None:
+                body = body.replace(name, folder.as_posix())
+        notes = remarks(body)
+        if arguments is not None and self.codex_prompt:
+            body = fill_prompt(body, arguments)
+        elif arguments is not None:
+            body = fill(body, arguments, self.arguments)
+        if self.base_dir is not None:
+            notes.insert(
+                0,
+                f"Skill directory: {self.base_dir}\n"
+                "Resolve relative paths to bundled references, scripts, and assets "
+                "against this directory; use absolute paths in tool calls. "
+                "Keep explicit project-relative paths relative to the project.",
+            )
+        return "\n\n".join([*notes, body]) if notes else body
 
     @property
     def invocation_blocked(self) -> bool:
@@ -92,7 +115,13 @@ class SkillRegistry:
             self.add(skill)
 
     def get(self, name: str) -> Skill | None:
-        return self._skills.get(name)
+        """The skill called ``name``; capitals count only between two of them."""
+        if (exact := self._skills.get(name)) is not None:
+            return exact
+        folded = name.casefold()
+        return next(
+            (s for n, s in self._skills.items() if n.casefold() == folded), None
+        )
 
     def list_enabled(self) -> list[Skill]:
         """Return enabled skills, including those hidden from model discovery."""

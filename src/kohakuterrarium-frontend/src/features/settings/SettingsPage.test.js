@@ -1,4 +1,4 @@
-import { flushPromises, shallowMount } from "@vue/test-utils"
+import { flushPromises, mount, shallowMount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import ElementPlus, { ElMessage, ElMessageBox } from "element-plus"
@@ -19,6 +19,8 @@ vi.mock("@/platform/api/api", () => {
     getNativeTools: vi.fn(),
     listMCP: vi.fn(),
     addMCP: vi.fn(),
+    foundMCP: vi.fn(async () => ({ servers: [], others: [] })),
+    takeFoundMCP: vi.fn(),
     setDefaultModel: vi.fn(),
   }
   const configAPI = { getModels: vi.fn() }
@@ -38,11 +40,13 @@ vi.mock("@/features/attention/store/useAttentionEffects", () => ({
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({
     t: (key, params) => (params?.name ? `${key}:${params.name}` : key),
+    locale: "en",
   }),
 }))
 
 import BackendForm from "./providers/BackendForm.vue"
 import ProviderLook from "./providers/ProviderLook.vue"
+import FoundServers from "./sections/FoundServers.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/features/shell/tabs/kinds/SettingsTab.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -541,6 +545,41 @@ describe("SettingsPage MCP add form", () => {
       url: "http://127.0.0.1:8765/mcp",
     })
     wrapper.unmount()
+  })
+
+  it("offers found servers, takes all of them over but those turned off, and hides what fails", async () => {
+    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
+    const row = { folder: "/w/tern", file: "/w/tern/.mcp.json", target: "npx", why_not: "" }
+    const one = (name, more) => ({
+      id: `id-${name}`,
+      name,
+      ...row,
+      missing: [],
+      left_out: [],
+      ...more,
+    })
+    const servers = [one("db"), one("hub"), one("off", { off: true }), one("ws", { why_not: "ws" })]
+    settingsAPI.foundMCP.mockResolvedValue({ servers, others: [] })
+    settingsAPI.takeFoundMCP.mockResolvedValue({ names: ["db", "hub"] })
+    const wrapper = mount(FoundServers, { props: { servers: [] } })
+    await flushPromises()
+    expect(wrapper.findAll("[data-test=found-take]")).toHaveLength(3)
+    await wrapper.get("[data-test=found-all]").trigger("click")
+    await flushPromises()
+    expect(settingsAPI.takeFoundMCP).toHaveBeenCalledWith(["id-db", "id-hub"])
+    expect(wrapper.emitted("taken")).toHaveLength(1)
+    wrapper.unmount()
+    const nothing = [
+      () => Promise.resolve({ servers: servers.slice(2), others: [] }),
+      () => Promise.reject(new Error("401")),
+    ]
+    for (const answer of nothing) {
+      settingsAPI.foundMCP.mockImplementation(answer)
+      const none = mount(FoundServers, { props: { servers: [] } })
+      await flushPromises()
+      expect(none.find("[data-test=found-servers]").exists()).toBe(false)
+      none.unmount()
+    }
   })
 
   it("says that a server of the name is replaced, and replaces it", async () => {

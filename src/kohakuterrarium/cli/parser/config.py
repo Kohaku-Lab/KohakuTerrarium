@@ -147,6 +147,14 @@ def add_config_subparser(subparsers):
     m_add.add_argument("name", nargs="?", default=None)
     m_edit = mcp_sub.add_parser("edit", help="Edit an existing MCP server")
     m_edit.add_argument("name")
+    m_found = mcp_sub.add_parser(
+        "found",
+        help="Servers of Claude Code or Codex in this folder, to take over",
+        description="Lists what Claude Code or Codex would start in this folder. "
+        "With names or --all, KT takes them over.",
+    )
+    m_found.add_argument("names", nargs="*", help="the servers to take over")
+    m_found.add_argument("--all", action="store_true", help="take over all of them")
     m_del = mcp_sub.add_parser("delete", help="Delete an MCP server")
     m_del.add_argument("name")
     add_home_dir(parser)

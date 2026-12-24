@@ -144,7 +144,9 @@ def prompt_server_dict(
     else:
         connect_timeout = None
 
+    kept = {key: existing[key] for key in ("folder", "cwd") if existing.get(key)}
     return {
+        **kept,
         "name": name,
         "transport": transport,
         "command": command,

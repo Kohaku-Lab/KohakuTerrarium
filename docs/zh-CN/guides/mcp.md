@@ -23,6 +23,7 @@ MCP 是一种让程序提供工具给 AI 使用的通用协定。你把服务器
 |---|---|---|---|
 | 为每只生物加入服务器 | 设置 → **MCP 服务器** | `ctrl+k` → **MCP 服务器** | `kt config mcp add` |
 | 修改或移除 | 设置 → **MCP 服务器** → 该服务器 | `ctrl+k` → **MCP 服务器** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
+| 把 Claude Code 或 Codex 的拿来用 | 设置 → **MCP 服务器** → **拿来用** | `ctrl+k` → **MCP 服务器** | `kt config mcp found [name]` |
 | 只给一只生物 | **Studio** → 该生物 | | 生物设置的 `mcp_servers:` |
 | 看一只生物有哪些服务器 | | | `kt mcp list --agent <path>` |
 
@@ -84,6 +85,8 @@ kt config mcp delete sqlite
 ```
 
 每只生物都会得到这些服务器。生物自己的设置里有同名的服务器时，用它自己的。
+
+项目写了 `folder`，就只为在那个文件夹或它下面工作的生物启动。`cwd` 是 `stdio` 服务器启动时所在的文件夹，没写就是 `folder`。从项目[拿来用](coming-from-claude-code-or-codex.md)的服务器都有 `folder`。
 
 ### 什么时候连接
 

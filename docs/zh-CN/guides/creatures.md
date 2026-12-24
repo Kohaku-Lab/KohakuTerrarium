@@ -160,7 +160,7 @@ prompt_context_files:
 {{ today }}
 ```
 
-生物该知道的运行方式、工具和工作文件夹，KT 都会加上，不要自己再写一次。KT 不会读 `AGENTS.md` 或 `CLAUDE.md`；需要的话，打开 kt-biome 的插件 `context_files`。
+生物该知道的运行方式、工具和工作文件夹，KT 都会加上，不要自己再写一次。KT 不会读 `AGENTS.md` 或 `CLAUDE.md`；需要的话，打开 kt-biome 的插件 `context_files`（[它读哪些文件](coming-from-claude-code-or-codex.md)）。
 
 ## 提示词里放多少工具说明
 
@@ -174,6 +174,8 @@ prompt_context_files:
 加载技能时，KT 会附上它所在的文件夹。它带的参考数据、脚本和素材都从那个文件夹算起，用工具打开时请写完整路径；工作文件夹不会改变。`/skill show <name>` 显示同样的内容。
 
 生物也可以先找再用：`skill()` 列出打开的技能，`skill(query="...")` 找名称或说明里有这些字的，每个字都要出现，不分大小写。每个一行，用 `offset`（默认 0）和 `limit`（默认 10，最多 50）翻页。隐藏和没打开的不会列出。写上 `name` 就是使用它，还可以加 `arguments`。列表太长、提示词放不下时，会提示生物用这个方法找。
+
+技能里的 `$ARGUMENTS` 是全部的参数，`$0` 是第一个，`$name` 是开头用 `arguments: [name, ...]` 取了名称的那一个；都没写时，参数会接在说明后面。`disable-model-invocation: true` 表示只有用户能用，`user-invocable: false` 表示不列在 `/` 菜单里。`.claude/commands/` 的命令和 `~/.codex/prompts/` 的提示也是技能。
 
 技能写了 `paths`，而工作文件夹符合时，会在你的消息旁边加一小段提示。同样的提示还在对话里时，不会再加一次。
 

@@ -5,12 +5,15 @@ Delegates global and per-agent MCP operations to the canonical parser
 """
 
 import argparse
+from pathlib import Path
+from typing import Any
 
 from kohakuterrarium import mcp
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.config.prompts import prompt as _prompt
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.mcp.client import MCPServerConfig
+from kohakuterrarium.studio.identity.mcp import found
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
     find_server,
@@ -67,6 +70,8 @@ def list_cli() -> int:
             print(f"  args:      {server.get('args', [])}")
         if server.get("url"):
             print(f"  url:       {server.get('url', '')}")
+        if server.get("folder"):
+            print(f"  only in:   {server['folder']}")
         if server.get("connect_timeout") not in (None, ""):
             print(f"  timeout:   {server.get('connect_timeout')}s")
         if server.get("env"):
@@ -88,6 +93,60 @@ def add_or_update_cli(name: str | None) -> int:
     print(f"Saved MCP server: {server['name']}")
     print(_FROM_WHEN)
     return 0
+
+
+def found_cli(names: list[str], everything: bool) -> int:
+    """List the servers of Claude Code or Codex in this folder, or take them over."""
+    offer = found.find([Path.cwd()])
+    servers = offer["servers"]
+    if not names and not everything:
+        _print_found(offer)
+        return 0
+    unknown = sorted(set(names) - {one["name"] for one in servers})
+    if unknown:
+        print(f"Not found here: {', '.join(unknown)}")
+        return 1
+    chosen = [one for one in servers if one["name"] in names or not names]
+    for one in chosen:
+        if one["why_not"]:
+            print(f"KT cannot use {one['name']}: {one['why_not']}")
+    ids = [one["id"] for one in chosen if names or not one["off"]]
+    taken = found.take_over([Path.cwd()], ids)
+    if not taken:
+        print("Nothing to take over.")
+        return 1 if names else 0
+    print(f"Saved MCP servers: {', '.join(taken)}")
+    if missing := sorted({name for one in chosen for name in one["missing"]}):
+        print(f"Set these variables before you start KT: {', '.join(missing)}")
+    print(_FROM_WHEN)
+    return 0
+
+
+def _print_found(offer: dict[str, Any]) -> None:
+    for one in offer["servers"]:
+        print(f"- {one['name']}  ({one['transport']})")
+        print(f"  runs:      {one['target']}")
+        print(f"  from:      {one['file']}")
+        print(f"  for:       {one['folder'] or 'every project'}")
+        for label, listed in (
+            ("missing:  ", one["missing"]),
+            ("left out: ", one["left_out"]),
+        ):
+            if listed:
+                print(f"  {label} {', '.join(listed)}")
+        if one["why_not"]:
+            print(f"  KT cannot use it: {one['why_not']}")
+        elif one["off"]:
+            print("  turned off there")
+    if offer["servers"]:
+        print("\nTake over: kt config mcp found NAME ..., or --all")
+    else:
+        print("No servers here that KT does not have.")
+    for row in offer["others"]:
+        parts = [f"agents: {', '.join(row['agents'])}"] if row["agents"] else []
+        parts += [f"{key}: {row[key]}" for key in ("hooks", "rules") if row[key]]
+        place = row["folder"] or "every project"
+        print(f"Also for {place}, not taken over: {'; '.join(parts)}")
 
 
 def delete_cli(name: str) -> int:

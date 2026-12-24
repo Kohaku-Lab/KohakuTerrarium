@@ -526,6 +526,7 @@ kt config key delete <provider>
 
 - `list`：显示文件路径与 server 清单。
 - `add [name]`：会一项一项问：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的旧名称 `http`）、command、args、env、URL、headers 和连接时限。args、env 和 headers 用 JSON 写。不认识的 transport 会被拒绝，并列出可以用的。
+- `found [name ...] [--all]`：列出这个文件夹和用户自己的 Claude Code、Codex 服务器；写了名称或 `--all` 就拿来用。
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 

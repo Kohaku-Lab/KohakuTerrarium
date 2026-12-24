@@ -16,6 +16,10 @@ class MCPServerRequest(BaseModel):
     url: str = ""
     headers: dict[str, str] = {}
     connect_timeout: float | None = None
+    # Only the creatures that work in this folder use the server, which starts there.
+    folder: str = ""
+    # Where its command starts, when that is another folder.
+    cwd: str = ""
 
 
 class MCPServerPatch(BaseModel):
@@ -32,6 +36,8 @@ class MCPServerPatch(BaseModel):
     url: str | None = None
     headers: dict[str, str] | None = None
     connect_timeout: float | None = None
+    folder: str | None = None
+    cwd: str | None = None
 
 
 __all__ = ["MCPServerPatch", "MCPServerRequest"]

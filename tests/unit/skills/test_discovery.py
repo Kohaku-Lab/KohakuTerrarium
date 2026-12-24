@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.skills.discovery import load_skill_from_path
+from kohakuterrarium.skills.discovery import discover_skills, load_skill_from_path
+from kohakuterrarium.skills.registry import Skill
 
 
 @pytest.mark.parametrize(
@@ -63,3 +64,61 @@ def test_skill_without_description_i18n_still_loads(tmp_path):
 
     assert skill.description == "Plain"
     assert "description_i18n" not in skill.frontmatter
+
+
+def test_commands_and_skills_of_other_agents_from_the_whole_repository(
+    tmp_path, monkeypatch
+):
+    """Commands beside the skills, down to the working folder; the nearest one counts."""
+    for moved in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+        monkeypatch.delenv(moved, raising=False)
+    home, repo = tmp_path / "home", tmp_path / "repo"
+    here = repo / "web"
+    files = {
+        home / ".claude/commands/tidy.md": "Tidy $ARGUMENTS.",
+        home / ".claude/commands/release.md": "The command.",
+        home / ".codex/prompts/draft.md": "Draft $1 for $FILES.",
+        repo
+        / ".claude/commands/web/component.md": (
+            # No YAML, as people write it all the same.
+            "---\nargument-hint: [name] [kind]\ndescription: A part\n---\nMake it."
+        ),
+        repo
+        / ".claude/skills/release/SKILL.md": (
+            "---\nname: release\ndisable-model-invocation: true\n---\nThe skill."
+        ),
+        here / ".claude/commands/tidy.md": "Tidy the page.",
+        tmp_path / ".claude/commands/outside.md": "Not of this repository.",
+    }
+    for file, text in files.items():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    (repo / ".git").mkdir()
+
+    found = {skill.name: skill for skill in discover_skills(cwd=here, home=home)}
+
+    assert set(found) == {"tidy", "release", "prompts:draft", "web:component"}
+    assert found["tidy"].body == "Tidy the page."
+    assert found["release"].body == "The skill."
+    assert found["release"].invocation_blocked and found["release"].user_invocable
+    assert found["web:component"].description == "A part"
+    draft = found["prompts:draft"]
+    assert draft.render_body("FILES='a b' Big") == "Draft Big for a b."
+    assert draft.invocation_blocked
+
+
+@pytest.mark.parametrize(
+    ("body", "typed", "read"),
+    [
+        ("Fix $0, then $1.", "12 'very high'", "Fix 12, then very high."),
+        ("Fix $ARGUMENTS[1] of $ARGUMENTS.", "a b", "Fix b of a b."),
+        ("Costs $5 and \\$0.", "a", "Costs $5 and $0."),
+        ("Go to $place in $placement.", "Rome", "Go to Rome in $placement."),
+        ("$ARGUMENTS", "it's C:\\new $0", "it's C:\\new $0"),
+        ("In ${CLAUDE_SKILL_DIR}/x.py", "", "In {folder}/x.py"),
+    ],
+)
+def test_the_words_behind_a_skill_stand_in_their_places(tmp_path, body, typed, read):
+    skill = Skill("one", "", body, base_dir=tmp_path, arguments=["place"])
+    said = skill.render_body(typed).rpartition("\n\n")[2]
+    assert said == read.replace("{folder}", tmp_path.as_posix())

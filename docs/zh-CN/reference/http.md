@@ -1056,6 +1056,14 @@ KT 几天后删除[自己的日志](configuration.md#日志文件-logsjson)：`{
 - Body：`MCPServerRequest`。
 - Response：`{"status": "saved", "name"}`。
 
+#### `GET /api/settings/mcp/found`
+
+调用者的项目和用户自己的 Claude Code、Codex 文件里，KT 还没有的服务器：`{"servers": [{"id", "name", "file", "folder", "transport", "target", "missing", "off", "why_not", "left_out"}], "others": [{"folder", "agents", "hooks", "rules"}]}`。`missing` 是还没设置的变量。`env` 和 `headers` 的值不会出现。没有权限改设置时，两个列表都是空的。
+
+#### `POST /api/settings/mcp/found`
+
+Body `{"ids": [...]}`，取自上面的列表：存下这些服务器。Response：`{"status": "saved", "names": [...]}`，是它们在 KT 里的名称。
+
 #### `PATCH /api/settings/mcp/{name}`
 
 body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段）。`based_on` 是修改时所依据的列表条目：服务器在此期间已变更时返回 409，不保存。Response：`{"status": "saved", "name", "server"}`。

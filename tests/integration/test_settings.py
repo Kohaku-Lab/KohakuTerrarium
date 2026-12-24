@@ -196,6 +196,79 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
     kt("config", "mcp", "delete", "mail", ends=1)
     assert set(servers()) == {"files"}
 
+    # What Claude Code and Codex would start in a project: offered, and saved when wanted.
+    project = tmp_path / "tern"
+    (project / ".codex").mkdir(parents=True)
+    _done(client.post("/api/projects", json={"path": str(project)}))
+    secret = {"Authorization": "Bearer s3cret"}
+    of_project = {
+        "db": {"command": "node", "args": ["${CLAUDE_PROJECT_DIR:-.}/db.js"]}
+        | {"env": {"DB_URL": "${TERN_DB:-postgres://x}", "PIN": "s3cret"}},
+        "files": {"command": "other-files"},
+        "hub": {"type": "http", "url": "https://u:s3cret@hub.example/mcp?key=s3cret"}
+        | {"headers": {"X": "${HUB_PIN}"}},
+        "live": {"type": "ws", "url": "wss://live.example/mcp"},
+    }
+    shared = json.dumps({"mcpServers": of_project})
+    (project / ".mcp.json").write_text(shared, encoding="utf-8")
+    (project / ".codex" / "config.toml").write_text(
+        "[mcp_servers.docs]\ncommand = 'npx'\nenv_vars = ['DOCS_PIN']\n"
+        "cwd = 'web'\nstartup_timeout_sec = 30\n"
+        "[mcp_servers.sleepy]\nurl = 'https://sleepy.example/mcp'\nenabled = false\n"
+        "bearer_token_env_var = 'SLEEPY_PIN'\n",
+        encoding="utf-8",
+    )
+    personal = {"mail": {"type": "sse", "url": "https://m.example/sse"}}
+    personal["mail"]["headers"] = secret
+    (Path.home() / ".claude.json").write_text(
+        json.dumps({"mcpServers": personal}), encoding="utf-8"
+    )
+    for name in ("HUB_PIN", "DOCS_PIN", "SLEEPY_PIN"):
+        monkeypatch.delenv(name, raising=False)
+
+    answer = client.get(f"{SETTINGS}/mcp/found")
+    offered = {one["name"]: one for one in _done(answer)["servers"]}
+    assert set(offered) == {"db", "files", "hub", "live", "docs", "sleepy", "mail"}
+    assert "s3cret" not in answer.text and set(servers()) == {"files"}
+    assert offered["hub"]["missing"] == ["HUB_PIN"] and offered["live"]["why_not"]
+    assert offered["sleepy"]["off"] and offered["mail"]["folder"] == ""
+
+    taken = {"ids": [offered[name]["id"] for name in ("db", "files", "live")]}
+    assert _done(client.post(f"{SETTINGS}/mcp/found", json=taken))["names"] == [
+        "db",
+        "files-tern",
+    ]
+    monkeypatch.chdir(project)
+    listed = kt("config", "mcp", "found")
+    assert "hub" in listed and "files" not in listed and "s3cret" not in listed
+    kt("config", "mcp", "found", "nobody", ends=1)
+    assert "HUB_PIN" in kt("config", "mcp", "found", "--all")
+    now = servers()
+    assert set(now) == {"files", "files-tern", "db", "hub", "docs", "mail"}
+    here = str(project.resolve())
+    assert now["db"]["args"] == [f"{project.resolve().as_posix()}/db.js"]
+    assert now["db"]["env"] == {"DB_URL": "${TERN_DB:postgres://x}", "PIN": "s3cret"}
+    assert (now["hub"]["transport"], now["mail"]["transport"]) == (
+        "streamable_http",
+        "sse",
+    )
+    assert now["mail"]["headers"] == secret and not now["mail"].get("folder")
+    docs = now["docs"]
+    assert (docs["env"], docs["connect_timeout"]) == ({"DOCS_PIN": "${DOCS_PIN}"}, 30)
+    assert docs["cwd"] == str(project.resolve() / "web") and docs["folder"] == here
+    # An edit in the terminal and one on the page leave the folder as it is.
+    kt("config", "mcp", "edit", "docs", answers=("",) * 8)
+    _done(client.patch(f"{SETTINGS}/mcp/docs", json={"command": "bunx"}))
+    assert (servers()["docs"]["folder"], servers()["docs"]["cwd"]) == (
+        here,
+        docs["cwd"],
+    )
+    left = {
+        one["name"] for one in _done(client.get(f"{SETTINGS}/mcp/found"))["servers"]
+    }
+    assert left == {"live", "sleepy"}
+    monkeypatch.chdir(tmp_path)
+
     # The servers that one creature brings itself.
     creature = tmp_path / "jewel"
     creature.mkdir()

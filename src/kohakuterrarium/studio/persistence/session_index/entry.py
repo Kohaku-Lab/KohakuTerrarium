@@ -70,7 +70,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 15 has only words of the user as what was said first and last.
 # Version 16 has the vectors of the present history index.
 # Version 17 has the sessions that one records.
-SCHEMA_VERSION = 17
+# Version 18 has the line of a skill in place of its instructions.
+SCHEMA_VERSION = 18
 
 
 def _present(meta: dict[str, Any]) -> list[str]:

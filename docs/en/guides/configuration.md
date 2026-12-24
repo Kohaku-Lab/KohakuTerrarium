@@ -557,11 +557,15 @@ its nearest packaged `base_config` ancestors, then `default`. If `reviewer`
 derives from `work`, it scans all three user roots and no project roots. Studio's
 workspace catalog and toggles use `default` without creature-specific entries.
 
-| Source | User (home) | Project (working directory) |
+| Source | User (home) | Project |
 | --- | --- | --- |
 | `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
+
+A project is the working folder and the folders above it up to the Git root; the nearest one
+wins. `claude` also covers `.claude/commands`, and `agents` the prompts in
+`~/.codex/prompts`.
 
 Without a matching list, all three sources are scanned. Lists select directories,
 not priority: later rows win name collisions, and project skills override user

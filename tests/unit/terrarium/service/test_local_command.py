@@ -79,6 +79,7 @@ async def test_command_inventory_resolves_the_local_agent():
             "source": "test",
             "enabled": True,
             "invocation_blocked": False,
+            "user_invocable": True,
             "description_i18n": {},
         }
     ]

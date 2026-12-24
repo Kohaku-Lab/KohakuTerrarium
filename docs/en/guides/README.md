@@ -17,6 +17,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 ## Start here
 
 - [Getting Started](getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
+- [Coming from Claude Code or Codex](coming-from-claude-code-or-codex.md): what your rules, skills, commands and MCP servers do here.
 - [Models and keys](models-and-keys.md): connect a provider, store a key or sign in, choose the model.
 - [Asking before changes](asking-before-changes.md): whether creatures ask before they run a command or change a file.
 - [Settings of the app](settings.md): theme, language, notifications, log files, folders, and what is open to others.

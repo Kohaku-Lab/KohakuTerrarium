@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.command_words.trigger import trigger_kind, trigger_name
 from kohakuterrarium.builtins.ktui.attach import working_dir
-from kohakuterrarium.builtins.ktui.config_edit import ADD_PROVIDER
+from kohakuterrarium.builtins.ktui.config_edit import ADD_PROVIDER, FOUND
 from kohakuterrarium.builtins.ktui.kept import (
     ASKING,
     LOGS,
@@ -73,7 +73,7 @@ MORE = "more"
 
 # what enter does with a row of the kinds ``/config`` lists too
 ENTER = {"cfg": "actions", "model": "choose", "setup": "open", "page": "open"}
-ADDS = {ADD_PROVIDER, "cfg:model:", "cfg:mcp:"}
+ADDS = {ADD_PROVIDER, "cfg:model:", "cfg:mcp:", FOUND}
 
 
 @dataclass(frozen=True)
@@ -303,7 +303,9 @@ def _listed(items: list[dict]) -> list[Row]:
     for item in items:
         action, switch = item["value"], item.get("on")
         word = ENTER.get(action.partition(":")[0], "change")
-        if action in ADDS:
+        if action == FOUND:
+            word = "choose"
+        elif action in ADDS:
             word = "add one"
         elif action == "cfg:catalog:":
             word = "browse"
