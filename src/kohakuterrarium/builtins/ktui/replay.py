@@ -63,6 +63,7 @@ def draw(
     view.versions, view.begins = part.versions, part.begins
     view.goes_back = part.unread
     state = _Replay(view)
+    unread = view.unread
     if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
     for event in part.counted:
@@ -77,6 +78,8 @@ def draw(
     state.finish(running)
     if dividers and not running:
         view.render("divider", say("resume complete"))
+    # what was said before is not new
+    view.unread = unread
 
 
 async def draw_above(view: "CreatureView", part: Part) -> None:
