@@ -797,8 +797,7 @@ this top-level automation CLI.
 
 A [Gems](../guides/gems.md) is a creature that looks after your whole KT and
 wakes by itself. Gems live in the KT server: every command talks to the running
-one and starts one in the background when there is none. The former name `kt gem`
-still works.
+one and starts one in the background when there is none.
 
 ```
 kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}

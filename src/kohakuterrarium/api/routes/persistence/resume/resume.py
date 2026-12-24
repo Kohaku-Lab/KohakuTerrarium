@@ -437,7 +437,7 @@ async def _resume_session(
     # A team that comes back by itself is not resumed again by who asks for it.
     async with one_team_at_a_time(service):
         with record_of(service).gathers():
-            return await _resume_team(
+            answer = await _resume_team(
                 session_name,
                 request,
                 req,
@@ -453,6 +453,10 @@ async def _resume_session(
                 by_itself,
                 left_out,
             )
+        # What the first members hear waited for the others.
+        if record_of(service).unheard:
+            await hear_again(service)
+        return answer
 
 
 async def _file_in_use(path: Path, session_dir: Path) -> Path:
