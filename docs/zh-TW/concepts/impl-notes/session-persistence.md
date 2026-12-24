@@ -259,4 +259,4 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 ## 另請參閱
 
 - [歷史與壓縮](../modules/history-and-compaction.md)：概念層面的說明。
-- [reference/cli.md：kt resume, kt search, kt embedding](../../reference/cli.md)：使用者可見介面。
+- [命令列參考：kt resume, kt search, kt embedding](../../reference/cli.md)：使用者可見介面。

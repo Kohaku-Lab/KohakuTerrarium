@@ -78,5 +78,5 @@ sink 可以不只一個。生物可以同時輸出到 stdout、串流到 TTS、�
 ## 另見
 
 - [控制器](controller.md)：真正餵資料給 router 的地方。
-- [reference/builtins.md：輸出](../../reference/builtins.md)：內建列表。
-- [guides/custom-modules.md](../../guides/custom-modules.md)：如何撰寫你自己的模組。
+- [內建功能參考：輸出](../../reference/builtins.md)：內建列表。
+- [自訂模組](../../guides/custom-modules.md)：如何撰寫你自己的模組。

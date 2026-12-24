@@ -552,6 +552,6 @@ triggers:
 
 - [生物](creatures.md)：打包一只生物。
 - [自定义模块](custom-modules.md)：编写要发布的工具/插件。
-- [参考 / CLI](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
+- [命令行参考](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
 - [参考 / Python API](../reference/python.md#包)：`kohakuterrarium.packages` 门面。
 - [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：参考包。

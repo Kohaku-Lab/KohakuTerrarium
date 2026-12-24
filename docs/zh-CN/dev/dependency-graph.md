@@ -141,4 +141,4 @@ None found. The runtime import graph is acyclic.
 
 - [CLAUDE.md 的 Import Rules](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)：这套规范所执行的约定。
 - [`src/kohakuterrarium/README.md`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/src/kohakuterrarium/README.md)：标准的 ASCII 流程图。
-- [internals.md](internals.md)：逐条流程说明每个子包的用途。
+- [框架内部机制](internals.md)：逐条流程说明每个子包的用途。

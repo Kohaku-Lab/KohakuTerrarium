@@ -90,7 +90,7 @@ tags:
 
 同一個生態瓶可以自由混用兩者。見
 [生態瓶](../multi-agent/terrarium.md) 與
-[guides/terrariums](../../guides/terrariums.md#輸出接線)。
+[生態瓶](../../guides/terrariums.md#輸出接線)。
 
 ## 不要被它框住
 
@@ -101,7 +101,7 @@ tags:
 
 這是「框架會自己彎折自己的抽象」最清楚的例子。頻道活在六模組分
 類之外，而把「agent A 告訴 agent B 某件事」實作成「工具寫入、
-觸發器觸發」本來就是刻意混用不同層。見 [boundaries](../boundaries.md)。
+觸發器觸發」本來就是刻意混用不同層。見 [適用範圍](../boundaries.md)。
 
 ## 另見
 

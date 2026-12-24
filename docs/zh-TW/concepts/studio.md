@@ -91,7 +91,7 @@ fork 它們，並產生事後檢視用的 payload。
 ## 被托管的設定歸屬
 
 有些執行期能力由 operator 設定，而不是由 recipe 或生物設定。
-[Drive 執行期](multi-agent/drive.md)是當前的例子，它演示了歸屬規則。
+[驅力](multi-agent/drive.md)是當前的例子，它演示了歸屬規則。
 
 引擎是 **相依注入的**：`Terrarium` 接受顯式的 `drive_config` /
 `drive_registrations` / `drive_store` 參數，從不讀 `~/.kohakuterrarium`
@@ -111,7 +111,7 @@ web / CLI / TUI 轉接器
 由這個方向而來的後果：
 
 - 一個程式化呼叫者可以完全繞過 Studio 並傳顯式物件（見
-  [Programmatic Drive](../guides/programmatic-drive.md)）。把一個既有引擎
+  [從 Python 使用驅力](../guides/programmatic-drive.md)）。把一個既有引擎
   傳給 `Studio(engine=...)` 絕不會用設定檔覆寫那個引擎的顯式設定。
 - 儲存設定和把它們套用到一個活引擎是 **分離的** 型別化操作，所以 UI
   真實地報告 `applied_live` / `restart_required` / `rejected`，而不是
@@ -177,7 +177,7 @@ Terrarium 執行生物。
 
 ## 另見
 
-- [Terrarium](multi-agent/terrarium.md)：Studio 包住的執行期引擎。
-- [程式化使用](../guides/programmatic-usage.md)：怎麼嵌入 `Studio` 與 `Terrarium`。
+- [生態瓶](multi-agent/terrarium.md)：Studio 包住的執行期引擎。
+- [從 Python 使用](../guides/programmatic-usage.md)：怎麼嵌入 `Studio` 與 `Terrarium`。
 - [Studio 使用指南](../guides/studio.md)：任務導向的範例。
 - [Python API](../reference/python.md)：簽名與命名空間地圖。

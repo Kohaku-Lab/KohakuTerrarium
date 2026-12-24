@@ -62,7 +62,7 @@ KT 是什麼，適不適合你。
 
 1. [生態瓶](multi-agent/terrarium.md)：每台機器上執行生物的引擎。
 2. [Studio](studio.md)：一台或好幾台，管理方式都一樣。
-3. [Laboratory](laboratory.md)：機器之間怎麼連線、怎麼同步和恢復工作階段。
+3. [多台機器怎麼連在一起](laboratory.md)：機器之間怎麼連線、怎麼同步和恢復工作階段。
 4. 怎麼設定：[使用多台機器](../guides/laboratory.md)。
 
 ### 想改 KT 本身

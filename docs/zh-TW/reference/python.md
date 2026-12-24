@@ -39,10 +39,10 @@ kt.__version__    # the version of KT
 `from kohakuterrarium.compose import agent, factory, pure`、
 `from kohakuterrarium.testing.llm import ScriptedLLM`)。
 
-走讀式的說明在：[程式化使用](../guides/programmatic-usage.md)、
+走讀式的說明在：[從 Python 使用](../guides/programmatic-usage.md)、
 [組合](../guides/composition.md)、[工作階段](../guides/sessions.md)、
 [套件](../guides/packages.md)。`Studio` 的說明在
-[guides/studio](../guides/studio.md) 與 [concepts/studio](../concepts/studio.md)。
+[Studio](../guides/studio.md) 與 [Studio](../concepts/studio.md)。
 
 ---
 
@@ -338,7 +338,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
     命名 (`<creature_id>.kohakutr`)；配方的圖，以及合併或分割產生的圖，以圖命名 (`<graph_id>.kohakutr`)。
   - `data_dir`：其中生物的外掛存放檔案的地方，這些檔案比工作階段活得久；沒有時使用設定目錄。
   - `drive_config`、`drive_registrations`、`drive_store`：見
-    [程式化 Drive](../guides/programmatic-drive.md)。`from_recipe`、`resume` 與 `with_creature` 也接受它們。
+    [從 Python 使用驅力](../guides/programmatic-drive.md)。`from_recipe`、`resume` 與 `with_creature` 也接受它們。
   - `host_resources=False`：其中的生物不能使用屬於整台電腦的東西，例如已安裝的瀏覽器
     (見 [UI 擴充](../guides/ui-extensions.md))。
   - `limits`：一個 `kohakuterrarium.utils.limits.Limits`，也就是帳號可以做什麼。`None` 表示沒有限制。
@@ -430,7 +430,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`
 - `engine.list_output_wiring(creature) -> list[dict]`
 - `engine.set_limits(limits)` / `engine.set_host_resources(allowed)`：變更建構時的設定。
-- `engine.drives`：它的 [Drive 執行環境](../guides/programmatic-drive.md)；Drive 關閉時為 `None`。
+- `engine.drives`：它的 [從 Python 使用驅力](../guides/programmatic-drive.md)；Drive 關閉時為 `None`。
 - `await engine.wire_output_sink(creature, sink) -> str` / `await engine.unwire_output_sink(creature, sink_id) -> bool`
 
 可觀測性：
@@ -655,7 +655,7 @@ for pkg in packages.list_packages():
 模組：`kohakuterrarium.browser`，惰性門面 (PEP 562)：import 它不會載入任何
 子模組，也絕不會 import Playwright。它是 `browser` 外掛背後的執行環境，可以
 單獨使用；見
-[guides/browser](../guides/browser.md#在你自己的工具或程式碼裡使用瀏覽器)。
+[瀏覽器](../guides/browser.md#在你自己的工具或程式碼裡使用瀏覽器)。
 
 工作階段與讀取：
 
@@ -871,13 +871,13 @@ await agent.stop()
 
 ## 另見
 
-- 使用指南：[程式化使用](../guides/programmatic-usage.md)、
+- 使用指南：[從 Python 使用](../guides/programmatic-usage.md)、
   [組合](../guides/composition.md)、
   [工作階段](../guides/sessions.md)、[套件](../guides/packages.md)、
-  [studio](../guides/studio.md)、[自訂模組](../guides/custom-modules.md)、
+  [Studio](../guides/studio.md)、[自訂模組](../guides/custom-modules.md)、
   [外掛](../guides/plugins.md)。
-- 教學：[第一次 Python 嵌入](../tutorials/first-python-embedding.md)。
-- 參考：[cli](cli.md)、[http](http.md)、
+- 教學：[第一次從 Python 使用](../tutorials/first-python-embedding.md)。
+- 參考：[命令列參考](cli.md)、[HTTP API](http.md)、
   [設定檔](configuration.md)、[內建模組](builtins.md)、
   [外掛 hook](plugin-hooks.md)。
 - 可執行腳本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)，

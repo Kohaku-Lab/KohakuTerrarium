@@ -13,7 +13,7 @@ tags:
 
 插件修改的是控制器、工具、子代理与 LLM 之间的连接方式，而不是模块本身。插件是一个类 `BasePlugin`：它挂在运行时事件上（LLM 调用前后、工具分派与运行前后、子代理运行、压缩、中断等），也可以往系统提示词贡献文字。
 
-概念先读：[插件](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)。
+概念先读：[插件](../concepts/modules/plugin.md)、[用法模式](../concepts/patterns.md)。
 
 ## 在哪里设置
 
@@ -287,7 +287,7 @@ class TokenAccountant(BasePlugin):
 
 ## 内置运行时插件
 
-跨越各模块的事项都做成普通插件。它们在框架里没有特殊地位，用的是和你的插件相同的 hook。完整参考：[reference/builtin-plugins](../reference/builtin-plugins.md)。
+跨越各模块的事项都做成普通插件。它们在框架里没有特殊地位，用的是和你的插件相同的 hook。完整参考：[内置插件](../reference/builtin-plugins.md)。
 
 | 名称 | 类型 | Hook | 用途 |
 |---|---|---|---|
@@ -501,5 +501,5 @@ async def test_guard(tmp_path):
 
 - [examples/plugins/](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/plugins)：每种 hook 类型各有一个示例。
 - [自定义模块指南](custom-modules.md)：编写插件所包围的那些模块。
-- [参考：plugin hooks](../reference/plugin-hooks.md)：每个 hook 完整的写法。
+- [插件 hook](../reference/plugin-hooks.md)：每个 hook 完整的写法。
 - [概念：插件](../concepts/modules/plugin.md)：为什么这样设计。

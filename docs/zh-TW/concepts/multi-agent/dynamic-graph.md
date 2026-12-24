@@ -165,7 +165,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 
 - [生態瓶](terrarium.md)：圖所棲身的執行期引擎。
 - [特權節點](privileged-node.md)：使用群組工具的特權生物。
-- [impl-notes / graph and sessions](../impl-notes/graph-and-sessions.md)：
+- [圖與工作階段](../impl-notes/graph-and-sessions.md)：
   合併 / 分裂記帳的實際實作方式。
-- [reference / builtins：group_* 工具](../../reference/builtins.md)：
+- [內建功能參考：group_* 工具](../../reference/builtins.md)：
   群組工具表面。

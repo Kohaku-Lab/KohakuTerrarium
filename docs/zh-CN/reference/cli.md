@@ -1,5 +1,5 @@
 ---
-title: CLI
+title: 命令行参考
 summary: 每一个 kt 子命令和选项：运行、恢复、包、模型、搜索、驱力、服务器、多台机器、管理、扩展和 MCP。
 tags:
   - reference
@@ -670,7 +670,7 @@ kt search <session> <query> [flags]
 ## Drive 记录：`kt drive`
 
 `kt drive` 非互动式地管理一个已保存会话里的
-[Drive](../concepts/multi-agent/drive.md) 记录——它经 Studio resume 该
+[驱力](../concepts/multi-agent/drive.md) 记录——它经 Studio resume 该
 会话（Studio 解析该节点的 Drive 设置）、跑一个操作、打印稳定表格或
 `--json`，然后关停。
 
@@ -859,7 +859,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 
 ## 多台机器
 
-见 [Laboratory](../guides/laboratory.md)。
+见 [使用多台机器](../guides/laboratory.md)。
 
 ### `kt host`
 
@@ -924,7 +924,7 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 
 ### `kt admin`
 
-Web server 的访问令牌、用户账号与邀请。见[认证](../guides/authentication.md)。
+Web server 的访问令牌、用户账号与邀请。见[登录与令牌](../guides/authentication.md)。
 
 每个命令都接受 `--home-dir PATH`：服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
@@ -950,7 +950,7 @@ Web server 的访问令牌、用户账号与邀请。见[认证](../guides/authe
 
 ### `kt self-update`
 
-更新由 launcher 管理的安装（安装脚本或桌面 app）。用 pip 安装的请用 pip 更新。用[包管理器](../guides/package-managers.md)安装的，它会列出该运行的命令，并以 2 退出。见 [App update](../guides/app-update.md)。
+更新由 launcher 管理的安装（安装脚本或桌面 app）。用 pip 安装的请用 pip 更新。用[包管理器](../guides/package-managers.md)安装的，它会列出该运行的命令，并以 2 退出。见 [应用更新](../guides/app-update.md)。
 
 ```
 kt self-update [flags]
@@ -1031,7 +1031,7 @@ kt mcp logout <name> [--agent <path>]
 
 ### `kt mcp-serve`
 
-把 KT 的工具以需认证的 MCP server 提供给其他程序。见 [MCP server](../guides/mcp-server.md)。
+把 KT 的工具以需认证的 MCP server 提供给其他程序。见 [MCP 服务器](../guides/mcp-server.md)。
 
 | 命令 | 说明 |
 |---|---|
@@ -1079,7 +1079,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/packages/` | 已安装包 (复制或 `.link` 指标)。 |
 | `~/.kohakuterrarium/run/web.{pid,json,log}` | Web daemon 状态。 |
 | `~/.kohakuterrarium/logs/` | 日志，每个进程一个；[`logs.json`](configuration.md#日志文件-logsjson) 决定保留多久。 |
-| `~/.kohakuterrarium/config.toml`、`auth.db` | 服务器的令牌与账号；见[验证](../guides/authentication.md)。 |
+| `~/.kohakuterrarium/config.toml`、`auth.db` | 服务器的令牌与账号；见[登录与令牌](../guides/authentication.md)。 |
 | `~/.kohakuterrarium/host-token` | worker 向 lab host 出示的令牌。 |
 | `~/.kohakuterrarium/host.yaml`、`client.yaml` | [不用旗标的服务器设置](#不用旗标的服务器设置)。 |
 | `~/.kohakuterrarium/drive-settings.yaml`、`spawn.json`、`node.json` | [Drive](configuration.md#drive-设置-drive-settingsyaml)、[生成上限](configuration.md#生成上限)、[节点进程](configuration.md#节点进程-nodejson)。 |
@@ -1110,7 +1110,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允许放宽已锁定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 服务器进程：另外寻找生物与 recipe 的文件夹，以逗号分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | marketplace 的来源（以逗号分隔），以及列表保留几秒（默认 `3600`）。见[包](../guides/packages.md)。 |
-| `KT_AUTH_*` | Token 与账号：见[验证](../guides/authentication.md)。 |
+| `KT_AUTH_*` | Token 与账号：见[登录与令牌](../guides/authentication.md)。 |
 | `KT_UI_DEV` | 开发 [UI 扩展](../guides/ui-extensions.md)时使用。 |
 | `KT_SWITCH_INTERVAL_MS` | 服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 线程占用解释器多久后让给其他线程。默认 `0.1`；设为 `python` 则保留 Python 自带的 5 ms。数值越大，读取长会话期间其他请求越慢。 |
 | `KT_GC_THRESHOLDS` | 服务器进程：垃圾回收阈值，格式为 `gen0,gen1,gen2`。默认 `50000,20,10`；设为 `python` 则保留 Python 自带的值。一次完整回收会暂停所有线程，每百万个对象约 0.1 秒。数值越大回收越少，互相引用成环的对象也会在内存中停留更久。 |

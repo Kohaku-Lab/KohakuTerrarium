@@ -122,7 +122,7 @@ compact manager 就會啟動一個背景 task。`at_most` 是一個 Token 數，
 - `core/memory/`：記憶的筆記、它們怎麼回來，以及有改動時怎麼告訴模型；`core/slips/` 與
   `core/conversation/slips.py` 放置只有模型讀得到的文字。
 - `core/compact/manager.py`：使用 atomic-splice 技巧的 `CompactManager`。
-  見 [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)。
+  見 [非阻塞壓縮](../impl-notes/non-blocking-compaction.md)。
 
 Embedding provider（`kt embedding`）：
 
@@ -152,7 +152,7 @@ Embedding provider（`kt embedding`）：
 
 ## 另見
 
-- [impl-notes/session-persistence](../impl-notes/session-persistence.md)：雙儲存細節。
-- [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)：atomic-splice 演算法。
-- [reference/cli.md：kt embedding, kt search, kt resume](../../reference/cli.md)：指令介面。
-- [guides/history-search.md](../../guides/history-search.md)：實作指南。
+- [工作階段持久化](../impl-notes/session-persistence.md)：雙儲存細節。
+- [非阻塞壓縮](../impl-notes/non-blocking-compaction.md)：atomic-splice 演算法。
+- [命令列參考：kt embedding, kt search, kt resume](../../reference/cli.md)：指令介面。
+- [歷史搜尋](../../guides/history-search.md)：實作指南。

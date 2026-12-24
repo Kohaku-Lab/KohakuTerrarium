@@ -74,7 +74,7 @@ tags:
 - [应用更新](app-update.md)：桌面应用与一行安装怎么更新自己。
 - [前端版面](frontend-layout.md)：网页界面里，一个会话有哪些页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。
-- [拆分标签页](split-tabs.md)：并排多个标签页。
+- [并排显示标签页](split-tabs.md)：并排多个标签页。
 - [网页聊天的 slash 命令](web-chat-slash-commands.md)
 - [命令行与网页对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页上的位置。
 - [较早的命令行界面](cli-multi-creature.md)：`kt run --mode cli`。

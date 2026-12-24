@@ -1,5 +1,5 @@
 ---
-title: 工作階段與 environment
+title: 工作階段與環境
 summary: 每隻生物的私有狀態（session）與生態瓶共用狀態（environment）之間的差異，以及它們如何互動。
 tags:
   - concepts
@@ -8,7 +8,7 @@ tags:
   - environment
 ---
 
-# Session 與 environment
+# 工作階段與環境
 
 ## 它是什麼
 
@@ -91,6 +91,6 @@ Session（每個生物一個）
 ## 另請參考
 
 - [頻道](channel.md)：需要明確 opt-in 的共享原語。
-- [Drive](../multi-agent/drive.md)：在工作階段旁邊持久化的持久承諾執行期資源（在它自己的 sidecar 檔案裡）。
+- [驅力](../multi-agent/drive.md)：在工作階段旁邊持久化的持久承諾執行期資源（在它自己的 sidecar 檔案裡）。
 - [多代理 / 生態瓶](../multi-agent/terrarium.md)：environment 真正重要的地方。
-- [impl-notes/session-persistence](../impl-notes/session-persistence.md)：工作階段狀態實際如何落在磁碟上。
+- [工作階段持久化](../impl-notes/session-persistence.md)：工作階段狀態實際如何落在磁碟上。

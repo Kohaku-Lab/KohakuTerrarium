@@ -72,9 +72,9 @@ tags:
 
 有几个值得注意的不变条件：
 
-1. **工具会立刻开始**。 工具区块一解析完成（远在 LLM 还没说完之前），我们就会把它派发成一个新 task。同一轮里的多个工具会平行执行。详见 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
+1. **工具会立刻开始**。 工具区块一解析完成（远在 LLM 还没说完之前），我们就会把它派发成一个新 task。同一轮里的多个工具会平行执行。详见 [串流剖析器](../impl-notes/stream-parser.md)。
 2. **同一时间只会有一轮 LLM**。 每只生物各自有一把 lock，保证控制器不会被重入。触发器可以自由触发，但它们只会进队列。
-3. **direct / background / stateful** 是派发模式，不是三套分离系统。参见 [modules/tool](../modules/tool.md)。
+3. **direct / background / stateful** 是派发模式，不是三套分离系统。参见 [工具 (Tool)](../modules/tool.md)。
 
 ## 其他模块放在哪里
 
@@ -97,10 +97,10 @@ tags:
 另外有两个横切性的部分，适合放在独立章节，而不是压在某一个模块上：
 
 - [频道](../modules/channel.md)：工具、触发器与生态瓶共同分享的通讯基底。
-- [Session and environment](../modules/session-and-environment.md)：私有状态与共享状态的切分。
+- [会话与环境](../modules/session-and-environment.md)：私有状态与共享状态的切分。
 
 ## 延伸阅读
 
-- [Agent as a Python object](../python-native/agent-as-python-object.md)：这张图在嵌入式使用时，如何映射回一般 Python。
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停止之前就开始执行。
-- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驱动这个循环的系统提示词是怎么建出来的。
+- [Agent 作为 Python 对象](../python-native/agent-as-python-object.md)：这张图在嵌入式使用时，如何映射回一般 Python。
+- [串流剖析器](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停止之前就开始执行。
+- [提示词聚合](../impl-notes/prompt-aggregation.md)：驱动这个循环的系统提示词是怎么建出来的。

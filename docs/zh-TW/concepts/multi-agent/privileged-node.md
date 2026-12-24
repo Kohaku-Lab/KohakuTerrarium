@@ -187,5 +187,5 @@ async with Terrarium() as engine:
 - [生態瓶](terrarium.md)：圖與其特權節點所棲身的引擎。
 - [動態圖](dynamic-graph.md)：群組工具如何變更拓樸、引擎如何反應。
 - [多代理概覽](README.md)：特權節點在整個模型中的位置。
-- [reference/builtins.md：group_* 工具](../../reference/builtins.md)：
+- [內建功能參考：group_* 工具](../../reference/builtins.md)：
   每個工具的參數。

@@ -20,7 +20,7 @@ tags:
 - 覆盖：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆盖默认会话目录。
 - CORS 全开：`allow_origins=["*"]`、所有方法、所有 header。
-- 默认不需要登录：能连到这个 server 的人都可以在它的电脑上执行命令。请参见 [身份验证](../guides/authentication.md)。
+- 默认不需要登录：能连到这个 server 的人都可以在它的电脑上执行命令。请参见 [登录与令牌](../guides/authentication.md)。
 - 版本字符串：`0.1.0`。没有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
@@ -40,7 +40,7 @@ tags:
 - 启动、恢复、结束与导入会话可能需要一段时间。这些路由接受 `wait=false`：回答会是 `202` 和一个 `operation` id，
   之后用同一个请求加上 `operation=<id>` 读取进度，完成时读到结果。不写时，请求会等到完成。
 - 设置了管理令牌时，修改设置、包、机器或这份安装的路由需要 `X-Admin-Token` 请求头；见
-  [认证](../guides/authentication.md)。
+  [登录与令牌](../guides/authentication.md)。
 
 ---
 
@@ -76,7 +76,7 @@ post /api/sessions/$SAVED_NAME/resume '{}'
 - 想在回答写出来的同时看到它，或回答问题与审批，请用
   [聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)，不要用 `chat`。
 - 有登录时，用 `Authorization: Bearer <token>` 发送主机令牌；账号有自己的令牌。见
-  [认证](../guides/authentication.md)。
+  [登录与令牌](../guides/authentication.md)。
 
 第二只生物加入会话，再用一个频道连接两者：
 
@@ -646,7 +646,7 @@ job 不存在时返回 404。
 
 ## Drive 记录
 
-[Drive 运行时](../concepts/multi-agent/drive.md)的记录。一个 *会话*
+[驱力](../concepts/multi-agent/drive.md)的记录。一个 *会话*
 就是一个生态瓶图，所以 `{session_id}` 是操作所针对的 graph id。
 actor 从已认证的请求推导（单租户调用者是 operator 控制台；L4 用户以
 自身身份行动，`admin` 角色授予图权限提升）——绝不从 body 取。列表行
@@ -688,7 +688,7 @@ Body 与语义：
   然后用那个 `proposal_id` 调用 `approve`。
 - Drive 至少一次投递并逻辑去重；没有恰好一次保证，一个被恢复的尝试
   可能浮现一个恢复警告（见
-  [Drive](../concepts/multi-agent/drive.md)）。
+  [驱力](../concepts/multi-agent/drive.md)）。
 
 ### `GET /api/persistence/viewer/{session_name}/drives`
 
@@ -721,7 +721,7 @@ Drive sidecar（`<name>.kohakutr.drives`）读取而不恢复它。行是遮蔽�
 错误带有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
 `exists` → `409`；`remote`（那台机器上的 KohakuTerrarium 版本太旧）→ `409`；`too_large` → `413`；
 `binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
-对账号未开放的路径，有些会改为返回[认证](../guides/authentication.md)中说明的 `403`。
+对账号未开放的路径，有些会改为返回[登录与令牌](../guides/authentication.md)中说明的 `403`。
 
 ### `GET /api/files/tree`
 
@@ -1070,7 +1070,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### Drive 运行时
 
-经 Studio 设置门面的、节点定向的 [Drive](../concepts/multi-agent/drive.md)
+经 Studio 设置门面的、节点定向的 [驱力](../concepts/multi-agent/drive.md)
 设置（绝不是裸文件编辑）。每个端点取一个可选的 `?node=<id>` query 参数
 （缺省 / `_host` = host 自己的 config home；一个已连接的 worker id 路由
 到那个 worker 的设置适配器）。读取是开放的；**保存与应用都需要 admin**，
@@ -1101,7 +1101,7 @@ Response：`{"status": "removed", "name"}`。
 
 [HTTP 路由](http-routes.md) 列出每个路由与它的字段：目录、包与 Studio、查看已保存的会话、账号、从其他装置使用、
 机器、更新、健康状态。用途写在指南里：[Studio](../guides/studio.md)、[包](../guides/packages.md)、
-[认证](../guides/authentication.md)、[Laboratory](../guides/laboratory.md)、[UI 扩展](../guides/ui-extensions.md)。
+[登录与令牌](../guides/authentication.md)、[使用多台机器](../guides/laboratory.md)、[UI 扩展](../guides/ui-extensions.md)。
 
 - 属于另一台机器的请求，用 `on_node` 或 `node` 指定那台机器。
 - 有些路由在第二个地址上有同样的回答。新的客户端请用第一个：
@@ -1124,7 +1124,7 @@ Response：`{"status": "removed", "name"}`。
 
 帧是带有 `type` 的 JSON 对象。没有心跳，服务器也不会重连：连接关闭时，请重新连接。关闭代码 `1012` 表示生物的机器离线了；原因为 `team changed` 时，表示会话在另一台机器上多了或少了生物。
 不能附上请求头的客户端先取得一次性票据：`POST /api/auth/socket-ticket`，内容是 `{"path": "/ws/..."}`，再用
-`?kt_ticket=<ticket>` 打开 socket。见[认证](../guides/authentication.md)。
+`?kt_ticket=<ticket>` 打开 socket。见[登录与令牌](../guides/authentication.md)。
 
 ### `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat`
 
@@ -1529,4 +1529,4 @@ Request / response 用到的 Pydantic 模型。
 
 - 概念：[会话持久化概念](../concepts/impl-notes/session-persistence.md)、[边界概念](../concepts/boundaries.md)。
 - 指南：[编程方式使用指南](../guides/programmatic-usage.md)、[前端布局指南](../guides/frontend-layout.md)、[会话指南](../guides/sessions.md)。
-- 参考：[CLI 参考](cli.md)、[Python API 参考](python.md)、[配置参考](configuration.md)。
+- 参考：[命令行参考](cli.md)、[Python API 参考](python.md)、[配置参考](configuration.md)。

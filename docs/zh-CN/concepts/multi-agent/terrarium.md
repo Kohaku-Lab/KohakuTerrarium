@@ -158,7 +158,7 @@ terrarium:
 ## 因此你可以做什么
 
 - **明确分工的专家团队**。 两只 `swe` 生物通过 `tasks` / `review` / `feedback` 频道拓扑协作，而 reviewer 角色则由提示词驱动。
-- **面向用户的特权节点**。 见 [privileged-node](privileged-node.md)。它让用户只和一只 Agent 对话，再由那只 Agent 去编排整个团队。
+- **面向用户的特权节点**。 见 [特权节点](privileged-node.md)。它让用户只和一只 Agent 对话，再由那只 Agent 去编排整个团队。
 - **通过输出接线建立确定性的 pipeline 边**。 在生物配置里宣告它的轮次结束输出要自动流向下一阶段，不需要依赖 LLM 记得调用 `send_channel`。
 - **热插拔专家**。 不需重启，就能在会话中途加入新生物；现有频道会直接接上。可以通过命令式 API（`engine.add_creature`、`connect`、`disconnect`）使用，也可以由图中的生物通过[组工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）调用。
 - **非破坏式监控**。 用 `EventFilter` 订阅引擎事件流：频道消息会和拓扑、生命周期、工具事件一起流过来，而不会与任何 consumer 竞争。
@@ -190,7 +190,7 @@ terrarium:
 - [多 Agent 概览](README.md)：纵向与横向。
 - [特权节点](privileged-node.md)：图中代表用户的特权生物。
 - [动态图](dynamic-graph.md)：自动合并 / 自动分裂与图内的组工具表面。
-- [impl-notes / graph and sessions](../impl-notes/graph-and-sessions.md)：
+- [图与会话](../impl-notes/graph-and-sessions.md)：
   合并 / 分裂记账的实现细节。
 - [频道](../modules/channel.md)：生态瓶所由之构成的原语。
 - [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：生态瓶接下来的方向。

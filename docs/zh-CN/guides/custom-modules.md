@@ -179,8 +179,8 @@ class ScreenshotViewer(BaseTool):
 可以时 executor 会把它存成会话的 artifact，否则保持内嵌。删除或覆盖来源文件不会改变先前的工具结果。
 预览仍会收合。
 
-刻意要暴露实时文件的工具可以返回 `file://` URL（`Path(...).resolve().as_uri()`）。供应商在发送时重新读取，
-web UI 则通过 `GET /api/files/raw?path=…` 提供；文件是否存在、内容是什么，由工具负责。
+想让人看到文件当前内容的工具，可以返回 `file://` URL（`Path(...).resolve().as_uri()`）。供应商在发送时重新读取，
+网页界面则通过 `GET /api/files/raw?path=…` 提供；文件是否存在、内容是什么，由工具负责。
 
 测试：
 
@@ -587,7 +587,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-子代理里面要跑的是别的框架或你自己写的 Agent 时，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [concepts/modules/sub-agent](../concepts/modules/sub-agent.md)。
+子代理里面要跑的是别的框架或你自己写的 Agent 时，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自定义模块
 

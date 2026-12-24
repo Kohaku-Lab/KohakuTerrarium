@@ -307,7 +307,7 @@ Persistent 模式：agent 會跨輪持續處理任務直到完成，而不是每
   是否完成。它沒有呼叫工具就回答，之後就不再排任何東西，直到下一輪。
   它繼續做事的話，那段工作結束時會再問一次。
 - **中斷**：中斷 agent 會暫停模式，外掛結束的輪次也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息
-  之前不會觸發；下一則訊息會恢復模式。這與 [Drive](../guides/goal.md) 的規則相同。
+  之前不會觸發；下一則訊息會恢復模式。這與 [驅力與 /goal](../guides/goal.md) 的規則相同。
 - **恢復**：恢復之後模式維持原狀。工作階段關閉期間到期的喚醒，會在 agent
   開始執行後觸發，訊息中會寫明逾期多久。
 
@@ -575,7 +575,7 @@ plugins:
       gated_tools: [browser_navigate, browser_act, browser_eval, browser_tabs]
 ```
 
-工作流程、完整的網路政策、密鑰與疑難排解見 [guides/browser](../guides/browser.md)。
+工作流程、完整的網路政策、密鑰與疑難排解見 [瀏覽器](../guides/browser.md)。
 
 ## 啟用總覽
 
@@ -599,6 +599,6 @@ plugins:
 
 ## 另見
 
-- [guides/plugins](../guides/plugins.md)：怎麼寫自己的外掛。
+- [外掛](../guides/plugins.md)：怎麼寫自己的外掛。
 - [外掛 hook](plugin-hooks.md)：每個 hook 收到什麼、回傳什麼。
 - [概念：外掛](../concepts/modules/plugin.md)：為什麼這樣設計。

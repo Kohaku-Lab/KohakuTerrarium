@@ -44,7 +44,7 @@ LLM 输出的串流会逐块送入 parser 状态机。Parser 会依照目前配�
   （以及在 parser 的 DEFAULT_COMMANDS 集合中的 `read_job`）。
   这些和工具调用共享相同的 bracket/XML 框架。关于格式如何配置，
   请参阅 [modules/tool 的 formats 一节](../modules/tool.md) 与
-  [modules/plugin](../modules/plugin.md)。
+  [插件](../modules/plugin.md)。
 
 当一个区块关闭时，parser 会在其输出 generator 上发出事件。
 控制器接着做出反应：

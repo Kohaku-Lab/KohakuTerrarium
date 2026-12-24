@@ -116,5 +116,5 @@ tags:
 ## 另請參閱
 
 - [歷史與壓縮](../modules/history-and-compaction.md)：概念層面的說明。
-- [reference/configuration.md：`compact`](../../reference/configuration.md)：
+- [設定檔參考：`compact`](../../reference/configuration.md)：
   各生物可調整的設定項目。

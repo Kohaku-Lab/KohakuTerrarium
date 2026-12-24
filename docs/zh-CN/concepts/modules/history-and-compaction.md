@@ -1,5 +1,5 @@
 ---
-title: 历史与压缩 (History and compaction)
+title: 历史与压缩
 summary: 会话保存如何同时成为可搜索的历史，以及非阻塞压缩如何把上下文维持在预算内。
 tags:
   - concepts
@@ -122,7 +122,7 @@ compact manager 就会启动一个背景 task。`at_most` 是一个 Token 数，
 - `core/memory/`：记忆的笔记、它们怎么回来，以及有改动时怎么告诉模型；`core/slips/` 与
   `core/conversation/slips.py` 放置只有模型读得到的文字。
 - `core/compact/manager.py`：使用 atomic-splice 技巧的 `CompactManager`。
-  见 [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)。
+  见 [非阻塞压缩](../impl-notes/non-blocking-compaction.md)。
 
 Embedding provider（`kt embedding`）：
 
@@ -152,7 +152,7 @@ Embedding provider（`kt embedding`）：
 
 ## 另见
 
-- [impl-notes/session-persistence](../impl-notes/session-persistence.md)：双保存细节。
-- [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)：atomic-splice 演算法。
+- [会话持久化](../impl-notes/session-persistence.md)：双保存细节。
+- [非阻塞压缩](../impl-notes/non-blocking-compaction.md)：atomic-splice 演算法。
 - [reference/cli.md 的 kt embedding、kt search、kt resume 参考](../../reference/cli.md)：指令界面。
 - [guides/history-search.md 指南](../../guides/history-search.md)：实现指南。

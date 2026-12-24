@@ -1,5 +1,5 @@
 ---
-title: 模式
+title: 用法模式
 summary: 把既有模块组合起来就会自然长出的做法：群聊、智能守门员、自适应监控器、输出接线。
 tags:
   - concepts
@@ -123,7 +123,7 @@ terrarium:
 
 - [Agent 作为 Python 对象](python-native/agent-as-python-object.md)：
   让第 2–4 种模式成立的关键性质。
-- [Tool](modules/tool.md)、[Trigger](modules/trigger.md)、
-  [Channel](modules/channel.md)、[Plugin](modules/plugin.md)：
+- [工具 (Tool)](modules/tool.md)、[触发器 (Trigger)](modules/trigger.md)、
+  [频道 (Channel)](modules/channel.md)、[插件](modules/plugin.md)：
   这些模式所组合的基本元件。
 - [边界](boundaries.md)：抽象是默认值，不是法律；有些模式就是刻意跨越默认边界。

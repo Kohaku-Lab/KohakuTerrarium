@@ -307,7 +307,7 @@ Persistent 模式：Agent 会跨轮持续处理任务直到完成，而不是每
   是否完成。它没有调用工具就回答，之后就不再排任何东西，直到下一轮。
   它继续做事的话，那段工作结束时会再问一次。
 - **中断**：中断 Agent 会暂停模式，插件结束的轮次也一样（见 [`repeat_guard`](#repeat_guard)）。待触发的唤醒会保留，但在用户下一条消息
-  之前不会触发；下一条消息会恢复模式。这与 [Drive](../guides/goal.md) 的规则相同。
+  之前不会触发；下一条消息会恢复模式。这与 [驱力与 /goal](../guides/goal.md) 的规则相同。
 - **恢复**：恢复之后模式维持原状。会话关闭期间到期的唤醒，会在 Agent
   开始运行后触发，消息中会写明逾期多久。
 
@@ -575,7 +575,7 @@ plugins:
       gated_tools: [browser_navigate, browser_act, browser_eval, browser_tabs]
 ```
 
-工作流程、完整的网络政策、密钥与疑难排解见 [guides/browser](../guides/browser.md)。
+工作流程、完整的网络政策、密钥与疑难排解见 [浏览器](../guides/browser.md)。
 
 ## 启用总览
 
@@ -599,6 +599,6 @@ plugins:
 
 ## 另见
 
-- [guides/plugins](../guides/plugins.md)：怎么写自己的插件。
+- [插件](../guides/plugins.md)：怎么写自己的插件。
 - [插件 hook](plugin-hooks.md)：每个 hook 收到什么、返回什么。
 - [概念：插件](../concepts/modules/plugin.md)：为什么这样设计。

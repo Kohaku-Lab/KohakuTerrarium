@@ -72,9 +72,9 @@ tags:
 
 有幾個值得注意的不變條件：
 
-1. **工具會立刻開始。** 工具區塊一解析完成（遠在 LLM 還沒說完之前），我們就會把它派發成一個新 task。同一輪裡的多個工具會平行執行。詳見 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
+1. **工具會立刻開始。** 工具區塊一解析完成（遠在 LLM 還沒說完之前），我們就會把它派發成一個新 task。同一輪裡的多個工具會平行執行。詳見 [串流剖析器](../impl-notes/stream-parser.md)。
 2. **同一時間只會有一輪 LLM。** 每隻生物各自有一把 lock，保證控制器不會被重入。觸發器可以自由觸發，但它們只會進佇列。
-3. **direct / background / stateful** 是派發模式，不是三套分離系統。參見 [modules/tool](../modules/tool.md)。
+3. **direct / background / stateful** 是派發模式，不是三套分離系統。參見 [工具](../modules/tool.md)。
 
 ## 其他模組放在哪裡
 
@@ -97,10 +97,10 @@ tags:
 另外有兩個橫切性的部分，適合放在獨立章節，而不是壓在某一個模組上：
 
 - [頻道](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
-- [Session and environment](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
+- [工作階段與環境](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
 
 ## 延伸閱讀
 
-- [Agent as a Python object](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止之前就開始執行。
-- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼建出來的。
+- [Agent 作為 Python 物件](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
+- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止之前就開始執行。
+- [提示詞聚合](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼建出來的。

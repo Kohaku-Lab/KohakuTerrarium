@@ -291,4 +291,4 @@ AIO 镜像内置的 worker 会等到有管理员之后再连接，并归该管�
 - [登录与令牌](authentication.md)：四层保护和 `kt admin` 命令。
 - [用 systemd 部署](deployment-systemd.md)：不用容器的做法。
 - [反向代理与 TLS](deployment-reverse-proxy.md)：主机放在互联网上时的加密。
-- [Laboratory](laboratory.md)：主机和 worker 怎么用。
+- [使用多台机器](laboratory.md)：主机和 worker 怎么用。

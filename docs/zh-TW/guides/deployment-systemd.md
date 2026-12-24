@@ -214,4 +214,4 @@ sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrariu
 - [登入與權杖](authentication.md)：四層保護和 `kt admin` 指令。
 - [用 Docker 部署](deployment-docker.md)：同樣三種方式，用容器。
 - [反向代理與 TLS](deployment-reverse-proxy.md)：在 `8001`、`8100` 前面加上加密。
-- [Laboratory](laboratory.md)：主機和 worker 怎麼用。
+- [使用多台機器](laboratory.md)：主機和 worker 怎麼用。

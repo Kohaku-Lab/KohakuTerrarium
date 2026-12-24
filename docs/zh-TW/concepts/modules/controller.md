@@ -64,7 +64,7 @@ loop:
   回答不會再送給模型。輪次被停止時，已經說出的內容會留在對話裡。
   舊版本儲存的工作階段裡若有這樣的呼叫，送出時也同樣修正，檔案保持原樣。
 - **工具在串流中途派發。** 控制器不會等 LLM 整段說完才觸發工具。
-  見 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
+  見 [串流剖析器](../impl-notes/stream-parser.md)。
 - **可以插手的地方。** 工具呼叫可以在 executor 看到之前改寫，回答可以在 LLM
   說完之後改寫，控制器指令也可以增加。
 
@@ -116,6 +116,6 @@ loop:
 ## 另見
 
 - [組成一個 agent](../foundations/composing-an-agent.md)：控制器位在什麼位置。
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停下前就開始。
-- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：控制器實際在驅動的是哪一份提示詞。
-- [reference/python.md：Agent, 控制器](../../reference/python.md)：簽名。
+- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停下前就開始。
+- [提示詞聚合](../impl-notes/prompt-aggregation.md)：控制器實際在驅動的是哪一份提示詞。
+- [Python API：Agent, 控制器](../../reference/python.md)：簽名。

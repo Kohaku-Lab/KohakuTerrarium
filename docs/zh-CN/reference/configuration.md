@@ -1,5 +1,5 @@
 ---
-title: 设置
+title: 配置文件参考
 summary: 生物、生态瓶、LLM profile、MCP server、压缩、插件、输出接线的每一个字段。
 tags:
   - reference
@@ -12,7 +12,7 @@ tags:
 
 生物的 config 与配方加载时，`${VAR}` 与 `${VAR:default}` 会换成环境变量的值；没有设置也没有默认值的变量变成空字符串。MCP server 的 `command`、`args`、`env`、`url` 与 `headers` 也是如此；在 `mcp_servers.yaml` 里，没有设置也没有默认值的变量是错误，那个 server 不会连接。`llm_profiles.yaml` 只有 `base_url`、`api_keys.yaml` 只有密钥会这样处理。其他配置文件的文字照原样读取。
 
-生物跟生态瓶怎么搭的心智模型请看 [concepts/boundaries](../concepts/boundaries.md)。实际操作的例子请看 [guides/configuration](../guides/configuration.md) 与 [guides/creatures](../guides/creatures.md)。
+生物跟生态瓶怎么搭的心智模型请看 [适用范围](../concepts/boundaries.md)。实际操作的例子请看 [配置文件](../guides/configuration.md) 与 [做一只生物](../guides/creatures.md)。
 
 ## 路径解析
 
@@ -188,13 +188,13 @@ Responses 传输（`codex` 用 HTTP 或 WebSocket，`openai` 设了 `websocket_m
 
 一次回答可以有几则消息，先是进度，再是结果。它们显示为同一段文字里的不同段落。送回 ChatGPT 订阅、OpenAI 与 Azure OpenAI 时，每则各自成为一则消息，并带着自己的 `phase`（`commentary` 或 `final_answer`）；其他端点收到的文字不带它。
 
-这三者也会交出加密的推理（`reasoning.encrypted_content`）。KT 把它和回答一起保存，并放回原来的位置送回，所以重新启动之后、换了连接或在 fork 里重新送出整段对话时，内容和服务端原本持有的对话相同。如果服务端读不了它（例如它是用另一个账号产生的），就会收到不带推理的对话。provider 自己执行的工具（例如网页搜索）的输出不会再送回。
+这三者也会交出加密的推理（`reasoning.encrypted_content`）。KT 把它和回答一起保存，并放回原来的位置送回，所以重新启动之后、换了连接或在 fork 里重新送出整段对话时，内容和服务端原本持有的对话相同。如果服务端读不了它（例如它是用另一个账号产生的），就会收到不带推理的对话。供应商自己执行的工具（例如网页搜索）的输出不会再送回。
 
 这项设置不会打开模型的思考、不会补回缺少的推理，也不会把推理摘要或加密状态变成纯文字。它在发送请求前删除，不影响 Chat Completions 的推理处理，包括退回 HTTP 时。把它设在目标 preset 上；换到不接受纯文字推理的目标时用 `false`。程序中的 `with_model()` 会保留 `extra_body`，所以新模型的能力不同时要更新这项设置。
 
 从 GPT-6.2 起，OpenAI 不缓存 Responses 请求顶层的 `instructions`。对这些模型，KT 把系统提示词作为输入的第一条 `developer` 消息发送，它在那里和其余内容一样会被缓存。使用 ChatGPT 订阅（没有 API key 的 `codex`）时，它仍在 `instructions` 里。
 
-重新启动、换到另一个进程、导入文件或 fork 之后继续的会话，从开头起送出和之前相同的字节，并使用同一个 `prompt_cache_key`；creature 加入或离开 graph 时也保留自己的 key。缓存还在不在由 provider 决定：过一段时间就会失效，它的另一台机器上也可能没有。
+重新启动、换到另一个进程、导入文件或 fork 之后继续的会话，从开头起送出和之前相同的字节，并使用同一个 `prompt_cache_key`；生物加入或离开图时也保留自己的 key。缓存还在不在由供应商决定：过一段时间就会失效，它的另一台机器上也可能没有。
 
 ### Responses WebSocket 传输
 
@@ -468,7 +468,7 @@ subagents:
 
 ### 输出接线
 
-框架层级路由条目的 list。每一轮结束时，框架会组一个 `creature_output` `TriggerEvent`，直接推进每个目标生物的事件队列，完全绕过频道。讨论见 [生态瓶指南：输出接线](../guides/terrariums.md#输出接线) 与 [patterns.md：pattern 1b](../concepts/patterns.md)；这一节是 config 参考。
+框架层级路由条目的 list。每一轮结束时，框架会组一个 `creature_output` `TriggerEvent`，直接推进每个目标生物的事件队列，完全绕过频道。讨论见 [生态瓶指南：输出接线](../guides/terrariums.md#输出接线) 与 [用法模式：pattern 1b](../concepts/patterns.md)；这一节是 config 参考。
 
 条目字段：
 
@@ -806,7 +806,7 @@ Root（面向用户的特权节点）：
 
 ## Drive 设置 (`drive-settings.yaml`)
 
-[Drive 运行时](../concepts/multi-agent/drive.md)由显式的 `Terrarium(...)`
+[驱力](../concepts/multi-agent/drive.md)由显式的 `Terrarium(...)`
 建构函数参数（`drive_config` / `drive_registrations` / `drive_store`）
 设置。低层引擎从不读任何文件。对于被托管的界面（web、TUI、`kt`、桌面），
 **Studio** 拥有一个配置文件并把它解析成那些显式参数：
@@ -1246,7 +1246,7 @@ python_dependencies:
 | `skills` | list | `[{name, path, description?}]`：提供的 skill。 |
 | `commands` | list | `[{name, module, class, override?}]`：控制器的 `##name##` 命令。 |
 | `user_commands` | list | `[{name, module, class}]`：给用户的斜线命令。 |
-| `drive_registrations` | list | `[{name, kind, module, class, description?}]`：确定性的 [Drive](../concepts/multi-agent/drive.md) kind/策略注册项。在这里被发现但 **在 [`drive-settings.yaml`](#drive-设置-drive-settingsyaml) 里启用之前是惰性的**；目录扫描列出它们而不 import 模块。 |
+| `drive_registrations` | list | `[{name, kind, module, class, description?}]`：确定性的 [驱力](../concepts/multi-agent/drive.md) kind/策略注册项。在这里被发现但 **在 [`drive-settings.yaml`](#drive-设置-drive-settingsyaml) 里启用之前是惰性的**；目录扫描列出它们而不 import 模块。 |
 | `prompts` / `templates` | list | `[{name, path}]`：给 Jinja `{% include %}` 重用的提示词片段。 |
 | `framework_hints` | dict[str,str] | 包层对框架提示文字的覆盖。`framework_hint_overrides` 是它的另一个名称。 |
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，字段与 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |

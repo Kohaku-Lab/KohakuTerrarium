@@ -1,5 +1,5 @@
 ---
-title: Drive
+title: 驅力
 summary: 引擎以普通事件投遞的持久、可指派執行期承諾。它是與工作階段、頻道並列的生態瓶資源，絕不是一個推理迴圈。
 tags:
   - concepts
@@ -252,7 +252,7 @@ kind 以已安裝的套件形式到來。
 檔案** 裡——在 `<name>.kohakutr` 旁邊的 `<name>.kohakutr.drives`——這樣
 Drive 的寫和對話的寫就絕不在同一個資料庫上爭搶。複製一個帶持久 Drive 的
 工作階段意味著也要複製那個 sidecar。機制細節見
-[programmatic 指南](../../guides/programmatic-drive.md)。
+[從 Python 使用驅力](../../guides/programmatic-drive.md)。
 
 ## 它與 `/goal` 的關係
 
@@ -284,7 +284,7 @@ Drive 的寫和對話的寫就絕不在同一個資料庫上爭搶。複製一�
 - [工作階段與環境](../modules/session-and-environment.md)：持久 Drive 在
   旁邊持久化的每圖狀態。
 - [頻道](../modules/channel.md)：另一個廣播投遞的執行期資源。
-- [Programmatic Drive](../../guides/programmatic-drive.md)：從 Python 直接
+- [從 Python 使用驅力](../../guides/programmatic-drive.md)：從 Python 直接
   驅動 Drive 執行期。
 - [驅力與 /goal](../../guides/goal.md)：`/goal` 作為 Drive 之上的選用組合。
 - [設定參考](../../reference/configuration.md)：`drive-settings.yaml`

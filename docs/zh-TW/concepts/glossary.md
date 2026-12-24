@@ -205,7 +205,7 @@ Model Context Protocol，一個把工具提供給 LLM 的外部協定。KohakuTe
 位於 Studio 與 Terrarium 之間的網路層，讓一個主機協調遠端 worker
 上的生物。基於 WebSocket，搭配自訂的二進位 envelope 讓檔案 blob
 與工作階段事件能以原始形式承載。Studio 與 Terrarium 設計上不會
-察覺 Lab 的存在。完整說明：[laboratory](laboratory.md)。
+察覺 Lab 的存在。完整說明：[多台機器怎麼連在一起](laboratory.md)。
 
 ## Host / 主機
 

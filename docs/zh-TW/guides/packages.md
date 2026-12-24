@@ -516,8 +516,8 @@ triggers:
 
 ## 另見
 
-- [撰寫生物](creatures.md)：把生物打包。
+- [做一隻生物](creatures.md)：把生物打包。
 - [自訂模組](custom-modules.md)：撰寫要出貨的工具 / 外掛。
-- [參考 / CLI](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
+- [命令列參考](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
 - [參考 / Python API](../reference/python.md#packages)：`kohakuterrarium.packages` 門面。
 - [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：參考套件。

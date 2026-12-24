@@ -14,7 +14,7 @@ tags:
 
 `Studio` 在 `Terrarium` 引擎上面，負責管理。命令列和網頁做得到的事，都整理成幾組放在這裡：目錄、設定與登入、工作階段、存下的對話、怎麼連上，以及編輯生物。
 
-先讀概念：[Studio](../concepts/studio.md)、[Terrarium](../concepts/multi-agent/terrarium.md)。每個方法的名稱見 [Python API](../reference/python.md)。
+先讀概念：[Studio](../concepts/studio.md)、[生態瓶](../concepts/multi-agent/terrarium.md)。每個方法的名稱見 [Python API](../reference/python.md)。
 
 ## 快速開始
 

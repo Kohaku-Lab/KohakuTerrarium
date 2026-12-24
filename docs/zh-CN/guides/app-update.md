@@ -224,4 +224,4 @@ fallback 路径；如果你的镜像供应 `.tar.gz` 工件，没有 `zstandard`
 ## 参见
 
 - [设置参考](../reference/configuration.md)：所有设置字段
-- [CLI 参考](../reference/cli.md)：全部 `kt self-update` 标志
+- [命令行参考](../reference/cli.md)：全部 `kt self-update` 标志

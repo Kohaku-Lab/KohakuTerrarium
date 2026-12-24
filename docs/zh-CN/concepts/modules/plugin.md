@@ -1,5 +1,5 @@
 ---
-title: 插件 (Plugin)
+title: 插件
 summary: 在不 fork 模块的前提下修改模块之间的连接方式。只有一个 BasePlugin 类：lifecycle hook 加可选的提示词贡献。
 tags:
   - concepts
@@ -76,7 +76,7 @@ hook 之外还有两个扩展点：
 - **安全护栏**。 用 `pre_tool_execute` 插件拒绝危险命令。
 - **Token 记帐**。 用 `post_llm_call` 统计 Token 并写进外部保存。
 - **无缝记忆**。 用 `pre_llm_call` 对历史事件做 embedding lookup，把相关上下文加在最后；本质上就是不通过工具调用，直接对 session history 做 RAG。
-- **智慧护栏**。 用 `pre_tool_execute` 插件跑一个小型的 *nested Agent*，判断某个动作能不能做。插件是 Python，Agent 也是 Python，所以这是合法的。参见 [patterns](../patterns.md)。
+- **智慧护栏**。 用 `pre_tool_execute` 插件跑一个小型的 *nested Agent*，判断某个动作能不能做。插件是 Python，Agent 也是 Python，所以这是合法的。参见 [用法模式](../patterns.md)。
 - **提示词组合**。 用插件的 `get_prompt_content` 注入由生物的记忆或 session metadata 动态推导出的指示。指示改变时，模型会在最新消息旁读到新的。
 
 ## 不要被边界绑住
@@ -86,6 +86,6 @@ hook 之外还有两个扩展点：
 ## 延伸阅读
 
 - [控制器](controller.md)：hooks 在哪里触发。
-- [Prompt aggregation](../impl-notes/prompt-aggregation.md)：插件贡献怎么插进去。
+- [提示词聚合](../impl-notes/prompt-aggregation.md)：插件贡献怎么插进去。
 - [Patterns（smart guard、seamless memory）](../patterns.md)：插件里包 Agent。
 - [reference/plugin-hooks.md 参考](../../reference/plugin-hooks.md)：每个 hook 的签章。

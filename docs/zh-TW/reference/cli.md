@@ -1,5 +1,5 @@
 ---
-title: CLI
+title: 命令列參考
 summary: 每一個 kt 子指令和選項：執行、恢復、套件、模型、搜尋、驅力、伺服器、多台機器、管理、擴充和 MCP。
 tags:
   - reference
@@ -10,7 +10,7 @@ tags:
 
 所有 `kt` 指令、子指令、選項。CLI 是框架給操作者的介面：啟動生物、啟動生態瓶、管理套件、設定 LLM、提供 web UI、搜尋已儲存的工作階段。
 
-生物、生態瓶、特權節點的心智模型請看 [concepts/boundaries](../concepts/boundaries.md)。任務導向的路徑請看 [guides/getting-started](../guides/getting-started.md) 與 [guides/creatures](../guides/creatures.md)。
+生物、生態瓶、特權節點的心智模型請看 [適用範圍](../concepts/boundaries.md)。任務導向的路徑請看 [快速開始](../guides/getting-started.md) 與 [做一隻生物](../guides/creatures.md)。
 
 ## 入口
 
@@ -668,7 +668,7 @@ kt search <session> <query> [flags]
 ## Drive 記錄：`kt drive`
 
 `kt drive` 非互動式地管理一個已保存工作階段裡的
-[Drive](../concepts/multi-agent/drive.md) 記錄——它經 Studio resume 該
+[驅力](../concepts/multi-agent/drive.md) 記錄——它經 Studio resume 該
 工作階段（Studio 解析該節點的 Drive 設定）、跑一個操作、印出穩定表格或
 `--json`，然後關停。
 
@@ -857,7 +857,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 
 ## 多台機器
 
-見 [Laboratory](../guides/laboratory.md)。
+見 [使用多台機器](../guides/laboratory.md)。
 
 ### `kt host`
 
@@ -922,7 +922,7 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 
 ### `kt admin`
 
-Web server 的存取權杖、使用者帳號與邀請。見[驗證](../guides/authentication.md)。
+Web server 的存取權杖、使用者帳號與邀請。見[登入與權杖](../guides/authentication.md)。
 
 每個指令都接受 `--home-dir PATH`：伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
@@ -948,7 +948,7 @@ Web server 的存取權杖、使用者帳號與邀請。見[驗證](../guides/au
 
 ### `kt self-update`
 
-更新由 launcher 管理的安裝（安裝腳本或桌面 app）。用 pip 安裝的請用 pip 更新。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出該執行的指令，並以 2 結束。見 [App update](../guides/app-update.md)。
+更新由 launcher 管理的安裝（安裝腳本或桌面 app）。用 pip 安裝的請用 pip 更新。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出該執行的指令，並以 2 結束。見 [應用更新](../guides/app-update.md)。
 
 ```
 kt self-update [flags]
@@ -1029,7 +1029,7 @@ kt mcp logout <name> [--agent <path>]
 
 ### `kt mcp-serve`
 
-把 KT 的工具以需驗證的 MCP server 提供給其他程式。見 [MCP server](../guides/mcp-server.md)。
+把 KT 的工具以需驗證的 MCP server 提供給其他程式。見 [MCP 伺服器](../guides/mcp-server.md)。
 
 | 指令 | 說明 |
 |---|---|
@@ -1077,7 +1077,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/packages/` | 已安裝套件 (複製或 `.link` 指標)。 |
 | `~/.kohakuterrarium/run/web.{pid,json,log}` | Web daemon 狀態。 |
 | `~/.kohakuterrarium/logs/` | 日誌，每個程序一個；[`logs.json`](configuration.md#記錄檔-logsjson) 決定保留多久。 |
-| `~/.kohakuterrarium/config.toml`、`auth.db` | 伺服器的權杖與帳號；見[驗證](../guides/authentication.md)。 |
+| `~/.kohakuterrarium/config.toml`、`auth.db` | 伺服器的權杖與帳號；見[登入與權杖](../guides/authentication.md)。 |
 | `~/.kohakuterrarium/host-token` | worker 向 lab host 出示的權杖。 |
 | `~/.kohakuterrarium/host.yaml`、`client.yaml` | [不用旗標的伺服器設定](#不用旗標的伺服器設定)。 |
 | `~/.kohakuterrarium/drive-settings.yaml`、`spawn.json`、`node.json` | [Drive](configuration.md#drive-設定-drive-settingsyaml)、[生成上限](configuration.md#生成上限)、[節點程序](configuration.md#節點程序-nodejson)。 |
@@ -1108,7 +1108,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允許放寬已鎖定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 伺服器程序：另外尋找生物與 recipe 的資料夾，以逗號分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | marketplace 的來源（以逗號分隔），以及清單保留幾秒（預設 `3600`）。見[套件](../guides/packages.md)。 |
-| `KT_AUTH_*` | Token 與帳號：見[驗證](../guides/authentication.md)。 |
+| `KT_AUTH_*` | Token 與帳號：見[登入與權杖](../guides/authentication.md)。 |
 | `KT_UI_DEV` | 開發 [UI 擴充](../guides/ui-extensions.md)時使用。 |
 | `KT_SWITCH_INTERVAL_MS` | 伺服器程序（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
 | `KT_GC_THRESHOLDS` | 伺服器程序：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |
@@ -1168,4 +1168,4 @@ kt mcp logout <name> [--agent <path>]
 
 - 概念：[邊界](../concepts/boundaries.md)、[工作階段持久化](../concepts/impl-notes/session-persistence.md)。
 - 指南：[快速開始](../guides/getting-started.md)、[工作階段](../guides/sessions.md)、[生態瓶](../guides/terrariums.md)。
-- 參考：[設定](configuration.md)、[內建模組](builtins.md)、[HTTP](http.md)。
+- 參考：[設定](configuration.md)、[內建模組](builtins.md)、[HTTP API](http.md)。

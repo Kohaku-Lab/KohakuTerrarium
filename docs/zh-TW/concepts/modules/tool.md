@@ -84,7 +84,7 @@ tags:
 - **自帶指引的工具。** 工具可以貢獻一小段提示詞，說明怎麼安全、有效地使用它。這些提示會以固定的順序放在工具清單與框架提示之間。
 - **其實是供應商能力的工具。** 對模型來說是工具，對執行期來說不是：provider-native 工具照常註冊，由供應商執行，框架再把它回傳的產物存進工作階段。`image_gen` 則是普通工具，它呼叫 Codex 的 Images 端點，所以用其他模型時也能用。
 - **包裝子代理的工具。** 任何子代理呼叫本身就是工具形狀，因為 LLM 仍然是用名稱加參數去呼叫它。
-- **會執行 agent 的工具。** 因為工具就是普通 Python，某個工具可以內含一隻 agent，例如先用一個小型判斷 agent 檢查參數，再派發真正動作的 guard 工具。參見 [patterns](../patterns.md)。
+- **會執行 agent 的工具。** 因為工具就是普通 Python，某個工具可以內含一隻 agent，例如先用一個小型判斷 agent 檢查參數，再派發真正動作的 guard 工具。參見 [用法模式](../patterns.md)。
 
 ## 不要被它框住
 
@@ -92,8 +92,8 @@ tags:
 
 ## 另見
 
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止前就開始執行。
+- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止前就開始執行。
 - [子代理](sub-agent.md)：那個「它也是一種工具」的兄弟概念。
 - [頻道](channel.md)：把工具當訊息匯流排的另一半。
 - [模式](../patterns.md)：工具的各種非常規用法。
-- [reference/builtins.md：工具](../../reference/builtins.md)：完整目錄。
+- [內建功能參考：工具](../../reference/builtins.md)：完整目錄。

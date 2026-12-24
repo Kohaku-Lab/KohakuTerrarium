@@ -62,11 +62,11 @@ terrarium:
 - **`output_wiring`**：這隻生物每做完一輪，輸出就自動送給這些對象。見[輸出接線](#輸出接線)。
 - **`root`**：選填，和使用者說話的那一隻，它是特權生物，見下面。kt-biome 沒有通用的 `root`，每個生態瓶有自己的 `prompts/root.md`。
 
-欄位參考：[reference/configuration](../reference/configuration.md)。
+欄位參考：[設定檔參考](../reference/configuration.md)。
 
 ### 生物的輸入
 
-配方裡的生物會用自己設定裡的 `input`，所以 webhook 或聊天機器人可以叫醒整個團隊。從終端機讀字的輸入（`cli`、`tui`，或沒有寫）不會啟動，因為一個終端機沒辦法同時給整個團隊用；你打的字給誰，由 `kt run` 決定（見 [CLI 參考](../reference/cli.md)的 `--mode`）。在 Studio 或 `kt serve` 啟動的工作階段，以及恢復的工作階段，不會執行這些輸入，訊息從連上的畫面來。
+配方裡的生物會用自己設定裡的 `input`，所以 webhook 或聊天機器人可以叫醒整個團隊。從終端機讀字的輸入（`cli`、`tui`，或沒有寫）不會啟動，因為一個終端機沒辦法同時給整個團隊用；你打的字給誰，由 `kt run` 決定（見 [命令列參考](../reference/cli.md)的 `--mode`）。在 Studio 或 `kt serve` 啟動的工作階段，以及恢復的工作階段，不會執行這些輸入，訊息從連上的畫面來。
 
 生物自己帶了輸入，而你只想讓它當團隊的一員時，在配方裡拿掉：
 
@@ -231,7 +231,7 @@ async def main():
 asyncio.run(main())
 ```
 
-更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [程式化使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 裡可執行的腳本 (`terrarium_recipe.py`、`terrarium_hotplug.py`)。
+更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [從 Python 使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 裡可執行的腳本 (`terrarium_recipe.py`、`terrarium_hotplug.py`)。
 
 新的程式請用 `Terrarium`。
 

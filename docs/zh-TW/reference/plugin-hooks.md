@@ -202,7 +202,7 @@ def presentation_contribution(self, context: PluginContext) -> str | None: ...
 - `presentation_contribution(context) -> str | None`：回傳此外掛在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：外掛貢獻之間的排序鍵。
 
-框架自己的區段請看 [builtins.md：提示詞區段](builtins.md#prompt-區段)。自訂外掛一樣透過生物 config 的 `plugins` 欄位註冊。
+框架自己的區段請看 [內建功能參考：提示詞區段](builtins.md#prompt-區段)。自訂外掛一樣透過生物 config 的 `plugins` 欄位註冊。
 
 ---
 
@@ -230,7 +230,7 @@ plugins:
     class: GuardPlugin
 ```
 
-執行時可透過 `/plugin toggle guard`（見 [builtins.md：User commands](builtins.md#使用者命令)）或 HTTP 的外掛切換端點啟用／停用。
+執行時可透過 `/plugin toggle guard`（見 [內建功能參考：User commands](builtins.md#使用者命令)）或 HTTP 的外掛切換端點啟用／停用。
 
 ---
 

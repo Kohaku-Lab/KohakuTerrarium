@@ -1,5 +1,5 @@
 ---
-title: Drive
+title: 驱力
 summary: 引擎以普通事件投递的持久、可指派的运行时承诺。它是与会话、频道并列的 Terrarium 资源，绝不是一个推理循环。
 tags:
   - concepts
@@ -255,7 +255,7 @@ kind 以已安装的包的形式到来。
 文件** 里——在 `<name>.kohakutr` 旁边的 `<name>.kohakutr.drives`——这样
 Drive 的写和对话的写就绝不在同一个数据库上争抢。复制一个带持久 Drive 的
 会话意味着也要复制那个 sidecar。机制细节见
-[programmatic 指南](../../guides/programmatic-drive.md)。
+[从 Python 使用驱力](../../guides/programmatic-drive.md)。
 
 ## 它与 `/goal` 的关系
 
@@ -287,7 +287,7 @@ Drive 的写和对话的写就绝不在同一个数据库上争抢。复制一�
 - [会话与环境](../modules/session-and-environment.md)：持久 Drive 在
   旁边持久化的每图状态。
 - [频道](../modules/channel.md)：另一个广播投递的运行时资源。
-- [Programmatic Drive](../../guides/programmatic-drive.md)：从 Python 直接
+- [从 Python 使用驱力](../../guides/programmatic-drive.md)：从 Python 直接
   驱动 Drive 运行时。
 - [驱力与 /goal](../../guides/goal.md)：`/goal` 作为 Drive 之上的选用组合。
 - [配置参考](../../reference/configuration.md)：`drive-settings.yaml`

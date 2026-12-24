@@ -1,5 +1,5 @@
 ---
-title: 会话与环境 (Session and environment)
+title: 会话与环境
 summary: 每只生物的私有状态（session）与生态瓶共享状态（environment）之间的差异，以及它们如何互动。
 tags:
   - concepts
@@ -8,7 +8,7 @@ tags:
   - environment
 ---
 
-# Session 与 environment
+# 会话与环境
 
 ## 它是什么
 
@@ -91,6 +91,6 @@ Session（每个 Creature一个）
 ## 另请参考
 
 - [频道](channel.md)：需要明确 opt-in 的共享原语。
-- [Drive](../multi-agent/drive.md)：在会话旁边持久化的持久承诺运行时资源（在它自己的 sidecar 文件里）。
+- [驱力](../multi-agent/drive.md)：在会话旁边持久化的持久承诺运行时资源（在它自己的 sidecar 文件里）。
 - [多 Agent / 生态瓶](../multi-agent/terrarium.md)：environment 真正重要的地方。
-- [impl-notes/session-persistence](../impl-notes/session-persistence.md)：会话状态实际如何落在磁盘上。
+- [会话持久化](../impl-notes/session-persistence.md)：会话状态实际如何落在磁盘上。

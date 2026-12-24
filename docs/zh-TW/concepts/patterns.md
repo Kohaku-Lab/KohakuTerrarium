@@ -1,5 +1,5 @@
 ---
-title: 模式
+title: 用法模式
 summary: 把既有模組組合起來就會自然長出的做法：群組聊天、智慧守門員、自適應監看器、輸出接線。
 tags:
   - concepts
@@ -123,7 +123,7 @@ terrarium:
 
 - [Agent 作為 Python 物件](python-native/agent-as-python-object.md)：
   讓第 2–4 種模式成立的關鍵性質。
-- [Tool](modules/tool.md)、[Trigger](modules/trigger.md)、
-  [Channel](modules/channel.md)、[Plugin](modules/plugin.md)：
+- [工具](modules/tool.md)、[觸發器](modules/trigger.md)、
+  [頻道](modules/channel.md)、[外掛](modules/plugin.md)：
   這些模式所組合的基本元件。
 - [邊界](boundaries.md)：抽象是預設值，不是法律；有些模式就是刻意跨越預設邊界。

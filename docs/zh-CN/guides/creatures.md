@@ -88,8 +88,8 @@ no_inherit: [tools, plugins]
 tools:
   - { name: read, type: builtin }
 
-# 2. 取代整条继承来的提示词链（是
-#    no_inherit: [system_prompt, system_prompt_file] 的语法糖）
+# 2. 不要原来的提示词（等于
+#    no_inherit: [system_prompt, system_prompt_file]）
 prompt_mode: replace
 system_prompt_file: prompts/brand_new.md
 ```

@@ -147,5 +147,5 @@ asyncio.run(main())
 
 - [Agent 作为 Python 对象](agent-as-python-object.md)：本文建立其上的基础。
 - [模式](../patterns.md)：混合组合代数与嵌入式 Agent 的用法。
-- [guides/composition.md](../../guides/composition.md)：任务导向的用法。
+- [组合代数](../../guides/composition.md)：任务导向的用法。
 - [reference/python.md 的 kohakuterrarium.compose 一节](../../reference/python.md)：完整 API。

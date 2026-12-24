@@ -139,4 +139,4 @@ tools:
 
 - [外掛](../modules/plugin.md)：在執行時貢獻提示詞區段。
 - [工具](../modules/tool.md)：工具文件如何註冊。
-- [reference/configuration.md：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)
+- [設定檔參考：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)

@@ -171,5 +171,5 @@ ktui 一開始的主題是 `auto`：終端機是深色就用深色，淺色就�
 
 ## 延伸閱讀
 
-- [CLI 與 UI 對照](cli-and-ui-equivalents.md)：同樣的事在網頁介面怎麼做。
+- [CLI 與 UI 對照表](cli-and-ui-equivalents.md)：同樣的事在網頁介面怎麼做。
 - [`kt ui`](../reference/cli.md)：所有選項。

@@ -291,4 +291,4 @@ AIO 映像檔內建的 worker 會等到有管理員之後再連線，並歸該�
 - [登入與權杖](authentication.md)：四層保護和 `kt admin` 指令。
 - [用 systemd 部署](deployment-systemd.md)：不用容器的做法。
 - [反向代理與 TLS](deployment-reverse-proxy.md)：主機放在網際網路上時的加密。
-- [Laboratory](laboratory.md)：主機和 worker 怎麼用。
+- [使用多台機器](laboratory.md)：主機和 worker 怎麼用。

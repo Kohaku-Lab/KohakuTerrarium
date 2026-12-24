@@ -86,7 +86,7 @@ persistence 可以列出它们、把它们恢复进运行中的引擎、fork 它
 ## 被托管的设置归属
 
 有些运行时能力由 operator 配置，而不是由 recipe 或生物配置。
-[Drive 运行时](multi-agent/drive.md)是当前的例子，它演示了归属规则。
+[驱力](multi-agent/drive.md)是当前的例子，它演示了归属规则。
 
 引擎是 **依赖注入的**：`Terrarium` 接受显式的 `drive_config` /
 `drive_registrations` / `drive_store` 参数，从不读 `~/.kohakuterrarium`
@@ -106,7 +106,7 @@ web / CLI / TUI 适配器
 由这个方向而来的后果：
 
 - 一个程序化调用者可以完全绕过 Studio 并传显式对象（见
-  [Programmatic Drive](../guides/programmatic-drive.md)）。把一个既有引擎
+  [从 Python 使用驱力](../guides/programmatic-drive.md)）。把一个既有引擎
   传给 `Studio(engine=...)` 绝不会用设置文件覆盖那个引擎的显式配置。
 - 保存设置和把它们应用到一个活引擎是 **分离的** 类型化操作，所以 UI
   真实地报告 `applied_live` / `restart_required` / `rejected`，而不是

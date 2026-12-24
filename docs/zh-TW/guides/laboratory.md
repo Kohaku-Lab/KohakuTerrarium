@@ -614,4 +614,4 @@ worker 連上了，卻看不到它的生物：看 worker 那邊的終端機輸�
   `kt lab-client --help`。
 - HTTP API：建立工作階段的端點接受 `on_node`（啟動生物時寫在請求內容裡，金鑰和登入的路由用 `?node=`）。見 [HTTP API 參考](../reference/http.md)。
 - Python：`kohakuterrarium.terrarium.MultiNodeTerrariumService`（管理好幾台機器）、`RemoteTerrariumService`（操作單一一台 worker）、`kohakuterrarium.laboratory._internal.client.ClientConnector`（在自己的程式裡放一個 worker）。
-- 概念：[Laboratory](../concepts/laboratory.md)，說明機器之間怎麼傳送、工作階段怎麼同步、恢復代表什麼，以及登入怎麼借出。
+- 概念：[多台機器怎麼連在一起](../concepts/laboratory.md)，說明機器之間怎麼傳送、工作階段怎麼同步、恢復代表什麼，以及登入怎麼借出。

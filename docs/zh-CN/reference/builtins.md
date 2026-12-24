@@ -1,5 +1,5 @@
 ---
-title: 内置模块
+title: 内置功能参考
 summary: 随附的工具、子代理、触发器、输入与输出：参数形式、行为与默认值。
 tags:
   - reference
@@ -109,7 +109,7 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 Chromium，来自页面的文字放在标记为不可信的 `page_content` 元素中返回。除
 `browser_tabs` 外，每个工具都接受可选的 `tab`（默认活动标签页）。每个可选
 参数也接受空值（`""`、`0`、`false`、`[]`），表示未提供，供必须填写每个参数的
-模型使用。见 [guides/browser](../guides/browser.md)。
+模型使用。见 [浏览器](../guides/browser.md)。
 
 **`browser_navigate`**：打开 URL，或后退、前进、重新加载。返回一行头部信息
 （标签页 id 与 URL）以及带 ref 的页面文字；页面超过 8000 个字符时显示打开的对话框、主要内容的开头和控件。PDF 会逐页显示文字。被网络策略拒绝的 URL 会返回
@@ -378,7 +378,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/repair-images` | | 列出历史里丢失的图片，经你确认后替换。 |
 | `/jobs` | | 列出这只生物正在运行的任务。 |
 | `/channels` | | 列出这只生物所在的频道。 |
-| `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | 列出并修改 [Drive](../guides/programmatic-drive.md)。 |
+| `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | 列出并修改 [从 Python 使用驱力](../guides/programmatic-drive.md)。 |
 | `/spawn <recipe>` | | 从配置启动另一只生物。限特权生物。 |
 | `/start [name]` | | 启动已停止的生物。 |
 | `/stop [name]` | | 停止这只生物，或指定的生物。 |
@@ -605,7 +605,7 @@ variation group 让一个预设提供多个可调的选项，不必复制整个�
 
 `prompt/aggregator.py` 由带门控的框架区段组合出系统提示词：生物的基础提示词、`## Available Functions` 与 `## Function Documentation`（文本工具格式或 `full` 文档模式）、`## Tool guidance`、插件贡献、`## Skills`、group 区块（仅限处于图中的生物）以及执行模型。主题不存在的区段不会输出。
 
-插件通过在 `BasePlugin` 子类上覆盖 `get_prompt_content(context)` 来增加文本，并通过生物 config 里的 `plugins` 字段注册。hook 请见 [plugin-hooks.md](plugin-hooks.md)。工具通过 `prompt_contribution()` 向汇总的 `## Tool guidance` 区段贡献一行或短段落的指引。
+插件通过在 `BasePlugin` 子类上覆盖 `get_prompt_content(context)` 来增加文本，并通过生物 config 里的 `plugins` 字段注册。hook 请见 [插件 hook](plugin-hooks.md)。工具通过 `prompt_contribution()` 向汇总的 `## Tool guidance` 区段贡献一行或短段落的指引。
 
 ---
 
@@ -645,7 +645,7 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 
 ## Extension
 
-包的 `kohaku.yaml` 可以贡献 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets`、`python_dependencies`。`kt extension list` 会做 inventory。Python 模块依 `module:class` 引用解析；config 通过 `@pkg/path` 解析。见 [configuration.md：Package manifest](configuration.md#包-manifest-kohakuyaml)。
+包的 `kohaku.yaml` 可以贡献 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets`、`python_dependencies`。`kt extension list` 会做 inventory。Python 模块依 `module:class` 引用解析；config 通过 `@pkg/path` 解析。见 [配置文件参考：Package manifest](configuration.md#包-manifest-kohakuyaml)。
 
 ---
 

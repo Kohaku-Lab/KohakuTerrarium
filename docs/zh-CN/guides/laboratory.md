@@ -616,4 +616,4 @@ worker 连上了，却看不到它的生物：看 worker 那边的终端输出�
   `kt lab-client --help`。
 - HTTP API：创建会话的端点接受 `on_node`（启动生物时写在请求内容里，密钥和登录的路由用 `?node=`）。见 [HTTP API 参考](../reference/http.md)。
 - Python：`kohakuterrarium.terrarium.MultiNodeTerrariumService`（管理好几台机器）、`RemoteTerrariumService`（操作单一一台 worker）、`kohakuterrarium.laboratory._internal.client.ClientConnector`（在自己的程序里放一个 worker）。
-- 概念：[Laboratory](../concepts/laboratory.md)，说明机器之间怎么发送、会话怎么同步、恢复代表什么，以及登录怎么借出。
+- 概念：[多台机器怎么连在一起](../concepts/laboratory.md)，说明机器之间怎么发送、会话怎么同步、恢复代表什么，以及登录怎么借出。

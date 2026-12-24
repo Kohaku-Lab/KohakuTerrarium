@@ -139,4 +139,4 @@ tools:
 
 - [插件](../modules/plugin.md)：在运行时贡献提示词区段。
 - [工具](../modules/tool.md)：工具文档如何注册。
-- [reference/configuration.md：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)
+- [配置文件参考：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)

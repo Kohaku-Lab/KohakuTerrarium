@@ -1,5 +1,5 @@
 ---
-title: Laboratory 层
+title: 多台机器怎么连在一起（Laboratory）
 summary: KohakuTerrarium 如何跨越多台机器：基于 WebSocket 的传输、自定义 packet 系统，以及让 Studio 与 Terrarium 把远程节点当作本地节点对待的透明化技巧。
 tags:
   - concepts
@@ -7,7 +7,7 @@ tags:
   - multi-node
 ---
 
-# Laboratory 层
+# 多台机器怎么连在一起（Laboratory）
 
 **Laboratory**（在代码库中是 `kohakuterrarium.laboratory`，非
 正式名称为 "Lab"）是一个网络层，让一台 KohakuTerrarium 主机能够
@@ -17,7 +17,7 @@ tags:
 
 本文从端到端介绍其设计。如果你想了解日常的运维任务（运行
 `kt serve start --mode lab-host`、加入工作节点、选择面向节点的凭据），
-请参见 [Laboratory 使用指南](../guides/laboratory.md)。
+请参见 [使用多台机器](../guides/laboratory.md)。
 
 ## 两套层级，一个心智模型
 
@@ -519,7 +519,7 @@ login**，会在 *那个工作节点上* 跑 OAuth 流程，所以浏览器在
 ## 节点定向的设置
 
 有些运行时配置是按 **执行节点** 的，而不是按集群。
-[Drive 运行时](./multi-agent/drive.md)是当前的例子，它遵循和 identity
+[驱力](./multi-agent/drive.md)是当前的例子，它遵循和 identity
 相同的“在运行它的节点上解析”规则。
 
 每个 worker 在它自己的 `KT_CONFIG_DIR` 下拥有自己的 `drive-settings.yaml`。
@@ -600,7 +600,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 
 ## 延伸阅读
 
-- [Laboratory 使用指南](../guides/laboratory.md)：如何实际
+- [使用多台机器](../guides/laboratory.md)：如何实际
   运行它。
 - [会话](../guides/sessions.md)：持久化的基础知识（单
   节点）。

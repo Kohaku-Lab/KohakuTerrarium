@@ -13,7 +13,7 @@ tags:
 
 外掛修改的是控制器、工具、子代理與 LLM 之間的連接方式，而不是模組本身。外掛是一個類別 `BasePlugin`：它掛在執行期事件上（LLM 呼叫前後、工具分派與執行前後、子代理執行、壓縮、中斷等），也可以往系統提示詞貢獻文字。
 
-概念先讀：[外掛](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)。
+概念先讀：[外掛](../concepts/modules/plugin.md)、[用法模式](../concepts/patterns.md)。
 
 ## 在哪裡設定
 
@@ -284,11 +284,11 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：seamless memory（在外掛裡用 agent）
 
-做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：外掛就是普通 Python，所以裡面用 agent 完全合法。可參考 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
+做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：外掛就是普通 Python，所以裡面用 agent 完全合法。可參考 [Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
 ## 內建執行期外掛
 
-跨越各模組的事項都做成普通外掛。它們在框架裡沒有特殊地位，用的是和你的外掛相同的 hook。完整參考：[reference/builtin-plugins](../reference/builtin-plugins.md)。
+跨越各模組的事項都做成普通外掛。它們在框架裡沒有特殊地位，用的是和你的外掛相同的 hook。完整參考：[內建外掛](../reference/builtin-plugins.md)。
 
 | 名稱 | 類型 | Hook | 用途 |
 |---|---|---|---|
@@ -502,5 +502,5 @@ async def test_guard(tmp_path):
 
 - [examples/plugins/](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/plugins)：每種 hook 類型各有一個範例。
 - [自訂模組](custom-modules.md)：撰寫外掛所包圍的那些模組。
-- [參考：plugin hooks](../reference/plugin-hooks.md)：每個 hook 完整的寫法。
+- [外掛 hook](../reference/plugin-hooks.md)：每個 hook 完整的寫法。
 - [概念：外掛](../concepts/modules/plugin.md)：為什麼這樣設計。

@@ -179,8 +179,8 @@ class ScreenshotViewer(BaseTool):
 可以時 executor 會把它存成工作階段的 artifact，否則保持內嵌。刪除或覆寫來源檔案不會改變先前的工具結果。
 預覽仍會收起。
 
-刻意要暴露即時檔案的工具可以回傳 `file://` URL（`Path(...).resolve().as_uri()`）。供應商在送出時重新讀取，
-web UI 則透過 `GET /api/files/raw?path=…` 提供；檔案是否存在、內容是什麼，由工具負責。
+想讓人看到檔案目前內容的工具，可以回傳 `file://` URL（`Path(...).resolve().as_uri()`）。供應商在送出時重新讀取，
+網頁介面則透過 `GET /api/files/raw?path=…` 提供；檔案是否存在、內容是什麼，由工具負責。
 
 測試：
 
@@ -589,7 +589,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-子代理裡面要跑的是別的框架或你自己寫的 agent 時，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [concepts/modules/sub-agent](../concepts/modules/sub-agent.md)。
+子代理裡面要跑的是別的框架或你自己寫的 agent 時，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自訂模組
 
@@ -641,5 +641,5 @@ python_dependencies:
 
 - [外掛](plugins.md)：在模組*之間*加上行為。
 - [套件](packages.md)：把模組打包，給別的生物或別人使用。
-- [Reference / Python API](../reference/python.md)：`BaseTool`、`BaseInputModule`、`BaseOutputModule`、`BaseTrigger`、`SubAgentConfig`。
+- [Python API](../reference/python.md)：`BaseTool`、`BaseInputModule`、`BaseOutputModule`、`BaseTrigger`、`SubAgentConfig`。
 - [概念 / 模組](../concepts/modules/README.md)：每個模組一頁。

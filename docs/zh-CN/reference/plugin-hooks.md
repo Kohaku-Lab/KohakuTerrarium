@@ -202,7 +202,7 @@ def presentation_contribution(self, context: PluginContext) -> str | None: ...
 - `presentation_contribution(context) -> str | None`：返回此插件在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：插件贡献之间的排序键。
 
-框架自己的区段请看 [builtins.md：提示词区段](builtins.md#prompt-区段)。自定义插件一样通过生物 config 的 `plugins` 字段注册。
+框架自己的区段请看 [内置功能参考：提示词区段](builtins.md#prompt-区段)。自定义插件一样通过生物 config 的 `plugins` 字段注册。
 
 ---
 
@@ -230,7 +230,7 @@ plugins:
     class: GuardPlugin
 ```
 
-运行时可通过 `/plugin toggle guard`（见 [builtins.md：User commands](builtins.md#用户命令)）或 HTTP 的插件切换端点启用／停用。
+运行时可通过 `/plugin toggle guard`（见 [内置功能参考：User commands](builtins.md#用户命令)）或 HTTP 的插件切换端点启用／停用。
 
 ---
 

@@ -68,5 +68,5 @@ tags:
 ## 另見
 
 - [觸發器](trigger.md)：一般情況；輸入只是它的特定形狀。
-- [reference/builtins.md：輸入](../../reference/builtins.md)：內建輸入模組完整列表。
-- [guides/custom-modules.md](../../guides/custom-modules.md)：如何寫你自己的輸入。
+- [內建功能參考：輸入](../../reference/builtins.md)：內建輸入模組完整列表。
+- [自訂模組](../../guides/custom-modules.md)：如何寫你自己的輸入。

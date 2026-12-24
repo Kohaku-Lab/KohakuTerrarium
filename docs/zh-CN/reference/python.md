@@ -42,7 +42,7 @@ kt.__version__    # the version of KT
 叙事性的讲解见：[编程式用法](../guides/programmatic-usage.md)、
 [组合](../guides/composition.md)、[会话](../guides/sessions.md)、
 [包](../guides/packages.md)。`Studio` 在
-[guides/studio](../guides/studio.md) 和 [concepts/studio](../concepts/studio.md) 中介绍。
+[Studio](../guides/studio.md) 和 [Studio](../concepts/studio.md) 中介绍。
 
 ---
 
@@ -428,7 +428,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`
 - `engine.list_output_wiring(creature) -> list[dict]`
 - `engine.set_limits(limits)` / `engine.set_host_resources(allowed)`：更改构建时的设置。
-- `engine.drives`：它的 [Drive 运行环境](../guides/programmatic-drive.md)；Drive 关闭时为 `None`。
+- `engine.drives`：它的 [从 Python 使用驱力](../guides/programmatic-drive.md)；Drive 关闭时为 `None`。
 - `await engine.wire_output_sink(creature, sink) -> str` / `await engine.unwire_output_sink(creature, sink_id) -> bool`
 
 可观测性：
@@ -652,7 +652,7 @@ for pkg in packages.list_packages():
 模块：`kohakuterrarium.browser`，一个惰性门面（PEP 562）：导入它不会加载
 任何子模块，也绝不会导入 Playwright。它是 `browser` 插件背后的运行时，可以
 单独使用；见
-[guides/browser](../guides/browser.md#在你自己的工具或代码里使用浏览器)。
+[浏览器](../guides/browser.md#在你自己的工具或代码里使用浏览器)。
 
 会话与读取：
 
@@ -870,11 +870,11 @@ await agent.stop()
 - 指南：[编程式用法](../guides/programmatic-usage.md)、
   [组合](../guides/composition.md)、
   [会话](../guides/sessions.md)、[包](../guides/packages.md)、
-  [studio](../guides/studio.md)、[自定义模块](../guides/custom-modules.md)、
+  [Studio](../guides/studio.md)、[自定义模块](../guides/custom-modules.md)、
   [插件](../guides/plugins.md)。
-- 教程：[第一次 Python 嵌入](../tutorials/first-python-embedding.md)。
-- 参考：[cli](cli.md)、[http](http.md)、
-  [configuration](configuration.md)、[builtins](builtins.md)、
-  [plugin-hooks](plugin-hooks.md)。
+- 教程：[第一次从 Python 使用](../tutorials/first-python-embedding.md)。
+- 参考：[命令行参考](cli.md)、[HTTP API](http.md)、
+  [配置文件参考](configuration.md)、[内置功能参考](builtins.md)、
+  [插件 hook](plugin-hooks.md)。
 - 可运行脚本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：
   `batch_grading.py` 是批处理的范式示例。

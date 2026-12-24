@@ -206,4 +206,4 @@ curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websock
 
 - [用 Docker 部署](deployment-docker.md)：代理后面的服务，用容器运行。
 - [用 systemd 部署](deployment-systemd.md)：代理后面的服务，直接装在系统上。
-- [Laboratory](laboratory.md)：主机和 worker 怎么用。
+- [使用多台机器](laboratory.md)：主机和 worker 怎么用。

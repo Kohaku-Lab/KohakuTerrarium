@@ -1,5 +1,5 @@
 ---
-title: Plugin
+title: 外掛
 summary: 在不 fork 模組的前提下修改模組之間的連接方式。只有一個 BasePlugin 類別：lifecycle hook 加可選的提示詞貢獻。
 tags:
   - concepts
@@ -76,7 +76,7 @@ hook 之外還有兩個擴充點：
 - **安全護欄。** 用 `pre_tool_execute` 外掛拒絕危險指令。
 - **Token 記帳。** 用 `post_llm_call` 統計 Token 並寫進外部儲存。
 - **無縫記憶。** 用 `pre_llm_call` 對歷史事件做 embedding lookup，把相關上下文加在最後，本質上就是不透過工具呼叫，直接對 session history 做 RAG。
-- **智慧護欄。** 用 `pre_tool_execute` 外掛跑一個小型的 *nested agent*，判斷某個動作能不能做。外掛是 Python，agent 也是 Python，所以這是合法的。參見 [patterns](../patterns.md)。
+- **智慧護欄。** 用 `pre_tool_execute` 外掛跑一個小型的 *nested agent*，判斷某個動作能不能做。外掛是 Python，agent 也是 Python，所以這是合法的。參見 [用法模式](../patterns.md)。
 - **提示詞組合。** 用外掛的 `get_prompt_content` 注入由生物的記憶或 session metadata 動態推導出的指示。指示改變時，模型會在最新訊息旁讀到新的。
 
 ## 不要被邊界綁住
@@ -86,6 +86,6 @@ hook 之外還有兩個擴充點：
 ## 延伸閱讀
 
 - [控制器](controller.md)：hooks 在哪裡觸發。
-- [Prompt aggregation](../impl-notes/prompt-aggregation.md)：外掛貢獻怎麼插進去。
+- [提示詞聚合](../impl-notes/prompt-aggregation.md)：外掛貢獻怎麼插進去。
 - [Patterns：smart guard, seamless memory](../patterns.md)：外掛裡包 agent。
-- [reference/plugin-hooks.md](../../reference/plugin-hooks.md)：每個 hook 的簽章。
+- [外掛 hook](../../reference/plugin-hooks.md)：每個 hook 的簽章。

@@ -165,7 +165,7 @@ recipe 里特殊处理。
 
 - [生态瓶](terrarium.md)：图所栖身的运行时引擎。
 - [特权节点](privileged-node.md)：使用组工具的特权生物。
-- [impl-notes / graph and sessions](../impl-notes/graph-and-sessions.md)：
+- [图与会话](../impl-notes/graph-and-sessions.md)：
   合并 / 分裂记账的实际实现方式。
 - [reference / builtins 的 group_* 工具](../../reference/builtins.md)：
   组工具表面。

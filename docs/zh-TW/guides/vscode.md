@@ -71,4 +71,4 @@ tags:
 
 - [終端機指令](terminal-commands.md)：一行安裝，以及怎麼移除。
 - [改東西前先詢問](asking-before-changes.md)：生物改檔案之前要不要先問。
-- [Serving](serving.md)：`kt serve start`、`status`、`logs` 與 `stop`。
+- [用伺服器提供 KT](serving.md)：`kt serve start`、`status`、`logs` 與 `stop`。

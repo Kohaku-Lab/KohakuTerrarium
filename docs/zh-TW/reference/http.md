@@ -20,7 +20,7 @@ tags:
 - 覆寫：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆寫預設工作階段目錄。
 - CORS 全開：`allow_origins=["*"]`、所有方法、所有 header。
-- 預設不需要登入：能連到這個 server 的人都可以在它的電腦上執行指令。請看 [身份驗證](../guides/authentication.md)。
+- 預設不需要登入：能連到這個 server 的人都可以在它的電腦上執行指令。請看 [登入與權杖](../guides/authentication.md)。
 - 版本字串：`0.1.0`。沒有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
@@ -43,7 +43,7 @@ tags:
 - 啟動、恢復、結束與匯入工作階段可能需要一段時間。這些路由接受 `wait=false`：回答會是 `202` 和一個 `operation` id，
   之後用同一個請求加上 `operation=<id>` 讀取進度，完成時讀到結果。不寫時，請求會等到完成。
 - 設定了管理權杖時，修改設定、套件、機器或這份安裝的路由需要 `X-Admin-Token` 標頭；見
-  [認證](../guides/authentication.md)。
+  [登入與權杖](../guides/authentication.md)。
 
 ---
 
@@ -79,7 +79,7 @@ post /api/sessions/$SAVED_NAME/resume '{}'
 - 想在回答寫出來的同時看到它，或回答問題與核准，請用
   [聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)，不要用 `chat`。
 - 有登入時，用 `Authorization: Bearer <token>` 送出主機權杖；帳號有自己的權杖。見
-  [認證](../guides/authentication.md)。
+  [登入與權杖](../guides/authentication.md)。
 
 第二隻生物加入工作階段，再用一個頻道連接兩者：
 
@@ -649,7 +649,7 @@ job 不存在時回傳 404。
 
 ## Drive 記錄
 
-[Drive 執行期](../concepts/multi-agent/drive.md)的記錄。一個 *工作階段*
+[驅力](../concepts/multi-agent/drive.md)的記錄。一個 *工作階段*
 就是一個生態瓶圖，所以 `{session_id}` 是操作所針對的 graph id。actor
 從已認證的請求推導（單租戶呼叫者是 operator 主控台；L4 使用者以自身
 身份行動，`admin` 角色授予圖權限提升）——絕不從 body 取。列表列遮蔽
@@ -691,7 +691,7 @@ Body 與語義：
   然後用那個 `proposal_id` 呼叫 `approve`。
 - Drive 至少一次投遞並邏輯去重；沒有恰好一次保證，一個被恢復的嘗試
   可能浮現一個復原警告（見
-  [Drive](../concepts/multi-agent/drive.md)）。
+  [驅力](../concepts/multi-agent/drive.md)）。
 
 ### `GET /api/persistence/viewer/{session_name}/drives`
 
@@ -724,7 +724,7 @@ Drive sidecar（`<name>.kohakutr.drives`）讀取而不恢復它。列是遮蔽�
 錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
 `exists` → `409`；`remote`（那台機器上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；
 `binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
-對帳號未開放的路徑，有些會改為回傳[認證](../guides/authentication.md)中說明的 `403`。
+對帳號未開放的路徑，有些會改為回傳[登入與權杖](../guides/authentication.md)中說明的 `403`。
 
 ### `GET /api/files/tree`
 
@@ -1073,7 +1073,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### Drive 執行期
 
-經 Studio 設定門面的、節點定向的 [Drive](../concepts/multi-agent/drive.md)
+經 Studio 設定門面的、節點定向的 [驅力](../concepts/multi-agent/drive.md)
 設定（絕不是裸檔案編輯）。每個端點取一個可選的 `?node=<id>` query 參數
 （缺省 / `_host` = host 自己的 config home；一個已連線的 worker id 路由
 到那個 worker 的設定轉接器）。讀取是開放的；**儲存與套用都需要 admin**，
@@ -1104,7 +1104,7 @@ Response：`{"status": "removed", "name"}`。
 
 [HTTP 路由](http-routes.md) 列出每個路由與它的欄位：目錄、套件與 Studio、查看已保存的工作階段、帳號、從其他裝置使用、
 機器、更新、健康狀態。用途寫在指南裡：[Studio](../guides/studio.md)、[套件](../guides/packages.md)、
-[認證](../guides/authentication.md)、[Laboratory](../guides/laboratory.md)、[UI 擴充](../guides/ui-extensions.md)。
+[登入與權杖](../guides/authentication.md)、[使用多台機器](../guides/laboratory.md)、[UI 擴充](../guides/ui-extensions.md)。
 
 - 屬於另一台機器的請求，用 `on_node` 或 `node` 指定那台機器。
 - 有些路由在第二個位址上有同樣的回答。新的用戶端請用第一個：
@@ -1127,7 +1127,7 @@ Response：`{"status": "removed", "name"}`。
 
 訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了；原因為 `team changed` 時，表示工作階段在另一台機器上多了或少了生物。
 不能附上標頭的用戶端先取得票券：`POST /api/auth/socket-ticket`，內容是 `{"path": "/ws/..."}`，再用
-`?kt_ticket=<ticket>` 打開 socket。見[認證](../guides/authentication.md)。
+`?kt_ticket=<ticket>` 打開 socket。見[登入與權杖](../guides/authentication.md)。
 
 ### `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat`
 
@@ -1519,7 +1519,7 @@ Request / response 用到的 Pydantic 模型。
 
 ## 工作階段儲存
 
-工作階段放在 `~/.kohakuterrarium/sessions/`，副檔名 `.kohakutr` (舊的 `.kt` 也接受)。資料表結構與恢復路徑見 [concepts/impl-notes/session-persistence](../concepts/impl-notes/session-persistence.md)。
+工作階段放在 `~/.kohakuterrarium/sessions/`，副檔名 `.kohakutr` (舊的 `.kt` 也接受)。資料表結構與恢復路徑見 [工作階段持久化](../concepts/impl-notes/session-persistence.md)。
 
 ## 給整合者的補充
 
@@ -1531,5 +1531,5 @@ Request / response 用到的 Pydantic 模型。
 ## 延伸閱讀
 
 - 概念：[工作階段持久化](../concepts/impl-notes/session-persistence.md)、[邊界](../concepts/boundaries.md)。
-- 指南：[程式化使用](../guides/programmatic-usage.md)、[前端版面](../guides/frontend-layout.md)、[工作階段](../guides/sessions.md)。
+- 指南：[從 Python 使用](../guides/programmatic-usage.md)、[前端版面](../guides/frontend-layout.md)、[工作階段](../guides/sessions.md)。
 - 參考：[CLI](cli.md)、[Python API](python.md)、[設定](configuration.md)。
