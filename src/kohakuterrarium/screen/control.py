@@ -57,6 +57,11 @@ class Control:
         self._let_expire()
         return CREATURE if self._last_input is None else USER
 
+    @property
+    def taken_over(self) -> bool:
+        """Whether the user has it by more than using it in passing."""
+        return self.holder == USER and not self._in_passing
+
     def take(self) -> None:
         self._last_input = self._clock()
         self._left = None
@@ -79,8 +84,7 @@ class Control:
 
         Only while the user has taken it over, and not when it comes back by itself.
         """
-        held = self.holder == USER and not self._in_passing
-        self._on_return = told if held else None
+        self._on_return = told if self.taken_over else None
 
     def use(self, did: str = "", *, looking: bool = False) -> None:
         """The user did something on the screen, whoever had it.

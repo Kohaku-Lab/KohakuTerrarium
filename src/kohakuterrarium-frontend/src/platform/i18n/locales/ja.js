@@ -1051,7 +1051,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `${kind}/${name} のワークスペースファイルがありません。`,
-  "studio.module.notFound.hint": "ダッシュボードから作成するか、名前を確認してください。",
+  "studio.module.notFound.hint": "Studio で作成するか、名前を確認してください。",
 
   "studio.module.preview.schemaTitle": "クリーチャーが設定できるオプション",
   "studio.module.preview.usedInTitle": "使用中のクリーチャー",
@@ -1373,7 +1373,7 @@ export default {
   "shell.tab.closeLeft": "左側のタブを閉じる",
   "shell.tab.closeRight": "右側のタブを閉じる",
   "shell.tab.moveToWindow": "新しいウィンドウに移す",
-  "shell.tab.dashboardLocked": "ダッシュボードのタブは閉じられません",
+  "shell.tab.dashboardLocked": "ラボのタブは閉じられません",
   "shell.tab.suffix.talk": "チャット",
   "shell.tab.suffix.watch": "監視",
   "shell.tab.suffix.creature": "クリーチャー",

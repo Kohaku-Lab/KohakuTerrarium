@@ -42,7 +42,7 @@ tags:
     └── manifest-cache/             ← 各通道最近一次的清單
 ```
 
-每個版本都有自己的目錄。切換版本就是一次改寫小小的 `active` 檔案。執行中的行程不受影響，新版本在下次啟動時生效。
+每個版本都有自己的目錄。切換版本就是一次改寫小小的 `active` 檔案。執行中的程序不受影響，新版本在下次啟動時生效。
 
 ## 首次啟動
 
@@ -67,7 +67,7 @@ tags:
 | `kt self-update --dry-run` | 解析並印出將要安裝的內容 |
 | `kt self-update --rollback` | 指針回退到上一個已安裝版本 |
 
-更新不會修改目前執行的行程。更新成功後，離開並重新啟動應用程式，新指針
+更新不會修改目前執行的程序。更新成功後，離開並重新啟動應用程式，新指針
 會在下次啟動時讀取。
 
 ## 發布通道
@@ -193,7 +193,7 @@ kt self-update --rollback
 - `pip`：沒打包、也不呼叫
 - `venv` / `ensurepip`：不使用
 - `git`：不呼叫
-- PyPI：只查詢配置的 feed（github_releases 或 custom）
+- PyPI：只查詢設定的 feed（github_releases 或 custom）
 - 任何第三方 HTTP 客戶端：只用 `urllib`
 
 唯一可選的第三方依賴是 `zstandard`（用於 `.tar.zst`）。`.tar.gz` 是
@@ -224,4 +224,4 @@ fallback 路徑；如果你的鏡像供應 `.tar.gz` 工件，沒有 `zstandard`
 ## 參見
 
 - [設定參考](../reference/configuration.md)：所有設定欄位
-- [CLI 參考](../reference/cli.md)：全部 `kt self-update` 旗標
+- [命令列參考](../reference/cli.md)：全部 `kt self-update` 選項

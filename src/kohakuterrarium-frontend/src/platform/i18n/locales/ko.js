@@ -1030,7 +1030,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `${kind}/${name}에 해당하는 워크스페이스 파일이 없습니다.`,
-  "studio.module.notFound.hint": "대시보드에서 생성하거나 이름이 올바른지 확인하세요.",
+  "studio.module.notFound.hint": "Studio에서 생성하거나 이름이 올바른지 확인하세요.",
 
   "studio.module.preview.schemaTitle": "크리처가 설정할 수 있는 옵션",
   "studio.module.preview.usedInTitle": "사용 중인 크리처",
@@ -1349,7 +1349,7 @@ export default {
   "shell.tab.closeLeft": "왼쪽 탭 닫기",
   "shell.tab.closeRight": "오른쪽 탭 닫기",
   "shell.tab.moveToWindow": "새 창으로 옮기기",
-  "shell.tab.dashboardLocked": "대시보드 탭은 닫을 수 없습니다",
+  "shell.tab.dashboardLocked": "랩 탭은 닫을 수 없습니다",
   "shell.tab.suffix.talk": "대화",
   "shell.tab.suffix.watch": "관찰",
   "shell.tab.suffix.creature": "크리처",
