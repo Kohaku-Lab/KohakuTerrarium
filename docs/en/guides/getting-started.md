@@ -41,9 +41,10 @@ apt, dnf, winget and Homebrew work too: [Package managers](package-managers.md).
 
 ### With pip (to use KT from your own Python code)
 
-Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip into a virtual environment (only Python 3.12 and newer is tested; current Linux distributions refuse `pip install` outside one):
 
 ```bash
+python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
 # optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
 ```

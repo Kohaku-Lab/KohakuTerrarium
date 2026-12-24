@@ -231,6 +231,7 @@ TEXTS: dict[str, str] = {
     "cli.or_choose": "你的選擇：",
     # Tutorial
     "view.demo.title": "先看示範，不用模型",
+    "view.demo.back": "剛才的示範已經儲存。要接著看請執行：{command}",
     "view.demo.detail": "在練習資料夾裡上五堂短課。回答是事先寫好的，工具、檔案和詢問都是真的。",
     "view.tutorial.title": "用五堂短課認識 KT",
     "view.tutorial.detail": "在練習資料夾裡進行，弄錯也沒關係，隨時可以離開。",

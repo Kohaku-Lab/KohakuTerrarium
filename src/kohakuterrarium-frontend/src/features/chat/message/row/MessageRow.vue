@@ -5,7 +5,7 @@
   <CommandResultMessage v-else-if="message.role === 'command_result'" :message="message" />
 
   <!-- Context cleared banner -->
-  <ConversationMessage v-else-if="message.role === 'clear'" :message="message" />
+  <ConversationMessage v-else-if="message.role === 'clear' || message.role === 'stopped'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
   <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null" />
@@ -265,6 +265,8 @@ import CommandResultMessage from "@/features/chat/message/CommandResultMessage.v
 import ConversationMessage from "./ConversationMessage.js"
 import InboundMessages from "./InboundMessages.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
+import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
+import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
@@ -376,6 +378,14 @@ function renderSharedTool(tool) {
 }
 
 function renderSharedAssistantPart(part) {
+  const calls = part.type === "tool" ? [part] : part.type === "tool-batch" ? part.tools : []
+  const content = renderPart(part)
+  const cards = calls.length ? screensHere.value.filter((card) => calls.some((call) => call.id === card.id)) : []
+  if (!cards.length) return content
+  return h("div", { class: "contents" }, [...cards.map((card) => h(ScreenCard, { key: `screen_${card.id}`, place: card.place, kept: card.kept })), content])
+}
+
+function renderPart(part) {
   if (part.type === "tool") return renderSharedTool(part)
   if (part.type === "tool-batch") {
     return h(ToolCallBatch, {
@@ -390,7 +400,8 @@ function renderSharedAssistantPart(part) {
 }
 
 function renderSharedUIEvent(message, reply) {
-  return h(UIEventBlock, { message, awayAt: awayAt.value, onReply: reply })
+  const machine = chat.machineOfTab?.(messageTab.value) || ""
+  return h(UIEventBlock, { message, awayAt: awayAt.value, machine, onReply: reply })
 }
 
 function renderSharedContentPart(part) {
@@ -417,6 +428,15 @@ const canvasStore = inject("canvasStore", null) || useCanvasStore()
 const hasCanvas = hostActions?.canvas !== false && Boolean(useCodePin())
 const messageTab = computed(() => props.tabId || chat.activeTab)
 provide("messageTab", messageTab)
+const screenLink = useScreenLink()
+const screensHere = computed(() =>
+  screenLink && props.message.parts
+    ? screenCards(chat.messagesByTab?.[messageTab.value] || [], props.message, {
+        running: !!chat.processingByTab?.[messageTab.value],
+        named: screenLink.named,
+      })
+    : [],
+)
 // History-mutating affordances (Edit & rerun, Regenerate) require a creature
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.

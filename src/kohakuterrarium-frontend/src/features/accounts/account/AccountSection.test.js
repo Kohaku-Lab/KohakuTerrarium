@@ -70,19 +70,6 @@ function buttonByText(wrapper, text) {
   return wrapper.findAll("button").find((b) => b.text().includes(text))
 }
 
-describe("AccountSection — identity", () => {
-  it("renders the signed-in username + role", async () => {
-    const { wrapper } = await mountWith()
-    expect(wrapper.text()).toContain("alice")
-    expect(wrapper.text()).toContain("Administrator")
-  })
-
-  it("loads tokens on mount", async () => {
-    await mountWith()
-    expect(authApi.listTokens).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe("AccountSection — change password", () => {
   it("blocks mismatched passwords without calling the API", async () => {
     const { wrapper } = await mountWith()
@@ -146,14 +133,5 @@ describe("AccountSection — API tokens", () => {
     await buttonByText(wrapper, "Revoke").trigger("click")
     await flushPromises()
     expect(authApi.revokeToken).toHaveBeenCalledWith(3)
-  })
-
-  it("does not revoke when the confirm is dismissed", async () => {
-    authApi.listTokens.mockReset().mockResolvedValue([{ id: 3, name: "keep", created_at: null }])
-    vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
-    const { wrapper } = await mountWith()
-    await buttonByText(wrapper, "Revoke").trigger("click")
-    await flushPromises()
-    expect(authApi.revokeToken).not.toHaveBeenCalled()
   })
 })

@@ -268,9 +268,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         controller.round_begun_at = None
         while True:
             if self._interrupt_requested:
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
                 break
 
             if await self._stopped_by_plugin(controller):
@@ -304,9 +302,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             # Check interrupt after LLM turn (before waiting for tools)
             if self._interrupt_requested:
                 self._cancel_handles(round_result.handles)
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
                 break
 
             # Termination check

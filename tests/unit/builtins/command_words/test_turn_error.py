@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, DeferredLLMProvider
-from kohakuterrarium.llm.recovery.refusal import Refusal
+from kohakuterrarium.utils.refusal import Refusal
 
 
 async def _failed(reason: str) -> str:

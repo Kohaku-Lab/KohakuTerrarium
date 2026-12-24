@@ -40,6 +40,8 @@ dependencies = [
     "rich>=14.0.0",
     "prompt_toolkit>=3.0.0",
     "pyyaml>=6.0.0",
+    # Reads the python_dependencies of packages.
+    "packaging>=24.0",
     "ruamel.yaml>=0.18.0",
     "jinja2>=3.1.0",
     # Wide pin: PyPI 1.x on desktop, Chaquopy's 0.3.23 on Android; the cst.*
@@ -80,7 +82,7 @@ dependencies = [
     "Pillow>=11.0.0",
     # MCP 2.x removed APIs used by the current client integration.
     "mcp>=1.30.0,<2",
-    "truststore>=0.10; sys_platform == 'darwin'",
+    "truststore>=0.10; sys_platform == 'darwin' or sys_platform == 'win32'",
     # Direct dep for the Android wheel URL ref (transitive via mcp).
     "rpds-py>=0.30.0",
     # Direct dep for the Android wheel URL ref (transitive via openai/anthropic).
@@ -145,11 +147,6 @@ litellm = [
     "litellm>=1.60.0,<2.0.0",
 ]
 
-# Full browser rendering for web_fetch (heavy: lxml).
-browser = [
-    "crawl4ai>=0.8.0",
-]
-
 # The browser plugin's interactive Chromium (then: playwright install chromium).
 browser-use = [
     "playwright>=1.64",
@@ -173,11 +170,11 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.7",
+    "kohakutui>=0.3.8",
 ]
 
 full = [
-    "KohakuTerrarium[demo,browser,browser-use,embeddings-heavy,desktop,litellm,ktui]",
+    "KohakuTerrarium[demo,browser-use,embeddings-heavy,desktop,litellm,ktui]",
 ]
 
 # Testing and linting.

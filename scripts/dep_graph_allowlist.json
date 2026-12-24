@@ -30,18 +30,6 @@
     "reason": "test-only fake_test backend; FakeLLMProvider imported lazily so production runtime never loads the testing package"
   },
   {
-    "file": "src/kohakuterrarium/builtins/tools/web/fetch.py",
-    "function": "_fetch_crawl4ai",
-    "target": "trafilatura",
-    "reason": "trafilatura is invoked only when the crawl4ai backend produced HTML to parse"
-  },
-  {
-    "file": "src/kohakuterrarium/builtins/tools/web/fetch.py",
-    "function": "_fetch_trafilatura",
-    "target": "trafilatura",
-    "reason": "trafilatura backend imported only when the user picked it"
-  },
-  {
     "file": "src/kohakuterrarium/builtins/tui/app.py",
     "function": "action_open_drives",
     "target": "kohakuterrarium.builtins.tui.widgets.drive_panel",
@@ -312,12 +300,6 @@
     "reason": "Web module import remains lightweight until the server constructs its app."
   },
   {
-    "file": "src/kohakuterrarium/builtins/tools/web/fetch.py",
-    "function": "_fetch_crawl4ai",
-    "target": "crawl4ai",
-    "reason": "Optional extractor is loaded only when the web_fetch tool executes the Crawl4AI backend."
-  },
-  {
     "file": "src/kohakuterrarium/cli/run.py",
     "function": "_run",
     "target": "kohakuterrarium.session.store",
@@ -334,12 +316,6 @@
     "function": "_run",
     "target": "kohakuterrarium.studio.identity.drive_settings",
     "reason": "Drive settings are loaded only when constructing the runtime engine."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/run.py",
-    "function": "_run",
-    "target": "kohakuterrarium.terrarium.config",
-    "reason": "Recipe parsing is loaded only when terminal runtime startup begins."
   },
   {
     "file": "src/kohakuterrarium/cli/run.py",

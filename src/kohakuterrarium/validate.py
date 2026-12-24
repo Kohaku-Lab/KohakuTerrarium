@@ -23,7 +23,6 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
-from kohakuterrarium.bootstrap.subagents import unavailable_builtin, unused_settings
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -45,12 +44,13 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 )
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
-    missing_provider,
     profile_to_identifier,
     resolve_controller_llm,
     unresolved_model,
 )
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
+from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,6 +70,21 @@ class ValidationReport:
     tools: list[str] = field(default_factory=list)
     plugins: list[str] = field(default_factory=list)
     subagents: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TeamReport:
+    """Result of a successful :func:`terrarium` dry-run build.
+
+    ``warnings`` names what the recipe and the configs of its members say and KT
+    does not use.
+    """
+
+    name: str
+    config_path: str
+    creatures: list[ValidationReport] = field(default_factory=list)
+    channels: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -104,13 +119,10 @@ def llm(selector: str | None = None) -> str:
     """
     profile = resolve_controller_llm({}, llm=selector)
     if profile is None:
-        named = selector or get_default_model()
-        if missing_provider(named):
+        if named := selector or get_default_model():
             raise unresolved_model(named)
         raise LLMNotConfiguredError(
-            f"No LLM profile resolves for {selector!r}"
-            if selector
-            else f"No model is connected yet — run: {to_run('kt setup')}"
+            f"No model is connected yet — run: {to_run('kt setup')}"
         )
     if bound_backend(profile.backend_type) is not None:
         cls = load_creature_class(profile.backend_type)
@@ -155,6 +167,39 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         output_module=NoneOutput(),
         strict=True,
     )
+    return _report_of(agent)
+
+
+async def terrarium(path: "str | Path", *, llm_binding: Any = None) -> TeamReport:
+    """Build but do not start the team of a recipe, wired as it would run.
+
+    Args:
+        path: Recipe file, its folder, or a package reference.
+        llm_binding: Optional provider, selector, or profile for every member.
+
+    Returns:
+        A :class:`TeamReport` with one :class:`ValidationReport` for each member.
+    """
+    recipe = load_terrarium_config(path)
+    async with Terrarium() as engine:
+        await engine.apply_recipe(
+            recipe, llm=llm_binding, start=False, session=False, io="headless"
+        )
+        members = engine.list_creatures()
+        for member in members:
+            _check_native_tool_support(member.agent.config, llm_binding)
+        return TeamReport(
+            name=recipe.name,
+            config_path=recipe.place,
+            creatures=[_report_of(member.agent) for member in members],
+            channels=[channel.name for channel in recipe.channels],
+            warnings=notes_of_team(members),
+        )
+
+
+def _report_of(agent: Agent) -> ValidationReport:
+    """What was built for ``agent``; raises for what would fail at its first turn."""
+    cfg = agent.config
     _check_credentials(agent.llm)
     if not isinstance(agent, ExternalCreature):
         with told_with(cfg.config_place):
@@ -169,13 +214,7 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=cfg.notes
-        + [
-            note
-            for item in cfg.subagents
-            for note in (unavailable_builtin(item), *unused_settings(item))
-            if note
-        ],
+        warnings=agent.config_notes,
     )
 
 

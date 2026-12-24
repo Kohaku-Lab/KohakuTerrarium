@@ -11,6 +11,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.studio.node.sessions.here import ask_here, paths_here
+from kohakuterrarium.studio.persistence.session_index import (
+    open_session_index,
+    read_entry_from_disk,
+)
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
@@ -31,6 +35,14 @@ logger = get_logger(__name__)
 
 # The machine and the graph of a member.
 Place = tuple[str, str]
+
+
+def _show_in_lists(copy: Path) -> None:
+    """Have the lists of saved sessions say what the host's copy of one says now."""
+    entry = read_entry_from_disk(copy) if copy.is_file() else None
+    if entry is not None:
+        index = open_session_index(copy.parent)
+        index.upsert(entry.with_known(index.get(entry.filename)))
 
 
 class SavedTeams:
@@ -190,6 +202,7 @@ class SavedTeams:
                 )
             else:
                 await self._service.mirror.note_team(graph_id, members)
+                await asyncio.to_thread(_show_in_lists, path)
         except Exception as exc:  # noqa: BLE001 - it is tried after the next change
             logger.warning("a team is not saved", path=str(path), error=str(exc))
             return False

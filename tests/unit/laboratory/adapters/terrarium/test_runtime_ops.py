@@ -172,7 +172,7 @@ def _stub_agent_control(creature):
     async def _sa_cancel(jid):
         return jid == "sa-job"
 
-    async def _interrupt_and_wait(*, send_now=False):
+    async def _interrupt_and_wait(*, send_now=False, by_user=True):
         state["interrupted"] = True
         state["send_now"] = send_now
 

@@ -1,7 +1,8 @@
 /** What the box of a failed or stopped turn says, in the language of `t`. */
 
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
-import { inSettings, knowsRefusal, refusalTitle } from "./refusal.js"
+import { inSettings, knowsRefusal, refusalReason, refusalTitle } from "./refusal.js"
+import { saidOfService } from "./refusedTool.js"
 
 // How the server begins these errors (llm/deferred_provider.py).
 const NO_USABLE_MODEL = "This creature has no usable model yet"
@@ -29,9 +30,13 @@ export function errorTitle(t, message) {
   if (message.stopped) return t("chat.row.stopped")
   if (noModelReason(message.content) !== null) return t("chat.noModel.title")
   if (knowsRefusal(message.refusal)) return refusalTitle(t, message.refusal)
+  if (message.errorType === NOT_COMPACTED) return t("chat.row.notCompacted")
   const type = message.errorType
   return !type || type === "Error" ? t("chat.row.error") : type
 }
+
+// The type of the error of a compaction.
+const NOT_COMPACTED = "CompactError"
 
 const HELP_OF = { region: "model", refused: "content", away: "busy" }
 // Going on as it is would only be refused again.
@@ -62,11 +67,14 @@ const returnTime = (message, locale) => momentLabel(Date.parse(message.returnsAt
 /** The text of the box, `content` unless there is a better one; when the service answers again stands first, as only that line shows. */
 export function errorText(t, message, content, locale) {
   if (noModelReason(content) === null && knowsRefusal(message.refusal)) {
-    const { service, said, note, command } = message.refusal
-    const words = said && t("chat.refused.said", { service, said })
-    return [refusalText(t, message, locale), command, note, words].filter(Boolean).join("\n")
+    const { note, command } = message.refusal
+    const lines = [refusalText(t, message, locale), command, note]
+    return [...lines, refusalReason(t, message.refusal)].filter(Boolean).join("\n")
   }
-  const text = stopReason(t, message) || content
+  const text =
+    stopReason(t, message) ||
+    (message.errorType === NOT_COMPACTED && saidOfService(t, content)) ||
+    content
   if (!message.returnsAt) return text.trim()
   return `${t("outage.returns", { time: returnTime(message, locale) })}\n${text}`.trim()
 }

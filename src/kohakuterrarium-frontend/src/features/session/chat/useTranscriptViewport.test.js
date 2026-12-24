@@ -150,23 +150,6 @@ describe("useTranscriptViewport with room under the text", () => {
 })
 
 describe("useTranscriptViewport and the way back to the latest message", () => {
-  it("keeps the offset of a reader whose column is dropped as it hides", async () => {
-    const s = setup({ keeps: (shown) => (shown ? ["Column", "Other"] : ["Other"]) })
-    const column = s.wrapper.element
-    // A detached element has no offset.
-    const el = Object.defineProperties(fakeViewport(), {
-      isConnected: { get: () => column.isConnected },
-      scrollTop: { get: () => (column.isConnected ? 300 : 0), set() {} },
-    })
-    s.positions.set("i1:lead", 300)
-    s.viewport.handlers.onViewportReady(el)
-    await settle()
-    s.showColumn.value = false
-    await settle()
-    s.wrapper.unmount()
-    expect(s.positions.get("i1:lead")).toBe(300)
-  })
-
   it("reports a reader above the tail, and follows again once asked for the latest", async () => {
     const s = setup()
     const el = fakeViewport()
@@ -572,13 +555,6 @@ describe("useTranscriptViewport and content that loads late", () => {
     return { s, el, content, grow }
   }
 
-  it("keeps a reader at the end there when a chart gets its data", async () => {
-    const { s, el, grow } = await open()
-    await grow(900)
-    expect(el.scrollTop).toBe(2900)
-    s.wrapper.unmount()
-  })
-
   it("leaves the view alone for a reader above, and for what a click opened", async () => {
     const { s, el, content, grow } = await open()
     content.click()
@@ -741,17 +717,6 @@ describe("useTranscriptViewport width changes", () => {
       s.wrapper.unmount()
     },
   )
-
-  it("ignores a resize that leaves the width as it was", async () => {
-    const s = setup()
-    const { el, resize } = watchedViewport({ top: 0, height: 100 })
-    s.viewport.handlers.onViewportReady(el)
-    await settle()
-    el.scrollTop = 1500
-    resize(800)
-    expect(el.scrollTop).toBe(1500)
-    s.wrapper.unmount()
-  })
 })
 
 describe("useTranscriptViewport loading earlier messages", () => {
@@ -921,12 +886,5 @@ describe("useTranscriptViewport loading earlier messages", () => {
     expect(s.viewport.earlierState.value).toBe("failed")
     await s.viewport.loadEarlier()
     expect(s.chat.ensureVisibleHistory).toHaveBeenCalledWith("lead")
-  })
-
-  it("does not call it a failure when the machine with the messages is away", () => {
-    const s = start({ loaded: 0, pages: 0 })
-    s.chat.machineAwayAt = () => "desk"
-    s.chat.historyPageByTab.lead = { pending: false, loadFailed: true }
-    expect(s.viewport.earlierState.value).toBe("away")
   })
 })

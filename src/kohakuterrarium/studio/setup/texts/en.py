@@ -190,6 +190,7 @@ TEXTS: dict[str, str] = {
     "default.approvals.free": "Works without asking",
     # Tutorial
     "view.demo.title": "Try the demo without a model",
+    "view.demo.back": "Your demo is saved. Go on with it: {command}",
     "view.demo.detail": "Five short lessons in a practice folder. The answers were written beforehand; tools, files and questions are real.",
     "view.tutorial.title": "Learn KT in five short lessons",
     "view.tutorial.detail": "In a practice folder, where nothing can go wrong. You can leave at any time.",

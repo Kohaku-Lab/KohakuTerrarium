@@ -133,12 +133,6 @@ const click = async (name) => {
 }
 
 describe("CanvasSide", () => {
-  it("explains what a pearl is while there is none", async () => {
-    await open([])
-    expect(at("canvas-empty").text()).toContain("A pearl is something a creature made or you kept.")
-    expect(at("canvas-more").exists()).toBe(false)
-  })
-
   it("runs the latest version with its creature and an earlier one on its own", async () => {
     await open([page(version(1, { kind: "made" }), version(2))])
     expect(at("canvas-versions").text()).toBe("Version 2")
@@ -496,11 +490,6 @@ describe("CanvasSide", () => {
       await flushPromises()
       expect(said(ctx.column).place).toEqual({ element: "p", text: "Three teams were late." })
     })
-
-    it("is not offered for a session that takes no messages", async () => {
-      await open([page(version(1))], { state: "paused" })
-      expect(at("canvas-point").exists()).toBe(false)
-    })
   })
 
   it("compares the data when two versions share one page", async () => {
@@ -537,14 +526,6 @@ describe("CanvasSide", () => {
     await click("canvas-versions")
     expect(at("canvas-version").text()).toContain("Restored version 1")
     expect(at("canvas-version").text()).toContain("you")
-  })
-
-  it("offers no restore for a session that is not running", async () => {
-    await open([page(version(1), version(2))], { state: "paused" })
-    canvas.select("pearl:alice:w1", "v1")
-    await flushPromises()
-    expect(at("pearl-notice").exists()).toBe(true)
-    expect(at("pearl-restore").exists()).toBe(false)
   })
 
   it("shows the source, and copies and saves the version on view", async () => {

@@ -436,8 +436,10 @@ export const terrariumAPI = {
     return data
   },
 
-  /** `replyTo` is the id of the message in the channel that this one answers. */
-  /** Send a message to a channel; one that is sent again with the same `messageId` counts once. */
+  /**
+   * Send a message to a channel; one that is sent again with the same `messageId` counts
+   * once. `replyTo` is the id of the message in the channel that this one answers.
+   */
   async sendToChannel(id, channelName, content, sender = "human", replyTo = null, messageId = "") {
     const { data } = await api.post(
       `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channelName)}/send`,
@@ -993,9 +995,11 @@ export const filesAPI = {
   /** The same calls for the files of a connected machine. */
   at: (node) => fileCalls(node),
 
-  async browseDirectories(path = null, { signal } = {}) {
+  /** The folders in `path`, or where to begin without one, on the machine `node`. */
+  async browseDirectories(path = null, { signal, node = "" } = {}) {
     const params = {}
     if (path) params.path = path
+    if (node && node !== "_host") params.node = node
     const { data } = await api.get("/files/browse", { params, signal })
     return data
   },
@@ -1811,10 +1815,6 @@ const DEPENDENCY_INSTALL = { timeout: 0 }
 export const registryAPI = {
   async listLocal() {
     const { data } = await api.get("/registry")
-    return data
-  },
-  async listRemote() {
-    const { data } = await api.get("/registry/remote")
     return data
   },
   async install(url, name) {

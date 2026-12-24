@@ -15,7 +15,7 @@ cluster-link and cross-subscription caches.
 """
 
 import asyncio
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.channels.channels import channel_between
@@ -26,11 +26,12 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.record import (
-    Link,
-    record_of,
-    teams_changed,
+from kohakuterrarium.terrarium.multi_node.hearing import (
+    forget_hearing,
+    hearing,
+    stop_hearing,
 )
+from kohakuterrarium.terrarium.multi_node.record import record_of, teams_changed
 from kohakuterrarium.terrarium.multi_node.subscribing import SubscribesOthers
 from kohakuterrarium.utils.logging import get_logger
 
@@ -53,17 +54,6 @@ async def local_broadcast_adapter(
     if service.local is None:
         return None
     return getattr(service.local.engine, "_broadcast_adapter", None)
-
-
-def record_cross_sub(
-    service: "MultiNodeTerrariumService",
-    my_node: str,
-    peer_node: str,
-    graph_id: str,
-    channel: str,
-) -> None:
-    """Track cross-node subscriptions for teardown bookkeeping."""
-    service._cross_subs[(my_node, peer_node, graph_id, channel)] = 1
 
 
 def record_cluster_link(
@@ -116,7 +106,8 @@ async def subscribe(
     (my_node, my_graph), (peer_node, peer_graph) = hearer, sender
     key = (my_node, peer_node, peer_graph, channel)
     bcast = await local_broadcast_adapter(service)
-    if bcast is None or key in service._cross_subs:
+    now = service._cross_subs.get(key, frozenset())
+    if bcast is None or my_graph in now:
         return ""
     try:
         await bcast.proxy_subscribe(
@@ -129,7 +120,7 @@ async def subscribe(
     except Exception as exc:
         logger.exception("cross-node broadcast subscribe failed", channel=channel)
         return f"{my_node!r} does not hear {channel!r} of {peer_node!r}: {exc}"
-    record_cross_sub(service, *key)
+    service._cross_subs[key] = service._cross_subs.get(key, frozenset()) | {my_graph}
     return ""
 
 
@@ -138,12 +129,18 @@ async def unsubscribe(
     key: tuple[str, str, str, str],
     target_graph: str | None,
 ) -> None:
-    """Undo :func:`subscribe`; for a worker that is away also once it is back."""
+    """Undo :func:`subscribe` for one graph, None: for all that heard the channel.
+
+    For a worker that is away also once it is back.
+    """
     my_node, peer_node, peer_graph, channel = key
-    service._cross_subs.pop(key, None)
-    record = record_of(service)
-    record.subscriptions.pop(key, None)
-    record.unheard -= {one for one in record.unheard if one.subscription == key}
+    stop_hearing(service, key, target_graph)
+    left, record = hearing(service, key), record_of(service)
+    record.unheard -= {
+        one
+        for one in record.unheard
+        if one.subscription == key and (not left or one.hearer[1] == target_graph)
+    }
     if not {my_node, peer_node} <= set(service._remotes):
         record.unended[key] = target_graph
     bcast = await local_broadcast_adapter(service)
@@ -161,42 +158,20 @@ async def unsubscribe(
         logger.debug("cross-node broadcast unsubscribe failed", exc_info=True)
 
 
-def _heard_by(
-    links: Iterable[Link], graph_ids: Collection[str]
-) -> set[tuple[str, str, str]]:
-    """What these graphs may hear by their links: machine, other machine and graph."""
-    return {
-        (node, *other)
-        for link in links
-        for node, graph_id in link
-        if graph_id in graph_ids
-        for other in link - {(node, graph_id)}
-    }
-
-
 def forget_graphs(service: Any, graph_ids: Iterable[str]) -> None:
     """Drop every link and subscription record of graphs that are gone.
 
-    What their machine heard for them alone counts as heard no more, so that it is
-    subscribed to again when one of them is resumed.
+    What they heard counts as heard no more, so that it is subscribed to again when
+    one of them is resumed.
     """
     gone = set(graph_ids)
     links = getattr(service, "_cluster_links", None) or set()
     refs = getattr(service, "_cluster_link_refs", None) or {}
-    record = record_of(service)
-    known = {*links, *refs, *record.links}
-    others = {graph_id for link in known for _node, graph_id in link} - gone
-    unheard = _heard_by(known, gone) - _heard_by(
-        [link for link in known if not any(gid in gone for _node, gid in link)], others
-    )
     for link in [k for k in {*links, *refs} if any(gid in gone for _node, gid in k)]:
         links.discard(link)
         refs.pop(link, None)
-    record.forget(gone)
-    subs = getattr(service, "_cross_subs", None) or {}
-    for held in (subs, record.subscriptions):
-        for key in [k for k in held if k[2] in gone or k[:3] in unheard]:
-            held.pop(key)
+    record_of(service).forget(gone)
+    forget_hearing(service, gone)
     teams_changed(service)
 
 
@@ -303,7 +278,7 @@ async def cross_node_connect(
     chan_name = channel or channel_between(info_send.name, info_recv.name)
     # Another pair of the two graphs may use the channel already.
     key = (receiver_home, sender_home, info_send.graph_id, chan_name)
-    is_new = key not in service._cross_subs
+    is_new = info_recv.graph_id not in hearing(service, key)
     # Both nodes need the channel object — add_channel is idempotent
     # at the engine layer when the channel already exists, but we
     # wrap each in try/except to tolerate that.
@@ -529,7 +504,6 @@ __all__ = [
     "guard_names_across",
     "local_broadcast_adapter",
     "record_cluster_link",
-    "record_cross_sub",
     "subscribe",
     "unsubscribe",
 ]

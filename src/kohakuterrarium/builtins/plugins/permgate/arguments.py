@@ -13,12 +13,13 @@ _FRAMEWORK_KEYS = frozenset({"_tool_call_id"})
 _HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 
-def shown_args(args: dict[str, Any]) -> list[dict[str, Any]]:
+def shown_args(args: dict[str, Any], within: bool = False) -> list[dict[str, Any]]:
     """The call's arguments in order, each as ``{"name", "value"}`` text.
 
     Characters that a display would hide or act on are written as escapes. A
     value over ``MAX_VALUE_BYTES`` holds its start only and has ``truncated``
-    set and ``size``, the bytes of the whole value.
+    set and ``size``, the bytes of the whole value. A list of objects shown
+    whole has ``items`` too: the arguments of each of them (``within``: not so).
     """
     shown = []
     for key, value in args.items():
@@ -28,6 +29,8 @@ def shown_args(args: dict[str, Any]) -> list[dict[str, Any]]:
         entry = {"name": _visible(str(key)), "value": _visible(text)}
         if size is not None:
             entry |= {"truncated": True, "size": size}
+        elif not within and _is_list_of_objects(value):
+            entry["items"] = [shown_args(item, within=True) for item in value]
         shown.append(entry)
     return shown
 
@@ -45,6 +48,10 @@ def describe_args(shown: list[dict[str, Any]]) -> str:
             text += f"\n[cut: {_kb(MAX_VALUE_BYTES)} of {_kb(arg['size'])} KB shown]"
         entries.append(_entry(arg["name"], text))
     return "\n".join(entries)
+
+
+def _is_list_of_objects(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, dict) for v in value)
 
 
 def _entry(name: str, text: str) -> str:

@@ -37,8 +37,10 @@ _READ_PAUSE = 2.0
 # Longer than one request, so a waiting command renews its mark in time.
 _MARK_HOLDS = 2.0 * POLL_SECONDS
 _WAKE_AGAIN = 600.0
-# The turn that starts the waker goes on for a while and may read by itself.
-_FIRST_TURN = 20.0
+# An agent that ran a command this short ago still works and may read by itself.
+_STILL_WORKS = 20.0
+# What makes a creature do something that ends later.
+_ENDS_LATER = {"kt_start", "kt_send", "group_add_node", "group_send", "send_channel"}
 # Without any waiting, the whole KT also returns events that wake nobody.
 _LOOK = 0.1
 
@@ -95,11 +97,13 @@ If you were invited to the whole KT, you sit in no session and manage all of the
                                       somebody `who` names
     kt-link send QUESTION "text"      answer a creature that asks, by the question's id
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
-                                      name; --name is the title, --project where it works
+                                      name; --name is the title, --project where it works,
+                                      --machine the other machine it runs on
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
 
-- To the user a session has its title; names like helper_1a2b3c4d are for your commands.
+- Tell the user the title of a session, never its name: they do not know helper_1a2b3c4d,
+  it is for your commands.
 - `kt-link wait` ends when the user or a creature writes to you, and when a session you
   started, wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest: kt_look finds saved sessions, projects and creatures to
@@ -120,6 +124,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
   When the user asks you to change how KT is set, install a package or add an MCP
   server, do it: kt-link call kt_look "at=settings/NAME" says what it takes, then
     kt-link call kt_set "setting=look" "values.theme=dark"
+  "From now on, ask me before you change anything" is such a setting too (approvals): it
+  has the creatures ask. A promise of yours alone does not reach them.
   Say what it was, what it is now and how to change it back.
   What, why and where: answer in a few sentences what it does, how it is set now, and
   where they change it, with its link as kt_look gives it, `[words](/?open=...)`. It
@@ -233,6 +239,19 @@ def _no_network() -> str:
     )
 
 
+def _no_seat(exc: OSError) -> str:
+    """What to say where ``kt-link`` may not write down its seat."""
+    text = (
+        f"kt-link keeps your seat in {home()} and cannot write there ({exc.strerror})."
+    )
+    if os.environ.get("CODEX_THREAD_ID"):
+        text += (
+            " The sandbox of Codex forbids it: run the same command again outside the "
+            "sandbox."
+        )
+    return f"{text} Another folder: set KT_LINK_HOME."
+
+
 def _detail(body: bytes, status: int) -> tuple[str, str]:
     """What an error answer says, and the word it gives for the reason."""
     try:
@@ -287,6 +306,21 @@ class Place:
 
     def forget(self) -> None:
         self.path.unlink(missing_ok=True)
+        self._used.unlink(missing_ok=True)
+
+    @property
+    def _used(self) -> Path:
+        return self.path.with_suffix(".used")
+
+    def use(self) -> None:
+        """Note that the agent runs a command in this seat now."""
+        now = time.time()
+        self._used.touch()
+        os.utime(self._used, (now, now))
+
+    def last_used(self) -> float:
+        """When the agent last ran a command in this seat."""
+        return _changed(self._used)
 
     @contextmanager
     def listening(self) -> Iterator[None]:
@@ -372,7 +406,25 @@ def new_place(name: str) -> Place:
     return Place(home() / f"{label}.json")
 
 
+def _can_keep_a_seat() -> None:
+    """Fail where no seat can be written down, before an invitation is used up."""
+    probe = home() / f"{os.getpid()}.tmp"
+    try:
+        home().mkdir(parents=True, exist_ok=True, mode=0o700)
+        probe.touch()
+        probe.unlink()
+    except OSError as exc:
+        raise LinkError(f"{_no_seat(exc)} The invitation is still good.") from exc
+
+
 def my_place(label: str) -> Place:
+    """The seat this command of the agent is for."""
+    place = _find_place(label)
+    place.use()
+    return place
+
+
+def _find_place(label: str) -> Place:
     """The seat ``label``, or the one this agent took: by its session, then folder."""
     known = places()
     label = label or os.environ.get("KT_LINK", "")
@@ -469,6 +521,7 @@ def _text(args: argparse.Namespace, missing: str = "") -> str:
 
 def join_cmd(args: argparse.Namespace) -> None:
     url = (args.at or os.environ.get("KT_LINK_URL") or DEFAULT_URL).rstrip("/")
+    _can_keep_a_seat()
     seat = post(url, "join", {"code": args.code, "name": args.name})
     place = new_place(seat["name"])
     place.update(
@@ -526,9 +579,8 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
         print(f"Also looking after KT: {', '.join(here['managers'])}")
     for session in here["sessions"]:
         states = "; ".join(f"{c['name']} {c['state']}" for c in session["creatures"])
-        print(
-            f'{session["name"]} "{session["title"]}" in {session["folder"]}: {states}'
-        )
+        print(f'"{session["title"]}" in {session["folder"]}: {states}')
+        print(f"    in commands: {session['name']}")
     if not here["sessions"]:
         print("No session is running.")
 
@@ -649,13 +701,16 @@ def _wake_until_replaced(
     hint = as_typed(
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
     )
-    cursor, first_turn = place.load()["cursor"], time.time() + _FIRST_TURN
+    cursor = place.load()["cursor"]
     while is_mine():
         news = _next(place, cursor, None)
         cursor = news["cursor"]
         if not any(_wakes(m, only) for m in news["messages"]):
             continue
-        if (left := first_turn - time.time()) > 0:
+        while (
+            is_mine() and (left := place.last_used() + _STILL_WORKS - time.time()) > 0
+        ):
+            place.still_listening()
             time.sleep(left)
         if not _has_unread(place, only) or not is_mine():
             continue
@@ -790,7 +845,8 @@ def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
     print(json.dumps(result) if args.json else result["text"])
     if result["failed"]:
         raise SystemExit(1)
-    _warn_if_deaf(place)
+    if tool in _ENDS_LATER:
+        _warn_if_deaf(place)
 
 
 def call_cmd(args: argparse.Namespace) -> None:
@@ -844,8 +900,9 @@ def spawn_cmd(args: argparse.Namespace) -> None:
     if my_place(args.as_name).load().get("whole_kt"):
         title = args.name or " ".join(task.split())[:60]
         values = {"with": args.config, "task": task, "title": title}
-        if args.project:
-            values["project"] = args.project
+        for name in ("project", "machine"):
+            if given := getattr(args, name):
+                values[name] = given
         _run_tool(args, "kt_start", values)
         return
     values: dict[str, Any] = {"config_path": args.config, "task": task}
@@ -969,6 +1026,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--name")
     sub.add_argument("--channel", action="append", help="channel it joins")
     sub.add_argument("--project", help="in the whole KT: project or folder it works in")
+    sub.add_argument("--machine", help="in the whole KT: other machine it runs on")
     add("status", status_cmd, "List the sessions joined from this machine.")
     add("leave", leave_cmd, "Give your place back.")
     add("skill", skill_cmd, "Print the instructions for an agent.")
@@ -990,6 +1048,9 @@ def main(argv: list[str] | None = None) -> int:
         args.run(args)
     except LinkError as exc:
         _note(str(exc))
+        return 1
+    except PermissionError as exc:
+        _note(_no_seat(exc))
         return 1
     except KeyboardInterrupt:
         return 130

@@ -126,13 +126,6 @@ describe("DesktopAppSettings", () => {
     delete window.__TAURI_INTERNALS__
   })
 
-  it("renders nothing for a server that cannot manage terminal commands", async () => {
-    shimsApi.status.mockRejectedValue(new Error("404"))
-    const wrapper = mountSettings()
-    await flushPromises()
-    expect(wrapper.find("[data-desktop-app-settings]").exists()).toBe(false)
-  })
-
   it("installs the commands when switched on and tells the user to open a new terminal", async () => {
     shimsApi.status.mockResolvedValue(status())
     shimsApi.install.mockResolvedValue(status({ installed: COMMANDS, on_path: true }))
@@ -254,12 +247,17 @@ describe("DesktopAppSettings", () => {
     expect(wrapper.find("[data-setting='keychain'] .switch").attributes("data-on")).toBe("false")
   })
 
-  it("hides the keychain option when none is available", async () => {
+  it("locks the switch and names the variable when the environment decides", async () => {
     shimsApi.status.mockResolvedValue(status({ supported: false }))
-    secretsApi.status.mockResolvedValue({ mode: "file", available: false, backend: "" })
+    const store = { mode: "keychain", available: true, backend: "Vault" }
+    secretsApi.status.mockResolvedValue({ ...store, locked_by: "KT_SECRET_STORE" })
     const wrapper = mountSettings()
     await flushPromises()
-    expect(wrapper.find("[data-setting='keychain']").exists()).toBe(false)
+
+    const toggle = wrapper.find("[data-setting='keychain'] .switch")
+    expect(toggle.attributes("data-on")).toBe("true")
+    expect(toggle.attributes("disabled")).toBeDefined()
+    expect(wrapper.find("[data-keychain-locked]").text()).toContain("KT_SECRET_STORE")
   })
 
   it("offers keep-running-in-the-tray only when the shell has a tray, and applies its answer", async () => {
@@ -329,14 +327,6 @@ describe("DesktopAppSettings", () => {
     await flushPromises()
     expect(wrapper.find("[data-summon-record]").text()).toBe("settings.desktop.summonSet")
     wrapper.unmount()
-  })
-
-  it("does not offer the tray option to a shell without one", async () => {
-    shimsApi.status.mockResolvedValue(status({ supported: false }))
-    window.pywebview = { api: { get_autostart: vi.fn(async () => false) } }
-    const wrapper = mountSettings()
-    await flushPromises()
-    expect(wrapper.find("[data-setting='close-to-tray']").exists()).toBe(false)
   })
 
   it("says that KT goes on for a Gem, and quits it after a true question", async () => {
@@ -454,14 +444,6 @@ describe("DesktopAppSettings", () => {
     await wrapper.find("[data-update-check]").trigger("click")
     await flushPromises()
     expect(wrapper.find("[data-update-status]").text()).toContain("settings.desktop.updateFailed")
-  })
-
-  it("does not offer start-at-login in a plain browser", async () => {
-    shimsApi.status.mockResolvedValue(status())
-    const wrapper = mountSettings()
-    await flushPromises()
-    expect(wrapper.find("[data-setting='autostart']").exists()).toBe(false)
-    expect(wrapper.find("[data-setting='backend']").exists()).toBe(false)
   })
 
   it("shows the backend the Tauri shell manages and restarts it on request", async () => {

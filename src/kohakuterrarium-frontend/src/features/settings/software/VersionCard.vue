@@ -1,7 +1,7 @@
 <template>
-  <section data-place="version" class="kt-v2-card p-5 max-md:p-3 flex flex-col gap-4" data-test="software-version-card">
+  <section data-place="version" class="kt-v2-card p-5 tight:p-3 flex flex-col gap-4" data-test="software-version-card">
     <div class="flex items-center gap-4 min-w-0">
-      <BrandMark class="w-14 h-14 max-md:w-11 max-md:h-11 rounded-full shrink-0" />
+      <BrandMark class="w-14 h-14 tight:w-11 tight:h-11 rounded-full shrink-0" />
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">KohakuTerrarium</h3>
@@ -29,12 +29,12 @@
     </div>
 
     <div v-if="update.state.package" class="flex flex-col gap-2" data-package>
+      <template v-if="update.state.package.add_source">
+        <p class="kt-text-caption text-warm-500">{{ t("software.package.noSource", { manager: update.state.package.manager }) }}</p>
+        <CommandLine :command="update.state.package.add_source" data-add-source />
+      </template>
       <p class="kt-text-caption text-warm-500">{{ t("software.package.updates", { manager: update.state.package.manager }) }}</p>
-      <CommandLine :command="update.state.package.update" />
-      <p v-if="update.state.package.add_source" class="kt-text-caption text-warm-500" data-add-source>
-        {{ t("software.package.noSource", { manager: update.state.package.manager }) }}
-        <a class="text-iolite dark:text-iolite-light hover:underline" :href="update.state.package.add_source" target="_blank" rel="noopener">{{ t("software.package.addSource") }}</a>
-      </p>
+      <CommandLine :command="update.state.package.update" data-update-command />
     </div>
   </section>
 </template>

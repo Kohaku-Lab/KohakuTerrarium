@@ -23,7 +23,7 @@
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-body" role="radiogroup" :aria-label="t('sessions.sortBy')">
           <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
-        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
+        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />
@@ -142,7 +142,7 @@ import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { awayOn, groupByProject, machineOf, whenLabel } from "@/features/history/list/historyRows"
+import { awayOn, groupByProject, machineText, whenLabel } from "@/features/history/list/historyRows"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { PAGE, SORTS, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { NO_PROJECT } from "@/features/shell/store/projects"
@@ -182,12 +182,11 @@ const entries = computed(() => {
 
 /** The config unless the label says it, the size of a team, the turns, the machines it is on. */
 function factsOf(row) {
-  const machine = machineOf(row)
   return [
     { id: "config", text: row.config === row.label ? "" : row.config },
     { id: "members", text: row.agents > 1 ? t("sessions.agentCount", { count: row.agents }) : "" },
     { id: "turns", text: row.turns ? t("lab.history.turns", { n: row.turns }) : "" },
-    { id: "machine", text: machine && t("lab.rail.projects.onNode", { node: machine }) },
+    { id: "machine", text: machineText(row, t) },
   ].filter((fact) => fact.text)
 }
 

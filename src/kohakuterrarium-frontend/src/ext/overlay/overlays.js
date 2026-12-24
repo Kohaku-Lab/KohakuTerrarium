@@ -110,13 +110,6 @@ export function registerOverlay({ key, pkg, id, label, component, options }) {
   })
 }
 
-export function unregisterOverlays(keys) {
-  for (const key of keys) {
-    overlays.delete(key)
-    interactionRegions.delete(key)
-  }
-}
-
 export function clearOverlays() {
   interactionRegions.clear()
   overlays.clear()
@@ -350,8 +343,4 @@ export function resetOverlay(key, native = false) {
 /** Acknowledge a native reset only if its placement request is still current. */
 export function completeNativeReset(key, requested) {
   if (placements[key]?.nativeReset === requested) patch(key, { nativeReset: false })
-}
-
-export function resetAllOverlays() {
-  for (const key of overlays.keys()) resetOverlay(key)
 }

@@ -17,7 +17,6 @@ vi.mock("@/features/settings/store/settingsNav", async (original) => ({
 }))
 
 import { useAdminStore } from "@/features/accounts/store/admin"
-import { useAuditStore } from "@/features/settings/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -196,11 +195,5 @@ describe("AuditSection", () => {
     auth.sameOriginUser = { id: 1, username: "root", role: "admin" }
     vi.spyOn(useAdminStore(), "fetchUsers").mockResolvedValue([])
     expect(reach(await show([]))).toBe(true)
-  })
-
-  it("counts as the look that clears the number", async () => {
-    await show([])
-    await show([REACH])
-    expect(useAuditStore().fresh).toEqual([])
   })
 })

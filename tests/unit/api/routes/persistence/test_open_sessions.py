@@ -253,27 +253,38 @@ class TestOpenSessions:
         self, tmp_path, monkeypatch
     ):
         class _Service:
-            pass
+            _cluster_links = {
+                frozenset({("worker-1", "primary"), ("worker-2", "second")})
+            }
+
+            def connected_nodes(self):
+                return {"worker-1", "worker-2"}
 
         service = _Service()
         primary_path = tmp_path / "primary.kohakutr"
         peer_path = tmp_path / "peer.kohakutr"
-        listing = SimpleNamespace(session_id="primary", node_id="worker-1")
+        listing = SimpleNamespace(session_id="primary", node_id="worker-2")
         session = SimpleNamespace(
             has_root=False,
             creatures=[{"name": "alpha"}, {"name": "bravo"}],
             name="cluster",
-            pwd="",
+            pwd="/two",
             created_at="now",
         )
         registry = {
             "primary": {
                 "remote_session_path": str(primary_path),
                 "conversation_id": "conversation-primary",
+                "on_node": "worker-1",
+                "pwd": "/one",
+                "created_at": "2026-01-02",
             },
-            "peer": {
+            "second": {
                 "remote_session_path": str(peer_path),
                 "conversation_id": "conversation-peer",
+                "on_node": "worker-2",
+                "pwd": "/two",
+                "created_at": "2026-01-01",
             },
         }
         monkeypatch.setattr(
@@ -284,18 +295,17 @@ class TestOpenSessions:
             "get_session",
             lambda _service, _session_id: session,
         )
-        monkeypatch.setattr(
-            open_sessions.lifecycle, "meta_for", lambda _service: registry
-        )
-        monkeypatch.setattr(
-            open_sessions,
-            "cluster_groups",
-            lambda _service: {"primary": {"primary", "peer"}},
-        )
+        lifecycle.meta_for(service).update(registry)
 
         rows, live_paths, conversation_ids = open_sessions._live_rows(service, {})
 
-        assert len(rows) == 1
+        # Found by its first session, and in the place of the one that began first.
+        [row] = rows
+        assert (row["saved_name"], row["conversation_id"]) == (
+            "primary",
+            "conversation-primary",
+        )
+        assert (row["node_id"], row["pwd"]) == ("worker-2", "/two")
         assert live_paths == {
             session_key(primary_path),
             session_key(peer_path),
@@ -320,6 +330,7 @@ class TestOpenSessions:
         store = SessionStore(path)
         store.init_meta(session_id, "terrarium", "/cfg", str(tmp_path), ["alice"])
         store.meta["last_active"] = "2026-01-02T03:04:05+00:00"
+        store.meta["summary"] = {"text": "Sorting the mail", "source": "llm"}
         engine._session_stores[session_id] = store
         lifecycle.stores_for(service)[session_id] = store
         lifecycle.meta_for(service)[session_id] = {
@@ -346,6 +357,8 @@ class TestOpenSessions:
             assert by_runtime[session_id]["saved_name"] == "active"
             assert by_runtime[session_id]["config_name"] == "Active chat"
             assert by_runtime[session_id]["is_live"] is True
+            assert by_runtime[session_id]["summary"] == "Sorting the mail"
+            assert by_runtime[bob_session_id]["summary"] == ""
             assert by_runtime[session_id]["type"] == "terrarium"
             assert by_runtime[session_id]["last_active"] == "2026-01-02T03:04:05+00:00"
             assert by_runtime[bob_session_id]["id"] == bob_session_id

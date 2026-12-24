@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col overflow-hidden">
+  <div class="kt-pane h-full min-h-0 flex flex-col overflow-hidden">
     <!-- Header strip — full viewport width so the session name +
          metadata line up with the tabs and content below. -->
     <div class="px-4 flex items-center gap-3 shrink-0" :class="touch ? 'pt-2.5 pb-1' : 'py-3'">
@@ -28,9 +28,9 @@
          page edge to edge. -->
     <div v-if="!gone" class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
       <div class="flex gap-0 overflow-x-auto" :class="touch ? 'scrollbar-none' : ''" @wheel="wheelAlong">
-        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 kt-text-body whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
+        <button v-for="tab in tabs" :key="tab.id" :title="tab.label" :aria-label="tab.label" class="px-4 tight:px-2.5 py-2 kt-text-body whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
           <div :class="tab.icon" class="kt-text-emphasis shrink-0" />
-          <span>{{ tab.label }}</span>
+          <span :class="touch || detail.activeTab === tab.id ? '' : 'tight:hidden'">{{ tab.label }}</span>
         </button>
       </div>
     </div>
@@ -39,9 +39,9 @@
          is a fixed 260px column and the tab content takes the rest of
          the viewport. -->
     <div v-if="!gone" class="flex-1 min-h-0 overflow-hidden" :class="touch && detail.activeTab === 'conv' ? '' : 'px-4 pb-4 pt-3'">
-      <div class="h-full min-h-0 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3">
+      <div class="h-full min-h-0 grid grid-cols-[260px_minmax(0,1fr)] lt-lg:grid-cols-1 narrow:grid-cols-1 gap-3">
         <!-- Tree pane (collapses on small screens) -->
-        <div class="hidden lg:block min-h-0 overflow-hidden">
+        <div class="lt-lg:hidden narrow:hidden min-h-0 overflow-hidden">
           <SessionTreePane :display-name="detail.meta?.name || team || row.recipe || displayName" />
         </div>
         <!-- Tab content -->

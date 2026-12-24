@@ -111,6 +111,13 @@ class LiveSessions:
                 self._kv[path_key(to)] = row
                 self._kv.delete(path_key(path))
 
+    def let_go(self, session_dir: str | Path) -> None:
+        """Nothing hosts the sessions of ``session_dir`` now; this boot may restore them."""
+        here = path_key(session_dir)
+        for row in self.rows():
+            if row.get("session_dir") and path_key(row["session_dir"]) == here:
+                self.update(row["path"], boot_id=None, claimed_by=None)
+
     def remove(self, path: str | Path) -> bool:
         key = path_key(path)
         with _lock:

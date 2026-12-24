@@ -180,6 +180,7 @@ one that your team created or that only your team uses.
 _TEAM_SPAWN = """
 Use a sub-agent for one-shot work. A creature's plain text does not reach you: ask
 it to answer with `group_send`, or wire its output to you before you send it work.
+Remove members when their work is done.
 """
 
 

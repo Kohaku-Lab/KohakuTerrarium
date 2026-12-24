@@ -14,19 +14,24 @@ from collections import deque
 from typing import Any, Callable
 
 from kohakuterrarium.builtins.ktui.native_stderr import NativeStderr
+from kohakuterrarium.utils.logging import extra_fields
 
 LOG_LINES = 300
 
 
 class _Short(logging.Formatter):
-    """``HH:MM:SS L module: message``, the logger's last name part only (a narrow pane)."""
+    """``HH:MM:SS L module: message [name=value]``, the logger's last name part only (a
+    narrow pane)."""
 
-    def format(self, record: logging.LogRecord) -> str:
-        record.short = record.name.rsplit(".", 1)[-1]
-        return super().format(record)
+    def formatMessage(self, record: logging.LogRecord) -> str:
+        short = record.name.rsplit(".", 1)[-1]
+        return (
+            f"{record.asctime} {record.levelname[:1]} {short}: "
+            f"{record.message}{extra_fields(record)}"
+        )
 
 
-FORMAT = _Short("%(asctime)s %(levelname).1s %(short)s: %(message)s", "%H:%M:%S")
+FORMAT = _Short("%(asctime)s", "%H:%M:%S")
 
 
 class LogTail(logging.Handler):

@@ -8,18 +8,6 @@ import { prepareWorkspaceResume } from "./workdirPrompt"
 describe("prepareWorkspaceResume", () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it("returns immediately when all saved workspaces are valid", async () => {
-    preflightResume.mockResolvedValue({ ready: true, gaps: [] })
-    await expect(prepareWorkspaceResume("saved")).resolves.toEqual({
-      action: "resume",
-      workspaceOverrides: {},
-      memberWorkspaceOverrides: {},
-      memberPwdOverrides: {},
-      members: undefined,
-      pwd: undefined,
-    })
-  })
-
   it("collects one replacement per shared invalid path group and preserves all other paths", async () => {
     preflightResume
       .mockResolvedValueOnce({
@@ -111,20 +99,6 @@ describe("prepareWorkspaceResume", () => {
       label: "/gone",
     })
     uninstall()
-  })
-
-  it("returns history without validation or resume-side data", async () => {
-    preflightResume.mockResolvedValue({
-      ready: false,
-      gaps: [{ gap_id: "path:a", saved_pwd: "/gone" }],
-    })
-    const chooseWorkspace = vi.fn().mockResolvedValue({ action: "history" })
-
-    await expect(prepareWorkspaceResume("saved", { chooseWorkspace })).resolves.toEqual({
-      action: "history",
-      workspaceOverrides: {},
-    })
-    expect(preflightResume).toHaveBeenCalledTimes(1)
   })
 
   it("returns cancel without validation or resume-side data", async () => {

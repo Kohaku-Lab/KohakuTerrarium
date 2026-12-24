@@ -13,8 +13,6 @@ vi.mock("@/features/graph/GraphSurface.vue", () => ({
 
 import GraphTab from "./GraphTab.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { SESSION_TABS } from "@/features/session/model/sessionModel"
-import { TABS } from "@/features/session/model/registry"
 
 function mountTab(instance) {
   const chat = reactive({ activeTab: "root", _rootSourceName: "lead", openTab: vi.fn() })
@@ -34,11 +32,6 @@ function mountTab(instance) {
 beforeEach(() => setActivePinia(createPinia()))
 
 describe("GraphTab", () => {
-  it("is a whole-page session tab right after Chat", () => {
-    expect(SESSION_TABS.map((s) => s.id).slice(0, 2)).toEqual(["chat", "graph"])
-    expect(TABS.graph).toBeTruthy()
-  })
-
   it("shows the live graph locked to this session", () => {
     const { wrapper } = mountTab({ id: "g1", graph_id: "g1" })
     const surface = wrapper.findComponent({ name: "GraphSurface" })

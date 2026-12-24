@@ -255,6 +255,8 @@ export default {
   "settings.desktop.keychainTitle": "API キーをシステムのキーチェーンに保存",
   "settings.desktop.keychainHint":
     "プロバイダーのキーをキーファイルから {backend} に移します。オフにすると元に戻ります。",
+  "settings.desktop.keychainLocked":
+    "KT の環境で {variable} が設定されていて、それで決まります。ここで選ぶには、それを外して KT を起動し直してください。",
   "settings.desktop.keychainFailed": "キーを移動できませんでした。何も変更されていません。",
   "desktop.openFailed": "{path} を開けませんでした: {reason}",
   "settings.desktop.summonTitle": "呼び出しショートカット",
@@ -613,6 +615,7 @@ export default {
   "graph.group.expand": "グループを開く",
   "graph.empty.title": "表示するものがありません",
   "graph.empty.hint": "セッションを開始するか、ツールバーからサンプルデータを選んでください。",
+  "graph.empty.drawing": "グラフを描いています…",
   "graph.empty.noChannels": "このセッションにチャンネルはありません。",
   "graph.empty.noWires": "出力の配線はありません。",
   "graph.layoutFailed": "配置に失敗しました: {error}",
@@ -660,8 +663,6 @@ export default {
   "graph.edgeStyle.orthogonal": "線: 直角",
   "graph.edgeStyle.straight": "線: 直線",
   "graph.edgeStyle.curved": "線: 曲線",
-  "graph.summary.layout":
-    "配置 {name} · 交差 {crossings} · ノード通過 {hits} · ラベルの重なり {labels}",
   "graph.menu.more": "その他の操作",
   "graph.menu.newChannelFrom": "ここから新しいチャンネル…",
   "graph.menu.newCreatureWired": "ここから配線した新しいクリーチャー…",
@@ -702,8 +703,7 @@ export default {
   "graph.confirm.removeCreatureBody":
     "{name} は停止してセッションから外れます。接続も一緒に外れますが、チャンネルは残ります。",
   "graph.confirm.interruptsTurn": "今のターンは中断されます。",
-  "graph.confirm.privileged":
-    "これは特権ノードです。管理されているクリーチャーは管理者を失います。",
+  "graph.confirm.privileged": "このクリーチャーはグラフ全体を変更できます。",
   "graph.confirm.removeChannel": "チャンネル {name} を削除しますか？",
   "graph.confirm.removeChannelBody":
     "{n} 体のクリーチャーが {name} から外れます。履歴はセッションファイルに残ります。",
@@ -841,7 +841,6 @@ export default {
   "settings.drive.records": "記録:",
   "settings.drive.section.limits": "スケジューラーと上限",
   "settings.drive.section.retry": "再試行と待ち時間",
-  "settings.drive.section.retention": "保存期間",
   "settings.drive.section.budgets": "データ量の上限（バイト）",
   "settings.drive.field.dispatcherConcurrency": "同時に配信する数",
   "settings.drive.field.maxActivePerCreature": "クリーチャーごとの最大稼働数",
@@ -851,12 +850,6 @@ export default {
   "settings.drive.field.initialBackoff": "最初の待ち時間（秒）",
   "settings.drive.field.maxBackoff": "最大の待ち時間（秒）",
   "settings.drive.field.jitter": "ゆらぎ（0–1）",
-  "settings.drive.field.terminalDays": "終了したもの（日）",
-  "settings.drive.field.deadLetterDays": "配信不能（日）",
-  "settings.drive.field.ackedDeliveryDays": "確認済みの配信（日）",
-  "settings.drive.field.supersededDeliveryDays": "置き換えられた配信（日）",
-  "settings.drive.field.progressMaxCount": "進捗の最大件数",
-  "settings.drive.field.progressMaxAgeDays": "進捗の保存日数（日）",
   "settings.drive.field.specMaxBytes": "仕様の最大バイト数",
   "settings.drive.field.presentationMaxBytes": "表示データの最大バイト数",
   "settings.drive.field.metadataMaxBytes": "メタデータの最大バイト数",
@@ -1160,13 +1153,18 @@ export default {
 
   "studio.picker.title": "ワークスペースフォルダーを選択",
   "studio.picker.up": "上へ",
-  "studio.picker.roots": "ルート",
-  "studio.picker.chooseRoot": "ルートディレクトリを選択",
-  "studio.picker.allowedRoots": "許可されたルート",
+  "studio.picker.open": "{name} を開く",
+  "studio.picker.roots": "場所",
+  "studio.picker.chooseRoot": "どこから探すかを選択",
+  "studio.picker.allowedRoots": "ここから探す",
   "studio.picker.selectHighlighted": "選択中のフォルダーを使用",
   "studio.picker.loading": "フォルダーを読み込み中…",
-  "studio.picker.noRoots": "利用できるルートはありません。",
-  "studio.picker.noSubdirs": "ここにはサブディレクトリがありません。",
+  "studio.picker.noRoots": "開始できるフォルダーがありません。",
+  "studio.picker.noSubdirs": "この中にフォルダーはありません。",
+  "studio.picker.typePath": "パスを入力または貼り付け",
+  "studio.picker.newFolder": "新しいフォルダー",
+  "studio.picker.folderName": "新しいフォルダーの名前",
+  "studio.picker.makeFolder": "作成",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Simple",
@@ -1388,7 +1386,7 @@ export default {
   "workspaceResume.cancel": "キャンセル",
   "workspaceResume.chooseFolder": "フォルダーを選ぶ",
   "workspaceResume.remotePathHint":
-    "マシン {node} にある既存のフォルダーを入力してください。再開の前に確認します。",
+    "{node} のフォルダーを一覧できません。そこにある既存のフォルダーのパスを入力してください。",
   "workspaceResume.remotePathPlaceholder": "そのマシンでの絶対パス",
 
   "common.clear": "クリア",
@@ -1447,8 +1445,8 @@ export default {
   "software.status.unmanaged":
     "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
   "software.package.updates": "KT は {manager} で入れたので、更新も {manager} で行います:",
-  "software.package.noSource": "{manager} にはまだ KT の配布元が登録されていません。",
-  "software.package.addSource": "登録の方法",
+  "software.package.noSource":
+    "{manager} にはまだ KT の配布元が登録されていません。一度登録すれば、KT はシステムと一緒に更新されます:",
   "software.status.unknown": "まだ確認していません",
   "software.status.checked": "{time} に確認",
   "software.action.check": "更新を確認",
@@ -1498,9 +1496,9 @@ export default {
   "shell.rail.closeChat": "チャットを閉じる",
   "shell.rail.openInspector": "インスペクターを開く",
   "shell.rail.closeInspector": "インスペクターを閉じる",
-  "shell.rail.detachAll": "すべてのタブを切り離す",
+  "shell.rail.detachAll": "このセッションのタブを閉じる",
   "shell.rail.endConversation": "セッションを終了",
-  "shell.rail.endConfirm": "このセッションを終了しますか？保存された履歴は残ります。",
+  "shell.rail.endConfirm": "このセッションを終了しますか？あとで履歴から続けられます。",
   "shell.rail.endError": "セッションを終了できませんでした",
   "shell.rail.commandPalette": "検索とコマンド（Cmd/Ctrl+K）",
   "shell.rail.themeToLight": "ライトモードに切り替え",
@@ -1725,6 +1723,7 @@ export default {
   "lab.rail.projects.loadFailed": "セッションを読み込めませんでした。",
   "lab.rail.projects.missing": "フォルダーが見つかりません",
   "lab.rail.projects.onNode": "{node} 上",
+  "lab.rail.projects.alsoOnNode": "{node} でも",
   "lab.rail.projects.running": "{n} 件実行中",
   "lab.rail.projects.sessions": "{n} 件のセッション",
   "lab.new.title": "新しいセッション",
@@ -1777,6 +1776,7 @@ export default {
   "lab.history.editSummary": "要約を編集…",
   "lab.history.summaryPrompt": "1 行の要約（空欄なら自動で書きます）",
   "lab.history.regenerate": "要約を作り直す",
+  "lab.history.summaryRefused": "モデルが要約を書けなかったため、KT が会話から作りました。",
   "lab.history.saved": "保存しました",
   "lab.history.summary.user": "自分で記入",
   "lab.history.summary.llm": "モデルが作成",

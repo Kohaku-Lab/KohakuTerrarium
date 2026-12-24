@@ -18,6 +18,7 @@ from typing import Any
 from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.screen.kept import FOLDER as SCREENS
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -394,7 +395,8 @@ def delete_session_files(
     """Delete a session file family; return the removed files.
 
     With ``artifacts`` its pictures, videos and other files go too, unless
-    another saved session may show them, which ``shared`` says when it is known.
+    another saved session may show them, which ``shared`` says when it is known. The
+    pictures kept of screens go in any case but that one.
     An empty result means that no session has exactly this name. Index entries are
     purged immediately so list and stats views do not retain deleted sessions until
     reconciliation. Occupancy uses canonical source identities; writer/Drive locks
@@ -406,11 +408,18 @@ def delete_session_files(
         return []
 
     with held_for_deletion(targets):
-        kept = not artifacts or (shown_elsewhere(targets) if shared is None else shared)
+        screens = [artifacts_folder(path) / SCREENS for path in targets]
+        elsewhere = shared
+        if shared is None:
+            asks = artifacts or any(folder.is_dir() for folder in screens)
+            elsewhere = asks and shown_elsewhere(targets)
+        kept = not artifacts or elsewhere
         aside = [file for path in targets for file in damaged_files(path)]
         deleted = remove_files(targets, aside)
-        for path in targets:
+        for path, pictures in zip(targets, screens):
             if kept:
+                if not elsewhere:
+                    shutil.rmtree(pictures, ignore_errors=True)
                 remove_incoming(artifacts_folder(path))
             else:
                 _remove_artifacts(path)

@@ -1,6 +1,47 @@
-/** The words of the settings of computer use. */
+/** The words of the settings of the browser and of computer use. */
 export default {
   en: {
+    "computer.stage.driver": "Downloading what drives the browser: {now} of {of} MB.",
+    "browser.title": "Browser",
+    "browser.hint":
+      "Creatures open websites, read them, click and type there. It is a browser of KohakuTerrarium's own, not the one you use.",
+    "browser.open": "Creatures have a browser",
+    "browser.open.hint":
+      "Applies to every creature, those that run too. A creature can be set otherwise in its plugin “browser”.",
+    "browser.open.missing": "There is no browser yet, so creatures do not have one. Get it below.",
+    "browser.program": "Browser program",
+    "browser.program.here": "{name} is here.",
+    "browser.program.system": "{name} of this computer is used.",
+    "browser.program.none": "There is no browser here yet.",
+    "browser.program.driver": "{name} is here. What drives it is still missing, {size} MB.",
+    "browser.program.notHere": "There is no browser for this kind of computer.",
+    "browser.program.starting": "Starting.",
+    "browser.program.failed": "It did not work: {detail}. What has arrived is kept.",
+    "browser.program.lacks":
+      "Chromium needs system libraries that are missing. An administrator gets them with: {command}",
+    "browser.program.newer": "A newer one is there.",
+    "browser.program.update": "Update",
+    "browser.program.goOn": "Go on",
+    "browser.program.setUp": "Set up ({size} MB)",
+    "browser.program.download": "Download Chromium ({size} MB)",
+    "browser.program.remove": "Delete Chromium",
+    "browser.logins": "Logins",
+    "browser.logins.hint":
+      "What you sign in to here, all creatures with the browser are signed in to, and it stays so after a restart. It is kept on this computer, apart from your own browser. Tick “Stay signed in” where a website offers it. The window opens on the computer KohakuTerrarium runs on.",
+    "browser.logins.signIn": "Sign in in a window",
+    "browser.logins.here": "Sign in here",
+    "browser.logins.hereDone": "Done",
+    "browser.logins.open":
+      "The window is open. Creatures wait with the browser until it is closed.",
+    "browser.logins.done": "Done, close the window",
+    "browser.logins.elsewhere":
+      "Logins made in {others} do not count in {name}: sign in again. The old ones stay until you empty them.",
+    "browser.program.otherPython":
+      "KohakuTerrarium runs on another Python since its update. What drives {name} has to be fetched again, {size} MB.",
+    "browser.program.use": "Browser that is used",
+    "browser.logins.noScreen": "This computer has no screen to show a window on.",
+    "browser.logins.empty": "Empty it",
+    "browser.logins.empty.confirm": "Forget all logins and everything websites stored here?",
     "computer.places.title": "Where creatures work",
     "computer.places.hint":
       "Every creature may use the places that are on. With several, the first one turned on is the usual one.",
@@ -83,6 +124,45 @@ export default {
     "computer.desks.confirm": "Delete this desktop with the files on it?",
   },
   "zh-TW": {
+    "computer.stage.driver": "正在下載操作瀏覽器的元件：{now} / {of} MB。",
+    "browser.title": "瀏覽器",
+    "browser.hint":
+      "生物可以開啟網站、閱讀、點擊和輸入。這是 KohakuTerrarium 自己的瀏覽器，不是你平常用的那個。",
+    "browser.open": "生物可以用瀏覽器",
+    "browser.open.hint":
+      "對所有生物有效，正在執行的也是。個別生物可以在它的外掛「browser」裡另外設定。",
+    "browser.open.missing": "這裡還沒有瀏覽器，所以生物還不能用。請在下面取得。",
+    "browser.program": "瀏覽器程式",
+    "browser.program.here": "{name} 已經準備好了。",
+    "browser.program.system": "使用這台電腦上的 {name}。",
+    "browser.program.none": "這裡還沒有瀏覽器。",
+    "browser.program.driver": "這裡有 {name}，還缺操作它的元件，{size} MB。",
+    "browser.program.notHere": "這種電腦沒有可用的瀏覽器。",
+    "browser.program.starting": "正在開始。",
+    "browser.program.failed": "沒有成功：{detail}。已經下載的部分會留著。",
+    "browser.program.lacks": "Chromium 缺少系統程式庫。請管理員執行：{command}",
+    "browser.program.newer": "有較新的版本。",
+    "browser.program.update": "更新",
+    "browser.program.goOn": "繼續",
+    "browser.program.setUp": "設定（{size} MB）",
+    "browser.program.download": "下載 Chromium（{size} MB）",
+    "browser.program.remove": "刪除 Chromium",
+    "browser.logins": "登入",
+    "browser.logins.hint":
+      "在這裡登入的網站，所有用瀏覽器的生物都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。網站有「保持登入」時請勾選。視窗會開在執行 KohakuTerrarium 的電腦上。",
+    "browser.logins.signIn": "開視窗登入",
+    "browser.logins.here": "在這裡登入",
+    "browser.logins.hereDone": "好了",
+    "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
+    "browser.logins.done": "好了，關閉視窗",
+    "browser.logins.elsewhere":
+      "在 {others} 裡的登入，在 {name} 裡不算數，請重新登入。舊的登入會留著，直到你清空。",
+    "browser.program.otherPython":
+      "KohakuTerrarium 更新後換了 Python 版本，操作 {name} 的元件要重新下載，{size} MB。",
+    "browser.program.use": "使用的瀏覽器",
+    "browser.logins.noScreen": "這台電腦沒有螢幕可以顯示視窗。",
+    "browser.logins.empty": "清空",
+    "browser.logins.empty.confirm": "要忘記所有登入，以及網站存在這裡的所有資料嗎？",
     "computer.places.title": "生物在哪裡工作",
     "computer.places.hint": "開啟的地方所有生物都能用。開了好幾個時，平常用最先開的那個。",
     "computer.place.linux.docker.hint":
@@ -161,6 +241,45 @@ export default {
     "computer.desks.confirm": "刪除這個桌面和裡面的檔案？",
   },
   "zh-CN": {
+    "computer.stage.driver": "正在下载操作浏览器的组件：{now} / {of} MB。",
+    "browser.title": "浏览器",
+    "browser.hint":
+      "生物可以打开网站、阅读、点击和输入。这是 KohakuTerrarium 自己的浏览器，不是你平常用的那个。",
+    "browser.open": "生物可以用浏览器",
+    "browser.open.hint":
+      "对所有生物有效，正在运行的也是。个别生物可以在它的插件“browser”里另外设置。",
+    "browser.open.missing": "这里还没有浏览器，所以生物还不能用。请在下面获取。",
+    "browser.program": "浏览器程序",
+    "browser.program.here": "{name} 已经准备好了。",
+    "browser.program.system": "使用这台电脑上的 {name}。",
+    "browser.program.none": "这里还没有浏览器。",
+    "browser.program.driver": "这里有 {name}，还缺操作它的组件，{size} MB。",
+    "browser.program.notHere": "这种电脑没有可用的浏览器。",
+    "browser.program.starting": "正在开始。",
+    "browser.program.failed": "没有成功：{detail}。已经下载的部分会保留。",
+    "browser.program.lacks": "Chromium 缺少系统库。请管理员运行：{command}",
+    "browser.program.newer": "有较新的版本。",
+    "browser.program.update": "更新",
+    "browser.program.goOn": "继续",
+    "browser.program.setUp": "设置（{size} MB）",
+    "browser.program.download": "下载 Chromium（{size} MB）",
+    "browser.program.remove": "删除 Chromium",
+    "browser.logins": "登录",
+    "browser.logins.hint":
+      "在这里登录的网站，所有用浏览器的生物都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。网站有“保持登录”时请勾选。窗口会开在运行 KohakuTerrarium 的电脑上。",
+    "browser.logins.signIn": "开窗口登录",
+    "browser.logins.here": "在这里登录",
+    "browser.logins.hereDone": "好了",
+    "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
+    "browser.logins.done": "好了，关闭窗口",
+    "browser.logins.elsewhere":
+      "在 {others} 里的登录，在 {name} 里不算数，请重新登录。旧的登录会保留，直到你清空。",
+    "browser.program.otherPython":
+      "KohakuTerrarium 更新后换了 Python 版本，操作 {name} 的组件要重新下载，{size} MB。",
+    "browser.program.use": "使用的浏览器",
+    "browser.logins.noScreen": "这台电脑没有屏幕可以显示窗口。",
+    "browser.logins.empty": "清空",
+    "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
     "computer.places.title": "生物在哪里工作",
     "computer.places.hint": "开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
     "computer.place.linux.docker.hint":
@@ -239,6 +358,49 @@ export default {
     "computer.desks.confirm": "删除这个桌面和里面的文件？",
   },
   ja: {
+    "computer.stage.driver": "ブラウザーを動かす部品をダウンロードしています：{now} / {of} MB。",
+    "browser.title": "ブラウザー",
+    "browser.hint":
+      "クリーチャーがウェブサイトを開き、読み、クリックし、入力します。KohakuTerrarium 専用のブラウザーで、あなたが使っているものとは別です。",
+    "browser.open": "クリーチャーがブラウザーを使う",
+    "browser.open.hint":
+      "実行中のものも含め、すべてのクリーチャーに適用されます。個別の設定はそのクリーチャーのプラグイン「browser」で変えられます。",
+    "browser.open.missing":
+      "まだブラウザーがないため、クリーチャーは使えません。下で入手してください。",
+    "browser.program": "ブラウザーのプログラム",
+    "browser.program.here": "{name} の準備ができています。",
+    "browser.program.system": "このコンピューターの {name} を使います。",
+    "browser.program.none": "まだブラウザーがありません。",
+    "browser.program.driver": "{name} があります。動かす部品がまだありません（{size} MB）。",
+    "browser.program.notHere": "この種類のコンピューターで使えるブラウザーはありません。",
+    "browser.program.starting": "開始しています。",
+    "browser.program.failed": "うまくいきませんでした：{detail}。届いた分は残っています。",
+    "browser.program.lacks":
+      "Chromium に必要なシステムライブラリがありません。管理者が次を実行してください：{command}",
+    "browser.program.newer": "新しい版があります。",
+    "browser.program.update": "更新",
+    "browser.program.goOn": "続ける",
+    "browser.program.setUp": "セットアップ（{size} MB）",
+    "browser.program.download": "Chromium をダウンロード（{size} MB）",
+    "browser.program.remove": "Chromium を削除",
+    "browser.logins": "ログイン",
+    "browser.logins.hint":
+      "ここでログインしたサイトには、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。サイトに「ログインしたままにする」があれば選んでください。ウィンドウは KohakuTerrarium が動いているコンピューターで開きます。",
+    "browser.logins.signIn": "ウィンドウでログイン",
+    "browser.logins.here": "ここでログイン",
+    "browser.logins.hereDone": "完了",
+    "browser.logins.open":
+      "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
+    "browser.logins.done": "完了、ウィンドウを閉じる",
+    "browser.logins.elsewhere":
+      "{others} でのログインは {name} では使えません。もう一度ログインしてください。前のログインは空にするまで残ります。",
+    "browser.program.otherPython":
+      "KohakuTerrarium の更新で Python の版が変わりました。{name} を動かす部品をもう一度ダウンロードしてください（{size} MB）。",
+    "browser.program.use": "使うブラウザー",
+    "browser.logins.noScreen": "このコンピューターにはウィンドウを表示する画面がありません。",
+    "browser.logins.empty": "空にする",
+    "browser.logins.empty.confirm":
+      "すべてのログインと、サイトがここに保存したデータを消しますか？",
     "computer.places.title": "クリーチャーが作業する場所",
     "computer.places.hint":
       "オンの場所はすべてのクリーチャーが使えます。複数ある場合は、最初にオンにした場所が普段使われます。",
@@ -326,6 +488,47 @@ export default {
     "computer.desks.confirm": "このデスクトップと中のファイルを削除しますか？",
   },
   ko: {
+    "computer.stage.driver": "브라우저를 움직이는 구성 요소를 내려받는 중: {now} / {of} MB.",
+    "browser.title": "브라우저",
+    "browser.hint":
+      "크리처가 웹사이트를 열어 읽고, 클릭하고, 입력합니다. KohakuTerrarium 전용 브라우저이며 평소에 쓰는 브라우저가 아닙니다.",
+    "browser.open": "크리처가 브라우저를 사용",
+    "browser.open.hint":
+      "실행 중인 크리처를 포함해 모두에게 적용됩니다. 크리처마다 플러그인 “browser”에서 다르게 정할 수 있습니다.",
+    "browser.open.missing": "아직 브라우저가 없어 크리처가 쓸 수 없습니다. 아래에서 받으세요.",
+    "browser.program": "브라우저 프로그램",
+    "browser.program.here": "{name} 준비됨.",
+    "browser.program.system": "이 컴퓨터의 {name}을(를) 사용합니다.",
+    "browser.program.none": "아직 브라우저가 없습니다.",
+    "browser.program.driver":
+      "{name}이(가) 있습니다. 움직이는 구성 요소가 아직 없습니다({size} MB).",
+    "browser.program.notHere": "이 종류의 컴퓨터에서 쓸 수 있는 브라우저가 없습니다.",
+    "browser.program.starting": "시작하는 중입니다.",
+    "browser.program.failed": "실패했습니다: {detail}. 받은 부분은 남아 있습니다.",
+    "browser.program.lacks":
+      "Chromium에 필요한 시스템 라이브러리가 없습니다. 관리자가 실행하세요: {command}",
+    "browser.program.newer": "새 버전이 있습니다.",
+    "browser.program.update": "업데이트",
+    "browser.program.goOn": "계속",
+    "browser.program.setUp": "설치({size} MB)",
+    "browser.program.download": "Chromium 다운로드({size} MB)",
+    "browser.program.remove": "Chromium 삭제",
+    "browser.logins": "로그인",
+    "browser.logins.hint":
+      "여기서 로그인한 사이트에는 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요. 창은 KohakuTerrarium이 실행되는 컴퓨터에서 열립니다.",
+    "browser.logins.signIn": "창에서 로그인",
+    "browser.logins.here": "여기에서 로그인",
+    "browser.logins.hereDone": "완료",
+    "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
+    "browser.logins.done": "완료, 창 닫기",
+    "browser.logins.elsewhere":
+      "{others}에서 한 로그인은 {name}에서 쓸 수 없으니 다시 로그인하세요. 이전 로그인은 비울 때까지 남아 있습니다.",
+    "browser.program.otherPython":
+      "KohakuTerrarium 업데이트로 Python 버전이 바뀌었습니다. {name}을(를) 움직이는 구성 요소를 다시 받아야 합니다({size} MB).",
+    "browser.program.use": "사용할 브라우저",
+    "browser.logins.noScreen": "이 컴퓨터에는 창을 띄울 화면이 없습니다.",
+    "browser.logins.empty": "비우기",
+    "browser.logins.empty.confirm": "모든 로그인과 웹사이트가 여기에 저장한 데이터를 지울까요?",
     "computer.places.title": "크리처가 작업하는 곳",
     "computer.places.hint":
       "켜진 곳은 모든 크리처가 쓸 수 있습니다. 여러 곳이면 가장 먼저 켠 곳을 평소에 씁니다.",
@@ -410,6 +613,50 @@ export default {
     "computer.desks.confirm": "이 데스크톱과 그 안의 파일을 삭제할까요?",
   },
   de: {
+    "computer.stage.driver": "Was den Browser steuert, wird geladen: {now} von {of} MB.",
+    "browser.title": "Browser",
+    "browser.hint":
+      "Kreaturen öffnen Websites, lesen, klicken und tippen dort. Es ist ein eigener Browser von KohakuTerrarium, nicht der, den du benutzt.",
+    "browser.open": "Kreaturen haben einen Browser",
+    "browser.open.hint":
+      "Gilt für jede Kreatur, auch für laufende. Für eine einzelne lässt es sich in ihrem Plugin „browser“ anders einstellen.",
+    "browser.open.missing":
+      "Es gibt noch keinen Browser, darum haben Kreaturen keinen. Hol ihn unten.",
+    "browser.program": "Browserprogramm",
+    "browser.program.here": "{name} ist da.",
+    "browser.program.system": "{name} von diesem Computer wird benutzt.",
+    "browser.program.none": "Hier gibt es noch keinen Browser.",
+    "browser.program.driver": "{name} ist da. Was ihn steuert, fehlt noch, {size} MB.",
+    "browser.program.notHere": "Für diese Art Computer gibt es keinen Browser.",
+    "browser.program.starting": "Es geht los.",
+    "browser.program.failed":
+      "Es hat nicht geklappt: {detail}. Was angekommen ist, bleibt erhalten.",
+    "browser.program.lacks":
+      "Chromium fehlen Bibliotheken des Systems. Ein Administrator holt sie mit: {command}",
+    "browser.program.newer": "Es gibt eine neuere Version.",
+    "browser.program.update": "Aktualisieren",
+    "browser.program.goOn": "Weitermachen",
+    "browser.program.setUp": "Einrichten ({size} MB)",
+    "browser.program.download": "Chromium herunterladen ({size} MB)",
+    "browser.program.remove": "Chromium löschen",
+    "browser.logins": "Anmeldungen",
+    "browser.logins.hint":
+      "Wo du dich hier anmeldest, sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. Wähle „Angemeldet bleiben“, wo eine Website es anbietet. Das Fenster öffnet sich auf dem Computer, auf dem KohakuTerrarium läuft.",
+    "browser.logins.signIn": "In einem Fenster anmelden",
+    "browser.logins.here": "Hier anmelden",
+    "browser.logins.hereDone": "Fertig",
+    "browser.logins.open":
+      "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",
+    "browser.logins.done": "Fertig, Fenster schließen",
+    "browser.logins.elsewhere":
+      "Anmeldungen aus {others} gelten in {name} nicht: Melde dich neu an. Die alten bleiben, bis du sie leerst.",
+    "browser.program.otherPython":
+      "KohakuTerrarium läuft seit dem Update mit einem anderen Python. Was {name} steuert, muss neu geladen werden, {size} MB.",
+    "browser.program.use": "Benutzter Browser",
+    "browser.logins.noScreen": "Dieser Computer hat keinen Bildschirm für ein Fenster.",
+    "browser.logins.empty": "Leeren",
+    "browser.logins.empty.confirm":
+      "Alle Anmeldungen und alles, was Websites hier gespeichert haben, vergessen?",
     "computer.places.title": "Wo Kreaturen arbeiten",
     "computer.places.hint":
       "Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",

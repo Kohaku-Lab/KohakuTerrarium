@@ -78,6 +78,28 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
         get_logger().debug("progress callback raised: %s", e)
 
 
+# Where the bar stands while the release that came with the app is unpacked.
+UNPACK_FROM = 5.0
+UNPACK_TO = 70.0
+
+
+def _unpack(tarball: Path, partial: Path, version: str, cb: ProgressCallback) -> None:
+    """Unpack the release that came with the app; the bar moves with it."""
+    message = f"Unpacking {version}, once. This may take a minute or two."
+    shown = UNPACK_FROM
+    _safe_progress(cb, "extract", shown, message)
+
+    def unpacked(done: int, total: int) -> None:
+        nonlocal shown
+        percent = UNPACK_FROM + (UNPACK_TO - UNPACK_FROM) * done / max(total, 1)
+        if percent - shown >= 1:
+            shown = percent
+            _safe_progress(cb, "extract", percent, message)
+
+    extract_tarball(tarball, partial, progress=unpacked)
+    _safe_progress(cb, "smoke", UNPACK_TO, "Trying it out")
+
+
 def _pick_bundled_tarball(root: Path | None = None) -> Path | None:
     """Return the newest-version release archive in ``root``, or in the shell's folder."""
     root = root or bundled_release_dir()
@@ -125,16 +147,14 @@ def _install_from_bundled(progress: ProgressCallback) -> UpdateResult:
             ok=False, error="no bundled release tarball found in the briefcase shell"
         )
     version = _bundled_version_from_filename(tarball)
-    _safe_progress(progress, "extract", 20.0, f"Unpacking bundled {version}")
     partial = partial_dir_for(version)
     if partial.exists():
         shutil.rmtree(partial, ignore_errors=True)
     try:
-        extract_tarball(tarball, partial)
+        _unpack(tarball, partial, version, progress)
     except DownloadError as e:
         remove_partial(version)
         return UpdateResult(ok=False, error=f"bundled extract failed: {e}")
-    _safe_progress(progress, "smoke", 70.0, "Smoke testing")
     try:
         smoke_test_tree(partial)
     except TreeOpError as e:
@@ -332,9 +352,7 @@ def _unpack_package_release(
     """Put ``tarball`` in place as ``final``; only the version before it stays too."""
     partial = final.with_name(f"{final.name}.partial")
     shutil.rmtree(partial, ignore_errors=True)
-    _safe_progress(progress, "extract", 20.0, f"Unpacking {final.name}")
-    extract_tarball(tarball, partial)
-    _safe_progress(progress, "smoke", 80.0, "Smoke testing")
+    _unpack(tarball, partial, final.name, progress)
     smoke_test_tree(partial)
     before = sorted(
         (tree for tree in final.parent.iterdir() if tree not in (final, partial)),

@@ -187,6 +187,7 @@ TEXTS: dict[str, str] = {
     "default.approvals.free": "確認せずに作業します",
     # Tutorial
     "view.demo.title": "モデルなしでデモを試す",
+    "view.demo.back": "デモは保存されています。続きから始めるには: {command}",
     "view.demo.detail": "練習フォルダーでの 5 つの短いレッスンです。回答はあらかじめ書かれたものですが、ツール、ファイル、確認は本物です。",
     "view.tutorial.title": "5 つの短いレッスンで KT を学ぶ",
     "view.tutorial.detail": "練習フォルダーで行うので、失敗しても大丈夫です。いつでもやめられます。",

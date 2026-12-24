@@ -86,6 +86,17 @@ async def test_a_start_that_takes_too_long_is_ended(starter, android, monkeypatc
     assert not android.phones
 
 
+async def test_a_phone_is_saved_with_its_screen_off_and_wakes_with_it_on(
+    starter, android
+):
+    phone = await starter.start("one", "host")
+    assert android.phone.lit
+    await phone.sleep()
+    assert not android.asleep["one"].lit
+    await starter.start("one", "host")
+    assert android.phone.lit
+
+
 async def test_a_phone_that_does_not_fall_asleep_is_killed(
     starter, android, monkeypatch
 ):

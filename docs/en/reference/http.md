@@ -329,7 +329,9 @@ open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
 (`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
-`kept_by` as there. A live
+`kept_by` as there. A list calls the session by the first of `title`, `summary` and
+`preview` (what was said first) that has text, as in `GET /api/sessions`, else by
+`config_name`; without a title a running one may have only one of the other two. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
 the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
@@ -390,6 +392,18 @@ file is read through first. The answer is the new list, with `kept`:
 `{"id", "name", "reason"}`, where `reason` is `in_use`, `changed` (an older KT wrote to
 the old file) or `damaged` (the newer file is).
 
+### `GET /api/app/old-copies`
+
+What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
+installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+For the administrator.
+
+### `POST /api/app/old-copies/delete`
+
+Delete the items in `{"ids": [...]}`. The answer is the new list, with the ids of those a
+program still uses in `kept`.
+
 ### `POST /api/sessions/{session_name}/resume`
 
 Resume a saved session, with those of its team whose machine is connected.
@@ -434,7 +448,8 @@ Query params:
 | `type` | str, repeatable | (none) | Only these types of event: `user`, `text`, `tool_call`, `tool_result`, `trigger`, `channel`, `subagent`. Another value is a `400`. |
 | `tool` | str | (none) | Only calls and results of this tool. |
 
-Response: `{"session_name", "query", "mode", "k", "count", "results"}`.
+Response: `{"session_name", "query", "mode", "k", "count", "results", "warning"?}`.
+`warning` says why the search went by keywords only.
 Each result: `{content, round, block, agent, block_type, score, ts, tool_name, channel}`.
 
 Side effects: unindexed events get indexed (idempotent); uses the live
@@ -862,9 +877,10 @@ Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
-folder is the first of the `roots`.
+folder is the first of the `roots`. `node` names a connected machine whose folders are
+listed instead of this server's.
 
-Query params: `path` (optional).
+Query params: `path` (optional), `node` (optional).
 
 Response:
 `{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`.
@@ -1238,7 +1254,7 @@ Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false` with the readable cause in `error` (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1293,7 +1309,7 @@ updates, health. The guides explain what they are for:
 |---|---|
 | `/api/configs/creatures`, `/api/configs/terrariums` | `/api/catalog/creatures-scan`, `/api/catalog/terrariums-scan` |
 | `/api/configs/…` | `/api/catalog/…` for `models`, `commands` and `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`; `/api/registry/remote` is `/api/catalog/registry` |
+| `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
 | `/api/studio/…` | `/api/catalog/…` for `creatures`, `modules`, `skills`, `templates`, `validate` and `workspace` |
 | `/api/studio/module_schema`, `/api/studio/workspace/manifest/sync` | `/api/catalog/schema`, `/api/catalog/manifest/sync` |

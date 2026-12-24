@@ -112,7 +112,7 @@ All fields may also be set at the top level for backward compatibility.
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `retry_policy` | dict | the model's | How a failed request is [tried again](#openai-compatible-retries): `max_retries`, `base_delay`, `max_delay`, `jitter`, `retry_classes`. |
 | `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
-| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use a `@reasoning=` option or `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
+| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
 | `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `background_jobs`, `mcp_tool_listing`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format`, `sanitize_orphan_tool_calls`, `pwd_guard` | | | Mirror top-level fields. |
@@ -195,8 +195,9 @@ per-preset catalogue of groups and options.
 ### Provider-specific `extra_body` notes
 
 `extra_body` is deep-merged into the JSON request body, except for framework
-settings described below. Each provider reads reasoning/effort knobs from a
-different path; set the knob the provider actually honours:
+settings described below. `reasoning_effort` in the controller block sets the
+level of any preset below; in `extra_body` each provider reads it from a
+different path:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
@@ -549,8 +550,8 @@ empty field changes nothing; `model:` left empty means the parent's model. A rel
 prompt file named by the module's own object is looked for in the creature's folder,
 then beside the module and in the folders above it, up to the one with the config.
 
-A field that means nothing is named in a warning when the creature loads, by
-`kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
+A field that means nothing is named in a warning when the creature loads, in a line
+above the chat, by `kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
 and `temperature`, `stateless: false`, `modifying_tools` and `context_mode`, which
 nothing reads.
 
@@ -616,7 +617,7 @@ block it does not compact.
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `type` | str | (none) | `timer`, `context`, `channel`, `custom`, `package`. |
-| `name` | str | (none) | Name of the trigger. A child config replaces an inherited trigger by it. For `type: package` without `module`, the trigger of that name in an installed package. Give each of several triggers of one type its own name: of those without one, only the last runs. |
+| `name` | str | (none) | What the trigger is called, and its id. A child config replaces an inherited trigger by it. For `type: package` without `module`, the trigger of that name in an installed package. Two triggers of one list need different names. |
 | `module` | str | (none) | For `custom`/`package`. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `prompt` | str | (none) | Default prompt injection when the trigger fires. |
@@ -624,6 +625,10 @@ block it does not compact.
 
 An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
 works this way too. `channel`, `custom` and `package` need more than their name.
+
+Without a `name`, KT makes the id from the type and the class: `timer_builtin`, then
+`timer_builtin_2` for the second one. When two entries of a list have the same `name`,
+only the last of them runs; `kt doctor`, a line above the chat and the log say so.
 
 Common per-type options:
 
@@ -720,9 +725,10 @@ termination voters programmatically; any positive vote stops the run.
 
 ### MCP servers in agent config
 
-Per-agent MCP servers. Connected on agent start. A global catalog at
+MCP servers of this creature. Connected when it starts. The global catalog at
 `~/.kohakuterrarium/mcp_servers.yaml` (managed by `kt config mcp`) uses
-the same schema; agents declare the ones they want per-config.
+the same schema, and every creature gets its servers too. An entry here with the
+same `name` goes before.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
@@ -800,6 +806,8 @@ keeps the inherited value. Merging follows one unified rule set for every field:
 - **Other lists**: child replaces base.
 - **Prompt files**: `system_prompt_file` concatenates along the chain;
   inline `system_prompt` is appended last.
+- **`reasoning_effort`** of the base is left out when the child names a level
+  in its model instead (`llm: <model>@reasoning=max`).
 
 Two directives opt out of defaults:
 
@@ -996,6 +1004,12 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_log_size` | int | `100` | How many entries the log keeps; the oldest drops out. An entry is a text or an activity, such as a tool call. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
 
+A recipe also runs when it names something its team does not have: a channel in
+`listen` or `can_send` that is neither declared nor the name of a member, or an
+`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
+and for a `name` under `root:`, which is always called `root`.
+
 Channel entry fields:
 
 | Field | Type | Default | Description |
@@ -1064,13 +1078,6 @@ runtime:
     initial_backoff_s: 2.0
     max_backoff_s: 300.0          # must be >= initial_backoff_s
     jitter: 0.1                   # within [0, 1]
-  retention:
-    terminal_days: 90
-    acknowledged_delivery_days: 30
-    superseded_delivery_days: 7
-    dead_letter_days: 90
-    progress_max_count: 500
-    progress_max_age_days: 90
 registrations:                    # left out: these two; written: only what it names
   generic:                        # a registration is keyed by its stable name
     enabled: true
@@ -1099,12 +1106,6 @@ is already active.
 | `retry.max_attempts` | int ≥ 1 | `5` | Delivery attempts before dead-letter. |
 | `retry.initial_backoff_s` / `retry.max_backoff_s` | number ≥ 0 | `2.0` / `300.0` | Exponential backoff bounds (`max` ≥ `initial`). |
 | `retry.jitter` | number 0–1 | `0.1` | Backoff jitter fraction. |
-| `retention.terminal_days` | int ≥ 0 | `90` | Days a terminal Drive is kept before it is eligible for retirement. |
-| `retention.acknowledged_delivery_days` | int ≥ 0 | `30` | Retention for acknowledged deliveries. |
-| `retention.superseded_delivery_days` | int ≥ 0 | `7` | Retention for superseded deliveries. |
-| `retention.dead_letter_days` | int ≥ 0 | `90` | Retention for dead letters. |
-| `retention.progress_max_count` | int ≥ 1 | `500` | Max retained progress records per Drive. |
-| `retention.progress_max_age_days` | int ≥ 0 | `90` | Max age of retained progress records. |
 
 ### `registrations`: installed is not enabled
 
@@ -1526,7 +1527,8 @@ for how to pick a specific variation in a controller config.
 
 ## MCP server catalog (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-Global MCP registry, an alternative to per-agent `mcp_servers:`.
+Global MCP registry. Every creature gets these servers, beside those of its own
+[`mcp_servers:`](#mcp-servers-in-agent-config).
 
 ```yaml
 - name: sqlite

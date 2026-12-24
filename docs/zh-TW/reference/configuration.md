@@ -96,7 +96,7 @@ tags:
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `retry_policy` | dict | 模型的值 | 失敗的請求怎麼[重試](#openai-相容的重試)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
 | `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
-| `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接讀取；其他 provider 請用 `@reasoning=` 選項或 `extra_body` (見 [Provider 專屬 `extra_body` 說明](#provider-專屬-extra_body-說明))。 |
+| `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等於選擇模型的同名選項（`@reasoning=`），因此對每個有推理檔位的模型都有效。模型沒有的檔位會改用最接近的較低檔位；沒有更低的，就用它最低的。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
 | `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`sanitize_orphan_tool_calls`、`pwd_guard` | | | 對映頂層同名欄位。 |
@@ -156,7 +156,7 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 
 ### Provider 專屬 `extra_body` 說明
 
-`extra_body` 會被深層合併進 JSON request body，下面說明的框架設定除外。每個 provider 讀 reasoning/effort 旋鈕的路徑不一樣，請設 provider 實際會認的那個旋鈕：
+`extra_body` 會被深層合併進 JSON request body，下面說明的框架設定除外。controller 區塊裡的 `reasoning_effort` 對下面任何 preset 都有效；寫在 `extra_body` 時，每個 provider 讀取的路徑不同：
 
 | Provider | 標準路徑 | 說明 |
 |---|---|---|
@@ -375,7 +375,7 @@ subagents:
 
 對內建名稱，以及帶 `module` 與 `config` 的條目，寫出的每個欄位會取代 preset 或模組裡的同一欄位，其餘保持不變。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它後面；`tools`、`plugins` 這類清單會取代整個清單。留空的欄位不改變任何東西；`model:` 留空表示使用父代理的模型。模組裡的物件自己寫的相對 prompt 檔，先在生物的資料夾找，再到模組旁邊與它上層的資料夾找，直到有 config 的那一層。
 
-沒有意義的欄位會在生物載入時的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
+沒有意義的欄位會在生物載入時的警告、聊天上方的一行提示、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
 
 純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會保留在 `SubAgentConfig.extra`。條目有自己的 prompt、module 或 tools 卻沒有 `type: custom` 時，嚴格模式會拋出 `ConfigError`：
 
@@ -426,13 +426,15 @@ subagents:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `type` | str |（無）| `timer`、`context`、`channel`、`custom`、`package`。 |
-| `name` | str |（無）| 觸發器的名稱。子層 config 依它取代繼承來的觸發器。沒有 `module` 的 `type: package` 用已安裝套件裡這個名稱的觸發器。同一型別有好幾個觸發器時，請各給一個名稱：沒有名稱的只有最後一個會執行。 |
+| `name` | str |（無）| 觸發器的名稱，也是它的 id。子層 config 依它取代繼承來的觸發器。沒有 `module` 的 `type: package` 用已安裝套件裡這個名稱的觸發器。同一份清單裡的名稱不能重複。 |
 | `module` | str |（無）| 給 `custom`/`package` 用。 |
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `prompt` | str |（無）| 觸發器觸發時注入的預設 prompt。 |
 | `options` | dict | `{}` | 觸發器專屬選項。 |
 
 條目可以只寫名稱：`triggers: [timer]`，已安裝的套件提供的觸發器也可以。`channel`、`custom` 和 `package` 只寫名稱不夠。
+
+沒有寫 `name` 時，KT 用型別和類別組成 id：`timer_builtin`，第二個是 `timer_builtin_2`。清單裡有兩個條目的 `name` 相同時，只有最後一個會運作；`kt doctor`、對話上方的一行字和日誌都會說出來。
 
 各型別常見選項：
 
@@ -506,7 +508,7 @@ output_wiring:
 
 ### 生物 config 裡的 MCP server
 
-每隻代理自己的 MCP server。代理啟動時連線。在 `~/.kohakuterrarium/mcp_servers.yaml` 有一份全域目錄 (由 `kt config mcp` 管理) 用的是同一套 schema；代理在各自 config 裡宣告要用哪些。
+這隻生物自己的 MCP server，啟動時連線。`~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄（由 `kt config mcp` 管理）用同一套 schema，每隻生物也都會得到裡面的 server；這裡有同樣 `name` 的條目時，以這裡的為準。
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
@@ -572,6 +574,7 @@ Preset 別名：
 - **以 identity 為 key 的 list** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 聯集。撞名時**子層勝出**並原地取代 base 條目 (保留 base 順序)。沒 `name` 的項目會串接。
 - **其他 list**：子層取代父層。
 - **Prompt 檔**：`system_prompt_file` 沿繼承鏈串接；行內 `system_prompt` 最後附上。
+- **`reasoning_effort`**：子層在模型上寫了檔位 (`llm: <model>@reasoning=max`) 時，不繼承父層的值。
 
 兩個可以退出預設行為的指令：
 
@@ -750,6 +753,8 @@ terrarium:
 | `output_log_size` | int | `100` | 記錄保留幾筆，超過時最舊的先丟掉。一筆是一段文字或一個活動，例如一次工具呼叫。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物回合結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
 
+配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，或 `output_wiring` 的目標不是任何生物的名稱。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
+
 頻道條目欄位：
 
 | 欄位 | 型別 | 預設 | 說明 |
@@ -810,13 +815,6 @@ runtime:
     initial_backoff_s: 2.0
     max_backoff_s: 300.0          # 必須 >= initial_backoff_s
     jitter: 0.1                   # 在 [0, 1] 內
-  retention:
-    terminal_days: 90
-    acknowledged_delivery_days: 30
-    superseded_delivery_days: 7
-    dead_letter_days: 90
-    progress_max_count: 500
-    progress_max_age_days: 90
 registrations:                    # 省略：這兩項；寫出：只有寫到的
   generic:                        # 一個註冊項以它的穩定 name 為鍵
     enabled: true
@@ -844,12 +842,6 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 | `retry.max_attempts` | int ≥ 1 | `5` | 死信之前的投遞嘗試次數。 |
 | `retry.initial_backoff_s` / `retry.max_backoff_s` | number ≥ 0 | `2.0` / `300.0` | 指數退避邊界（`max` ≥ `initial`）。 |
 | `retry.jitter` | number 0–1 | `0.1` | 退避抖動比例。 |
-| `retention.terminal_days` | int ≥ 0 | `90` | 一個終態 Drive 在可被退休之前保留的天數。 |
-| `retention.acknowledged_delivery_days` | int ≥ 0 | `30` | 已確認投遞的保留。 |
-| `retention.superseded_delivery_days` | int ≥ 0 | `7` | 被作廢投遞的保留。 |
-| `retention.dead_letter_days` | int ≥ 0 | `90` | 死信的保留。 |
-| `retention.progress_max_count` | int ≥ 1 | `500` | 每個 Drive 保留的最大進度記錄數。 |
-| `retention.progress_max_age_days` | int ≥ 0 | `90` | 保留進度記錄的最大年齡。 |
 
 ### `registrations`：已安裝不等於已啟用
 
@@ -1124,7 +1116,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 ## MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-全域 MCP registry，用來替代每隻代理的 `mcp_servers:`。
+全域 MCP registry。除了自己的 `mcp_servers:` 之外，每隻生物都會得到這些 server。
 
 ```yaml
 - name: sqlite

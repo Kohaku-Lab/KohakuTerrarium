@@ -18,7 +18,7 @@
       <span v-if="tc.notStarted" class="kt-text-caption text-warm-500 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="kt-text-micro text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="kt-text-micro text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
-      <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="openScreen()" @keydown.stop />
+      <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="showIt" @keydown.stop />
       <button v-if="canPromote" type="button" class="i-carbon-send-to-back kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" data-testid="tool-promote" @click.stop="chat.promoteTask(tc.jobId || tc.id)" @keydown.stop />
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform kt-text-micro shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
@@ -79,6 +79,7 @@
           <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :away="awayAt" :depth="depth" :live="conversationLive" />
         </div>
       </template>
+      <RefusedRow v-else-if="refusedCall" :message="refusedCall" :tool="tc.name" class="bg-sapphire/4 dark:bg-sapphire/6 text-warm-600 dark:text-warm-300" />
       <!-- A UI extension owning this tool renders its body. -->
       <component :is="toolRenderer.component" v-else-if="toolRenderer" :call="tc" />
       <template v-else>
@@ -138,14 +139,15 @@ import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
 import { plainEnd } from "./callEnd.js"
-import { saidInResult } from "@/features/chat/message/row/refusal.js"
+import RefusedRow from "@/features/chat/message/row/RefusedRow.vue"
+import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/message/row/refusal.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
-import { useScreenLink, worksAtScreen } from "./screenLink.js"
+import { placeOf, useScreenLink, worksAtScreen } from "./screen/screenLink.js"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -163,8 +165,9 @@ const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinT
 const { t } = useI18n()
 const decision = useDecision(() => props.tc.jobId, t)
 const openFile = useFileLinks()
-const openScreen = useScreenLink()
-const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))
+const screenLink = useScreenLink()
+const showScreen = computed(() => worksAtScreen(props.tc) && Boolean(screenLink?.pathOf(placeOf(props.tc))))
+const showIt = () => screenLink.open(placeOf(props.tc))
 const shownMedia = useMediaParts()
 const pearlHost = usePearlHost()
 const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))
@@ -295,9 +298,13 @@ const ended = computed(() => {
 
 const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.status === "error" ? saidInResult(t, props.tc.result) : ""))
 
+/** A tool call that a service or a server refused: `{refusal, rest}`. */
+const refusedCall = computed(() => (props.tc.kind !== "subagent" && props.tc.status === "error" ? refusalInResult(props.tc.result) : null))
+
 /** Why the call failed, in its first line; the opened row says it whole. */
 const failure = computed(() => {
   if (refusedChild.value || props.tc.status !== "error" || ended.value || props.expanded || typeof props.tc.result !== "string") return ""
+  if (refusedCall.value) return refusalTitle(t, refusedCall.value.refusal)
   return props.tc.result
     .trim()
     .replace(/^ERROR: /, "")

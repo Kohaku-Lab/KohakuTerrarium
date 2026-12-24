@@ -373,11 +373,9 @@ class KtuiShell(ShellInput):
                 await self.focused.output.on_resume(resume_events)
             if saved is not None:
                 self.focused.output.on_saved(saved)
-            for entry in self.entries.values():
-                for note in getattr(entry.agent, "config_notes", ()):
-                    entry.view.render(
-                        "notice", f"! {said_reason(note)}", "attention", None
-                    )
+            if not getattr(self.engine, "keeps_running", False):
+                for entry in self.entries.values():
+                    self.tell_config_notes(entry)
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
@@ -407,6 +405,11 @@ class KtuiShell(ShellInput):
             self.app.stop()
             # last: until the terminal is given back, stray output still goes to the Logs tab
             self.chrome.close()
+
+    def tell_config_notes(self, entry: Entry) -> None:
+        """What its config says in vain, below what its transcript shows."""
+        for note in getattr(entry.creature, "config_notes", ()):
+            entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
 
     def exit(self) -> None:
         self._done.set()

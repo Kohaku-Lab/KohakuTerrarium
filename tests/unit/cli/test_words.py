@@ -70,6 +70,10 @@ def zh():
             "To install the package, run: kt install @a",
             ("@a/b 是套件裡", "kt install @a"),
         ),
+        (
+            "C:/x/config.yaml: `tools` must be a list, but it is the number 5",
+            ("C:/x/config.yaml: `tools` 應該是清單", "數字 5"),
+        ),
         ("Something else went wrong", ("Something else went wrong",)),
     ],
 )

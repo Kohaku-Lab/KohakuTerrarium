@@ -78,7 +78,7 @@
               <div class="flex flex-wrap items-center gap-2 mb-2">
                 <span class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ server.name }}</span>
                 <span class="kt-text-caption px-1.5 py-0.5 rounded bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
-                <div class="ml-auto max-md:ml-0 max-md:basis-full flex gap-2 [&>.el-button]:!ml-0">
+                <div class="ml-auto tight:ml-0 tight:basis-full flex gap-2 [&>.el-button]:!ml-0">
                   <el-button size="small" plain @click="openMCPEdit(server)">
                     <span class="i-carbon-edit mr-1" />
                     {{ t("common.edit") }}
@@ -99,8 +99,8 @@
             <div v-if="mcpServers.length === 0" class="text-warm-400 kt-text-body py-4 text-center">{{ t("settings.mcp.none") }}</div>
 
             <div class="kt-v2-card p-4">
-              <div class="font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="kt-text-body font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
+              <div class="grid grid-cols-2 tight:grid-cols-1 gap-3">
                 <div>
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
                   <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
@@ -121,7 +121,7 @@
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
                   <el-input v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
-                <div v-if="mcpForm.transport !== 'stdio'" class="sm:col-span-2" data-test="mcp-add-url">
+                <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2 tight:col-span-1" data-test="mcp-add-url">
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
                   <el-input v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>
@@ -236,7 +236,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { LOOSE, score } from "@/features/shell/palette/find/match"
 import { usePlaces } from "@/features/shell/palette/find/places"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { activeSection, selectSection } from "@/features/settings/store/settingsNav"
+import { activeSection, askedAnchor, selectSection } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
@@ -503,6 +503,16 @@ const isFoldableKey = (backend) => !backend.has_key && backend.name !== editingK
 const foldableKeyCount = computed(() => keyBackends.value.filter(isFoldableKey).length)
 const foldToggleLabel = computed(() => (showUnconfiguredKeys.value ? t("settings.providers.hideUnconfigured") : t("settings.providers.showUnconfigured", { n: foldableKeyCount.value })))
 const shownKeyBackends = computed(() => (showUnconfiguredKeys.value ? keyBackends.value : keyBackends.value.filter((b) => !isFoldableKey(b))))
+// Somebody who is led to a provider without a key finds it unfolded.
+watch(
+  [askedAnchor, keyBackends],
+  ([anchor, backends]) => {
+    if (!backends.some((b) => anchor === `provider:${b.name}`)) return
+    if (backends.some((b) => anchor === `provider:${b.name}` && isFoldableKey(b))) showUnconfiguredKeys.value = true
+    askedAnchor.value = ""
+  },
+  { immediate: true },
+)
 const packageBackends = computed(() => backendsWithAuth.value.filter((b) => b.source === "package"))
 const customBackends = computed(() => backendsWithAuth.value.filter((b) => !b.built_in && !packageBackends.value.includes(b)))
 

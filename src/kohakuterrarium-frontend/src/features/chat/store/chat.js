@@ -71,7 +71,7 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
-import { fileNoteText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
+import { awayText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
@@ -316,6 +316,15 @@ function _genericWidgetMessage(tab, eventId, payload) {
     closeReason: "",
     lastAck: null,
   }
+}
+
+/** The call `jobId` in the last rows of a replay. */
+function _callOf(rows, jobId) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const call = rows[i].parts?.find((part) => part.type === "tool" && part.jobId === jobId)
+    if (call) return call
+  }
+  return null
 }
 
 /** The chat card of one pearl version; its number comes from the pearl list. */
@@ -700,6 +709,7 @@ const LOGGED_ACTIVITIES = new Set([
   "page_message",
   "drive_turn",
   "context_cleared",
+  "interrupt",
   "processing_error",
   "assistant_reasoning",
   "token_usage",
@@ -1975,9 +1985,15 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
 
       // ── SessionStore format (persistent): direct type names ──
+    } else if (t === "activity:screen_kept") {
+      const call = _callOf(result, evt.job_id)
+      if (call) call.screen = evt.screen
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:interrupt" && evt.stopped_by) {
+      cur = null
+      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -3248,9 +3264,10 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none.
+     * creature which file is open beside the chat, empty for none. `beside`: it is not
+     * the draft of the conversation.
      */
-    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null, beside = false } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3281,7 +3298,7 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
-      const place = placeIn(this, tab)
+      const place = placeIn(this, tab, beside)
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
         const said = [contentParts, replyTo]
@@ -4618,6 +4635,9 @@ const _chatStoreOptions = {
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
+        const rows = this.messagesByTab[source]
+        if (data.stopped_by && rows && !onScreen && this._frameMatchesViewedBranch(source, data))
+          rows.push({ id: "stop_" + Date.now(), role: "stopped", timestamp: "" })
         this._promoteQueuedMessages(source)
         return
       }
@@ -4743,6 +4763,12 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "screen_kept") {
+        const call = this._findToolPart(source, msgs, "", data.job_id)
+        if (call) call.screen = data.screen
+        return
+      }
+
       if (at === "context_cleared") {
         msgs.push({
           id: "clear_" + Date.now(),
@@ -4773,7 +4799,7 @@ const _chatStoreOptions = {
 
       if (at === "file_note" && data.note?.kind === "away") {
         const lang = useLocaleStore().current || "en"
-        const title = fileNoteText((key, params) => translate(lang, key, params), data.note)
+        const title = awayText((key, params) => translate(lang, key, params), data.note)
         useNotificationsStore().push({ level: "info", title, timeoutMs: 8000 })
         this._resyncHistory(source)
         return

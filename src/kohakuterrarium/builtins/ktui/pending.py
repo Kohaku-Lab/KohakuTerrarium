@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Picker, Prompt
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -92,6 +93,26 @@ class Pending:
         payload = self.event.payload or {}
         return str(payload.get("detail") or payload.get("body") or "").strip("\n")
 
+    def change(self, context: int | None = None) -> list[Line] | None:
+        """The change of a file it asks about, if it is that (see :func:`change_lines`)."""
+        payload = self.event.payload or {}
+        args = payload.get("args") or []
+        readable = all(
+            isinstance(a, dict) and {"name", "value"} <= set(a) for a in args
+        )
+        if not (self._is_approval and readable):
+            return None
+        return change_lines(payload["tool"], args, context)
+
+    def lines(self, context: int | None = None) -> list[Line]:
+        """:attr:`body` line by line; of a change with ``context`` lines around it."""
+        change = self.change(context)
+        if change is not None:
+            cut = self.title != self.question
+            asked = self.question.split("\n") if cut else []
+            return [(text, None) for text in asked] + change
+        return [(text, None) for text in self.body.split("\n") if self.body]
+
     @property
     def body(self) -> str:
         """What its notice says: :attr:`about` or the choices, after the question itself when
@@ -145,7 +166,7 @@ class Pending:
         """Whether the call it is about waits for the answer."""
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
-            job.asks = asks
+            job.now(asks=asks)
             self.view.render("tool_asks", job.job_id, asks)
 
     def deadline(self) -> str:

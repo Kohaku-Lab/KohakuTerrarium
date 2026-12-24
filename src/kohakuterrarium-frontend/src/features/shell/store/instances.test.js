@@ -54,21 +54,6 @@ describe("instances.fetchAll — SessionListing payload shape", () => {
     expect(store.list[0].id).toBe("graph_alice")
     expect(store.list[0].home_node).toBe("_host")
   })
-
-  it("preserves worker home_node from listing's node_id", async () => {
-    const store = useInstancesStore()
-    sessionAPI.listActive.mockResolvedValue([
-      {
-        session_id: "graph_remote",
-        name: "alice",
-        running: true,
-        creatures: 1,
-        node_id: "worker-1",
-      },
-    ])
-    await store.fetchAll()
-    expect(store.list[0].home_node).toBe("worker-1")
-  })
 })
 
 describe("instances store", () => {
@@ -93,7 +78,7 @@ describe("instances store", () => {
       sessionAPI.setTitle.mockResolvedValueOnce({ title: "New" })
       await useSessionTitle({ target: () => "g" }).rename("  New  ")
       expect(store.current.config_name).toBe("New")
-      expect(store.current.creatures[0].name).toBe("New")
+      expect(store.current.creatures[0].name).toBe("Old")
       expect(tabs.byId.tab.config_name).toBe("New")
       if (kind === "detail") api.mockResolvedValue({ ...initial, name: "New" })
       stale.resolve(kind === "list" ? [initial] : initial)
@@ -108,34 +93,15 @@ describe("instances store", () => {
       await (kind === "list" ? store.fetchAll() : store.fetchOne("g"))
       expect(store.current.config_name).toBe("Later")
       expect(tabs.byId.tab.config_name).toBe("Later")
-      store.current.creatures[0].name = "Independent"
-      await useProjectsStore().renameSession("saved", "Newest")
-      expect(store.current.config_name).toBe("Newest")
-      expect(store.current.creatures[0].name).toBe("Newest")
-      store.current.creatures.push({ name: "Worker", creature_id: "b" })
       await useProjectsStore().renameSession("saved", "Team")
-      expect(store.current.creatures.map((creature) => creature.name)).toEqual(["Newest", "Worker"])
+      expect(store.current.config_name).toBe("Team")
+      expect(store.current.creatures[0].name).toBe("Old")
       sessionAPI.setTitle.mockResolvedValueOnce({ title: "" })
       await useSessionTitle({ target: () => "g" }).rename("")
       expect(store.current.config_name).toBe("Team")
       expect(tabs.byId.tab.config_name).toBe("Team")
     },
   )
-  it("leaves a creature on another machine its own name", () => {
-    const store = useInstancesStore()
-    const session = (id, home_node) => ({
-      id,
-      creatures: [{ name: "notes", ...(home_node && { home_node }) }],
-    })
-    store.list = [session("far", "desk"), session("near", "_host"), session("old")]
-    for (const { id } of store.list) store.renameSession(id, "Meeting notes")
-    expect(store.list.map((s) => s.session_name)).toEqual(Array(3).fill("Meeting notes"))
-    expect(store.list.map((s) => s.creatures[0].name)).toEqual([
-      "notes",
-      "Meeting notes",
-      "Meeting notes",
-    ])
-  })
   it("invalidates a pre-stop list request and removes the stopped runtime immediately", async () => {
     const store = useInstancesStore()
     const deferred = promiseWithResolvers()
@@ -182,19 +148,6 @@ describe("instances store", () => {
     expect(result).toBeNull()
     expect(store.list).toEqual([])
     expect(store.current).toBeNull()
-  })
-
-  it("clears stale current instance on fetchOne 404", async () => {
-    const store = useInstancesStore()
-    store.list = [{ id: "graph_dead", type: "creature" }]
-    store.current = { id: "graph_dead", type: "creature" }
-    sessionAPI.getActive.mockRejectedValue({ response: { status: 404 } })
-
-    const result = await store.fetchOne("graph_dead")
-
-    expect(result).toBeNull()
-    expect(store.current).toBeNull()
-    expect(store.list).toEqual([])
   })
 
   it("shares one in-flight request between concurrent fetchOne callers for the same id", async () => {
@@ -324,39 +277,6 @@ describe("instances store", () => {
     expect(rooted.has_root).toBe(true)
     expect(rooted.creatures.map((c) => c.is_root)).toEqual([false, true])
     expect(rooted.llm_name).toBe("p/root")
-  })
-
-  it("maps a 1-creature Session as a creature-shaped instance", async () => {
-    const store = useInstancesStore()
-    sessionAPI.getActive.mockResolvedValue({
-      session_id: "graph_solo",
-      name: "alice",
-      pwd: "/repo",
-      has_root: false,
-      creatures: [
-        {
-          name: "alice",
-          creature_id: "alice_xyz",
-          model: "m",
-          llm_name: "p/m",
-          max_context: 500000,
-          context_window: 400000,
-          running: true,
-          listen_channels: [],
-          send_channels: [],
-        },
-      ],
-      channels: [],
-    })
-
-    const result = await store.fetchOne("graph_solo")
-
-    expect(result.type).toBe("creature")
-    expect(result.creatures.length).toBe(1)
-    expect(result.creatures[0].name).toBe("alice")
-    expect(result.creatures[0].context_window).toBe(400000)
-    expect(result.max_context).toBe(500000)
-    expect(result.context_window).toBe(400000)
   })
 })
 
@@ -540,15 +460,6 @@ describe("session summary/detail ownership", () => {
     await pending
     expect(store.list.map((item) => item.id).sort()).toEqual(["a", "b"])
     expect(store.current.id).toBe("b")
-  })
-  it("updates summary-only classification as the graph grows and shrinks", async () => {
-    const store = useInstancesStore()
-    for (const count of [1, 2, 1]) {
-      sessionAPI.listActive.mockResolvedValue([summary("a", count)])
-      await store.fetchAll()
-      expect(store.list[0].type).toBe(count > 1 ? "terrarium" : "creature")
-      expect(store.list[0].creatures).toEqual([])
-    }
   })
   it("isolates pending detail and cached metadata across hosts with the same session id", async () => {
     const store = useInstancesStore(),

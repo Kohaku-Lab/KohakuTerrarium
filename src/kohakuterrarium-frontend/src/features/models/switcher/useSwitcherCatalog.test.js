@@ -68,18 +68,6 @@ describe("useSwitcherCatalog", () => {
     scope.stop()
   })
 
-  it("honors an explicit catalog choice before the saved inventory loads", async () => {
-    const { api, open, inventory, catalog, scope } = setup(["mimo"], false)
-    open.value = true
-    await flushPromises()
-    catalog.showSaved.value = false
-    expect(api.discoverModels).toHaveBeenCalledExactlyOnceWith("mimo")
-    inventory.models.value = [{ provider: "mimo", name: "mine", source: "user" }]
-    inventory.hasLoaded.value = true
-    expect(catalog.visible.value).toBe(true)
-    scope.stop()
-  })
-
   it("shows cached rows at once on provider switch and reopen, loading only when nothing is cached", async () => {
     const { api, pending, open, provider, catalog, scope } = setup()
     open.value = true

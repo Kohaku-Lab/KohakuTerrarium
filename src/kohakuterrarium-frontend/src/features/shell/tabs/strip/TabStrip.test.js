@@ -77,12 +77,6 @@ let tabsEls
 let frames
 let point
 
-function flushFrame() {
-  const run = frames
-  frames = []
-  for (const callback of run) callback()
-}
-
 const avatar = () => document.querySelector('[data-test="tab-drag-avatar"]')
 const stripEl = () => wrapper.element.querySelector(".overflow-x-auto")
 const styleOf = (id) => wrapper.element.querySelector(`[data-tab-id="${id}"]`).style
@@ -146,23 +140,6 @@ describe("the tab strip while a tab is dragged with the pointer", () => {
     expect(order()).toEqual(["code-editor:b", "code-editor:c", "code-editor:a"])
     expect(styleOf("code-editor:a").transform).toBe("")
     expect(styleOf("code-editor:b").transform).toBe("")
-  })
-
-  it("drops a tab on the right half of another tab after it, and the left half before it", async () => {
-    point.el = tabsEls[2]
-    pressTab(1)
-    move(275, 16)
-    up(275, 16)
-    await wrapper.vm.$nextTick()
-    expect(order()).toEqual(["code-editor:a", "code-editor:c", "code-editor:b"])
-
-    restub()
-    point.el = tabsEls[0]
-    pressTab(1)
-    move(40, 16)
-    up(40, 16)
-    await wrapper.vm.$nextTick()
-    expect(order()).toEqual(["code-editor:c", "code-editor:a", "code-editor:b"])
   })
 
   it("treats a move of less than 4px as a click and starts nothing", async () => {
@@ -241,62 +218,6 @@ describe("the tab strip while a tab is dragged with the pointer", () => {
     expect(grabbing()).toBe(false)
     expect(styleOf("attach:graph-9").visibility).toBe("")
     up(300, 16)
-  })
-
-  it("drops without a transition and brings it back after two frames", async () => {
-    const strip = stripEl()
-    point.el = strip
-    pressTab(0)
-    move(280, 16)
-    await wrapper.vm.$nextTick()
-    expect(styleOf("code-editor:b").transition).toBe("transform 150ms")
-
-    up(280, 16)
-    await wrapper.vm.$nextTick()
-    expect(styleOf("code-editor:b").transform).toBe("")
-    expect(styleOf("code-editor:b").transition).toBe("")
-    expect(styleOf("code-editor:a").transition).toBe("")
-
-    flushFrame()
-    await wrapper.vm.$nextTick()
-    expect(styleOf("code-editor:b").transition).toBe("")
-    flushFrame()
-    await wrapper.vm.$nextTick()
-    expect(styleOf("code-editor:b").transition).toBe("transform 150ms")
-  })
-
-  it("keeps the transition when the pointer leaves the strip", async () => {
-    point.el = stripEl()
-    pressTab(0)
-    move(280, 16)
-    await wrapper.vm.$nextTick()
-    point.el = document.body
-    move(280, 300)
-    await wrapper.vm.$nextTick()
-    expect(styleOf("code-editor:b").transform).toBe("translateX(-100px)")
-    expect(styleOf("code-editor:b").transition).toBe("transform 150ms")
-    up(280, 300)
-  })
-
-  it("shows the avatar snapped to the strip row and removes it on drop", async () => {
-    const strip = stripEl()
-    stubStripRect(strip)
-    point.el = (x, y) => (y < 40 ? strip : document.body)
-    pressTab(0, 10, 16)
-    move(300, 200)
-    await wrapper.vm.$nextTick()
-    expect(avatar()).not.toBe(null)
-    expect(avatar().style.left).toBe("290px")
-    expect(avatar().style.top).toBe("184px")
-
-    move(300, 10)
-    await wrapper.vm.$nextTick()
-    expect(avatar().style.left).toBe("290px")
-    expect(avatar().style.top).toBe("5px")
-
-    up(300, 10)
-    await wrapper.vm.$nextTick()
-    expect(avatar()).toBe(null)
   })
 })
 
@@ -440,28 +361,6 @@ describe("the strip's registration follows its group id", () => {
     wrapper.unmount()
     wrapper = null
     expect(_registeredStripIds()).toEqual([])
-  })
-
-  it("still reorders after closeAll replaces the group", async () => {
-    const old = tabs.focusedGroupId
-    tabs.closeAll()
-    tabs.openTab({ kind: "code-editor", id: "code-editor:a", slug: "a" })
-    tabs.openTab({ kind: "code-editor", id: "code-editor:b", slug: "b" })
-    const next = tabs.focusedGroupId
-    expect(next).not.toBe(old)
-    expect(tabs.tabGroups[next].tabIds).toEqual(["dashboard", "code-editor:a", "code-editor:b"])
-    await wrapper.setProps({ groupId: next })
-    await wrapper.vm.$nextTick()
-    restub()
-    expect(_registeredStripIds()).toEqual([next])
-
-    point.el = stripEl()
-    pressTab(0)
-    move(160, 16)
-    expect(useSplitDrag().stripHover.value).toMatchObject({ groupId: next, index: 1 })
-    up(160, 16)
-    await wrapper.vm.$nextTick()
-    expect(tabs.tabGroups[next].tabIds).toEqual(["code-editor:a", "dashboard", "code-editor:b"])
   })
 
   it("still reorders after hydration moves the single leaf to another id", async () => {

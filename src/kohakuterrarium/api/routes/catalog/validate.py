@@ -8,6 +8,7 @@ from kohakuterrarium.bootstrap.subagents import unused_settings
 from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.core.config.load import parse_subagent_config
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.tool_names import current_tool_name
@@ -15,6 +16,11 @@ from kohakuterrarium.utils.tool_names import current_tool_name
 AgentConfigIn = deferred("kohakuterrarium.studio.editors.validators:AgentConfigIn")
 
 router = APIRouter()
+
+
+def _said(rows: list[dict]) -> list[dict]:
+    """``rows`` with their message in the languages of the page as ``said``."""
+    return [row | {"said": in_all_languages(row["message"])} for row in rows]
 
 
 class ValidateCreatureBody(BaseModel):
@@ -48,7 +54,7 @@ async def validate_creature(
                     "message": err["msg"],
                 }
             )
-        return {"ok": False, "errors": errors, "warnings": []}
+        return {"ok": False, "errors": _said(errors), "warnings": []}
 
     builtin_tools = set(list_builtin_tools())
     builtin_subagents = set(list_builtin_subagents())
@@ -109,7 +115,7 @@ async def validate_creature(
         for item in [parse_subagent_config(entry)]
         for note in unused_settings(item)
     ]
-    return {"ok": not errors, "errors": errors, "warnings": warnings}
+    return {"ok": not errors, "errors": _said(errors), "warnings": _said(warnings)}
 
 
 @router.post("/module")

@@ -5,6 +5,8 @@ This module is a thin formatter around
 so the HTTP API and the CLI cannot drift.
 """
 
+import sys
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
@@ -25,10 +27,16 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.editor import edit_file
 from kohakuterrarium.utils.template import values_of
 
+asking = deferred("kohakuterrarium.packages.git_backend:asking")
 untried_note = deferred("kohakuterrarium.packages.install:untried_note")
 
 
 _KINDS = ("creatures", "terrariums")
+
+
+def _git_asks() -> AbstractContextManager[None]:
+    """Git may ask for a login while somebody sits at this terminal."""
+    return asking() if sys.stdin.isatty() else nullcontext()
 
 
 def _refused(text: object) -> None:
@@ -124,12 +132,13 @@ def install_cli(
     if ways:
         print(say("Installing {name}…", name=source), flush=True)
     try:
-        pkg_name = install_package_op(
-            source,
-            editable=editable,
-            name=name,
-            deps="never" if no_deps else "auto",
-        )
+        with _git_asks():
+            pkg_name = install_package_op(
+                source,
+                editable=editable,
+                name=name,
+                deps="never" if no_deps else "auto",
+            )
     except Exception as e:
         _refused(e)
         return 1
@@ -161,7 +170,8 @@ def uninstall_cli(name: str) -> int:
 def update_cli(target: str | None = None, update_all: bool = False) -> int:
     """Update installed git-backed packages."""
     if update_all:
-        rc, messages, updated, skipped = update_all_packages_op()
+        with _git_asks():
+            rc, messages, updated, skipped = update_all_packages_op()
         for msg in messages:
             _print_outcome(msg)
         counted = "{updated} updated, {skipped} left as they are."
@@ -176,7 +186,8 @@ def update_cli(target: str | None = None, update_all: bool = False) -> int:
     if not name:
         print(say(_WHICH, command="kt update --all"))
         return 1
-    rc, msg = update_package_op(name)
+    with _git_asks():
+        rc, msg = update_package_op(name)
     _print_outcome(msg)
     return rc
 

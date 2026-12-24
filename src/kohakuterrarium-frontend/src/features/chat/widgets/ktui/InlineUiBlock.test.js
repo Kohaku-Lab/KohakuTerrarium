@@ -59,46 +59,51 @@ describe("InlineUiBlock", () => {
     expect(w.emitted("say")).toEqual([["Order 2 cups"]])
   })
 
-  it("shows an error box with the source only for a block that cannot be drawn at all", () => {
-    const broken = mountBlock({ source: "<ui><card><text>x</card></ui>" })
-    expect(broken.get('[data-test="inline-ui-error"]').text()).toContain("mismatched </card>")
-    expect(broken.get("details pre").text()).toContain("<card><text>x</card>")
+  it("draws what a mistake leaves and shows the source only of a block with nothing in it", () => {
+    const wrong = mountBlock({
+      source: "<ui><card title=A tone={1 +}><text>x</card><blink>y</blink><tree/></ui>",
+    })
+    expect(wrong.find('[data-test="inline-ui-error"]').exists()).toBe(false)
+    expect(wrong.get(".ktui-card").text()).toContain("x")
+    expect(wrong.text()).toContain("y")
+    expect(wrong.findAll('[data-test="ktui-left-out"]')).toHaveLength(1)
+    const empty = mountBlock({ source: "<ui><state a={1}/></ui>" })
+    expect(empty.get('[data-test="inline-ui-error"] pre').text()).toContain("<state a={1}/>")
   })
 
-  it("draws a block with a bad prop, dropping only that prop, and notes what was skipped", () => {
-    const invalid = mountBlock({ source: "<ui><stack gap={12}><text>x</text></stack></ui>" })
-    expect(invalid.find('[data-test="inline-ui-error"]').exists()).toBe(false)
-    expect(invalid.find('[data-test="ktui"]').exists()).toBe(true)
-    expect(invalid.text()).toContain("x")
-    expect(invalid.get('[data-test="inline-ui-skipped"]').text()).toContain(
-      "root.gap: must be one of none, sm, md, lg",
-    )
-  })
-
-  it("while streaming keeps drawing and notes skipped parts only when the block ends", async () => {
+  it("works out a choice and a list from the state", async () => {
     const w = mountBlock({
-      source: '<ui><state n={1}/><stat label="N">{n}</stat>',
-      closed: false,
-      streaming: true,
+      source: `<ui><state n={1}/><badge tone={n > 1 ? "error" : "ok"}>b</badge>
+        <steps items={[{title: "A", status: n > 1 ? "done" : "todo"}]}/>
+        <button set={{n: 2}}>Next</button></ui>`,
     })
-    expect(w.get('[data-test="ktui-stat-value"]').text()).toBe("1")
-    await w.setProps({
-      source: '<ui><state n={1}/><stat label="N">{n}</stat><stat label="M',
+    expect(w.find(".ktui-badge.ktui-tone-success").exists()).toBe(true)
+    expect(w.find(".ktui-step-todo").exists()).toBe(true)
+    await buttons(w)[0].trigger("click")
+    expect(w.find(".ktui-badge.ktui-tone-danger").exists()).toBe(true)
+    expect(w.find(".ktui-step-done").exists()).toBe(true)
+  })
+
+  it("draws a card with a tone, an icon and its fields in columns", () => {
+    const w = mountBlock({
+      source: `<ui><card title="Build" tone="warning" icon="time" footer="2 min">
+        <kv columns={2} fields={[{label: "a", value: "1"}, {label: "b", value: "2"}]}/></card></ui>`,
     })
-    expect(w.findAll('[data-test="ktui-stat-value"]').map((s) => s.text())).toEqual(["1"])
-    await w.setProps({
-      source: '<ui><state n={1}/><stat label="N">{n}</stat><stat label="M">{ghost}</stat>',
-    })
-    expect(w.find('[data-test="inline-ui-error"]').exists()).toBe(false)
-    expect(w.findAll('[data-test="ktui-stat-value"]').map((s) => s.text())).toEqual(["1"])
-    await w.setProps({
-      source: '<ui><state n={1}/><stat label="N">{n}</stat><stat label="M">{ghost}</stat></ui>',
-      closed: true,
-    })
-    expect(w.find('[data-test="inline-ui-error"]').exists()).toBe(false)
-    expect(w.findAll('[data-test="ktui-stat-value"]').map((s) => s.text())).toEqual(["1"])
-    expect(w.text()).toContain("This part could not be shown")
-    expect(w.get('[data-test="inline-ui-skipped"]').text()).toContain("unknown name 'ghost'")
+    const card = w.get(".ktui-card-toned.ktui-callout-warning")
+    expect(card.find(".ktui-card-icon.i-carbon-time").exists()).toBe(true)
+    expect(card.get(".ktui-kv").element.style.getPropertyValue("--ktui-kv-columns")).toBe("2")
+    expect(card.text()).toContain("2 min")
+  })
+
+  it("keeps what it draws while the next part comes", async () => {
+    const first = '<ui><state n={1}/><stat label="N">{n}</stat>'
+    const w = mountBlock({ source: first, closed: false, streaming: true })
+    const values = () => w.findAll('[data-test="ktui-stat-value"]').map((s) => s.text())
+    expect(values()).toEqual(["1"])
+    await w.setProps({ source: `${first}<stat label="M` })
+    expect(values()[0]).toBe("1")
+    await w.setProps({ source: `${first}<stat label="M">{ghost}</stat></ui>`, closed: true })
+    expect(values()).toEqual(["1", "{ghost}"])
   })
 
   it("an empty streaming block shows a building placeholder, not an error", () => {
@@ -107,17 +112,21 @@ describe("InlineUiBlock", () => {
     expect(w.find('[data-test="inline-ui-error"]').exists()).toBe(false)
   })
 
-  it("a renderer crash becomes the error box instead of breaking the message", async () => {
+  it("a part whose drawing fails leaves its words, and the parts beside it stay", async () => {
     const Boom = defineComponent({
       setup() {
-        return () => {
-          throw new Error("kaboom")
-        }
+        throw new Error("kaboom")
       },
     })
-    const w = mountBlock({ source: SPLIT }, { global: { stubs: { UiTree: Boom } } })
+    const source = `<ui><card title="Plan"><steps items={["one", "two"]}/></card>
+      <stat label="N" value="7"/></ui>`
+    const w = mountBlock({ source }, { global: { stubs: { UiSteps: Boom } } })
     await flushPromises()
-    expect(w.get('[data-test="inline-ui-error"]').text()).toContain("kaboom")
+    expect(w.get('[data-test="ktui-words"]').text()).toContain("two")
+    expect(w.get('[data-test="ktui-stat-value"]').text()).toBe("7")
+    const whole = mountBlock({ source }, { global: { stubs: { UiTree: Boom } } })
+    await flushPromises()
+    expect(whole.get('[data-test="inline-ui-words"]').text()).toContain("two")
   })
 
   it("a page block offers Open in canvas with its source and title", async () => {
