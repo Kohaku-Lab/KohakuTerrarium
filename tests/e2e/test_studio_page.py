@@ -78,16 +78,18 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note = page.locator("[data-test=package-note]")
         note.get_by_text("An update keeps your changes").wait_for(timeout=SHOWN)
 
-        # In a narrow window the middle column stays wide enough to work in.
+        # In a narrow window the talk and the parts take turns.
         page.set_viewport_size({"width": 768, "height": 860})
-        page.wait_for_function(
-            "() => document.querySelector('[data-test=package-note]').clientWidth > 280"
-        )
+        note.wait_for(state="hidden", timeout=SHOWN)
+        page.locator("[data-test=raise-tab-parts]").click(timeout=SHOWN)
+        note.wait_for(timeout=SHOWN)
         page.set_viewport_size({"width": 1280, "height": 860})
 
+        page.locator("[data-test=raise-part-who]").click()
         about = page.get_by_placeholder("(no description)")
         assert about.input_value() == "Helps the crew."
         about.fill("Helps me.")
+        page.locator("[data-test=raise-parts-back]").click()
         page.locator("[data-test=creature-copy]").click()
         note.wait_for(state="hidden", timeout=SHOWN)
         page.get_by_role("button", name="Save", exact=True).click(timeout=SHOWN)
@@ -105,6 +107,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             lambda: _renamed(config, kept), what="the file, let go by the server"
         )
         config.mkdir()
+        page.locator("[data-test=raise-part-who]").click()
         about.fill("Helps us all.")
         save = page.get_by_role("button", name="Save", exact=True)
         save.click(timeout=SHOWN)
@@ -197,10 +200,13 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
             page.locator(f"[data-test={name}]").first.click(timeout=SHOWN)
 
         click("studio-starter-blank")
-        page.locator("[data-test=create-name]").fill("店員")
-        click("create-submit")
+        click("raise-name")
+        page.locator("[data-test=inline-name-input]").fill("店員", timeout=SHOWN)
+        page.keyboard.press("Enter")
 
         # From the creature: the new tool is plugged into it without being asked.
+        page.locator("[data-test=raise-name]", has_text="店員").wait_for(timeout=SHOWN)
+        click("raise-part-does")
         click("pool-make-own")
         click("create-kind-tools")
         page.locator("[data-test=create-name]").fill("reserve")
@@ -232,13 +238,15 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         click("open-in-studio")
         page.locator("[data-test=slot-open-reserve]").wait_for(timeout=SHOWN)
 
-        click("studio-rail-overview")
+        click("creature-back")
         click("studio-make-package")
         page.locator("[data-test=package-name]").fill("plant-shop")
         page.locator("[data-test=package-folder-input]").fill(str(kt.work))
         click("package-submit")
         click("package-open")
-        page.locator("h1", has_text="@plant-shop").wait_for(timeout=SHOWN)
+        page.locator("[data-test=studio-ws-switch]", has_text="plant-shop").wait_for(
+            timeout=SHOWN
+        )
         page.locator("[data-test=studio-creature-店員]").wait_for(timeout=SHOWN)
         assert not errors
 

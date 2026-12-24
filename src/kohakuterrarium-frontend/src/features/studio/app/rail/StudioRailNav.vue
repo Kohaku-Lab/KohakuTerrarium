@@ -24,7 +24,7 @@
       <span class="flex-1">{{ t("raise.start.parts") }}</span>
       <button type="button" class="-mr-0.5 i-carbon-add w-4 h-4 hover:text-iolite" :title="t('raise.start.byItself')" :aria-label="t('raise.start.byItself')" data-test="studio-rail-new-module" @click="goStudio({ view: 'new' })" />
     </div>
-    <p v-if="ws.isOpen && !modules.length" :class="EMPTY">{{ t("studioApp.nav.noModules") }}</p>
+    <p v-if="ws.isOpen && !modules.length" :class="EMPTY">{{ t("raise.start.noParts") }}</p>
     <template v-for="group in groups" :key="group.kind">
       <div class="px-3 pt-1.5 pb-0.5 flex items-center gap-1.5 kt-text-caption text-warm-500"><span :class="[group.icon, group.accent]" />{{ t(`studioApp.kind.${group.kind}.noun`) }}</div>
       <button v-for="m in group.items" :key="m.name" type="button" v-bind="itemLook(route.view === 'module' && route.kind === m.kind && route.name === m.name)" class="!pl-7" :data-test="`studio-rail-module-${m.kind}-${m.name}`" @click="goStudio({ view: 'module', kind: m.kind, name: m.name })">

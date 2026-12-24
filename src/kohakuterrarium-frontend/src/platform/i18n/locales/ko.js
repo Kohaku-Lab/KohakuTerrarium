@@ -1657,6 +1657,5 @@ export default {
   "studioApp.nav.creatures": "크리처",
   "studioApp.nav.modules": "모듈",
   "studioApp.nav.noCreatures": "아직 크리처가 없습니다.",
-  "studioApp.nav.noModules": "아직 모듈이 없습니다.",
   "studioApp.nav.terrariums": "테라리움",
 }

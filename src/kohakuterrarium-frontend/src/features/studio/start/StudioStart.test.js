@@ -5,9 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/features/studio/api/api", () => ({
   workspaceAPI: { get: vi.fn() },
   starterAPI: { list: vi.fn(async () => []) },
+  raiseAPI: { begin: vi.fn() },
+}))
+vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
+  default: { name: "NewSessionDialog", props: ["mode", "initialConfig"], template: "<i />" },
 }))
 
+import { raiseAPI } from "@/features/studio/api/api"
 import { _resetStudioRouteForTests, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { takeForKeeper } from "@/features/studio/raise/begun"
 import { sentence } from "@/features/studio/start/sentence"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import StudioStart from "./StudioStart.vue"
@@ -35,38 +41,53 @@ const SUMMARY = {
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  raiseAPI.begin.mockReset()
   sentence.value = ""
   _resetStudioRouteForTests()
 })
 
-async function open(summary = SUMMARY, props = {}) {
+async function open(summary = SUMMARY) {
   const ws = useStudioWorkspaceStore()
   ws.summary = summary
   ws.root = summary.root
-  const w = mount(StudioStart, { props, attachTo: document.body })
+  const w = mount(StudioStart, { attachTo: document.body })
   await flushPromises()
   return w
 }
 const at = (w, name) => w.find(`[data-test='${name}']`)
 
 describe("StudioStart", () => {
-  it("begins a creature with the sentence on Enter, once, and keeps the sentence over other pages", async () => {
+  it("makes a creature on Enter, once, for the keeper to build what the sentence says", async () => {
+    let made
+    raiseAPI.begin.mockReturnValue(new Promise((done) => (made = done)))
     const w = await open()
     const box = at(w, "studio-sentence-text")
     await box.trigger("keydown", { key: "Enter" })
-    expect(w.emitted("begin")).toBeUndefined()
     await box.setValue("  Read my mail ")
     await box.trigger("keydown", { key: "Enter", isComposing: true })
     await box.trigger("keydown", { key: "Enter", shiftKey: true })
-    expect(w.emitted("begin")).toBeUndefined()
+    expect(raiseAPI.begin).not.toHaveBeenCalled()
     await box.trigger("keydown", { key: "Enter" })
-    expect(w.emitted("begin")).toEqual([["Read my mail"]])
-    await w.setProps({ busy: true })
     await box.trigger("keydown", { key: "Enter" })
-    expect(w.emitted("begin")).toHaveLength(1)
+    expect(raiseAPI.begin).toHaveBeenCalledTimes(1)
+    made({ name: "new-creature" })
+    await flushPromises()
+    expect(useStudioRoute().route.value).toEqual({ view: "creature", name: "new-creature" })
+    expect(takeForKeeper("new-creature")).toContain("Read my mail")
+    expect(sentence.value).toBe("")
+    w.unmount()
+  })
+
+  it("keeps the sentence when no creature could be made, and says why", async () => {
+    raiseAPI.begin.mockRejectedValue(new Error("The disk is full"))
+    const w = await open()
+    await at(w, "studio-sentence-text").setValue("Read my mail")
+    await at(w, "studio-sentence-text").trigger("keydown", { key: "Enter" })
+    await flushPromises()
+    expect(at(w, "studio-refusal").text()).toBe("The disk is full")
     w.unmount()
     const again = await open()
-    expect(at(again, "studio-sentence-text").element.value).toBe("  Read my mail ")
+    expect(at(again, "studio-sentence-text").element.value).toBe("Read my mail")
     again.unmount()
   })
 
@@ -80,7 +101,10 @@ describe("StudioStart", () => {
     await at(w, "studio-creature-Post").trigger("click")
     expect(route.value).toEqual({ view: "creature", name: "post" })
     await at(w, "studio-terrarium-morning").trigger("click")
-    expect(w.emitted("team")).toEqual([[SUMMARY.terrariums[0]]])
+    expect(w.findComponent({ name: "NewSessionDialog" }).props()).toMatchObject({
+      mode: "terrarium",
+      initialConfig: "@/terrariums/morning",
+    })
     w.unmount()
   })
 

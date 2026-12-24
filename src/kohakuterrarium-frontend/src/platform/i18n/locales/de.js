@@ -1726,6 +1726,5 @@ export default {
   "studioApp.nav.creatures": "Kreaturen",
   "studioApp.nav.modules": "Module",
   "studioApp.nav.noCreatures": "Noch keine Kreaturen.",
-  "studioApp.nav.noModules": "Noch keine Module.",
   "studioApp.nav.terrariums": "Terrarien",
 }

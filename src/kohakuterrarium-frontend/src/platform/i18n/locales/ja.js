@@ -1684,6 +1684,5 @@ export default {
   "studioApp.nav.creatures": "クリーチャー",
   "studioApp.nav.modules": "モジュール",
   "studioApp.nav.noCreatures": "クリーチャーはまだありません。",
-  "studioApp.nav.noModules": "モジュールはまだありません。",
   "studioApp.nav.terrariums": "テラリウム",
 }
