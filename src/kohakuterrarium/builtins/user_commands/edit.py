@@ -36,7 +36,7 @@ class EditCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
         idx, content = _parse_args(args)
         if idx is None or not content:
             return UserCommandResult(

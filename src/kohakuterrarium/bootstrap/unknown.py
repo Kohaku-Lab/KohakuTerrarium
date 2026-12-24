@@ -94,7 +94,7 @@ def misnamed_hooks(plugin: Any) -> list[str]:
         meant = close_to(name, known)
         if meant or name.startswith(_HOOK_PREFIXES):
             said.append(
-                f"The plugin '{plugin.name}' has a method `{name}`, which is no hook of "
+                f"The plugin '{plugin.name}' has a method `{name}`, which is not a hook of "
                 f"KT{did_you_mean(name, known)}"
             )
     return said

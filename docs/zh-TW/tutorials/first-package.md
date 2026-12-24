@@ -292,7 +292,7 @@ __pycache__/
 | `No installed package has a tool 'reserv'; did you mean 'reserve'?` | 設定檔裡的名稱和 manifest 的不同 |
 | `There is no Python module 'shopkit.tool' in …` | manifest 的 `module` 和資料夾對不上 |
 | `shopkit.tools.reserve needs the Python module 'rapidfuzz', which is not installed …` | 少了一個函式庫，見下文 |
-| `The plugin 'order_limit' has a method pre_tool_exec, which is no hook of KT …` | hook 的名稱打錯了 |
+| `The plugin 'order_limit' has a method pre_tool_exec, which is not a hook of KT …` | hook 的名稱打錯了 |
 | `The plugin order_limit failed in pre_tool_execute, so it did nothing there: …` | hook 丟出了 `PluginBlockError` 以外的錯誤。那次呼叫照常執行，沒有經過它 |
 | `ReserveTool._execute returned a coroutine as output; an await is missing` | 工具裡少了一個 `await` |
 

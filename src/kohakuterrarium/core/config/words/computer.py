@@ -6,7 +6,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "磁盘满了，所以没办法写入 {path}。请清出一些空间。",
         "ディスクがいっぱいのため、{path} に書き込めませんでした。空きを作ってください。",
         "디스크가 가득 차서 {path}에 쓰지 못했습니다. 공간을 비워 주세요.",
-        "Der Datenträger ist voll, darum konnte {path} nicht geschrieben werden. Bitte Platz schaffen.",
+        "Der Datenträger ist voll, darum konnte {path} nicht geschrieben werden. Schaffe etwas Platz.",
     ),
     "This computer does not let KT use {path}. It may be read-only, belong to another account, or be held by another program such as an antivirus or OneDrive.": (
         "這台電腦不讓 KT 使用 {path}。它可能是唯讀、屬於另一個帳號，或正被別的程式佔用，例如防毒軟體或 OneDrive。",
@@ -19,7 +19,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "別的程式正在使用 {path}，例如防毒軟體或 OneDrive。等它放開後就能使用。",
         "别的程序正在使用 {path}，例如杀毒软件或 OneDrive。等它放开后就能使用。",
         "ほかのプログラム（ウイルス対策ソフトや OneDrive など）が {path} を使っています。そのプログラムが手放せば使えます。",
-        "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 놓아주면 쓸 수 있습니다.",
+        "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 사용을 끝내면 쓸 수 있습니다.",
         "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
     ),
     "{path} is on a disk that can only be read.": (
@@ -41,14 +41,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "找不到 {drive}。请接上那个磁盘，或改选别的文件夹。",
         "{drive} が見つかりません。そのドライブをつなぐか、別のフォルダーを選んでください。",
         "{drive}이(가) 없습니다. 그 드라이브를 연결하거나 다른 폴더를 고르세요.",
-        "{drive} ist nicht da. Das Laufwerk anschließen oder einen anderen Ordner wählen.",
+        "{drive} ist nicht da. Schließ das Laufwerk an oder wähle einen anderen Ordner.",
     ),
     "The disk of {path} gave an error. Look whether it is still in order.": (
         "{path} 所在的磁碟發生錯誤。請檢查磁碟是否正常。",
         "{path} 所在的磁盘发生错误。请检查磁盘是否正常。",
         "{path} のあるディスクでエラーが起きました。ディスクに問題がないか確かめてください。",
         "{path}이(가) 있는 디스크에서 오류가 났습니다. 디스크가 정상인지 확인하세요.",
-        "Der Datenträger von {path} meldete einen Fehler. Prüfen, ob er noch in Ordnung ist.",
+        "Der Datenträger von {path} meldete einen Fehler. Prüfe, ob er noch in Ordnung ist.",
     ),
     "{path} is not there. It was moved or deleted, or the drive it is on is not connected.": (
         "找不到 {path}。它可能被移動或刪除了，或是所在的磁碟沒有接上。",
@@ -62,7 +62,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "读不了 {path}。请检查它的 YAML 和文件权限。",
         "{path} を読めません。YAML とファイルの権限を確かめてください。",
         "{path}을(를) 읽을 수 없습니다. YAML과 파일 권한을 확인하세요.",
-        "{path} ist nicht lesbar. YAML und Dateirechte prüfen.",
+        "{path} ist nicht lesbar. Prüfe das YAML und die Dateirechte.",
     ),
     "Working directory does not exist: {path}": (
         "工作資料夾不存在：{path}",
@@ -74,8 +74,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Working directory is not a directory: {path}": (
         "工作資料夾不是資料夾：{path}",
         "工作文件夹不是文件夹：{path}",
-        "作業フォルダーがフォルダーではありません: {path}",
-        "작업 폴더가 폴더가 아닙니다: {path}",
+        "作業フォルダーに指定されたものはフォルダーではありません: {path}",
+        "작업 폴더로 지정한 경로가 폴더가 아닙니다: {path}",
         "Der Arbeitsordner ist kein Ordner: {path}",
     ),
 }

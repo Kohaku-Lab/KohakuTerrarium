@@ -9,8 +9,8 @@ export default {
     "lab.cost.andPlan": "the rest by your subscription",
     "lab.cost.unread": ({ n }) =>
       n === 1
-        ? "1 session could not be read; it is not in it."
-        : `${n} sessions could not be read; they are not in it.`,
+        ? "1 session could not be read and is not included."
+        : `${n}{n} sessions could not be read and are not included.`,
     "cost.subscription": "Part of your subscription",
     "cost.unknown": "Price unknown",
     "cost.byApi": "${usd} if paid by API",
@@ -86,7 +86,7 @@ export default {
     "cost.videos": "動画 {n} 本",
     "cost.unpricedMedia": "画像と動画 {n} 件は価格がわかりません",
     "cost.rates":
-      "{model}：100 万トークンあたり入力 {input}、キャッシュ {cached}、出力 {output} ドル",
+      "{model}：100 万トークンあたり入力 {input} ドル、キャッシュ {cached} ドル、出力 {output} ドル",
     "cost.noRates": "{model}：価格不明",
     "cost.readOn": "価格は各モデルの提供元の料金ページから {date} に確認したものです。",
   },

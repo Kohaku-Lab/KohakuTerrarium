@@ -318,7 +318,7 @@ Without `-e`, `kt install` makes a copy: install again after each change.
 | `No installed package has a tool 'reserv'; did you mean 'reserve'?` | the name in the config is not the one in the manifest |
 | `There is no Python module 'shopkit.tool' in …` | `module` in the manifest does not fit the folders |
 | `shopkit.tools.reserve needs the Python module 'rapidfuzz', which is not installed …` | a library is missing; see below |
-| `The plugin 'order_limit' has a method pre_tool_exec, which is no hook of KT …` | a slip in the name of a hook |
+| `The plugin 'order_limit' has a method pre_tool_exec, which is not a hook of KT …` | a slip in the name of a hook |
 | `The plugin order_limit failed in pre_tool_execute, so it did nothing there: …` | your hook raised something other than `PluginBlockError`. The call went on without it |
 | `ReserveTool._execute returned a coroutine as output; an await is missing` | an `await` is missing in the tool |
 

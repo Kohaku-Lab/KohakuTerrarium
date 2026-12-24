@@ -18,7 +18,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Error: {error}": (
         "錯誤：{error}",
         "错误：{error}",
-        "エラー: {error}",
+        "エラー：{error}",
         "오류: {error}",
         "Fehler: {error}",
     ),
@@ -26,7 +26,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Installing the Python libraries of these packages again: {names}": (
         "正在重新安裝這些套件的 Python 函式庫：{names}",
         "正在重新安装这些包的 Python 库：{names}",
-        "次のパッケージの Python ライブラリを入れ直しています: {names}",
+        "次のパッケージの Python ライブラリを入れ直しています：{names}",
         "다음 패키지의 Python 라이브러리를 다시 설치하는 중: {names}",
         "Die Python-Bibliotheken dieser Pakete werden neu installiert: {names}",
     ),
@@ -55,11 +55,11 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Start with:": (
         "這樣開始：",
         "这样开始：",
-        "始め方:",
+        "始め方：",
         "시작하려면:",
         "So geht es los:",
     ),
-    "Repair that, and install it once more: {command}": (
+    "Fix that, and install it once more: {command}": (
         "排除問題後，再安裝一次：{command}",
         "排除问题后，再安装一次：{command}",
         "問題を直してから、もう一度インストールしてください: {command}",
@@ -104,7 +104,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Failed to update {name}: {error}": (
         "無法更新 {name}：{error}",
         "无法更新 {name}：{error}",
-        "{name} を更新できませんでした: {error}",
+        "{name} を更新できませんでした：{error}",
         "{name}을(를) 업데이트하지 못했습니다: {error}",
         "{name} ließ sich nicht aktualisieren: {error}",
     ),
@@ -119,14 +119,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "No marketplace entry named '{name}'": (
         "市集裡沒有「{name}」。用 kt marketplace search 找找看",
         "市场里没有“{name}”。用 kt marketplace search 找找看",
-        "マーケットに「{name}」はありません。kt marketplace search で探せます",
-        "마켓에 '{name}'이(가) 없습니다. kt marketplace search로 찾아보세요",
+        "マーケットプレイスに「{name}」はありません。kt marketplace search で探せます",
+        "마켓플레이스에 '{name}'이(가) 없습니다. kt marketplace search로 찾아보세요",
         "Im Marktplatz gibt es kein '{name}'. Suche mit kt marketplace search",
     ),
     "No marketplace entry named '{name}' in source '{source}'": (
         "來源「{source}」裡沒有「{name}」",
         "来源“{source}”里没有“{name}”",
-        "提供元「{source}」に「{name}」はありません",
+        "取得元「{source}」に「{name}」はありません",
         "출처 '{source}'에 '{name}'이(가) 없습니다",
         "In der Quelle '{source}' gibt es kein '{name}'",
     ),
@@ -140,28 +140,28 @@ WORDS: dict[str, tuple[str, ...]] = {
     "{name}: version '{version}' not listed; available: {versions}": (
         "{name} 沒有 {version} 這個版本；有的是：{versions}",
         "{name} 没有 {version} 这个版本；有的是：{versions}",
-        "{name} にバージョン {version} はありません。あるもの: {versions}",
+        "{name} にバージョン {version} はありません。あるもの：{versions}",
         "{name}에는 {version} 버전이 없습니다. 있는 것: {versions}",
         "{name} gibt es nicht in Version {version}; vorhanden: {versions}",
     ),
     "Could not reach any configured marketplace source and no cache is available": (
         "連不上市集。看看這台電腦有沒有連上網路，再試一次",
         "连不上市场。看看这台电脑有没有连上网络，再试一次",
-        "マーケットにつながりません。ネットワークを確認してもう一度試してください",
-        "마켓에 연결할 수 없습니다. 네트워크를 확인하고 다시 해 보세요",
+        "マーケットプレイスにつながりません。ネットワークを確認してもう一度試してください",
+        "마켓플레이스에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요",
         "Der Marktplatz ist nicht erreichbar. Prüfe die Netzverbindung und versuche es noch einmal",
     ),
     "Refreshed. Packages in all sources: {count}": (
         "已更新。所有來源共有 {count} 個套件",
         "已更新。所有来源共有 {count} 个包",
-        "更新しました。すべての配布元のパッケージ数: {count}",
+        "更新しました。すべての取得元のパッケージ数：{count}",
         "새로 고쳤습니다. 모든 출처의 패키지 수: {count}",
         "Aktualisiert. Pakete in allen Quellen: {count}",
     ),
     "No source answered. Packages in stored lists: {count}": (
         "沒有任何來源回應。先前存下的清單裡有 {count} 個套件",
         "没有任何来源回应。之前存下的列表里有 {count} 个包",
-        "どの配布元からも応答がありません。保存済みの一覧のパッケージ数: {count}",
+        "どの取得元からも応答がありません。保存済みの一覧のパッケージ数：{count}",
         "응답한 출처가 없습니다. 저장된 목록의 패키지 수: {count}",
         "Keine Quelle hat geantwortet. Pakete in den gespeicherten Listen: {count}",
     ),
@@ -220,7 +220,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "terrariums": ("生態瓶", "生态瓶", "テラリウム", "테라리움", "Terrarien"),
     "No package is installed yet. Ready-made creatures: {command}": (
         "還沒有安裝套件。要現成的生物：{command}",
-        "还没有安装包。要现成的生物：{command}",
+        "还没有安装任何包。要现成的生物：{command}",
         "パッケージはまだありません。用意されたクリーチャーを入れるには: {command}",
         "아직 설치된 패키지가 없습니다. 준비된 크리처를 받으려면: {command}",
         "Noch ist kein Paket installiert. Fertige Kreaturen: {command}",
@@ -256,7 +256,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Install it, then start:": (
         "安裝它，然後開始：",
         "安装它，然后开始：",
-        "インストールして、始めます:",
+        "インストールして、始めます：",
         "설치한 다음 시작하세요:",
         "Installieren und starten:",
     ),
@@ -275,7 +275,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path} gibt es schon, und der Ordner ist nicht leer",
     ),
     # kt marketplace search
-    "Nothing fits.": (
+    "Nothing matches.": (
         "沒有符合的。",
         "没有符合的。",
         "当てはまるものはありません。",

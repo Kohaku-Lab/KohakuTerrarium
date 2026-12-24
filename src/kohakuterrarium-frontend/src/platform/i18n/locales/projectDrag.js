@@ -7,7 +7,7 @@ export default {
     "projectDrag.moveFailed": "Could not move the session to this project.",
     "projectDrag.reorderFailed": "Could not save the project order.",
     "projectDrag.external_creature_unsupported":
-      "Sessions with external or harness creatures cannot be moved.",
+      "Sessions with creatures that run outside KT cannot be moved.",
     "projectDrag.remote_node_unsupported": "Sessions on other machines cannot be moved.",
     "projectDrag.mixed_node_unsupported": "Sessions on several machines cannot be moved.",
     "projectDrag.mixed_workspace_unsupported":
@@ -71,7 +71,7 @@ export default {
     "projectDrag.cross_node_move": "移動先のプロジェクトは別のマシンにあります。",
     "projectDrag.sandbox_pinned": "サンドボックスがセッションの作業フォルダーを固定しています。",
     "projectDrag.pwd_unchanged": "このセッションはすでにこの作業フォルダーを使用しています。",
-    "projectDrag.pwd_change_pending": "作業フォルダーの切り替えはすでに保留中です。",
+    "projectDrag.pwd_change_pending": "作業フォルダーはすでに切り替え待ちです。",
     "projectDrag.workspace_unavailable":
       "このセッションのワークスペースを復元できないため、移動できません。",
   },
@@ -90,13 +90,13 @@ export default {
     "projectDrag.mixed_workspace_unsupported":
       "Die Kreaturen dieser Sitzung arbeiten in verschiedenen Ordnern, daher lässt sie sich nicht in ein anderes Projekt verschieben",
 
-    "projectDrag.target_missing": "Der Zielprojektordner existiert nicht mehr.",
+    "projectDrag.target_missing": "Der Ordner des Zielprojekts existiert nicht mehr.",
     "projectDrag.cross_node_move": "Das Zielprojekt befindet sich auf einer anderen Maschine.",
-    "projectDrag.sandbox_pinned": "Die Sandbox sperrt diese Sitzung auf ihren Arbeitsordner.",
+    "projectDrag.sandbox_pinned": "Die Sandbox bindet diese Sitzung an ihren Arbeitsordner.",
     "projectDrag.pwd_unchanged": "Die Sitzung verwendet bereits diesen Arbeitsordner.",
     "projectDrag.pwd_change_pending": "Ein Wechsel des Arbeitsordners steht bereits aus.",
     "projectDrag.workspace_unavailable":
-      "Der Arbeitsbereich konnte für die Verschiebung nicht wiederhergestellt werden.",
+      "Der Arbeitsbereich dieser Sitzung konnte zum Verschieben nicht wiederhergestellt werden.",
   },
   ko: {
     "projectDrag.pendingBadge": "변경 대기",

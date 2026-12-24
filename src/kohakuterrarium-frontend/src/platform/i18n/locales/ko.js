@@ -67,15 +67,15 @@ export default {
   "common.terrarium": "테라리움",
   "common.theme": "테마",
   "common.view": "보기",
-  "common.more": "더보기",
+  "common.more": "더 보기",
 
   "sessions.loading": "세션 불러오는 중...",
   "sessions.failedTitle": "세션을 불러오지 못했습니다",
   "sessions.noSaved": "저장된 세션이 없습니다",
-  "sessions.noSavedHint": "KT는 모든 세션을 자동으로 저장합니다. “새 세션”(으)로 시작하세요.",
+  "sessions.noSavedHint": "KT는 모든 세션을 자동으로 저장합니다. “새 세션”으로 시작하세요.",
   "sessions.searchPlaceholder": "제목, 요약, 폴더, 크리처, 대화에서 한 말",
   "sessions.noMatch": '"{query}"와 일치하는 세션이 없습니다',
-  "sessions.agentCount": ({ count }) => `크리처 ${count}개`,
+  "sessions.agentCount": ({ count }) => `크리처 ${count}마리`,
   "sessions.resuming": "재개 중...",
   "sessions.resumeConverts": "이 긴 세션을 새 형식으로 바꾸고 있습니다. 한 번만 하면 됩니다",
   "sessions.resumePhase.starting": "시작 중",
@@ -108,7 +108,7 @@ export default {
   "indexBuild.modelPlaceholder": "모델 (선택)",
   "indexBuild.dimensionsPlaceholder": "차원 (선택)",
   "indexBuild.rebuildWarning":
-    "다시 빌드는 기존 벡터 인덱스를 지우고 모든 이벤트를 다시 색인합니다.",
+    "다시 빌드하면 기존 벡터 인덱스를 지우고 모든 이벤트를 다시 색인합니다.",
   "indexBuild.build": "빌드",
   "indexBuild.rebuild": "다시 빌드",
   "indexBuild.cancelRunning": "빌드 취소",
@@ -121,8 +121,8 @@ export default {
   "registry.editFilesTitle": ({ name }) => `파일 편집: ${name}`,
   "registry.editFilesCount": ({ n }) => `편집 가능한 파일 ${n}개`,
   "registry.editPickFile": "왼쪽에서 편집할 파일을 선택하세요.",
-  "registry.editUnsaved": "저장되지 않은 변경 사항",
-  "registry.editDiscardConfirm": "저장되지 않은 변경 사항을 버리시겠습니까?",
+  "registry.editUnsaved": "저장하지 않은 변경",
+  "registry.editDiscardConfirm": "저장하지 않은 변경을 버릴까요?",
   "registry.fileSaved": ({ path }) => `${path} 저장됨`,
 
   "extensions.none": "확장을 찾을 수 없습니다. 패키지를 설치해 추가하세요.",
@@ -132,12 +132,12 @@ export default {
   "settings.sessionSummary.title": "세션 요약",
   "settings.sessionSummary.hint":
     "기록에서 세션을 나타내는 한 줄입니다. 모델이 쓰면 백그라운드에서 짧은 호출을 한 번 하고, 다른 선택지는 하지 않습니다.",
-  "settings.sessionSummary.source": "누가 쓰는지",
+  "settings.sessionSummary.source": "작성 방식",
   "settings.sessionSummary.source.llm": "모델",
   "settings.sessionSummary.source.compaction": "압축 요약",
   "settings.sessionSummary.source.heuristic": "첫 프롬프트",
-  "settings.sessionSummary.source.off": "끄기",
-  "settings.sessionSummary.every": "몇 턴마다 다시 쓰는지",
+  "settings.sessionSummary.source.off": "끔",
+  "settings.sessionSummary.every": "다시 쓰는 간격 (턴)",
   "settings.sessionSummary.model": "요약 모델",
   "settings.sessionSummary.override":
     "이 서버에서는 KT_SESSION_SUMMARY_SOURCE={value} 값이 우선합니다.",
@@ -149,26 +149,27 @@ export default {
   "advanced.colKind": "종류",
   "advanced.colSize": "크기",
   "advanced.colMtime": "수정",
-  "advanced.colActions": "동작",
+  "advanced.colActions": "작업",
   "advanced.download": "다운로드",
   "advanced.editTitle": ({ name }) => `설정 편집: ${name}`,
-  "advanced.newFileHint": "이 파일은 아직 존재하지 않습니다 — 저장하면 생성됩니다.",
+  "advanced.newFileHint": "아직 없는 파일입니다. 저장하면 만들어집니다.",
   "advanced.saved": ({ name }) => `${name} 저장됨`,
-  "advanced.notExist": "(미생성)",
+  "advanced.notExist": "(아직 없음)",
   "about.installWrapper": "(wrapper 관리 venv)",
   "about.installUser": "(사용자 설치)",
   "about.platform": "플랫폼",
   "about.installKind": "설치 종류",
   "about.uptime": "가동 시간",
   "about.mode": "모드",
-  "about.labBind": "Lab 바인드",
+  "about.labBind": "Lab 바인드 주소",
   "about.copy": "진단 정보 복사",
   "about.copied": "진단 정보를 클립보드에 복사했습니다",
-  "about.copyFailed": "클립보드를 사용할 수 없습니다 — 패널을 선택해 Ctrl-C도 가능합니다.",
+  "about.copyFailed":
+    "클립보드를 사용할 수 없습니다. 패널의 텍스트를 선택하고 Ctrl+C를 눌러도 됩니다.",
   "about.viewLogs": "로그 보기",
 
   "serverLogs.title": "서버 로그",
-  "serverLogs.follow": "팔로우",
+  "serverLogs.follow": "따라가기",
   "serverLogs.level": "레벨",
   "serverLogs.lines": "줄 수",
   "serverLogs.empty": "아직 로그 항목이 없습니다.",
@@ -188,7 +189,7 @@ export default {
   "settings.prefs.notificationPermission.unsupported": "사용 불가",
   "settings.prefs.notificationPermission.homescreen": "홈 화면에 추가 필요",
   "settings.prefs.notificationPermissionHint.default":
-    "시스템 알림을 보내려면 브라우저의 명시적 허용이 필요합니다.",
+    "시스템 알림을 보내려면 먼저 브라우저에서 허용해야 합니다.",
   "settings.prefs.notificationPermissionHint.denied":
     "알림이 차단되었습니다. 브라우저 사이트 설정에서 허용하세요.",
   "settings.prefs.notificationPermissionHint.unsupported":
@@ -209,20 +210,21 @@ export default {
   "attention.notify.waitingBody": "{target}이(가) 응답을 기다리고 있습니다.",
   "attention.notify.waitingBodySummary": "{target}이(가) 응답을 기다리고 있습니다: {summary}",
   "attention.notify.completedTitle": "KohakuTerrarium 응답 완료",
-  "attention.notify.completedBody": "{target}에 새로운 응답이 있습니다.",
-  "attention.notify.completedBodySummary": "{target}에 새로운 응답이 있습니다: {summary}",
+  "attention.notify.completedBody": "{target}의 답변이 준비되었습니다.",
+  "attention.notify.completedBodySummary": "{target}의 답변이 준비되었습니다: {summary}",
   "settings.prefs.attentionSound": "알림 소리",
   "settings.prefs.soundWaiting": "크리처가 기다릴 때 소리",
   "settings.prefs.soundCompletion": "답변이 끝나면 소리",
   "settings.prefs.faviconBadge": "브라우저 아이콘의 표시",
   "settings.prefs.desktopAttention": "데스크톱 창 알림",
-  "settings.prefs.desktopAttentionHint": "비활성 kt app 창을 깜박이거나 강조합니다.",
+  "settings.prefs.desktopAttentionHint":
+    "kt app 창이 비활성 상태일 때 창을 깜박이거나 표시해 알립니다.",
   "settings.desktop.terminalTitle": "터미널 명령",
   "settings.desktop.terminalHint":
     "이 앱의 런타임으로 어떤 터미널에서든 kt, kt-ui, kt-cli, kt-tui를 실행합니다.",
   "settings.desktop.terminalLocation": "{dir}에 설치됨",
   "settings.desktop.terminalReopen": "변경 사항을 적용하려면 새 터미널을 여세요.",
-  "settings.desktop.terminalFailed": "터미널 명령을 변경할 수 없습니다.",
+  "settings.desktop.terminalFailed": "터미널 명령을 변경하지 못했습니다.",
   "settings.desktop.autostartTitle": "로그인 시 시작",
   "settings.desktop.autostartHint": "로그인할 때 KohakuTerrarium을 자동으로 엽니다.",
   "settings.desktop.keychainTitle": "API 키를 시스템 키체인에 보관",
@@ -255,7 +257,7 @@ export default {
     "새 데스크톱 셸이 있는지 확인합니다. Python 런타임은 별도로 업데이트됩니다.",
   "settings.desktop.updateCheck": "업데이트 확인",
   "settings.desktop.updateCurrent": "최신 버전입니다.",
-  "settings.desktop.updateAvailable": "버전 {version}을(를) 사용할 수 있습니다.",
+  "settings.desktop.updateAvailable": "{version} 버전을 사용할 수 있습니다.",
   "settings.desktop.updateInstall": "설치 후 다시 시작",
   "settings.desktop.updateAvailableManual":
     "{version} 버전을 사용할 수 있습니다. 이 설치는 새 패키지를 내려받아 업데이트합니다.",
@@ -276,8 +278,7 @@ export default {
   "settings.keys.saved": "{provider}용 API 키가 저장되었습니다",
   "settings.keys.saveFailed": "키 저장 실패",
   "settings.keys.delete": "API 키 삭제",
-  "settings.keys.deleteConfirm": ({ provider }) =>
-    `${provider}에 저장된 API 키를 삭제하시겠습니까?`,
+  "settings.keys.deleteConfirm": ({ provider }) => `${provider}에 저장된 API 키를 삭제할까요?`,
   "settings.keys.deleted": ({ provider }) => `${provider}의 API 키를 삭제했습니다`,
   "settings.keys.deleteFailed": "API 키 삭제 실패",
   "settings.models.deleteConfirm": "이 모델을 삭제할까요?",
@@ -292,7 +293,7 @@ export default {
   "settings.models.deleteFailed": "삭제 실패",
   "settings.backends.name": "제공자 이름",
   "settings.backends.backendType": "백엔드 종류",
-  "settings.backends.baseUrl": "기본 URL",
+  "settings.backends.baseUrl": "Base URL",
   "settings.backends.providerName": "제공자 식별 이름",
   "settings.backends.providerNameHint":
     "제공자 고유 도구가 대조하는 호환 키입니다. 기본값은 제공자 이름입니다. 'codex'로 설정하면 직접 운영하는 엔드포인트에서 Codex 호환 도구를 쓸 수 있습니다.",
@@ -301,33 +302,34 @@ export default {
     "제공자가 직접 처리하는 도구입니다(예: image_gen). 선택하면 이 제공자로 실행되는 모든 크리처에 자동으로 추가됩니다.",
 
   "settings.mcp.deleteConfirm": "이 MCP 서버를 제거할까요?",
-  "settings.mcp.none": "구성된 MCP 서버가 없습니다",
+  "settings.mcp.none": "설정된 MCP 서버가 없습니다",
   "settings.mcp.addServer": "MCP 서버 추가",
   "settings.mcp.name": "이름 *",
   "settings.mcp.transport": "전송 방식",
-  "settings.mcp.command": "명령어 *",
+  "settings.mcp.command": "명령 *",
   "settings.mcp.args": "인수(공백 구분)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "서버 추가",
   "settings.mcp.nameTaken": "같은 이름의 서버가 이미 있습니다. 저장하면 기존 서버를 대체합니다.",
   "settings.mcp.replace": "대체",
-  "settings.mcp.added": 'MCP 서버 "{name}"이 추가되었습니다',
+  "settings.mcp.added": 'MCP 서버 "{name}"이(가) 추가되었습니다',
   "settings.mcp.addFailed": "MCP 서버 추가 실패",
-  "settings.mcp.removed": 'MCP 서버 "{name}"이 제거되었습니다',
+  "settings.mcp.removed": 'MCP 서버 "{name}"이(가) 제거되었습니다',
   "settings.mcp.editTitle": ({ name }) => `MCP 서버 편집: ${name}`,
   "settings.mcp.nameImmutable":
     "이름은 리소스 식별자입니다. 이름을 바꾸려면 삭제 후 다시 추가하세요.",
-  "settings.mcp.argsHint": "공백으로 구분된 인자입니다 (셸과 동일).",
+  "settings.mcp.argsHint": "공백으로 구분한 인수입니다(셸과 같음).",
   "settings.mcp.env": "환경 변수",
-  "settings.mcp.envHint": "한 줄에 KEY=값 하나씩.",
+  "settings.mcp.envHint": "한 줄에 KEY=value 하나씩 적습니다.",
   "settings.mcp.headers": "HTTP 헤더",
-  "settings.mcp.headersHint": "한 줄에 Name: value 하나씩. 예: Authorization: Bearer your-token.",
-  "settings.mcp.connectTimeout": "연결 타임아웃 (초)",
+  "settings.mcp.headersHint":
+    "한 줄에 Name: value 하나씩 적습니다. 예: Authorization: Bearer your-token.",
+  "settings.mcp.connectTimeout": "연결 제한 시간 (초)",
   "settings.mcp.connectTimeoutPlaceholder": "(선택)",
   "settings.mcp.testConnection": "연결 테스트",
   "settings.mcp.testOk": ({ tools, ms }) => `연결됨 · 도구 ${tools}개 · ${ms}ms`,
   "settings.mcp.testFailed": "연결 실패",
-  "settings.mcp.usedByN": ({ n }) => `${n}개 크리처에서 사용 중`,
+  "settings.mcp.usedByN": ({ n }) => `${n}마리의 크리처가 사용 중`,
   "settings.mcp.usageNone": "설치된 크리처나 테라리움에서 참조되지 않습니다.",
   "settings.mcp.saved": ({ name }) => `MCP 서버 "${name}"이(가) 저장되었습니다`,
   "settings.mcp.saveFailed": "MCP 서버 저장 실패",
@@ -345,7 +347,7 @@ export default {
     "https://host/sse 같은 SSE 엔드포인트가 있는 오래된 서버 전용입니다.",
   "settings.account.shortTermWindow": "단기 구간",
   "settings.account.weeklyWindow": "주간 구간",
-  "settings.account.resets": "{value} 후 재설정",
+  "settings.account.resets": "초기화: {value}",
   "settings.account.used": "{value}% 사용됨",
   "settings.account.credits": "크레딧",
   "settings.account.unlimited": "무제한",
@@ -355,8 +357,8 @@ export default {
   "settings.account.notLoggedIn": "Codex에 로그인되지 않았습니다.",
   "settings.account.noDataYet":
     "아직 사용량 데이터가 없습니다. 새로고침하면 최신 상태를 가져옵니다.",
-  "settings.account.defaultLimit": "기본 제한",
-  "settings.account.resetCredit": "속도 제한 초기화",
+  "settings.account.defaultLimit": "기본 한도",
+  "settings.account.resetCredit": "사용 한도 초기화",
   "settings.account.resetRedeem": "사용",
   "settings.account.resetExpires": "만료 {value}",
   "settings.account.resetRedeemed": "초기화권을 사용했습니다",
@@ -374,8 +376,9 @@ export default {
   "settings.account.grok.extraCreditsLabel": "추가 크레딧",
   "settings.account.grok.cliSignIn": "Grok CLI 로그인",
   "settings.account.codex.title": "Codex",
-  "settings.account.codex.loadFailed": "Codex 사용량을 새로 고치지 못했습니다.",
-  "settings.account.codex.stale": "{value} 기준 Codex 사용량을 표시합니다. 새로 고치지 못했습니다.",
+  "settings.account.codex.loadFailed": "Codex 사용량을 새로고침하지 못했습니다.",
+  "settings.account.codex.stale":
+    "{value} 기준 Codex 사용량을 표시합니다. 새로고침하지 못했습니다.",
   "settings.account.grok.title": "Grok",
   "settings.account.grok.weekly": "주간 공유 한도",
   "settings.account.grok.monthly": "월간 공유 한도",
@@ -386,8 +389,8 @@ export default {
   "settings.account.grok.unknown": "알 수 없음",
   "settings.account.grok.source": "출처: {value}",
   "settings.account.grok.sharedPool": "모든 제품이 위 한도를 함께 사용합니다.",
-  "settings.account.grok.loadFailed": "Grok 사용량을 새로 고치지 못했습니다.",
-  "settings.account.grok.stale": "{value} 기준 Grok 사용량을 표시합니다. 새로 고치지 못했습니다.",
+  "settings.account.grok.loadFailed": "Grok 사용량을 새로고침하지 못했습니다.",
+  "settings.account.grok.stale": "{value} 기준 Grok 사용량을 표시합니다. 새로고침하지 못했습니다.",
   "settings.account.grok.notLoggedIn":
     "Grok에 로그인하지 않았습니다. 이 컴퓨터에서 Grok CLI로 로그인하세요.",
   "settings.account.grok.authExpired":
@@ -419,12 +422,12 @@ export default {
   "chat.inlineUi.copied": "복사됨",
   "chat.inlineUi.check": "확인",
   "chat.inlineUi.correct": "정답",
-  "chat.inlineUi.wrong": "아쉬워요. 정답은 {answer}입니다.",
+  "chat.inlineUi.wrong": "아쉽습니다. 정답은 {answer}입니다.",
   "chat.inlineUi.retry": "다시 시도",
   "chat.inlineUi.drawing": "그리는 중…",
   "chat.inlineUi.emptyHtml": "빈 보기",
   "chat.inlineUi.start": "시작",
-  "chat.inlineUi.pause": "일시정지",
+  "chat.inlineUi.pause": "일시 중지",
   "chat.inlineUi.reset": "초기화",
   "chat.inlineUi.timeUp": "시간 종료",
   "chat.inlineUi.rate": "{max}점 중 {n}점",
@@ -465,7 +468,7 @@ export default {
   "app.fullscreen": "전체 화면",
   "app.exitFullscreen": "전체 화면 종료",
   "app.loadError": "앱을 불러올 수 없습니다: {error}",
-  "chat.file.outside": "이 파일은 크리처의 작업 디렉터리 밖에 있어 표시하지 않습니다.",
+  "chat.file.outside": "이 파일은 크리처의 작업 폴더 밖에 있어 표시하지 않습니다.",
   "chat.file.missing": "파일이 없습니다(이동되었거나 삭제되었을 수 있습니다).",
   "chat.file.directory": "파일이 아니라 폴더입니다.",
   "chat.file.denied": "이 파일을 읽을 수 없습니다.",
@@ -475,13 +478,12 @@ export default {
   "chat.file.remote":
     "이 크리처가 있는 컴퓨터의 KohakuTerrarium이 너무 오래되어 파일을 표시할 수 없습니다. 그 컴퓨터에서 업데이트하세요.",
   "chat.file.away": "이 파일이 있는 컴퓨터가 지금 연결되어 있지 않습니다.",
-  "chat.file.notRunning": "작업 디렉터리의 파일을 읽으려면 이 세션을 시작하세요.",
+  "chat.file.notRunning": "작업 폴더의 파일을 읽으려면 이 세션을 시작하세요.",
   "chat.file.invalid": "올바른 파일 경로가 아닙니다.",
   "chat.file.failed": "파일을 읽을 수 없습니다: {error}",
   "chat.file.loading": "파일을 불러오는 중…",
-  "chat.file.imageSource":
-    "여기에는 작업 디렉터리 안의 이미지나 data:image/ URL만 표시할 수 있습니다.",
-  "chat.file.dataSource": "여기에는 작업 디렉터리 안의 데이터 파일만 사용할 수 있습니다.",
+  "chat.file.imageSource": "여기에는 작업 폴더 안의 이미지나 data:image/ URL만 표시할 수 있습니다.",
+  "chat.file.dataSource": "여기에는 작업 폴더 안의 데이터 파일만 사용할 수 있습니다.",
   "chat.file.badData":
     "이 파일에는 읽을 수 있는 표가 없습니다. CSV, TSV, JSON 또는 JSON Lines를 사용하세요.",
   "chat.file.noColumn": "파일에 “{name}” 열이 없습니다. 있는 열: {columns}",
@@ -497,7 +499,7 @@ export default {
   "app.allowAlways": "항상 허용",
   "app.allowHint": "이 페이지는 {hosts}에서 불러오고 데이터를 보낼 수 있습니다",
   "app.allowAlwaysHint": "모든 페이지가 {hosts}에서 불러오고 데이터를 보낼 수 있습니다",
-  "app.hosts": "모든 페이지가 불러오고 보낼 수 있는 호스트",
+  "app.hosts": "모든 페이지가 데이터를 주고받을 수 있는 호스트",
   "app.hostsHint": "페이지 위에서 허용한 호스트입니다.",
   "app.hostRemove": "제거",
   "app.dismiss": "닫기",
@@ -511,7 +513,7 @@ export default {
   "chat.awaitsLink": "연결되면 보냄",
   "chat.awaitsLinkHint": "KT가 지금 응답하지 않습니다. 응답하는 대로 자동으로 보냅니다.",
   "chat.unsent": "보내지 않음",
-  "chat.unsentHint": "이 메시지는 크리처에게 전달되지 않았습니다. 보내거나 거둬들이세요.",
+  "chat.unsentHint": "이 메시지는 크리처에게 전달되지 않았습니다. 보내거나 취소하세요.",
   "chat.unsentSend": "이 메시지 보내기",
   "chat.queued": "대기 중",
   "chat.waitingResult": "{name} 결과",
@@ -528,7 +530,7 @@ export default {
   "chat.sendMessage": "메시지 보내기",
   "chat.clearConfirm": "대화 컨텍스트를 지울까요? 채팅 기록은 세션에 그대로 보존됩니다.",
   "chat.attachmentTooLarge": "{name}의 크기는 {size}로, 첨부 한도 {limit}을(를) 넘습니다.",
-  "chat.given.picture": "이 모델은 그림을 볼 수 없어 {name}의 이름과 위치만 받습니다.",
+  "chat.given.picture": "이 모델은 이미지를 볼 수 없어 {name}의 이름과 위치만 받습니다.",
   "chat.given.sound": "{name}: 크리처는 이름과 위치만 받으며, 내용을 직접 보거나 듣지는 않습니다.",
   "chat.given.pages": "{name}: 긴 PDF는 크리처가 필요한 쪽만 읽습니다.",
   "chat.given.rest": "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다.",
@@ -537,7 +539,7 @@ export default {
     "{name}: 메시지에 담기에는 커서 크리처의 ‘attachments’ 폴더에 저장되고, 크리처가 직접 엽니다.",
   "chat.given.folder": "{name}은(는) 폴더입니다. 안의 파일을 첨부하거나 메시지에 경로를 적으세요.",
   "chat.given.noRoom":
-    "{name}은(는) 채널에 담기에 너무 큽니다. 크리처 하나에게 주거나 메시지에 경로를 적으세요.",
+    "{name}은(는) 채널에 담기에 너무 큽니다. 크리처 한 마리에게 주거나 메시지에 경로를 적으세요.",
   "chat.given.notSaved":
     "연결이 끊겨 {name}을(를) 저장하지 못했습니다. 메시지는 그대로 있으니 다시 연결되면 보내세요.",
   "chat.attachmentNotImage": "{name}은(는) 인식할 수 있는 이미지가 아닙니다.",
@@ -570,8 +572,8 @@ export default {
   "status.selectModel": "모델 선택",
 
   "status.value.running": "실행 중",
-  "status.value.idle": "유휴",
-  "status.value.queued": "대기 중",
+  "status.value.idle": "대기 중",
+  "status.value.queued": "순서 대기",
   "status.value.done": "완료",
   "status.value.error": "오류",
   "status.value.queue": "큐",
@@ -588,7 +590,7 @@ export default {
   "graph.node.privileged": "특권 노드",
   "graph.node.tools": "등록된 도구",
   "graph.node.toolCount": "도구 {count}개",
-  "graph.node.subagentCount": "하위 에이전트 {count}개",
+  "graph.node.subagentCount": "하위 {count}개",
   "graph.channel.members": "보냄 {senders} · 받음 {listeners}",
   "graph.channel.summary":
     "보내는 크리처 {senders} · 듣는 크리처 {listeners} · 메시지 {messages}개",
@@ -609,7 +611,7 @@ export default {
   "graph.view.bus": "버스",
   "graph.view.network": "네트워크",
   "graph.view.networkHint":
-    "누가 누구와 연결되어 있는지 보여 줍니다. 크리처와 채널을 교차가 가장 적게 배치합니다. 여기서 연결을 편집하세요.",
+    "누가 누구와 연결되어 있는지 보여 줍니다. 크리처와 채널을 노드로, 선이 가장 적게 겹치도록 배치합니다. 여기서 연결을 편집하세요.",
   "graph.bus.creatures": "크리처",
   "graph.bus.channels": "채널",
   "graph.bus.wires": "출력 연결",
@@ -633,7 +635,7 @@ export default {
   "graph.flow.hub": "특권 노드 {n}개 모두",
   "graph.flow.hubHint": "이 세션의 모든 특권 노드가 공유하는 연결은 여기서 시작합니다",
   "graph.flow.privilegedHint":
-    "특권 노드: 모든 채널에 닿을 수 있습니다. 그려진 선은 일을 보내고 결과를 받는 곳입니다",
+    "특권 노드: 모든 채널을 사용할 수 있습니다. 그려진 선은 일을 보내고 결과를 받는 곳입니다",
   "graph.group.privileged": "특권 노드",
   "graph.layer.privilegedListen": "특권 노드 수신",
   "graph.layer.privilegedSend": "특권 노드 발신",
@@ -677,10 +679,11 @@ export default {
   "graph.edge.promptPlaceholder": "비워 두면 기본 전달 메시지를 사용합니다",
   "graph.edge.explain.via":
     "메시지는 다음 채널을 거쳐 전달됩니다: {channels}. 참여는 각 크리처에서 편집하세요.",
-  "graph.edge.explain.lineage": "대상은 원본이 만든 크리처입니다. 이 연결은 참고용입니다.",
-  "graph.edge.explain.direct": "원본은 특권 노드이므로 대상에게 직접 메시지를 보낼 수 있습니다.",
+  "graph.edge.explain.lineage": "대상 크리처는 출발 크리처가 만들었습니다. 이 연결은 참고용입니다.",
+  "graph.edge.explain.direct":
+    "출발 크리처는 특권 노드이므로 대상 크리처에게 직접 메시지를 보낼 수 있습니다.",
   "graph.edge.explain.directAssigned":
-    "원본이 대상의 직접 채널에 보내므로 메시지가 바로 전달됩니다.",
+    "출발 크리처가 대상 크리처의 직접 채널에 보내므로 메시지가 바로 전달됩니다.",
   "graph.confirm.splits": "세션이 {n}개로 나뉩니다:",
   "graph.confirm.removeCreature": "{name}을(를) 제거할까요?",
   "graph.confirm.removeCreatureBody":
@@ -689,10 +692,10 @@ export default {
   "graph.confirm.privileged": "이 크리처는 그래프 전체를 바꿀 수 있습니다.",
   "graph.confirm.removeChannel": "{name} 채널을 제거할까요?",
   "graph.confirm.removeChannelBody":
-    "크리처 {n}개가 {name}에서 분리됩니다. 기록은 세션 파일에 남습니다.",
+    "크리처 {n}마리가 {name}에서 분리됩니다. 기록은 세션 파일에 남습니다.",
   "graph.confirm.stopSession": "{name} 세션을 중지할까요?",
   "graph.confirm.stopSessionBody":
-    "아직 작업 중인 크리처가 있습니다. {n}개가 모두 중지됩니다. 세션은 나중에 재개할 수 있습니다.",
+    "아직 작업 중인 크리처가 있습니다. {n}마리가 모두 중지됩니다. 세션은 나중에 재개할 수 있습니다.",
   "graph.action.remove": "제거",
   "graph.action.stopSession": "세션 중지",
   "graph.action.cancel": "취소",
@@ -734,7 +737,7 @@ export default {
   "graph.summary.sample": "예시 데이터",
   "graph.summary.sampleData": "예시",
   "graph.summary.keys": "포트를 끌어 연결 · Del 제거 · Enter 채팅 · F 화면 맞춤 · / 검색",
-  "graph.legend.wire": "출력 연결: 턴이 끝날 때의 텍스트를 다른 크리처에게",
+  "graph.legend.wire": "출력 연결: 턴이 끝날 때 나온 텍스트를 다른 크리처에게 전달",
   "graph.legend.ping": "알림만: 내용 없는 연결",
   "graph.legend.sendPort": "보내기 포트: 채널로 끌거나, 크리처로 끌면 새 채널이 생깁니다",
   "graph.legend.wirePort": "연결 포트: 크리처로 끌면 출력을 연결합니다",
@@ -809,15 +812,15 @@ export default {
   // ─── Studio (isolated /studio/* section) ─────────────────────────
   "studio.home.title": "KohakuTerrarium Studio",
   "studio.home.subtitle": "브라우저에서 크리처, 도구, 플러그인을 작성하세요.",
-  "studio.home.openWorkspace": "워크스페이스 열기",
+  "studio.home.openWorkspace": "작업 공간 열기",
   "studio.home.pickFolder": "찾아보기…",
   "studio.home.openButton": "열기",
-  "studio.home.useCwd": "서버 cwd 사용",
+  "studio.home.useCwd": "서버의 현재 폴더 사용",
   "studio.home.recent": "최근",
-  "studio.home.noRecent": "아직 연 워크스페이스가 없습니다.",
+  "studio.home.noRecent": "아직 연 작업 공간이 없습니다.",
   "studio.home.hint":
-    "워크스페이스는 아무 폴더나 사용할 수 있습니다. Studio는 처음 저장할 때 크리처/ 및 모듈/ 하위 디렉터리를 만듭니다.",
-  "studio.home.errorOpen": "워크스페이스를 열 수 없습니다:",
+    "아무 폴더나 작업 공간으로 쓸 수 있습니다. Studio는 처음 저장할 때 creatures/ 및 modules/ 하위 폴더를 만듭니다.",
+  "studio.home.errorOpen": "작업 공간을 열 수 없습니다:",
 
   "studio.dashboard.creatures": "크리처",
   "studio.dashboard.modules": "모듈",
@@ -825,7 +828,7 @@ export default {
   "studio.dashboard.newModule": "새 모듈",
   "studio.dashboard.noCreatures": "아직 크리처가 없습니다.",
   "studio.dashboard.noModules": "아직 모듈이 없습니다.",
-  "studio.dashboard.switchWorkspace": "워크스페이스 전환",
+  "studio.dashboard.switchWorkspace": "작업 공간 전환",
   "studio.dashboard.refreshing": "새로고침",
   "studio.dashboard.deleteCreature": "크리처 삭제",
   "studio.dashboard.deleteConfirmTitle": "크리처 삭제",
@@ -834,7 +837,8 @@ export default {
   "studio.dashboard.deletedMessage": '"{name}"을(를) 삭제했습니다',
   "studio.dashboard.sourceManifest": "매니페스트",
   "studio.dashboard.sourcePackage": ({ name }) => `패키지: ${name}`,
-  "studio.dashboard.readOnlyModule": "{source}에 선언되어 있습니다. 풀에서 크리처에 연결하세요.",
+  "studio.dashboard.readOnlyModule":
+    "{source}에 선언되어 있습니다. 크리처 편집기의 ‘사용할 수 있는 것’에서 크리처에 추가하세요.",
 
   "studio.newCreature.title": "새 크리처",
   "studio.newCreature.name": "이름",
@@ -849,8 +853,8 @@ export default {
   "studio.newCreature.baseConfigPlaceholder": "@kt-biome/creatures/general",
   "studio.newCreature.description": "설명(선택 사항)",
   "studio.newCreature.descriptionPlaceholder": "이 크리처의 용도를 입력하세요.",
-  "studio.newCreature.create": "생성",
-  "studio.newCreature.creating": "생성 중…",
+  "studio.newCreature.create": "만들기",
+  "studio.newCreature.creating": "만드는 중…",
 
   "studio.newModule.title": "새 모듈",
   "studio.newModule.kind": "종류",
@@ -861,10 +865,10 @@ export default {
     "잘못된 이름입니다. 공백, 슬래시, 맨 앞의 점은 사용할 수 없습니다.",
   "studio.newModule.nameExists": "이 이름의 모듈이 이미 있습니다.",
   "studio.newModule.editorNote":
-    "시작용 파일이 작성됩니다. 생성한 뒤 모듈 편집기에서 폼, 실행 본문, 문서를 편집할 수 있습니다.",
-  "studio.newModule.create": "생성",
-  "studio.newModule.creating": "생성 중…",
-  "studio.newModule.created": "{kind}/{name} 스캐폴드를 생성했습니다",
+    "기본 파일이 만들어집니다. 그 뒤 모듈 편집기에서 양식, 실행 코드, 문서를 편집할 수 있습니다.",
+  "studio.newModule.create": "만들기",
+  "studio.newModule.creating": "만드는 중…",
+  "studio.newModule.created": "{kind}/{name}의 기본 파일을 만들었습니다",
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name}을(를) kohaku.yaml에 추가했습니다`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name}은(는) 이미 kohaku.yaml에 있습니다`,
 
@@ -914,7 +918,7 @@ export default {
   "studio.compact.atMost": "시작 토큰 수",
   "studio.compact.atMostHint": "이 수에 먼저 도달해도 압축합니다. 비우면 임계값만 봅니다.",
   "studio.compact.target": "목표",
-  "studio.compact.targetHint": "압축 후 줄일 최대 토큰 대비 비율입니다(0-1).",
+  "studio.compact.targetHint": "압축한 뒤 남길 크기입니다. 최대 토큰에 대한 비율(0-1)로 적습니다.",
   "studio.compact.keepRecentTurns": "최근 턴 유지",
 
   // ─── Identity (new keys) ────────────────────────────────────
@@ -952,7 +956,7 @@ export default {
   "studio.frame.unsaved": "저장되지 않음",
   "studio.frame.notSaved": "저장하지 못했습니다. 변경 내용은 그대로 있습니다: {reason}",
 
-  "studio.common.loading": "로드 중…",
+  "studio.common.loading": "불러오는 중…",
   "studio.common.error": "오류",
   "studio.common.cancel": "취소",
   "studio.common.confirm": "확인",
@@ -976,7 +980,7 @@ export default {
   "studio.creature.identity.temperature": "온도",
 
   "studio.creature.systemPrompt.title": "시스템 프롬프트",
-  "studio.creature.systemPrompt.none": "(구성된 시스템 프롬프트 없음)",
+  "studio.creature.systemPrompt.none": "(설정된 시스템 프롬프트 없음)",
   "studio.creature.systemPrompt.modeConcat": "{base}의 프롬프트 뒤에 이어집니다",
   "studio.creature.systemPrompt.modeReplace": "바탕이 된 크리처의 프롬프트를 대신합니다",
 
@@ -989,7 +993,7 @@ export default {
   "studio.creature.modules.collapse": "접기",
 
   "studio.schema.optional": "선택 사항",
-  "studio.schema.noOptions": "(이 모듈에는 구성 가능한 옵션이 없습니다)",
+  "studio.schema.noOptions": "(이 모듈에는 설정할 수 있는 옵션이 없습니다)",
 
   "studio.creature.advanced.historySearch": "기록 검색 / 임베딩",
   "studio.creature.advanced.mcp": "MCP 서버",
@@ -1020,7 +1024,7 @@ export default {
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "양식",
-  "studio.module.mode.simpleHint": "폼 기반 편집기입니다. 대부분의 도구에 안전합니다.",
+  "studio.module.mode.simpleHint": "양식으로 편집합니다. 대부분의 도구에 안전합니다.",
   "studio.module.mode.raw": "전체 파일",
   "studio.module.mode.rawHint": "전체 Python 소스를 직접 편집합니다.",
   "studio.module.raw.auto": "파일로만 편집 가능",
@@ -1031,30 +1035,30 @@ export default {
   "studio.module.warnings": ({ n }) => `경고 ${n}개`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
-    `${kind}용 폼 기반 편집기는 아직 연결되어 있지 않습니다.`,
+    `${kind}용 양식 편집기는 아직 연결되어 있지 않습니다.`,
   "studio.module.simpleNotAvailableHint": "위의 '전체 파일'로 전환해 편집하세요.",
 
   "studio.module.guard.notEditable": ({ kind, name }) =>
     `${kind}/${name}은(는) 여기에서 편집할 수 없습니다.`,
   "studio.module.guard.hint":
-    "이 모듈은 워크스페이스 밖에 선언되어 있습니다. Studio는 <root>/modules/ 아래의 파일만 편집합니다.",
+    "이 모듈은 작업 공간 밖에 선언되어 있습니다. Studio는 <root>/modules/ 아래의 파일만 편집합니다.",
 
   "studio.module.notFound.title": ({ kind, name }) =>
-    `${kind}/${name}에 해당하는 워크스페이스 파일이 없습니다.`,
-  "studio.module.notFound.hint": "Studio에서 생성하거나 이름이 올바른지 확인하세요.",
+    `${kind}/${name}에 해당하는 작업 공간 파일이 없습니다.`,
+  "studio.module.notFound.hint": "Studio에서 만들거나 이름이 올바른지 확인하세요.",
 
   "studio.module.preview.schemaTitle": "크리처가 설정할 수 있는 옵션",
   "studio.module.preview.usedInTitle": "사용 중인 크리처",
   "studio.module.preview.renameTitle": "이름을 바꾸면 기존 연결이 깨집니다",
   "studio.module.preview.renameHint": ({ old, count }) =>
-    `${count}개의 크리처가 현재 ${old}을(를) 연결하고 있습니다. 해당 연결을 업데이트하지 않고 이름을 바꾸면 런타임에 실패합니다.`,
+    `${count}마리의 크리처가 현재 ${old}을(를) 연결하고 있습니다. 해당 연결을 업데이트하지 않고 이름을 바꾸면 런타임에 실패합니다.`,
 
   "studio.module.form.identity": "기본 정보",
   "studio.module.form.toolName": "도구 이름",
   "studio.module.form.toolNameHint":
     "모델이 호출할 때 쓰는 이름이자 파일 이름입니다. like_this 형태로 씁니다.",
   "studio.module.form.className": "클래스 이름",
-  "studio.module.form.classNameHint": "PascalCase입니다. 비워 두면 도구 이름에서 파생됩니다.",
+  "studio.module.form.classNameHint": "PascalCase로 씁니다. 비워 두면 도구 이름에서 만듭니다.",
   "studio.module.form.description": "설명",
   "studio.module.form.descriptionHint": "모델이 사용할지 정할 때 읽는 한 줄입니다.",
   "studio.module.form.descriptionPlaceholder": "이 도구가 하는 일.",
@@ -1085,13 +1089,12 @@ export default {
     "크리처가 사용법을 찾아볼 때 읽는 내용입니다. 모듈 옆에 있는 Markdown 파일입니다.",
   "studio.module.doc.tabLabel": "문서",
   "studio.module.doc.headTitle": ({ name }) => `문서 — ${name}`,
-  "studio.module.doc.confirmClose":
-    "문서에 저장되지 않은 변경 사항이 있습니다. 저장하지 않고 닫을까요?",
+  "studio.module.doc.confirmClose": "문서에 저장하지 않은 변경이 있습니다. 저장하지 않고 닫을까요?",
 
   // ─── Sub-agent form ─────────────────────────────────────────
   "studio.module.form.subagentName": "하위 에이전트 이름",
   "studio.module.form.subagentNameHint":
-    "스네이크 케이스입니다. 컨트롤러는 이 이름으로 하위 에이전트에 작업을 보냅니다.",
+    "snake_case로 씁니다. 컨트롤러는 이 이름으로 하위 에이전트에 작업을 보냅니다.",
   "studio.module.form.subagentModel": "모델",
   "studio.module.form.subagentModelHint":
     "이 하위 에이전트를 특정 모델로 실행합니다. 상속으로 두면 상위 크리처의 모델을 사용합니다.",
@@ -1104,7 +1107,7 @@ export default {
     "파일 수정 도구(write / edit)를 허용합니다. 꼭 필요하지 않으면 꺼 두세요.",
   "studio.module.form.subagentTools": "허용된 도구",
   "studio.module.form.subagentToolsHint":
-    "워크스페이스 / 패키지 / 내장 카탈로그에서 선택하세요. 이 하위 에이전트 안에서는 선택한 도구만 호출할 수 있습니다.",
+    "작업 공간 / 패키지 / 내장 카탈로그에서 선택하세요. 이 하위 에이전트 안에서는 선택한 도구만 호출할 수 있습니다.",
   "studio.module.form.systemPrompt": "시스템 프롬프트",
   "studio.module.form.systemPromptHint":
     "이 하위 에이전트가 따르는 역할과 제약입니다. Markdown 형식입니다.",
@@ -1112,7 +1115,7 @@ export default {
   // ─── Trigger form ───────────────────────────────────────────
   "studio.module.form.triggerName": "트리거 클래스 이름",
   "studio.module.form.triggerNameHint":
-    "파스칼 케이스입니다. Python 클래스 이름으로 사용됩니다(예: MyTrigger).",
+    "PascalCase로 씁니다. Python 클래스 이름으로 사용됩니다(예: MyTrigger).",
   "studio.module.form.triggerSetup": "Setup 메타데이터",
   "studio.module.form.universal": "범용(setup-tool) 트리거",
   "studio.module.form.universalHint":
@@ -1130,29 +1133,29 @@ export default {
 
   // ─── Input / Output form ────────────────────────────────────
   "studio.module.form.ioClassNameHint":
-    "파스칼 케이스입니다. 이 모듈의 Python 클래스 이름으로 사용됩니다.",
+    "PascalCase로 씁니다. 이 모듈의 Python 클래스 이름으로 사용됩니다.",
   "studio.module.form.ioBody": ({ method }) => `${method} 본문`,
   "studio.module.form.ioInputHint":
     "비동기 본문입니다. TriggerEvent를 반환합니다(중지하려면 None).",
-  "studio.module.form.ioOutputHint": "비동기 본문입니다. 대상 표면으로 내용을 내보냅니다.",
+  "studio.module.form.ioOutputHint": "비동기 본문입니다. 내용을 출력 대상으로 보냅니다.",
 
   // ─── Plugin form ────────────────────────────────────────────
   "studio.module.form.pluginName": "플러그인 이름",
   "studio.module.form.pluginNameHint":
-    "스네이크 케이스입니다. 크리처는 이를 plugins: 아래에 나열합니다.",
+    "snake_case로 씁니다. 크리처 설정의 plugins: 아래에 이 이름을 적습니다.",
   "studio.module.form.priority": "우선순위",
   "studio.module.form.priorityHint":
     "0-100. 숫자가 낮을수록 pre-hook에서는 먼저, post-hook에서는 나중에 실행됩니다.",
   "studio.module.form.optionsSchema": "옵션 스키마",
   "studio.module.form.optionsSchemaHint":
-    "크리처가 `options:` 아래에 전달할 수 있는 키입니다. .py 옆에 <name>.schema.json으로 저장되며, 크리처 편집기는 각 키에 대한 실제 폼을 렌더링합니다.",
+    "크리처가 `options:` 아래에 전달할 수 있는 키입니다. .py 옆에 <name>.schema.json으로 저장되며, 크리처 편집기에 키마다 입력 양식이 표시됩니다.",
   "studio.module.form.hooks": "훅",
   "studio.module.form.hooksHint":
-    "이 플러그인이 수신할 프레임워크 이벤트를 선택하세요. 각 훅은 아래에 자체 메서드 본문을 가집니다.",
+    "이 플러그인이 수신할 프레임워크 이벤트를 선택하세요. 아래에 훅마다 메서드 본문이 하나씩 표시됩니다.",
   "studio.module.form.hookBodies": "훅 본문",
 
   "studio.module.optionsSchema.intro":
-    "각 행은 이 플러그인의 `options:` 딕셔너리 아래 키 하나를 설명합니다. 이 플러그인을 연결한 크리처는 원시 JSON 편집기 대신 각 키에 대한 폼을 받습니다.",
+    "각 행은 이 플러그인의 `options:` 딕셔너리에 들어가는 키 하나를 설명합니다. 이 플러그인을 연결한 크리처에는 JSON 편집기 대신 이 키들의 입력 양식이 표시됩니다.",
 
   // ─── Tools multi-select ─────────────────────────────────────
   "studio.module.tools.searchPlaceholder": "도구 검색…",
@@ -1172,13 +1175,13 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
   "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",
-  "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
+  "cluster.site.creatureCount": ({ n }) => `크리처 ${n}마리`,
   "cluster.chat.crossSiteBadge": "컴퓨터 간",
   "cluster.spawn.label": "실행 위치",
   "cluster.disconnect.title": "컴퓨터 연결 끊김",
   "cluster.disconnect.body": ({ site }) =>
     `${site}의 연결이 끊겼습니다. 돌아오면 채팅이 이어집니다.`,
-  "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 로 전달되는 컴퓨터 간 채널",
+  "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast로 전달되는 컴퓨터 간 채널",
   "cluster.settings.title": "컴퓨터",
   "cluster.settings.headers.site": "컴퓨터",
   "cluster.settings.headers.status": "상태",
@@ -1204,7 +1207,7 @@ export default {
   "cluster.wizard.copied": "명령을 복사했습니다",
   "cluster.wizard.copyFailed": "클립보드를 사용할 수 없습니다. 명령을 직접 복사하세요.",
   "cluster.wizard.runHint":
-    "그 컴퓨터에서 실행하세요. 자신의 ~/.kohakuterrarium을 유지하며 준비되면 연결합니다.",
+    "그 컴퓨터에서 실행하세요. 그 컴퓨터는 자체 ~/.kohakuterrarium을 사용하며, 준비되면 연결됩니다.",
 
   "common.back": "뒤로",
   "resumeImages.title": "이전 이미지를 사용할 수 없음",
@@ -1219,15 +1222,15 @@ export default {
     "안전하게 바꿀 수 없는 참조가 있습니다. 사용할 수 없는 파일을 복원한 뒤 다시 시도하세요.",
   "resumeImages.retry": "다시 시도",
   "resumeImages.replace": "메모로 바꾸고 재개",
-  "workspaceResume.title": "워크스페이스를 사용할 수 없음",
+  "workspaceResume.title": "작업 공간을 사용할 수 없음",
   "workspaceResume.body":
-    "저장된 워크스페이스를 사용할 수 없습니다. 기존 폴더를 고르면 없어진 워크스페이스 그룹만 바뀝니다. 저장된 기록을 보거나 재개하지 않고 취소할 수도 있습니다.",
+    "저장된 작업 공간을 사용할 수 없습니다. 기존 폴더를 고르면 없어진 작업 공간 그룹만 바뀝니다. 저장된 기록을 보거나 재개하지 않고 취소할 수도 있습니다.",
   "workspaceResume.viewHistory": "기록 보기",
   "workspaceResume.cancel": "취소",
   "workspaceResume.chooseFolder": "폴더 선택",
   "workspaceResume.remotePathHint":
     "{node}의 폴더를 나열할 수 없습니다. 거기에 있는 폴더의 경로를 입력하세요.",
-  "workspaceResume.remotePathPlaceholder": "그 컴퓨터의 절대 폴더 경로",
+  "workspaceResume.remotePathPlaceholder": "그 컴퓨터에 있는 폴더의 절대 경로",
 
   "common.clear": "지우기",
   "common.confirm": "확인",
@@ -1276,14 +1279,14 @@ export default {
   "software.progress.background": "백그라운드에서 계속",
   "software.progress.line": "KT 업데이트 중, {percent}%",
   "software.progress.lost":
-    "연결이 끊겨 진행 상황을 더 표시할 수 없습니다. 페이지를 새로 고쳐 설치된 버전을 확인하세요.",
+    "연결이 끊겨 진행 상황을 더 표시할 수 없습니다. 페이지를 새로고침해 설치된 버전을 확인하세요.",
   "software.restart": "새 버전을 사용하려면 앱을 종료했다가 다시 실행하세요.",
   "software.build": "빌드 {id}",
   "software.status.current": "최신 버전입니다",
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
   "software.status.reinstall": "새 버전 {version}은(는) 다시 설치해야 합니다",
   "software.reinstall.how":
-    "더 새로운 Python이 필요한데 업데이트로는 설치되지 않습니다. 웹사이트에서 지금 KT 위에 다시 설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
+    "더 새로운 Python이 필요한데 업데이트로는 설치되지 않습니다. 웹사이트에서 KT를 받아 지금 설치된 KT 위에 다시 설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
   "software.status.container":
     "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
   "software.status.unmanaged":
@@ -1302,7 +1305,7 @@ export default {
   "software.mode.manual": "자동으로 확인하지 않음",
   "software.mode.notify-on-launch": "시작할 때 알림",
   "software.mode.auto-on-launch": "시작할 때 설치",
-  "software.channel.title": "어떤 버전을 쓸지",
+  "software.channel.title": "사용할 버전",
   "software.channel.stable": "안정",
   "software.channel.beta": "베타",
   "software.channel.nightly": "나이틀리",
@@ -1323,7 +1326,8 @@ export default {
   "settings.providers.addCustom": "제공자 추가",
   "settings.providers.noCustom": "아직 사용자 지정 제공자가 없습니다.",
   "settings.providers.packageTitle": "패키지 제공자",
-  "settings.providers.packageHint": "설치된 패키지가 제공합니다. 제거하려면 패키지를 삭제하세요.",
+  "settings.providers.packageHint":
+    "설치된 패키지가 제공합니다. 없애려면 해당 패키지를 제거하세요.",
   "settings.providers.packageManaged": "자체 로그인",
   "settings.providers.packageKey": "API 키",
   "settings.providers.fromPackage": "{name} 패키지 제공",
@@ -1381,7 +1385,7 @@ export default {
   "shell.stats.newest": "가장 최근",
   "shell.stats.sessionsOverview": "세션 개요",
   "shell.stats.liveActivity": "실시간 활동",
-  "shell.stats.workspace": "워크스페이스",
+  "shell.stats.workspace": "작업 공간",
   "shell.stats.providers": "제공자",
   "shell.stats.mcpServers": "MCP 서버",
   "shell.stats.system": "시스템",
@@ -1395,7 +1399,7 @@ export default {
   "shell.stats.errors": "오류",
   "shell.stats.latency": "지연 시간",
   "shell.stats.latencyWindow": "최근 5분",
-  "shell.stats.latencyEmpty": "아직 측정값이 없습니다. 턴을 한 번 실행한 뒤 새로 고치세요.",
+  "shell.stats.latencyEmpty": "아직 측정값이 없습니다. 턴을 한 번 실행한 뒤 새로고침하세요.",
   "shell.stats.tokens": "토큰",
   "shell.stats.tokensSinceUptime": "시작 이후 · 가동 {uptime}",
   "shell.stats.tokensEmpty": "아직 토큰 사용 기록이 없습니다.",
@@ -1435,7 +1439,7 @@ export default {
   "settings.desktop.materialTitle": "창 재질",
   "settings.desktop.materialHint":
     "Windows 11에서 사이드바 배경을 반투명하게 합니다. 앱을 다시 시작하면 적용됩니다.",
-  "settings.desktop.material.none": "끄기",
+  "settings.desktop.material.none": "끔",
   "settings.desktop.material.auto": "시스템 설정 따르기",
   "settings.desktop.material.mica": "Mica",
   "settings.desktop.material.acrylic": "Acrylic",
@@ -1507,10 +1511,10 @@ export default {
   "auth.account.noTokens": "아직 API 토큰이 없습니다.",
   "auth.account.created": "생성",
   "auth.account.lastUsed": "마지막 사용",
-  "auth.account.revoke": "취소",
+  "auth.account.revoke": "무효화",
   "auth.account.revokeConfirm":
-    '"{name}" 토큰을 취소할까요? 이 토큰을 쓰는 클라이언트가 작동하지 않게 됩니다.',
-  "auth.account.revoked": "토큰을 취소했습니다.",
+    '"{name}" 토큰을 무효화할까요? 이 토큰을 쓰는 클라이언트가 작동하지 않게 됩니다.',
+  "auth.account.revoked": "토큰을 무효화했습니다.",
   "admin.portal.title": "관리",
   "codexLogin.title": "Codex에 로그인",
   "codexLogin.starting": "인증을 시작하는 중…",
@@ -1569,8 +1573,8 @@ export default {
   "lab.new.run": "{name} 실행",
   "lab.studio.open": "Studio에서 {name} 열기",
   "lab.studio.edit": "Studio에서 수정",
-  "lab.new.mode.creature": "크리처 하나",
-  "lab.new.mode.creature.hint": "크리처 하나로 시작합니다. 나중에 스스로 팀을 늘릴 수 있습니다",
+  "lab.new.mode.creature": "크리처 한 마리",
+  "lab.new.mode.creature.hint": "크리처 한 마리로 시작합니다. 나중에 스스로 팀을 늘릴 수 있습니다",
   "lab.new.mode.terrarium": "팀",
   "lab.new.mode.terrarium.hint": "이미 연결된 여러 크리처로 시작합니다",
   "lab.new.name": "이름",
@@ -1631,7 +1635,7 @@ export default {
   "lab.history.projectEmpty": "이 프로젝트에 저장된 세션이 없습니다.",
   "lab.history.openAll": "전체 기록",
   "lab.restore.restoring": "서버를 다시 시작한 뒤 세션 {n}개를 복원하는 중…",
-  "lab.restore.failed": "세션 {n}개를 되살리지 못했습니다",
+  "lab.restore.failed": "세션 {n}개를 복원하지 못했습니다",
   "lab.restore.killed": "다시 시작하면서 작업 {n}개가 중단되었습니다. 해당 크리처에게 알렸습니다",
   "lab.restore.retry": "다시 시도",
   "lab.restore.dismiss": "닫기",
@@ -1641,9 +1645,9 @@ export default {
   "lab.recent": "최근",
   "lab.recentPanel.allRunning": "모두 실행 중이며 왼쪽에 있습니다.",
   "lab.nothingRunning": "실행 중인 것이 없음",
-  "lab.count.workingWord": "개 작업 중",
-  "lab.count.creatures": "크리처 {n}개",
-  "lab.count.working": "{n}개 작업 중",
+  "lab.count.workingWord": "마리 작업 중",
+  "lab.count.creatures": "크리처 {n}마리",
+  "lab.count.working": "{n}마리 작업 중",
   "lab.count.machines": "컴퓨터 {n}대",
   "lab.graphAll": "그래프",
   "lab.graphAll.hint": "실행 중인 모든 세션의 그래프",
@@ -1663,7 +1667,7 @@ export default {
   "lab.focus.sessions": "실행 중인 세션",
   "lab.hero.title": "세션 시작하기",
   "lab.hero.hint":
-    "크리처 하나로도, 채널에서 대화하는 팀으로도 시작할 수 있습니다. 크리처는 나중에 자기 팀을 늘릴 수 있습니다.",
+    "크리처 한 마리로도, 채널에서 대화하는 팀으로도 시작할 수 있습니다. 크리처는 나중에 자기 팀을 늘릴 수 있습니다.",
   "lab.stats.open": "통계 열기",
   "lab.stats.disk": "디스크 {n}",
   "studioApp.nav.overview": "개요",

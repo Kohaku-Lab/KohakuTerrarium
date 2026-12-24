@@ -89,7 +89,7 @@ def test_doctor_tells_what_is_open_in_the_language_of_the_user(zh):
     ) == set()
     approvals.choose(False)
     count, title, *_ = open_things_lines()
-    assert count == "開放的事：1"
+    assert count == "對外開放的項目：1"
     assert "不會先問" in title
 
 

@@ -149,6 +149,7 @@ const sidebarStructure = {
     "dev/internals.md",
     "dev/dependency-graph.md",
     "dev/frontend.md",
+    "dev/languages.md",
     "dev/testing.md",
   ],
   /** Old addresses of renamed pages; each leads to the new one. */

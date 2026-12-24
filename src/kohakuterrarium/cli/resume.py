@@ -129,7 +129,7 @@ def resume_cli(
     path = resolve_session(query, last=last, elsewhere=True)
     if path is None:
         if query:
-            none = "No session fits '{query}'. All of them: {command}"
+            none = "No session matches '{query}'. All of them: {command}"
             left = "No session chosen for: {query}"
             text = none if none_fits(query) else left
             print(say(text, query=query, command="kt resume"), file=sys.stderr)

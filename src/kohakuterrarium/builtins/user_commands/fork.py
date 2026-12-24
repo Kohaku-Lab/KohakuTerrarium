@@ -81,7 +81,9 @@ class ForkCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if not agent or agent.session_store is None:
-            return UserCommandResult(error=say("No agent / session store in context."))
+            return UserCommandResult(
+                error=say("There is no creature here, or no saved session.")
+            )
         event_id, name = _parse_args(args)
         store = agent.session_store
         if event_id is None:

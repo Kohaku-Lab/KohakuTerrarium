@@ -304,7 +304,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `l` | the creature listens to the channel, or no longer |
 | `m` | the creature's model |
 | `t` | stop the creature, or start it again |
-| `x` | remove the creature or the channel whose name it is on |
+| `x` | remove the creature or the channel whose name is selected |
 | `e` | change the channel, or how many the creature may spawn |
 | `a` | add a creature |
 | `n` | a new channel |
@@ -324,7 +324,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `←→` | logs, events, the system prompt, tool calls |
 | `w` | another creature's records |
 | `/` | find in what is listed |
-| `↑ ↓` | the record above, below; on the newest one it follows what comes |
+| `↑ ↓` | the record above, below; on the newest one, new records are followed |
 | **On the Settings page** | |
 | `space` | switch on, off |
 | `w` | another creature's settings |

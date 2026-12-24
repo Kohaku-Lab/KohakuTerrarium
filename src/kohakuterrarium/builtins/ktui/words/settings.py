@@ -9,14 +9,14 @@ WORDS = {
         "이 세션",
         "Diese Sitzung",
     ),
-    "Your KT": ("你的 KT", "你的 KT", "あなたの KT", "내 KT", "Dein KT"),
+    "Your KT": ("你的 KT", "你的 KT", "この KT", "내 KT", "Dein KT"),
     "Read only": ("唯讀", "只读", "読み取り専用", "읽기 전용", "Schreibgeschützt"),
     "display": ("顯示", "显示", "表示", "표시", "Anzeige"),
     "models": ("模型", "模型", "モデル", "모델", "Modelle"),
     "your models": (
         "你的模型",
         "你的模型",
-        "あなたのモデル",
+        "自分のモデル",
         "내 모델",
         "deine Modelle",
     ),
@@ -25,7 +25,7 @@ WORDS = {
         "變更從下一次請求開始生效。",
         "更改从下一次请求开始生效。",
         "変更は次のリクエストから反映されます。",
-        "다음 요청부터 바뀝니다.",
+        "변경 사항은 다음 요청부터 적용됩니다.",
         "Änderungen gelten ab der nächsten Anfrage.",
     ),
     "Extra abilities and limits. Changes apply at once.": (
@@ -52,8 +52,8 @@ WORDS = {
     ),
     "Triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "What wakes the creature by itself. The creature sets them.": (
-        "自動叫醒生物的東西，由生物自己設定。",
-        "自动唤醒生物的东西，由生物自己设定。",
+        "會自動叫醒生物的觸發條件，由生物自己設定。",
+        "会自动唤醒生物的触发条件，由生物自己设定。",
         "クリーチャーを自動で起こすもの。クリーチャーが自分で設定します。",
         "크리처를 저절로 깨우는 것. 크리처가 직접 정합니다.",
         "Was die Kreatur von selbst weckt. Die Kreatur legt sie an.",
@@ -69,7 +69,7 @@ WORDS = {
     "Your models": (
         "你的模型",
         "你的模型",
-        "あなたのモデル",
+        "自分のモデル",
         "내 모델",
         "Deine Modelle",
     ),
@@ -81,8 +81,8 @@ WORDS = {
         "MCP-Server",
     ),
     "Servers with tools for every creature.": (
-        "提供工具給每個生物的伺服器。",
-        "提供工具给每个生物的服务器。",
+        "提供工具給每隻生物的伺服器。",
+        "提供工具给每只生物的服务器。",
         "すべてのクリーチャーにツールを提供するサーバー。",
         "모든 크리처에게 도구를 제공하는 서버.",
         "Server mit Werkzeugen für alle Kreaturen.",
@@ -133,7 +133,7 @@ WORDS = {
     "{n}, {off} off": (
         "{n}，關了 {off}",
         "{n}，关了 {off}",
-        "{n}、{off} オフ",
+        "{n} 個、{off} 個オフ",
         "{n}, {off} 꺼짐",
         "{n}, {off} aus",
     ),
@@ -176,7 +176,7 @@ WORDS = {
     "newer: {model}": (
         "有較新的：{model}",
         "有更新的：{model}",
-        "新しいもの: {model}",
+        "新しいもの：{model}",
         "더 새 모델: {model}",
         "neuer: {model}",
     ),
@@ -219,13 +219,13 @@ WORDS = {
     ),
     # what enter does
     "add one": ("新增", "添加", "追加", "추가", "hinzufügen"),
-    "browse": ("瀏覽", "浏览", "参照", "둘러보기", "stöbern"),
+    "browse": ("瀏覽", "浏览", "一覧を見る", "둘러보기", "stöbern"),
     # modules
     "native tool": (
         "原生工具",
         "原生工具",
         "ネイティブツール",
-        "네이티브 도구",
+        "제공자 기본 도구",
         "natives Werkzeug",
     ),
     "switch on": ("開啟", "开启", "オンにする", "켜기", "einschalten"),
@@ -377,7 +377,7 @@ WORDS = {
         "等生物空闲下来再换",
         "クリーチャーの手が空くまで待ってください",
         "크리처가 쉴 때까지 기다리세요",
-        "warte, bis die Kreatur untätig ist",
+        "warte, bis die Kreatur bereit ist",
     ),
     "this creature has no folder to switch": (
         "這隻生物沒有可以更換的資料夾",
@@ -437,8 +437,7 @@ WORDS = {
         "자동: 터미널의 배경을 따릅니다",
         "automatisch: wie der Hintergrund des Terminals",
     ),
-    "GNU screen counts lines and dots as two columns, so nothing stands in its place. "
-    "Put `cjkwidth off` into ~/.screenrc and start screen again.": (
+    "GNU screen counts lines and dots as two columns, so everything is out of place. Put `cjkwidth off` into ~/.screenrc and start screen again.": (
         "GNU screen 把線條和圓點算成兩格寬，畫面會錯位。請在 ~/.screenrc 加上 "
         "`cjkwidth off`，再重新開 screen。",
         "GNU screen 把线条和圆点算成两格宽，画面会错位。请在 ~/.screenrc 加上 "
@@ -447,11 +446,9 @@ WORDS = {
         "`cjkwidth off` を書いて、screen を開き直してください。",
         "GNU screen이 선과 점을 두 칸으로 세어 화면이 어긋납니다. ~/.screenrc에 "
         "`cjkwidth off`를 넣고 screen을 다시 여세요.",
-        "GNU screen zählt Linien und Punkte als zwei Spalten, deshalb steht nichts an "
-        "seinem Platz. `cjkwidth off` in ~/.screenrc eintragen und screen neu starten.",
+        "GNU screen zählt Linien und Punkte als zwei Spalten, deshalb steht nichts an seinem Platz. Trage `cjkwidth off` in ~/.screenrc ein und starte screen neu.",
     ),
-    "This terminal draws lines and dots two columns wide, so nothing stands in its place. "
-    "Set its characters of ambiguous width to narrow.": (
+    "This terminal draws lines and dots two columns wide, so everything is out of place. Set its characters of ambiguous width to narrow.": (
         "這個終端機把線條和圓點畫成兩格寬，畫面會錯位。請在終端機的設定裡把"
         "「寬度不明確的字元」改成窄（半形）。",
         "这个终端把线条和圆点画成两格宽，画面会错位。请在终端的设置里把"
@@ -460,15 +457,13 @@ WORDS = {
         "「曖昧な幅の文字」を狭く（半角に）してください。",
         "이 터미널은 선과 점을 두 칸 너비로 그려 화면이 어긋납니다. 터미널 설정에서 "
         "너비가 모호한 문자를 좁게 바꾸세요.",
-        "Dieses Terminal zeichnet Linien und Punkte zwei Spalten breit, deshalb steht "
-        "nichts an seinem Platz. Zeichen mit unklarer Breite in seinen Einstellungen auf "
-        "schmal stellen.",
+        "Dieses Terminal zeichnet Linien und Punkte zwei Spalten breit, deshalb steht nichts an seinem Platz. Stelle in seinen Einstellungen Zeichen mit unklarer Breite auf schmal.",
     ),
     "auto follows this computer": (
         "自動：跟隨這台電腦",
         "自动：跟随这台电脑",
         "自動ではこのコンピューターに合わせます",
-        "자동은 이 컴퓨터를 따릅니다",
+        "자동: 이 컴퓨터의 언어를 따릅니다",
         "automatisch: wie dieser Computer",
     ),
     "Tool calls": (
@@ -517,28 +512,28 @@ WORDS = {
         "需要输入时通知",
         "入力待ちを通知",
         "입력 필요 시 알림",
-        "Bei erforderlicher Eingabe benachrichtigen",
+        "Benachrichtigung: wartet",
     ),
     "a notification when an approval waits": (
         "有東西等你確認時通知",
         "有东西等你确认时通知",
         "承認を待っているときに通知します",
         "승인을 기다릴 때 알림",
-        "eine Mitteilung, wenn eine Freigabe wartet",
+        "eine Benachrichtigung, wenn eine Freigabe wartet",
     ),
     "Notify: finished": (
         "回答完成時通知",
         "回答完成时通知",
         "完了を通知",
         "응답 완료 시 알림",
-        "Bei Abschluss benachrichtigen",
+        "Benachrichtigung: fertig",
     ),
     "a notification when a turn ends": (
         "一輪結束時通知",
         "一轮结束时通知",
         "ターンが終わると通知します",
         "턴이 끝나면 알림",
-        "eine Mitteilung, wenn ein Zug endet",
+        "eine Benachrichtigung, wenn eine Runde endet",
     ),
     "Bell": ("鈴聲", "铃声", "ベル", "벨", "Ton"),
     "a bell with each notification": (
@@ -546,7 +541,7 @@ WORDS = {
         "每次通知都响铃",
         "通知のたびに音を鳴らします",
         "알림마다 벨 소리",
-        "ein Ton zu jeder Mitteilung",
+        "ein Ton zu jeder Benachrichtigung",
     ),
     # /config
     "type to filter settings": (
@@ -812,14 +807,14 @@ WORDS = {
         "Erste Wartezeit",
     ),
     "KT itself": ("KT 本身", "KT 本身", "KT 本体", "KT 자체", "KT selbst"),
-    "KT_NODE_PROCESS={value} goes before this": (
+    "KT_NODE_PROCESS={value} overrides this": (
         "KT_NODE_PROCESS={value} 優先於這項設定",
         "KT_NODE_PROCESS={value} 优先于这项设置",
         "KT_NODE_PROCESS={value} がこの設定より優先されます",
         "KT_NODE_PROCESS={value} 값이 이 설정보다 우선합니다",
         "KT_NODE_PROCESS={value} geht dieser Einstellung vor",
     ),
-    "KT_SESSION_SUMMARY_SOURCE={value} goes before this": (
+    "KT_SESSION_SUMMARY_SOURCE={value} overrides this": (
         "KT_SESSION_SUMMARY_SOURCE={value} 優先於這項設定",
         "KT_SESSION_SUMMARY_SOURCE={value} 优先于这项设置",
         "KT_SESSION_SUMMARY_SOURCE={value} がこの設定より優先されます",
@@ -834,7 +829,7 @@ WORDS = {
         "페이지의 다른 설정",
         "Mehr auf der Seite",
     ),
-    "Of this computer. The session runs in the KT of another one.": (
+    "Settings of this computer. The session runs in the KT of another one.": (
         "這台電腦的設定。這個工作階段在另一台電腦的 KT 裡執行。",
         "这台电脑的设置。这个会话在另一台电脑的 KT 里运行。",
         "このコンピューターの設定です。セッションは別のコンピューターの KT で動いています。",
@@ -865,7 +860,7 @@ WORDS = {
         "기다렸다가 다시 시도",
         "Warten und erneut versuchen",
     ),
-    "What holds for every creature of this KT.": (
+    "Applies to every creature of this KT.": (
         "這個 KT 的每隻生物都適用。",
         "这个 KT 的每只生物都适用。",
         "この KT のすべてのクリーチャーに当てはまる設定。",
@@ -875,7 +870,7 @@ WORDS = {
     "What new creatures start with, and models you added to the built-in ones.": (
         "新生物用的模型，以及你在內建模型之外加入的模型。",
         "新生物用的模型，以及你在内置模型之外添加的模型。",
-        "新しいクリーチャーが使うモデルと、あなたが追加したモデル。",
+        "新しいクリーチャーが使うモデルと、自分で追加したモデル。",
         "새 크리처가 쓰는 모델과 직접 추가한 모델.",
         "Womit neue Kreaturen beginnen, und Modelle, die du hinzugefügt hast.",
     ),
@@ -894,19 +889,19 @@ WORDS = {
         "Woher Modelle kommen: Schlüssel, Anmeldungen und eigene Server.",
     ),
     "Written by": ("撰寫者", "撰写者", "書き手", "작성 방식", "Geschrieben von"),
-    "a crash does not take the page along · from the next start": (
+    "a crash does not take the page down with it · from the next start": (
         "生物當掉時頁面不受影響 · 下次啟動時生效",
         "生物崩溃时页面不受影响 · 下次启动时生效",
         "落ちてもページは影響を受けません · 次の起動から",
-        "크리처가 멈춰도 페이지는 그대로 · 다음 시작부터",
+        "크리처 쪽이 비정상 종료되어도 페이지는 유지 · 다음 시작부터",
         "ein Absturz reißt die Seite nicht mit · ab dem nächsten Start",
     ),
     "accounts, other devices and machines, screens, drives, updates": (
         "帳號、其他裝置與電腦、螢幕、驅力、更新",
         "账号、其他设备与电脑、屏幕、驱力、更新",
-        "アカウント、ほかの機器とコンピューター、画面、ドライブ、更新",
+        "アカウント、ほかのデバイスとマシン、画面、ドライブ、更新",
         "계정, 다른 기기와 컴퓨터, 화면, 드라이브, 업데이트",
-        "Konten, andere Geräte und Computer, Bildschirme, Drives, Updates",
+        "Konten, andere Geräte und Maschinen, Bildschirme, Drives, Updates",
     ),
     "after each turn": (
         "每輪更新",
@@ -933,18 +928,18 @@ WORDS = {
     "below each: {limits}": (
         "每個底下：{limits}",
         "每个下面：{limits}",
-        "それぞれの下に：{limits}",
+        "それぞれの配下：{limits}",
         "각각 아래에: {limits}",
         "unter jeder: {limits}",
     ),
     "connect a model, take the tutorial": (
         "連接模型、上教學課程",
-        "连接模型、上教程",
+        "连接模型、看教程",
         "モデルの接続とチュートリアル",
         "모델 연결과 튜토리얼",
         "ein Modell verbinden, das Tutorial machen",
     ),
-    "holds from the next start of KT": (
+    "applies from the next start of KT": (
         "下次啟動 KT 時生效",
         "下次启动 KT 时生效",
         "次に KT を起動したときから有効です",
@@ -992,7 +987,7 @@ WORDS = {
         "对话中最新的几张，每次请求都附上",
         "会話の新しいものから、リクエストごとに",
         "대화의 최신 이미지, 요청마다 함께",
-        "die neuesten einer Unterhaltung, mit jeder Anfrage",
+        "die neuesten eines Gesprächs, mit jeder Anfrage",
     ),
     "the newest {n} go to a Codex model": (
         "最新的 {n} 張會送給 Codex 模型",

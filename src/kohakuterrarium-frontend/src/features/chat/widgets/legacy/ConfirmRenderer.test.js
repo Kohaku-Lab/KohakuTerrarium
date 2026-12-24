@@ -78,7 +78,7 @@ describe("a tool approval in another language", () => {
   it("names the sub-agent, whose permission ends with its run", () => {
     const w = show({ ...spec, subagent: "explore" })
     expect(w.get('[data-test="confirm-prompt"]').text()).toContain("子代理 explore")
-    expect(w.findAll("button")[1].text()).toBe("這次執行都允許 write")
+    expect(w.findAll("button")[1].text()).toBe("這次執行一律允許 write")
   })
 })
 
