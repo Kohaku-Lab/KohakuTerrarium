@@ -46,5 +46,8 @@ def test_the_same_line_a_second_time_is_drawn_again():
     noted = ("notice", ("cut off", "muted", None))
     again = [("user_message", ("more", None, 2)), ("text", ("three",)), noted]
     assert _drawn(*FIRST, noted, *again[:2]).missing([*FIRST, noted, *again]) == [noted]
+    # a turn's time differs a little in the history and is said once
+    timed = [("turn_took", (seconds,)) for seconds in (95.1, 95.4)]
+    assert _drawn(*FIRST, timed[0]).missing([*FIRST, timed[1]])[1:] == []
     # and not one that is drawn already
     assert _drawn(*FIRST, noted, *again).missing([*FIRST, noted, *again]) == []

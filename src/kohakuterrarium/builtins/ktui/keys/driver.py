@@ -154,6 +154,8 @@ class Keys:
 
     def pressed(self, ev: Event) -> None:
         """Every event passes here first: another key ends the wait for a second press."""
+        if ev.kind in PRESSES and ev.kind != "keys":
+            self.shell.interactions.pressed()
         if ev.kind not in PRESSES or ev.data.get("name") == "escape":
             return
         if self.arm.clear():

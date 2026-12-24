@@ -611,11 +611,16 @@ class KtuiShell(ShellInput):
             await asyncio.gather(holding, return_exceptions=True)
 
     async def dialog(
-        self, spec: Component, on_open: Callable[[Node], Any] | None = None
+        self,
+        spec: Component,
+        on_open: Callable[[Node], Any] | None = None,
+        unseen: float = 0.0,
     ) -> Any:
-        """Opens a dialog and waits for its answer; the key line knows what is open."""
+        """Opens a dialog and waits for its answer; the key line knows what is open. It
+        takes no key before it was on screen for ``unseen`` seconds."""
         self.palette.close(refocus=False)
-        task = asyncio.create_task(self.app.run_dialog_async(spec, on_open=on_open))
+        opened = self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+        task = asyncio.create_task(opened)
         self._dialogs.append(task)
         self.refresh()
         try:

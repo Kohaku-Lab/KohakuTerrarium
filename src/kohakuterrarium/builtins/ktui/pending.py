@@ -8,7 +8,7 @@ highlight onto another row.
 import time
 from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from kohakutui.ui import Picker, Prompt
 from rich.cells import cell_len
@@ -58,6 +58,8 @@ class Pending:
     router: Any
     view: "CreatureView"
     created: float = field(default_factory=time.monotonic)
+    # the prop of its dialog that is its title, by the kind of dialog
+    HEAD: ClassVar[dict[str, str]] = {"prompt": "question", "picker": "title"}
     # what stands in its dialog and was not given as the answer; None: nothing typed
     typed: str | None = None
 
@@ -176,10 +178,16 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def dialog(self, clipped: bool) -> Picker | Prompt:
-        """The dialog that answers it; ``clipped``: its notice does not show all of it."""
-        payload = self.event.payload or {}
+    def head(self, place: str = "") -> str:
+        """The title of its dialog: what is asked, who asks and which one of how many it is."""
         titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        return f"{titled} · {place}" if place else titled
+
+    def dialog(self, clipped: bool, place: str = "") -> Picker | Prompt:
+        """The dialog that answers it; ``clipped``: its notice does not show all of it,
+        ``place`` as for :meth:`head`."""
+        payload = self.event.payload or {}
+        titled = self.head(place)
         match self.event.type:
             case "ask_text":
                 value = payload.get("default") if self.typed is None else self.typed
