@@ -1,11 +1,17 @@
 """Which laboratory versions fit together, through real sockets."""
 
+import asyncio
+from functools import partial
+
 import httpx
 import pytest
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.laboratory._internal import client as client_module
-from kohakuterrarium.laboratory._internal.client import ProtocolMismatchError
+from kohakuterrarium.laboratory._internal.client import (
+    ProtocolMismatchError,
+    ServiceNotAvailableError,
+)
 from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
     host_can_serve,
@@ -40,6 +46,27 @@ async def test_only_a_worker_with_a_newer_laboratory_is_refused(monkeypatch, cap
             refused.value
         )
         assert "update KohakuTerrarium here" in caplog.text
+        await older.stop()
+
+
+async def test_an_older_worker_is_not_waited_for_when_it_cannot_answer(monkeypatch):
+    """A worker of laboratory 1.0 says nothing to a request it has no service for."""
+    async with laboratory() as (host,):
+        monkeypatch.setattr(client_module, "LAB_PROTOCOL_VERSION", "1.0")
+        older = await join(host, "older")
+
+        async def answer(message):
+            return {"asked": message.type}
+
+        async def silent(message):
+            await asyncio.Event().wait()
+
+        older.register_app_extension("terrarium.runtime", answer)
+        older.register_app_extension("terrarium.node", silent)
+        ask = partial(host.request, to_node="older", body={}, timeout=3600)
+        assert await ask(namespace="terrarium.runtime", type="x") == {"asked": "x"}
+        with pytest.raises(ServiceNotAvailableError, match="older.*update"):
+            await asyncio.wait_for(ask(namespace="terrarium.node", type="call"), 2)
         await older.stop()
 
 
