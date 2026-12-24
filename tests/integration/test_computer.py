@@ -525,7 +525,9 @@ class TestComputerIntegration:
             text, pictures = creature.agent.llm.results()[-1]
             assert pictures == 1, text
             session = creature.agent.plugins.get_plugin("computer").session()
-            assert len(place.screens) - seen <= 1
+            # the picture for the conversation is taken over a connection of its own
+            left = [screen for screen in place.screens[seen:] if not screen.closed]
+            assert len(left) <= 1
             return place.desktops[place.desk_id(session.desk)]
 
         def session_id(creature) -> str:
