@@ -92,9 +92,7 @@ WORDS = {
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "クリーチャーの作業ディレクトリを表示・切り替え：/workspace [<path>]"
     ),
-    "Manage durable Goal drives (set/show/list/pause/…)": (
-        "持続する目標ドライブを管理（set/show/list/pause/…）"
-    ),
+    "Manage drives with a goal (set/show/list/pause/…)": "目標のあるドライブを管理（set/show/list/pause/…）",
     "Desktops of the creatures: list, reset, delete <id>": (
         "クリーチャーのデスクトップ：list、reset、delete <id>"
     ),
@@ -500,19 +498,11 @@ WORDS = {
     "objective": "目標",
     "autonomy": "自律性",
     "completion": "完了の決め方",
-    "Goal": "目標",
-    "Goals": "目標",
-    "Goal created": "目標を作成しました",
-    "Goal paused": "目標を一時停止しました",
-    "Goal resumed": "目標を再開しました",
-    "Goal cancelled": "目標を取り消しました",
-    "Goal completed": "目標を達成しました",
-    "Goal assigned to {name}": "目標を {name} に渡しました",
-    "No live goals in this graph.": "このグラフに進行中の目標はありません。",
-    "No active goal for this creature.": "このクリーチャーに進行中の目標はありません。",
-    "list shows live goals in the graph; show <id> can display terminal history; actions without an id select an eligible live goal on the focused creature; resume wakes a manual goal for its next turn, and resume <id> starts a cancelled one again": (
-        "list はグラフの進行中の目標を表示し、show <id> は終わった目標も表示します。id を省くと、フォーカス中のクリーチャーの該当する目標が選ばれます。resume は手動の目標を次の 1 ターン進め、resume <id> は取り消した目標を再び始めます"
-    ),
+    "Drive completed": "ドライブが完了しました",
+    "Drive assigned to {name}": "ドライブを {name} に渡しました",
+    "No live drives with a goal in this graph.": "このグラフに、目標のある進行中のドライブはありません。",
+    "No live drive with a goal for this creature.": "このクリーチャーに、目標のある進行中のドライブはありません。",
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list はグラフにある、目標のある進行中のドライブを表示し、show <id> は終わったものも表示します。id を省くと、フォーカス中のクリーチャーの該当するドライブが選ばれます。resume は手動のドライブを次の 1 ターン進め、resume <id> は取り消したドライブを再び始めます",
     "/goal needs a running terrarium; none is available in this context": (
         "/goal には実行中のテラリウムが必要ですが、ここにはありません"
     ),
@@ -523,32 +513,16 @@ WORDS = {
         "autonomy=manual：今 1 ターン進みます。次は /goal resume で進めます"
     ),
     "(+{n} more)": "（ほか {n} 件）",
-    "{n} other live goal stays assigned here: {goals}; pause or cancel it with /goal pause|cancel <id>": (
-        "ほかに進行中の目標が {n} 件あります：{goals}。/goal pause|cancel <id> で一時停止・取り消しできます"
-    ),
-    "{n} other live goals stay assigned here: {goals}; pause or cancel them with /goal pause|cancel <id>": (
-        "ほかに進行中の目標が {n} 件あります：{goals}。/goal pause|cancel <id> で一時停止・取り消しできます"
-    ),
-    "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
-        "ドライブ {name} は目標ではありません（kind={kind!r}）。/drives を使ってください"
-    ),
-    "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
-        "目標 {name} に {action} はできません。状態は {status}、可能な状態：{allowed}"
-    ),
-    "no goal eligible to {action} (statuses: {allowed}; give an id)": (
-        "{action} できる目標がありません（状態：{allowed}。id を指定してください）"
-    ),
+    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・取り消しできます",
+    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・取り消しできます",
+    "drive {name} has no goal (kind={kind!r}); use /drives for it": "ドライブ {name} には目標がありません（kind={kind!r}）。/drives を使ってください",
+    "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "ドライブ {name} に {action} はできません。状態は {status}、可能な状態：{allowed}",
+    "no drive eligible to {action} (statuses: {allowed}; give an id)": "{action} できるドライブがありません（状態：{allowed}。id を指定してください）",
     "completion rejected: {error}": "完了にできません：{error}",
     "invalid goal: {error}": "目標が正しくありません：{error}",
-    "no such goal: {name}": "その目標はありません：{name}",
-    "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
-        "このテラリウムでは目標が有効になっていません。ドライブの設定で有効にしてください"
-    ),
-    "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
-        "目標の数が上限です：{error}。先に 1 つ一時停止するか取り消してください（/goal list、次に /goal pause|cancel <id>）"
-    ),
+    "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "このテラリウムでは目標のあるドライブが有効になっていません。ドライブの設定で有効にしてください",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "ドライブの数が上限です：{error}。先に 1 つ一時停止するか取り消してください（/goal list、次に /goal pause|cancel <id>）",
     "conflict: {error}; refresh and retry": "競合：{error}。更新してからもう一度試してください",
-    "goal error: {error}": "目標のエラー：{error}",
     "Started by {who}": "{who}が開始",
     "Resumed by {who}": "{who}が再開",
     "Started again by {who}": "{who}が再び開始",

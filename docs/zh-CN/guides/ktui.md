@@ -141,7 +141,7 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 | `/agents` | 生物、子代理、作业与等待审批的事。 |
 | `/config` | 设置。 |
 | `/setup`、`/login <provider>` | 连接模型；登录供应商。连接模型前发送的消息会等着；若你先离开，恢复会话时它会标示为“未发送”。 |
-| `/theme`、`/renderer` | 颜色与布局，会记住。 |
+| `/theme`、`/renderer` | 颜色与布局，会记住。`/theme auto` 跟着终端。 |
 | `/new` | 用另一只生物或一个团队开始新的会话。 |
 | `/resume` | 继续另一个已保存的会话。 |
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 为会话命名；把对话写成文件。 |
@@ -156,6 +156,13 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 
 ktui 使用[这台电脑的语言](../reference/builtins.md#用户命令)。要选另一种，请到设置页面的**外观** → **语言**：English、繁體中文、简体中文、日本語、Deutsch 或 한국어。
 整个画面立刻改变，名称与网页相同。
+
+## 颜色与终端
+
+ktui 一开始的主题是 `auto`：终端是深色就用深色，浅色就用浅色；在 Windows 上是深色。用 `/theme` 选了别的，就固定用那一个。
+
+- **ssh 与 tmux** 不用设置。选中的文字会到你面前这台电脑的剪贴板，只要它的终端肯收（OSC 52）；在 tmux 里也会进 tmux 的缓冲区。
+- **GNU screen** 在中文、日文、韩文环境下把线条和圆点算成两格宽。请在 `~/.screenrc` 加上 `cjkwidth off`；ktui 在那里启动时也会提醒。
 
 ## 存在哪里
 

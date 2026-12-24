@@ -152,7 +152,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
-| `/theme`, `/renderer` | Colours and layout, remembered. |
+| `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
@@ -168,6 +168,16 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Look** → **Language** on the
 Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
 thing has the same name as on the web page.
+
+## Colours and the terminal
+
+With the theme `auto`, which ktui starts with, it is dark in a dark terminal and light in a light one.
+On Windows it is dark. `/theme` chooses one that stays.
+
+- **ssh and tmux** need no setting. Text you select goes to the clipboard of the computer you sit at, if
+  its terminal takes it (OSC 52); in tmux it is also in the tmux buffer.
+- **GNU screen** with a Chinese, Japanese or Korean language counts lines and dots as two columns. Put
+  `cjkwidth off` into `~/.screenrc`. ktui says so when it starts there.
 
 ## Where it is kept
 

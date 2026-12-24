@@ -31,9 +31,9 @@ tags:
 - [生态瓶指南](terrariums.md)：横向多代理协作，频道、输出接线、特权节点、热插拔、观察。
 - [组合代数](composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 与 async callable 串起来。
 - [程序化使用指南](programmatic-usage.md)：在你自己的 Python 代码里驱动 `Terrarium`、`Creature`、`Studio` 与底层 `Agent`。
-- [Programmatic Drive](programmatic-drive.md)：目标与其他长期工作背后的运行时，从 Python 使用：创建/管理 Drive、提议完成、sidecar 持久化、resume。
+- [Programmatic Drive](programmatic-drive.md)：长期工作背后的运行时，从 Python 使用：创建/管理 Drive、提议完成、sidecar 持久化、resume。
 - [Studio](studio.md)：目录、身份、会话、存储与编辑器的管理层。
-- [Goal](goal.md)：`/goal`：生物会跨越许多轮持续进行、直到达成的事。
+- [驱力与 /goal](goal.md)：生物会跨越许多轮持续进行、直到达成目标的事。
 - [Drive 身份恢复](drive-identity-recovery.md)：停止会话时 Drive 保留什么，以及超时后怎么再停止一次。
 - [Gems](gems.md)：照看你整个 KT、会自己醒来的生物。
 

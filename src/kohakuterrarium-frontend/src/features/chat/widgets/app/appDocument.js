@@ -99,7 +99,7 @@ const THEME_SYNONYMS = [
 /** The words of the theme on a light and on a dark ground, whichever theme is on. */
 const WORDS = {
   dark: "--kt-fg:#2e2a26;--kt-muted:#5a534c;--kt-accent-text:#5a4fcf",
-  light: "--kt-fg:#e8e0d8;--kt-muted:#a8a29a;--kt-accent-text:#c5bcf5",
+  light: "--kt-fg:#e8e0d8;--kt-muted:#a8a29a;--kt-accent-text:#9d94f0",
 }
 const WORDS_ON = Object.fromEntries(
   Object.entries(WORDS).map(([which, vars]) => [which, `${vars};${THEME_SYNONYMS}`]),

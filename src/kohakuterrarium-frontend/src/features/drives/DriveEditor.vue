@@ -164,7 +164,6 @@ const baseRevision = ref(null)
 
 const isGoal = computed(() => (props.mode === "create" ? form.kind : props.record?.kind) === "goal")
 const dialogTitle = computed(() => {
-  if (isGoal.value) return props.mode === "create" ? t("edit.createGoal") : t("edit.editGoal")
   return props.mode === "create" ? t("edit.createDrive") : t("edit.editDrive")
 })
 
