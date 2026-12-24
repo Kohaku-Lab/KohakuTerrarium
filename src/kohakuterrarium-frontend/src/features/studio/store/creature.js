@@ -229,6 +229,24 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     }
   }
 
+  /**
+   * Take over what others wrote into the files since. A draft with changes stays and
+   * the answer is "differs"; "same" when nothing was written.
+   */
+  async function refresh() {
+    const of = name.value
+    const fresh = withNamedEntries(await creatureAPI.load(of))
+    if (name.value !== of || saving.value || !saved.value) return "same"
+    if (equalDeep(contentOf(fresh), contentOf(saved.value))) {
+      saved.value = fresh
+      return "same"
+    }
+    if (dirty.value) return "differs"
+    saved.value = fresh
+    draft.value = cloneJSON(fresh)
+    return "taken"
+  }
+
   function close() {
     if (autosaveTimer) {
       clearTimeout(autosaveTimer)
@@ -501,6 +519,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     // actions
     load,
     leaveDraft,
+    refresh,
     close,
     patch,
     setPromptFile,
