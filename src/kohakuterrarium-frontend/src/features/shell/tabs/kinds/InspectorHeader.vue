@@ -28,6 +28,7 @@ import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { percentOf } from "@/features/session/model/status/statusModel"
+import { relativeTime } from "@/platform/time/relativeTime"
 import { useNow } from "@/platform/time/useNow"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -36,7 +37,6 @@ import { useStatusStore } from "@/features/session/store/status"
 import { costIn } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
-import { relativeTime } from "@/platform/time/relativeTime"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -109,8 +109,5 @@ const costTitle = computed(() => costWords.value.notes.map((note) => note.text).
 const jobCount = computed(() => status.runningJobs.length)
 
 const now = useNow(5000)
-const age = computed(() => {
-  const start = props.instance?.created_at ? new Date(props.instance.created_at).getTime() : null
-  return start ? relativeTime(start, locale.value, now.value) : ""
-})
+const age = computed(() => relativeTime(props.instance?.created_at, locale.value, now.value))
 </script>

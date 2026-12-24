@@ -297,6 +297,8 @@ export default defineComponent({
             `${t("chat.row.cleared")}${message.messagesCleared ? ` — ${t("chat.row.messagesCleared", { count: message.messagesCleared })}` : ""}`,
           ),
         ])
+      } else if (role === "stopped") {
+        content = h("div", { class: "kt-conversation-stopped" }, t("chat.row.stoppedByYou"))
       } else if (role === "file_note") {
         content = h("div", { class: "kt-conversation-file-note" }, [
           h("div", [

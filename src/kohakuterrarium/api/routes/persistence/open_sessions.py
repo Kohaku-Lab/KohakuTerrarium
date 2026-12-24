@@ -36,6 +36,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.teams import parts_of
@@ -54,6 +55,29 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()
+
+
+def _called(row: dict[str, Any]) -> dict[str, str]:
+    """What the lists call a session by: its title, what it is about, what was said first."""
+    keys = ("title", "summary", "summary_source", "preview")
+    return {key: str(row.get(key) or "") for key in keys}
+
+
+def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
+    """Name the running sessions that did not tell a name by their saved rows.
+
+    One on another machine tells the name of its team or creature like one it was given.
+    """
+    for row in rows:
+        saved = indexed.get(str(row.get("saved_name") or ""))
+        if not saved:
+            continue
+        if normalize_node(row["node_id"]) and not saved.get("title"):
+            members = {str(one.get("name") or "") for one in row["creatures"]}
+            if row["title"] in members | {saved.get("terrarium_name")}:
+                row["title"] = ""
+        if not (row["title"] or row["summary"]):
+            row.update(_called(saved))
 
 
 def _live_rows(
@@ -119,6 +143,7 @@ def _live_rows(
             or session.has_root
             or len(session.creatures) > 1
         )
+        about = saved_summary(meta)
         movement = fact.get("move")
         pwd = (
             movement["pwd"]
@@ -135,6 +160,13 @@ def _live_rows(
                 "conversation_id": conversation_id,
                 "runtime_id": listing.session_id,
                 "saved_name": saved_name,
+                **_called(
+                    {
+                        "title": meta.get("name"),
+                        "summary": about["text"],
+                        "summary_source": about["source"],
+                    }
+                ),
                 "config_name": session.name,
                 "type": "terrarium" if is_terrarium else "creature",
                 "status": "running",
@@ -163,14 +195,15 @@ def _dormant_row(
 ) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
-    display_name = name_in_meta({**row, "name": ""}, saved_name)
+    present = [{"name": name} for name in row.get("creatures") or ()]
+    display_name = name_in_meta({**row, "name": ""}, saved_name, creatures=present)
     conversation_id = str(row.get("conversation_id") or "")
     return {
         "id": conversation_id,
         "conversation_id": conversation_id,
         "runtime_id": None,
         "saved_name": saved_name,
-        "title": str(row.get("title") or ""),
+        **_called(row),
         "config_name": display_name,
         "type": ("terrarium" if row.get("config_type") == "terrarium" else "creature"),
         "status": str(row.get("status", "") or "paused"),
@@ -254,7 +287,9 @@ def _open_rows(
     folder = file_key(session_dir)
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
-    for indexed in index.iter_entries():
+    entries = list(index.iter_entries())
+    _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
+    for indexed in entries:
         if indexed.get("conversation_open") is not True:
             continue
         if indexed.get("status") == "completed":

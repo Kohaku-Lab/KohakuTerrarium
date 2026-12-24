@@ -25,7 +25,8 @@ def flatten_text(content: Any, limit: int = 200) -> str:
     """Flatten message content to bounded text.
 
     Multimodal and unknown parts become bracketed markers (``[image]``,
-    ``[file]``) so the text never embeds binary or base64 payloads.
+    ``[file]``) so the text never embeds binary or base64 payloads. Beside
+    text of its own a file has no marker.
     """
     if content is None:
         return ""
@@ -46,6 +47,8 @@ def flatten_text(content: Any, limit: int = 200) -> str:
                     bits.append("[file]")
                 else:
                     bits.append(f"[{kind or 'attachment'}]")
+        if any(b.strip() and b != "[file]" for b in bits):
+            bits = [b for b in bits if b != "[file]"]
         return " ".join(b for b in bits if b)[:limit]
     if isinstance(content, dict):
         return flatten_text([content], limit)

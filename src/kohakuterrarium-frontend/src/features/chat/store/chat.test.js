@@ -2350,6 +2350,24 @@ describe("chat store — interrupted task handling", () => {
     expect(pendingJobs).toHaveProperty("agent_researcher_5")
   })
 
+  it("says in place that the user stopped, live and after a reload, and nothing of another stop", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "u", role: "user", content: "go" }] }
+    chat.activeTab = "main"
+    const stop = { type: "activity", activity_type: "interrupt", source: "main" }
+    chat._onMessage(stop)
+    expect(chat.messagesByTab.main).toHaveLength(1)
+    chat._onMessage({ ...stop, stopped_by: "user" })
+    expect(chat.messagesByTab.main.map((m) => m.role)).toEqual(["user", "stopped"])
+
+    const turn = (n, extra) => [
+      { type: "user_input", event_id: n, turn_index: n, branch_id: 1, content: `q${n}` },
+      { type: "activity:interrupt", event_id: n + 0.5, turn_index: n, branch_id: 1, ...extra },
+    ]
+    const { messages } = _replayEvents([], [...turn(1, { stopped_by: "user" }), ...turn(2, {})])
+    expect(messages.map((m) => m.role)).toEqual(["user", "stopped", "user"])
+  })
+
   it("live tool_error with interrupted metadata clears running job as interrupted", () => {
     const chat = useChatStore()
     chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }

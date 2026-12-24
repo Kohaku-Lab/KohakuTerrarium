@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabLink, LabNode
-from kohakuterrarium.terrarium.creature.model_names import model_names_read
+from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.service.dto import creature_to_info
@@ -124,7 +124,7 @@ class DirectoryReporter:
         """Every graph; one that did not change is the entry of ``told`` itself."""
         packed: dict[str, list[dict[str, Any]]] = {}
         found = {}
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             for info in map(creature_to_info, self._engine.list_creatures()):
                 packed.setdefault(info.graph_id, []).append(pack_creature_info(info))
             for graph in self._engine.list_graphs():

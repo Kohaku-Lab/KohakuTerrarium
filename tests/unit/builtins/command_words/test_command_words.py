@@ -202,7 +202,9 @@ def test_gems_have_the_name_of_the_product_also_when_one_is_meant():
     ]
     files += (Path(__file__).parents[4] / "docs").rglob("*.md")
     single = re.compile(r"(?<![A-Za-z])Gem(?![A-Za-z])|kt gem(?![A-Za-z])")
-    texts = {path: _texts_of(path) for path in files}
+    # the one sentence of the command reference on the name the command had before
+    former = re.compile(r"(?:former name|旧名|舊名) `kt gem`")
+    texts = {path: [former.sub("", t) for t in _texts_of(path)] for path in files}
     assert sum(map(bool, texts.values())) > 50
     wrong = {
         f"{path}: {text[max(0, found.start() - 30) : found.end() + 30]}"

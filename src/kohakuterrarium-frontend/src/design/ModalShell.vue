@@ -26,11 +26,9 @@ const emit = defineEmits(["close"])
 useWindowBack(() => emit("close"))
 
 function onKey(e) {
-  if (e.key === "Escape") {
-    e.stopPropagation()
-    // Bubble through emit
-    document.dispatchEvent(new CustomEvent("kt:modal:escape"))
-  }
+  if (e.key !== "Escape" || e.defaultPrevented) return
+  e.stopPropagation()
+  emit("close")
 }
 
 onMounted(() => {

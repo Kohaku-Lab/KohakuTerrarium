@@ -6,6 +6,7 @@ from pathlib import Path
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
 )
+from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
 
 def _touch(tmp_path: Path, name: str, size: int = 100) -> Path:
@@ -87,6 +88,19 @@ class TestFromMeta:
         assert e.migrated_from_version == 1
         # Mixed dict / string children — both pass through.
         assert e.forked_children == ["child1", "child2", "raw-string-id"]
+
+    def test_who_left_the_session_does_not_count(self, tmp_path):
+        meta = {
+            "agents": ["bob", "carol", "dave"],
+            MANIFEST_KEY: {
+                "creatures": [{"name": "bob"}, {"name": "dave", "display_name": "Dee"}]
+            },
+        }
+        path = _touch(tmp_path, "team.kohakutr")
+        entry = SessionIndexEntry.from_meta(
+            path=path, meta=meta, preview="", has_vector_index=False
+        )
+        assert entry.to_listing_dict()["creatures"] == ["bob", "Dee"]
 
     def test_lineage_non_dict_skipped(self, tmp_path):
         # Production data has been seen with ``lineage: []`` (legacy

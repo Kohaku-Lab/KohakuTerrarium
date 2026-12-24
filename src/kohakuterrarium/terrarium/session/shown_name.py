@@ -42,6 +42,8 @@ def shown_name(engine: "Terrarium", graph_id: str, chosen: str = "") -> str:
         return chosen
     saved = {}
     store = engine._session_stores.get(graph_id)
+    if store is None:
+        store = engine._restoring_stores.get(graph_id)
     try:
         if store is not None:
             saved = {key: store.meta.get(key) for key in _NAMES}

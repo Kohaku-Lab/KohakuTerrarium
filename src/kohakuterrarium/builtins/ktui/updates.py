@@ -10,10 +10,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.launcher import settings as launcher_settings
 from kohakuterrarium.launcher.feeds import FeedError, resolve_feed
 from kohakuterrarium.launcher.migration import is_launcher_install
-from kohakuterrarium.launcher.package_install import (
-    HOW_TO_ADD_SOURCE,
-    package_install,
-)
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.tree_ops import TreeOpError, read_active_pointer
 from kohakuterrarium.launcher.update_runner import newer_than_package
 from kohakuterrarium.utils.logging import get_logger
@@ -43,11 +40,11 @@ def newer_release() -> str | None:
 
 
 def update_command() -> str:
-    """The command that updates this install, or the page that says how."""
+    """The command that updates this install, or tells how."""
     package = package_install()
-    if package is None:
+    if package is None or not package.has_source:
         return "kt self-update"
-    return package.update_command() if package.has_source else HOW_TO_ADD_SOURCE
+    return package.update_command()
 
 
 async def notice(app: Any) -> None:

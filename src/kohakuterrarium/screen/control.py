@@ -3,11 +3,14 @@
 import asyncio
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Any
 
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
 CREATURE, USER = "creature", "user"
+# What a call of the creature waits for, as its card says it to the user.
+USER_HOLDS = "you have the control of the screen"
 # After this long without input of the user, the panel offers the hand-back.
 OFFER_AFTER_S = 180.0
 # After this long it happens by itself, so that no creature waits for ever.
@@ -17,6 +20,11 @@ LEFT_AFTER_S = 10.0
 # Used without taking it over, the screen is the creature's again after this long.
 QUIET_AFTER_S = 5.0
 ASK_EVERY_S = 0.5
+
+# Hears ``True`` when the call that sets it waits for the user, ``False`` when it goes on.
+waits_told: ContextVar[Callable[[bool], None] | None] = ContextVar(
+    "waits_told", default=None
+)
 
 
 class Control:
@@ -36,6 +44,11 @@ class Control:
         self.waiting = 0
         # whether the user holds a mouse button down
         self.pressed = False
+
+    @property
+    def watched(self) -> bool:
+        """Whether a panel is open."""
+        return self._panels > 0
 
     @property
     def holder(self) -> str:
@@ -98,11 +111,11 @@ class Control:
     async def free(self, on_wait: Callable[[bool], None] | None = None) -> None:
         """Wait until the creature may use the screen.
 
-        ``on_wait`` hears ``True`` when a wait begins and ``False`` when it ends.
+        ``on_wait``, or else :data:`waits_told`, hears when a wait begins and ends.
         """
         if self.holder != USER:
             return
-        tell = on_wait or (lambda waits: None)
+        tell = on_wait or waits_told.get() or (lambda waits: None)
         self.waiting += 1
         tell(True)
         try:

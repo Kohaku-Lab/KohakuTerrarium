@@ -64,8 +64,8 @@ KT = Package(
         "Build and run teams of AI agents: kt-ui opens the terminal interface, "
         "kt serve the web interface, and kt runs and manages creatures."
     ),
-    deb_depends=(f"libc6 (>= {GLIBC})",),
-    rpm_requires=(f"glibc >= {GLIBC}",),
+    deb_depends=(f"libc6 (>= {GLIBC})", "ca-certificates"),
+    rpm_requires=(f"glibc >= {GLIBC}", "ca-certificates"),
 )
 DESKTOP = Package(
     name="kohakuterrarium",
@@ -76,12 +76,14 @@ DESKTOP = Package(
     description="Build and run teams of AI agents in a desktop app.",
     deb_depends=(
         f"libc6 (>= {GLIBC})",
+        "ca-certificates",
         "libayatana-appindicator3-1",
         "libwebkit2gtk-4.1-0",
         "libgtk-3-0t64 | libgtk-3-0",
     ),
     rpm_requires=(
         f"glibc >= {GLIBC}",
+        "ca-certificates",
         "libayatana-appindicator3.so.1()(64bit)",
         "libgtk-3.so.0()(64bit)",
         "libwebkit2gtk-4.1.so.0()(64bit)",

@@ -35,6 +35,54 @@
   padding-bottom: 1rem;
   scroll-padding-bottom: 1rem;
 }
+/* The height a card has between the head of the list and a figure on the composer. */
+.kt-v2-transcript :deep(.kt-conversation-list) {
+  --kt-card-room: calc(100cqh - var(--kt-figure-room, 0px) - 3rem);
+}
+/* In a low chat the open card alone says that it waits, and has the room of that line. */
+@container (max-height: 36rem) {
+  .kt-v2-transcript :deep(.kt-conversation-list:has(.ui-event-open)) {
+    --kt-card-room: calc(100cqh - var(--kt-figure-room, 0px) + 0.25rem);
+  }
+  .kt-v2-transcript :deep(.kt-conversation-list:has(.ui-event-open) .kt-transcript-processing) {
+    display: none;
+  }
+}
+/* Lower still, as with large text: its heading is one line, its parts stand close. */
+@container (max-height: 20rem) {
+  .kt-v2-transcript :deep(.ui-event-open) {
+    margin-block: 0.25rem;
+    padding-block: 0.375rem;
+  }
+  .kt-v2-transcript :deep(.ui-event-open > .ui-event-header:has(+ .ui-event-prompt)) {
+    margin-bottom: -1.25rem;
+  }
+  .kt-v2-transcript :deep(.ui-event-header:has(+ .ui-event-prompt) > .font-medium) {
+    display: none;
+  }
+  .kt-v2-transcript :deep(.ui-event-open > .ui-event-prompt) {
+    min-height: 1.5rem;
+    padding: 0 1.75rem 0.25rem 1.5rem;
+  }
+  .kt-v2-transcript :deep(.ui-event-open :is(.ui-event-detail, .ui-event-options)) {
+    min-height: 1.75rem;
+    margin-bottom: 0.25rem;
+    padding-block: 0.25rem;
+  }
+  .kt-v2-transcript :deep(.ui-event-open .ui-event-detail + *) {
+    display: none;
+  }
+  .kt-v2-transcript :deep(.ui-event-open > *) {
+    margin-bottom: 0.125rem;
+  }
+  .kt-v2-transcript :deep(.ui-event-open .el-button) {
+    min-height: 1.75rem;
+    padding-block: 0.125rem;
+  }
+  .kt-v2-transcript :deep(.ui-event-open > .gap-2) {
+    gap: 0.375rem;
+  }
+}
 /* What a figure on the composer keeps free of lines, as a part of the list, so that its growth is followed. */
 .kt-v2-transcript :deep(.kt-conversation-list::after) {
   flex: none;

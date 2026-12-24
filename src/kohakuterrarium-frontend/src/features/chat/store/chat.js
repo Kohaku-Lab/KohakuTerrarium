@@ -318,6 +318,15 @@ function _genericWidgetMessage(tab, eventId, payload) {
   }
 }
 
+/** The call `jobId` in the last rows of a replay. */
+function _callOf(rows, jobId) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const call = rows[i].parts?.find((part) => part.type === "tool" && part.jobId === jobId)
+    if (call) return call
+  }
+  return null
+}
+
 /** The chat card of one pearl version; its number comes from the pearl list. */
 function _pearlMessage(evt) {
   return {
@@ -700,6 +709,7 @@ const LOGGED_ACTIVITIES = new Set([
   "page_message",
   "drive_turn",
   "context_cleared",
+  "interrupt",
   "processing_error",
   "assistant_reasoning",
   "token_usage",
@@ -1975,9 +1985,15 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
 
       // ── SessionStore format (persistent): direct type names ──
+    } else if (t === "activity:screen_kept") {
+      const call = _callOf(result, evt.job_id)
+      if (call) call.screen = evt.screen
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:interrupt" && evt.stopped_by) {
+      cur = null
+      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -4619,6 +4635,9 @@ const _chatStoreOptions = {
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
+        const rows = this.messagesByTab[source]
+        if (data.stopped_by && rows && !onScreen && this._frameMatchesViewedBranch(source, data))
+          rows.push({ id: "stop_" + Date.now(), role: "stopped", timestamp: "" })
         this._promoteQueuedMessages(source)
         return
       }
@@ -4741,6 +4760,12 @@ const _chatStoreOptions = {
 
       if (at === "command_result" || at === "command_error") {
         this._showTypedCommandAnswer(source, data)
+        return
+      }
+
+      if (at === "screen_kept") {
+        const call = this._findToolPart(source, msgs, "", data.job_id)
+        if (call) call.screen = data.screen
         return
       }
 

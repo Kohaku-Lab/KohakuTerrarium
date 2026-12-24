@@ -148,8 +148,8 @@ WORDS = {
         "Archiviert von {who}",
     ),
     "this session has no drive runtime": (
-        "這個工作階段沒有驅動",
-        "这个会话没有驱动",
+        "這個工作階段沒有驅力",
+        "这个会话没有驱力",
         "このセッションにはドライブがありません",
         "이 세션에는 드라이브가 없습니다",
         "diese Sitzung hat keine Drives",

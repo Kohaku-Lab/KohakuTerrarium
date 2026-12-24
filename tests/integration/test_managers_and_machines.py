@@ -228,7 +228,7 @@ async def _outside_agent(shop, word):
     seen = await claude.handle("who", {})
     [far] = [one for one in seen["sessions"] if one["name"] == word]
     [counting] = far["creatures"]
-    assert counting["name"] == "Counting"
+    assert counting["name"] == "helper"
     assert counting["state"].startswith("on w1: ready")
 
     cursor = claude.cursor()
@@ -267,7 +267,7 @@ async def _outside_agent(shop, word):
 async def _machine_away(shop, word):
     """While the machine is away words wait, and nothing begins a second copy here."""
     async with shop.away():
-        assert "Counting on w1, which is away" in await shop.gem("kt_look")
+        assert "helper on w1, which is away" in await shop.gem("kt_look")
         looked = await shop.gem("kt_look", at=word)
         assert "What was known last" in looked and "Work finished: 42." in looked
         said = await shop.gem("kt_change", action="interrupt", at=word)
@@ -296,7 +296,7 @@ async def _done_once_it_is_back(shop, word, helper):
         assert "w1" in said, said
         assert "third" not in await shop.gem("kt_look", at=word)
     await wait_until(
-        lambda: [c.name for c in shop.there.list_creatures()] == ["Counting"]
+        lambda: [c.name for c in shop.there.list_creatures()] == ["helper"]
     )
 
     async with shop.away():

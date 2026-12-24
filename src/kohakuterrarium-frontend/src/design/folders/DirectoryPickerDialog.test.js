@@ -2,11 +2,12 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { browseDirectories, pickFolderNative } = vi.hoisted(() => ({
+const { browseDirectories, makeFolder, pickFolderNative } = vi.hoisted(() => ({
   browseDirectories: vi.fn(),
+  makeFolder: vi.fn(),
   pickFolderNative: vi.fn(),
 }))
-vi.mock("@/platform/api/api", () => ({ filesAPI: { browseDirectories } }))
+vi.mock("@/platform/api/api", () => ({ filesAPI: { browseDirectories, makeFolder } }))
 vi.mock("@/platform/desktop/hostBridge", () => ({ pickFolderNative }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
@@ -121,6 +122,54 @@ describe("DirectoryPickerDialog remote workspace mode", () => {
     await input.setValue("/worker/new")
     await button(wrapper, "selectHighlighted").trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
+  })
+})
+
+describe("DirectoryPickerDialog typed path and new folder", () => {
+  const at = (wrapper, id) => wrapper.get(`[data-testid="${id}"]`)
+  async function openAt(path) {
+    browseDirectories.mockImplementation(async (asked) => {
+      if (asked === "C:\\gone") throw new Error("No such folder")
+      return asked ? folderListing(asked, "C:\\") : rootsListing("C:\\")
+    })
+    const wrapper = mountPicker({ initialPath: path })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    return wrapper
+  }
+
+  it("picks a pasted path at once, without the quotes Windows puts around it", async () => {
+    const wrapper = await openAt("")
+    await at(wrapper, "picker-path-input").setValue('"C:\\work\\my repo"')
+    await button(wrapper, "selectHighlighted").trigger("click")
+    await flushPromises()
+    expect(wrapper.emitted("pick")).toEqual([["C:\\work\\my repo"]])
+  })
+
+  it("picks nothing when the typed folder is not there", async () => {
+    const wrapper = await openAt("C:\\work")
+    await at(wrapper, "picker-path").trigger("click")
+    await at(wrapper, "picker-path-input").setValue("C:\\gone")
+    await button(wrapper, "selectHighlighted").trigger("click")
+    await flushPromises()
+    expect(wrapper.emitted("pick")).toBeUndefined()
+    expect(wrapper.text()).toContain("No such folder")
+  })
+
+  it.each([
+    ["C:\\", "C:\\new"],
+    ["C:\\work", "C:\\work\\new"],
+    ["/home/me", "/home/me/new"],
+  ])("makes a folder in %s and goes into it", async (path, made) => {
+    const wrapper = await openAt(path)
+    await at(wrapper, "picker-new-folder").trigger("click")
+    await at(wrapper, "picker-folder-name").setValue(" new ")
+    await at(wrapper, "picker-make-folder").trigger("click")
+    await flushPromises()
+    expect(makeFolder).toHaveBeenCalledExactlyOnceWith(made)
+    await button(wrapper, "selectHighlighted").trigger("click")
+    await flushPromises()
+    expect(wrapper.emitted("pick")).toEqual([[made]])
   })
 })
 
@@ -363,9 +412,8 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(name.text()).toBe(longName)
     expect(name.classes()).not.toContain("truncate")
     expect(name.classes()).toContain("break-words")
-    const path = wrapper.get('[data-testid="entry-path"]')
-    expect(path.text()).toBe(full)
-    expect(path.classes()).toContain("truncate")
+    await wrapper.get('[data-testid="entry-open"]').trigger("click")
+    expect(held[full]).toHaveLength(1)
   })
 
   it("keeps a long root name whole too", async () => {
@@ -376,7 +424,6 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(name.text()).toBe(root)
     expect(name.classes()).not.toContain("truncate")
     expect(name.classes()).toContain("break-words")
-    expect(wrapper.get('[data-testid="entry-path"]').classes()).toContain("truncate")
   })
 
   it("selects the current folder again when the highlighted folder is clicked again", async () => {

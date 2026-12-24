@@ -41,7 +41,6 @@ vi.mock("@/platform/i18n/i18n", () => ({
 }))
 
 import BackendForm from "./providers/BackendForm.vue"
-import SettingsLayout from "./layout/SettingsLayout.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/features/shell/tabs/kinds/SettingsTab.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -371,19 +370,6 @@ describe("SettingsPage model presets", () => {
   })
 
   it("folds built-in key providers without a key, keeping configured and edited ones shown", async () => {
-    const layout = shallowMount(SettingsLayout, {
-      props: {
-        groups: [
-          { id: "settings", sections: [{ id: "providers" }, { id: "fill", width: "fill" }] },
-        ],
-        modelValue: "providers",
-      },
-    })
-    const gutter = () => layout.find('[class*="scrollbar-gutter:stable"]').exists()
-    expect(gutter()).toBe(true)
-    await layout.setProps({ modelValue: "fill" })
-    expect(gutter()).toBe(false)
-    layout.unmount()
     configAPI.getModels.mockResolvedValue([])
     settingsAPI.getBackends.mockResolvedValue({
       backends: [

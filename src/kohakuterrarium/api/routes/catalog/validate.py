@@ -8,12 +8,12 @@ from kohakuterrarium.bootstrap.subagents import unused_settings
 from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.core.config.load import parse_subagent_config
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.tool_names import current_tool_name
 
 AgentConfigIn = deferred("kohakuterrarium.studio.editors.validators:AgentConfigIn")
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 router = APIRouter()
 

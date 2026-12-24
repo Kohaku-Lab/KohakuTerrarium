@@ -449,8 +449,9 @@ FORBIDDEN_TIER_TARGETS: dict[str, set[str]] = {
 # Checked on every import: module level, inside functions and under
 # ``TYPE_CHECKING``; importing the package root counts as tier "".
 ALLOWED_TIER_TARGETS: dict[str, set[str]] = {
-    "browser": {"browser", "errors", "utils"},
-    "computer": {"computer", "errors", "utils"},
+    "browser": {"browser", "screen", "errors", "utils"},
+    "computer": {"computer", "screen", "errors", "utils"},
+    "screen": {"screen", "errors", "utils"},
 }
 
 

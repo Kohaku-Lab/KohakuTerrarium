@@ -87,7 +87,7 @@ def _entry(row: Row, seconds: float) -> Entry:
         return Entry(name=name, about=where, kind=_age(seconds), action=str(path))
     saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
-    agents = [name for one in parts for name in one.agents]
+    agents = [name for one in parts for name in one.creatures or one.agents]
     who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
     said = (who, turns if about else say("nothing said yet"), where)

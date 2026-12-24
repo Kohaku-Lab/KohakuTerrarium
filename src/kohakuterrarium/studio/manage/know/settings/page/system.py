@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from kohakuterrarium import __version__
 from kohakuterrarium.launcher import settings as launcher
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.old_copies import find_old_copies
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.identity.llm.default import get_default
@@ -163,6 +164,8 @@ def _left_files(here: Here) -> str:
             f"; old files of {old} sessions that go on in a new one, "
             "which only KT 2.x needs, and KT to repair a damaged session"
         )
+    if copies := len(find_old_copies()):
+        said += f"; {copies} releases or library folders that KT no longer uses"
     return said
 
 
@@ -345,7 +348,7 @@ ENTRIES = (
         "storage",
         "left-files",
         "Files that stayed on the computer KT runs on when their session was deleted, "
-        "and old files of upgraded sessions.",
+        "old files of upgraded sessions, and releases and libraries KT itself no longer uses.",
         _left_files,
         "sessions",
         host=False,

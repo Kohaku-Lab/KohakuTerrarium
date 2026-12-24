@@ -1,4 +1,5 @@
 import { historyRow } from "@/features/history/list/historyRows"
+import { sessionLabel } from "@/features/shell/store/sessionLabels"
 
 const activityTime = (value) => Date.parse(value) || 0
 
@@ -125,7 +126,7 @@ export function projectSessionRows(
       key: open.saved_name || `live:${open.id}`,
       open,
       live: true,
-      label: open.config_name,
+      label: sessionLabel(open) || open.config_name,
       activity: activityTime(open.last_active),
     })
   }

@@ -15,6 +15,21 @@ export default {
   "settings.modules.groupByOrigin": "提供元でグループ化",
   "settings.modules.originHint":
     "builtin と表示されたツールはこのマシンで実行されます。別の提供元が同じ名前のツールを置き換えた場合、一覧には有効な方が表示されます。",
+  "settings.modules.standing.browser.shared":
+    "共有のブラウザーを使います。設定でのログインが使えます。",
+  "settings.modules.standing.browser.limited":
+    "ネットワークが制限されているため、自分専用の空のブラウザーを使います。設定でのログインは使えません。",
+  "settings.modules.standing.browser.own":
+    "オプションに従って自分のブラウザーを使います。設定でのログインは使えません。",
+  "settings.modules.standing.browser.apart":
+    "アカウントがこのコンピューターのプログラムを使えないため、自分専用の空のブラウザーを使います。",
+  "settings.modules.standing.browser.closed": "ブラウザーはオンになっていません。",
+  "settings.modules.standing.browser.missing":
+    "ブラウザーはオンですが、まだプログラムがありません。",
+  "settings.modules.standing.computer.closed": "作業できるコンピューターがオンになっていません。",
+  "settings.modules.standing.on":
+    "このクリーチャーは {machine} で動いているので、そのマシンのスイッチが有効です。",
+  "settings.modules.standing.open": "設定を開く",
   "settings.modules.off": "オフ",
   "settings.modules.toggleWarning": "{name} をオフにしました。{warning}",
   "settings.modules.toggleMissing":

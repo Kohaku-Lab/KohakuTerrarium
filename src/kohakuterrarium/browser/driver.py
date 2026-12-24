@@ -21,8 +21,15 @@ from kohakuterrarium.browser.errors import (
     NotFileInputError,
     PageClosedError,
 )
-from kohakuterrarium.browser.launch import Candidate, LaunchPlan, check_event_loop
+from kohakuterrarium.browser.launch import (
+    BUNDLED,
+    Candidate,
+    LaunchPlan,
+    check_event_loop,
+)
 from kohakuterrarium.browser.processes import BrowserProcesses, in_thread
+from kohakuterrarium.browser.program.here import PROGRAM
+from kohakuterrarium.browser.live.playwright import Chooser, Hand, PageCast
 from kohakuterrarium.browser.protocol import (
     DOCUMENT_ID_JS,
     EventSink,
@@ -37,11 +44,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-INSTALL_HINT = (
-    "install it with: pip install 'kohakuterrarium[browser-use]' "
-    "and then run: playwright install chromium"
-)
+GET_IT = "the user can get one with the button in Settings > Computer and browser"
 CLEANUP_TIMEOUT_S = 10.0
+WINDOW_POLL_S = 0.05
 ABANDON_TIMEOUT_S = 60.0
 PROCESS_READ_TIMEOUT_S = 5.0
 REASON_CHARS = 200
@@ -123,12 +128,13 @@ _SCROLL_HEIGHT_JS = (
 
 
 def load_playwright() -> Any:
-    """``playwright.async_api``, or ``BrowserUnavailableError`` saying how to install it."""
+    """``playwright.async_api``, or ``BrowserUnavailableError`` saying how to get it."""
+    PROGRAM.playwright.make_importable()
     try:
         from playwright import async_api
     except ImportError as exc:
         raise BrowserUnavailableError(
-            f"the browser tools need Playwright, which is not installed; {INSTALL_HINT}"
+            f"there is no browser here that can be used; {GET_IT}"
         ) from exc
     return async_api
 
@@ -193,6 +199,8 @@ class PlaywrightPage:
     def __init__(self, owner: "PlaywrightBrowser", page: Any) -> None:
         self._owner = owner
         self._page = page
+        self._asking: Any = None
+        self._hand = Hand(page)
 
     @property
     def url(self) -> str:
@@ -211,6 +219,39 @@ class PlaywrightPage:
 
     def _ref(self, ref: str) -> Any:
         return self._page.get_by_ref(ref)
+
+    async def cast(self) -> PageCast:
+        opening = self._page.context.new_cdp_session
+        return PageCast(await self._run(lambda: opening(self._page)), self._run)
+
+    async def by_hand(self, step: dict[str, Any]) -> None:
+        await self._run(lambda: self._hand.do(step))
+
+    async def let_go(self) -> None:
+        await self._run(self._hand.let_go)
+
+    def on_files(self, tell: Callable[[Chooser], None]) -> Callable[[], None]:
+        def asked(chooser: Any) -> None:
+            tell(Chooser(chooser, self._run))
+
+        def stop() -> None:
+            if not self.is_closed():
+                self._page.remove_listener("filechooser", asked)
+
+        self._page.on("filechooser", asked)
+        return stop
+
+    async def set_viewport(self, size: tuple[int, int]) -> None:
+        width, height = size
+        await self._page.set_viewport_size({"width": width, "height": height})
+
+    async def devtools(self, method: str, params: dict | None = None) -> dict:
+        async def ask() -> dict:
+            if self._asking is None:
+                self._asking = await self._page.context.new_cdp_session(self._page)
+            return await self._asking.send(method, params or {})
+
+        return await self._run(ask)
 
     async def title(self, timeout: float) -> str:
         return await self._run(lambda: asyncio.wait_for(self._page.title(), timeout))
@@ -741,6 +782,50 @@ class PlaywrightBrowser:
         self._on_page(page)
         return self._wrap(page)
 
+    async def new_window(
+        self, bounds: tuple[int, int, int, int] | None, timeout: float
+    ) -> PlaywrightPage:
+        try:
+            return await asyncio.wait_for(self._open_window(bounds), timeout)
+        except self.api.Error as exc:
+            raise self.translate(exc) from None
+
+    async def _open_window(
+        self, bounds: tuple[int, int, int, int] | None
+    ) -> PlaywrightPage:
+        asking = await self._context.browser.new_browser_cdp_session()
+        made = await asking.send(
+            "Target.createTarget",
+            {
+                "url": "about:blank",
+                "newWindow": True,
+                "background": bounds is None,
+                **({"windowState": "minimized"} if bounds is None else {}),
+            },
+        )
+        await asking.detach()
+        others: set[PlaywrightPage] = set()
+        while True:
+            for page in set(self.pages()) - others:
+                others.add(page)
+                try:
+                    about = await page.devtools("Target.getTargetInfo")
+                except PageClosedError:
+                    continue
+                if about["targetInfo"]["targetId"] == made["targetId"]:
+                    return page
+            await asyncio.sleep(WINDOW_POLL_S)
+
+    async def passing_cookies(self) -> list[dict]:
+        cookies = await self._context.cookies()
+        return [cookie for cookie in cookies if cookie.get("expires", -1) == -1]
+
+    async def add_cookies(self, cookies: list[dict]) -> None:
+        there = {_which(cookie) for cookie in await self._context.cookies()}
+        missing = [cookie for cookie in cookies if _which(cookie) not in there]
+        if missing:
+            await self._context.add_cookies(missing)
+
     async def close_context(self) -> None:
         self._closing = True
         await self._context.close()
@@ -855,6 +940,12 @@ class PlaywrightBrowser:
         return [int(p["id"]) for p in ordered]
 
 
+def _which(cookie: dict) -> tuple:
+    """What tells a cookie from others: a new one with the same replaces it."""
+    names = ("name", "domain", "path", "partitionKey")
+    return tuple(cookie.get(name) for name in names)
+
+
 def _driver_process(manager: Any) -> Any:
     """The Playwright driver's ``asyncio`` process, under either client layout."""
     owner = getattr(manager, "_client", None) or getattr(manager, "_connection", None)
@@ -922,7 +1013,7 @@ class PlaywrightDriver:
         self, api: Any, playwright: Any, plan: LaunchPlan
     ) -> tuple[Any, Any]:
         failures: list[tuple[Candidate, str]] = []
-        for candidate in plan.candidates:
+        for candidate in _programs(plan.candidates):
             kwargs = plan.launch_kwargs(candidate)
             try:
                 if plan.persistent:
@@ -943,6 +1034,14 @@ class PlaywrightDriver:
         raise _launch_failure(failures)
 
 
+def _programs(candidates: tuple[Candidate, ...]) -> list[Candidate]:
+    """``candidates`` with the Chromium KohakuTerrarium fetched before Playwright's own."""
+    own = PROGRAM.chromium.program()
+    if BUNDLED not in candidates or own is None:
+        return list(candidates)
+    return [Candidate("chromium", executable_path=str(own)), *candidates]
+
+
 def _launch_failure(failures: list[tuple[Candidate, str]]) -> Exception:
     tried = "; ".join(f"{c.label}: {reason}" for c, reason in failures)
     missing = all(
@@ -953,7 +1052,7 @@ def _launch_failure(failures: list[tuple[Candidate, str]]) -> Exception:
     )
     if missing:
         return BrowserUnavailableError(
-            f"no usable Chromium was found (tried {tried}); run: playwright install chromium"
+            f"no usable browser was found (tried {tried}); {GET_IT}"
         )
     return BrowserLaunchError(f"the browser failed to start (tried {tried})")
 

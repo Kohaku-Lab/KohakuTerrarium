@@ -508,7 +508,7 @@ output_wiring:
 
 ### 生物 config 裡的 MCP server
 
-每隻代理自己的 MCP server。代理啟動時連線。在 `~/.kohakuterrarium/mcp_servers.yaml` 有一份全域目錄 (由 `kt config mcp` 管理) 用的是同一套 schema；代理在各自 config 裡宣告要用哪些。
+這隻生物自己的 MCP server，啟動時連線。`~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄（由 `kt config mcp` 管理）用同一套 schema，每隻生物也都會得到裡面的 server；這裡有同樣 `name` 的條目時，以這裡的為準。
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
@@ -1114,7 +1114,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 ## MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-全域 MCP registry，用來替代每隻代理的 `mcp_servers:`。
+全域 MCP registry。除了自己的 `mcp_servers:` 之外，每隻生物都會得到這些 server。
 
 ```yaml
 - name: sqlite
