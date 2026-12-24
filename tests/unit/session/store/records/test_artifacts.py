@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.session.store.records.artifacts`."""
+"""Where the files of a session lie, and that no name leads anywhere else."""
 
 from pathlib import Path
 
@@ -10,91 +10,48 @@ from kohakuterrarium.session.store.records.artifacts import (
     artifacts_dir_for,
     carried_name,
     resolve_artifact_file,
-    resolve_artifact_relpath,
     write_artifact_bytes,
 )
 
-# ── resolve_artifact_relpath ────────────────────────────────────
+
+def test_a_file_is_written_below_the_folder_of_its_session(tmp_path):
+    folder = artifacts_dir_for(tmp_path / "my-session.kohakutr.v2")
+    assert folder == tmp_path / "my-session.kohakutr.artifacts"
+    assert folder.is_dir()
+    for name in ("x.png", "sub/a.png"):
+        assert write_artifact_bytes(folder, name, b"data") == folder / name
+        assert (folder / name).read_bytes() == b"data"
 
 
-class TestResolveArtifactRelpath:
-    def test_valid_relative(self):
-        assert resolve_artifact_relpath("a.png") == Path("a.png")
-        assert resolve_artifact_relpath("sub/a.png") == Path("sub/a.png")
-
-    def test_empty_rejected(self):
-        with pytest.raises(ValueError, match="non-empty"):
-            resolve_artifact_relpath("")
-
-    def test_absolute_rejected(self, tmp_path):
-        # Use a platform-correct absolute path (tmp_path is absolute).
-        absolute = str(tmp_path / "abs.png")
-        with pytest.raises(ValueError, match="relative"):
-            resolve_artifact_relpath(absolute)
-
-    def test_traversal_rejected(self):
-        with pytest.raises(ValueError, match="traversal"):
-            resolve_artifact_relpath("../escape.png")
-        with pytest.raises(ValueError, match="traversal"):
-            resolve_artifact_relpath("a/../b.png")
+@pytest.mark.parametrize("name", ["", "../escape.png", "a/../b.png", "absolute"])
+def test_no_name_leads_out_of_the_folder(tmp_path, name):
+    folder = tmp_path / "art"
+    folder.mkdir()
+    if name == "absolute":
+        name = str(tmp_path / "abs.png")
+    with pytest.raises(ValueError):
+        write_artifact_bytes(folder, name, b"x")
+    with pytest.raises(InvalidRequestError):
+        resolve_artifact_file(folder, name)
+    assert [*tmp_path.rglob("*.png")] == []
 
 
-# ── artifacts_dir_for ───────────────────────────────────────────
+def test_a_name_that_resolves_to_another_place_is_refused(tmp_path, monkeypatch):
+    folder = tmp_path / "art"
+    folder.mkdir()
+    resolve = Path.resolve
 
+    def like_a_link(self, *args):
+        if self.name == "x.png":
+            return resolve(tmp_path / "outside.png")
+        return resolve(self, *args)
 
-class TestArtifactsDirFor:
-    def test_creates_sibling_dir(self, tmp_path):
-        session = tmp_path / "my-session.kohakutr.v2"
-        session.write_text("")
-        out = artifacts_dir_for(session)
-        # Sibling named <stem>.artifacts/.
-        assert out.parent == tmp_path
-        assert out.name == "my-session.kohakutr.artifacts"
-        assert out.is_dir()
-
-
-# ── write_artifact_bytes ────────────────────────────────────────
-
-
-class TestWriteArtifactBytes:
-    def test_writes_bytes(self, tmp_path):
-        d = tmp_path / "art"
-        d.mkdir()
-        out = write_artifact_bytes(d, "x.png", b"PNG-RAW")
-        assert out.read_bytes() == b"PNG-RAW"
-
-    def test_subdir_created(self, tmp_path):
-        d = tmp_path / "art"
-        d.mkdir()
-        out = write_artifact_bytes(d, "sub/a.png", b"data")
-        assert out.parent.is_dir()
-        assert out.read_bytes() == b"data"
-
-    def test_rejects_traversal(self, tmp_path):
-        d = tmp_path / "art"
-        d.mkdir()
-        with pytest.raises(ValueError):
-            write_artifact_bytes(d, "../escape.png", b"x")
-
-    def test_symlink_escape_rejected(self, tmp_path, monkeypatch):
-        """A relpath that resolves outside the artifacts dir (via a
-        compromised parent directory or pre-existing symlink) is
-        rejected after final resolution."""
-        d = tmp_path / "art"
-        d.mkdir()
-
-        # Force Path.resolve() to return an outside path to simulate
-        # a symlink escape.
-        original_resolve = Path.resolve
-
-        def fake_resolve(self):
-            if str(self).endswith(".png"):
-                return Path("/some/other/place.png")
-            return original_resolve(self)
-
-        monkeypatch.setattr(Path, "resolve", fake_resolve)
-        with pytest.raises(ValueError, match="escapes"):
-            write_artifact_bytes(d, "x.png", b"data")
+    monkeypatch.setattr(Path, "resolve", like_a_link)
+    with pytest.raises(ValueError, match="escapes"):
+        write_artifact_bytes(folder, "x.png", b"data")
+    with pytest.raises(InvalidRequestError, match="escapes"):
+        resolve_artifact_file(folder, "x.png")
+    assert not (folder / "x.png").exists()
 
 
 def test_a_file_that_appears_while_it_is_looked_up_is_found(tmp_path, monkeypatch):
@@ -111,8 +68,6 @@ def test_a_file_that_appears_while_it_is_looked_up_is_found(tmp_path, monkeypatc
         scoped.setattr(Path, "resolve", with_prefix)
         assert resolve_artifact_file(folder, "sub/a.png").read_bytes() == b"x"
         assert artifact_target(folder, "sub/a.png") == folder / "sub" / "a.png"
-    with pytest.raises(InvalidRequestError):
-        resolve_artifact_file(folder, "../other")
 
 
 def test_files_from_other_places_never_share_a_name():

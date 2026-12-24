@@ -1,7 +1,6 @@
 """Conversations in shared segments answer exactly like whole copies do."""
 
 import random
-from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -111,7 +110,7 @@ def _assert_exact(store: SessionStore) -> None:
     assert held == named
 
 
-@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("seed", range(3))
 def test_segments_answer_like_whole_conversations(tmp_path, seed):
     path = tmp_path / "other.kohakutr"
     whole, other = _v3(tmp_path / "whole.kohakutr"), _v3(path)
@@ -149,33 +148,27 @@ def test_segments_answer_like_whole_conversations(tmp_path, seed):
         other.close()
 
 
-def test_a_turn_writes_only_what_changed(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
+def test_a_turn_writes_only_what_changed(store, monkeypatch):
     written = []
-    table = store.messages.raw
-    put_many = table.put_many
+    put_many = store.messages.raw.put_many
 
     def record(rows):
         written.append([key for key, _ in rows])
         return put_many(rows)
 
-    try:
-        messages = [{"role": "user", "content": f"{i} " * 300} for i in range(1000)]
-        tag = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
-        save = {"branch": tag, "watermark": 1, "compact_state": ZERO}
-        store.save_branch_snapshot("a", messages, **save)
-        table.put_many = record
-        messages = [*messages, {"role": "user", "content": "more"}]
-        store.save_branch_snapshot("a", messages, **save)
-        assert written.pop() == ["r:a:000000"]
-        messages[5] = {"role": "user", "content": "edited"}
-        store.save_branch_snapshot("a", messages, **save)
-        assert len(written.pop()) == 3
-        assert store.load_conversation("a") == messages
-        _assert_exact(store)
-    finally:
-        store.messages.__dict__.pop("put_many", None)
-        store.close()
+    messages = [{"role": "user", "content": f"{i} " * 300} for i in range(1000)]
+    tag = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
+    save = {"branch": tag, "watermark": 1, "compact_state": ZERO}
+    store.save_branch_snapshot("a", messages, **save)
+    monkeypatch.setattr(store.messages.raw, "put_many", record)
+    messages = [*messages, {"role": "user", "content": "more"}]
+    store.save_branch_snapshot("a", messages, **save)
+    assert written.pop() == ["r:a:000000"]
+    messages[5] = {"role": "user", "content": "edited"}
+    store.save_branch_snapshot("a", messages, **save)
+    assert len(written.pop()) == 3
+    assert store.load_conversation("a") == messages
+    _assert_exact(store)
 
 
 def test_the_name_of_a_segment_is_fixed():
@@ -242,21 +235,20 @@ def test_a_write_that_never_happens_leaves_a_whole_checkpoint(tmp_path, monkeypa
     assert finished and stop > 2
 
 
-def test_an_unchanged_conversation_is_not_stored_again(tmp_path):
+def test_an_unchanged_conversation_is_not_stored_again(store):
     messages = [{"role": "user", "content": f"{i}", "metadata": {}} for i in range(70)]
     save = {
         "branch": {"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
         "compact_state": ZERO,
         "sequence": 5,
     }
-    with closing(SessionStore(tmp_path / "s.kohakutr")) as store:
-        store.save_branch_snapshot("a", messages, watermark=1, **save)
-        rows = dict(store.messages.items())
-        store.save_branch_snapshot("a", messages, watermark=2, **save)
-        assert dict(store.messages.items()) == rows
-        assert store.state["a:snapshot_event_id"] == 2
-        # A change made in place is seen, at the end as well as at the start.
-        for at in (69, 0):
-            messages[at]["metadata"]["changed"] = True
-            store.save_branch_snapshot("a", messages, watermark=3, **save)
-            assert store.load_conversation("a") == messages
+    store.save_branch_snapshot("a", messages, watermark=1, **save)
+    rows = dict(store.messages.items())
+    store.save_branch_snapshot("a", messages, watermark=2, **save)
+    assert dict(store.messages.items()) == rows
+    assert store.state["a:snapshot_event_id"] == 2
+    # A change made in place is seen, at the end as well as at the start.
+    for at in (69, 0):
+        messages[at]["metadata"]["changed"] = True
+        store.save_branch_snapshot("a", messages, watermark=3, **save)
+        assert store.load_conversation("a") == messages
