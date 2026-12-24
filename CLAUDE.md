@@ -8,7 +8,7 @@ This file holds the rules and the ideas one must know before changing code. What
 
 ### File Organization
 - Source code: `src/kohakuterrarium/`; frontend (Vue 3): `src/kohakuterrarium-frontend/`
-- Creature and terrarium templates: `creatures/`, `terrariums/`; examples: `examples/`
+- Agents, terrariums, plugins and Python code to copy from: `examples/`
 - Documentation: `docs/` in three languages (en, zh-CN, zh-TW)
 - File size is capped by AST statements (imports and docstrings excluded): over 500 warns, keep it only for one large coherent unit; over 1000 fails (`tests/unit/test_file_sizes.py`)
 - One responsibility per module; a family of files sharing a prefix is a sub-package with the prefix dropped, and a class too large for one file is a pseudo-class package (mixins per concern, each owning its state via `_init_<part>_state()`, assembled in one module; see `session/store/README.md` and `core/agent/README.md`)
@@ -222,7 +222,7 @@ Two payloads reach the model each turn: the system prompt and the native tool sc
 
 ## Where things are
 
-Everything below is in `src/kohakuterrarium/`. A package with a `README.md` describes itself there.
+Everything below is in `src/kohakuterrarium/`. Each package describes itself in its `README.md`.
 
 | Package | What it is |
 |---|---|
