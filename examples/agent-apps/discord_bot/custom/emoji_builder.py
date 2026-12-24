@@ -7,7 +7,7 @@ Usage:
 This script:
 1. Connects to Discord and fetches emojis from specified guilds
 2. Downloads each emoji image
-3. Uses a vision LLM to generate a caption/description
+3. Has a model describe it: your default model, or the one of --llm (it must see images)
 4. Saves everything to the emoji database
 """
 
@@ -20,10 +20,11 @@ from pathlib import Path
 
 import discord
 import httpx
-import yaml
 
+from kohakuterrarium.bootstrap.llm import create_llm_provider
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import ImagePart, Message, TextPart
-from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.utils.logging import get_logger
 
 from botcore.emoji_db import DEFAULT_DB_PATH, EmojiDatabase, EmojiRecord, save_emoji_db
@@ -35,27 +36,6 @@ from botcore.images import (
 
 logger = get_logger("kohakuterrarium.emoji_builder")
 
-# The custom folder sits directly beneath the agent configuration.
-DEFAULT_CONFIG_PATH = Path(__file__).parent.parent / "config.yaml"
-
-
-def load_llm_config_from_yaml(config_path: Path | None = None) -> dict:
-    """Load caption-model settings from the agent configuration."""
-    path = config_path or DEFAULT_CONFIG_PATH
-    if not path.exists():
-        logger.warning("Config file not found", extra={"path": str(path)})
-        return {}
-
-    with open(path) as f:
-        config = yaml.safe_load(f)
-
-    controller = config.get("controller", {})
-    return {
-        "model": controller.get("model", ""),
-        "base_url": controller.get("base_url", "https://openrouter.ai/api/v1"),
-        "api_key_env": controller.get("api_key_env", "OPENROUTER_API_KEY"),
-    }
-
 
 def load_env_file(env_path: str) -> None:
     """Load simple KEY=VALUE entries, replacing existing environment values."""
@@ -64,7 +44,7 @@ def load_env_file(env_path: str) -> None:
         print(f"Warning: env file not found: {env_path}")
         return
 
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
@@ -115,7 +95,7 @@ def prepare_emoji_for_vision(image_data: bytes, animated: bool) -> str | None:
 
 
 async def caption_emoji_with_llm(
-    llm: OpenAIProvider,
+    llm: LLMProvider,
     data_url: str,
     emoji_name: str,
 ) -> str:
@@ -143,7 +123,7 @@ Be concise and specific. Do not start with "This emoji" or similar."""
     )
 
     # Captions are short and consumed atomically, so streaming adds no value.
-    response = await llm._complete_chat([message.to_dict()])
+    response = await llm.chat_complete([message.to_dict()])
     return response.content.strip()
 
 
@@ -233,9 +213,7 @@ async def build_emoji_database(
     token: str,
     guild_ids: list[int] | None = None,
     output_path: Path | None = None,
-    llm_api_key: str | None = None,
-    llm_base_url: str | None = None,
-    llm_model: str | None = None,
+    llm: str | None = None,
     skip_captioning: bool = False,
     update_existing: bool = False,
     batch_size: int = 5,
@@ -247,9 +225,7 @@ async def build_emoji_database(
         token: Discord bot token
         guild_ids: List of guild IDs to fetch from (None = all guilds)
         output_path: Path to save database (None = default)
-        llm_api_key: API key for LLM (from env/config if not provided)
-        llm_base_url: LLM API base URL (from config if not provided)
-        llm_model: Model to use for captioning (from config if not provided)
+        llm: Name of the model for the captions (None = your default model)
         skip_captioning: Skip caption generation (just fetch metadata)
         update_existing: Update existing database instead of replacing
         batch_size: Number of emojis to caption in parallel
@@ -266,43 +242,9 @@ async def build_emoji_database(
     else:
         db = EmojiDatabase()
 
-    yaml_config = load_llm_config_from_yaml()
-
-    llm: OpenAIProvider | None = None
+    captioner: LLMProvider | None = None
     if not skip_captioning:
-        # Explicit arguments override agent config and built-in defaults.
-        resolved_model = llm_model or yaml_config.get(
-            "model", "google/gemini-2.0-flash-001"
-        )
-        resolved_base_url = llm_base_url or yaml_config.get(
-            "base_url", "https://openrouter.ai/api/v1"
-        )
-        api_key_env = yaml_config.get("api_key_env", "OPENROUTER_API_KEY")
-        api_key = llm_api_key or os.environ.get(api_key_env)
-
-        # Agent configs may defer the model name through ${VAR:default}.
-        if resolved_model.startswith("${") and "}" in resolved_model:
-            var_part = resolved_model[2 : resolved_model.index("}")]
-            if ":" in var_part:
-                var_name, default = var_part.split(":", 1)
-            else:
-                var_name, default = var_part, ""
-            resolved_model = os.environ.get(var_name, default)
-
-        if not api_key:
-            logger.warning("No LLM API key provided, skipping captioning")
-            skip_captioning = True
-        else:
-            logger.info(
-                "Using LLM for captioning",
-                extra={"model": resolved_model, "base_url": resolved_base_url},
-            )
-            llm = OpenAIProvider(
-                api_key=api_key,
-                base_url=resolved_base_url,
-                model=resolved_model,
-                max_tokens=150,
-            )
+        captioner = create_llm_provider(AgentConfig(name="emoji_builder"), llm)
 
     client = EmojiBuilderClient(guild_ids)
 
@@ -328,7 +270,9 @@ async def build_emoji_database(
         for i in range(0, len(all_emojis), batch_size):
             batch = all_emojis[i : i + batch_size]
             tasks = [
-                process_emoji(emoji, guild, db, llm, skip_captioning, update_existing)
+                process_emoji(
+                    emoji, guild, db, captioner, skip_captioning, update_existing
+                )
                 for emoji, guild in batch
             ]
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -341,8 +285,8 @@ async def build_emoji_database(
 
         save_emoji_db(db, db_path)
 
-        if llm:
-            await llm.close()
+        if captioner:
+            await captioner.close()
         await client.close()
 
     try:
@@ -362,7 +306,7 @@ async def process_emoji(
     emoji: discord.Emoji,
     guild: discord.Guild,
     db: EmojiDatabase,
-    llm: OpenAIProvider | None,
+    llm: LLMProvider | None,
     skip_captioning: bool,
     update_existing: bool,
 ) -> None:
@@ -440,14 +384,8 @@ def main() -> None:
     )
     parser.add_argument("--output", help="Output database path")
     parser.add_argument(
-        "--llm-base-url",
-        help="LLM API base URL (default: from config.yaml)",
+        "--llm", help="Model that sees images (default: your default model)"
     )
-    parser.add_argument(
-        "--llm-model",
-        help="LLM model for captioning (default: from config.yaml)",
-    )
-    parser.add_argument("--llm-api-key", help="API key for LLM")
     parser.add_argument(
         "--skip-captions", action="store_true", help="Skip caption generation"
     )
@@ -482,9 +420,7 @@ def main() -> None:
             token=token,
             guild_ids=guild_ids,
             output_path=output_path,
-            llm_api_key=args.llm_api_key,
-            llm_base_url=args.llm_base_url,
-            llm_model=args.llm_model,
+            llm=args.llm,
             skip_captioning=args.skip_captions,
             update_existing=args.update,
             batch_size=args.batch_size,

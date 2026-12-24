@@ -1,19 +1,23 @@
+# A creature with a very small context, to watch compaction at work.
+#
+# It inherits nothing, because the prompt and the tools of a bigger creature would
+# fill most of the space. Let it read a few files, and the older messages become a
+# summary while you go on; `/compact` starts one by hand.
+
 name: compact_test
 version: "1.0"
-base_config: "@kt-biome/creatures/swe"
 
-# It runs on your default model; `--llm NAME` picks another one.
+system_prompt: |
+  You help with the files in the working directory. Read what a question is about
+  before you answer it, and quote the lines your answer rests on.
 
-input:
-  type: tui
-  prompt: "> "
+tools:
+  - { name: read, type: builtin }
+  - { name: glob, type: builtin }
+  - { name: grep, type: builtin }
 
-output:
-  type: tui
-
-# Auto-compact config (override defaults)
 compact:
-  max_tokens: 15000
-  threshold: 0.80      # trigger at 12k tokens
-  target: 0.40         # aim for 6k after compact
-  keep_recent_turns: 4
+  max_tokens: 15000      # the size of the context; without it, that of the model
+  threshold: 0.80        # compaction starts at 12,000 tokens
+  target: 0.40           # and aims at 6,000
+  keep_recent_turns: 4   # these stay word for word

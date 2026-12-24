@@ -1,8 +1,12 @@
+# A creature that inherits another one and changes what differs.
+#
+# Everything this file does not name comes from kt-biome's `swe`: prompt, tools,
+# sub-agents, skills and plugins. Copy the folder to start a creature of your own.
+
 name: bounded_agent
 version: "1.0"
+base_config: "@kt-biome/creatures/swe"
 
-# Demonstrates the shared iteration budget: the parent controller and any
-# budget_inherit sub-agents draw LLM turns from one pool. See core/budget.py.
-base_config: "@kt-biome/creatures/general"
-
+# Requests to the model one message may take, shared with the sub-agents that
+# work on it.
 max_iterations: 50
