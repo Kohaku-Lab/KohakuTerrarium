@@ -1,19 +1,19 @@
 ---
-title: Serving
-summary: `kt serve` 提供 HTTP API + WebSocket + 網頁介面，另外還有 `kt app` 提供原生桌面版。
+title: 用伺服器提供 KT
+summary: 用 `kt web`、`kt app` 或 `kt serve` 打開網頁介面和 API，以及伺服器停住、結束時怎麼辦。
 tags:
   - guides
   - serving
   - http
 ---
 
-# Serving
+# 用伺服器提供 KT
 
-給想執行 KohakuTerrarium Web UI、桌面 app，或長時間常駐 daemon 的讀者。
+這一頁說明怎麼打開網頁介面、桌面視窗，或讓 KT 一直在背景執行。
 
-共有三個指令：`kt web`（前景 Web 伺服器）、`kt app`（透過 pywebview 開桌面視窗）、`kt serve`（分離式 daemon）。它們共用同一個 FastAPI 後端與 Vue 前端；差別在生命週期與傳輸方式。
+有三個指令：`kt web` 在終端機裡執行伺服器，`kt app` 開一個桌面視窗，`kt serve` 讓伺服器在背景執行。頁面和功能都一樣，差別只在什麼時候結束。
 
-概念先讀：[agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)，serving 這層本質上只是核心執行期的另一個 consumer。
+想在自己的程式裡使用生物，不需要伺服器，見[agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
 ## 在哪裡設定
 
@@ -30,13 +30,13 @@ tags:
 
 ## 我該用哪一個？
 
-| Surface | 生命週期 | 使用時機 |
+| 指令 | 什麼時候結束 | 適合 |
 |---|---|---|
-| `kt web` | 前景執行；Ctrl+C 即結束 | 你想在本機瀏覽器打開 `http://127.0.0.1:8001`。 |
-| `kt app` | 自己的視窗；關閉就結束，除非裡面住著 [Gems](gems.md) | 想把 KT 當成應用程式，而不是瀏覽器分頁。 |
-| `kt serve` | 分離式 daemon；關掉終端機後仍存活 | 長時間運作的 agent、SSH 工作、遠端主機、持久化流程。 |
+| `kt web` | 按 Ctrl+C，或關掉終端機 | 在這台電腦的瀏覽器裡用，網址是 `http://127.0.0.1:8001`。 |
+| `kt app` | 關掉視窗時，除非裡面住著 [Gems](gems.md) | 想把 KT 當成應用程式，而不是瀏覽器分頁。 |
+| `kt serve` | 執行 `kt serve stop` 時；關掉終端機不影響 | 要一直執行的生物、用 SSH 連的機器、伺服器。 |
 
-三者都使用相同的 API 與前端。請依生命週期需求選擇。
+三者的功能完全相同。
 
 ## `kt web`
 
@@ -47,18 +47,18 @@ kt web --dev
 kt web --log-level DEBUG
 ```
 
-- 預設 host 是 `127.0.0.1`，port 是 `8001`（被佔用時用下一個空著的）。
-- `--dev` 不需要先 build 前端；HMR 請另外執行 `npm run dev --prefix src/kohakuterrarium-frontend`。[從其他裝置使用](use-from-outside.md)時，看到的是最後一次 build 的頁面，所以開放之前先 build 一次。
-- 會一直跑到你按 Ctrl+C。
+- 預設只有這台電腦能用（`127.0.0.1`），連接埠是 `8001`，被佔用時用下一個空著的。
+- `--dev` 是開發前端時用的，不需要先建置頁面；另外執行 `npm run dev --prefix src/kohakuterrarium-frontend`，改了就會更新。[從其他裝置使用](use-from-outside.md)時看到的是上一次建置的頁面，所以開放之前先建置一次。
+- 按 Ctrl+C 結束。
 
-從原始碼執行時，要先 build 好網頁，`kt web` 才能啟動：
+從原始碼執行時，要先建置網頁，`kt web` 才能啟動：
 
 ```bash
 npm install --prefix src/kohakuterrarium-frontend
 npm run build --prefix src/kohakuterrarium-frontend
 ```
 
-若是從 PyPI 安裝，通常已經內含 build 好的資產。
+用 PyPI 安裝的已經包含頁面，不用這一步。
 
 ## `kt app`
 
@@ -67,27 +67,27 @@ kt app
 kt app --port 8002
 ```
 
-它會打開桌面視窗，帶著自己的伺服器，終端機可以繼續使用。視窗由 `pywebview` 畫出；用 pip 或原始碼安裝時，它在 `desktop` 這個 extra 裡：`pip install "kohakuterrarium[desktop]"`。
+它會打開桌面視窗，終端機可以繼續使用。視窗用 `pywebview` 畫出，用 pip 或原始碼安裝時要加上 `desktop`：`pip install "kohakuterrarium[desktop]"`。
 
 關閉視窗後，伺服器也會一起停止。裡面住著 Gems 時，KT 會在沒有視窗的情況下繼續執行，見[桌面應用程式](desktop-app.md#kt-app-與-gems)。
 
 ## `kt serve`
 
 ```bash
-kt serve start                  # 分離式 daemon
+kt serve start                  # 在背景執行
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
-kt serve status                 # 是否在執行、位址、行程編號
-kt serve logs --follow          # 持續 tail daemon log
+kt serve status                 # 是否在執行、位址、程序編號
+kt serve logs --follow          # 一直看新的日誌
 kt serve logs --lines 200
-kt serve stop                   # 有序結束，30 秒後強制結束
+kt serve stop                   # 先收尾再結束，30 秒後強制結束
 kt serve stop --timeout 60       # 給它更多時間
-kt serve restart                # 先 stop，再用同樣的選項 start
+kt serve restart                # 停止，再用同樣的選項啟動
 kt serve at-login on            # 登入時自動啟動；預設關閉
 ```
 
-`stop` 與 `restart` 會讓伺服器儲存工作階段，並結束它們正在執行的東西。有生物在工作時，指令會寫出它們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。原本在執行的工作階段會在下次啟動時回來，一輪進行到一半的生物會繼續做完。
+`stop` 和 `restart` 會先讓伺服器儲存工作階段，並結束正在做的事。有生物在工作時，指令會寫出是哪些。超過 `--timeout` 的秒數就強制結束。下次啟動時，原本在執行的工作階段會回來，做到一半的生物會繼續做完。
 
-狀態檔（設定了 `KT_CONFIG_DIR` 時位於該目錄下；`--home-dir` 只移動伺服器的資料，不移動這些檔案）：
+它的狀態寫在這些檔案裡（設定了 `KT_CONFIG_DIR` 時在那個資料夾；`--home-dir` 只移動伺服器的資料，不移動它們）：
 
 ```
 ~/.kohakuterrarium/run/web.pid    # process id
@@ -95,9 +95,9 @@ kt serve at-login on            # 登入時自動啟動；預設關閉
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-如果這些檔案是已經結束的 server 留下的 (例如當機或重新開機之後)，`kt serve status` 會說上一個伺服器沒有收尾就結束了。`kt serve start`、`stop` 與 `restart` 會清理它們。
+伺服器當掉或電腦重新開機之後，這些檔案可能還在。`kt serve status` 會說上一個伺服器沒有收尾就結束了，`kt serve start`、`stop` 和 `restart` 會清掉它們。
 
-這時系統可能已經把舊的 process id 分配給別的程式。`kt serve` 會比對程序的建立時間，不會結束不是自己 server 的程式。無法判斷時，`status` 會回報 `unknown`，`stop`、`start` 與 `restart` 則不動那個程序，只印出它的 id 與手動結束它的指令。
+這時同一個程序編號可能已經是別的程式了。`kt serve` 會比對程序的啟動時間，不會結束別的程式。分不出來時，`status` 顯示 `unknown`，其他指令不動那個程序，只印出它的編號和手動結束它的指令。
 
 ### Dev daemon
 
@@ -106,79 +106,79 @@ kt serve start --dev
 npm run dev --prefix src/kohakuterrarium-frontend
 ```
 
-前端 HMR 會打到 daemon API，而 daemon 又能在終端機關閉後繼續存活；兩者就能同時兼得。
+這樣改前端時頁面會馬上更新，關掉終端機後伺服器也還在。
 
-## 什麼時候適合用 daemon
+## 什麼時候用 `kt serve`
 
-- SSH session 常常斷線：用 `kt serve start` 跑著，再透過 `ssh -L 8001:localhost:8001` 重連。
-- 遠端機器上，你不想一直保留一個開著的終端機。
-- 長期監控型 agent，不該因為終端機消失就被殺掉。
-- 多個使用者要連同一個實例（請先開啟登入，見[身份驗證](authentication.md)，再綁 `--host 0.0.0.0`）。
+- SSH 常常斷線：用 `kt serve start` 執行，再用 `ssh -L 8001:localhost:8001` 連回來。
+- 在遠端機器上，不想一直開著一個終端機。
+- 要長時間執行的生物，不該因為終端機關掉就停下。
+- 好幾個人要用同一個 KT。先設定[登入](authentication.md)，再加上 `--host 0.0.0.0`。
 
-## API 本身
+## API
 
-三種 surface 暴露的都是同一個 FastAPI app：
+三個指令提供的 API 都一樣：
 
-- REST endpoints：`/api/sessions`、`/api/catalog`、`/api/projects`、`/api/files`、`/api/settings`
-- WebSocket endpoints：用於串流聊天、觀察頻道、tail log
+- REST：`/api/sessions`、`/api/catalog`、`/api/projects`、`/api/files`、`/api/settings`
+- WebSocket：聊天、頻道和日誌的即時內容
 
-完整端點列表請看：[參考 / HTTP API](../reference/http.md)。
+完整的清單見 [HTTP API 參考](../reference/http.md)。
 
 ## 伺服器停止回應時
 
-伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器程序（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向該程序在 `~/.kohakuterrarium/logs/` 裡自己的日誌和伺服器的 stderr（`kt serve logs`）寫一筆警告：
+伺服器裡的所有工作階段共用同一個事件迴圈，所以一段卡住的程式碼會讓所有工作階段一起停住。伺服器（`kt web`、`kt serve`、`kt app`、其他機器上的 worker）會看著自己的迴圈，超過 500 毫秒沒有回應，就在 `~/.kohakuterrarium/logs/` 的日誌和 stderr（`kt serve logs`）寫一筆警告：
 
 ```
 Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
 ```
 
-- `loop_stack`：迴圈卡在哪裡，最後一項是正在執行的程式碼。
-- `busy_threads`：其他正在執行的執行緒。它們大量使用 CPU 時會拖慢迴圈。
-- `gc_pause_ms`：停頓期間最長的一次垃圾回收。
-- `stalls_not_logged`：上一筆記錄之後沒有記錄的停頓次數。
+- `loop_stack`：卡在哪裡，最後一項是正在執行的程式碼。
+- `busy_threads`：其他正在執行的執行緒，它們很忙時會拖慢迴圈。
+- `gc_pause_ms`：這段時間裡最長的一次垃圾回收。
+- `stalls_not_logged`：上一筆之後還有幾次停頓沒有寫下來。
 
-持續的停頓每 10 秒再記錄一次，`Event loop responds again` 給出總時長。`Event loop did not respond for a while` 表示監看執行緒也被停住了：垃圾回收、一直佔用直譯器鎖的 C 程式碼呼叫，或者機器曾經休眠。此時造成停頓的程式碼可能已經執行完了。
+一直沒有恢復時，每 10 秒再寫一筆；恢復時寫 `Event loop responds again` 和總共停了多久。`Event loop did not respond for a while` 表示連負責看的執行緒也停住了：可能是垃圾回收、一直不放手的 C 程式碼，或電腦睡眠過。這時造成停頓的程式碼可能已經執行完了。
 
-記錄只包含檔名、行號、函式名稱、執行緒名稱和時長，不包含訊息、參數或金鑰。回報伺服器卡死的問題時，請附上這些記錄。
+裡面只有檔名、行號、函式名稱、執行緒名稱和時間，沒有訊息、參數或金鑰。回報伺服器卡住的問題時，請附上這些紀錄。
 
-`KT_LOOP_STALL_MS` 設定門檻（`0` 表示關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆記錄之間的最短間隔。監看約使用一個 CPU 核心的 0.2%。
+`KT_LOOP_STALL_MS` 設定超過多久才算（`0` 是關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆之間至少隔多久。這項檢查大約用掉一個 CPU 核心的 0.2%。
 
 ## 讓生物在自己的程序裡執行
 
-伺服器只負責頁面，每個帳號的生物在旁邊的一個程序裡執行；設定 [`node.process: same`](../reference/configuration.md#節點程序-nodejson) 則全部放在伺服器裡：
+伺服器只管頁面，每個帳號的生物在旁邊的另一個程序裡執行。想全部放在伺服器裡，設定 [`node.process: same`](../reference/configuration.md#節點程序-nodejson)。分開執行時：
 
-- **它很忙。** 生物卡住程序超過 3 秒時顯示為忙碌。列表顯示最後知道的內容，訊息在那一步做完後才讀。
-- **它結束了。** KT 會重新啟動它並開啟它的工作階段。被中斷的輪次會標出來，只有按下**繼續**（或傳送訊息）才會接著做。排在它後面的訊息會送出。還在啟動的工作階段會帶著啟動時的設定回來；如果啟動還沒進行到生物那一步，就什麼都不留下。
-- **同一個工作階段在工作、啟動或開啟時它連續結束三次。** 那個工作階段保持關閉，直到你開啟它，還在排隊的訊息那時標示為**未傳送**；其他的會回來。
-- **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，KT 在 10 分鐘後再啟動它，之後隔一小時，接著每小時一次，直到它能執行滿十分鐘。頁面會寫出下次再試的時間；按**重新啟動**就立刻再試。已保存的工作階段仍在列表裡，伺服器的日誌會寫出程序每次結束時在做什麼，例如正在帶回哪個工作階段或哪個 Gems。
-- **你重新啟動它**：設定 → 行為 → 重新啟動生物。頁面不受影響，正在工作的生物會自己接著做，和伺服器重新啟動之後一樣。
+- **它很忙。** 生物讓程序卡住超過 3 秒時，頁面顯示忙碌，列表上是最後知道的內容；你的訊息會等那一步做完才讀。
+- **它結束了。** KT 會重新啟動它，打開原來的工作階段。做到一半的那一輪會標出來，按**繼續**或傳一則訊息才會接著做。排在後面的訊息會送出。當時還在啟動的工作階段，會用原來的設定再啟動；如果連生物都還沒開始建立，就什麼都不留下。
+- **同一個工作階段連續三次讓它結束。** 那個工作階段會先關著，等你自己打開，還在排隊的訊息標示為**未傳送**；其他的照常回來。
+- **十分鐘內結束三次，又找不出是哪個工作階段。** KT 會先停下，10 分鐘後再試，之後一小時試一次，直到它能好好執行十分鐘。頁面會寫出下次什麼時候試，按**重新啟動**就馬上試。存下的工作階段都還在列表裡。伺服器的日誌會寫出每次結束時它在做什麼，例如正在打開哪個工作階段或哪隻 Gems。
+- **你重新啟動它**：設定 → **行為** → **重新啟動生物**。頁面不受影響，正在工作的生物會自己接著做。
 
-有[帳號](authentication.md)時，帳號的程序 15 分鐘沒有人需要就會結束（[`idle_minutes`](../reference/configuration.md#節點程序-nodejson)），把記憶體讓出來。帳號的下一個頁面或請求會再啟動它，工作階段和之前一樣。只要裡面有事在進行，或有什麼可能自己醒來，它就不會結束：
+有[帳號](authentication.md)時，某個帳號的程序 15 分鐘沒有人用就會結束（[`idle_minutes`](../reference/configuration.md#節點程序-nodejson)），把記憶體空出來。那個人再打開頁面時會重新啟動，工作階段和之前一樣。有下面任何一項時不會結束：
 
-- 這個帳號開啟的頁面、終端機或已連線的機器
-- 正在工作的生物、還在執行的工作、等待中的訊息或上下文壓縮
-- Gems（休息中的也算），或受邀的 KT 外部 agent
-- 進行中、等待中或受阻的 Drive
-- 觸發器，例如計時器（只有頻道不算），或套件提供的輸入，例如聊天軟體
-- 開啟的瀏覽器、已連線的 MCP 伺服器，或套件啟動的工作
-- 沒有保存的工作階段
-- 用 `keeps_awake()` 表示需要的外掛
+- 這個帳號打開的頁面、終端機或連著的機器
+- 正在工作的生物、還在執行的工作、等待中的訊息或壓縮
+- Gems（休息中的也算），或受邀管理 KT 的外部 agent
+- 進行中、等待中或受阻的驅力
+- 觸發器，例如計時器（只有頻道的不算），或套件提供的輸入，例如聊天軟體
+- 打開的瀏覽器、連著的 MCP 伺服器，或套件啟動的工作
+- 沒有存成檔案的工作階段
+- 用 `keeps_awake()` 說自己還需要執行的外掛
 
-伺服器和這個程序各寫一個日誌，位於 `~/.kohakuterrarium/logs/`；程序結束時的結束碼在伺服器的那個裡。日誌檢視（工作階段的除錯頁）依時間一起顯示兩者，也可以只看其中一個。舊的日誌[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
+伺服器和這個程序各寫一個日誌，都在 `~/.kohakuterrarium/logs/`；程序的結束碼寫在伺服器的那一個裡。工作階段的**除錯**頁把兩個依時間合在一起，也可以只看其中一個。舊的日誌[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
 
 ## 疑難排解
 
-- **`kt web` 說找不到 `web_dist`。** 請先做上面的 build，或用 `kt web --dev` 並另外執行 `npm run dev --prefix src/kohakuterrarium-frontend`。
-- **`kt serve status` 說上一個伺服器沒有收尾就結束了。** 它來不及清理 (當機、`kill -9`、重新開機)。再跑一次 `kt serve start`，它會刪除舊檔案。
-- **`kt serve status` 說無法確定伺服器是否在執行。** 記錄的 process id 正在使用中，但 `kt serve` 無法判斷那是不是它的 server。照印出的訊息處理：是 server 就手動結束它，不是就刪除 `~/.kohakuterrarium/run/web.json`。
-- **port 8001 被佔用。** `kt web` 與 `kt serve` 會用下一個空著的 port，並印出網址。要自己選就用 `--port`。
-- **`kt web` 沒有自動開瀏覽器。** 它只會印出 URL，請自己打開。
-- **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請先設定登入（見[身份驗證](authentication.md)），再用 `--host 0.0.0.0` 重啟。啟動訊息會列出其他裝置可用的位址；未設定登入時會警告：能連到伺服器的任何人都能在這台電腦上執行指令。
-- **`kt app` 沒有打開視窗。** 缺少 `pywebview` 時，終端機會寫出安裝它的指令；其他原因寫在 `~/.kohakuterrarium/app.log`。`kt web` 不需要視窗。
+- **`kt web` 說找不到 `web_dist`。** 先照上面建置網頁，或用 `kt web --dev`，並另外執行 `npm run dev --prefix src/kohakuterrarium-frontend`。
+- **`kt serve status` 說上一個伺服器沒有收尾就結束了。** 它當掉了、被強制結束，或電腦重新開機。再執行一次 `kt serve start` 就好，舊的檔案會清掉。
+- **`kt serve status` 說無法確定伺服器是否在執行。** 記下的程序編號有程式在用，但分不出是不是 KT。照印出的說明做：是 KT 就手動結束它，不是就刪除 `~/.kohakuterrarium/run/web.json`。
+- **連接埠 8001 被佔用。** `kt web` 和 `kt serve` 會用下一個空著的，並印出網址。要自己選就用 `--port`。
+- **`kt web` 沒有打開瀏覽器。** 它只印出網址，請自己打開。
+- **從另一台電腦連不上。** 預設只有這台電腦能用。先設定[登入](authentication.md)，再用 `--host 0.0.0.0` 重新啟動。啟動時會列出其他裝置可用的位址；沒有設定登入時會警告：連得到的人都能在這台電腦上執行指令。
+- **`kt app` 沒有打開視窗。** 缺少 `pywebview` 時，終端機會寫出安裝它的指令；其他原因寫在 `~/.kohakuterrarium/app.log`。也可以先用 `kt web`，它不需要視窗。
 
 ## 延伸閱讀
 
-- [前端版面](frontend-layout.md)：工作階段的各個頁面，以及可以在聊天旁邊打開的內容。
-- [參考 / HTTP API](../reference/http.md)：REST + WebSocket 端點。
-- [參考 / CLI](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的選項。
-- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：規劃中的 daemon 驅動工作流程。
+- [網頁的版面](frontend-layout.md)：每個頁面有什麼，以及可以在聊天旁邊打開的內容。
+- [HTTP API 參考](../reference/http.md)：REST 和 WebSocket 的所有位址。
+- [命令列參考](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的選項。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：接下來的計畫。

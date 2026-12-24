@@ -377,7 +377,7 @@ workspace.save_module_doc("tools", "my_tool", "# My tool")
 
 ## 出错时
 
-出错时会抛出 `kohakuterrarium.errors` 里的例外，和 HTTP 无关，照一般的方式接住就好：
+出错时会抛出 `kohakuterrarium.errors` 里的异常，和 HTTP 无关，照一般的方式接住就好：
 
 ```python
 from kohakuterrarium import errors

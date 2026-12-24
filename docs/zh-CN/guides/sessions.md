@@ -339,7 +339,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 ```bash
 kt-ui @kt-biome/creatures/swe
-# 工作中... 然后输入 /exit，或在没有东西运行时按两次 Ctrl+C
+# 工作中... 输入 /exit，或在没有东西运行时按两次 Ctrl+C
 # 之后：
 kt resume --last
 ```

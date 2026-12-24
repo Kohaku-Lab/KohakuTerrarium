@@ -1,6 +1,6 @@
 ---
 title: MCP
-summary: 连接 Model Context Protocol 服务器（stdio / SSE / streamable HTTP），并把它们的工具提供给你的生物。
+summary: 把 MCP 服务器（stdio、SSE、streamable HTTP）接到你的生物，让它们使用服务器的工具。
 tags:
  - guides
  - mcp
@@ -9,13 +9,13 @@ tags:
 
 # MCP
 
-若要向外部客户端提供 KT 自身的工具和本地任务委派，请参阅 [MCP 服务器指南](mcp-server.md)。
+想反过来让别的程序使用 KT 的工具，或把工作交给 KT，请看 [KT 作为 MCP 服务器](mcp-server.md)。
 
-给想把 MCP（Model Context Protocol）服务器接到生物上的读者。
+这一页说明怎么把 MCP（Model Context Protocol）服务器接到生物上。
 
-MCP 是一种 client-server 协定，可通过 stdio 或 HTTP 暴露工具（以及其他原语）。KohakuTerrarium 是 client：你在设置里注册服务器后，框架会启动子程序或开启 HTTP 连接，接著把该服务器的工具，通过一组精简的 meta-tool 提供给 Agent 调用。
+MCP 是一种让程序提供工具给 AI 使用的通用协定。你把服务器写进设置，KT 就会启动它或连过去，生物再用几个固定的工具找到并使用它提供的东西。
 
-概念先读：[工具概念](../concepts/modules/tool.md)。MCP 工具本质上“就只是工具”，只是以动态方式暴露。
+先了解[工具](../concepts/modules/tool.md)会更好懂：MCP 的工具也是工具，只是来自 KT 之外。
 
 ## 在哪里设置
 
@@ -26,13 +26,13 @@ MCP 是一种 client-server 协定，可通过 stdio 或 HTTP 暴露工具（以
 | 只给一只生物 | **Studio** → 该生物 | | 生物设置的 `mcp_servers:` |
 | 看一只生物有哪些服务器 | | | `kt mcp list --agent <path>` |
 
-生物在启动时连接到它的服务器：正在运行的生物保持启动时的服务器，直到它的会话结束并重新打开。
+生物在启动时连接。改了设置之后，正在运行的生物还是用原来的服务器，要结束并重新打开它的会话才会换。
 
-## 宣告服务器的两个位置
+## 写在哪里
 
-### 每个 agent 各自宣告
+### 只给一只生物
 
-在 `config.yaml` 里：
+写在它的 `config.yaml` 里：
 
 ```yaml
 mcp_servers:
@@ -48,13 +48,13 @@ mcp_servers:
       Authorization: "Bearer ${DOCS_API_KEY}"
 ```
 
-`headers` 用于 `sse` 和 `streamable_http` 传输；`env` 用于 `stdio`。
+`headers` 用于 `sse` 和 `streamable_http`；`env` 用于 `stdio`。
 
 只有这只生物会连上这些服务器。
 
-### 全局宣告
+### 给所有生物
 
-在 `~/.kohakuterrarium/mcp_servers.yaml`：
+写在 `~/.kohakuterrarium/mcp_servers.yaml`：
 
 ```yaml
 - name: sqlite
@@ -68,25 +68,22 @@ mcp_servers:
   args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/me/projects"]
 ```
 
-可用交互式指令管理：
+也可以用命令来改：
 
 ```bash
 kt config mcp list
-kt config mcp add              # 交互式：transport（stdio、streamable_http、sse）、command、args、env、url、headers
+kt config mcp add              # 会一项一项问：transport（stdio、streamable_http、sse）、command、args、env、url、headers
 kt config mcp edit sqlite
 kt config mcp delete sqlite
 ```
 
-每只生物都会得到全局服务器。生物自己的配置里有同名服务器时，以它自己的为准。
+每只生物都会得到这些服务器。生物自己的设置里有同名的服务器时，用它自己的。
 
 ### 什么时候连接
 
-生物会同时连接它所有的服务器，与启动并行：打开会话，或重新启动后恢复会话，都不必等它们。
-第一条消息会等到它们都有回应，最多 20 秒，或等到还没连上的服务器的 `connect_timeout`；按**停止**即可不再等。
-更慢的服务器会以“仍在连接”告诉模型，一有回应，它的工具就会加入。
+生物一边启动，一边同时连接它所有的服务器，所以打开会话不用等它们。第一条消息会等到所有服务器都有回应，最多 20 秒，或等到 `connect_timeout`；按**停止**就不再等。更慢的服务器，KT 会告诉模型“仍在连接”，连上之后它的工具就会加入。
 
-注册表条目的 `command`、`args`、`env`、`url` 和 `headers` 可以使用 `${VAR}` 与
-`${VAR:default}`，这样令牌不必写在文件里：
+`command`、`args`、`env`、`url` 和 `headers` 可以写 `${VAR}` 或 `${VAR:default}`，令牌就不用写在文件里：
 
 ```yaml
 - name: sandbox
@@ -96,62 +93,49 @@ kt config mcp delete sqlite
     Authorization: "Bearer ${SANDBOX_TOKEN}"
 ```
 
-每次把条目变成连接时（生物启动、`mcp_connect` 指定已注册的服务器、设置 → **MCP 服务器** →
-**测试连接**），都会用 KT 进程的环境变量展开这些标记。文件和 `GET /api/settings/mcp`
-的响应保留原始的 `${VAR}` 文字，不会包含变量的值。没有设置且没有默认值的变量会让该服务器停下，
-并给出 `environment variable SANDBOX_TOKEN is not set (used in headers of server sandbox)`，
-而不是把字面的 `${SANDBOX_TOKEN}` 发出去；生物仍然会在没有该服务器的情况下启动。
-`${VAR:}` 表示“未设置时为空”。模型在 `mcp_connect` 里写的内联定义按原样使用，不会展开。
+每次连接时才换成环境变量的值：生物启动、用 `mcp_connect` 连到写好的服务器，或在设置 → **MCP 服务器**按**测试连接**。用的是 KT 自己的环境变量。文件和 `GET /api/settings/mcp` 里一直是 `${VAR}`，不会出现真正的值。变量没有设置、也没有默认值时，不会连接，并告诉你 `environment variable SANDBOX_TOKEN is not set (used in headers of server sandbox)`；生物还是会启动，只是少了那个服务器。`${VAR:}` 表示没有设置时留空。模型自己在 `mcp_connect` 里写的内容不会代换。
 
-## 传输方式
+## 连接方式
 
-- **stdio**：启动一个子程序（`command` + `args` + `env`）。最适合本地服务器，延迟低，每个 Agent 都有独立的程序生命周期。
-- **streamable_http**：对 `url`（通常以 `/mcp` 结尾）开一个现代 streamable HTTP 连接。当前的远程服务器都使用这种方式，包括 FastMCP 的 `streamable_http_app()`。
-- **sse**：对 `url`（通常以 `/sse` 结尾）开一个传统 SSE 连接。`http` 是这个 transport 的旧名称，仍然可用。
+- **stdio**：在这台电脑上启动一个程序（`command`、`args`、`env`）。适合本机的服务器，速度快，每只生物各有一个。
+- **streamable_http**：连到一个 `url`（通常以 `/mcp` 结尾）。现在的远程服务器都用这种，包括 FastMCP 的 `streamable_http_app()`。
+- **sse**：较旧的方式，连到一个 `url`（通常以 `/sse` 结尾）。设置里写 `http` 也是指这一种。
 
-所有编辑器提供同样的三个选项：网页界面（设置 → **MCP 服务器**，添加与编辑都是：
-“stdio（子进程）”“Streamable HTTP（推荐用于远程）”“SSE（旧版）”）、`kt config mcp add`，
-以及 rich CLI 和 ktui 的设置界面。已有的 `http` 条目会显示为 SSE。HTTP API 接受 `stdio`、
-`streamable_http`、`sse` 和 `http`，其他值返回 `422`。
+网页（设置 → **MCP 服务器**）、`kt config mcp add`、命令行界面和 ktui 都有这三种可以选。以前写成 `http` 的会显示为 SSE。HTTP API 接受 `stdio`、`streamable_http`、`sse` 和 `http`，其他的返回 `422`。
 
-本地 MCP 服务器（sqlite、filesystem、git）通常选 stdio；大多数现代托管服务器优先选 `streamable_http`；只有服务器只提供旧式 SSE 端点时再选 `sse`。
+在这台电脑上运行的（sqlite、filesystem、git）选 stdio；远程的先试 `streamable_http`；服务器只有旧的 SSE 地址时才选 `sse`。
 
 ### 需要登录的服务器
 
-有些远程服务器要求在浏览器登录，而不是用令牌。只要填网址，选 `streamable_http`，不写 `Authorization` header：服务器要求登录时，
-KT 会在运行 KT 的那台电脑上，用浏览器打开它的登录页。登录信息存在系统的钥匙串，所以用 `pip` 安装时需要 `kohakuterrarium[keychain]`。
-`kt mcp logout <name>` 会清除它。
+有些远程服务器要你在浏览器登录，不用令牌。这时只填网址，选 `streamable_http`，不写 `Authorization`。服务器要求登录时，KT 会在运行它的那台电脑上打开登录页。登录信息存在系统的钥匙圈，用 `pip` 安装时需要 `kohakuterrarium[keychain]`。要清除，用 `kt mcp logout <name>`。
 
-## MCP 工具如何进到 LLM
+## 生物怎么使用这些工具
 
-当服务器连上后，KohakuTerrarium 会通过 **meta-tool** 暴露它的工具：
+MCP 的工具不会一个一个加进生物的工具列表。生物用这几个固定的工具：
 
-- `mcp_list`：发现已连接服务器与工具、搜索工具、查看单个工具的参数与 server instructions。
-- `mcp_call`：指定工具名称与参数，调用某个 MCP 工具。
-- `mcp_list_resources` / `mcp_read_resource`：查找并读取服务器的资源。
-- `mcp_connect` / `mcp_disconnect`：执行时管理连接。
+- `mcp_list`：看有哪些服务器和工具、搜索、查一个工具的参数。
+- `mcp_call`：调用一个 MCP 工具。
+- `mcp_list_resources`、`mcp_read_resource`：找资源和读资源。
+- `mcp_connect`、`mcp_disconnect`：在运行中连接和中断。
 
-只要生物有 MCP 服务器（来自自己的配置或全局宣告），就会自动得到 `mcp_list` 和
-`mcp_call`；已连接的服务器有资源时，也会得到两个资源工具。没有服务器的生物一个都不会有。
-需要自己管理连接的生物，请在 `tools:` 中列出 `mcp_connect` 与 `mcp_disconnect`。
+只要生物有 MCP 服务器，就会自动得到 `mcp_list` 和 `mcp_call`；服务器有资源时，再加上两个资源工具。没有服务器的生物不会有这些。要让生物自己管理连接，在 `tools:` 里加上 `mcp_connect` 和 `mcp_disconnect`。
 
-其他几个仍可列在 `tools:` 中，例如用来设定 `doc_mode`。不想要其中某一个，就写进
-`disable_provider_tools`：
+其他几个也可以写在 `tools:` 里，例如要设置 `doc_mode` 时。不想要哪一个，就写进 `disable_provider_tools`：
 
 ```yaml
 disable_provider_tools: [mcp_read_resource]
 ```
 
-默认（`mcp_tool_listing: compact`）会在系统提示词中放入有界的“Available MCP Tools”区段：每台已连接服务器的名称、instructions 的首个非空行摘要，以及简短的发现指引。工具清单与参数细节不会塞进提示词，模型按需用 `mcp_list` 探索：
+系统提示词里只写服务器的名称、它自我介绍的第一行，和怎么找工具（`mcp_tool_listing: compact`，默认）。模型需要时再用 `mcp_list` 查：
 
-- `mcp_list()` 返回有界的已连接服务器概览。
-- `mcp_list(server="sqlite")` 列出该服务器的工具摘要。
-- `mcp_list(query="query sql")` 按服务器名称、工具名称与完整描述跨服务器（或用 `server=` 限定单台）搜索。词条做 Unicode casefold，所有词都需匹配，工具名称精确匹配优先；`offset`（默认 0）/ `limit`（默认 10，上限 50）分页，并返回总数与下一页提示。
-- `mcp_list(server="sqlite", tool="query")` 查看目标工具的参数与服务器 instructions。
+- `mcp_list()`：有哪些服务器。
+- `mcp_list(server="sqlite")`：这个服务器有哪些工具。
+- `mcp_list(query="query sql")`：在所有服务器里搜索工具的名称和说明，加上 `server=` 就只找一个。每个词都要出现，不分大小写，名称完全相同的排前面。用 `offset`（默认 0）和 `limit`（默认 10，最多 50）翻页。
+- `mcp_list(server="sqlite", tool="query")`：这个工具的参数，和服务器的说明。
 
-执行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新这个提示词区段。把生物的 `mcp_tool_listing` 设为 `full` 会在提示词里列出每台 server、工具与参数，它与 `tool_doc_mode` 相互独立。
+在运行中连接或中断后，提示词也会跟着更新。想把每个工具和参数都写进提示词，把生物的 `mcp_tool_listing` 设为 `full`。它和 `tool_doc_mode` 无关。
 
-接著用 `server`、`tool`、`args` 调用 `mcp_call`。在 bracket 格式下会长这样：
+然后用 `server`、`tool`、`args` 调用 `mcp_call`。在 bracket 格式里是这样：
 
 ```
 [/mcp_call]
@@ -161,24 +145,20 @@ disable_provider_tools: [mcp_read_resource]
 [mcp_call/]
 ```
 
-如果你比较喜欢 `xml` 或 `native`，可以通过 [生物指南](creatures.md) 切换。整体语义不变：`mcp_call` 仍然使用 `server`、`tool`、`args`，而 native function schema 现在也会直接暴露这些字段。
+[`tool_format`](creatures.md) 设为 `xml` 或 `native` 时写法不同，参数一样。
 
-你不需要逐一把每个 MCP 工具接进设置；meta-tool 方式的好处，就是控制器的工具清单可以保持精简。
+这样不管接了多少服务器，生物的工具列表都一样短。
 
 ## 读取资源
 
-有些服务器把可读的状态和文档做成 MCP **资源**，而不是工具，例如编辑器当前选中的对象。
-生物用两个工具读取它们：
+有些服务器把可以读的状态和文档做成**资源**，而不是工具，例如编辑器里目前选取的对象。生物用两个工具读取：
 
-- `mcp_list_resources(server="unity")` 列出资源的 URI 与描述，和 `mcp_list` 一样用
-  `offset` / `limit` 分页。标有 `(template)` 的条目，URI 里带有 `{占位符}`，读取前要先填好。
-- `mcp_read_resource(server="unity", uri="mcpforunity://editor/selection")` 以文字返回内容。
-  二进制内容只显示类型与大小。
+- `mcp_list_resources(server="unity")` 列出资源的 URI 和说明，和 `mcp_list` 一样翻页。标着 `(template)` 的，URI 里有 `{…}` 要先填好才能读。
+- `mcp_read_resource(server="unity", uri="mcpforunity://editor/selection")` 读出文字内容。不是文字的只显示类型和大小。
 
-两者每次调用都会向服务器查询，并与 `mcp_call` 共用同一个会话，所以先用工具选定编辑器实例，
-之后的读取也会对应到它。服务器没有提供资源时会返回错误，它的工具仍可正常使用。
+它们和 `mcp_call` 用同一条连接，所以先用工具选好编辑器，之后读到的就是那一个的内容。服务器没有资源时会返回错误，工具还是能用。
 
-## 列出已连线服务器
+## 看一只生物有哪些服务器
 
 针对特定 Agent：
 
@@ -186,9 +166,9 @@ disable_provider_tools: [mcp_read_resource]
 kt mcp list --agent path/to/creature
 ```
 
-会打印名称、传输方式、命令、URL、参数、环境变量键名。
+会列出名称、连接方式、命令、URL、参数和环境变量的名称。
 
-## 程序化使用
+## 在 Python 里使用
 
 ```python
 from kohakuterrarium.mcp import MCPClientManager, MCPServerConfig
@@ -206,52 +186,37 @@ result = await manager.call_tool("sqlite", "query", {"sql": "SELECT 1"})
 await manager.disconnect("sqlite")
 ```
 
-Agent 执行时底层就是用这套机制。
+生物用的也是这个类。
 
-`call_tool` 以文字返回结果：文字部分以换行串接，二进制部分显示为
-`[binary data: N bytes]`，服务器把结果标为错误时会加上 `[MCP Error] ` 前缀。
-`call_tool_result` 接受相同参数，返回原始的 `mcp.types.CallToolResult`
-（结构化内容、图片、`isError` 标记），给需要自行呈现结果的调用方使用。
-服务器未连接或没有列出该工具时，两者都会抛出 `ValueError`。`list_resources(server)`
-返回字典列表（`uri`、`name`、`description`、`mime_type`、`template`），
-`read_resource(server, uri)` 返回文字；服务器未连接或没有提供资源时抛出 `ValueError`。
-`connect` 之后，
-`MCPServerInfo.instructions` 保存服务器在 `initialize` 结果中送出的说明
-（没有送出时为空字符串）。`list_servers()` 以 `instructions` 字段返回它。在生物中，
-“Available MCP Tools” 提示词段落会在每个 `### Server: <name>` 标题下显示该服务器的说明
-（上限 4000 个字符，超出部分以截断标记表示）；没有送出说明的服务器不增加任何内容。
+`call_tool` 返回文字：各段用换行接起来，不是文字的写成 `[binary data: N bytes]`，服务器说出错时前面加上 `[MCP Error] `。要自己处理图片或结构化的内容，用 `call_tool_result`，它返回原来的 `mcp.types.CallToolResult`。没有连接，或服务器没有那个工具时，两者都会抛出 `ValueError`。`list_resources(server)` 返回字典的列表（`uri`、`name`、`description`、`mime_type`、`template`），`read_resource(server, uri)` 返回文字。连接之后，服务器的自我介绍在 `MCPServerInfo.instructions`，`list_servers()` 里也有；没有时是空字符串。
 
 ## 疑难排解
 
 连不上某个服务器时，生物还是会启动；聊天里有一行说明是哪个服务器、为什么，以及怎么处理。
 
-连接失败时会抛出一个带类型的错误（`kohakuterrarium.errors.MCPConnectionError`、
-`MCPTimeoutError` 或 `MCPCommandNotFoundError`，都属于 `MCPError`），消息里写明服务器名称、
-URL（不含查询字符串和凭据）以及原因。**测试连接**按钮、`mcp_connect`
-和 Agent 日志显示的是同一段文字。收到 HTTP 错误状态码或连接被拒时会立即结束，不会等到
-`connect_timeout`。header 的值不会出现在消息或日志里。
+用 Python 时，连接失败会抛出 `kohakuterrarium.errors` 里的 `MCPConnectionError`、`MCPTimeoutError` 或 `MCPCommandNotFoundError`（都属于 `MCPError`），消息写明服务器名称、URL（不含查询字符串和凭据）和原因。**测试连接**、`mcp_connect` 和日志里是同样的文字。服务器回了错误或拒绝连接时马上结束，不会等到 `connect_timeout`。`headers` 的值不会出现在消息或日志里。
 
 | 消息 | 处理方式 |
 | --- | --- |
-| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` header 缺失或错误。如果用了 `${VAR}`，确认 KT 进程里设置了该变量。服务器要求登录时，见[上面](#需要登录的服务器)。 |
-| `HTTP 400 Bad Request from <url>; the server may speak streamable HTTP: try the streamable_http transport` | 条目用的是 `sse` / `http`，但服务器只支持 streamable HTTP。 |
-| `HTTP 404 Not Found from <url>; check the URL path (for example /mcp)` | 端点路径错误。FastMCP 的 streamable HTTP 在 `/mcp`，SSE 在 `/sse`。 |
-| `HTTP 5xx ...; server error: check the MCP server's logs` | 服务器处理请求时出错。 |
-| `cannot connect to <url>: <reason>` | 该主机和端口没有服务在监听，或 DNS 解析失败。 |
-| `TLS handshake with <url> failed: <reason>` | 证书或 TLS 问题。 |
-| `timed out after Ns; last HTTP response was ...` | 服务器有响应，但没有完成 MCP 握手。 |
-| `command not found: <command>` | stdio 服务器的 `command` 不在 `PATH` 里。 |
-| `the server process exited before the handshake finished` | stdio 服务器启动时崩溃。在 shell 里执行它的命令查看错误。 |
+| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` 没有写或不对。用了 `${VAR}` 时，确认运行 KT 的环境里有这个变量。服务器要求登录时，见[上面](#需要登录的服务器)。 |
+| `HTTP 400 Bad Request from <url>; the server may speak streamable HTTP: try the streamable_http transport` | 设置写的是 `sse` 或 `http`，但服务器只支持 streamable HTTP。改成 `streamable_http`。 |
+| `HTTP 404 Not Found from <url>; check the URL path (for example /mcp)` | 网址的路径不对。FastMCP 的 streamable HTTP 在 `/mcp`，SSE 在 `/sse`。 |
+| `HTTP 5xx ...; server error: check the MCP server's logs` | 服务器自己出错了，看它的日志。 |
+| `cannot connect to <url>: <reason>` | 那个地址和端口没有东西在运行，或找不到那个网域。 |
+| `TLS handshake with <url> failed: <reason>` | 凭据或 TLS 有问题。 |
+| `timed out after Ns; last HTTP response was ...` | 服务器有回应，但没有完成 MCP 的连接进程。 |
+| `command not found: <command>` | 找不到 `command` 写的程序。确认它装好了，而且在 `PATH` 里。 |
+| `the server process exited before the handshake finished` | 服务器一启动就结束了。在终端里运行同一行命令，看它说什么。 |
 
-- **服务器连不上（stdio）**。 先用 `kt config mcp list` 看解析后的命令。再把它直接拿去 shell 试跑（例如 `mcp-server-sqlite /path/to/db`），确认服务器有正常打印 handshake。
-- **服务器连不上（http / sse）**。确认 URL 支持 SSE。有些服务器同时提供 `/sse` 与 `/ws`；KohakuTerrarium 的 `http` / `sse` transport 需要 SSE 端点。
-- **服务器连不上（streamable_http）**。确认 URL 指向服务器的 streamable HTTP 端点（例如 FastMCP 的 `streamable_http_app()` 路由），而不是旧式 SSE 路径。
-- **找不到工具**。 Meta-tool 清单是在连接当下计算的。如果服务器在执行中热新增了工具，请重新连接（`mcp_disconnect` + `mcp_connect`）。
-- **环境变量没有替换**。 MCP 设置支持 `${VAR}` 与 `${VAR:default}`，和生物设置一样。变量必须设置在运行 KT 的进程环境里（网页界面对应 `kt serve` / `kt app` 进程），而不只是你的 shell。
-- **服务器在会话中途崩溃**。 运行中的那次调用会失败，不会重复执行；下一次调用会重新启动服务器。也请查看服务器自己的日志。
+- **连不上（stdio）。** 用 `kt config mcp list` 看命令，再直接在终端运行一次（例如 `mcp-server-sqlite /path/to/db`），看它能不能启动。
+- **连不上（http、sse）。** 确认网址是 SSE 的地址，例如 `/sse`，不是 `/ws`。
+- **连不上（streamable_http）。** 确认网址是 streamable HTTP 的地址，不是旧的 SSE 地址。
+- **找不到工具。** 工具列表是连接时读的。服务器后来才加的工具，要重新连接才看得到（`mcp_disconnect`，再 `mcp_connect`）。
+- **环境变量没有换成值。** 变量要设置在运行 KT 的环境里（用网页时是 `kt serve` 或 `kt app`），只设在你的终端里没有用。
+- **服务器中途崩溃。** 正在运行的那次调用会失败，不会自动重做；下一次调用会重新启动服务器。原因看服务器自己的日志。
 
 ## 延伸阅读
 
-- [配置指南](configuration.md)：`mcp_servers:` 字段。
-- [参考 / CLI](../reference/cli.md)：`kt config mcp`、`kt mcp list`。
-- [概念 / 工具](../concepts/modules/tool.md)：为什么 MCP 工具不被特别对待。
+- [配置文件](configuration.md)：`mcp_servers:`。
+- [命令行参考](../reference/cli.md)：`kt config mcp`、`kt mcp list`。
+- [概念：工具](../concepts/modules/tool.md)：MCP 工具和其他工具有什么关系。

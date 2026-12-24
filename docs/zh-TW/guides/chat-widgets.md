@@ -225,8 +225,7 @@ plugins:
 一個頁面放多少才夠、該長什麼樣子，寫在給生物看的 `canvas` 說明裡（對 `canvas` 使用 `info`）：每個頁面、表格和圖表各回答一個問題，
 同一件事只寫在一個地方，不寫口號。
 
-工具沒有在等的訊息，會以一般的 `widget_event` 觸發送到生物那裡，並標為不可信的內容。使用 `wait_for` 時，工具呼叫會直接
-返回第一則符合的訊息，或應用在等待期間發生的腳本錯誤。
+工具沒有在等的訊息，會以一般的 `widget_event` 觸發送到生物那裡，並標為不可信的內容。使用 `wait_for` 時，工具呼叫會直接回傳第一則符合的訊息，或應用在等待期間發生的腳本錯誤。
 
 頁面出錯時，腳本錯誤會顯示在頁面上方的一行裡，點一下展開全部。做這個頁面的生物會在下一則訊息時一起讀到這些錯誤和它們在原始碼
 中的行號：每個只說一次，每個版本最多五個，只包括最新版本，並標為不可信的內容。錯誤不會喚醒生物。
@@ -255,8 +254,7 @@ plugins:
 （生物或使用者做的），落在沒有被動過的地方的 `edits` 會套用到最新版本，並告訴生物這段時間改了什麼。其他修改不會改動任何
 內容：呼叫回傳較新的版本，讓生物在它上面重做，誰寫的字都不會丟。
 
-`canvas(action="read", pearl=<id>, version=<n>)` 回傳一個版本，預設是最新的；不寫 `pearl` 時列出工作階段裡所有的珍珠。
-工作階段裡的其他生物可以讀珍珠；做它的生物、生成那隻生物的生物和特權生物能改，做它的生物離開之後也一樣。上下文壓縮之後，舊呼叫裡的內容會縮短，用 `read` 取回。
+`canvas(action="read", pearl=<id>, version=<n>)` 回傳一個版本，預設是最新的；不寫 `pearl` 時列出工作階段裡所有的珍珠。工作階段裡的其他生物可以讀珍珠；做它的生物、衍生它的生物和特權生物能改，做它的生物離開之後也一樣。上下文壓縮之後，舊呼叫裡的內容會縮短，用 `read` 取回。
 
 ### 舊名
 
@@ -293,9 +291,7 @@ plugins:
 - **旁註。** `kt.ui` 規格寫上 `"layout": "line"` 時，會是對話旁邊一行淡淡的小字，而不是有框的區塊；以 `accordion` 為根時，
   點一下就展開。裡面沒有要回答的東西時，打開後就立刻關閉它。ktui 以同樣的方式顯示，恢復之後也是；它的 `inline` 版面只顯示
   標題。
-- **問一個問題。** `await context.widgets.ask(renderer, spec, names={...}, timeout_s=..., **open_options)` 打開小工具，返回
-  第一則名稱在 `names` 裡的訊息（逾時或關閉時是 `None`），並在任何情況下結束時關閉小工具，取消也包含在內。小工具一出現就送出
-  的回答也會保留。建議用它，而不是 `open` + `wait` + `close`。
+- **問一個問題。** `await context.widgets.ask(renderer, spec, names={...}, timeout_s=..., **open_options)` 打開小工具，回傳第一則名稱在 `names` 裡的訊息（逾時或關閉時是 `None`），並在任何情況下結束時關閉小工具，取消也包含在內。小工具一出現就送出的回答也會保留。建議用它，而不是 `open` + `wait` + `close`。
 - **可見性。** 需要渲染器的工具宣告 `requires_renderers = frozenset({"pkg.board"})`；沒有連著的用戶端能畫它時，模型看不到這個
   工具，提示詞裡也沒有。
 - **前端。** 用 `kind: widget` 貢獻與 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 註冊渲染器（見
@@ -309,8 +305,7 @@ plugins:
     此時 `ctx.reason = "disconnected"`（socket 關閉且不再重連，或 store 解除或改變綁定）。短暫的重連不會關閉小工具。
   - `onAck`：這種小工具的每個即時 `widget_ack` 都會執行，剛關閉之後也是；`ctx.status` 是 `accepted`、`dropped`、
     `unknown` 或 `rate_limited`，`ctx.kind` 是 `message` 或 `state`。
-  - `hidden(widget)` 返回 `true` 時，聊天完全不畫這個小工具，連框也沒有；`bare(widget)` 返回 `true` 時只畫元件本身，沒有
-    按鈕與「已關閉」的說明。
+  - `hidden(widget)` 返回 `true` 時，聊天完全不畫這個小工具，連框也沒有；`bare(widget)` 回傳 `true` 時只畫元件本身，沒有按鈕與「已關閉」的說明。
 
   從歷史重建的小工具不會執行前三個。套件的 `kind: widget` 貢獻不接受這些選項。
 - **壓縮。** 工具可以覆寫 `BaseTool.compact_arguments(args)` 來縮短自己的舊呼叫；預設保持參數不變。
