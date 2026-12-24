@@ -73,7 +73,7 @@ it("updates a package on its card, marks a withdrawn one, and names the source t
   })
   await biome.find("[data-test=card-update]").trigger("click")
   await flushPromises()
-  expect(installed.update).toHaveBeenCalledWith("my-biome")
+  expect(installed.update).toHaveBeenCalledWith("my-biome", { onNode: "_host" })
   expect(biome.find("[data-test=card-update]").exists()).toBe(false)
   expect(biome.find("[data-test=card-installed]").text()).toContain("2.0.0")
 
@@ -121,4 +121,20 @@ it("shows only the packages with the tag pressed on a card", async () => {
   await flushPromises()
   expect(names().filter((name) => ["biome", "lens"].includes(name))).toEqual(["biome"])
   w.unmount()
+})
+
+it("shows and updates the packages of the machine that was asked for", async () => {
+  const biome = { name: "biome", description: "", versions: [{ tag: "v2.0.0", fits: true }] }
+  listPackages.mockResolvedValue({ packages: [biome], sources: [] })
+  const there = { name: "biome", manifest_name: "biome", version: "1.4.0" }
+  installed.list.mockImplementation(async ({ onNode }) => (onNode === "desk" ? [there] : []))
+  installed.update.mockReset().mockResolvedValue({ message: "ok" })
+  const w = shallowMount(CatalogTab, {
+    props: { initialMachine: "desk" },
+    global: { stubs: { CatalogCard: false } },
+  })
+  await flushPromises()
+  await w.find("[data-test=card-update]").trigger("click")
+  await flushPromises()
+  expect(installed.update).toHaveBeenCalledWith("biome", { onNode: "desk" })
 })

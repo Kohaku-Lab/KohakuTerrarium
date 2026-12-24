@@ -7,7 +7,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change.actions import ACTIONS, Subject
-from kohakuterrarium.studio.manage.change.arguments import prepared
+from kohakuterrarium.studio.manage.change.arguments import facts_of, prepared
 from kohakuterrarium.studio.manage.targets import Targets, split_address
 from kohakuterrarium.studio.manage.views import (
     Member,
@@ -17,6 +17,7 @@ from kohakuterrarium.studio.manage.views import (
 
 # Bringing a saved session back only to stop it makes no sense.
 RUNNING_ONLY = frozenset({"interrupt", "stop", "end"})
+OF_A_CREATURE = frozenset({"interrupt", "model", "switch", "remove_creature", "wire"})
 # What the host keeps for a machine that is away and does once it is back.
 KEPT = frozenset({"stop", "end", "remove_creature"})
 
@@ -56,6 +57,8 @@ async def change(
             f"changed. Try again once {member.machine} is back"
         )
     ready = await prepared(name, more, view, reach)
+    if name == "model" and member.model:
+        ready["was"] = member.model
     subject = Subject(view.id, view.word, member.graph_id, member.id, member.name)
     if name in RUNNING_ONLY:
         book.unfollow(view)
@@ -70,6 +73,9 @@ async def change(
     else:
         text = await ACTIONS[name](service, subject, ready)
     did = {"do": name, "session": view.word, "title": view.title, "at": at}
+    if name in OF_A_CREATURE:
+        did["creature"] = member.name
+    did |= facts_of(name, ready)
     return Outcome(text, did=did)
 
 

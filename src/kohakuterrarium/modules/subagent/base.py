@@ -30,7 +30,9 @@ from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.spoken import SpokenText
+from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import (
+    cut_error,
     discard_raw_output_file,
     normalize_tool_output,
     prints,
@@ -71,6 +73,7 @@ from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 from kohakuterrarium.utils.work_clock import within
 
 refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
@@ -212,6 +215,8 @@ class SubAgent:
         changed = apply_context_repair(self.conversation, repair)
         if changed and repair.kind == "strip_media" and self.on_note is not None:
             note = picture_note(self.llm, changed, repair.reason)
+            if self._audience == "user":
+                note["side"] = True
             self.on_note({**note, "subagent": self.config.name})
 
     @staticmethod
@@ -525,7 +530,9 @@ class SubAgent:
         if self.compact_manager is not None:
             await self.compact_manager.ensure_fits()
         prompt_head = context_head(self.conversation)
-        messages = self.conversation.to_messages(slips=True)
+        messages = self.conversation.to_messages(
+            slips=True, known_names=self.registry.known_names()
+        )
         if self.plugins:
             messages = await self.plugins.run_pre_hooks(
                 "pre_llm_call",
@@ -580,37 +587,33 @@ class SubAgent:
             self.llm.last_tool_calls if hasattr(self.llm, "last_tool_calls") else []
         )
 
-        if native_calls:
-            tool_calls_data = []
-            for tc in native_calls:
-                tool_calls_data.append(
-                    {
-                        "id": tc.id,
-                        "type": "function",
-                        "function": {"name": tc.name, "arguments": tc.arguments},
-                    }
-                )
-                name, args = self.registry.current_call(
-                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
-                )
-                tool_calls.append(ToolCallEvent(name=name, args=args, raw=tc.arguments))
-                logger.info(
-                    "Sub-agent native tool call",
-                    subagent_name=self.config.name,
-                    tool_name=tc.name,
-                )
-            self.conversation.append(
-                "assistant",
-                assistant_content or "",
-                tool_calls=tool_calls_data,
-                extra_fields=getattr(self.llm, "last_assistant_extra_fields", {}) or {},
+        calls, extra_fields = read_native_calls(
+            native_calls,
+            self.conversation,
+            self.registry,
+            getattr(self.llm, "last_assistant_extra_fields", {}) or {},
+        )
+        for call in calls:
+            name, args = self.registry.current_call(
+                call.name, {**call.args, "_tool_call_id": call.id}
             )
-        else:
-            self.conversation.append(
-                "assistant",
-                assistant_content,
-                extra_fields=getattr(self.llm, "last_assistant_extra_fields", {}) or {},
+            tool_calls.append(
+                ToolCallEvent(
+                    name=name, args=args, raw=call.arguments, fault=call.fault
+                )
             )
+            logger.info(
+                "Sub-agent native tool call",
+                subagent_name=self.config.name,
+                tool_name=call.name,
+            )
+        announced = [call.announced() for call in calls]
+        self.conversation.append(
+            "assistant",
+            assistant_content,
+            extra_fields=extra_fields,
+            **({"tool_calls": announced} if announced else {}),
+        )
 
         self._log_turn_preview(assistant_content)
         self._accumulate_tokens()
@@ -931,6 +934,9 @@ class SubAgent:
     ) -> tuple[str | list[ContentPart], dict[str, Any] | None]:
         """The formatted result of one call, and what it changed in a file."""
         change: dict[str, Any] | None = None
+        if tool_call.fault:
+            self._note_call(tool_call, tool_call.fault, ran=False)
+            return f"[{tool_call.name}] Error: {tool_call.fault}", change
         tool = self.registry.get_tool(tool_call.name)
         if tool is None:
             logger.warning(
@@ -1039,7 +1045,7 @@ class SubAgent:
                     output_preview=(text_output or "")[:100].replace("\n", " "),
                 )
             else:
-                error = result.error or "Unknown error"
+                error = cut_error(result.error or "Unknown error", max_output)
                 printed = f"\n{normalized.text}" if normalized.text else ""
                 content = f"[{tool_call.name}] Error: {error}{printed}"
                 logger.warning(
@@ -1048,14 +1054,16 @@ class SubAgent:
                     tool_name=tool_call.name,
                     error=error,
                 )
-        except Exception as e:
-            content = f"[{tool_call.name}] Error: {str(e)}"
-            self._note_call(tool_call, str(e) or type(e).__name__)
+        except (Exception, SystemExit) as e:
+            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            fault = cut_error(fault_text(e), limit)
+            content = f"[{tool_call.name}] Error: {fault}"
+            self._note_call(tool_call, fault)
             logger.error(
                 "Sub-agent tool exception",
                 subagent_name=self.config.name,
                 tool_name=tool_call.name,
-                error=str(e),
+                error=fault,
             )
 
         return content, change

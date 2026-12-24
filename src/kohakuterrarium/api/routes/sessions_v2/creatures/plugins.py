@@ -1,14 +1,15 @@
 """List and toggle plugins for a session-scoped creature."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class TogglePluginRequest(BaseModel):

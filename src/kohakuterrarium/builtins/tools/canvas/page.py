@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Callable, Iterable
 from html.parser import HTMLParser
 from typing import Any
 
@@ -10,13 +11,21 @@ from kohakuterrarium.modules.output.widgets.page_notice import PAGE_ERROR
 from kohakuterrarium.session.pearls.texts import text_digest
 
 RENDERER = "kt.app"
-# Attributes that load a file, by tag.
+# Attributes that load something, by tag.
 _LOADS = {
     **dict.fromkeys(("img", "script", "video", "audio", "source"), "src"),
     "link": "href",
 }
 _ELSEWHERE = re.compile(r"#|//|(?!file:)[a-z][a-z0-9+.-]+:", re.IGNORECASE)
-MAX_FILES_NAMED = 5
+_HOST = re.compile(r"(?:https?:)?//([^/:?#\s]+)", re.IGNORECASE)
+# The address of the pictures a map is made of.
+_MAP = re.compile(r"https?://([^/\"'`\s]+)/[^\"'`\s]*\{z\}", re.IGNORECASE)
+_NETWORK = re.compile(r"(?<![\w.$])(?:window\.)?(?:fetch|XMLHttpRequest|WebSocket)\(")
+_DIALOG = re.compile(
+    r"(?<![\w.$])(?<!function )(?:window\.)?(alert|confirm|prompt)\((?!\s*\)\s*\{)"
+)
+MAX_NAMED = 5
+NO_PICTURE = "no such picture in the working folder"
 
 
 def page_fallback(title: str) -> str:
@@ -41,30 +50,79 @@ def page_spec(
     return spec
 
 
-def files_asked(html: str) -> str:
-    """What to tell about the files that a page refers to: it cannot load any."""
-    files = _Files()
-    files.feed(html)
-    if not files.names:
-        return ""
-    names = ", ".join(list(files.names)[:MAX_FILES_NAMED])
-    return (
-        f"\nthe page opens no files, so these do not load: {names}. "
-        "Put what is in them into the page, a picture as a data: URL"
-    )
+def page_faults(
+    html: str,
+    hosts: Iterable[str],
+    is_picture: Callable[[str], bool],
+    no_picture: str = NO_PICTURE,
+) -> str:
+    """What to tell the creature that wrote ``html``: the parts that will not work.
+
+    ``hosts`` are those the page may load from; ``is_picture`` says whether a path
+    names a picture the page can show, and ``no_picture`` leads the list of the others.
+    """
+    page = _Parts()
+    page.feed(html)
+    allowed = {host.lower() for host in hosts}
+    script = "\n".join(page.scripts)
+    wanted = dict.fromkeys([*page.hosts, *_MAP.findall(script)])
+    away = [host for host in wanted if host not in allowed]
+    pictures = [name for name in page.pictures if not is_picture(name)]
+    faults = []
+    if pictures:
+        faults.append(f"{no_picture}: {_named(pictures)}")
+    if page.files:
+        faults.append(
+            f"a page opens no files but pictures, so these do not load: "
+            f"{_named(page.files)}. Put what is in them into the page"
+        )
+    if away:
+        faults.append(f"not among the allowed hosts, so nothing loads: {_named(away)}")
+    if _NETWORK.search(script):
+        faults.append(
+            "a page has no network, so its requests fail: get the data with your "
+            "tools and pass it as `data`"
+        )
+    if dialogs := dict.fromkeys(_DIALOG.findall(script)):
+        faults.append(
+            f"{_named(dialogs)}() shows nothing in a page and returns at once: ask "
+            "inside the page"
+        )
+    return "".join(f"\n{fault}" for fault in faults)
 
 
-class _Files(HTMLParser):
-    """Collects the files that the tags of a page load."""
+def _named(names: Iterable[str]) -> str:
+    return ", ".join(list(names)[:MAX_NAMED])
+
+
+class _Parts(HTMLParser):
+    """Collects the scripts of a page and what its tags load: pictures, files, hosts."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.names: dict[str, None] = {}
+        self.pictures: dict[str, None] = {}
+        self.files: dict[str, None] = {}
+        self.hosts: dict[str, None] = {}
+        self.scripts: list[str] = []
+        self._in_script = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        name = (dict(attrs).get(_LOADS.get(tag, "")) or "").strip()
-        if name and not _ELSEWHERE.match(name):
-            self.names[name[:80]] = None
+        self._in_script = tag == "script"
+        given = dict(attrs)
+        name = (given.get(_LOADS.get(tag, "")) or "").strip()
+        self.scripts += [v for k, v in attrs if k.startswith("on") and v]
+        if found := _HOST.match(name):
+            if "preconnect" not in (given.get("rel") or ""):
+                self.hosts[found[1].lower()] = None
+        elif name and not _ELSEWHERE.match(name):
+            (self.pictures if tag == "img" else self.files)[name[:80]] = None
+
+    def handle_endtag(self, tag: str) -> None:
+        self._in_script = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script:
+            self.scripts.append(data)
 
 
 async def page_answer(
@@ -83,4 +141,11 @@ async def page_answer(
     return f"{shown}\nmessage {message.name}{source}: {body}"
 
 
-__all__ = ["RENDERER", "files_asked", "page_answer", "page_fallback", "page_spec"]
+__all__ = [
+    "NO_PICTURE",
+    "RENDERER",
+    "page_answer",
+    "page_fallback",
+    "page_faults",
+    "page_spec",
+]

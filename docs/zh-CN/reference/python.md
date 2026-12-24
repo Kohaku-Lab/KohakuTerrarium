@@ -84,6 +84,7 @@ kt.__version__    # the version of KT
   - `FlowStoppedError(TurnError)`：有人停下了[流水线](#compose)其中一步的生物，整条流水线也跟着停。
   - `NotDoneError(TurnError)`：`.until()` 跑满了轮数；`last` 是最后一次的输出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已启动的 agent。
+  - `WrongLoopError(KTError, RuntimeError)`：从 agent 所在的 event loop 以外的 loop 请求一轮。
   - `ShutdownIncompleteError(KTError, TimeoutError)`：`stop` 在所有 task 结束之前就返回；`report` 是 `ShutdownReport`。
   - `ConversationSealedError(KTError, RuntimeError)`：这样停止之后还有东西要写进对话。
   - `HistoryMutationConflictError(ConflictError)`：现在不能编辑、重新生成或切换分支，例如轮次正在进行；带有 `code` 与 `data`。
@@ -289,8 +290,9 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文本事件（`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
-  `processing_end`、`processing_error`、`session_info`、`ask_user`、
-  带有 `url` 的 `assistant_image` 等）。
+  `processing_end`、`processing_error`、`session_info`、`ask_text`、
+  带有 `url` 的 `assistant_image`、
+  会话在回答之外要说的 `file_note`，例如某个插件失败了，等等）。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的终结事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：流产出的联合类型。
 - `AgentEventStream`：`Creature.attach()` 背后的观察者：
@@ -831,7 +833,7 @@ await kt.validate.ping("openai/gpt-5.5")
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。
   断言接口：`call_count`、`call_log`、`last_messages`、`last_user_message`。
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`。
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`。
 - `OutputRecorder`（`testing.output`）：捕捉 `writes`（整段文字）、`streams`
   （流式的片段）与 `activities`；`all_text` 与 `stream_text` 把它们接起来。
   `reset()` / `clear_all()`、`assert_text_contains(...)`、`assert_no_text()`、`assert_activity_count(...)`。

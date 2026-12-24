@@ -65,6 +65,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
+from kohakuterrarium.api.auth.login_tries import LoginTries
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
@@ -999,6 +1000,10 @@ class TestAuthIntegration:
                 cookies = dict(anonymous.cookies)
                 anonymous.cookies.clear()
                 _accounts_share_nothing(anonymous, host, door, alice_id, tmp_path)
+
+                # ── 18. Guessing at a password gets slower, for that name only ──
+                _guessing_gets_slower(anonymous, host)
+                anonymous.cookies.clear()
                 anonymous.cookies.update(cookies)
             finally:
                 anonymous.portal.call(worker.stop)
@@ -1018,6 +1023,45 @@ async def _run_creatures_on(worker, session_dir):
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
     return engine, attacher
+
+
+def _guessing_gets_slower(client, host):
+    """Wrong passwords for alice, then the right one."""
+    time_now = [1000.0]
+    client.app.state.login_tries = LoginTries(lambda: time_now[0])
+
+    def enter(name, password):
+        body = {"username": name, "password": password}
+        r = client.post("/api/auth/login", json=body, headers=host)
+        return r.status_code, r.json().get("detail", {}).get("wait_seconds")
+
+    assert [enter("alice", "no") for _ in range(4)] == [(401, 0)] * 4
+    status, wait = enter("alice", "no")
+    assert status == 401 and wait > 0
+
+    waits = [wait]
+    for _ in range(14):
+        # A try during the wait is not looked at and makes it no longer.
+        time_now[0] += wait - 1
+        assert enter(" ALICE ", "x") == (429, 1)
+        time_now[0] += 1
+        status, wait = enter("alice", "no")
+        assert status == 401
+        waits.append(wait)
+    assert waits == sorted(waits) and waits[1] > waits[0]
+    assert waits[-1] == 60
+
+    # Somebody else is not held back; a name without an account is told the same.
+    assert enter("operator", "ops-pw")[0] == 200
+    assert [enter("nobody", "no") for _ in range(6)][3:] == [
+        (401, 0),
+        (401, waits[0]),
+        (429, waits[0]),
+    ]
+
+    time_now[0] += wait
+    assert enter("alice", "x")[0] == 200
+    assert enter("alice", "no") == (401, 0)
 
 
 def _accounts_share_nothing(client, host, door, alice_id, config):
@@ -1058,7 +1102,11 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
     assert refused.headers["X-Auth-Required"] == "admin"
     made = client.post(f"{rotate}?account={alice_id}", headers=people["operator"])
     token = made.json()["token"]
-    with pytest.raises(Exception, match="(?i)token"):
+    # What the page of the operator puts into the command for alice's machine.
+    of_alice = f"/api/lab/joining/token?account={alice_id}"
+    assert get("operator", of_alice)["token"] == token
+    assert client.get(of_alice, headers=people["carol"]).status_code == 401
+    with pytest.raises(Exception, match="(?i)pass code"):
         client.portal.call(join, door, "w9", "a guess")
     worker = client.portal.call(join, door, "w2", token)
     engine, attacher = client.portal.call(_run_creatures_on, worker, config / "w2")
@@ -1225,6 +1273,9 @@ class TestScopesRetention:
     ):
         monkeypatch.setattr(scopes_module, "asyncio", _FastSleepAsyncio())
         clock = [1000.0]
+        with connection() as conn:
+            for number in range(1, 15):
+                create_user(conn, f"user{number}", "x", bcrypt_rounds=_TEST_ROUNDS)
         with TestClient(app) as client:
             pool = app.state.scopes
             pool._monotonic = lambda: clock[0]

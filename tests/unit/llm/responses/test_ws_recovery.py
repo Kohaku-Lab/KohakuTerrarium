@@ -77,6 +77,21 @@ async def test_expired_connection_is_retired_even_when_request_cannot_replay():
     assert h.conn.send_attempts == 1
 
 
+async def test_a_connection_near_its_end_is_replaced_between_two_requests():
+    h = Harness()
+    h.conn.scripts = [[completed("r1")]]
+    await h.run([USER1])
+    h.session.record_assistant_echo([ASSIST1])
+    h.session.connection_seconds = 0
+    h.connections.append(type(h.conn)())
+    h.connections[1].scripts = [[completed("r2")]]
+    await h.run([USER1, ASSIST1, USER2])
+    assert h.conn.closed and len(h.conn.sent) == 1
+    (request,) = h.connections[1].sent
+    assert request["input"] == ["PAIRED", USER1, ASSIST1, USER2]
+    assert "previous_response_id" not in request
+
+
 @pytest.fixture(params=["openai", "codex"])
 def provider(request):
     policy = {"max_retries": 3, "base_delay": 0, "jitter": 0}

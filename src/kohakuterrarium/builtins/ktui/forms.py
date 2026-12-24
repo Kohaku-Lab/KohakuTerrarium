@@ -1,5 +1,5 @@
 """Forms: several fields filled at once (add or edit a provider, a model, an MCP server, a
-goal; a module's options). Full screen draws a form where the chat or a page's detail is: the
+drive; a module's options). Full screen draws a form where the chat or a page's detail is: the
 fields one under another (tab, ↓ or enter moves on, ←/→ changes a choice), then Save /
 Cancel; esc cancels. Inline asks the fields one at a time at the input (enter keeps the shown value, esc
 cancels).
@@ -17,6 +17,7 @@ from kohakutui import Event
 from kohakutui.ui import Button, Cell, Field, Node, Picker, Prompt, Text
 from rich.cells import cell_len, set_cell_size
 
+from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -34,6 +35,8 @@ def _shown(field: dict, values: dict[str, str]) -> bool:
 
 # a longer hint reads like a value inside an empty field; all of them are below the form
 PLACEHOLDER_MAX = 40
+# a shorter list has no row to filter it until something is typed
+UNFILTERED = 10
 
 
 def _placeholder(hint: str) -> str:
@@ -90,35 +93,48 @@ class Forms:
     async def _inline(
         self, title: str, fields: list[dict], save: Save | None
     ) -> dict | None:
+        """The values once ``save`` took them; what it refuses is asked again."""
         values: dict[str, str] = {}
-        for f in fields:
-            if not _shown(f, values):
-                continue
-            label = f"{title} · {f['label']}"
-            current = str(f.get("value", "") or "")
-            if f.get("control") == "select":
-                items = [{**o, "current": o["value"] == current} for o in _choices(f)]
-                answer = await self.shell.panel(Picker(items=items, title=label))
-            else:
-                hint = f.get("hint") or ""
-                answer = await self.shell.panel(
-                    Prompt(
-                        question=f"{label}" + (f" · {hint}" if hint else ""),
-                        placeholder=current or None,
-                    )
+        asked = fields
+        while asked:
+            for f in asked:
+                if not _shown(f, values):
+                    continue
+                answer = await self._field(title, f, values.get(f["name"]))
+                if answer is None:
+                    return None
+                values[f["name"]] = answer
+            wrong = await save(dict(values)) if save is not None else {}
+            if not wrong:
+                return values
+            labels = {f["name"]: f["label"] for f in fields}
+            for name, why in wrong.items():
+                said = say(
+                    "not saved: {name} {why}", name=labels.get(name, ""), why=why
                 )
-                if answer is not None and not str(answer).strip():
-                    answer = current
-            if answer is None:
-                return None
-            values[f["name"]] = str(answer)
-        wrong = await save(dict(values)) if save is not None else {}
-        for name, why in wrong.items():
-            self.shell.app.notify(
-                say("not saved: {name} {why}", name=name, why=why).replace("  ", " "),
-                "error",
+                self.shell.app.notify(said.replace("  ", " "), "error")
+            asked = [f for f in fields if f["name"] in wrong]
+        return None
+
+    async def _field(self, title: str, f: dict, refused: str | None) -> str | None:
+        """What is chosen or typed for one field; ``refused``: what was typed before."""
+        hint = f.get("hint") or ""
+        label = " · ".join(filter(None, (title, f["label"], hint)))
+        current = str(f.get("value", "") or "") if refused is None else refused
+        if f.get("control") == "select":
+            items = [{**o, "current": o["value"] == current} for o in _choices(f)]
+            filtered = None if len(items) > UNFILTERED else " "
+            titled = one_line(label, self.shell.size[0] - 4)
+            answer = await self.shell.panel(
+                Picker(items=items, title=titled, placeholder=filtered)
             )
-        return None if wrong else values
+            return None if answer is None else str(answer)
+        answer = await self.shell.panel(
+            Prompt(question=label, placeholder=current or None, value=refused)
+        )
+        if answer is None:
+            return None
+        return str(answer) if str(answer).strip() else current
 
 
 class _Page:

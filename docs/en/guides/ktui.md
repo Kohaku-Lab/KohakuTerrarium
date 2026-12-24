@@ -39,7 +39,7 @@ kt run my-creature --mode ktui         # the same from kt run
 | --- | --- |
 | **Chat** `alt+1` | The conversation. |
 | **Graph** `alt+2` | Which creature sends to which channel and listens to it, as a table you change in place. |
-| **Work** `alt+3` | What waits for your answer, what runs, goals, the creatures' notes, and what is finished. |
+| **Work** `alt+3` | What waits for your answer, what runs, the drives, the creatures' notes, and what is finished. |
 | **Debug** `alt+4` | The log, the recorded events, the parts of the system prompt, and the tool calls. |
 | **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (keys, providers, MCP servers, spawned creatures, look), and what can only be read (environment, cost, packages). |
 
@@ -94,9 +94,11 @@ What waits for you is at the top of the list. Choosing it opens the question; it
 When a creature asks before a change, or has a question, a notice stands above the input. `F2`
 opens it, whichever creature it comes from, and `alt+j` shows the next one. The first row declines,
 and `esc` keeps the question waiting. A change of a file is shown as the lines that go (`-`) and come (`+`).
-The Work page shows the whole question, such as a long command.
+The Work page shows the whole question, such as a long command or a diff, and is where a
+[proposal](proposals.md) that nobody stands still for waits. Options are picked with their number, and
+your own words are always an answer.
 
-After your answer the oldest question that still waits opens by itself, again on declining, and says which
+After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
 that arrives within 2 seconds of your answer opens in the same way, unless you pressed something since.
 If you have begun a message, the question is only announced.
@@ -129,15 +131,15 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 ## What runs
 
 The Work page shows an entry beside its list: a command with its output, the trace of a sub-agent, a
-goal with its progress.
+drive with its goal and progress.
 
 | Key | Does |
 | --- | --- |
 | `s` | Stop the call or the sub-agent. |
 | `b` | Let the call go on in the background. |
-| `p` | Pause or resume the goal. |
-| `n` | A new goal. |
-| `e` | Edit the goal or the note. |
+| `p` | Pause or resume the drive. |
+| `n` | A new drive. |
+| `e` | Edit the drive or the note. |
 | `o` | Open the creature's conversation. |
 
 ## Commands
@@ -157,11 +159,12 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/logs` | The newest log lines. |
 | `/invite` | Invite an agent from outside KT. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
+| `/sticker` | Choose a [sticker](stickers.md) by its words; with words after it, send the one that fits. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
 ## Language
 
-ktui speaks the language of the computer. To choose another one, open **Look** → **Language** on the
+ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Look** → **Language** on the
 Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
 thing has the same name as on the web page.
 

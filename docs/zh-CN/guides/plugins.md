@@ -110,6 +110,30 @@ Fire-and-forget 回调（没有返回值、也无法修改内容）：
 
 也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 声明一个便宜的静态条件。
 
+### 插件的设置
+
+配置里的 `options:` 会成为 `__init__` 的参数。要让 KT 检查这些值，并显示在会话的**设置** → **工具与插件**，就在 `option_schema()` 里列出来：
+
+```python
+class ToolGuard(BasePlugin):
+    name = "tool_guard"
+
+    @classmethod
+    def option_schema(cls) -> dict:
+        return {
+            "most": {"type": "int", "default": 5, "min": 1, "doc": "Calls per turn."},
+            "mode": {"type": "enum", "values": ["block", "log"], "default": "block"},
+        }
+
+    def __init__(self, most: int = 5, mode: str = "block"):
+        super().__init__()
+        self.set_options({"most": most, "mode": mode})
+```
+
+- `type` 可以是 `string`、`int`、`float`、`bool`、`enum`（加上 `values`）、`list`（加上 `item_type`）或 `dict`；`min`、`max` 是数字的范围，`doc` 是旁边的说明文字。
+- hook 里读 `self.options["most"]`，生物运行中改的值就会从下一次调用生效。由选项计算出来的东西放进 `refresh_options()`，每次修改后都会运行。
+- 配置里的值不对时，构建生物就会出错：`'most' must be an integer`。
+
 ### 插件的持久状态
 
 `context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。
@@ -441,7 +465,7 @@ plugins:
 - 依 `priority` 运行，数字小的先；相同时依设置里的顺序。
 - 每个 `pre_*` hook 收到前一个插件返回的值，每个 `post_*` hook 收到前一个插件的结果。返回 `None` 表示保持原值。
 - Fire-and-forget hook 全都会运行。
-- hook 里的错误只会记录，那次调用略过这个插件；只有 `pre_*` hook 抛出的 `PluginBlockError` 会停止操作。
+- hook 出错时，那次调用略过这个插件并继续运行；只有 `pre_*` hook 抛出的 `PluginBlockError` 会停止操作。每个 hook 第一次出错会在对话里显示一行；插件加载时出错则是 `kt run` 和网页的警告。每次出错都连同 traceback 写进日志（`~/.kohakuterrarium/logs/`；设 `KT_LOG_STDERR=1` 会显示在终端）。`pre_*` hook 返回的类型和上面的表不同，也算出错。
 
 任何 `pre_*` hook 抛出 `PluginBlockError`，后面的插件都不再运行。
 
@@ -468,7 +492,8 @@ async def test_guard(tmp_path):
 ## 疑难排解
 
 - **找不到插件 class。** 检查 `class` 字段（不是 `class_name`；plugin 用的是 `class`）。设置加载器两者都接受，但 package manifest 用的是 `class`。
-- **Hook 从来没触发。** 确认 hook 名称拼对；像 `pre_llm_call` 与 `pre_tool_execute` 若拼错，会静默失效。
+- **Hook 从来没触发。** 运行 `kt doctor <生物>`：看起来像 hook 但不是的方法，它会指出来。
+- **插件没有作用，对话说它出错了。** 那一行写着 hook 和错误；traceback 在日志里。
 - **`PluginBlockError` 抛出了，但调用还是运行了。** 你是在 `post_*` hook 里抛出的。要阻挡，请用 `pre_tool_execute`。
 - **对顺序敏感的插件堆叠行为不对。** Hook 依 `priority` 运行；修改它，或在相同时调整 `plugins:` 列表的顺序。
 

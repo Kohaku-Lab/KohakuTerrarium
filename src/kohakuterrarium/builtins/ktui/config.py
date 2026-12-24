@@ -12,6 +12,7 @@ from pathlib import Path
 from kohakutui import THEMES
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.language import prefer
 from kohakuterrarium.utils.logging import get_logger
@@ -106,13 +107,21 @@ class KtuiConfig:
         }
         return self
 
+    # Who hears that the settings could not be saved, and whether that still holds.
+    on_unsaved = None
+    _unsaved = False
+
     def save(self, path: Path | None = None) -> None:
-        """Writes the file atomically; failures are logged, never raised into the UI."""
+        """Writes the file atomically; ``on_unsaved`` hears once why it does not work."""
         target = path or self.default_path()
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp = target.with_suffix(".json.tmp")
             tmp.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
             os.replace(tmp, target)
+            self._unsaved = False
         except OSError as exc:
             logger.warning("ktui config not saved", path=str(target), error=str(exc))
+            told, self._unsaved = self._unsaved, True
+            if self.on_unsaved is not None and not told:
+                self.on_unsaved(computer_refusal(exc, target) or exc)

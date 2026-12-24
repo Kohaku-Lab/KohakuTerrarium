@@ -28,6 +28,10 @@ Tutorials are the bridge: a concrete build that makes one idea click.
    subclass, register it via config, have the LLM call it.
 5. [First Plugin](first-plugin.md): add behaviour at the seams:
    one prompt injector, one tool guard.
+6. [First Package](first-package.md): a tool, a plugin with a setting and
+   a creature in one folder that `kt install` installs.
+7. [First Package in Studio](first-package-in-studio.md): a creature with a
+   tool of its own, made in the page and taken to another computer.
 
 ## Once you're running on a server
 

@@ -26,8 +26,8 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.scopes import (
+    AccountShutError,
     _user_session_dir,
-    is_shut,
     user_id_for_session_dir,
 )
 from kohakuterrarium.api.auth.db import connection
@@ -41,9 +41,9 @@ from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.saved_folders import saved_folders
 from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
+from kohakuterrarium.studio.sessions.live.registry import hosted_by_another_server
 from kohakuterrarium.studio.sessions.live.restore import (
     drop_merged,
-    hosted_by_another_server,
     restore_live_sessions,
 )
 
@@ -67,9 +67,10 @@ def service_resolver(app: Any):
                 if first is None:
                     return None
                 user_id = first.id
-            elif user_id is not None and is_shut(user_id):
+            try:
+                return app.state.scopes.get_or_create(user_id).service
+            except AccountShutError:
                 return None
-            return app.state.scopes.get_or_create(user_id).service
         if path_key(session_dir) == shared:
             return get_service_legacy()
         return None
@@ -228,6 +229,17 @@ async def take_over(app: Any, back: Collection[int] = ()) -> None:
     before = getattr(app.state, "restore_task", None)
     app.state.restore_task = asyncio.create_task(_bring_over(app, moved, before))
     await app.state.restore_task
+
+
+async def bring_everything(app: Any) -> None:
+    """Restore every session that should run and does not, of this server."""
+    paths = [
+        row["path"]
+        for row in await asyncio.to_thread(live_sessions().rows)
+        if not run_state.is_this_boot(row.get("boot_id"))
+        and not hosted_by_another_server(row)
+    ]
+    await _bring_over(app, paths, None)
 
 
 async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -> None:

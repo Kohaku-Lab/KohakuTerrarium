@@ -16,6 +16,14 @@
   text-align: start;
   white-space: normal;
 }
+@media (pointer: coarse) {
+  .ui-event-card .el-button.el-button {
+    min-height: 44px;
+  }
+  .ui-event-card .el-input {
+    --el-input-height: 44px;
+  }
+}
 /* The rows space their buttons with a gap; a wrapped button starts at the left edge. */
 .ui-event-card .el-button + .el-button {
   margin-left: 0;

@@ -231,7 +231,7 @@ plugins:
 ### 行為
 
 - **相同呼叫**：工具名加上參數，以正規化 JSON 比較（鍵的順序不影響）。
-  忽略呼叫控制參數 `run_in_background` 與 `allow_concurrent`。
+  忽略呼叫控制參數 `run_in_background` 與舊的 `allow_concurrent`。
 - **失敗**：工具結果帶有錯誤或非零結束碼。只有當錯誤與輸出都和該呼叫上一次
   失敗相同時才累加；不同的失敗會把計數重設為 1。輸出每次都不同的指令
   （例如會印出耗時的測試）因此不會達到上限。
@@ -363,7 +363,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要批准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。 |
 | `allowlist` | list[str] | `[]` | 永遠不需要批准的工具，即使也列在 `gated_tools` 中。 |
-| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`、`show_card`），以及 `group_channel` 的讀取。寫在 `gated_tools` 裡的工具照樣詢問。 |
+| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及 `group_channel` 的讀取。寫在 `gated_tools` 裡的工具照樣詢問。 |
 | `timeout_s` | float | null | 等待使用者的秒數；null = 一直等。逾時沒有回應就拒絕。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出現的位置。 |
 
@@ -378,6 +378,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 `truncated` 也為 true。選項為 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 與 `never_ask`（「Allow everything, never ask again」）。
 `allow_session` 讓整個工作階段不再詢問該工具：其中每隻生物與子代理都算，恢復後也一樣，它們已經在問的也會放行。
+內容裡的 `always` 說明它涵蓋什麼：該工具本身，或工具的 `allowed_as` 樣式，例如每個瀏覽器工具都是 `browser_*`。
 `never_ask` 讓[整個 KT](../guides/asking-before-changes.md) 不再詢問。其他任何結果（拒絕、取消、
 `timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent
 把它當成普通工具失敗處理。

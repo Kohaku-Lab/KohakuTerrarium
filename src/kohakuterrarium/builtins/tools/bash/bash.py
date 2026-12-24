@@ -4,6 +4,7 @@ import asyncio
 import os
 import shutil
 import subprocess
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -184,6 +185,22 @@ def _format_timeout(timeout: float) -> str:
     return f"{timeout:g}s"
 
 
+# A limit that ends this much later was met by a computer that stood still.
+_SLEPT_SECONDS = 10.0
+
+
+def timed_out(what: str, timeout: float, began: float) -> str:
+    """The error of a run that began at ``began`` and met its limit; it tells of a sleep."""
+    late = time.monotonic() - began - timeout
+    error = f"{what} timed out after {_format_timeout(timeout)}"
+    if late < _SLEPT_SECONDS:
+        return error
+    return (
+        f"{error}. The computer slept or stood still meanwhile, about {late:.0f}s, "
+        "so the time was not used up by the work. It can be run again."
+    )
+
+
 def _fake_wait_error(command: str) -> str | None:
     stripped = command.strip().lower()
     if stripped.startswith("echo") and any(
@@ -233,7 +250,7 @@ class ShellTool(BaseTool):
 
     runs_code = True
     needs_context = True
-    # Commands are opaque, so concurrent invocations cannot be proven independent.
+    # Commands are opaque, so those of one answer cannot be proven independent.
     is_concurrency_safe = False
     supports_background = True
     moves_to_background = True
@@ -263,9 +280,9 @@ class ShellTool(BaseTool):
         return (
             "Use `read` not cat/head/tail, `glob` not find/ls, `grep` not "
             "grep/rg, `write` and `multi_edit` not sed/awk/heredocs. "
-            "Start a server with `run_in_background=true` and go on beside it. Any "
-            "other bash call holds back the next bash and edits until it exits; set "
-            "`allow_concurrent=true` for independent commands."
+            "Start a server with `run_in_background=true` and go on beside it. Calls "
+            "of one answer run in their order; what runs in the background holds "
+            "back no other call."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -288,13 +305,6 @@ class ShellTool(BaseTool):
                     "description": (
                         "End the command after it ran this many seconds (0 = never). "
                         "Unset, it moves to the background after 60 s."
-                    ),
-                },
-                "allow_concurrent": {
-                    "type": "boolean",
-                    "description": (
-                        "True skips the shared bash/write/edit lock for this call. "
-                        "Use only for independent work."
                     ),
                 },
             },
@@ -369,6 +379,7 @@ class ShellTool(BaseTool):
         output_path = None
         output_handle = None
         report = getattr(context, "report_output_file", None)
+        began = time.monotonic()
         try:
             runner = _subprocess_runner(context)
             if runner is not None and hasattr(runner, "run_subprocess_exec"):
@@ -385,7 +396,7 @@ class ShellTool(BaseTool):
                 if result.get("timed_out"):
                     return ToolResult(
                         output=output,
-                        error=f"Command timed out after {_format_timeout(timeout)}",
+                        error=timed_out("Command", timeout, began),
                         exit_code=-1,
                         metadata=_shell_metadata(
                             None, shell_type, resolved_exe, env, timeout
@@ -423,9 +434,7 @@ class ShellTool(BaseTool):
                     output = _read_output_file(output_path)
                     return ToolResult(
                         output=output,
-                        error=(
-                            f"Command timed out after " f"{_format_timeout(timeout)}"
-                        ),
+                        error=timed_out("Command", timeout, began),
                         exit_code=-1,
                         metadata=_shell_metadata(
                             output_path, shell_type, resolved_exe, env, timeout

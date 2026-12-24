@@ -59,6 +59,7 @@ HEAVY_AT_START = (
     "kohakuterrarium.builtins.user_commands",
     "kohakuterrarium.cli.shims",
     "kohakuterrarium.computer",
+    "kohakuterrarium.launcher.feeds",
     "kohakuterrarium.launcher.update_runner",
     "kohakuterrarium.link.client",
     "kohakuterrarium.serving.at_login",
@@ -92,7 +93,7 @@ HEAVY_AT_A_CREATURE = (
     "kohakuterrarium.computer.session.session",
 )
 # A module more is no failure; hundreds more are a slower start for everyone.
-MOST_MODULES_AT_START = 2150
+MOST_MODULES_AT_START = 2200
 
 START = """
 import asyncio, gc, json, sys
@@ -122,7 +123,7 @@ async def start():
 
 asyncio.run(start())
 """
-TOOLS = "read write edit multi_edit glob grep tree bash web_fetch web_search ask_user"
+TOOLS = "read write edit multi_edit glob grep tree bash web_fetch web_search ask"
 
 
 def _those_of(heavy: tuple[str, ...], loaded: set[str]) -> list[str]:

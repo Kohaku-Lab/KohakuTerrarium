@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import os
 import threading
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
@@ -11,7 +12,7 @@ from typing import Any
 from PIL import Image, ImageChops
 
 from kohakuterrarium.computer.windows.hand.api import Box
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
 from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
@@ -28,6 +29,10 @@ from kohakuterrarium.computer.windows.hand.entrance.text import (
 from kohakuterrarium.computer.windows.hand.keys import split_keys
 from kohakuterrarium.computer.windows.hand.menus import MenuError, Menus
 from kohakuterrarium.computer.windows.hand.opening.opener import Opener, OpenError
+from kohakuterrarium.computer.windows.hand.own.keyboard import Keyboard
+from kohakuterrarium.computer.windows.hand.own.mouse import Mouse
+from kohakuterrarium.computer.windows.hand.own.pages import ScrolledPages
+from kohakuterrarium.computer.windows.hand.own.popups import Popups
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
 from kohakuterrarium.computer.windows.hand.user import UserWatch
 
@@ -35,26 +40,33 @@ BACKGROUND = (38, 36, 34)
 PNG_LEVEL = 1
 SCRIPT_S = 60.0
 CLEAR_WITHIN_S, SCROLLED_WITHIN_S, ASK_EVERY_S = 1.5, 0.4, 0.1
+OPENED_WITHIN_S = 8.0
 # The pointer moved further than this between press and release: a drag.
 STILL_PIXELS = 4
 # Scrolling changes more of a picture than a caret that blinks.
 SCROLLED_PIXELS = 40
+# So does a letter, if only a little.
+WRITTEN_PIXELS = 4
 REFUSED = {
-    "key": "a shortcut with Ctrl, Alt, Shift or Win does not reach this program in "
-    "the background, and no menu of it names this one; use a button in its window, or "
-    "a script",
-    "type": "typing does not reach this program in the background; change its files "
-    "with a script",
+    "key": "this key did not reach the window; click where the keys are to go and press "
+    "it again, or use a button in the window, or a script",
+    "type": "the text did not reach the window; click where it is to go first, or "
+    "change the files of the program with a script",
     "scroll": "the mouse wheel does not reach this program in the background, or there "
     "is nothing more to scroll; use its scroll bar, or keys such as pagedown",
 }
-TAKES_IT_OPENED = (
-    "; a program like VS Code or Obsidian takes it when an `open` step started it"
+NOT_SEEN = (
+    "the text was sent, but nothing in the window is seen to have changed; look where it "
+    "went before you type it again"
+)
+OF_WINDOWS = (
+    "a shortcut with the Windows key is for Windows and not for one program, and would "
+    "reach the user; use an `open` step or a script"
 )
 REFUSED_ELSE = "this program does not take that in the background"
 NOBODY_LISTENS = (
     "nothing in this window takes keys now, so nothing was typed; click where the text "
-    "is to go first"
+    "is to go first, or use the buttons in the window"
 )
 NO_WORDS = (
     "what reads words was missing when this desk started; if it was set up since, it "
@@ -98,6 +110,10 @@ class Hand:
         *,
         menus: Menus,
         scrolling: Scrolling,
+        keyboard: Keyboard,
+        mouse: Mouse,
+        popups: Popups,
+        pages: ScrolledPages,
         entrances: Entrances,
         opener: Opener,
     ) -> None:
@@ -110,9 +126,18 @@ class Hand:
         self._read = read
         self._menus = menus
         self._scrolling = scrolling
+        self._keyboard = keyboard
+        self._mouse = mouse
+        self._popups = popups
+        self._pages = pages
+        # menus and lists that the driver does not show
+        self._dropped: set[int] = set()
         self._entrances = entrances
         self._opener = opener
         self._folder = Path.cwd()
+        # while KohakuTerrarium opens its browser: the step, and the windows before it
+        self._opening: Step | None = None
+        self._known: set[int] = set()
         # the window worked in last
         self._at_work: DeskWindow | None = None
         # the window clicked last, and those that were there at that moment
@@ -141,6 +166,12 @@ class Hand:
                 return {"found": self._show(request["title"])}
             case "exists":
                 return {"exists": (self._folder / request["path"]).exists()}
+            case "opening":
+                self._opening = self._arrivals.begin(of=os.getppid())
+                self._known = {window.id for window in self._desk.windows()}
+                return {}
+            case "opened":
+                return {"window": await self._opened(request["came"])}
             case "let_go":
                 self._pressed = None
                 return {}
@@ -151,6 +182,23 @@ class Hand:
                     said["window"] = _named(self._at_work)
                 return said
         raise HandError(f"unknown request {request['op']!r}")
+
+    async def _opened(self, came: bool) -> str:
+        """The window that KohakuTerrarium itself opened here; empty without one, as
+        when none ``came``."""
+        until = asyncio.get_running_loop().time() + (OPENED_WITHIN_S if came else 0)
+        try:
+            while True:
+                for window in reversed(self._desk.windows()):
+                    certain = self._arrivals.is_certain(window.id)
+                    if certain and window.title and window.id not in self._known:
+                        self._choose(window)
+                        return str(window.id)
+                if asyncio.get_running_loop().time() > until:
+                    return ""
+                await asyncio.sleep(ASK_EVERY_S)
+        finally:
+            self._arrivals.end(self._opening)
 
     def _show(self, title: str) -> dict[str, Any] | None:
         """Lay the window with ``title`` on top; one of the user's is taken in first."""
@@ -192,11 +240,13 @@ class Hand:
                 values = {"text": text, "literal": True, "delay_ms": pace}
                 if await self._in_page(window, lambda page: page.type(text, pace)):
                     return None
-                await self._act("type", "type_text", window, **values)
+                self._meet_nobody(window)
+                otherwise = partial(self._type_quietly, window, text, pace)
+                await self._act("type", "type_text", window, otherwise, **values)
             case "open":
                 self._fresh.clear()
                 try:
-                    return {"text": await self._opener.open(step, self._folder)}
+                    return await self._opener.open(step, self._folder)
                 except OpenError as exc:
                     raise HandError(str(exc)) from None
             case "run":
@@ -230,13 +280,21 @@ class Hand:
             window, lambda page, at: page.click(at, button, count, held), (x, y)
         ):
             return
+        otherwise = None
+        if not held:
+            spot = self._desk.on_screen(window, x, y)
+            told = partial(self._mouse.click, window.id, spot, button, count)
+            otherwise = partial(asyncio.to_thread, told)
+        if otherwise and self._leaves_out(window):
+            await self._tell(window, otherwise)
+            return
         if button == "left" and count == 1 and "modifier" not in values:
             self._begin(window)
             # a dialog that is not in front ignores a click, and the driver calls it sent
             if self._desk.press(window, x, y):
                 self._fresh.clear()
                 return
-        await self._act("click", "click", window, **values)
+        await self._act("click", "click", window, otherwise, **values)
 
     async def _release(self, step: dict[str, Any]) -> None:
         """A press and a release of the user are one click or one drag here."""
@@ -271,7 +329,29 @@ class Hand:
 
         if await self._in_page(window, drag, *path):
             return
-        await self._act("drag", "drag", window, **values)
+        otherwise = None
+        if not held:
+            ends = (self._desk.on_screen(window, *point) for point in path)
+            told = partial(
+                self._mouse.drag, window.id, *ends, button, ms, values["steps"]
+            )
+            otherwise = partial(asyncio.to_thread, told)
+            if self._leaves_out(window):
+                await self._tell(window, otherwise)
+                return
+        await self._act("drag", "drag", window, otherwise, **values)
+
+    def _leaves_out(self, window: DeskWindow) -> bool:
+        """Whether the driver is not asked to use the mouse in this window: it does not
+        see some menus, brings a browser to the front, and its drags are lost there."""
+        return window.id in self._dropped or self._desk.draws_page(window.id)
+
+    async def _tell(self, window: DeskWindow, told: Callable[[], Awaitable]) -> None:
+        """Do an action of the mouse without the driver."""
+        self._begin(window)
+        self._fresh.clear()
+        with self._desk.acting_on(self._desk.main_of(window)):
+            await told()
 
     async def _scroll(self, step: dict[str, Any]) -> None:
         x, y = self._point(step, self._middle())
@@ -306,10 +386,40 @@ class Hand:
             window = self._active()
             if await self._in_page(window, lambda page: page.press(held, key)):
                 continue
+            if "win" in held:
+                raise HandError(OF_WINDOWS)
+            self._meet_nobody(window)
             otherwise = partial(
-                asyncio.to_thread, self._menus.press, window.id, held, key
+                asyncio.to_thread, self._press_quietly, window.id, held, key
             )
             await self._act("key", "press_key", window, otherwise, **values)
+
+    async def _type_quietly(self, window: DeskWindow, text: str, pace: int) -> bool:
+        """Type without the driver; ``False`` when the window cannot get text."""
+        before = await self._driver.picture(window.process, window.id)
+        told = partial(self._keyboard.type, window.id, text, pace)
+        if not await asyncio.to_thread(told):
+            return False
+        until = asyncio.get_running_loop().time() + CLEAR_WITHIN_S
+        while text.strip() and before is not None:
+            now = await self._driver.picture(window.process, window.id)
+            if now is None or _moved(before, now, WRITTEN_PIXELS):
+                break
+            if asyncio.get_running_loop().time() > until:
+                raise HandError(NOT_SEEN)
+            await asyncio.sleep(ASK_EVERY_S)
+        return True
+
+    def _press_quietly(self, window: int, held: list[str], key: str) -> bool:
+        """Press a key without the driver; ``False`` when the window cannot get it."""
+        return self._menus.press(window, held, key) or self._keyboard.press(
+            window, held, key
+        )
+
+    def _meet_nobody(self, window: DeskWindow) -> None:
+        """Wait with keys while the user types in another window of the program."""
+        if front := self._keyboard.meets_user(window.id):
+            raise UserWorksError(self._desk.title_of(front))
 
     async def _choose_entry(self, path: str) -> None:
         window = self._active()
@@ -328,9 +438,10 @@ class Hand:
         before = await self._driver.picture(window.process, window.id)
         if before is None:
             return False
-        for scroll in self._scrolling.ways(
-            window.id, *self._desk.on_screen(window, *at)
-        ):
+        spot = self._desk.on_screen(window, *at)
+        if await asyncio.to_thread(self._pages.scroll, window.id, *spot, *way):
+            return True
+        for scroll in self._scrolling.ways(window.id, *spot):
             scroll(*way)
             until = asyncio.get_running_loop().time() + SCROLLED_WITHIN_S
             while asyncio.get_running_loop().time() < until:
@@ -386,15 +497,19 @@ class Hand:
         """Let the driver do it, and ``otherwise`` when it refuses."""
         self._begin(window)
         self._desk.listening.note(window.id)
+        by_itself = False
         if kind in ("key", "type"):
             if not await asyncio.to_thread(self._desk.listening.again, window.id):
                 raise HandError(NOBODY_LISTENS)
+            by_itself = self._keyboard.is_needed(window.id)
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
         self._fresh.clear()
         main = self._desk.main_of(window)
         self._desk.documents.before(main)
         with self._desk.acting_on(main):
+            if by_itself and await otherwise():
+                return
             said = await self._driver.act(tool, window.process, window.id, **values)
             done = said.refused and otherwise is not None and await otherwise()
         self._desk.documents.after(main)
@@ -461,7 +576,7 @@ class Hand:
         image = Image.new("RGB", self._desk.size, BACKGROUND)
         there = self._desk.windows()
         for window in there:
-            picture = await self._driver.picture(window.process, window.id)
+            picture = await self._picture_of(window)
             if picture is not None:
                 self._pictures[window.id] = picture
                 self._fresh.add(window.id)
@@ -473,10 +588,21 @@ class Hand:
                 image.paste(picture, (window.x, window.y))
         ids = {window.id for window in there}
         self._pictures = {k: v for k, v in self._pictures.items() if k in ids}
+        self._dropped &= ids
         if region:
             x, y, width, height = region
             image = image.crop((x, y, x + width, y + height))
         return image
+
+    async def _picture_of(self, window: DeskWindow) -> Image.Image | None:
+        if window.id not in self._dropped:
+            picture = await self._driver.picture(window.process, window.id)
+            if picture is not None or window.title:
+                return picture
+        drawn = await asyncio.to_thread(self._popups.picture, window.id)
+        if drawn is not None:
+            self._dropped.add(window.id)
+        return drawn
 
     def _listed(self) -> list[dict[str, Any]]:
         """Windows with a title; lists and hints that drop down have none."""
@@ -582,15 +708,14 @@ def _is_seen(piece: Piece, region: Sequence[int], above: list[DeskWindow]) -> bo
 
 
 def _why(kind: str, said: Answer) -> str:
-    why = REFUSED[kind] + TAKES_IT_OPENED if kind in REFUSED else REFUSED_ELSE
-    return f"{why} (the driver says: {said.text})"
+    return REFUSED.get(kind) or f"{REFUSED_ELSE} (the driver says: {said.text})"
 
 
-def _moved(before: Image.Image, now: Image.Image) -> bool:
+def _moved(before: Image.Image, now: Image.Image, least: int = SCROLLED_PIXELS) -> bool:
     if before.size != now.size:
         return True
     left, top, right, bottom = ImageChops.difference(before, now).getbbox() or [0] * 4
-    return min(right - left, bottom - top) >= SCROLLED_PIXELS
+    return min(right - left, bottom - top) >= least
 
 
 def _packed(image: Image.Image) -> bytes:

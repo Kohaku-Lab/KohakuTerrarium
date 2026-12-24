@@ -440,7 +440,7 @@ class TestExecutionModelOverride:
 
 class TestToolGuidance:
     def test_contribution_rendered_when_present(self):
-        reg = _registry(_tool("ask_user", "Ask", contribution="Waits for a reply."))
+        reg = _registry(_tool("ask", "Ask", contribution="Waits for a reply."))
         out = aggregate_system_prompt("base", reg)
         assert "## Tool guidance" in out
         assert "Waits for a reply." in out

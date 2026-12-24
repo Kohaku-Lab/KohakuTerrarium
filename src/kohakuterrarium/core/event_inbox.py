@@ -15,6 +15,7 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.llm.message import clean_content
 
 
 @dataclass
@@ -36,6 +37,9 @@ class EventEnvelope:
     withdrawn: bool = False
     number: int = field(default_factory=itertools.count(1).__next__)
     queued_at: float = field(default_factory=time.monotonic)
+
+    def __post_init__(self) -> None:
+        self.event.content = clean_content(self.event.content)
 
 
 def keeps_own_turn(event: TriggerEvent) -> bool:
@@ -199,7 +203,7 @@ class EventInbox:
         """Rewrite a still-unclaimed event's content by pending id."""
         for env in self._dq:
             if pending_id_of(env.event) == pending_id:
-                env.event.content = content
+                env.event.content = clean_content(content)
                 self._changed()
                 return True
         return False

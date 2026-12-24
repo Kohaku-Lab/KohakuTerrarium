@@ -71,7 +71,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 - 工具在它的區塊被 parse 出來的那一刻就啟動，不是排隊等 LLM 講完。
 - 同一回合的多個工具會平行跑 (`asyncio.gather`)。
-- 標記 `is_concurrency_safe = False` 的工具經由 executor 的一把共用鎖依序執行，安全的工具仍然平行。
+- 標記 `is_concurrency_safe = False` 的工具，其直接呼叫按同一次回答裡的順序執行（`core/jobs/call_order.py`），安全的工具仍然平行。背景的呼叫會等寫在它前面的，但不會擋住任何呼叫。
 - Provider-native 工具會告知 provider，但絕不經由工具執行器執行。
 - LLM 串流從不會因為工具執行而被卡住。
 
@@ -248,7 +248,7 @@ Transport：`stdio` (子行程走 stdin/stdout) 與 `streamable_http`、`http` /
 
 - **一隻代理一個 `_processing_lock`。** 同時只會跑一個 LLM 回合。在 `core/agent/turn/event_loop.py` 強制。
 - **工具平行派發。** 同一回合偵測到的所有工具會一起開始跑。一個一個派發是 bug。
-- **不安全工具的序列化。** 標記為不可並行的工具必須共用一把序列鎖，否則會改動狀態的操作會互相競爭。
+- **不安全工具的順序。** 標記為不可並行的工具，其直接呼叫必須保持同一次回答裡的順序，否則編輯會與寫在它後面的測試互相競爭。
 - **略過 provider-native 工具。** Provider-native 工具絕不能進入 executor 執行。
 - **非阻塞壓縮。** 對話的替換是原子的，而且只發生在回合之間。控制器絕對不會在 LLM 呼叫中間看到訊息消失。
 - **事件可堆疊性。** 一連串同類的可堆疊事件會合併成一則 user message；不可堆疊事件永遠會切斷批次。

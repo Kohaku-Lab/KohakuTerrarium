@@ -90,6 +90,7 @@ const { t } = useI18n()
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .chat-card-text b {

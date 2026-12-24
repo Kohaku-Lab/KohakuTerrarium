@@ -3,9 +3,10 @@
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.laboratory.node.settings import (
     can_separate,
@@ -14,7 +15,7 @@ from kohakuterrarium.laboratory.node.settings import (
     save_settings,
 )
 
-router = APIRouter()
+router = Router()
 
 _FIELDS = ("process", "idle_minutes")
 

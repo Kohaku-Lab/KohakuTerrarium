@@ -110,6 +110,30 @@ Fire-and-forget 回呼（沒有回傳值、也無法修改內容）：
 
 也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 宣告一個便宜的靜態條件。
 
+### 外掛的設定
+
+設定檔裡的 `options:` 會成為 `__init__` 的參數。要讓 KT 檢查這些值，並顯示在工作階段的**設定** → **工具與外掛**，就在 `option_schema()` 裡列出來：
+
+```python
+class ToolGuard(BasePlugin):
+    name = "tool_guard"
+
+    @classmethod
+    def option_schema(cls) -> dict:
+        return {
+            "most": {"type": "int", "default": 5, "min": 1, "doc": "Calls per turn."},
+            "mode": {"type": "enum", "values": ["block", "log"], "default": "block"},
+        }
+
+    def __init__(self, most: int = 5, mode: str = "block"):
+        super().__init__()
+        self.set_options({"most": most, "mode": mode})
+```
+
+- `type` 可以是 `string`、`int`、`float`、`bool`、`enum`（加上 `values`）、`list`（加上 `item_type`）或 `dict`；`min`、`max` 是數字的範圍，`doc` 是旁邊的說明文字。
+- hook 裡讀 `self.options["most"]`，生物執行中改的值就會從下一次呼叫生效。由選項計算出來的東西放進 `refresh_options()`，每次修改後都會執行。
+- 設定檔裡的值不對時，建立生物就會出錯：`'most' must be an integer`。
+
 ### 外掛的持久狀態
 
 `context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。
@@ -442,7 +466,7 @@ plugins:
 - 依 `priority` 執行，數字小的先；相同時依設定裡的順序。
 - 每個 `pre_*` hook 收到前一個外掛回傳的值，每個 `post_*` hook 收到前一個外掛的結果。回傳 `None` 表示保持原值。
 - Fire-and-forget hook 全都會執行。
-- hook 裡的錯誤只會記錄，那次呼叫略過這個外掛；只有 `pre_*` hook 丟出的 `PluginBlockError` 會停止操作。
+- hook 出錯時，那次呼叫略過這個外掛並繼續執行；只有 `pre_*` hook 丟出的 `PluginBlockError` 會停止操作。每個 hook 第一次出錯會在對話裡顯示一行；外掛載入時出錯則是 `kt run` 和網頁的警告。每次出錯都連同 traceback 寫進紀錄（`~/.kohakuterrarium/logs/`；設 `KT_LOG_STDERR=1` 會顯示在終端機）。`pre_*` hook 回傳的型別和上面的表不同，也算出錯。
 
 任何 `pre_*` hook 丟出 `PluginBlockError`，後面的外掛都不再執行。
 
@@ -469,7 +493,8 @@ async def test_guard(tmp_path):
 ## 疑難排解
 
 - **找不到外掛 class。** 檢查 `class` 欄位（不是 `class_name`；plugin 用的是 `class`）。設定載入器兩者都接受，但 package manifest 用的是 `class`。
-- **Hook 從來沒觸發。** 確認 hook 名稱拼對；像 `pre_llm_call` 與 `pre_tool_execute` 若拼錯，會靜默失效。
+- **Hook 從來沒觸發。** 執行 `kt doctor <生物>`：看起來像 hook 但不是的方法，它會指出來。
+- **外掛沒有作用，對話說它出錯了。** 那一行寫著 hook 和錯誤；traceback 在紀錄裡。
 - **`PluginBlockError` 丟出了，但呼叫還是執行了。** 你是在 `post_*` hook 裡丟出的。要阻擋，請用 `pre_tool_execute`。
 - **對順序敏感的外掛堆疊行為不對。** Hook 依 `priority` 執行；修改它，或在相同時調整 `plugins:` 清單的順序。
 

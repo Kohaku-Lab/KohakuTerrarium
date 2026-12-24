@@ -235,6 +235,8 @@ OpenAI 與 Codex 的 provider 逾時預設是 **300 秒**，或傳給 provider P
 
 布林值、非有限的數字、零或負的限制，以及 `proxy` 或 `additional_headers` 這類無關的連線參數都會被拒絕。
 
+伺服器會在 60 分鐘後結束連線，所以遇到超過 50 分鐘的連線時，下一次請求會建立新連線並送出完整歷史。
+
 恢復機制隨 WebSocket 模式打開。provider 把非空的文字交給呼叫端（通常是控制器）之前，傳輸失敗或 `websocket_connection_limit_reached` 允許在新連線上以完整歷史最多重送一次結果不明的請求。`response.created` 這類內部 metadata、推理與暫存的用戶端函式呼叫不會結束這個時段；失敗嘗試的狀態會丟棄。工具預設允許重送請求，包括圖片生成與不認識的伺服器工具類型。原本的生成可能已經開始，所以這一次有限的重試可能使遠端重複生成；它不保證恰好執行一次。
 
 文字一交出，重試時段就結束，即使它還沒出現在介面上：控制器可能已依它執行指令或分派工具。取消與伺服器的最終錯誤會停止恢復。帶 `background: true` 的已送出請求，或明確宣告 `request_replay: forbid` 的伺服器執行工具，在結果不明的失敗後不會自動重送；不必等工具開始事件到達，這項保護就有效。明確的協定、政策、訊息大小與應用專用的 WebSocket 關閉代碼也是最終的；重試不會繞過這些限制。在回應事件之前以 `previous_response_not_found` 明確拒絕增量時，允許立刻以完整歷史恢復。連線到期也立刻恢復；暫時的傳輸錯誤使用重試規則的退避與抖動。即使不允許重送，到期的連線也會關閉。
@@ -674,6 +676,20 @@ spawn:
 [Serving](../guides/serving.md#讓生物在自己的程序裡執行)。
 
 ---
+
+## 位置與搬走的資料夾 (`places.json`)
+
+`~/.kohakuterrarium/places.json` 列出這個 KT 待過的地方：它自己的資料夾、使用者的家目錄和工作階段資料夾。KT 在新的地方啟動時寫下它，並靠它找到存下來的路徑。`moved` 是用 [`kt config moved`](cli.md#kt-config-moved) 告訴它的資料夾：
+
+```json
+{
+  "places": [
+    {"home": "C:\\Users\\ann\\.kohakuterrarium", "user": "C:\\Users\\ann", "sessions": "C:\\Users\\ann\\.kohakuterrarium\\sessions"},
+    {"home": "/home/bob/.kohakuterrarium", "user": "/home/bob", "sessions": "/home/bob/.kohakuterrarium/sessions"}
+  ],
+  "moved": {"D:\\work\\shop": "/home/bob/code/shop"}
+}
+```
 
 ## 記錄檔 (`logs.json`)
 
@@ -1217,6 +1233,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`：提供的輸入／輸出模組，以套件名稱解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的觸發器類別。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用)。 |
+| `stickers` | list | `[{name, path}]`：[貼圖包](../guides/stickers.md#自己的貼圖包)，各是有 `stickers.json` 的資料夾。 |
 | `llm_backends` | list | 加入一種 `backend_type` 的 [LLM 後端](../guides/packages.md#自訂-llm-後端-llm_backends)。 |
 | `ui` | dict | 網頁介面的部分。見 [UI 擴充](../guides/ui-extensions.md)。 |
 | `skills` | list | `[{name, path, description?}]`：提供的 skill。 |

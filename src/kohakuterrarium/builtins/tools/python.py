@@ -9,6 +9,7 @@ import contextlib
 import io
 import os
 import sys
+import time
 import traceback
 from collections.abc import Callable
 from pathlib import Path
@@ -16,13 +17,13 @@ from typing import Any
 
 from kohakuterrarium.builtins.tools.bash.bash import (
     _create_output_file,
-    _format_timeout,
     _has_output,
     _printed,
     _read_output_file,
     _remove_output_file,
     _subprocess_runner,
     _wait_timeout,
+    timed_out,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
@@ -103,6 +104,7 @@ class PythonTool(BaseTool):
             return await self._execute_in_process(code, cwd, timeout)
 
         python_cmd = [*python_command(), "-c", code]
+        began = time.monotonic()
 
         try:
             runner = _subprocess_runner(context)
@@ -130,9 +132,11 @@ class PythonTool(BaseTool):
                 metadata = {"timeout": timeout, "raw_output_path": str(path)}
 
             if exit_code is None:
-                error = f"Python execution timed out after {_format_timeout(timeout)}"
                 return ToolResult(
-                    output=output, error=error, exit_code=-1, metadata=metadata
+                    output=output,
+                    error=timed_out("Python execution", timeout, began),
+                    exit_code=-1,
+                    metadata=metadata,
                 )
             return ToolResult(
                 output=output,
@@ -189,6 +193,7 @@ class PythonTool(BaseTool):
     ) -> ToolResult:
         """Execute in the host interpreter with cooperative timeout semantics."""
         loop = asyncio.get_running_loop()
+        began = time.monotonic()
 
         def _run() -> tuple[str, int, str | None]:
             stdout = io.StringIO()
@@ -240,7 +245,7 @@ class PythonTool(BaseTool):
             )
         except asyncio.TimeoutError:
             return ToolResult(
-                error=f"Python execution timed out after {_format_timeout(timeout)}",
+                error=timed_out("Python execution", timeout, began),
                 exit_code=-1,
                 metadata={"timeout": timeout, "runtime": "in_process"},
             )

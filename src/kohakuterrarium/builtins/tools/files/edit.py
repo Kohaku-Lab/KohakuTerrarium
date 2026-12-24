@@ -11,7 +11,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text
 from kohakuterrarium.builtins.tools.files.closest import instead_of
-from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -231,7 +231,7 @@ class EditTool(BaseTool):
 
     needs_context = True
     path_arguments = {"path": "write"}
-    # Serial execution prevents a concurrent writer from invalidating guard state.
+    # An answer may change a file and then use it: its calls keep their order.
     is_concurrency_safe = False
 
     @property
@@ -347,7 +347,7 @@ class EditTool(BaseTool):
             )
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Edit (search/replace) failed", error=str(e))
             return ToolResult(error=str(e))
@@ -431,7 +431,7 @@ class EditTool(BaseTool):
             )
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Edit failed", error=str(e))
             return ToolResult(error=str(e))

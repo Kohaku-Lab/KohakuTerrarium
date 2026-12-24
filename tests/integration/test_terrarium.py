@@ -885,10 +885,7 @@ class TestTerrariumIntegration:
             while True:
                 history = await service.chat_history("lead")
                 for message in history["messages"]:
-                    if (
-                        message.get("content")
-                        == f"[output-wire from {reporter_id}] ack"
-                    ):
+                    if message.get("content") == "[output-wire from reporter] ack":
                         return
                 await asyncio.sleep(0.01)
 

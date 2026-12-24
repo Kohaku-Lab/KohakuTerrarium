@@ -9,6 +9,8 @@ from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.testing.output import OutputRecorder
 
 
 def _shell():
@@ -16,6 +18,7 @@ def _shell():
         app=SimpleNamespace(batch=nullcontext),
         chrome=SimpleNamespace(chatting=True),
         refresh=lambda: None,
+        interactions=SimpleNamespace(hold=lambda *args: None),
     )
 
 
@@ -127,7 +130,8 @@ async def test_a_lost_connection_counts_no_money_twice(shown, anew):
     running = {"job_id": "agent_explore_1", "total_tokens": 9, "cost_usd": 0.25}
     view.usage.report(running)
     output = KtuiOutput(_shell(), view)
-    output.agent = SimpleNamespace(processing=False)
+    router = OutputRouter(OutputRecorder())
+    output.agent = SimpleNamespace(processing=False, output_router=router)
     events = [
         {"type": "user_input", "content": "hello", "turn_index": 1, "event_id": 1},
         {"type": "token_usage", "prompt_tokens": 1000, "cost_usd": 0.5, "event_id": 2},

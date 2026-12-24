@@ -6,12 +6,12 @@ from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls
-from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.terrarium.service.direct import Question, open_questions_of
 
 EXCHANGE = 1500
 MADE = 5
@@ -24,6 +24,12 @@ def live_exchanges(
     conversation = creature.agent.controller.conversation
     messages = conversation.snapshot_messages(preserve_pending_tail=True)
     return recent_exchanges(messages, count, limit)
+
+
+def model_of(agent: Any) -> str:
+    """The model of a creature as ``provider/name``, empty for one without a name."""
+    name = getattr(agent, "llm_identifier", None)
+    return (name() or "") if callable(name) else ""
 
 
 def newest_pearls(store: Any, name: str, view: dict | None = None) -> dict[str, Any]:
@@ -44,9 +50,20 @@ async def pearls_of(agent: Any) -> dict[str, Any]:
     return await book.store.run(newest_pearls, book.store, book.creature, view)
 
 
+def _question_row(question: Question) -> dict[str, Any]:
+    return {
+        "id": question.id,
+        "text": question.text,
+        "tool": question.tool,
+        "detail": question.detail,
+        "choices": list(question.choices),
+    }
+
+
 def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict:
     """One creature: who it is, what it does and what it waits for."""
-    question = question_of(creature)
+    questions = open_questions_of(creature)
+    waiting = next((one for one in questions if one.waits), None)
     return {
         "id": creature.creature_id,
         "name": creature.name,
@@ -59,14 +76,19 @@ def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict
         "turn": creature.turn_status() or {},
         "problem": creature.turn_problem,
         "screens": screens_of(creature.agent),
-        "question": question
-        and {
-            "id": question.id,
-            "text": question.text,
-            "tool": question.tool,
-            "detail": question.detail,
-            "choices": list(question.choices),
-        },
+        "model": model_of(creature.agent),
+        "asks": asks_first(creature),
+        # A host that does not know ``questions`` reads the one that waits.
+        "question": waiting and _question_row(waiting),
+        "questions": [
+            {
+                **_question_row(one),
+                "own_words": one.own_words,
+                "waits": one.waits,
+                "for_user": one.for_user,
+            }
+            for one in questions
+        ],
         "exchanges": (
             live_exchanges(creature, exchanges, limit)
             if exchanges and creature.agent is not None
@@ -97,6 +119,7 @@ __all__ = [
     "graph_row",
     "live_exchanges",
     "member_row",
+    "model_of",
     "newest_pearls",
     "pearls_of",
 ]

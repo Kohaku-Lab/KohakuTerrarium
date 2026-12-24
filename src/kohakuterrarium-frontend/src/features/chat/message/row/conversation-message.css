@@ -61,6 +61,11 @@
   background: var(--kt-conversation-surface);
 }
 
+.kt-conversation-user-bubble.is-sticker {
+  padding: 0;
+  background: none;
+}
+
 .kt-conversation-author {
   color: var(--kt-conversation-muted);
   font-size: var(--kt-fs-caption);

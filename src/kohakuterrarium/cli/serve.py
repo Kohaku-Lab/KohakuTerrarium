@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -19,6 +20,7 @@ from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.private import write_private_text
@@ -33,6 +35,7 @@ from kohakuterrarium.utils.process_identity import (
 )
 from kohakuterrarium.utils.switches import AUTO_RESUME
 
+install_lines = deferred("kohakuterrarium.utils.install.trouble:install_lines")
 at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
 serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
 serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
@@ -90,13 +93,13 @@ def start_lock() -> Iterator[None]:
     """
     server_run_dir().mkdir(parents=True, exist_ok=True)
     lock = FileLock(server_run_dir() / "start.lock")
-    deadline = time.time() + START_LOCK_SECONDS
+    deadline = time.monotonic() + START_LOCK_SECONDS
     while True:
         try:
             lock.acquire()
             break
         except FileLockBusy:
-            if time.time() > deadline:
+            if time.monotonic() > deadline:
                 raise StartBusy("another start of the KT server did not finish")
             time.sleep(0.2)
     try:
@@ -351,8 +354,8 @@ def _wait_until_bound(pid: int, timeout: float = 30.0) -> str:
 
     The extended timeout avoids treating a legitimate cold start as failure.
     """
-    deadline = time.time() + timeout
-    while time.time() < deadline:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
         if not is_running(pid):
             return "dead"
         if _load_state().get("bound"):
@@ -459,6 +462,17 @@ def _serve_tunnel(args: argparse.Namespace) -> int:
     return serve_tunnel_cli(args, loopback_url(url) if url else None)
 
 
+def _check_home() -> None:
+    """Raise why this computer refuses the config folder, without which no server starts."""
+    home = config_path()
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=home):
+            pass
+    except OSError as exc:
+        raise computer_refusal(exc, home) or exc from exc
+
+
 def serve_start_cli(args: argparse.Namespace) -> int:
     """Start the web server in foreground or daemon mode."""
     given = _given_options(args)
@@ -468,6 +482,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
     if getattr(args, "no_resume", False):
         os.environ["KT_AUTO_RESUME"] = "0"
     if getattr(args, "foreground", False):
+        _check_home()
         # Logging may already be initialized, so install stderr output directly.
         os.environ.setdefault("KT_LOG_STDERR", "1")
         enable_stderr_logging(args.log_level)
@@ -524,6 +539,7 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
     if runtime["pid"]:
         _remove_runtime_files()
 
+    _check_home()
     pid = _spawn_server_process(
         args.host,
         args.port,
@@ -545,6 +561,8 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
     if status == "dead":
         print(say("The KT server did not start; its log says why."))
         _print_facts(("log", log_path()))
+        for line in install_lines():
+            print(line)
         _remove_runtime_files()
         return 1
 

@@ -11,21 +11,34 @@
       <span class="flex-1 min-w-0">{{ heldText }}</span>
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
     </div>
-    <PageBar v-if="screen?.running && screen.tabs" :tabs="screen.tabs" :front="screen.tab" :usable="usable" @step="input" />
+    <PageBar v-if="screen?.running && screen.tabs && !typing" :address-first="addressFirst" :tabs="screen.tabs" :front="screen.tab" :usable="usable" @step="input" />
     <p v-if="missed || (seen && error)" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption break-words bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ missed ? t(`side.screen.${missed}`) : failed }}</p>
+    <div v-if="saved" class="shrink-0 flex items-center gap-2 px-3 py-1 kt-text-caption text-warm-600 dark:text-warm-300 border-b kt-v2-line" role="status" data-test="screen-saved">
+      <span class="i-carbon-download shrink-0" />
+      <span class="flex-1 min-w-0 break-words"
+        >{{ t(saved.path ? "side.screen.page.saved" : "side.screen.page.notSaved", saved) }}<span v-if="!saved.path && saved.reason" class="text-warm-500"> {{ saved.reason }}</span></span
+      >
+      <KButton v-if="saved.path && openFile" size="sm" data-action="open-saved" @click="openFile({ path: saved.path })">{{ t("side.screen.page.savedOpen") }}</KButton>
+      <KButton size="sm" variant="ghost" icon="i-carbon-close" :aria-label="t('side.screen.page.savedOk')" data-action="saved-ok" @click="saved = null" />
+    </div>
     <p v-if="readable" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-open-line">{{ t("side.screen.page.openLine") }}</p>
     <template v-if="seen">
       <p v-for="card in cards" :key="card.program" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-card">{{ t("side.screen.card", card) }}</p>
     </template>
-    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
+    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :touched="screen.place === 'android'" :label="t('side.screen.keyboard')" @step="input" @fit="fit" @typing="typing = $event">
       <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
-      <template v-if="isCompact" #below>
-        <p v-if="!usable" class="m-0 pt-2 kt-text-body text-warm-800 dark:text-warm-100" data-test="screen-doing">{{ doingText }}</p>
-        <p v-if="before" class="m-0 pt-1 truncate kt-text-caption text-warm-500" data-test="screen-before">{{ before }}</p>
+      <template v-if="isCompact && !typing" #below>
+        <div class="flex items-center gap-3">
+          <div class="flex-1 min-w-0">
+            <p v-if="atWork" class="m-0 pt-2 kt-text-body text-warm-800 dark:text-warm-100" data-test="screen-doing">{{ doingText }}</p>
+            <p v-if="before" class="m-0 pt-1 truncate kt-text-caption text-warm-500" data-test="screen-before">{{ before }}</p>
+          </div>
+          <KButton v-if="atWork" class="shrink-0 mt-2" size="sm" variant="primary" data-action="take" @click="take">{{ t("side.screen.take") }}</KButton>
+        </div>
       </template>
       <Transition name="kt-screen-take">
-        <div v-if="!usable" class="absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 kt-text-caption text-warm-700 dark:text-warm-200" :class="!isCompact && 'kt-v2-float kt-v2-edge rounded-lg border shadow-md pl-3 pr-1.5 py-1.5'" data-test="screen-busy">
-          <span v-if="!isCompact" class="min-w-0 truncate">{{ doingText }}</span>
+        <div v-if="atWork && !isCompact" class="absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 kt-text-caption text-warm-700 dark:text-warm-200 kt-v2-float kt-v2-edge rounded-lg border shadow-md pl-3 pr-1.5 py-1.5" data-test="screen-busy">
+          <span class="min-w-0 truncate">{{ doingText }}</span>
           <KButton size="sm" variant="primary" data-action="take" @click="take">{{ t("side.screen.take") }}</KButton>
         </div>
       </Transition>
@@ -42,7 +55,7 @@
       <p class="m-0 max-w-72" data-test="screen-said">{{ said }}</p>
       <p v-if="error" class="m-0 max-w-96 break-words text-coral" role="alert">{{ failed }}</p>
       <div v-if="!blocked" class="flex flex-wrap justify-center gap-2">
-        <KButton v-if="link === 'open' && !screen?.running" size="sm" :disabled="starting" data-action="start" @click="start">{{ t("side.screen.start") }}</KButton>
+        <KButton v-if="link === 'open' && !screen?.running && !starting" size="sm" data-action="start" @click="start">{{ t("side.screen.start") }}</KButton>
         <slot name="ways" />
         <KButton v-if="link === 'none' || link === 'closed'" size="sm" icon="i-carbon-renew" data-action="again" @click="stream.connect">{{ t("side.screen.again") }}</KButton>
       </div>
@@ -55,6 +68,7 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import { useFileLinks } from "@/features/chat/markdown/fileLinks"
 import WorkWindowLine from "@/features/chat/tools/WorkWindowLine.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import PageAsks from "@/features/session/side/screen/PageAsks.vue"
@@ -71,17 +85,20 @@ const SEAT_CLOSED = /^the second Windows seat is not /
  * One screen, live: a desktop or a browser of the creature `name`, which `stream`
  * (`useScreenStream`) brings. One that does not run starts when it is shown first. Mouse and
  * keyboard on the picture work at once; while the creature is in the middle of a list of steps, the
- * user takes over first. `blocked` says why there is nothing to show, `place` which screen is meant
- * before it is there. A screen opened from a card of an earlier turn shows its `kept` picture and
- * starts nothing, unless it runs; "" when there is none. On a small display the words about the
- * creature stand under the picture. Slots: `head` at the start of the top line, `ways` beside the
- * buttons that try again.
+ * user takes over first. That is offered as long as it is `working` here, also between two lists.
+ * `blocked` says why there is nothing to show, `place` which screen is meant before it is there. A
+ * screen opened from a card of an earlier turn shows its `kept` picture and starts nothing, unless
+ * it runs; "" when there is none. On a small display the words about the creature stand under the
+ * picture. `addressFirst`: an empty browser waits for an address. Slots: `head` at the start of the
+ * top line, `ways` beside the buttons that try again.
  */
 const props = defineProps({
   stream: { type: Object, required: true },
   name: { type: String, default: "" },
   place: { type: String, default: "" },
   jobId: { type: String, default: "" },
+  working: { type: Boolean, default: false },
+  addressFirst: { type: Boolean, default: false },
   blocked: { type: String, default: "" },
   kept: { type: String, default: null },
 })
@@ -89,11 +106,14 @@ const props = defineProps({
 const t = useV2T()
 const { isCompact } = useDensity()
 const viewEl = ref(null)
+/** The keyboard on the screen types into the picture, which then needs all the room. */
+const typing = ref(false)
 const { link, screen, picture, seen, error, missed, handing, send, hand, fit } = props.stream
 const live = { picture }
 
 const held = computed(() => screen.value?.holder === "user")
 const usable = computed(() => held.value || !screen.value?.doing)
+const atWork = computed(() => !held.value && Boolean(screen.value?.doing || props.working))
 /** What the user used in passing goes back by itself; it is named only when the creature waits for it. */
 const mine = computed(() => held.value && (!screen.value.in_passing || screen.value.waiting))
 const heldText = computed(() => {
@@ -113,7 +133,21 @@ const doingText = computed(() => {
 })
 const before = computed(() => {
   const words = (screen.value?.past || []).map(inWords).filter(Boolean)
-  return words.length ? t("side.screen.before", { what: words.join(" · ") }) : ""
+  if (!words.length) return ""
+  const what = words.join(" · ")
+  return props.name ? t("side.screen.beforeOf", { name: props.name, what }) : t("side.screen.before", { what })
+})
+
+const openFile = useFileLinks()
+/** The download that ended while this is open, until the user closes the line. */
+const saved = ref(null)
+let lastSaved = null
+watch(props.stream.path, () => (saved.value = lastSaved = null), { flush: "sync" })
+watch(screen, (now) => {
+  if (!now?.tabs) return
+  const id = now.saved?.id || 0
+  if (lastSaved !== null && id > lastSaved) saved.value = now.saved
+  lastSaved = id
 })
 const readable = computed(() => screen.value?.field?.kind === "password" && isOpenLine())
 

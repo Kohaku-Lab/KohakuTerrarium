@@ -45,7 +45,7 @@ MAX_STANDARD_CHARS = 16_000
 MAX_FULL_CHARS = 64_000
 
 MAX_CALLABLES = 20
-# One nested-array schema (show_card: fields + actions) legitimately needs
+# One nested-array schema (ask: options + show) legitimately needs
 # more than a flat one; the aggregate budget above is the real constraint.
 MAX_SCHEMA_CHARS = 1_500
 # A list of actions of many kinds, whose fields all stand in one item.
@@ -168,8 +168,8 @@ class TestPromptBudget:
                     ), f"{schema.name} background flag is wrong"
 
             assert any(schema.name == "bash" for schema in schemas)
-            assert "allow_concurrent=true" in prompt
-            assert "bash call holds back the next bash" in prompt
+            assert "what runs in the background holds back no other call" in prompt
+            assert "allow_concurrent" not in prompt
             if "## Tool guidance" in prompt:
                 section = prompt.split("## Tool guidance", 1)[1].split("\n## ", 1)[0]
                 assert len(section) <= MAX_TOOL_GUIDANCE_CHARS

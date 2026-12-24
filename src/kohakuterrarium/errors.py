@@ -92,6 +92,18 @@ class WorkspaceFileError(KTError):
         return {"code": self.code, "detail": str(self)}
 
 
+class ComputerRefusedError(KTError, OSError):
+    """This computer refused a file that KT needs, with a sentence for the user.
+
+    ``code`` is one of ``no_space``, ``denied``, ``held``, ``read_only``,
+    ``no_drive`` or ``broken``, see :mod:`kohakuterrarium.utils.file.computer`.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 class UnansweredError(KTError, ConnectionError):
     """A ``machine`` gave no answer, so it is not known whether something was done.
 
@@ -431,6 +443,10 @@ class NotDoneError(TurnError):
 
 class AgentNotRunningError(KTError, RuntimeError):
     """An operation needed a started agent but it isn't running."""
+
+
+class WrongLoopError(KTError, RuntimeError):
+    """An agent was asked for a turn from another event loop than the one it runs in."""
 
 
 class ShutdownIncompleteError(KTError, TimeoutError):

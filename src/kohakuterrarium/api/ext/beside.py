@@ -31,6 +31,7 @@ from kohakuterrarium.packages.slots.ui import get_package_ui
 from kohakuterrarium.studio.node.sessions.here import stream_here
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort, NodeStream
+from kohakuterrarium.utils.async_utils import end_tasks
 
 PAGE_STREAM = "package.page"
 
@@ -88,8 +89,7 @@ async def pass_on(
                 await send(_as_asgi(message))
                 await stream.taken()
         finally:
-            incoming.cancel()
-            await asyncio.gather(incoming, return_exceptions=True)
+            await end_tasks(incoming)
 
 
 async def _forward(receive: Receive, stream: NodeStream) -> None:

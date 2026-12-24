@@ -14,18 +14,18 @@ from kohakuterrarium.llm.message import create_message
 ROOMY = 10_000
 
 
-def _asked(question, answer):
+def _asked(question, answer, wait=True):
     call = {
         "id": "ask_1",
         "type": "function",
         "function": {
-            "name": "ask_user",
-            "arguments": json.dumps({"question": question}),
+            "name": "ask",
+            "arguments": json.dumps({"title": question, "wait": wait}),
         },
     }
     return [
         create_message("assistant", "", tool_calls=[call]),
-        create_message("tool", answer, tool_call_id="ask_1", name="ask_user"),
+        create_message("tool", answer, tool_call_id="ask_1", name="ask"),
     ]
 
 
@@ -55,7 +55,8 @@ def test_words_and_answers_survive_every_later_summary():
 
 
 def test_an_unanswered_question_is_no_word_of_the_user():
-    assert words_in(_asked("Which port?", "(no answer within 60 s)")) == []
+    assert words_in(_asked("Which port?", "(no answer yet; q_1 stays open)")) == []
+    assert words_in(_asked("Which port?", "Asked, id q_1.", wait=False)) == []
 
 
 def test_the_newest_words_stay_when_the_room_is_short():

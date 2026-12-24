@@ -22,6 +22,7 @@ import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
+import { provideSessionQuestions } from "@/features/session/model/questions"
 import { TABS } from "@/features/session/model/registry"
 import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
@@ -69,7 +70,7 @@ const ctx = provideSessionV2(
     stop: () => emit("stop"),
   }),
 )
-provideSessionCanvas(ctx, { phone: isCompact })
+provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
 useEditorLink(ctx)
 useSessionCommands(ctx, { phone: isCompact })

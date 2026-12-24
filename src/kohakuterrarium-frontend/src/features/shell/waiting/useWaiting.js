@@ -2,15 +2,18 @@ import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { waiterKey, waitingItems } from "@/features/shell/waiting/model"
+import { isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
 import {
+  askingTargets,
   followedScopes,
   subscribeAttention,
-  waitingAttentionTargets,
 } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
+import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
+import { messageOf } from "@/features/symbionts/model/questions"
+import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
@@ -25,6 +28,7 @@ function create() {
   const conversations = useConversationsStore()
   const { nameOf } = useSessionNames()
   const tabs = useTabsStore()
+  const symbionts = useSymbiontsStore()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -33,7 +37,7 @@ function create() {
 
   // Attention changes with every streamed event; only a change of what waits or ended counts here.
   function read() {
-    const waiting = waitingAttentionTargets().filter((target) => target.scope !== "default")
+    const waiting = askingTargets().filter((target) => target.scope !== "default")
     const ended = followedScopes()
     const key = JSON.stringify([waiting, ended])
     if (key === seen) return
@@ -50,7 +54,23 @@ function create() {
       chatOf: useChatStore,
       settledAt: (key) => settled.get(key) || 0,
     })
-  const items = computed(() => list(conversations.liveRows))
+  // An agent that manages KT from outside asks on its own page, in no session.
+  const outside = computed(() =>
+    symbionts.symbionts.flatMap((one) =>
+      (one.questions || []).map((entry) => ({
+        key: entry.id,
+        sessionId: `symbiont:${one.id}`,
+        symbiont: one.id,
+        scope: null,
+        tab: null,
+        who: one.name,
+        machine: "",
+        message: messageOf(entry),
+      })),
+    ),
+  )
+  const all = computed(() => [...list(conversations.rows), ...outside.value])
+  const items = computed(() => all.value.filter((item) => !isPatient(item)))
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
   // An answered question leaves the server's list only at its next read.
@@ -65,13 +85,18 @@ function create() {
     { flush: "sync" },
   )
 
-  /** What the session with this id is called. */
+  /** What the session with this id is called, or the agent whose page it is. */
   function sessionName(id) {
+    if (id.startsWith("symbiont:")) return symbionts.byId(id.slice(9))?.name || ""
     return nameOf(id)
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */
   function answer(item, actionId, values = {}) {
+    if (item.symbiont) {
+      void symbionts.answer(item.symbiont, item.key, actionId, values)
+      return true
+    }
     const sent = useChatStore(item.scope).submitUIReply(item.tab, item.key, actionId, values)
     if (!sent) {
       ElMessage.error(translate(useLocaleStore().current || "en", "touch.ask.notSent"))
@@ -79,11 +104,22 @@ function create() {
     return sent
   }
 
-  /** Show the conversation `item` waits in. */
-  function show(item) {
-    const target = item.scope || item.sessionId
+  /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
+  async function show(item, shown = "") {
     open.value = false
-    void tabs.openSurface(target, "chat")
+    if (item.symbiont) {
+      wantedQuestions[item.sessionId] = { id: item.key, show: shown }
+      tabs.openTab({ kind: "symbiont", id: item.sessionId, name: item.who })
+      return
+    }
+    const asleep = item.row && !item.row.is_live
+    const target = asleep
+      ? await conversations.openSurface(item.row, "chat")
+      : item.scope || item.sessionId
+    if (!target) return
+    const question = item.message ? item.key : item.asked?.id
+    if (/^q_/.test(question || "")) wantedQuestions[target] = { id: question, show: shown }
+    if (!asleep) void tabs.openSurface(target, "chat")
     const chat = useChatStore(target)
     // A session opened just now names its conversations once it is loaded.
     const loaded = watch(
@@ -101,10 +137,16 @@ function create() {
     }
   }
 
-  return { open, items, finished, sessionName, answer, show, stop: subscribeAttention(read) }
+  const stops = [subscribeAttention(read), symbionts.watch()]
+  const stop = () => stops.forEach((end) => end())
+
+  return { open, all, items, finished, sessionName, answer, show, stop }
 }
 
-/** What waits for the user in any session, shared by the pill, the sheet, the Lab and the session. */
+/**
+ * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
+ * session: `items` those someone stands still for, `all` also the questions left open.
+ */
 export function useWaiting() {
   if (!shared) {
     scope = effectScope(true)

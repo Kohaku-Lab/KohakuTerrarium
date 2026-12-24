@@ -32,7 +32,7 @@ stderr; of more than 32 KB come the beginning, the end and the file that holds
 everything (`max_output` sets another size). Direct execution.
 
 - Args: `command` (required), `type` (shell, default `bash`),
-  `timeout` (seconds), `allow_concurrent` (skip the one-at-a-time lock).
+  `timeout` (seconds).
 - Without `timeout`, a command still running after 60 seconds goes on in the
   background and its result arrives in a later turn; `timeout` ends it instead.
   Nothing moves to the background in a sub-agent, with `background_jobs: false`,
@@ -41,13 +41,10 @@ everything (`max_output` sets another size). Direct execution.
 - `run_in_background=true` starts a server or a long command: after about three
   seconds the turn goes on with what it printed so far, its output file and its
   job id. `python` does the same.
-- One `bash`, `write`, `edit`, `multi_edit` or `notebook_edit` call runs at a
-  time. A command that moved to the background by itself still counts; one started
-  with `run_in_background=true` only until it has started. A call that waits 60
-  seconds for its turn does not start (the wait takes nothing from its
-  `timeout`); it answers with the job it waited for, so the creature can wait, use `stop_task`, or repeat the call with
-  `allow_concurrent=true`. The page and the terminal UI show "waiting for" with
-  that job meanwhile.
+- The `bash`, `write`, `edit`, `multi_edit` and `notebook_edit` calls of one answer
+  run in the order they are written; the wait takes nothing from a `timeout`, and
+  the page and the terminal UI show "waiting for" with the job meanwhile. What runs
+  in the background holds back no other call.
 
 **`python`**: Run a Python subprocess in the creature's working directory.
 Direct.
@@ -244,18 +241,14 @@ returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-ca
 
 ### Interactive and memory
 
-**`ask_user`**: Ask the user a free-text question and wait for the answer, in
-the interface the user has open. Returns at once when none is attached.
+**`ask`**: Ask the user: a question, a choice, or finished work for their yes. The
+user presses a button or answers in their own words. With `wait` the answer is the
+result; otherwise the call returns an id and the answer comes as a message.
+`ask_user` is its former name and still works in configs and calls; `show_card` in a
+config is left out. See [Proposals](../guides/proposals.md).
 
-- Args: `question` (required), `placeholder`, `multiline`,
-  `timeout_s` (default: no limit), `surface` (`chat` or `modal`).
-
-**`show_card`**: Show a card, optionally with buttons, and return the clicked
-one. A card without buttons, or with links only, does not wait.
-
-- Args: `title` (required), `subtitle`, `icon`, `accent`, `body` (Markdown),
-  `fields` (`{label, value}`), `footer`, `actions` (`{id, label, style?, url?}`),
-  `wait_for_reply`, `timeout_s`.
+- Args: `title`, `text`, `show`, `options`, `wait`, `yes`, `then`, `ran`, `undo`,
+  `until`, `id`, `close`.
 
 **`memory`**: The creature's memory: named notes that return word for word
 after older messages are summarized. Every creature has it unless its config
@@ -478,9 +471,11 @@ Slash commands, in `src/kohakuterrarium/builtins/user_commands/`. They act on th
 creature you are talking to. Plugins and packages add more, such as
 [`/goal`](../guides/goal.md); [ktui](../guides/ktui.md#commands) has some of its own.
 
-They answer in the language of the web page, or in a terminal in that of the computer
-(`LC_ALL`, `LC_MESSAGES`, `LANG`): English, Traditional and Simplified Chinese,
-Japanese, German or Korean. `LC_ALL=en_US.UTF-8` gives English answers.
+They answer in the language of the web page, or in a terminal in that of the computer:
+English, Traditional and Simplified Chinese, Japanese, German or Korean. What `LC_ALL`,
+`LC_MESSAGES` or `LANG` says comes first, then the display language of Windows or macOS,
+and if that is none of the six, the language of the region; else it is English.
+`LC_ALL=en_US.UTF-8` gives English answers.
 
 | Command | Aliases | Purpose |
 |---|---|---|

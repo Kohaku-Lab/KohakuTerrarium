@@ -86,6 +86,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
   - `FlowStoppedError(TurnError)`: a person stopped a creature that was a step of a [pipeline](#compose), and with it the pipeline.
   - `NotDoneError(TurnError)`: `.until()` used up its rounds; `last` is the last output.
   - `AgentNotRunningError(KTError, RuntimeError)`: operation needed a started agent.
+  - `WrongLoopError(KTError, RuntimeError)`: a turn was asked for from another event loop than the one the agent runs in.
   - `ShutdownIncompleteError(KTError, TimeoutError)`: `stop` returned before every task had settled; `report` is the `ShutdownReport`.
   - `ConversationSealedError(KTError, RuntimeError)`: something wrote to the conversation after such a stop.
   - `HistoryMutationConflictError(ConflictError)`: an edit, a regenerate or a change of branch cannot run now, for example during a turn; carries `code` and `data`.
@@ -327,8 +328,9 @@ the package root). The typed observation surface returned / yielded by
 - `Activity`: `kind: str`, `detail: str`, `metadata: dict`; a
   non-text event (`tool_start`, `tool_done`, `tool_error`,
   `subagent_start`, `subagent_done`, `processing_start`,
-  `processing_end`, `processing_error`, `session_info`, `ask_user`,
-  `assistant_image` with its `url`, ...).
+  `processing_end`, `processing_error`, `session_info`, `ask_text`,
+  `assistant_image` with its `url`, `file_note` for what the session has to say
+  beside the answer, such as a plugin that failed, ...).
 - `TurnEnded`: `result: TurnResult`; terminal event of a `run_stream`.
 - `TurnEvent = TextChunk | Activity | TurnEnded`: the union the
   streams yield.
@@ -922,7 +924,7 @@ Module: `kohakuterrarium.testing`.
   `engine.add_creature(path, llm=...)`, `compose.agent(cfg, llm=...)`.
   Assertion surface: `call_count`, `call_log`,
   `last_messages`, `last_user_message`.
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`.
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`.
 - `OutputRecorder` (`testing.output`): captures `writes` (whole texts), `streams`
   (streamed pieces) and `activities`; `all_text` and `stream_text` join them.
   `reset()` / `clear_all()`, `assert_text_contains(...)`, `assert_no_text()`,

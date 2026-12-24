@@ -116,6 +116,7 @@ html.kt-overlay-window-page #app {
 .kt-overlay-window__title {
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .kt-overlay-window__close {

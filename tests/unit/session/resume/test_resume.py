@@ -20,6 +20,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
+from kohakuterrarium.core.agent.workspace import WorkspaceController
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.agent.turn.handlers import _BG_PLACEHOLDER
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
@@ -1893,6 +1894,7 @@ class _FakeAgentForInject:
         self.trigger_manager = _FakeNamed()
         self.compact_manager = _FakeCompactManager()
         self.native_tool_options = None
+        self.workspace = WorkspaceController(self)
 
     def refresh_system_prompt(self):
         pass

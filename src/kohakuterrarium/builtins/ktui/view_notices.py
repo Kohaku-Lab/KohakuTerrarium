@@ -6,7 +6,7 @@ view."""
 
 from typing import Any
 
-from kohakutui.ui import Card, Cell, Markdown, Node, Progress, Status, Text
+from kohakutui.ui import Card, Cell, Component, Markdown, Node, Progress, Status, Text
 from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.format import one_line
@@ -80,6 +80,11 @@ class NoticeCells:
         if self._assistant is not None:
             self.app.notify(text, "info", ttl=TOLD_SECONDS)
         self._seal_late(Cell(role="system", children=[Text(text, tone="muted")]))
+
+    def _parts_notice(self, title: str, parts: list[Component]) -> None:
+        """Whatever it is made of, under a title."""
+        self._assistant_end()
+        self._seal(Cell(role="system", title=title, tone="accent", children=parts))
 
     def _markdown_notice(
         self, title: str, body: str, collapsed: bool = False, late: bool = False

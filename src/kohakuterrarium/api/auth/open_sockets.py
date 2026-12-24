@@ -13,6 +13,8 @@ from typing import Any
 
 from starlette.types import Message, Receive, Send
 
+from kohakuterrarium.utils.async_utils import end_tasks
+
 # "Service restart": clients connect again.
 CLOSE_CODE = 1012
 
@@ -44,9 +46,7 @@ class _Socket:
                 raise RightsChangedError
             return task.result()
         finally:
-            task.cancel()
-            ended.cancel()
-            await asyncio.gather(task, ended, return_exceptions=True)
+            await end_tasks(task, ended)
 
     def wrap(self, receive: Receive, send: Send) -> tuple[Receive, Send]:
         """Both directions of the socket; each closes it once the socket was ended."""
@@ -91,11 +91,11 @@ class OpenSockets:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._open: dict[int, set[_Socket]] = {}
+        self._open: dict[int | None, set[_Socket]] = {}
 
     @contextmanager
-    def of(self, user_id: int) -> Iterator[_Socket]:
-        """Count a new connection of ``user_id`` as open while inside."""
+    def of(self, user_id: int | None) -> Iterator[_Socket]:
+        """Count a new connection of ``user_id``, or of nobody, as open while inside."""
         socket = _Socket()
         with self._lock:
             self._open.setdefault(user_id, set()).add(socket)
@@ -112,6 +112,13 @@ class OpenSockets:
         """End every open connection of ``user_id``."""
         with self._lock:
             sockets = list(self._open.get(user_id, ()))
+        for socket in sockets:
+            socket.end()
+
+    def end_all(self) -> None:
+        """End every open connection."""
+        with self._lock:
+            sockets = [socket for group in self._open.values() for socket in group]
         for socket in sockets:
             socket.end()
 

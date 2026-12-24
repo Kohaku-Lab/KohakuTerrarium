@@ -14,6 +14,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 LAST_NAMED = 3
+NO_STICKER = "No sticker fits these words, and there is nothing else to send."
 
 
 async def carry_out(door: ChatDoor, place: Place, post: Post) -> Outcome:
@@ -39,13 +40,15 @@ async def carry_out(door: ChatDoor, place: Place, post: Post) -> Outcome:
         said.append(came)
         did.append(f"{name} {json.dumps(arguments, ensure_ascii=False)}")
     if post.text or post.files:
-        door.say(
+        goes = door.say(
             post.text,
             source=f"post:{time.time_ns():x}",
             to=[place.key],
             files=post.files,
             reply_to=message if post.reply_to else "",
         )
+        if not goes:
+            return Outcome(NO_STICKER, failed=True)
         waits = door.problem_of(place)
         said.append(f"It waits: {waits.text}" if waits else f"{place.address} gets it.")
         did.append(post.text)

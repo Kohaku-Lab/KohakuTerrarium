@@ -261,7 +261,7 @@ def _render_hint(mode: str) -> Text:
             ("tab", "scope"),
             ("m", "creature"),
             ("s", "filter"),
-            ("n", "new goal"),
+            ("n", "new drive"),
             ("enter", "open"),
             ("r", "refresh"),
             ("esc", "close"),

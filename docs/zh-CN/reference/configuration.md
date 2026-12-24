@@ -235,6 +235,8 @@ OpenAI 与 Codex 的 provider 超时默认是 **300 秒**，或传给 provider P
 
 布尔值、非有限的数字、零或负的限制，以及 `proxy` 或 `additional_headers` 这类无关的连接参数都会被拒绝。
 
+服务器会在 60 分钟后结束连接，所以遇到超过 50 分钟的连接时，下一次请求会建立新连接并发送完整历史。
+
 恢复机制随 WebSocket 模式打开。provider 把非空的文字交给调用端（通常是控制器）之前，传输失败或 `websocket_connection_limit_reached` 允许在新连接上以完整历史最多重送一次结果不明的请求。`response.created` 这类内部 metadata、推理与暂存的客户端函数调用不会结束这个时段；失败尝试的状态会丢弃。工具默认允许重送请求，包括图片生成与不认识的服务器工具类型。原本的生成可能已经开始，所以这一次有限的重试可能使远程重复生成；它不保证恰好运行一次。
 
 文字一交出，重试时段就结束，即使它还没出现在界面上：控制器可能已依它运行命令或分派工具。取消与服务器的最终错误会停止恢复。带 `background: true` 的已发送请求，或明确声明 `request_replay: forbid` 的服务器运行工具，在结果不明的失败后不会自动重送；不必等工具开始事件到达，这项保护就有效。明确的协议、政策、消息大小与应用专用的 WebSocket 关闭代码也是最终的；重试不会绕过这些限制。在响应事件之前以 `previous_response_not_found` 明确拒绝增量时，允许立刻以完整历史恢复。连接到期也立刻恢复；暂时的传输错误使用重试规则的退避与抖动。即使不允许重送，到期的连接也会关闭。
@@ -674,6 +676,20 @@ spawn:
 [Serving](../guides/serving.md#让生物在自己的进程里运行)。
 
 ---
+
+## 位置与搬走的文件夹 (`places.json`)
+
+`~/.kohakuterrarium/places.json` 列出这个 KT 待过的地方：它自己的文件夹、用户的主目录和会话文件夹。KT 在新的地方启动时写下它，并靠它找到存下来的路径。`moved` 是用 [`kt config moved`](cli.md#kt-config-moved) 告诉它的文件夹：
+
+```json
+{
+  "places": [
+    {"home": "C:\\Users\\ann\\.kohakuterrarium", "user": "C:\\Users\\ann", "sessions": "C:\\Users\\ann\\.kohakuterrarium\\sessions"},
+    {"home": "/home/bob/.kohakuterrarium", "user": "/home/bob", "sessions": "/home/bob/.kohakuterrarium/sessions"}
+  ],
+  "moved": {"D:\\work\\shop": "/home/bob/code/shop"}
+}
+```
 
 ## 日志文件 (`logs.json`)
 
@@ -1217,6 +1233,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`：提供的输入／输出模块，以包名称解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用来联系 Gems 的[聊天应用](../guides/custom-modules.md#聊天应用)。 |
+| `stickers` | list | `[{name, path}]`：[贴纸包](../guides/stickers.md#自己的贴纸包)，各是有 `stickers.json` 的文件夹。 |
 | `llm_backends` | list | 加入一种 `backend_type` 的 [LLM 后端](../guides/packages.md#自定义-llm-后端llm_backends)。 |
 | `ui` | dict | 网页界面的部分。见 [UI 扩展](../guides/ui-extensions.md)。 |
 | `skills` | list | `[{name, path, description?}]`：提供的 skill。 |

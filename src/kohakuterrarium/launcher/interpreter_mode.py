@@ -19,7 +19,7 @@ from kohakuterrarium.launcher.paths import (
     site_packages_dir,
     version_dir,
 )
-from kohakuterrarium.launcher.tree_ops import read_active_pointer
+from kohakuterrarium.launcher.pointer import read_active_pointer
 
 FLAG = "--kt-python"
 STUB_ENV = "KT_STUB_EXECUTABLE"

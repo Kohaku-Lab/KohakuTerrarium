@@ -239,10 +239,16 @@ export function useCanvasView() {
     return pearlsAPI.blob(scope, pearl_id, version.value.version_id)
   }
 
+  /** The open version as a file, with the pictures a page takes from the folder. */
+  function openFile(pearl) {
+    const from = canvas.filesScope?.() || pearl.scope
+    return pearlFile(pearl, version.value, { from, shown: viewer.value?.pictures?.() })
+  }
+
   async function download() {
     const { pearl, local } = active.value
     if (pearl) {
-      const { name, blob } = await pearlFile(pearl, version.value)
+      const { name, blob } = await openFile(pearl)
       return saveBlob(blob, name)
     }
     const blob =
@@ -256,7 +262,7 @@ export function useCanvasView() {
   async function saveToFolder() {
     const { pearl } = active.value
     try {
-      const { name, blob } = await pearlFile(pearl, version.value)
+      const { name, blob } = await openFile(pearl)
       const { path } = await filesAPI.saveNew(canvas.filesScope?.() || pearl.scope, name, blob)
       ElMessage.success(t("pearl.savedAs", { path }))
     } catch (error) {
@@ -287,7 +293,7 @@ export function useCanvasView() {
   async function copy() {
     const { pearl, local } = active.value
     if (pearl?.kind === "image") return copyImage(pearlBlob())
-    if (pearl) return copyText(await (await pearlBlob()).text())
+    if (pearl) return copyText(pearlBlob().then((blob) => blob.text()))
     if (local.type === "image")
       return copyImage(fetch(canvasPicture(ctx, local)).then((response) => response.blob()))
     return copyText(local.content)

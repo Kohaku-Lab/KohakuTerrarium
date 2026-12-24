@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.builtins.tools.files import read as read_module
 from kohakuterrarium.builtins.tools.files import write as write_module
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.modules.tool.base import ToolContext
@@ -102,3 +103,47 @@ class TestWriteToolAtomicReplace:
 
         assert result.exit_code == 0
         assert stat.S_IMODE(path.stat().st_mode) == 0o640
+
+    @pytest.mark.parametrize("existing", [True, False])
+    async def test_what_a_command_wrote_meanwhile_is_not_lost(
+        self, tmp_path, monkeypatch, existing
+    ):
+        path = tmp_path / "target.txt"
+        if existing:
+            path.write_text("original", encoding="utf-8")
+        context = _context(tmp_path, path if existing else None)
+        change = write_module.text_change
+
+        def with_a_command_beside(*args):
+            path.write_text("by the command", encoding="utf-8")
+            return change(*args)
+
+        monkeypatch.setattr(write_module, "text_change", with_a_command_beside)
+        args = {"path": str(path), "content": "replacement"}
+        result = await WriteTool()._execute(args, context=context)
+        said = "modified since last read" if existing else "has not been read yet"
+        assert said in result.error
+        assert path.read_text(encoding="utf-8") == "by the command"
+        assert list(tmp_path.glob(".kt-write-*.tmp")) == []
+
+    async def test_what_changed_while_it_was_read_counts_as_not_read(
+        self, tmp_path, monkeypatch
+    ):
+        path = tmp_path / "target.txt"
+        path.write_text("original", encoding="utf-8")
+        lines_of = read_module._lines_of
+
+        def with_a_command_beside(*args):
+            found = lines_of(*args)
+            path.write_text("by the command", encoding="utf-8")
+            return found
+
+        monkeypatch.setattr(read_module, "_lines_of", with_a_command_beside)
+        context = _context(tmp_path)
+        read = await read_module.ReadTool().execute(
+            {"path": str(path)}, context=context
+        )
+        assert "original" in read.output
+        args = {"path": str(path), "content": "replacement"}
+        result = await WriteTool().execute(args, context=context)
+        assert "modified since last read" in result.error

@@ -402,7 +402,7 @@ class DriveOverlay:
             view = await service.create_drive(
                 request, graph_id=graph_id, actor=actor, operator=self._is_operator
             )
-            self._flash = f"goal created: {view.record.drive_id} (manual autonomy)"
+            self._flash = f"drive created: {view.record.drive_id} (manual autonomy)"
             await self.reload()
         except GoalSpecError as exc:
             self._error = f"invalid goal: {exc}"

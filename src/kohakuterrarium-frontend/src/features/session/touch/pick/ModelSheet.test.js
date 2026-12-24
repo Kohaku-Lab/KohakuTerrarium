@@ -29,6 +29,8 @@ import ModelSheet from "./ModelSheet.vue"
 import { rememberModels } from "./recentModels"
 import { mountInSession, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
 import { __inventory } from "@/features/models/inventory/useModelInventory"
+import { activeSection } from "@/features/settings/store/settingsNav"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { settingsAPI, terrariumAPI } from "@/platform/api/api"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
@@ -114,6 +116,19 @@ describe("the phone's model sheet", () => {
     await $(wrapper, "model-provider-acme").trigger("click")
     expect($(wrapper, "model-fast").text()).toContain("Provider missing")
     expect($(wrapper, "model-fast").text()).not.toContain("no key")
+  })
+
+  it("leads to the providers when the model tapped has no key", async () => {
+    switched.mockRejectedValue({ response: { data: { detail: "run kt login openai" } } })
+    const { wrapper } = await open("worker")
+    await $(wrapper, "model-provider-openai").trigger("click")
+    await $(wrapper, "model-mini").trigger("click")
+    await flushPromises()
+    expect($(wrapper, "model-no-key").text()).toContain("mini")
+    expect($(wrapper, "model-error").exists()).toBe(false)
+    await $(wrapper, "model-connect").trigger("click")
+    expect(useTabsStore().activeId).toBe("settings")
+    expect(activeSection.value).toBe("providers")
   })
 
   it("offers the models used lately with their variations, then the other creatures'", async () => {

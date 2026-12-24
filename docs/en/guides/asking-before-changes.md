@@ -39,7 +39,7 @@ you choose.
 | Answer | Holds for |
 |---|---|
 | **Allow once** | This call. |
-| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, after a resume too. What they ask about it already goes on as well. |
+| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. |
 | **Deny** | This call. The creature is told and goes on. |
 | **Allow everything, never ask again** | The whole KT, see below. |
 
@@ -50,7 +50,8 @@ A creature that is spawned by one that asks, asks too. A session that a [Gems](g
 
 The two answers stand in Settings → **Setup and tutorial**.
 
-- **Yes, ask me first** holds for sessions started from then on.
+- **Yes, ask me first** holds for sessions started from then on. A creature that runs already
+  goes on as it began; switch `permgate` on in it, or ask your Gems to.
 - **No, never ask**, the same as **Allow everything, never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
   `permgate` too, and lets through what is being asked right now. To be asked again, choose
   **Yes, ask me first**, or switch `permgate` on in a creature.

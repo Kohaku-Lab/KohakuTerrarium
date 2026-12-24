@@ -10,7 +10,6 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from fastapi import (
-    APIRouter,
     Depends,
     HTTPException,
     Request,
@@ -21,7 +20,8 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes._local import is_source_development
-from kohakuterrarium.utils.container import in_container
+from kohakuterrarium.api.routing import Router
+from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 if TYPE_CHECKING:
@@ -55,11 +55,12 @@ probe_only = deferred("kohakuterrarium.launcher.update_runner:probe_only")
 rollback = deferred("kohakuterrarium.launcher.update_runner:rollback")
 run_update = deferred("kohakuterrarium.launcher.update_runner:run_update")
 is_newer = deferred("kohakuterrarium.launcher.versions:is_newer")
+in_container = deferred("kohakuterrarium.utils.container:in_container")
 
-router = APIRouter()
+router = Router()
 # The WebSocket uses a separate router to preserve its root-level canonical
 # path instead of inheriting the HTTP router's ``/api/app`` prefix.
-ws_router = APIRouter()
+ws_router = Router()
 
 
 def _wrapper_mode_only(request: Request) -> None:
@@ -293,7 +294,7 @@ async def _stream_update(ws: WebSocket) -> None:
         except RuntimeError:  # The client loop may already have closed.
             pass
 
-    runner = loop.run_in_executor(None, lambda: run_update(_push))
+    runner = loop.run_in_executor(None, lambda: run_update(_push, ahead=True))
     getter = asyncio.create_task(queue.get())
     try:
         while True:
@@ -306,8 +307,7 @@ async def _stream_update(ws: WebSocket) -> None:
                 await ws.send_text(json.dumps(frame))
             if runner in done:
                 if getter is not None:
-                    getter.cancel()
-                    await asyncio.gather(getter, return_exceptions=True)
+                    await end_tasks(getter)
                     getter = None
                 # Thread-safe progress callbacks precede executor completion.
                 while not queue.empty():
@@ -317,8 +317,7 @@ async def _stream_update(ws: WebSocket) -> None:
     finally:
         accepting_progress = False
         if getter is not None:
-            getter.cancel()
-            await asyncio.gather(getter, return_exceptions=True)
+            await end_tasks(getter)
         # A socket closing must not interrupt an installation in progress.
         result = await asyncio.shield(runner)
     terminal = {

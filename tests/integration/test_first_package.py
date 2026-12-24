@@ -1,0 +1,303 @@
+"""The first package of a developer, as the tutorial writes it, and what KT says when a
+part of it is wrong."""
+
+import asyncio
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium import Agent, Terrarium, errors, validate
+from kohakuterrarium.cli.extension.scaffold import scaffold_package
+from kohakuterrarium.core.turn import Activity
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.packages.install import install_package
+from kohakuterrarium.packages.manifest import manifest_notes
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.kt_here import kt_here
+
+DOCS = Path(__file__).resolve().parents[2] / "docs"
+CLERK = "@shopkit/creatures/clerk"
+TOOL = "shopkit/tools/reserve.py"
+PLUGIN = "shopkit/plugins/order_limit.py"
+CONFIG = "creatures/clerk/config.yaml"
+MANIFEST = "kohaku.yaml"
+RESULT = 'return ToolResult(output=f"Reserved {quantity} x {item}.")'
+
+_FILE = re.compile(r"^`(shopkit/[^`]+)`[:：]\n\n```\w+\n(.*?)^```$", re.M | re.S)
+
+
+def _write_tutorial(folder: Path, language: str = "en") -> Path:
+    page = DOCS / language / "tutorials" / "first-package.md"
+    for name, text in _FILE.findall(page.read_text("utf-8")):
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, "utf-8")
+    return folder / "shopkit"
+
+
+def _forget_its_code() -> None:
+    """As in a new process: the next creature imports the files as they are now."""
+    for name in [name for name in sys.modules if name.split(".")[0] == "shopkit"]:
+        del sys.modules[name]
+
+
+@pytest.fixture
+def package(tmp_path, monkeypatch):
+    """The package of the tutorial, linked; the working directory is beside it."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setattr(sys, "path", [str(tmp_path), *sys.path])
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    monkeypatch.chdir(tmp_path)
+    _forget_its_code()
+    root = _write_tutorial(tmp_path)
+    install_package(str(root), editable=True)
+    yield root
+    _forget_its_code()
+
+
+def _change(root: Path, name: str, old: str, new: str) -> None:
+    text = (root / name).read_text("utf-8")
+    assert old in text
+    (root / name).write_text(text.replace(old, new, 1), "utf-8")
+    _forget_its_code()
+
+
+async def _reserve(*quantities: int) -> tuple[list[str], list[dict], list[str]]:
+    """The results the model reads, the notes of the session and those of the config."""
+    wanted = [{"item": "fern", "quantity": quantity} for quantity in quantities]
+    calls = [ScriptEntry(calls=[("reserve", one)]) for one in wanted]
+    model = ScriptedLLM([*calls, "Done."])
+    notes = []
+
+    async def listen(events):
+        async for event in events:
+            if isinstance(event, Activity) and event.kind == "file_note":
+                notes.append(event.metadata["note"])
+
+    async with Terrarium() as engine:
+        clerk = await engine.add_creature(CLERK, llm=model, io="headless")
+        async with clerk.attach() as events:
+            listener = asyncio.create_task(listen(events))
+            await clerk.run("Three ferns, please.", timeout=30)
+            await asyncio.sleep(0)
+        listener.cancel()
+        read = [m["content"] for m in model.last_messages if m["role"] == "tool"]
+        return read, notes, list(clerk.agent.config_notes)
+
+
+@pytest.mark.parametrize("language", ["en", "zh-TW", "zh-CN"])
+async def test_the_tutorial_works_as_it_is_written(package, language):
+    """Its tool, plugin, setting and creature; a change counts without an install, also
+    from the folder that holds one of the same name."""
+    shutil.rmtree(package)
+    _write_tutorial(package.parent, language)
+    assert manifest_notes(package) == []
+    report = validate.creature(CLERK, llm_binding=ScriptedLLM(["ok"]))
+    assert "reserve" in report.tools and not report.warnings
+
+    results, notes, _ = await _reserve(3, 2)
+    assert "At most 2" in results[0] and "Reserved 2 x fern." in results[1]
+    assert notes == []
+
+    _change(package, CONFIG, "most: 2", "most: 4")
+    _change(package, TOOL, "Reserved {quantity}", "Put aside {quantity}")
+    results, _, _ = await _reserve(3)
+    assert "Put aside 3 x fern." in results[0]
+
+
+@pytest.mark.parametrize("language", ["en", "zh-TW", "zh-CN"])
+def test_the_command_writes_the_files_of_the_tutorial(tmp_path, language):
+    page = (DOCS / language / "tutorials" / "first-package.md").read_text("utf-8")
+    written = scaffold_package("shopkit", tmp_path, ui=False)
+    assert {
+        path.relative_to(tmp_path).as_posix(): path.read_text("utf-8")
+        for path in written
+    } == dict(_FILE.findall(page))
+
+
+def test_a_new_package_works_at_once(package, monkeypatch, capsys):
+    """Under any name: what the command says next installs it, and its own test passes."""
+    kt = kt_here(monkeypatch, capsys)
+    said = kt("extension", "new", "json")
+    install, run = [line.split(maxsplit=1)[1] for line in said.splitlines()[-2:]]
+    kt(*shlex.split(install))
+    creature = shlex.split(run)[1]
+    assert "order_limit" in kt("info", creature)
+    assert validate.creature(creature, llm_binding=ScriptedLLM(["ok"])).tools
+
+    tests = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "json"]
+    done = subprocess.run(tests, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+# What is wrong -> file, the right text, the wrong one, and what the error has to name.
+UNUSABLE = {
+    "tool name": (CONFIG, "name: reserve", "name: reserv", ["'reserve'"]),
+    "plugin name": (CONFIG, "name: order_limit", "name: order_limt", ["'order_limit'"]),
+    "no type": (
+        CONFIG,
+        "name: reserve\n    type: package",
+        "name: reserve",
+        ["`type: package`", "'shopkit'"],
+    ),
+    "type": (CONFIG, "type: package", "type: pakage", ["builtin, package, custom"]),
+    "setting": (CONFIG, "most: 2", "most: two", ["'most'", "integer"]),
+    "class": (MANIFEST, "class: ReserveTool", "class: Reservtool", ["'ReserveTool'"]),
+    "no class": (MANIFEST, "    class: ReserveTool\n", "", ["'shopkit'", "`class`"]),
+    "module": (
+        MANIFEST,
+        "module: shopkit.tools.reserve",
+        "module: shopkit.tool.reserve",
+        ["'shopkit.tool'"],
+    ),
+    "module as a file": (
+        MANIFEST,
+        "module: shopkit.tools.reserve",
+        "module: ./shopkit/tools/reserve.py",
+        ["shopkit.tools.reserve"],
+    ),
+    "library": (
+        TOOL,
+        "from kohakuterrarium",
+        "import no_such_library\nfrom kohakuterrarium",
+        ["'no_such_library'", "`python_dependencies`"],
+    ),
+    "no tool_name": (TOOL, '    tool_name = "reserve"\n', "", ["`tool_name`"]),
+    "no _execute": (TOOL, "def _execute", "def run_it", ["`_execute`"]),
+    "no BaseTool": (TOOL, "(BaseTool)", "", ["BaseTool"]),
+}
+
+
+@pytest.mark.parametrize("wrong", UNUSABLE)
+async def test_a_part_that_cannot_be_used_says_what_to_do(package, wrong):
+    name, right, written, named = UNUSABLE[wrong]
+    _change(package, name, right, written)
+    with pytest.raises(errors.ConfigError) as caught:
+        await Agent.build(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
+    for part in named:
+        assert part in str(caught.value)
+
+
+# What the tool does instead of returning a ToolResult -> what the model reads of it.
+RESULTS = {
+    "text": ('return "Reserved."', "Reserved."),
+    "dict": ("return {'left': 6}", "{'left': 6}"),
+    "number as output": ("return ToolResult(output=6)", "6"),
+    "nothing": ("pass", "ReserveTool._execute returned nothing"),
+    "no await": ("return ToolResult(output=asyncio.sleep(0))", "`await`"),
+}
+
+
+@pytest.mark.parametrize("returned", RESULTS)
+@pytest.mark.parametrize("function", ["async def _execute", "def _execute"])
+async def test_what_a_tool_returns_reaches_the_model(package, returned, function):
+    code, read = RESULTS[returned]
+    _change(package, TOOL, "async def _execute", function)
+    _change(package, TOOL, RESULT, code)
+    _change(package, TOOL, "from kohaku", "import asyncio\nfrom kohaku")
+    results, _, _ = await _reserve(1)
+    assert read in results[0]
+
+
+# What the hook does wrong -> what the note says of it.
+HOOKS = {
+    "raises": ("raise ValueError('no stock list')", "no stock list"),
+    "returns a text": ("return 'fine'", "str"),
+}
+
+
+@pytest.mark.parametrize("wrong", HOOKS)
+async def test_a_failing_hook_is_told_once_and_the_call_goes_on(package, wrong):
+    code, said = HOOKS[wrong]
+    _change(
+        package,
+        PLUGIN,
+        '        if kwargs.get("tool_name") != "reserve":',
+        f'        if kwargs.get("tool_name") == "reserve":\n            {code}\n'
+        '        if kwargs.get("tool_name") != "reserve":',
+    )
+    results, notes, _ = await _reserve(1, 1)
+    assert [("Reserved 1" in result) for result in results] == [True, True]
+    [note] = notes
+    assert (note["kind"], note["plugin"]) == ("plugin_failed", "order_limit")
+    assert note["hook"] == "pre_tool_execute" and said in note["error"]
+
+
+async def test_a_plugin_that_never_works_is_named_before_the_first_turn(package):
+    """A hook with a slip in its name, one that fails at the start, and a base class
+    whose ``__init__`` was not called."""
+    _change(package, PLUGIN, "        super().__init__()\n", "")
+    _change(
+        package,
+        PLUGIN,
+        "    async def pre_tool_execute",
+        "    async def on_load(self, context):\n"
+        "        raise RuntimeError('no database')\n\n"
+        "    async def pre_tool_exec",
+    )
+    results, notes, told = await _reserve(3)
+    assert "Reserved 3 x fern." in results[0] and notes == []
+    slip, start = told
+    assert "`pre_tool_exec`" in slip and "'pre_tool_execute'" in slip
+    assert "on_load" in start and "no database" in start
+
+
+def test_a_manifest_that_says_nothing_is_noted(tmp_path):
+    (tmp_path / MANIFEST).write_text("name: x\ntool: [{name: a}]\n", "utf-8")
+    slip, empty = manifest_notes(tmp_path)
+    assert "`tool`" in slip and "`tools`" in slip
+    assert str(tmp_path) in empty
+
+
+class _Plugin(BasePlugin):
+    name = "given"
+
+
+def _look(item: str) -> str:
+    """Look an item up."""
+    return item
+
+
+@pytest.mark.parametrize(
+    "parts, named",
+    [
+        ({"tools": [_look]}, "@kohakuterrarium.tool"),
+        ({"plugins": [_Plugin]}, "_Plugin()"),
+    ],
+    ids=["function", "class"],
+)
+async def test_a_program_that_gives_the_wrong_thing_hears_what_to_give(
+    package, parts, named
+):
+    with pytest.raises(errors.ConfigError, match=re.escape(named)):
+        await Agent.build(CLERK, llm=ScriptedLLM(["ok"]), io="headless", **parts)
+
+
+async def test_a_turn_from_another_event_loop_is_refused(package):
+    """``asyncio.run`` in a thread of a web framework, which would wait for ever."""
+    async with Terrarium() as engine:
+        clerk = await engine.add_creature(
+            CLERK, llm=ScriptedLLM(["Hello.", "Hello."]), io="headless"
+        )
+        raised = []
+
+        def handler():
+            try:
+                asyncio.run(asyncio.wait_for(clerk.run("Hi"), 20))
+            except Exception as exc:
+                raised.append(exc)
+
+        thread = threading.Thread(target=handler)
+        thread.start()
+        await asyncio.to_thread(thread.join)
+        assert isinstance(raised[0], errors.WrongLoopError)
+
+        loop = asyncio.get_running_loop()
+        turn = asyncio.run_coroutine_threadsafe(clerk.run("Hi"), loop)
+        assert (await asyncio.wrap_future(turn)).text == "Hello."

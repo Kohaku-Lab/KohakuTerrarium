@@ -1,8 +1,11 @@
 """Open, summarize, and close the catalog workspace of the caller."""
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+import asyncio
 
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
@@ -11,8 +14,11 @@ from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_optional,
     get_workspace_owner,
+    get_workspace_to_read,
+    not_written,
     set_workspace,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
@@ -23,7 +29,7 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
-router = APIRouter()
+router = Router()
 
 
 class OpenBody(BaseModel):
@@ -31,6 +37,14 @@ class OpenBody(BaseModel):
 
     path: str
     unless_open: bool = False
+
+
+class PackageBody(BaseModel):
+    """A package to make in ``folder``; ``parts`` are paths in the workspace."""
+
+    name: str
+    folder: str
+    parts: list[str] = Field(default_factory=list)
 
 
 def _resolve_root(path: str, paths: HostPaths) -> str:
@@ -102,6 +116,32 @@ async def open_workspace(
         )
     set_workspace(ws, owner)
     return _summary(ws, paths, auth)
+
+
+@router.post("/package", status_code=201, dependencies=[Depends(verify_admin_token)])
+async def make_package(
+    body: PackageBody,
+    ws: Workspace = Depends(get_workspace_to_read),
+    paths: HostPaths = Depends(get_host_paths),
+) -> dict:
+    """Make a package of parts of the open workspace, and link it as an installed one.
+
+    Answers with its ``name``, its ``root`` and the other packages it ``needs``.
+    """
+    if paths.limited:
+        paths.check(body.folder, "write")
+    try:
+        return await asyncio.to_thread(
+            ws.make_package, body.name, body.folder, body.parts  # type: ignore[attr-defined]
+        )
+    except FileExistsError as e:
+        raise HTTPException(409, detail={"code": "name_exists", "message": str(e)})
+    except FileNotFoundError as e:
+        raise HTTPException(404, detail={"code": "not_found", "message": str(e)})
+    except OSError as e:
+        raise not_written(e)
+    except ValueError as e:
+        raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
 
 
 @router.post("/close", status_code=204)

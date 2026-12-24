@@ -33,6 +33,13 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Seconds a stopped tool or sub-agent has to end before its call is answered without it.
+STOP_WAIT_S = 5.0
+# Seconds that calls of one answer keep their order once a message moved all of them on.
+ORDER_AFTER_MESSAGE_S = 60.0
+# How often a call that nobody has stopped yet is looked at again.
+_LOOK_S = 0.5
+
 
 def _is_interactive_user_input(event: Any) -> bool:
     return getattr(event, "type", "") == "user_input" and not (
@@ -89,9 +96,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
         while waiters:
             if self._event_inbox.has_event(_is_interactive_user_input):
-                for handle in pending.values():
-                    if not handle.promoted:
-                        handle.promote()
+                for jid, handle in pending.items():
+                    if not handle.promoted and handle.promote():
+                        # `git add` still ends before the `git commit` behind it.
+                        self.executor.let_go_later(jid, ORDER_AFTER_MESSAGE_S)
             arrival = asyncio.create_task(self._event_inbox.wait_put())
             try:
                 try:
@@ -223,8 +231,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             job = self.subagent_manager._jobs.get(job_id)
             if job and hasattr(job, "subagent"):
                 job.subagent.cancel()
-        meta["cancel_requested"] = True
+        self._note_stop_asked(job_id)
         request_cancellation(handle.task)
+        self.executor.let_go_later(job_id, STOP_WAIT_S)
         if needs_finalizer:
             self._start_interrupt_finalizer(job_id)
         return True
@@ -236,19 +245,32 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 continue
             meta["settlement_owner"] = "unclaimed"
             handle = self._active_handles.get(job_id)
-            if (
-                (settle_uncollected or meta.get("cancel_requested"))
-                and handle is not None
-                and not handle.promoted
-            ):
+            if handle is None or handle.promoted:
+                continue
+            if settle_uncollected or meta.get("cancel_requested"):
                 self._start_interrupt_finalizer(job_id)
+            else:
+                handle.task.add_done_callback(
+                    lambda _, jid=job_id, own=meta: self._settle_unclaimed(jid, own)
+                )
+
+    def _settle_unclaimed(self, job_id: str, meta: dict[str, Any]) -> None:
+        """Give a job that no turn waits for any more its end."""
+        handle = self._active_handles.get(job_id)
+        if (
+            self._direct_job_meta.get(job_id) is meta
+            and meta.get("settlement_owner") == "unclaimed"
+            and handle is not None
+            and not handle.promoted
+        ):
+            self._start_interrupt_finalizer(job_id)
 
     def _start_interrupt_finalizer(self, job_id: str) -> None:
         meta = self._direct_job_meta[job_id]
         if meta.get("settlement_owner") == "finalizer":
             return
         meta["settlement_owner"] = "finalizer"
-        task = asyncio.create_task(self._finalize_interrupted_direct_job(job_id))
+        task = asyncio.create_task(self._settle_interrupted_job(job_id))
         self._interrupt_finalizers.add(task)
         task.add_done_callback(self._finish_interrupt_finalizer)
 
@@ -340,6 +362,35 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             metadata=activity_meta,
         )
 
+    async def _settle_interrupted_job(self, job_id: str) -> None:
+        """Finalize a stopped job; its call gets an answer even when that fails."""
+        meta = self._direct_job_meta.get(job_id)
+        try:
+            await self._finalize_interrupted_direct_job(job_id)
+        except Exception as exc:
+            logger.error(
+                "Stopped job not settled in full",
+                job_id=job_id,
+                error=str(exc),
+                exc_info=True,
+            )
+            if meta is not None and self._direct_job_meta.get(job_id) is meta:
+                result = JobResult(job_id=job_id, error=USER_STOPPED)
+                self._append_interrupted_tool_message(job_id, meta, result)
+                self._clear_direct_job_tracking(job_id)
+
+    async def _ended_after_stop(self, task: asyncio.Task, meta: dict[str, Any]) -> bool:
+        """Wait for ``task``; false when it goes on in spite of being stopped."""
+        while not task.done():
+            asked_at = meta.get("stop_asked_at")
+            left = _LOOK_S
+            if asked_at is not None:
+                left = asked_at + STOP_WAIT_S - time.monotonic()
+                if left <= 0:
+                    return False
+            await asyncio.wait({task}, timeout=left)
+        return True
+
     async def _finalize_interrupted_direct_job(self, job_id: str) -> None:
         """Wait for cancellation to settle, then emit a terminal interrupted event."""
         handle = self._active_handles.get(job_id)
@@ -358,8 +409,14 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             )
         )
         if task is not None:
-            await asyncio.wait({task})
-            if not task.cancelled():
+            if not await self._ended_after_stop(task, meta):
+                logger.warning("Stopped job does not end", job_id=job_id)
+                result = JobResult(
+                    job_id=job_id,
+                    error=f"{USER_STOPPED} It has not ended yet and may still run.",
+                    metadata={"interrupted": True, "final_state": "interrupted"},
+                )
+            elif not task.cancelled():
                 try:
                     result = task.result()
                 except Exception as exc:

@@ -1,0 +1,141 @@
+"""What the user looks at with a question, as it was when the creature asked."""
+
+import asyncio
+import hashlib
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.modules.tool.base import ToolContext, resolve_tool_path
+from kohakuterrarium.session.pearls.book import pearl_book
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# A larger file is only named.
+MAX_COPIED = 50 * 1024 * 1024
+_LINK = re.compile(r"https?://\S+", re.IGNORECASE)
+_NUMBERED = re.compile(r"(.+?)(?: version |@)(\d+)")
+
+
+@dataclass(frozen=True)
+class SentFile:
+    """A file from outside KT: its bytes, or only its name when it was too large."""
+
+    name: str
+    size: int
+    data: bytes | None = None
+
+
+@dataclass(frozen=True)
+class Shelf:
+    """Who asks, and where a copy of what is shown goes."""
+
+    # A creature of a session, whose pearls can be shown.
+    agent: Any = None
+    # The call that asks; without one a path is not a path of this machine.
+    context: ToolContext | None = None
+    # Keeps a copy under a relative name and gives its address (requires blocking).
+    keep: Callable[[str, bytes], str] | None = None
+
+
+def shelf_of(agent: Any, context: ToolContext | None = None) -> Shelf:
+    """The shelf of a creature, whose session keeps the copies."""
+    store = getattr(agent, "session_store", None)
+
+    def keep(relative: str, data: bytes) -> str:
+        written = store.write_artifact(relative, data)
+        return artifact_served_url(store, relative, written)
+
+    return Shelf(agent, context, keep if hasattr(store, "write_artifact") else None)
+
+
+async def shown_items(
+    entries: list[Any], shelf: Shelf, question_id: str
+) -> list[dict[str, Any]]:
+    """Every entry of ``show`` pinned to what it is now.
+
+    Raises ``ValueError`` for one that is no link, file or pearl.
+    """
+    found = []
+    for one in entries:
+        if isinstance(one, SentFile):
+            found.append(await _sent(one, shelf, question_id))
+        elif text := str(one).strip():
+            found.append(await _item(text, shelf, question_id))
+    return found
+
+
+async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
+    if _LINK.fullmatch(text):
+        return {"kind": "link", "url": text}
+    if shelf.agent is not None and (pearl := await _pearl(shelf.agent, text)):
+        return pearl
+    context, found = shelf.context, False
+    if context is not None:
+        try:
+            path = resolve_tool_path(text, context)
+            found = await asyncio.to_thread(path.is_file)
+        except (OSError, ValueError):
+            pass
+    if not found:
+        raise ValueError(f"`show` has no file, pearl or link {text!r}")
+    guard = getattr(context, "path_guard", None)
+    if guard is not None and (refused := guard.check(str(path))):
+        raise ValueError(refused)
+    folder = getattr(context, "working_dir", None)
+    inside = folder is not None and path.is_relative_to(folder)
+    name = path.relative_to(folder).as_posix() if inside else str(path)
+    item = {"kind": "file", "path": str(path), "name": name}
+    size = (await asyncio.to_thread(path.stat)).st_size
+    if size > MAX_COPIED:
+        return item | {"size": size}
+    data = await asyncio.to_thread(path.read_bytes)
+    return item | await _copy(name, data, shelf, question_id)
+
+
+async def _pearl(agent: Any, text: str) -> dict[str, Any] | None:
+    named = _NUMBERED.fullmatch(text)
+    pearl_id, number = (named[1], int(named[2])) if named else (text, None)
+    version = await pearl_book(agent).version(pearl_id, number)
+    if version is None:
+        return None
+    return {
+        "kind": "pearl",
+        "pearl_id": version.pearl_id,
+        "version_id": version.ids[-1],
+        "number": version.number,
+        "title": version.title,
+        "pearl_kind": version.kind,
+        "creature": version.creature,
+    }
+
+
+async def _sent(one: SentFile, shelf: Shelf, question_id: str) -> dict[str, Any]:
+    item = {"kind": "file", "path": one.name, "name": one.name}
+    if one.data is None:
+        return item | {"size": one.size}
+    return item | await _copy(one.name, one.data, shelf, question_id)
+
+
+async def _copy(
+    name: str, data: bytes, shelf: Shelf, question_id: str
+) -> dict[str, Any]:
+    """What tells a content from another one, and the address of the copy made of it."""
+    digest = hashlib.sha256(data).hexdigest()
+    about: dict[str, Any] = {"size": len(data), "sha256": digest}
+    if shelf.keep is None:
+        return about
+    last = re.split(r"[\\/]", name)[-1]
+    safe = re.sub(r"[^\w.-]", "_", last) or "file"
+    relative = f"questions/{question_id}/{digest[:16]}/{safe}"
+    try:
+        about["url"] = await asyncio.to_thread(shelf.keep, relative, data)
+    except Exception as error:
+        logger.warning("A shown file was not copied", error=str(error))
+    return about
+
+
+__all__ = ["SentFile", "Shelf", "shelf_of", "shown_items"]

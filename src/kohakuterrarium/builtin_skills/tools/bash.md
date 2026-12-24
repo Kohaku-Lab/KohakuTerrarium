@@ -16,7 +16,6 @@ Runs a command and returns its combined output and exit status.
 | command | string | yes | Command to run |
 | type | string | no | Shell: bash (default), zsh, sh, fish, pwsh, powershell |
 | timeout | number | no | End it after it ran this many seconds; 0 = never |
-| allow_concurrent | boolean | no | Skip the serial lock when this call is safe to parallelize |
 | run_in_background | boolean | no | For a server or a long command: go on once it has started |
 
 ## Behavior
@@ -28,10 +27,8 @@ Runs a command and returns its combined output and exit status.
 - Without `timeout`, a command moves there by itself after 60 seconds. (In a
   sub-agent it ends.)
 - A command has no input. Answer in the command: `npm init -y`, `echo y | …`.
-- `bash`, `write`, `edit` and `multi_edit` share a lock. A command holds it until
-  it exits; one started with `run_in_background=true` until it has started.
-- A call that waits 60 seconds for the lock does not start and names the job that
-  holds it. Set `allow_concurrent=true` on commands that touch no shared files.
+- The `bash`, `write`, `edit` and `multi_edit` calls of one answer run in the order
+  they are written. What runs in the background holds back no other call.
 - Of more than 32 KB of output you get both ends and the file with all of it.
 
 ## Reference
@@ -55,7 +52,7 @@ installed.
 
 ### Chaining
 
-Separate calls still serialize by default. To run independent commands in
-parallel, set `allow_concurrent=true` on each call. Chain with
-`&&` when a later command depends on an earlier one, `;` when failure is
-acceptable.
+Separate calls of one answer run one after the other, also when an earlier one
+fails. Chain with `&&` when a later command depends on an earlier one, `;` when
+failure is acceptable. To run independent commands side by side, set
+`run_in_background` on them.

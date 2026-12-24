@@ -38,15 +38,19 @@ class Results:
         now: float,
         settings: GemSettings,
         files: list[str] | None = None,
+        awaited: bool = False,
     ) -> dict[str, Any]:
-        """Store one result with the time from which it may ring."""
+        """Store one result with the time from which it may ring.
+
+        ``awaited``: the user asked for it, so unopened ones do not hold it back.
+        """
         last = self._results[-1]["id"] if self._results else "r0"
         result = {
             "id": f"r{int(last[1:]) + 1}",
             "at": now,
             "text": text,
             "files": files or [],
-            "ring_at": self._ring_at(now, settings),
+            "ring_at": self._ring_at(now, settings, awaited),
             "opened": None,
         }
         self._results = [*self._results, result][-KEPT:]
@@ -62,6 +66,14 @@ class Results:
                 return result
         raise NotFoundError(f"There is no result {result_id!r}")
 
+    def seen(self, now: float) -> None:
+        """The user writes to it, so what has rung until now is known."""
+        fresh = [r for r in self._results if not r["opened"] and r["ring_at"] <= now]
+        for result in fresh:
+            result["opened"] = now
+        if fresh:
+            self._save()
+
     def newest(self, limit: int) -> list[dict[str, Any]]:
         return self._results[::-1][: max(0, limit)]
 
@@ -70,14 +82,15 @@ class Results:
         due = [r for r in self._results if not r["opened"] and r["ring_at"] <= now]
         return due[::-1][:RINGING]
 
-    def _ring_at(self, now: float, settings: GemSettings) -> float:
+    def _ring_at(self, now: float, settings: GemSettings, awaited: bool) -> float:
         """At once; in quiet hours after them; if nobody opens results, in the evening."""
         zone = zone_of(settings.timezone)
         at = now
         recent = self._results[-settings.unopened_results :]
-        if len(recent) == settings.unopened_results and not any(
+        unread = len(recent) == settings.unopened_results and not any(
             result["opened"] for result in recent
-        ):
+        )
+        if unread and not awaited:
             at = next_clock_time(slot_times(settings)[-1], now, zone)
         if in_window(at, settings.quiet_from, settings.quiet_to, zone):
             at = next_clock_time(settings.quiet_to, at, zone)

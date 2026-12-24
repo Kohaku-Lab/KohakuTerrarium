@@ -65,6 +65,7 @@ class Keys:
             block=shell.ui_host.inside,
             picking=shell.palette.is_open,
             covered=shell.palette.covers,
+            completing=shell.composing.completing,
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,

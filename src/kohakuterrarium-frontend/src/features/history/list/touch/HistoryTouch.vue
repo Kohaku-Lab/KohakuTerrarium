@@ -8,7 +8,7 @@
       <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
     </div>
 
-    <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto overscroll-none" :aria-busy="loading" data-test="history-list" @scroll.passive="onScroll">
+    <div ref="scroller" class="relative flex-1 min-h-0 overflow-y-auto overscroll-none" :aria-busy="loading" data-test="history-list" @scroll.passive="onScroll">
       <div class="flex items-center justify-center overflow-hidden text-lg text-iolite dark:text-iolite-light" :class="held ? '' : 'transition-[height] duration-160 motion-reduce:transition-none'" :style="{ height: `${pull.pulled.value}px` }" data-test="history-pull"><span class="i-carbon-renew" :class="pull.busy.value ? 'animate-spin' : ''" :style="pull.busy.value ? null : { transform: `rotate(${pull.pulled.value * 4}deg)`, opacity: Math.min(1, pull.pulled.value / PULL) }" /></div>
 
       <div v-if="error" class="kt-v2-line px-4 py-3 flex items-center gap-3 border-b" role="alert" data-test="history-error">
@@ -20,6 +20,7 @@
       <p v-if="!rows.length && loading" :class="NOTE" class="tabular-nums [text-wrap:balance]" data-test="history-loading">{{ line }}</p>
       <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
+        <p v-if="filtered && search.trim()" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
         <p v-if="!filtered && !project" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
         <button v-if="project" type="button" :class="RETRY" class="mt-2" data-test="history-everywhere" @click="project = ''">{{ t("lab.history.allProjects") }}</button>
       </div>

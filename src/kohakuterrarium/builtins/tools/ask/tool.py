@@ -1,0 +1,145 @@
+"""``ask``: put a question, a choice or finished work to the user."""
+
+import asyncio
+import sys
+from typing import Any
+
+from kohakuterrarium.builtins.tools.ask.shown import shelf_of
+from kohakuterrarium.builtins.tools.ask.spec import question_event, title_of
+from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.modules.output.questions.model import (
+    answer_words,
+    in_full,
+    read_answer,
+    split_version_id,
+)
+from kohakuterrarium.modules.tool.base import (
+    BaseTool,
+    ExecutionMode,
+    ToolContext,
+    ToolResult,
+    has_interactive_responder,
+)
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.stdin_line import next_line
+from kohakuterrarium.utils.work_clock import waiting_for_person
+
+logger = get_logger(__name__)
+
+
+@register_builtin("ask")
+class AskTool(BaseTool):
+    """Ask the user, and either wait for the answer or go on until it comes."""
+
+    changes_nothing = True
+    needs_context: bool = True
+
+    @property
+    def tool_name(self) -> str:
+        return "ask"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Ask the user: a question, a choice, or finished work for their yes. Use "
+            "it when what comes next is theirs to decide. Not for a teammate - use "
+            "send_channel."
+        )
+
+    @property
+    def execution_mode(self) -> ExecutionMode:
+        return ExecutionMode.DIRECT
+
+    def prompt_contribution(self) -> str | None:
+        return (
+            "Ask when only the user has the fact or preference, when work that "
+            "stands apart from their files is ready to go in, or before something "
+            "leaves this computer or costs money. What they told you to do, just do. "
+            "Without `wait`, go on with the rest, then end your turn."
+        )
+
+    async def _execute(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> ToolResult:
+        agent = getattr(context, "agent", None) if context else None
+        router = getattr(agent, "output_router", None) if agent else None
+        title = title_of(args)
+        desk = getattr(getattr(router, "widgets", None), "questions", None)
+        former = None
+        if asked := str(args.get("id") or "").strip():
+            former = await desk.last(asked) if desk is not None else None
+            if former is None:
+                return ToolResult(error=f"There is no question {asked!r}")
+        if close := str(args.get("close") or "").strip():
+            if former is None:
+                return ToolResult(error="`close` needs the `id` of a question")
+            desk.settle(former, close)
+            return ToolResult(output=f"{former.question_id} is closed", exit_code=0)
+        if not title and former is None:
+            return ToolResult(error="`title` is required: the question in one line")
+        if router is None:
+            return await self._stdin_fallback(title)
+
+        try:
+            event = await question_event(args, former, shelf_of(agent, context))
+        except ValueError as error:
+            return ToolResult(error=str(error))
+        spec = event.payload
+        if former is not None:
+            desk.replaced(former)
+        if spec["wait"]:
+            spec["job_id"] = str(getattr(context, "job_id", "") or "")
+            return await self._wait(router, event, args.get("timeout_s"))
+        await router.emit(event)
+        said = f"Asked, id {spec['question_id']}. The answer comes as a message."
+        if not has_interactive_responder(router):
+            said += " Nobody is here now; the question waits in the session."
+        return ToolResult(
+            output=said, exit_code=0, metadata={"question": in_full(spec)}
+        )
+
+    async def _wait(self, router: Any, event: OutputEvent, timeout: Any) -> ToolResult:
+        """Put the question and return what the user said to it."""
+        if not has_interactive_responder(router):
+            return ToolResult(
+                output="(no responder: no interactive UI is attached to answer)",
+                exit_code=0,
+            )
+        timeout_s = float(timeout) if timeout is not None else None
+        try:
+            reply: UIReply = await router.emit_and_wait(event, timeout_s=timeout_s)
+        except Exception as error:
+            logger.warning("A question failed", error=str(error), exc_info=True)
+            return await self._stdin_fallback(event.payload["prompt"])
+        if reply.is_timeout:
+            asked, _ = split_version_id(event.id)
+            return ToolResult(
+                output=(
+                    f"(no answer yet; {asked} stays open, and the answer comes as a "
+                    "message)"
+                ),
+                exit_code=0,
+            )
+        answer = read_answer(event.payload, reply.action_id, reply.values)
+        said = (
+            "" if answer.kind == "no" and not answer.pressed else answer_words(answer)
+        )
+        return ToolResult(output=said or "(no response)", exit_code=0)
+
+    async def _stdin_fallback(self, question: str) -> ToolResult:
+        """Read a reply from stdin when no output router is available."""
+        try:
+            sys.stderr.write(f"\n[Agent Question] {question}\n> ")
+            sys.stderr.flush()
+            isatty = getattr(sys.stdin, "isatty", None)
+            with waiting_for_person(bool(isatty and isatty())):
+                response = await next_line(sys.stdin.readline, asyncio.Event())
+            response = response.strip()
+            if not response:
+                return ToolResult(output="(no response)", exit_code=0)
+            return ToolResult(output=response, exit_code=0)
+        except EOFError:
+            return ToolResult(error="No input available (stdin closed)")
+        except Exception as e:
+            return ToolResult(error=f"Failed to get user input: {e}")

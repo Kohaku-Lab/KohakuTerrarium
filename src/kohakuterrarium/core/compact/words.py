@@ -13,6 +13,7 @@ from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.core.memory.compaction import without_notes
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.utils.text import says_yes
 
 HEADING = "### What The User Wrote"
 NOTE = (
@@ -42,16 +43,23 @@ def tool_calls_of(messages: list) -> dict[str, tuple[str, dict[str, Any]]]:
 def answer_of_user(message: Any, calls: dict[str, tuple[str, dict[str, Any]]]) -> str:
     """What the user answered to a question of the creature; empty for other results."""
     name, args = calls.get(getattr(message, "tool_call_id", None), ("", {}))
-    if getattr(message, "role", None) != "tool" or name != "ask_user":
+    if getattr(message, "role", None) != "tool" or not _waits(name, args):
         return ""
     text = content_display_text(message.content).strip()
     # The tool says in brackets that nobody answered.
-    if not text or text.startswith("(no "):
+    if not text or text.startswith(("(no ", "Error: ")):
         return ""
-    asked = " ".join(str(args.get("question") or "").split())
+    asked = " ".join(str(args.get("title") or args.get("question") or "").split())
     if len(asked) > _ASKED_CHARS:
         asked = asked[:_ASKED_CHARS] + "…"
     return f'(asked "{asked}") {text}'
+
+
+def _waits(name: str, args: dict[str, Any]) -> bool:
+    """Whether the result of a call is the user's answer; others come as messages."""
+    if name == "ask":
+        return says_yes(args.get("wait")) and not args.get("close")
+    return name == "ask_user"
 
 
 def words_in(messages: list) -> list[str]:
