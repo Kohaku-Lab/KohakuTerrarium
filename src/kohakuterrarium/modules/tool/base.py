@@ -17,6 +17,7 @@ from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
 
@@ -436,8 +437,8 @@ class BaseTool(UIOwnerMixin):
             if inspect.isawaitable(result):
                 result = await result
             return _as_result(type(self).__name__, result)
-        except Exception as e:
-            return ToolResult(error=str(e), metadata=refusal_metadata(e))
+        except (Exception, SystemExit) as e:
+            return ToolResult(error=fault_text(e), metadata=refusal_metadata(e))
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:

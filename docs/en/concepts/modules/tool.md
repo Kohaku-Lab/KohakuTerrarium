@@ -105,9 +105,10 @@ controller notification disabled do not require a feedback turn.
 Cancellation is cooperative and does not undo external side effects. A tool
 that does not return or finish cancellation can therefore continue to block
 those history operations. After an interrupted direct tool call, the next turn
-also waits until its result can be paired with the call; a subsequent interrupt
-can withdraw that waiting turn. If result settlement fails, new turns fail closed
-rather than sending an incomplete exchange. This contract does not promise
+also waits until its result can be paired with the call, for five seconds at
+most: a tool that has not ended by then is answered for ("may still run"), so the
+creature goes on and only the job stays listed as running. A subsequent interrupt
+can withdraw that waiting turn. This contract does not promise
 crash-safe execution or exactly-once external side effects.
 
 ## How we implement it
