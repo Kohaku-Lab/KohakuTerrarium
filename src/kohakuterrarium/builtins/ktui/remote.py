@@ -62,8 +62,8 @@ from kohakuterrarium.builtins.ktui.servers import way_in
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.session.history.page_paths import whole_paths
-from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
 

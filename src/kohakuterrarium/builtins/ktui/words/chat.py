@@ -1004,13 +1004,6 @@ WORDS = {
         "  아직 보내지 않음 · {text}  (ctrl+x로 마지막 것 취소)",
         "  noch nicht gesendet · {text}  (ctrl+x nimmt die letzte zurück)",
     ),
-    "folder": (
-        "資料夾",
-        "文件夹",
-        "フォルダー",
-        "폴더",
-        "Ordner",
-    ),
     "history of {name} not read: {why}": (
         "{name} 的歷史讀取失敗：{why}",
         "{name} 的历史读取失败：{why}",
