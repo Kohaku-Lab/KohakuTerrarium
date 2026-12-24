@@ -19,7 +19,7 @@ Everything external to the controller arrives as a `TriggerEvent`:
 - A user typing → `TriggerEvent(type="user_input", content=...)`
 - A timer firing → `TriggerEvent(type="timer", ...)`
 - A tool finishing → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
-- A sub-agent returning → `TriggerEvent(type="subagent_output", ...)`
+- A sub-agent returning → `TriggerEvent(type="tool_complete", ...)`
 - A channel message → `TriggerEvent(type="channel_message", ...)`
 - A context injection → `TriggerEvent(type="context_update", ...)`
 - An error → `TriggerEvent(type="error", stackable=False, ...)`

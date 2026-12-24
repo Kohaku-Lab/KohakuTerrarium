@@ -9,14 +9,13 @@ from kohakuterrarium.core.agent.tools.runtime_tools import (
     AgentRuntimeToolsMixin,
     _make_job_label,
 )
-from kohakuterrarium.core.agent.tools.told import record_told
+from kohakuterrarium.core.agent.tools.told import put_told, record_told
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.agent.tools.metrics import (
     emit_completion_metrics as _emit_completion_metrics,
 )
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, PromotionResult
 from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.jobs.job import (
     AGENT_STOPPED,
@@ -29,8 +28,10 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.tools.dispatch import failed_tool_task, start_tool_task
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.modules.subagent.result import run_facts
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
 
@@ -42,20 +43,6 @@ ORDER_AFTER_MESSAGE_S = 60.0
 _LOOK_S = 0.5
 # What a call ends with that goes on in spite of its stop.
 _GOES_ON = object()
-
-
-def _was_interrupted(result: Any) -> bool:
-    metadata = getattr(result, "metadata", None) or {}
-    return bool(getattr(result, "interrupted", False) or metadata.get("interrupted"))
-
-
-def _is_told_plainly(result: Any) -> bool:
-    """Whether the model hears of a tool's ``result`` what its event in the log says."""
-    if isinstance(result, asyncio.CancelledError) or _was_interrupted(result):
-        return False
-    if isinstance(result, Exception) or getattr(result, "error", None):
-        return not getattr(result, "cancelled", False)
-    return result is None or not hasattr(result, "success") or result.success
 
 
 def _is_interactive_user_input(event: Any) -> bool:
@@ -140,15 +127,14 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                         )
                         self._direct_job_meta.pop(jid, None)
                 if results:
-                    if native_mode:
-                        self._add_native_results_to_conversation(
-                            controller, handle_order, results, tool_call_ids
-                        )
-                    else:
-                        text = self._format_text_results(handle_order, results)
-                        if text:
-                            told = [jid for jid in handle_order if jid in results]
-                            self._append_text_results(controller, text, told)
+                    put_told(
+                        self,
+                        controller.conversation,
+                        [jid for jid in handle_order if jid in results],
+                        results,
+                        tool_call_ids,
+                        native=native_mode,
+                    )
                 raise
 
             finished_job_ids = [jid for jid, task in waiters.items() if task in done]
@@ -279,11 +265,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 self._start_interrupt_finalizer(job_id)
             return False
         if meta.get("kind") == "subagent":
-            job = self.subagent_manager._jobs.get(job_id)
-            if job and hasattr(job, "subagent"):
-                job.subagent.cancel()
+            self.subagent_manager.request_cancel(job_id)
+        else:
+            request_cancellation(handle.task)
         self._note_stop_asked(job_id)
-        request_cancellation(handle.task)
         self.executor.let_go_later(job_id, STOP_WAIT_S)
         if needs_finalizer:
             self._start_interrupt_finalizer(job_id)
@@ -393,16 +378,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         }
         if kind == "subagent":
             activity_meta["result"] = getattr(result, "output", "") or error
-            activity_meta["turns"] = getattr(result, "turns", 0)
-            activity_meta["duration"] = getattr(result, "duration", 0)
-            activity_meta["total_tokens"] = getattr(result, "total_tokens", 0)
-            activity_meta["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
-            activity_meta["completion_tokens"] = getattr(result, "completion_tokens", 0)
-            activity_meta["cached_tokens"] = getattr(result, "cached_tokens", 0)
-            activity_meta.update(getattr(result, "cost", {}))
-            activity_meta["tools_used"] = getattr(result, "metadata", {}).get(
-                "tools_used", []
-            )
+            activity_meta.update(run_facts(result))
         self.output_router.notify_activity(
             activity,
             f"[{label}] INTERRUPTED: {error}",
@@ -510,19 +486,26 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             ) and self.controller.conversation.owes_tool_response(
                 call_id, meta.get("announcement")
             ):
-                self._add_native_results_to_conversation(
-                    self.controller,
+                put_told(
+                    self,
+                    self.controller.conversation,
                     [job_id],
                     {job_id: result},
-                    {job_id: meta["tool_call_id"]},
+                    {job_id: call_id},
+                    native=True,
                 )
         else:
             self._emit_interrupted_activity(job_id, result)
             self._append_interrupted_tool_message(job_id, meta, result)
         if not meta.get("tool_call_id") and not meta.get("conversation_flushed"):
-            text = self._format_text_results([job_id], {job_id: result})
-            if text:
-                self._append_text_results(self.controller, text, [job_id])
+            put_told(
+                self,
+                self.controller.conversation,
+                [job_id],
+                {job_id: result},
+                {},
+                native=False,
+            )
         self._clear_direct_job_tracking(job_id)
 
     def _append_interrupted_tool_message(
@@ -582,7 +565,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         elif isinstance(result, BaseException):
             extra_context = {}
             event = create_tool_complete_event(
-                job_id=job_id, content="", error=str(result), **extra_context
+                job_id=job_id, content="", error=fault_text(result), **extra_context
             )
         elif hasattr(result, "output"):
             extra_context = {
@@ -602,23 +585,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 **extra_context,
             )
             if hasattr(result, "turns"):
-                if event.context is None:
-                    event.context = {}
-                result_metadata = getattr(result, "metadata", {})
                 event.context["subagent_metadata"] = {
-                    "tools_used": result_metadata.get("tools_used", []),
-                    "subagent": result_metadata.get("subagent", ""),
-                    "llm_name": result_metadata.get("llm_name", ""),
-                    "model": result_metadata.get("model", ""),
-                    "turns": result.turns,
-                    "duration": getattr(result, "duration", 0),
-                    "total_tokens": getattr(result, "total_tokens", 0),
-                    "prompt_tokens": getattr(result, "prompt_tokens", 0),
-                    "completion_tokens": getattr(result, "completion_tokens", 0),
-                    "cached_tokens": getattr(result, "cached_tokens", 0),
-                    **getattr(result, "cost", {}),
-                    "interrupted": bool(getattr(result, "interrupted", False)),
-                    "cancelled": bool(getattr(result, "cancelled", False)),
+                    **run_facts(result),
+                    "interrupted": extra_context["interrupted"],
+                    "cancelled": extra_context["cancelled"],
                 }
         else:
             event = create_tool_complete_event(
@@ -656,7 +626,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
         if isinstance(result, (Exception, asyncio.CancelledError)):
             interrupted = isinstance(result, asyncio.CancelledError)
-            error_text = USER_STOPPED if interrupted else str(result)
+            error_text = USER_STOPPED if interrupted else fault_text(result)
             metadata: dict[str, Any] = {
                 "job_id": job_id,
                 "interrupted": interrupted,
@@ -668,18 +638,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 metadata["result"] = error_text
                 existing = self.subagent_manager.get_result(job_id)
                 if existing is not None:
-                    metadata["turns"] = getattr(existing, "turns", 0)
-                    metadata["duration"] = getattr(existing, "duration", 0)
-                    metadata["total_tokens"] = getattr(existing, "total_tokens", 0)
-                    metadata["prompt_tokens"] = getattr(existing, "prompt_tokens", 0)
-                    metadata["completion_tokens"] = getattr(
-                        existing, "completion_tokens", 0
-                    )
-                    metadata["cached_tokens"] = getattr(existing, "cached_tokens", 0)
-                    metadata.update(getattr(existing, "cost", {}))
-                    metadata["tools_used"] = getattr(existing, "metadata", {}).get(
-                        "tools_used", []
-                    )
+                    metadata.update(run_facts(existing))
             self.output_router.notify_activity(
                 error_activity,
                 f"[{label}] {'INTERRUPTED' if interrupted else 'FAILED'}: {error_text}",
@@ -705,16 +664,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 "result": output,
             }
             if is_subagent:
-                metadata["turns"] = getattr(result, "turns", 0)
-                metadata["duration"] = getattr(result, "duration", 0)
-                metadata["total_tokens"] = getattr(result, "total_tokens", 0)
-                metadata["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
-                metadata["completion_tokens"] = getattr(result, "completion_tokens", 0)
-                metadata["cached_tokens"] = getattr(result, "cached_tokens", 0)
-                metadata.update(getattr(result, "cost", {}))
-                metadata["tools_used"] = getattr(result, "metadata", {}).get(
-                    "tools_used", []
-                )
+                metadata.update(run_facts(result))
             self.output_router.notify_activity(
                 error_activity,
                 f"[{label}] {FINAL_STATE_LABELS[final_state]}{result.error}",
@@ -753,21 +703,8 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             metadata["error"] = f"Tool exited with code {exit_code}"
             metadata["final_state"] = "error"
         if is_subagent:
-            result_metadata = getattr(result, "metadata", {})
-            metadata["result"] = preview
-            metadata["subagent"] = result_metadata.get("subagent", metric_name)
-            metadata["llm_name"] = result_metadata.get("llm_name", "")
-            metadata["model"] = result_metadata.get("model", "")
-            metadata["turns"] = getattr(result, "turns", 0)
-            metadata["duration"] = getattr(result, "duration", 0)
-            metadata["total_tokens"] = getattr(result, "total_tokens", 0)
-            metadata["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
-            metadata["completion_tokens"] = getattr(result, "completion_tokens", 0)
-            metadata["cached_tokens"] = getattr(result, "cached_tokens", 0)
-            metadata.update(getattr(result, "cost", {}))
-            metadata["tools_used"] = getattr(result, "metadata", {}).get(
-                "tools_used", []
-            )
+            metadata.update(run_facts(result), result=preview)
+            metadata["subagent"] = metadata["subagent"] or metric_name
         # Preserve preview metadata so event consumers can render modified files.
         tool_metadata = getattr(result, "metadata", None) or {}
         canvas_preview = tool_metadata.get("canvas_preview")
@@ -790,111 +727,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             "ok" if succeeded else "error",
             duration_ms,
         )
-
-    def _add_native_results_to_conversation(
-        self,
-        controller: Controller,
-        handle_order: list[str],
-        results: dict[str, Any],
-        tool_call_ids: dict[str, str],
-    ) -> None:
-        """Add completed results as role='tool' messages (native mode)."""
-        for job_id in handle_order:
-            if job_id not in results:
-                continue  # Promoted jobs already have a protocol placeholder.
-
-            result = results[job_id]
-            tool_name, _ = _make_job_label(job_id)
-            tool_call_id = tool_call_ids.get(job_id, job_id)
-
-            if isinstance(result, (Exception, asyncio.CancelledError)):
-                interrupted = isinstance(result, asyncio.CancelledError)
-                error_text = USER_STOPPED if interrupted else str(result)
-                prefix = "Interrupted" if interrupted else "Error"
-                content = f"{prefix}: {error_text}"
-            elif result is not None and hasattr(result, "error") and result.error:
-                output = render_content_text(result.output or "")
-                interrupted = _was_interrupted(result)
-                cancelled = bool(getattr(result, "cancelled", False))
-                prefix = (
-                    "Interrupted"
-                    if interrupted
-                    else "Cancelled" if cancelled else "Error"
-                )
-                content = f"{prefix}: {result.error}"
-                if output:
-                    content += f"\n{output}"
-            elif result is not None:
-                content = result.output if hasattr(result, "output") else str(result)
-                content = content or ""
-            else:
-                content = ""
-
-            message = controller.conversation.append(
-                "tool",
-                content,
-                tool_call_id=tool_call_id,
-                name=tool_name,
-                metadata={"job_id": job_id, "tool_result_phase": "final"},
-            )
-            if job_id.startswith("agent_") or not _is_told_plainly(result):
-                record_told(self, message, jobs=[job_id])
-
-    def _append_text_results(
-        self, controller: Controller, text: str, jobs: list[str]
-    ) -> None:
-        """Add the results of ``jobs`` as one user message (non-native mode)."""
-        message = controller.conversation.append(
-            "user",
-            text,
-            metadata={
-                "origin_known": False,
-                "kind": TOOL_FEEDBACK_KIND,
-                "job_ids": jobs,
-                "tool_result_phase": "final",
-            },
-        )
-        record_told(self, message, jobs=jobs)
-
-    def _format_text_results(
-        self,
-        handle_order: list[str],
-        results: dict[str, Any],
-    ) -> str:
-        """Format completed results as text feedback (non-native mode)."""
-        result_strs: list[str] = []
-        for job_id in handle_order:
-            if job_id not in results:
-                continue
-
-            result = results[job_id]
-
-            if isinstance(result, (Exception, asyncio.CancelledError)):
-                interrupted = isinstance(result, asyncio.CancelledError)
-                error_text = USER_STOPPED if interrupted else str(result)
-                result_strs.append(
-                    f"## {job_id} - {'INTERRUPTED' if interrupted else 'FAILED'}\n{error_text}"
-                )
-            elif result is not None:
-                output = render_content_text(
-                    result.output if hasattr(result, "output") else str(result)
-                )
-                error = getattr(result, "error", None)
-                if error:
-                    interrupted = _was_interrupted(result)
-                    cancelled = bool(getattr(result, "cancelled", False))
-                    state = (
-                        "INTERRUPTED"
-                        if interrupted
-                        else "CANCELLED" if cancelled else "ERROR"
-                    )
-                    result_strs.append(f"## {job_id} - {state}\n{error}\n{output}")
-                else:
-                    exit_code = getattr(result, "exit_code", 0)
-                    status = "OK" if exit_code == 0 else f"exit={exit_code}"
-                    result_strs.append(f"## {job_id} - {status}\n{output}")
-
-        return "\n\n".join(result_strs) if result_strs else ""
 
 
 @dataclass(slots=True)

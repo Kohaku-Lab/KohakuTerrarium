@@ -92,7 +92,7 @@ async def test_a_long_answer_is_cut_and_the_rest_is_found(tmp_path):
         inner = next(
             str(call[-1]["content"])
             for call in llm.call_log
-            if "[bash] Error" in str(call[-1]["content"])
+            if call[-1]["role"] == "tool" and "run the tests" in str(call[1]["content"])
         )
         assert "exited with code 1" in inner and "2 failed: test_box" in inner
 

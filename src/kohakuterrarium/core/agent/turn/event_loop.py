@@ -18,6 +18,7 @@ from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.agent.turn.pictures import keep_waiting_pictures
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
+from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.context import declare_message_origin
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
 from kohakuterrarium.core.event_inbox import (
@@ -91,8 +92,7 @@ class AgentEventLoopMixin:
         # Live chat reply captures this agent still writes into.
         self._reply_captures: set[ReplyCapture] = set()
         self._bg_dispatch_acks: dict[str, str] = {}
-        self._commands_answered: list[str] = []
-        self._command_answers_given: set[tuple[str, str]] = set()
+        self._command_answers = CommandAnswers()
         # The single infinite event queue + its one consumer (queue-first
         # event system — see ``core/event_inbox.py`` + this module).
         self._event_inbox = EventInbox()

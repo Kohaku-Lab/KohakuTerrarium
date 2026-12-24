@@ -79,9 +79,9 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 ### 1.4 子代理派發
 
-子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 共用父代理的 registry、LLM、工具格式，但維護自己的對話。
+子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 使用父代理的工具、LLM 和工具格式，並有自己的 `Controller` 和 `Executor`。每一步做什麼、在那一步被停止時會怎樣，見 `modules/subagent/README.md`。
 
-執行完成後會推一個 `subagent_output` 事件回父控制器。
+在背景執行的子代理，結果和工具一樣以 `tool_complete` 事件送到父代理。
 
 共用的迭代預算由 `SubAgentManager._resolve_child_budget` 決定：`budget_allocation` 建立子代理自己的新預算；否則父代理有預算物件時，`budget_inherit` 重用它。
 

@@ -156,11 +156,12 @@ See [concepts/modules/tool.md](../concepts/modules/tool.md) and
 
 Sub-agents are spawned by `modules/subagent/manager.py:spawn`. A sub-agent
 cannot spawn sub-agents, so there is no depth setting. A new `SubAgent`
-(`modules/subagent/base.py`) reuses the parent's registry, LLM, and
-tool format but maintains its own conversation.
+(`modules/subagent/base.py`) reuses the parent's tools, LLM, and tool format,
+and runs on a `Controller` and an `Executor` of its own. What happens at each
+step, and when it is stopped there, is in `modules/subagent/README.md`.
 
-Completion pushes a `subagent_output` event back to the parent
-controller.
+The result of one in the background reaches the parent as a `tool_complete`
+event, like that of a tool.
 
 Shared iteration budgets are resolved in `SubAgentManager._resolve_child_budget`:
 `budget_allocation` creates a fresh child budget, otherwise `budget_inherit`
