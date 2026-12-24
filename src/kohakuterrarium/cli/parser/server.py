@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from kohakuterrarium.cli.parser.base import add_home_dir
+
 DEFAULT_WAY = "home"
 WAYS = ("home", "cloudflare-quick", "cloudflare-fixed", "ngrok")
 
@@ -67,7 +69,7 @@ def add_serve_subparser(subparsers) -> None:
     restart_parser.add_argument("-f", "--foreground", action="store_true")
     restart_parser.add_argument("--no-resume", action="store_true")
 
-    serve_sub.add_parser("status", help="Whether it runs, and where")
+    status_parser = serve_sub.add_parser("status", help="Whether it runs, and where")
     at_login = serve_sub.add_parser(
         "at-login", help="Start it whenever you log in (off by default)"
     )
@@ -84,6 +86,8 @@ def add_serve_subparser(subparsers) -> None:
     logs_parser = serve_sub.add_parser("logs", help="Show its log")
     logs_parser.add_argument("--follow", action="store_true")
     logs_parser.add_argument("--lines", type=int, default=80)
+    for parser in (stop_parser, status_parser, logs_parser):
+        add_home_dir(parser)
 
 
 def _add_start_options(parser: Any) -> None:

@@ -6,7 +6,7 @@
     </label>
     <p v-if="error" :class="ERROR" role="alert" :data-test="`${testId}-error`">{{ error }}</p>
     <p v-if="hint" :class="HINT">{{ hint }}</p>
-    <CommandLine v-if="command" :command="command" />
+    <CommandLine v-if="command" :command="command" :own-home="ownHome" />
     <div class="flex items-center justify-end gap-2 pt-1">
       <slot name="actions" />
       <button type="submit" :class="PRIMARY" :disabled="busy || !text.trim()" :data-test="`${testId}-submit`"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ action }}</button>
@@ -25,6 +25,7 @@ const props = defineProps({
   label: { type: String, default: "" },
   hint: { type: String, default: "" },
   command: { type: String, default: "" },
+  ownHome: { type: Boolean, default: false },
   action: { type: String, required: true },
   test: { type: Function, required: true },
   testId: { type: String, default: "token-field" },

@@ -20,6 +20,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.utils.config_dir import for_strangers
 
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz"})
 # Headers that only a public tunnel or content network adds.
@@ -46,8 +47,8 @@ REFUSAL = (
     "This KohakuTerrarium has no login, so it does not answer requests from the "
     "internet. If something else already checks who gets in, open Settings > Use from "
     "outside on the computer and press 'I protect it myself', or run "
-    "`kt serve tunnel allow-public`. Otherwise use 'Use from outside' there, or set a "
-    "login."
+    "`{command}`. Otherwise use 'Use from outside' there, or set a "
+    "login. {hint}"
 )
 # A page is told again about the same name only after this long.
 _SAME_NAME_SECONDS = 60
@@ -171,7 +172,9 @@ class PublicRequestMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket") and self._refuses(scope):
             self._requests.note_refused(_public_name(scope))
-            answer = refusal(scope, "public_without_login", REFUSAL)
+            command, hint = for_strangers("kt serve tunnel allow-public")
+            said = REFUSAL.format(command=command, hint=hint).strip()
+            answer = refusal(scope, "public_without_login", said)
             await answer(scope, receive, send)
             return
         await self._app(scope, receive, send)

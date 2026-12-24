@@ -1,4 +1,4 @@
-"""What ``kt serve tunnel`` says."""
+"""What ``{command}`` says."""
 
 WORDS: dict[str, tuple[str, ...]] = {
     # Why something was not done
@@ -16,12 +16,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "프로그램을 내려받지 못했습니다",
         "das Programm ließ sich nicht herunterladen",
     ),
-    "it failed; see `kt serve logs`": (
-        "失敗了；請看 `kt serve logs`",
-        "失败了；请看 `kt serve logs`",
-        "失敗しました。`kt serve logs` を確認してください",
-        "실패했습니다. `kt serve logs`를 보세요",
-        "es ist fehlgeschlagen; siehe `kt serve logs`",
+    "it failed; see `{command}`": (
+        "失敗了；請看 `{command}`",
+        "失败了；请看 `{command}`",
+        "失敗しました。`{command}` を確認してください",
+        "실패했습니다. `{command}`를 보세요",
+        "es ist fehlgeschlagen; siehe `{command}`",
     ),
     "the program is not the published one, so it was deleted": (
         "那個程式不是官方發布的版本，已經刪除",
@@ -37,12 +37,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ngrok 키가 아닌 것 같습니다",
         "das sieht nicht wie ein ngrok-Schlüssel aus",
     ),
-    "ngrok did not accept the key; run `kt serve tunnel forget ngrok`": (
-        "ngrok 不接受這把金鑰；請執行 `kt serve tunnel forget ngrok`",
-        "ngrok 不接受这个密钥；请执行 `kt serve tunnel forget ngrok`",
-        "ngrok がキーを受け付けませんでした。`kt serve tunnel forget ngrok` を実行してください",
-        "ngrok이 키를 받아들이지 않았습니다. `kt serve tunnel forget ngrok`을 실행하세요",
-        "ngrok hat den Schlüssel nicht angenommen; führe `kt serve tunnel forget ngrok` aus",
+    "ngrok did not accept the key; run `{command}`": (
+        "ngrok 不接受這把金鑰；請執行 `{command}`",
+        "ngrok 不接受这个密钥；请执行 `{command}`",
+        "ngrok がキーを受け付けませんでした。`{command}` を実行してください",
+        "ngrok이 키를 받아들이지 않았습니다. `{command}`을 실행하세요",
+        "ngrok hat den Schlüssel nicht angenommen; führe `{command}` aus",
     ),
     "the login at Cloudflare was not finished": (
         "Cloudflare 的登入沒有完成",
@@ -107,12 +107,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 KT는 로그인이 있거나 직접 보호하고 있어 페이지에 코드가 필요 없습니다",
         "dieses KT hat eine Anmeldung oder wird von dir geschützt, also braucht keine Seite einen Code",
     ),
-    "it is not open; run `kt serve tunnel` first": (
-        "還沒有開啟；先執行 `kt serve tunnel`",
-        "还没有开启；先执行 `kt serve tunnel`",
-        "まだ開いていません。先に `kt serve tunnel` を実行してください",
-        "아직 열려 있지 않습니다. 먼저 `kt serve tunnel`을 실행하세요",
-        "es ist nicht offen; führe zuerst `kt serve tunnel` aus",
+    "it is not open; run `{command}` first": (
+        "還沒有開啟；先執行 `{command}`",
+        "还没有开启；先执行 `{command}`",
+        "まだ開いていません。先に `{command}` を実行してください",
+        "아직 열려 있지 않습니다. 먼저 `{command}`을 실행하세요",
+        "es ist nicht offen; führe zuerst `{command}` aus",
     ),
     "there is no cloudflared for this computer": (
         "這種電腦沒有 cloudflared 可用",
@@ -163,12 +163,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "그 기기는 이제 기다리지 않습니다",
         "das Gerät wartet nicht mehr",
     ),
-    "the setup failed; see `kt serve logs`": (
-        "設定失敗；請看 `kt serve logs`",
-        "设置失败；请看 `kt serve logs`",
-        "設定に失敗しました。`kt serve logs` を確認してください",
-        "설정에 실패했습니다. `kt serve logs`를 보세요",
-        "die Einrichtung ist fehlgeschlagen; siehe `kt serve logs`",
+    "the setup failed; see `{command}`": (
+        "設定失敗；請看 `{command}`",
+        "设置失败；请看 `{command}`",
+        "設定に失敗しました。`{command}` を確認してください",
+        "설정에 실패했습니다. `{command}`를 보세요",
+        "die Einrichtung ist fehlgeschlagen; siehe `{command}`",
     ),
     "the tunnel program ended": (
         "通道程式結束了",
@@ -177,12 +177,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "터널 프로그램이 끝났습니다",
         "das Tunnelprogramm ist zu Ende gegangen",
     ),
-    "the tunnel gave no address; see `kt serve logs`": (
-        "通道沒有給出位址；請看 `kt serve logs`",
-        "隧道没有给出地址；请看 `kt serve logs`",
-        "トンネルのアドレスが得られませんでした。`kt serve logs` を確認してください",
-        "터널이 주소를 주지 않았습니다. `kt serve logs`를 보세요",
-        "der Tunnel hat keine Adresse geliefert; siehe `kt serve logs`",
+    "the tunnel gave no address; see `{command}`": (
+        "通道沒有給出位址；請看 `{command}`",
+        "隧道没有给出地址；请看 `{command}`",
+        "トンネルのアドレスが得られませんでした。`{command}` を確認してください",
+        "터널이 주소를 주지 않았습니다. `{command}`를 보세요",
+        "der Tunnel hat keine Adresse geliefert; siehe `{command}`",
     ),
     "KT could not reach its own address": (
         "KT 連不到自己的位址",

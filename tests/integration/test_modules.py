@@ -55,7 +55,7 @@ from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.builtins.plugins.ui_declarative.plugin import UiDeclarativePlugin
 from kohakuterrarium.builtins.plugins.view.plugin import ViewPlugin
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
-from kohakuterrarium.builtins.tools.web import fetch as web_fetch
+from kohakuterrarium.builtins.tools.web import missing as web_missing
 from kohakuterrarium.builtins.tools.web import search as web_search
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.files.edit import EditTool
@@ -2688,7 +2688,7 @@ class TestModulesIntegration:
     ):
         """Ordinary tool options switch DeepSeek live and persist by session."""
         capture = []
-        monkeypatch.setattr(web_search, "has_api_key", lambda provider: True)
+        monkeypatch.setattr(web_missing, "has_api_key", lambda provider: True)
         monkeypatch.setattr(web_search, "get_api_key", lambda provider: "ds-secret")
         monkeypatch.setattr(
             web_search.httpx,
@@ -2770,7 +2770,7 @@ class TestModulesIntegration:
         assert resumed_tool.backend == "duckduckgo"
 
         monkeypatch.setattr(deepseek_web, "get_api_key", lambda provider: "ds-secret")
-        monkeypatch.setattr(web_fetch, "has_api_key", lambda provider: True)
+        monkeypatch.setattr(web_missing, "has_api_key", lambda provider: True)
         resumed_fetch = WebFetchTool()
         resumed.registry.register_tool(resumed_fetch)
         resumed.executor.register_tool(resumed_fetch)

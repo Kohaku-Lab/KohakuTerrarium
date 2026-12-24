@@ -15,10 +15,10 @@
     <template v-if="found">
       <p class="m-0 flex items-center gap-2 kt-text-caption text-warm-600 dark:text-warm-300" data-test="host-found"><span class="i-carbon-checkmark-filled shrink-0 text-aquamarine" />{{ t("hosts.add.found", { address: shownAddress(found.url) }) }}</p>
       <PageCode v-if="found.status === 'page'" :key="found.url" :url="found.url" :code="code" @allowed="allowed" />
-      <TokenField v-else-if="found.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :action="t('hosts.add.next')" :test="tryToken" test-id="host-token" />
+      <TokenField v-else-if="found.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :own-home="!!found.capabilities.own_home" :action="t('hosts.add.next')" :test="tryToken" test-id="host-token" />
       <section v-else-if="found.status === 'login'" class="flex flex-col gap-3">
         <h3 class="m-0 kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ t("hosts.add.login") }}</h3>
-        <LoginPane :host="{ url: found.url, token, pageKey }" :registration="found.capabilities.multi_user.registration" :first-admin="found.firstAdmin" @success="loggedIn" />
+        <LoginPane :host="{ url: found.url, token, pageKey }" :registration="found.capabilities.multi_user.registration" :first-admin="found.firstAdmin" :own-home="!!found.capabilities.own_home" @success="loggedIn" />
       </section>
       <form v-else class="flex flex-col gap-2" @submit.prevent="save">
         <label>

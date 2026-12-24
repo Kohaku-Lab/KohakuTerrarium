@@ -400,7 +400,8 @@ python -c "import secrets;print(secrets.token_hex(32))" | \
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
 
-sudo -u kohakuterrarium-host kt admin users add operator --role admin
+# 安装服务时用 --home-dir 指定的文件夹。
+sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
 drop-in 用 `LoadCredential=`，所以密钥不会出现在 `/proc/<pid>/environ` 中。

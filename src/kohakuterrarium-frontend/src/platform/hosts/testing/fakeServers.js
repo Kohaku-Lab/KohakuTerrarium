@@ -43,6 +43,7 @@ export function stubServers(servers) {
           host_token: { enabled: Boolean(server.token), loopback_bypass: false },
           admin_token: { enabled: Boolean(server.admin) },
           multi_user: { enabled: mode !== "off", mode, registration: "open" },
+          ...(server.ownHome && { own_home: true }),
         },
       })
     if (server.token && headers["X-KT-Host-Token"] !== server.token)

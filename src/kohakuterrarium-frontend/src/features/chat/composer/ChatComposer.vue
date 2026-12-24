@@ -57,9 +57,9 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
 
-import { buildMessageParts, validateAttachments } from "./chatAttachments.js"
+import { buildMessageParts } from "./chatAttachments.js"
 import { shouldSendOnEnter } from "./chatInput.js"
-import { fitPicture, isPictureOver } from "../message/pictureFit.js"
+import { useGivenFiles } from "./useGivenFiles.js"
 import "./chat-composer.css"
 
 const props = defineProps({
@@ -99,18 +99,26 @@ const imageInput = ref(null)
 const fileInput = ref(null)
 const focused = ref(false)
 const secondaryOpen = ref(false)
-const dragOver = ref(false)
-let dragDepth = 0
-let pasteRevision = 0
-watch(
-  () => [props.modelValue, props.pasteContext, props.disabled],
-  () => pasteRevision++,
-  { flush: "sync" },
-)
-
 const active = computed(() => focused.value || props.modelValue.length > 0)
-// Files on their way into the draft; a message sent now would leave them behind.
-const preparing = ref(0)
+const {
+  preparing,
+  dragOver,
+  addFiles,
+  onPaste: takePaste,
+  onDragEnter,
+  onDragLeave,
+  onDrop,
+} = useGivenFiles({
+  box: () => textarea.value,
+  draft: () => [props.modelValue, props.pasteContext],
+  closed: () => props.disabled,
+  attach: (added) => emit("update:attachments", [...props.attachments, ...added]),
+  onError: (error) => emit("error", error),
+  rename: (...file) => props.attachmentTransform?.(...file),
+  pastedText: (files) => props.pastedFilesText?.(files),
+  limits: () => ({ maxAttachmentBytes: props.maxAttachmentBytes, maxImageBytes: props.maxImageBytes }),
+})
+watch(dragOver, (over) => emit("drag-state", over), { flush: "sync" })
 const canSubmit = computed(() => !preparing.value && (props.modelValue.trim().length > 0 || props.attachments.length > 0))
 function label(key, values = {}, fallback = key) {
   let value = props.labels[key] || fallback
@@ -129,7 +137,6 @@ function focus() {
   textarea.value?.focus()
 }
 function onInput(event) {
-  pasteRevision++
   emit("update:modelValue", event.target.value)
   emit("input", event)
   resize()
@@ -182,25 +189,6 @@ function secondaryAction(fn) {
   secondaryOpen.value = false
   fn()
 }
-async function addFiles(files, kind, source = "file", isCurrent = () => true) {
-  preparing.value += 1
-  try {
-    const named = await Promise.all(Array.from(files || []).map(async (file) => (await props.attachmentTransform?.(file, kind || undefined, source)) || file))
-    if (!isCurrent()) return false
-    const limit = props.maxImageBytes
-    const isOver = (file) => isPictureOver(file, kind, limit)
-    const normalized = named.some(isOver) ? await Promise.all(named.map((file) => (isOver(file) ? fitPicture(file, limit) : file))) : named
-    const result = validateAttachments(normalized, { kind, maxAttachmentBytes: props.maxAttachmentBytes, maxImageBytes: props.maxImageBytes })
-    for (const error of result.errors) emit("error", error)
-    if (result.attachments.length) emit("update:attachments", [...props.attachments, ...result.attachments])
-    return result.attachments.length > 0
-  } catch (error) {
-    if (isCurrent() && !error?.silent) emit("error", { code: "read-failed", error })
-    return false
-  } finally {
-    preparing.value -= 1
-  }
-}
 function onFileChange(event, kind) {
   addFiles(event.target.files, kind, "file")
   event.target.value = ""
@@ -212,59 +200,9 @@ function removeAttachment(index) {
     props.attachments.filter((_, itemIndex) => itemIndex !== index),
   )
 }
-async function onPaste(event) {
+function onPaste(event) {
   emit("paste", event)
-  if (event.defaultPrevented || props.disabled || !event.clipboardData) return
-  const files = Array.from(event.clipboardData.files || [])
-  if (!files.length) {
-    for (const item of Array.from(event.clipboardData.items || [])) {
-      if (item.kind === "file") {
-        const file = item.getAsFile()
-        if (file) files.push(file)
-      }
-    }
-  }
-  if (files.length) {
-    event.preventDefault()
-    const element = textarea.value
-    if (!element) return
-    const { value, selectionStart, selectionEnd } = element
-    const revision = pasteRevision
-    const isCurrent = () => textarea.value === element && !props.disabled && pasteRevision === revision && element.value === value
-    let text = ""
-    try {
-      text = props.pastedFilesText ? await props.pastedFilesText(files) : ""
-    } catch {
-      text = ""
-    }
-    if (!isCurrent()) return
-    if (text) insertAtCaret(text, selectionStart, selectionEnd)
-    else await addFiles(files, undefined, "paste", isCurrent)
-  }
-}
-function insertAtCaret(text, start, end) {
-  const element = textarea.value
-  if (!element) return
-  element.setRangeText(text, start, end, "end")
-  element.dispatchEvent(new Event("input", { bubbles: true }))
-}
-function setDragOver(value) {
-  dragOver.value = value
-  emit("drag-state", value)
-}
-function onDragEnter(event) {
-  if (props.disabled || !Array.from(event.dataTransfer?.types || []).includes("Files")) return
-  dragDepth += 1
-  setDragOver(true)
-}
-function onDragLeave() {
-  dragDepth = Math.max(0, dragDepth - 1)
-  if (!dragDepth) setDragOver(false)
-}
-function onDrop(event) {
-  dragDepth = 0
-  setDragOver(false)
-  if (!props.disabled) addFiles(event.dataTransfer?.files || [], undefined, "drop")
+  return takePaste(event)
 }
 watch(
   () => props.modelValue,

@@ -5,11 +5,7 @@
         <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
         <div v-else class="flex items-center gap-2 [@media(pointer:coarse)]:gap-7 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
           <span class="i-carbon-time text-amber/60 kt-text-body shrink-0" />
-          <template v-if="editingId === qm.eventId">
-            <input v-model="editText" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 kt-text-body text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEdit(qm)" @keydown.esc.stop.prevent="editingId = null" />
-            <button class="kt-text-body text-iolite dark:text-iolite-light hover:underline shrink-0" @click="saveEdit(qm)">{{ it("common.save") }}</button>
-            <button class="kt-text-body text-warm-500 hover:underline shrink-0" @click="editingId = null">{{ t("composer.cancelEdit") }}</button>
-          </template>
+          <QueueEdit v-if="editingId === qm.eventId" :message="qm" :save-file="attachmentSaver(chat, tabKey)" @save="(parts) => saveEdit(qm, parts)" @cancel="editingId = null" />
           <template v-else>
             <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
@@ -18,7 +14,7 @@
             <span v-else class="text-warm-500 kt-text-caption shrink-0">{{ it("chat.queued") }}</span>
             <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
             <button v-else-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
-            <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
+            <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="editingId = qm.eventId" />
             <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="it(qm.waitsFor || qm.unsent ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
           </template>
         </div>
@@ -36,7 +32,7 @@
 
     <ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" />
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
+    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" />
         <PhoneModelChip v-else-if="isCompact" />
@@ -67,6 +63,8 @@ import { computed, nextTick, ref, useId } from "vue"
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
+import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
+import { contentToEditableDraft } from "@/features/chat/composer/chatAttachments"
 import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
 import GuestPresence from "@/features/guests/GuestPresence.vue"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
@@ -77,15 +75,15 @@ import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue
 import { attachmentIcon } from "@/features/session/chat/composerAttachments"
 import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
+import QueueEdit from "@/features/session/chat/QueueEdit.vue"
 import ViewingLine from "@/features/session/chat/ViewingLine.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
-import { formatDroppedPaths } from "@/platform/desktop/useDesktopFileDrop"
+import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import { ChatComposer, handleSlashKeydown, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
-import { clipboardFilePaths, hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waitingEvents"
@@ -129,9 +127,6 @@ const pick = useMentionPick({
 })
 const queueExpanded = ref(false)
 const editingId = ref(null)
-const editText = ref("")
-// In the desktop app, pasted files become their paths, written as dropped files are.
-const pastedFilesText = hasDesktopHost() ? async () => formatDroppedPaths(await clipboardFilePaths()) : null
 
 const queue = computed(() => waitingRows(props.chat.queuedMessagesByTab[props.tabKey], props.chat.waitingByTab?.[props.tabKey]))
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))
@@ -181,23 +176,19 @@ async function startCommand() {
   composerEl.value?.focus()
 }
 
-function startEdit(qm) {
-  editingId.value = qm.eventId
-  editText.value = qm.content || ""
-}
-
-function saveEdit(qm) {
-  if (editText.value.trim()) props.chat.editQueuedMessage(props.tabKey, qm.eventId, editText.value)
+function saveEdit(qm, parts) {
+  props.chat.editQueuedMessage(props.tabKey, qm.eventId, parts)
   editingId.value = null
 }
 
 async function cancelQueued(qm) {
   const tab = props.tabKey
-  const text = qm.content || ""
+  const { text, attachments: files } = contentToEditableDraft(qm.rawContent ?? qm.content ?? "")
   const cancelled = await props.chat.cancelQueuedMessage(tab, qm.eventId)
   if (!cancelled) sayNotTakenBack(t)
-  if (!cancelled || !text) return
-  if (props.tabKey !== tab) return
+  if (!cancelled || props.tabKey !== tab) return
+  if (files.length) attachments.value = [...attachments.value, ...files]
+  if (!text) return
   const draft = inputText.value
   inputText.value = draft ? `${draft}${draft.endsWith("\n") ? "" : "\n"}${text}` : text
   props.composer.onInputChanged()

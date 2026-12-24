@@ -125,6 +125,17 @@ def is_detached(target: Path) -> bool:
         return False
 
 
+def head_commit(target: Path) -> str:
+    """The commit a checkout is at; empty when it cannot be told."""
+    if _has_native_git():
+        proc = subprocess.run(
+            ["git", "-C", str(target), "rev-parse", "--verify", "-q", "HEAD"],
+            capture_output=True,
+        )
+        return proc.stdout.decode().strip() if proc.returncode == 0 else ""
+    return (_head_sha_dulwich(target) or b"").decode()
+
+
 def pull_repo(target: Path) -> None:
     """Pull (fast-forward only) the existing clone at ``target``.
 

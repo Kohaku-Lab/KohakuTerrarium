@@ -151,9 +151,11 @@ def _load_trigger(
         return None
     try:
         cls = loader.load_class(module, class_name, module_type)
-        options = trigger_config.options
-        if trigger_config.prompt is not None or takes_option(cls, "prompt"):
-            options = {"prompt": trigger_config.prompt, **options}
+        options, prompt = trigger_config.options, trigger_config.prompt
+        if takes_option(cls, "prompt") and "prompt" not in options:
+            return make_instance(cls, options, prompt=prompt)
+        if prompt is not None:
+            options = {"prompt": prompt, **options}
         return make_instance(cls, options)
     except CodeLeftOutError as e:
         logger.info("Trigger left out", trigger=shown, reason=str(e))

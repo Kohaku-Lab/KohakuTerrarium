@@ -262,7 +262,7 @@ Then open the page: it asks for the host token and lets you create the first adm
 The command line does the same, with the folder that `--home-dir` named:
 
 ```bash
-sudo env KT_CONFIG_DIR=/var/lib/kohakuterrarium/host kt admin users add operator --role admin
+sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
 The drop-in uses systemd's ``LoadCredential=`` directive: secrets

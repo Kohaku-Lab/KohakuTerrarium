@@ -28,6 +28,20 @@ class ModuleLoadError(Exception):
     pass
 
 
+def _as_taken(cls: Any, options: dict[str, Any]) -> dict[str, Any]:
+    """The arguments for ``cls``: a class with a parameter ``options`` gets there
+    every setting that is no parameter of its own."""
+    try:
+        taken = inspect.signature(cls).parameters
+    except (TypeError, ValueError):
+        return options
+    if "options" not in taken or "options" in options:
+        return options
+    named = {key: value for key, value in options.items() if key in taken}
+    rest = {key: value for key, value in options.items() if key not in taken}
+    return {**named, "options": rest} if rest else named
+
+
 class CodeLeftOutError(ModuleLoadError):
     """Raised for a part that a creature without commands does not get."""
 
@@ -62,14 +76,18 @@ def _misfit(cls: Any, options: dict[str, Any]) -> str:
     return f"{cls.__name__} {' and '.join(said)}" if said else ""
 
 
-def make_instance(cls: type[T], options: dict[str, Any]) -> T:
-    """``cls`` made with ``options``; ModuleLoadError names those that do not fit."""
+def make_instance(cls: type[T], options: dict[str, Any], **given: Any) -> T:
+    """``cls`` made with ``options``; ModuleLoadError names those that do not fit.
+
+    ``given`` are arguments of KT itself: they go by name, never into ``options``.
+    """
     if not isinstance(options, Mapping):
         raise ModuleLoadError(wrong_kind("options", options, A_MAPPING))
+    arguments = {**given, **_as_taken(cls, options)}
     try:
-        return cls(**options)
+        return cls(**arguments)
     except TypeError as e:
-        if why := _misfit(cls, options):
+        if why := _misfit(cls, arguments):
             raise ModuleLoadError(why) from e
         raise
 

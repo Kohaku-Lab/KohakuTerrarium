@@ -78,6 +78,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "키, 로그인, 설정, 세션 폴더(KT_CONFIG_DIR, 기본값 ~/.kohakuterrarium)",
         "Der Ordner für Schlüssel, Anmeldungen, Einstellungen und Sitzungen (KT_CONFIG_DIR; Standard ~/.kohakuterrarium)",
     ),
+    "The folder of the server, when it was started with one of its own": (
+        "伺服器的資料夾，如果啟動時另外指定了",
+        "服务器的文件夹，如果启动时另外指定了",
+        "サーバーのフォルダー（起動時に別のものを指定した場合）",
+        "서버의 폴더(시작할 때 따로 지정한 경우)",
+        "Der Ordner des Servers, wenn er mit einem eigenen gestartet wurde",
+    ),
     "The folder of the settings of the server": (
         "伺服器的設定資料夾",
         "服务器的配置文件夹",

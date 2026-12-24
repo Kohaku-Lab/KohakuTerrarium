@@ -7,6 +7,7 @@
 import { computed, inject } from "vue"
 
 import { MessageRow, provideMessageActions } from "@kohakuterrarium/chat-ui"
+import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useChatStore } from "@/features/chat/store/chat"
 import RoomMessage from "@/features/room/message/RoomMessage.vue"
@@ -29,6 +30,7 @@ const chat = inject("chatStore", null) || useChatStore()
 provideMessageActions({
   markdownOrigin: pageOrigin(),
   saverFor: (tab) => attachmentSaver(chat, tab),
+  droppedReference: inject(DROPPED_REFERENCE, null),
 })
 
 // The machine of a creature that wrote to a channel, "" for one that is not here now.

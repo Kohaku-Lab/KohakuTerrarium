@@ -17,9 +17,10 @@ from kohakuterrarium.cli._config_layers import (
 from kohakuterrarium.cli.words import say, serve as sentences, told
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
-from kohakuterrarium.utils.config_dir import server_run_dir
+from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging, get_logger
@@ -114,12 +115,13 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _load_state() -> dict:
+def _load_state(path: Path | None = None) -> dict:
     """Load daemon state, returning an empty mapping on invalid data."""
-    if not state_path().exists():
+    path = path or state_path()
+    if not path.exists():
         return {}
     try:
-        with open(state_path(), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
     except Exception:
@@ -144,7 +146,10 @@ def _remove_runtime_files() -> None:
 
 def _current_runtime() -> dict:
     """Return saved daemon state and what its process id names now."""
-    state = _load_state()
+    return _runtime_of(_load_state())
+
+
+def _runtime_of(state: dict) -> dict:
     pid = int(state.get("pid", 0) or 0)
     found = _find_server(state, pid)
     return {
@@ -260,6 +265,7 @@ def _write_started_state(
             "dev": dev,
             "log_level": log_level,
             "given": given or {},
+            "home": str(config_path()),
             "started_at": _utc_now_iso(),
             "cwd": str(Path.cwd()),
             "python": sys.executable,
@@ -415,9 +421,37 @@ def _use_home_dir(args: argparse.Namespace) -> None:
         os.environ["KT_SERVER_RUN_DIR"] = str(run_dir)
 
 
+def _is_home_of(state: dict, home: Path) -> bool:
+    """Whether the server that ``state`` describes keeps its files in ``home``."""
+    known = state.get("home") or (state.get("given") or {}).get("home_dir") or ""
+    known = known and coerce_fs_path(known).absolute()
+    return bool(known) and os.path.normcase(known) == os.path.normcase(home)
+
+
+def look_in_home(args: argparse.Namespace) -> None:
+    """Take the server of ``--home-dir``, else the recorded one, as the one that is meant.
+
+    Its config folder holds from now on.
+    """
+    if asked := getattr(args, "home_dir", ""):
+        here = server_run_dir()
+        os.environ["KT_CONFIG_DIR"] = asked
+        home = config_path()
+        run_dir = here if _is_home_of(_load_state(here / "web.json"), home) else None
+        run_dir = run_dir or home / "run"
+    else:
+        runtime = _current_runtime()
+        if not (runtime["alive"] and runtime["state"].get("home")):
+            return
+        run_dir, home = server_run_dir(), Path(runtime["state"]["home"])
+    os.environ["KT_CONFIG_DIR"] = str(home)
+    if server_run_dir() != run_dir:
+        os.environ["KT_SERVER_RUN_DIR"] = str(run_dir)
+
+
 def _serve_tunnel(args: argparse.Namespace) -> int:
     """Manage use from other devices on the running server."""
-    _use_home_dir(args)
+    look_in_home(args)
     runtime = _current_runtime()
     url = str(runtime["state"].get("url", "")) if runtime["alive"] else ""
     return serve_tunnel_cli(args, loopback_url(url) if url else None)
@@ -470,7 +504,7 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
                 say(
                     "It was started for a command and stops by itself when nobody uses "
                     "it. To make it stay: {command}",
-                    command="kt serve restart",
+                    command=with_home("kt serve restart"),
                 )
             )
         _print_facts(
@@ -518,7 +552,7 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
         print(
             say(
                 "The KT server is still starting. Look again in a few seconds: {command}",
-                command="kt serve status",
+                command=with_home("kt serve status"),
             )
         )
         _print_facts(
@@ -614,7 +648,7 @@ def serve_status_cli() -> int:
     pid = runtime["pid"]
     if not pid:
         print(say("The KT server is not running."))
-        print("  " + say("Start it: {command}", command="kt serve start"))
+        print("  " + say("Start it: {command}", command=with_home("kt serve start")))
         _print_at_login()
         return 0
 
@@ -681,6 +715,10 @@ def serve_logs_cli(args: argparse.Namespace) -> int:
 
 def serve_restart_cli(args: argparse.Namespace) -> int:
     """Restart the daemon with the options it was started with; those given now win."""
+    if home := getattr(args, "home_dir", ""):
+        there = coerce_fs_path(home).absolute() / "run" / "web.json"
+        if _runtime_of(_load_state(there))["alive"]:
+            look_in_home(args)
     kept = {**KEPT_OPTIONS, **(_load_state().get("given") or {})}
     stop_code = serve_stop_cli(argparse.Namespace(timeout=args.timeout))
     if stop_code not in (0,):
@@ -713,6 +751,8 @@ def serve_cli(args: argparse.Namespace) -> int:
     sub = getattr(args, "serve_command", None)
     if sub == "start" or sub is None:
         return serve_start_cli(args)
+    if sub in ("stop", "status", "logs"):
+        look_in_home(args)
     if sub == "stop":
         return serve_stop_cli(args)
     if sub == "restart":

@@ -66,6 +66,7 @@ import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
+import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
@@ -328,15 +329,19 @@ const {
 
 // A file of the workspace is pointed at, also when it lands on the composer.
 function onDropFile(event) {
-  if (!carriesFile(event) || movePending.value) return
+  if (!carriesFile(event) || movePending.value || event.target.closest?.(".message-edit-form")) return
   event.preventDefault()
   pointAt(droppedFile(event))
 }
+const labelOf = (file) => (file?.path && tabKey.value ? composer.named.label(file.path, file.machine) : null)
 function pointAt(file) {
-  if (!file?.path || !tabKey.value) return
-  addReference(composer.attachments, composer.named.label(file.path, file.machine))
+  const label = labelOf(file)
+  if (!label) return
+  addReference(composer.attachments, label)
   nextTick(() => composer.composerEl.value?.focus())
 }
+// The box of an edited message takes such a file itself.
+provide(DROPPED_REFERENCE, ({ event, paths }) => labelOf(event ? droppedFile(event) : handedOverAs(paths)))
 
 useDesktopFileDrop(columnEl, {
   enabled: () => !!tabKey.value && !movePending.value,
