@@ -4,9 +4,11 @@ The model is played by its prompt: the creature says what its system prompt tell
 and how many messages it has read, the keeper does what a test wrote down for it.
 """
 
+import asyncio
 import json
+import re
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +43,17 @@ class _Model(ScriptedLLM):
 
     keeper: list[ScriptEntry] = []
     read_by_keeper: list[str] = []
+    # The creature of the trial does not answer while this is there.
+    held: Path | None = None
+
+    async def chat(self, messages: Any, **kwargs: Any) -> AsyncIterator[str]:
+        keeper = str(self._normalize_messages(messages)[0]["content"]).startswith(
+            "# Keeper"
+        )
+        while not keeper and self.held is not None and self.held.exists():
+            await asyncio.sleep(0.01)
+        async for part in super().chat(messages, **kwargs):
+            yield part
 
     def _find_entry(self, messages: list[dict[str, Any]]) -> ScriptEntry:
         system = str(messages[0]["content"])
@@ -110,6 +123,7 @@ def studio(tmp_path, monkeypatch):
     install_llm_seam(monkeypatch, lambda: _Model())
     monkeypatch.setattr(_Model, "keeper", [])
     monkeypatch.setattr(_Model, "read_by_keeper", [])
+    monkeypatch.setattr(_Model, "held", tmp_path / "held")
     approvals.choose(False)
     root = tmp_path / "workspace"
     root.mkdir()
@@ -247,6 +261,57 @@ def test_the_keeper_builds_a_creature(studio):
     assert "(1)" in told
     # The user sees what the keeper tried, and goes on with it.
     assert "(2)" in studio.say("trial", "And black?")
+
+    # While the creature answers the user, the keeper does not take it away.
+    trial = studio.raising()["trial"]
+    sid, cid = trial["session_id"], trial["creature_id"]
+    again = {"message": "Hello", "fresh": True}
+    _Model.keeper += [ScriptEntry(calls=[("try_creature", again)])]
+    _Model.held.touch()
+    with studio.client.websocket_connect(
+        f"/ws/sessions/{sid}/creatures/{cid}/chat"
+    ) as ws:
+        ws.send_json({"type": "input", "content": "And white?"})
+        studio.until(lambda: studio.raising()["trial"]["busy"])
+        studio.say("keeper", "Try it from the start")
+        _Model.held.unlink()
+        studio.until(lambda: not studio.raising()["trial"]["busy"])
+    assert "is answering the user" in _Model.read_by_keeper[-1]
+    assert studio.raising()["trial"]["session_id"] == sid
+    assert "(3)" in studio.said("trial")[-1]
+
+
+def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
+    parent = studio.root / "creatures" / "watcher"
+    parent.mkdir(parents=True)
+    (parent / "config.yaml").write_text(
+        "name: watcher\nsystem_prompt: You watch.\ntools: [read]\n", encoding="utf-8"
+    )
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    config = {
+        "name": studio.name,
+        "base_config": "../watcher",
+        "tools": ["glob"],
+        "triggers": [
+            {"type": "timer", "options": {"interval": 3600}, "prompt": "Look around."}
+        ],
+    }
+    path = f"creatures/{studio.name}/config.yaml"
+    _Model.keeper += [
+        ScriptEntry(calls=[("read", {"path": path})]),
+        ScriptEntry(
+            calls=[("write", {"path": path, "content": yaml.safe_dump(config)})]
+        ),
+        ScriptEntry(calls=[("look_at_creature", {})]),
+        ScriptEntry("It looks around every hour."),
+    ]
+    studio.say("keeper", "Like the watcher, but every hour")
+    told = _Model.read_by_keeper[-1]
+    assert "Triggers: timer" in told
+    # What it has from the one it descends from, and its own.
+    tools = re.search(r"Tools: ([\w, -]+)", told).group(1).split(", ")
+    assert {"read", "glob"} <= set(tools)
+    assert studio.say("trial", "Hello").startswith("You watch.")
 
 
 def test_a_session_becomes_a_creature_and_a_team(studio):
