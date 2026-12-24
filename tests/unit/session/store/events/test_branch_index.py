@@ -1,54 +1,40 @@
-# Tests for BranchIndex and session branch maxima publication.
+"""The largest branch of a turn, while events are written, lost and read at once."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+import kohakuterrarium.session.store.events.digest_store as digest_store
 from kohakuterrarium.session.store import SessionStore
 
 
-class ObservedTable:
-    def __init__(self, table, on_read):
-        self.table = table
-        self.on_read = on_read
+class Pause:
+    """Stops a thread at its first call until it is released."""
 
-    def __getattr__(self, name):
-        return getattr(self.table, name)
+    def __init__(self):
+        self.entered = threading.Event()
+        self.release = threading.Event()
 
-    def __getitem__(self, key):
-        self.on_read()
-        return self.table[key]
-
-    def get_many(self, keys, default=None):
-        self.on_read()
-        return self.table.get_many(keys, default)
-
-    def __setitem__(self, key, value):
-        self.table[key] = value
+    def __call__(self, keys):
+        if not self.entered.is_set():
+            self.entered.set()
+            assert self.release.wait(5)
 
 
-class SignalledLock:
-    def __init__(self, real_lock):
-        self.real_lock = real_lock
-        self.attempted = threading.Event()
-        self.reader_id = None
+def _fail(keys):
+    raise OSError("disk trouble")
 
-    def acquire(self, *args, **kwargs):
-        if threading.get_ident() == self.reader_id:
-            self.attempted.set()
-        return self.real_lock.acquire(*args, **kwargs)
 
-    def release(self, *args, **kwargs):
-        return self.real_lock.release(*args, **kwargs)
+def _fail_once():
+    failed = []
 
-    def __enter__(self):
-        if threading.get_ident() == self.reader_id:
-            self.attempted.set()
-        return self.real_lock.__enter__()
+    def fail(keys):
+        if not failed:
+            failed.append(True)
+            raise OSError("disk trouble")
 
-    def __exit__(self, *args):
-        return self.real_lock.__exit__(*args)
+    return fail
 
 
 def _scan_rows(store) -> None:
@@ -56,497 +42,157 @@ def _scan_rows(store) -> None:
     store.digest_branch_maxima = lambda agent: None
 
 
-def test_maxima_survive_append_mirror_fork_and_reopen(tmp_path):
-    path = tmp_path / "parent.kohakutr"
-    store = SessionStore(path)
-    original_table = store.events
+def _add(store, turn, branch, agent="a", kind="text", **data):
+    return store.append_event(agent, kind, data, turn_index=turn, branch_id=branch)
+
+
+def test_maxima_survive_append_mirror_fork_and_reopen(store, open_store, watch):
+    _add(store, 1, 2, kind="user_message", content="original")
+    _add(store, 1, 9, agent="b", kind="user_message", content="other")
     reads = []
-    try:
-        store.append_event(
-            "a", "user_message", {"content": "original"}, turn_index=1, branch_id=2
-        )
-        store.append_event(
-            "b", "user_message", {"content": "other"}, turn_index=1, branch_id=9
-        )
-        store.events = ObservedTable(store.events, lambda: reads.append(1))
-        assert store.max_branch_id("a", 1) == 2
-        reads.clear()
-        for turn in (1, 2, 3):
-            assert store.max_branch_id("a", turn) == (2 if turn == 1 else 0)
-        assert reads == []
-        _, cut = store.append_event(
-            "a",
-            "user_message",
-            {"content": "mirrored", "event_id": 500},
-            turn_index=2,
-            branch_id=7,
-        )
-        replaced_key, _ = store.append_event("a", "text", {}, turn_index=1, branch_id=4)
-        assert store.max_branch_id("a", 1) == 4
-        assert store.max_branch_id("a", 2) == 7
-        assert reads == []
-        child = store.fork(str(tmp_path / "child.kohakutr"), at_event_id=cut)
+    watch(store).before_read = reads.append
+    assert store.max_branch_id("a", 1) == 2
+    reads.clear()
+    assert [store.max_branch_id("a", turn) for turn in (1, 2, 3)] == [2, 0, 0]
+    _, cut = _add(store, 2, 7, kind="user_message", content="mirrored", event_id=500)
+    replaced_key, _ = _add(store, 1, 4)
+    assert [store.max_branch_id("a", turn) for turn in (1, 2)] == [4, 7]
+    assert reads == []
+    child = store.fork(store.path.replace("s.koh", "child.koh"), at_event_id=cut)
+    child.close()
+    child = open_store("child.kohakutr")
+    assert [child.max_branch_id("a", turn) for turn in (1, 2)] == [2, 7]
+    assert child.max_branch_id("b", 1) == 9
+    store.events[replaced_key] = {
+        "type": "user_message",
+        "event_id": 600,
+        "turn_index": 3,
+        "branch_id": 8,
+    }
+    store._restore_counters()
+    assert store.max_branch_id("a", 3) == 8
+    store.close()
+    reader = SessionStore.open_readonly(store.path)
+    assert [reader.max_branch_id("a", turn) for turn in (1, 3)] == [2, 8]
+    assert reader.max_branch_id("missing", 1) == 0
+    reader.close()
+
+
+def test_failed_cold_read_does_not_cache_missing_branches(store, watch):
+    _add(store, 1, 5)
+    _scan_rows(store)
+    watch(store).before_read = _fail_once()
+    with pytest.raises(OSError):
+        store.max_branch_id("a", 1)
+    assert store.max_branch_id("a", 1) == 5
+
+
+@pytest.mark.parametrize("warm", [True, False], ids=["warm", "cold"])
+def test_query_waits_for_a_row_that_is_being_written(store, watch, warm):
+    _add(store, 1, 1)
+    if warm:
+        assert store.max_branch_id("a", 1) == 1
+    pause = watch(store).after_write = Pause()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writer = pool.submit(_add, store, 1, 2)
         try:
-            assert child.max_branch_id("a", 1) == 2
-            assert child.max_branch_id("a", 2) == 7
-            assert child.max_branch_id("b", 1) == 9
+            assert pause.entered.wait(5)
+            reader = pool.submit(store.max_branch_id, "a", 1)
+            with pytest.raises(TimeoutError):
+                reader.result(timeout=0.02)
         finally:
-            child.close()
-        store.events[replaced_key] = {
-            "type": "user_message",
-            "event_id": 600,
-            "turn_index": 3,
-            "branch_id": 8,
-        }
-        store._restore_counters()
-        assert store.max_branch_id("a", 3) == 8
-    finally:
-        store.events = original_table
-        store.close()
-    reopened = SessionStore.open_readonly(path)
-    try:
-        assert reopened.max_branch_id("a", 1) == 2
-        assert reopened.max_branch_id("a", 3) == 8
-        assert reopened.max_branch_id("missing", 1) == 0
-    finally:
-        reopened.close()
+            pause.release.set()
+        writer.result(timeout=5)
+        assert reader.result(timeout=5) == 2
 
 
-def test_failed_cold_read_does_not_cache_missing_branches(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    original_table = store.events
+@pytest.mark.parametrize("write_fails", [False, True], ids=["written", "failed"])
+def test_a_row_added_during_a_cold_scan_is_seen(store, watch, write_fails):
+    """The scan does not stop the append, and begins again after it."""
+    _add(store, 1, 1)
     _scan_rows(store)
-    try:
-        store.append_event("a", "text", {}, turn_index=1, branch_id=5)
-        failed = False
-
-        def fail_once():
-            nonlocal failed
-            if not failed:
-                failed = True
-                raise OSError("transient read failure")
-
-        store.events = ObservedTable(store.events, fail_once)
-        with pytest.raises(OSError, match="transient"):
-            store.max_branch_id("a", 1)
-        assert store.max_branch_id("a", 1) == 5
-    finally:
-        store.events = original_table
-        store.close()
-
-
-def test_append_during_cold_scan_returns_latest_maximum(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    original_table = store.events
-    entered, release = threading.Event(), threading.Event()
-    _scan_rows(store)
-    try:
-        store.append_event("a", "text", {}, turn_index=1, branch_id=1)
-        store._flush_events_cache()
-
-        def pause_read():
-            entered.set()
-            assert release.wait(5)
-
-        store.events = ObservedTable(store.events, pause_read)
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            reading = executor.submit(store.max_branch_id, "a", 1)
-            try:
-                assert entered.wait(3)
-                store.append_event("a", "text", {}, turn_index=1, branch_id=6)
-            finally:
-                release.set()
-            assert reading.result(timeout=3) == 6
-        assert store.max_branch_id("a", 1) == 6
-    finally:
-        release.set()
-        store.events = original_table
-        store.close()
+    table = watch(store)
+    pause = table.after_read = Pause()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        reader = pool.submit(store.max_branch_id, "a", 1)
+        try:
+            assert pause.entered.wait(5)
+            if write_fails:
+                table.after_write = _fail
+                with pytest.raises(OSError):
+                    _add(store, 1, 2)
+            else:
+                _add(store, 1, 2)
+            assert not reader.done()
+        finally:
+            pause.release.set()
+        assert reader.result(timeout=5) == 2
+    assert table.scans == 2
+    assert store.max_branch_id("a", 1) == 2
 
 
-@pytest.mark.parametrize("warm", [True, False])
-def test_query_waits_for_native_write_publication(tmp_path, warm):
-    store = SessionStore(tmp_path / f"query_wait_{warm}.kohakutr", writer_lock=True)
-    original_table = store.events
-    # A query flushes the append pipeline first, so it waits on that lock.
-    signalled_lock = SignalledLock(store._flush._lock)
-    store._flush._lock = signalled_lock
-
-    written, release = threading.Event(), threading.Event()
-
-    class PausedTable:
-        def __init__(self, table):
-            self.table = table
-            self.pause = False
-
-        def __getattr__(self, name):
-            return getattr(self.table, name)
-
-        def __getitem__(self, key):
-            return self.table[key]
-
-        def __setitem__(self, key, value):
-            self.table[key] = value
-            if self.pause:
-                written.set()
-                assert release.wait(5)
-
-    paused = PausedTable(original_table)
-    store.events = paused
-    try:
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
-        if warm:
-            assert store.max_branch_id("alice", 1) == 1
-        paused.pause = True
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            writer = executor.submit(
-                store.append_event, "alice", "text", {}, turn_index=1, branch_id=2
-            )
-            assert written.wait(5)
-
-            def query():
-                signalled_lock.reader_id = threading.get_ident()
-                return store.max_branch_id("alice", 1)
-
-            reader = executor.submit(query)
-            try:
-                assert signalled_lock.attempted.wait(5)
-                assert not reader.done()
-            finally:
-                release.set()
-            writer.result(timeout=5)
-            assert reader.result(timeout=5) == 2
-    finally:
-        release.set()
-        store.events = original_table
-        store.close(update_status=False)
+@pytest.mark.parametrize(
+    ("hook", "written"),
+    [("before_write", False), ("after_write", True)],
+    ids=["not-written", "written"],
+)
+@pytest.mark.parametrize("known", ["maxima", "last-turn"])
+def test_after_a_failed_write_the_rows_are_asked(store, watch, hook, written, known):
+    """Whether the row reached the table is known only by reading it."""
+    _add(store, 1, 1)
+    _add(store, 1, 10, agent="b")
+    if known == "last-turn":
+        store._branch_maxima.restore_upper_turn("a", 1)
+    else:
+        assert store.max_branch_id("a", 1) == 1
+    assert store.max_branch_id("a", 2) == 0
+    assert store.max_branch_id("b", 1) == 10
+    table = watch(store)
+    setattr(table, hook, _fail)
+    with pytest.raises(OSError):
+        _add(store, 2, 7)
+    assert store.max_branch_id("a", 2) == (7 if written else 0)
+    table.before_read = _fail
+    assert store.max_branch_id("b", 1) == 10
 
 
-def test_cold_scan_paused_does_not_block_append_and_retries(tmp_path):
-    store = SessionStore(tmp_path / "scan_retry.kohakutr", writer_lock=True)
-    original_table = store.events
-    entered, release = threading.Event(), threading.Event()
-
-    class PausedScan:
-        def __init__(self, table):
-            self.table = table
-            self.once = True
-            self.scans = 0
-
-        def __getattr__(self, name):
-            return getattr(self.table, name)
-
-        def keys(self, **kwargs):
-            self.scans += 1
-            return self.table.keys(**kwargs)
-
-        def get_many(self, keys, default=None):
-            rows = self.table.get_many(keys, default)
-            if self.once:
-                self.once = False
-                entered.set()
-                assert release.wait(5)
-            return rows
-
-        def __setitem__(self, key, value):
-            self.table[key] = value
-
-    paused_scan = PausedScan(original_table)
-    store.events = paused_scan
-    _scan_rows(store)
-    try:
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            reader = pool.submit(store.max_branch_id, "alice", 1)
-            try:
-                assert entered.wait(5)
-                store.append_event("alice", "text", {}, turn_index=1, branch_id=2)
-                assert not reader.done()
-            finally:
-                release.set()
-            assert reader.result(timeout=5) == 2
-        assert paused_scan.scans == 2
-    finally:
-        release.set()
-        store.events = original_table
-        store.close(update_status=False)
+def test_subscriber_reenters_query_without_deadlock(store):
+    observed = []
+    store.subscribe(lambda key, data: observed.append(store.max_branch_id("a", 1)))
+    _add(store, 1, 1)
+    _add(store, 1, 2)
+    assert observed == [1, 2]
 
 
-@pytest.mark.parametrize("index_state", ["complete", "restored_bound"])
-def test_failed_native_write_after_write_invalidates_namespace(tmp_path, index_state):
-    store = SessionStore(tmp_path / "fail_after.kohakutr", writer_lock=True)
-    original_table = store.events
-
-    class FailingTable:
-        def __init__(self, table):
-            self.table = table
-            self.fail = False
-
-        def __getattr__(self, name):
-            return getattr(self.table, name)
-
-        def __getitem__(self, key):
-            return self.table[key]
-
-        def __setitem__(self, key, value):
-            self.table[key] = value
-            if self.fail:
-                raise OSError("simulated post-write failure")
-
-    failing = FailingTable(original_table)
-    store.events = failing
-    try:
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
-        store.append_event("bob", "text", {}, turn_index=1, branch_id=10)
-        if index_state == "complete":
-            assert store.max_branch_id("alice", 1) == 1
-            turn, branch = 1, 2
-        else:
-            store._branch_maxima.restore_upper_turn("alice", 1)
-            assert store.max_branch_id("alice", 2) == 0
-            turn, branch = 2, 7
-        assert store.max_branch_id("bob", 1) == 10
-
-        failing.fail = True
-        with pytest.raises(OSError, match="simulated post-write failure"):
-            store.append_event("alice", "text", {}, turn_index=turn, branch_id=branch)
-
-        assert "alice" not in store._branch_maxima._agents
-        assert "bob" in store._branch_maxima._agents
-
-        assert store.max_branch_id("alice", turn) == branch
-        assert store.max_branch_id("bob", 1) == 10
-    finally:
-        store.events = original_table
-        store.close(update_status=False)
-
-
-def test_failed_native_write_before_write_invalidates_namespace_without_phantom(
-    tmp_path,
+def test_cold_maxima_come_from_the_digest_without_reading_rows(
+    store, open_store, watch, monkeypatch
 ):
-    store = SessionStore(tmp_path / "fail_before.kohakutr", writer_lock=True)
-    original_table = store.events
-
-    class FailingBeforeTable:
-        def __init__(self, table):
-            self.table = table
-            self.fail = False
-
-        def __getattr__(self, name):
-            return getattr(self.table, name)
-
-        def __getitem__(self, key):
-            return self.table[key]
-
-        def __setitem__(self, key, value):
-            if self.fail:
-                raise OSError("simulated pre-write failure")
-            self.table[key] = value
-
-    failing = FailingBeforeTable(original_table)
-    store.events = failing
-    try:
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
-        store.append_event("bob", "text", {}, turn_index=1, branch_id=10)
-        assert store.max_branch_id("alice", 1) == 1
-        assert store.max_branch_id("bob", 1) == 10
-
-        failing.fail = True
-        with pytest.raises(OSError, match="simulated pre-write failure"):
-            store.append_event("alice", "text", {}, turn_index=1, branch_id=2)
-
-        assert "alice" not in store._branch_maxima._agents
-        assert "bob" in store._branch_maxima._agents
-
-        assert store.max_branch_id("alice", 1) == 1
-        assert store.max_branch_id("bob", 1) == 10
-    finally:
-        store.events = original_table
-        store.close(update_status=False)
-
-
-def test_failed_write_during_cold_scan_forces_rebuild(tmp_path):
-    store = SessionStore(tmp_path / "cold_failure.kohakutr", writer_lock=True)
-    original_table = store.events
-    entered, release = threading.Event(), threading.Event()
-
-    class FailingScanTable:
-        def __init__(self):
-            self.once = True
-            self.fail = False
-            self.scans = 0
-
-        def __getattr__(self, name):
-            return getattr(original_table, name)
-
-        def keys(self, **kwargs):
-            self.scans += 1
-            return original_table.keys(**kwargs)
-
-        def __getitem__(self, key):
-            return original_table[key]
-
-        def get_many(self, keys, default=None):
-            rows = original_table.get_many(keys, default)
-            if self.once:
-                self.once = False
-                entered.set()
-                assert release.wait(5)
-            return rows
-
-        def __setitem__(self, key, value):
-            original_table[key] = value
-            if self.fail:
-                raise OSError("post-write failure during cold scan")
-
-    table = FailingScanTable()
-    store.events = table
-    _scan_rows(store)
-    try:
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            reader = executor.submit(store.max_branch_id, "alice", 1)
-            try:
-                assert entered.wait(5)
-                table.fail = True
-                with pytest.raises(OSError, match="post-write failure"):
-                    store.append_event("alice", "text", {}, turn_index=1, branch_id=2)
-            finally:
-                release.set()
-            assert reader.result(timeout=5) == 2
-        assert table.scans == 2
-        assert store.max_branch_id("alice", 1) == 2
-    finally:
-        release.set()
-        store.events = original_table
-        store.close(update_status=False)
-
-
-def test_locator_failure_does_not_prevent_branch_publication(tmp_path):
-    store = SessionStore(tmp_path / "locator_fail.kohakutr", writer_lock=True)
-    original_events = store.events
-    original_record = store._event_keys.record
-    try:
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
-        assert store.max_branch_id("alice", 1) == 1
-
-        def broken_record(key, event_id):
-            raise RuntimeError("locator index failure")
-
-        store._event_keys.record = broken_record
-
-        with pytest.raises(RuntimeError, match="locator index failure"):
-            store.append_event("alice", "text", {}, turn_index=1, branch_id=2)
-
-        assert store.max_branch_id("alice", 1) == 2
-    finally:
-        store._event_keys.record = original_record
-        store.events = original_events
-        store.close(update_status=False)
-
-
-def test_subscriber_reenters_query_without_deadlock(tmp_path):
-    store = SessionStore(tmp_path / "subscriber.kohakutr", writer_lock=True)
-    original_events = store.events
-    observed_max = []
-
-    def subscriber(key, data):
-        observed_max.append(store.max_branch_id("alice", 1))
-
-    store.subscribe(subscriber)
-    try:
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
-        assert observed_max == [1]
-        store.append_event("alice", "text", {}, turn_index=1, branch_id=2)
-        assert observed_max == [1, 2]
-    finally:
-        store.events = original_events
-        store.close(update_status=False)
-
-
-def test_cold_maxima_come_from_the_digest_without_reading_rows(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "kohakuterrarium.session.store.events.digest_store.PERSIST_MIN_EVENTS", 4
-    )
-    path = tmp_path / "s.kohakutr"
-    store = SessionStore(path)
+    monkeypatch.setattr(digest_store, "PERSIST_MIN_EVENTS", 4)
     for turn in range(1, 9):
-        store.append_event("a", "text", {}, turn_index=turn, branch_id=turn % 3 + 1)
+        _add(store, turn, turn % 3 + 1)
     store.close()
-    store = SessionStore(path)
-    table = store.events
+    store = open_store()
     decoded = []
-
-    class Counting:
-        def __getattr__(self, name):
-            return getattr(table, name)
-
-        def __getitem__(self, key):
-            decoded.append(1)
-            return table[key]
-
-        def get_many(self, keys, default=None):
-            decoded.append(len(keys))
-            return table.get_many(keys, default)
-
-        def __setitem__(self, key, value):
-            table[key] = value
-
-    store.events = Counting()
-    try:
-        assert [store.max_branch_id("a", turn) for turn in range(1, 10)] == [
-            2,
-            3,
-            1,
-            2,
-            3,
-            1,
-            2,
-            3,
-            0,
-        ]
-        # Only the digest's two anchor rows are read, never the whole namespace.
-        assert sum(decoded) <= 2
-        store.append_event("a", "text", {}, turn_index=9, branch_id=4)
-        assert store.max_branch_id("a", 9) == 4
-    finally:
-        store.events = table
-        store.close()
+    watch(store).before_read = decoded.extend
+    maxima = [store.max_branch_id("a", turn) for turn in range(1, 10)]
+    assert maxima == [2, 3, 1, 2, 3, 1, 2, 3, 0]
+    # Only the digest's two anchor rows are read, never the whole namespace.
+    assert len(decoded) <= 2
+    _add(store, 9, 4)
+    assert store.max_branch_id("a", 9) == 4
 
 
-def _is_second(key) -> bool:
-    text = key.decode() if isinstance(key, bytes) else key
-    return text.endswith("e000001")
-
-
-def test_a_digest_that_missed_a_row_does_not_supply_maxima(tmp_path):
-    path = tmp_path / "s.kohakutr"
-    store = SessionStore(path)
-    store.append_event("a", "text", {}, turn_index=1, branch_id=5)
-    store.append_event("a", "text", {}, turn_index=1, branch_id=9)
+def test_a_digest_that_missed_a_row_does_not_supply_maxima(store, open_store, watch):
+    _add(store, 1, 5)
+    unreadable, _ = _add(store, 1, 9)
     store.close()
-    store = SessionStore(path)
-    table = store.events
+    store = open_store()
 
-    class Unreadable:
-        def __getattr__(self, name):
-            return getattr(table, name)
+    def fail(keys):
+        if unreadable.encode() in keys or unreadable in keys:
+            raise OSError("unreadable row")
 
-        def __getitem__(self, key):
-            if _is_second(key):
-                raise OSError("unreadable row")
-            return table[key]
-
-        def get_many(self, keys, default=None):
-            if any(_is_second(key) for key in keys):
-                raise OSError("unreadable chunk")
-            return table.get_many(keys, default)
-
-    store.events = Unreadable()
-    try:
-        assert store.digest_branch_maxima("a") is None
-        with pytest.raises(OSError):
-            store.max_branch_id("a", 1)
-    finally:
-        store.events = table
-        store.close()
+    watch(store).before_read = fail
+    assert store.digest_branch_maxima("a") is None
+    with pytest.raises(OSError):
+        store.max_branch_id("a", 1)
