@@ -5,7 +5,7 @@
 
 <script setup>
 import { NewSessionDialog } from "@/features/shell/newSession/lazyDialog"
-import { NewSessionSheet } from "@/features/shell/touch/lazyParts"
+import { NewSessionSheet } from "@/features/shell/newSession/lazySheets"
 import { useDensity } from "@/platform/device/useDensity"
 
 /** Starts a session: a sheet that begins with the message on a phone, the full dialog elsewhere. A phone always opens the chat, also when `silent`. */

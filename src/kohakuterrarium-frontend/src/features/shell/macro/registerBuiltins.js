@@ -13,7 +13,7 @@ import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 import HomeTab from "@/features/shell/tabs/kinds/HomeTab.vue"
-import { loadSessionShell } from "@/features/shell/touch/lazyParts"
+import { loadSessionShell } from "@/features/session/loadShell"
 import { SymbiontTab } from "@/features/symbionts/lazy"
 
 const AttachTab = lazyView(async () => {
