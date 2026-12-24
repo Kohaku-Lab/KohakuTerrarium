@@ -70,6 +70,11 @@ class HeldMessages:
         self._away: set[Hashable] = set()
         self._soon = asyncio.Event()
 
+    @property
+    def retry_seconds(self) -> float:
+        """How long a message that waits is left alone between two tries."""
+        return self._retry_seconds
+
     def try_now(self) -> None:
         """Try every message that waits again at once: a target may be back."""
         soon, self._soon = self._soon, asyncio.Event()

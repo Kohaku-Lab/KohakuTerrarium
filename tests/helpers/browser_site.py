@@ -9,8 +9,10 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+
+from tests.helpers.local_http import LocalHTTPServer
 
 SITE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "browser" / "site"
 REQUIRE_BROWSER_ENV = "KT_TEST_REQUIRE_BROWSER"
@@ -49,7 +51,7 @@ class FixtureSite:
 
             do_POST = do_GET
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._server = LocalHTTPServer(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
         self.port = self._server.server_address[1]
         threading.Thread(target=self._server.serve_forever, daemon=True).start()

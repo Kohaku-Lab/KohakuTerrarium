@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import httpx
@@ -75,6 +75,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.local_http import LocalHTTPServer
 
 
 class _EchoTool(BaseTool):
@@ -2142,7 +2143,7 @@ class TestKtuiWorkflow:
         )
         thread = threading.Thread(target=server.run, daemon=True)
         thread.start()
-        provider = ThreadingHTTPServer(("127.0.0.1", 0), _ModelList)
+        provider = LocalHTTPServer(("127.0.0.1", 0), _ModelList)
         threading.Thread(target=provider.serve_forever, daemon=True).start()
         save_backend(
             LLMBackend(

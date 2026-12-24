@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
@@ -24,12 +25,14 @@ from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.subscribing import NAMESPACE as CHANNELS
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 HEARTBEAT_TIMEOUT_SECONDS = 30.0
+TELL_SECONDS = 5.0
 
 # What to do when a worker joins, given the service and the name of the worker.
 OnJoin = Callable[[MultiNodeTerrariumService, str], Awaitable[None]]
@@ -233,6 +236,25 @@ async def _greet(
     except Exception:
         logger.exception("a worker that joined was not taken in", node_id=node_id)
     service._record.joining.discard(node_id)
+    await _send_what_waits(service)
+
+
+async def _send_what_waits(service: MultiNodeTerrariumService) -> None:
+    """Have every machine try at once what it holds for one that was away.
+
+    One that does not know the order, or is silent, tries by itself a little later.
+    """
+    service.messages.try_now()
+    host, nodes = service._host, list(service.connected_nodes())
+    if service.local is not None or host.has_own_node:
+        nodes.append(HOST_NODE_ID)
+    orders = (
+        host.request(
+            to_node=node, namespace=CHANNELS, type="try_now", timeout=TELL_SECONDS
+        )
+        for node in nodes
+    )
+    await asyncio.gather(*orders, return_exceptions=True)
 
 
 def _try_to(close: Callable[[], None]) -> None:

@@ -6,7 +6,12 @@ from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 
-from kohakuterrarium.computer.android.phone.adb import AdbServer, Phone, usable
+from kohakuterrarium.computer.android.phone.adb import (
+    AdbServer,
+    Phone,
+    is_heard,
+    usable,
+)
 from kohakuterrarium.computer.android.phone.programs import Program
 from kohakuterrarium.computer.errors import (
     PlaceUnavailableError,
@@ -56,13 +61,16 @@ class RunningPhone:
         """Save everything as it is and end; what hangs is ended without saving."""
         with suppress(OSError, asyncio.TimeoutError):
             await asyncio.wait_for(_console(self.console, "kill"), SLEEP_S)
-        until = asyncio.get_running_loop().time() + SLEEP_S
-        while not usable(self.console) or not usable(self.console + 1):
-            if asyncio.get_running_loop().time() > until:
+        now = asyncio.get_running_loop().time
+        until = now() + SLEEP_S
+        while is_heard(self.console) or is_heard(self.console + 1):
+            if now() > until:
                 break
             await asyncio.sleep(ASK_EVERY_S)
-        if self._program is not None and not await self._program.ended(10):
-            await self._program.kill()
+        # It may still save after nobody can talk to it any more.
+        if self._program is not None:
+            if not await self._program.ended(max(10, until - now())):
+                await self._program.kill()
 
 
 class Starter:
