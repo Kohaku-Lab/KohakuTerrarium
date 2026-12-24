@@ -554,6 +554,8 @@ class Terrarium:
         ends_session = split
         if is_guest(c):
             split = False
+            if not c.agent.left:
+                c.agent.output_router.widgets.questions.cancel_all()
         ran = c.is_running
         if subtree:
             await c.stop(requested=False)

@@ -740,6 +740,21 @@ class TestTheWholeKt:
         }
         assert second["args"]["title"] == "Bug"
 
+    def test_only_the_name_of_a_file_too_large_for_one_request_is_sent(
+        self, seat, tmp_path, capsys
+    ):
+        for name, size in (("clip.mp4", 11 << 20), ("fix.diff", 5)):
+            (tmp_path / name).write_bytes(b"+" * size)
+        seat.answers["ask_user"] = [{"id": "q_00000a", "version": 1}]
+        shown = ("--show", "clip.mp4", "--show", "fix.diff", "--show", "https://a.b/c")
+        main(["ask", "user", "Good?", *shown])
+        assert seat.asked[-1][1]["show"] == [
+            {"name": "clip.mp4", "size": 11 << 20},
+            {"name": "fix.diff", "size": 5, "data": "KysrKys="},
+            "https://a.b/c",
+        ]
+        assert "clip.mp4 is too large" in capsys.readouterr().err
+
     def test_a_session_alone_is_enough_for_only(self, seat, capsys):
         seat.answers["wait"] = [
             news(message("no", sender="owl/ada")),

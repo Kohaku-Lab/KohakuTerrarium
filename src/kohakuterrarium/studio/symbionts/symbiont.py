@@ -4,6 +4,8 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any, NamedTuple
 
+from kohakuterrarium.builtins.tools.ask.outside import ask_from_outside
+from kohakuterrarium.builtins.tools.ask.shown import Shelf
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
@@ -20,6 +22,7 @@ from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.studio.symbionts.approvals import decide
 from kohakuterrarium.studio.symbionts.book import SymbiontBook
 from kohakuterrarium.studio.symbionts.messages import as_message, is_own
+from kohakuterrarium.studio.symbionts.questions import SymbiontDesk
 from kohakuterrarium.studio.symbionts.record import Symbiont, SymbiontFolder
 from kohakuterrarium.studio.symbionts.tools import tools
 from kohakuterrarium.terrarium.guest.requests import WAIT_AT_MOST
@@ -83,6 +86,7 @@ class LivingSymbiont:
         self.watcher = Watcher(
             service, self._engine, symbiont, clock.now, self._changed.set
         )
+        self.questions = SymbiontDesk(symbiont.id, folder, self._add)
         self._book = SymbiontBook(folder, self.watcher, clock.now, self._add)
 
     # Life
@@ -180,8 +184,19 @@ class LivingSymbiont:
         """Words of the user from its page."""
         if not text.strip():
             raise InvalidRequestError("The message is empty.")
-        entry = self._add({"kind": "user", "wake": True, "text": text})
-        self.symbiont.state.read = max(self.symbiont.state.read, entry["seq"])
+        said = {"kind": "user", "wake": True, "text": text}
+        if asked := self.questions.the_only_one():
+            said["may_answer"] = asked
+        return self._from_user(self._add(said))
+
+    def user_answers(
+        self, question: str, action: str, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """The answer of the user to something it asked."""
+        return self._from_user(self.questions.answer(question, action, values))
+
+    def _from_user(self, entry: dict[str, Any]) -> dict[str, Any]:
+        self.user_read(entry["seq"])
         self._announce()
         return entry
 
@@ -320,6 +335,11 @@ class LivingSymbiont:
             sent["text"] = f"{member.name} {waits_for(said.held_for)}"
         return sent
 
+    async def _ask_user(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Put a question or finished work to the user."""
+        desk = self.questions
+        return await ask_from_outside(body, desk, Shelf(keep=desk.keep), desk.put)
+
     async def _answer(self, target: Any, reply: ReplyCapture, asked: int) -> None:
         text = await answer_text(reply)
         path, name = target.view.path, target.member.name
@@ -453,6 +473,7 @@ _Handler = Callable[[LivingSymbiont, dict[str, Any]], Awaitable[dict[str, Any]]]
 _VERBS: dict[str, _Handler] = {
     "who": LivingSymbiont._who,
     "send": LivingSymbiont._send,
+    "ask_user": LivingSymbiont._ask_user,
     "wait": LivingSymbiont._wait,
     "read": LivingSymbiont._read,
     "listen": LivingSymbiont._listen,
