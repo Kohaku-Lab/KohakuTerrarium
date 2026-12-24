@@ -298,7 +298,7 @@ ENTRIES = (
     setting(
         "software",
         "logs",
-        "After how many days KT deletes its log files.",
+        "After how many days KT deletes its log files. kt_look at='log' reads them.",
         _logs,
         "settings",
         words=("log", "disk"),
@@ -330,6 +330,7 @@ ENTRIES = (
         "every command and every file, in all sessions.",
         _asks,
         "asking-before-changes",
+        more=running.go_on_without_asking,
         words=("ask", "approval", "permission", "allow", "permgate", "every change"),
         write=running.APPROVALS,
     ),

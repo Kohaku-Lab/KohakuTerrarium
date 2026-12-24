@@ -82,7 +82,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   await part("diary-quiet-more").trigger("click")
   expect(part("diary-quiet").text()).toContain("All tests are green.")
   await part("diary-more").trigger("click")
-  expect(part("diary-wake").text()).toContain("stop s1/helper")
+  expect(part("diary-wake").text()).toContain("s1 · stopped this session")
   expect(part("diary-wake").text()).toContain("Wrote to Notes: Go on.")
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
   URL.createObjectURL = () => "blob:x"

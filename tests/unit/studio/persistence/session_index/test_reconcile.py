@@ -453,3 +453,11 @@ def test_listing_rows_search_the_new_text_and_judge_stop_reason(idx, session_dir
     row = idx.get("labelled.kohakutr")
     assert (row["title"], row["stop_reason"]) == ("Nightly triage", "user")
     assert idx.get("plain.kohakutr")["stop_reason"] is None
+
+
+def test_a_file_another_process_is_still_making_is_not_called_damaged(session_dir):
+    path = session_dir / "new.kohakutr"
+    path.touch()
+    assert read_entry_from_disk(path) is None
+    os.utime(path, (1_700_000_000, 1_700_000_000))
+    assert read_entry_from_disk(path).damage == "unreadable"
