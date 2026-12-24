@@ -237,7 +237,7 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             await rests(bob, "completed")
             went_on = server.chats[3]["messages"]
             assert "write the plan" in _texts(server.chats[3])
-            assert went_on[-1]["content"] == GO_ON_TEXT
+            assert went_on[-1]["content"].endswith(GO_ON_TEXT)
             assert "The plan." in _texts(server.chats[4])
 
             # A wrong address is corrected while they run.

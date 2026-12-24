@@ -18,7 +18,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import ctl
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.manage.change import sessions
-from kohakuterrarium.studio.manage.targets import Target
+from kohakuterrarium.studio.manage.change.subject import Subject
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -247,11 +247,11 @@ async def test_what_was_asked_of_an_away_part_wins_over_its_return(
 
 async def test_who_manages_kt_is_told_that_it_waits(tmp_path, monkeypatch):
     async with _team_apart(tmp_path, monkeypatch) as (one, _http, lead, far):
-        target = Target(session_id=lead.graph_id, name="lead")
+        subject = Subject(lead.graph_id, "lead", lead.graph_id, lead.creature_id, "lead")
         for change, what in ((sessions.stop, "stops"), (sessions.end, "ends")):
             if change is sessions.end:
-                target = replace(target, session_id=far.graph_id)
-            told = await change(one.service, None, target, {})
+                subject = replace(subject, session_id=far.graph_id)
+            told = await change(one.service, subject, {})
             assert f"lead {what} on w1 once" in told
 
 

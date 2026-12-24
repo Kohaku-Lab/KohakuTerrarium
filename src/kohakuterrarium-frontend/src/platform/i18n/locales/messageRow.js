@@ -86,7 +86,7 @@ export default {
     "chat.row.stopped": "Stopped",
     "chat.row.error": "Error",
     "chat.stopped.repeat_refused": "The same call was refused {count} times ({tool})",
-    "chat.stopped.max_turns": "The creature has ended: it reached its limit of {count} turns",
+    "chat.stopped.max_turns": "The creature has ended: it reached the limit of its turns ({count})",
     "chat.stopped.max_tokens": "The creature has ended: it reached its limit of {limit} tokens",
     "chat.stopped.max_duration":
       "The creature has ended: it reached its limit of {seconds} seconds of work",
@@ -541,7 +541,7 @@ export default {
     "chat.row.stopped": "Gestoppt",
     "chat.row.error": "Fehler",
     "chat.stopped.repeat_refused": "Derselbe Aufruf wurde {count}-mal abgelehnt ({tool})",
-    "chat.stopped.max_turns": "Die Kreatur ist beendet: Grenze von {count} Runden erreicht",
+    "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
     "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Token erreicht",
     "chat.stopped.max_duration":
       "Die Kreatur ist beendet: Grenze von {seconds} Sekunden Arbeit erreicht",
