@@ -61,7 +61,7 @@ const tokenCount = computed(() => {
 const jobTitle = computed(() => status.runningJobs.map((j) => j.name).join(", "))
 
 const { name } = useSessionTitle({ target: () => props.target, given: () => [props.instance?.config_name] })
-const kind = computed(() => props.instance?.type ?? "agent")
+const kind = computed(() => t(props.instance?.type === "terrarium" ? "common.terrarium" : "common.agent"))
 const statusLabel = computed(() => statusWord(props.instance?.status ?? "unknown"))
 const statusColor = computed(
   () =>

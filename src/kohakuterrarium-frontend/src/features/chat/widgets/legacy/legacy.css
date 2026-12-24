@@ -5,6 +5,16 @@
   padding: 0.625rem 0.75rem;
   margin: 0.5rem 0;
   background: var(--color-card, rgba(160, 160, 160, 0.04));
+  overflow-wrap: anywhere;
+}
+/* A long answer takes a second line. */
+.ui-event-card .el-button.el-button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--el-component-size);
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
 }
 /* The rows space their buttons with a gap; a wrapped button starts at the left edge. */
 .ui-event-card .el-button + .el-button {

@@ -8,8 +8,8 @@
     <div v-if="spec.body" class="text-sm py-2 px-1">
       <MarkdownRenderer :content="spec.body" :breaks="true" :origin="markdownOrigin" />
     </div>
-    <div v-if="(spec.fields || []).length" class="grid gap-x-3 gap-y-1 my-2 px-1" :style="{ gridTemplateColumns: anyInlineField ? '1fr 1fr' : '1fr' }">
-      <div v-for="(f, i) in spec.fields" :key="i" class="text-xs" :style="!f.inline ? { gridColumn: '1 / -1' } : {}">
+    <div v-if="(spec.fields || []).length" class="grid gap-x-3 gap-y-1 my-2 px-1" :style="{ gridTemplateColumns: anyInlineField ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }">
+      <div v-for="(f, i) in spec.fields" :key="i" class="min-w-0 text-xs" :style="!f.inline ? { gridColumn: '1 / -1' } : {}">
         <span class="font-semibold text-warm-500">{{ f.label }}:</span> {{ f.value }}
       </div>
     </div>

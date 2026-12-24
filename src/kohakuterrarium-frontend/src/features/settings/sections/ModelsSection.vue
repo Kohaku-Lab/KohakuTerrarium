@@ -4,9 +4,9 @@
       <h2 class="kt-section-title text-lg font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
       <p v-if="hint" class="mt-1 text-sm text-warm-500 leading-relaxed">{{ hint }}</p>
     </header>
-    <div class="flex-1 min-h-0 flex flex-col gap-3" :class="page ? '' : 'px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3'">
+    <div class="models-room flex-1 min-h-0 flex flex-col gap-3" :class="page ? '' : 'px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3'">
       <CompactModel v-if="!page" :backends="backends" class="shrink-0" />
-      <div class="flex-1 min-h-0 flex overflow-hidden" :class="page ? '' : 'kt-v2-card'">
+      <div class="flex-1 min-h-0 flex overflow-hidden" :class="[page ? '' : 'kt-v2-card', { 'models-panes': !isCompact, 'is-open': models.open.value }]">
         <aside v-if="!isCompact || !models.open.value" class="kt-v2-edge min-h-0" :class="isCompact ? 'w-full' : 'w-80 shrink-0 border-r'">
           <ModelList v-model:query="models.query.value" v-model:filter="models.filter.value" :groups="models.groups.value" :total="models.presets.value.length" :shown-count="models.shownCount.value" :selected-key="models.selectedKey.value" @select="models.select" @discover="discoveryOpen = true" @new-blank="models.startBlank" @new-existing="pickerOpen = true" @clone="(preset) => models.startFrom(preset)" @set-default="models.setDefault" @delete="models.remove" />
         </aside>
@@ -72,3 +72,27 @@ watch(() => props.backends, models.load)
 
 defineExpose({ models })
 </script>
+
+<style scoped>
+.models-room {
+  container-type: inline-size;
+}
+/* Without room for two panes the list has all of it, and an opened model comes below the list. */
+@container (max-width: 40rem) {
+  .models-panes {
+    flex-direction: column;
+  }
+  .models-panes > aside {
+    flex: 1 1 0;
+    width: 100%;
+    border-right: 0;
+  }
+  .models-panes > section {
+    flex: 2 1 0;
+    border-top: 1px solid var(--v2-line);
+  }
+  .models-panes:not(.is-open) > section {
+    display: none;
+  }
+}
+</style>

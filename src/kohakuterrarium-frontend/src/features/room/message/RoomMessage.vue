@@ -200,7 +200,7 @@ function onContextMenu(event) {
 .room-name-face {
   width: 1.25rem;
   height: 1.25rem;
-  font-size: 0.65rem;
+  font-size: var(--kt-fs-micro);
 }
 .room-name-button {
   min-width: 0;
@@ -327,7 +327,10 @@ function onContextMenu(event) {
   text-align: end;
 }
 .room-answered .room-more {
+  max-width: 100%;
   min-height: 0;
+  overflow-wrap: anywhere;
+  text-align: inherit;
   font-size: inherit;
 }
 .room-unheard {

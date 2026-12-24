@@ -1,13 +1,16 @@
 <template>
   <header ref="barEl" class="kt-v2-chrome shrink-0 h-11 flex items-end gap-3 px-3">
-    <div class="self-center flex items-center gap-2 min-w-0 max-w-56">
+    <div class="h-9 flex items-center gap-2 min-w-0 max-w-56">
       <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="state" /></span>
-      <InlineName ref="nameEl" class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
-      <span v-if="config" class="shrink-[2] truncate text-xs text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
+      <!-- The configuration goes out of sight as a whole when the name needs the room. -->
+      <div class="min-w-0 h-5 overflow-hidden flex flex-wrap items-center gap-x-2">
+        <InlineName ref="nameEl" class="max-w-full leading-5 text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
+        <span v-if="config" class="max-w-full truncate leading-5 text-xs text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
+      </div>
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
-    <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
-    <button v-if="!away" class="self-center w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
+    <div class="h-9 flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
+    <button v-if="!away" class="mb-1 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
 </template>
 

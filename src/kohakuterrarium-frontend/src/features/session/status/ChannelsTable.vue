@@ -23,9 +23,9 @@
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="row.name" class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40 cursor-pointer" :data-test="`status-channel-${row.name}`" @click="openChat(row.name)">
-          <td class="px-4 py-2 font-medium text-warm-800 dark:text-warm-100"><span class="text-aquamarine mr-1">#</span>{{ row.name }}</td>
-          <td class="px-2 py-2 text-warm-600 dark:text-warm-300">{{ row.senders.join(", ") || "—" }}</td>
-          <td class="px-2 py-2 text-warm-600 dark:text-warm-300">{{ row.listeners.join(", ") || "—" }}</td>
+          <td class="px-4 py-2 truncate w-1/3 max-w-0 font-medium text-warm-800 dark:text-warm-100"><span class="text-aquamarine mr-1">#</span>{{ row.name }}</td>
+          <td class="px-2 py-2 truncate w-1/3 max-w-0 text-warm-600 dark:text-warm-300">{{ row.senders.join(", ") || "—" }}</td>
+          <td class="px-2 py-2 truncate w-1/3 max-w-0 text-warm-600 dark:text-warm-300">{{ row.listeners.join(", ") || "—" }}</td>
           <td class="px-2 py-2 text-right">
             <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-1.5 rounded-full bg-amber-shadow text-white text-[10px] font-bold">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
           </td>

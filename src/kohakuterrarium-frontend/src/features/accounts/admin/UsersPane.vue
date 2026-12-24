@@ -56,12 +56,12 @@
           <el-switch :model-value="row.is_active" @change="(v) => onActive(row, v)" />
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.created')" width="150">
+      <el-table-column :label="t('admin.users.created')" width="180">
         <template #default="{ row }">
           <span class="text-[12px] text-warm-400">{{ formatTs(row.created_at) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.lastLogin')" width="150">
+      <el-table-column :label="t('admin.users.lastLogin')" width="180">
         <template #default="{ row }">
           <span class="text-[12px] text-warm-400">{{ formatTs(row.last_login_at) }}</span>
         </template>

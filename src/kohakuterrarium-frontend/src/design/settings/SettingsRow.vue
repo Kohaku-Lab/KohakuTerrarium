@@ -1,19 +1,19 @@
 <template>
-  <div class="px-4 py-3 flex items-center gap-4" :class="inline ? '' : 'max-md:flex-col max-md:items-stretch max-md:gap-2'">
-    <div class="flex-1 min-w-0">
+  <div class="px-4 py-3 flex items-center gap-4" :class="inline ? '' : 'flex-wrap gap-y-2 max-md:flex-col max-md:items-stretch max-md:gap-2'">
+    <div class="flex-1 min-w-0 [overflow-wrap:anywhere]" :class="inline ? '' : 'md:basis-48'">
       <div class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ title }}</div>
       <div v-if="hint" class="kt-text-caption mt-0.5 text-warm-500 break-words">{{ hint }}</div>
       <slot name="detail" />
       <div v-if="status" class="kt-text-caption mt-1" :class="TONES[tone]" data-row-status>{{ status }}</div>
     </div>
-    <div v-if="$slots.default" class="shrink-0 flex items-center gap-2 max-md:flex-wrap empty:hidden"><slot /></div>
+    <div v-if="$slots.default" class="shrink-0 max-w-full flex items-center gap-2 max-md:flex-wrap empty:hidden"><slot /></div>
   </div>
 </template>
 
 <script setup>
 /**
  * One setting: title, hint and an optional status line on the left, its control on the right.
- * The control drops under the text on phones unless `inline` (a switch is small enough to stay).
+ * The control drops under the text on phones and where the text gets too narrow, unless `inline` (a switch is small enough to stay).
  */
 defineProps({
   title: { type: String, required: true },

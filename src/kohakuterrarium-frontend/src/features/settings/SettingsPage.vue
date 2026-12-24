@@ -12,7 +12,7 @@
           <template #aside><NodeScope v-model="providerNode" /></template>
           <div class="flex flex-col gap-4">
             <div v-if="providerNode === '_host'" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-test="providers-show">
-              <p class="provider-section-hint flex-1 min-w-60">{{ t("connect.providers") }}</p>
+              <p class="provider-section-hint !mt-0 flex-1 min-w-60">{{ t("connect.providers") }}</p>
               <KButton @click="connectModel({ show: true })">{{ t("connect.show") }}</KButton>
             </div>
             <section v-if="oauthBackends.length" class="kt-v2-card p-4 provider-section" data-place="subscriptions" data-provider-section="oauth">
@@ -787,7 +787,7 @@ function onOpenDrives() {
   border-radius: 0.25rem;
   background: var(--el-fill-color-light);
   color: var(--el-text-color-placeholder);
-  font-size: 0.625rem;
+  font-size: var(--kt-fs-micro);
   line-height: 1rem;
   padding: 0 0.375rem;
 }

@@ -33,7 +33,7 @@
       <tbody>
         <template v-for="row in rows" :key="row.name">
           <tr class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40" :data-test="`status-agent-${row.name}`">
-            <td class="px-4 py-2">
+            <td class="px-4 py-2 w-full max-w-0 min-w-40">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="row.state" /></span>
                 <span class="font-medium truncate" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ row.name }}</span>
