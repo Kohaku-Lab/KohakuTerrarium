@@ -25,6 +25,7 @@ export class OwnStates {
       id,
       state: this._merge(known?.state, patch),
       unsent: this._merge(known?.unsent, patch),
+      send,
     }
     entry.timer = setTimeout(() => {
       send(entry.unsent)
@@ -32,6 +33,15 @@ export class OwnStates {
       entry.timer = setTimeout(() => this._entries.delete(key), OWN_STATE_SETTLE_MS)
     }, this._debounceMs)
     this._entries.set(key, entry)
+  }
+
+  /** Send now what still waits for that. */
+  flush() {
+    for (const entry of this._entries.values()) {
+      clearTimeout(entry.timer)
+      if (entry.unsent) entry.send(entry.unsent)
+    }
+    this._entries.clear()
   }
 
   /** ``[id, state]`` of everything set in ``tab`` that has not settled. */

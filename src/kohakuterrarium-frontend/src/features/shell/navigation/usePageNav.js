@@ -1,5 +1,6 @@
 import { onBeforeUnmount, watch } from "vue"
 
+import { addressOf } from "@/features/shell/places/placeAddress"
 import { currentPages, savedPages, setPages } from "@/platform/navigation/touchHistory"
 
 /**
@@ -8,7 +9,8 @@ import { currentPages, savedPages, setPages } from "@/platform/navigation/touchH
  * pages that are open. `restore(saved, id)` makes the pages behind `id` after a load and
  * `next(pages, id)` those once it is shown; `how` is what `setPages` asks for.
  */
-export function usePageNav({ shown, open, restore, next, how }) {
+export function usePageNav({ shown, open, restore, next, how: ways }) {
+  const how = { ...ways, address: addressOf }
   watch(
     [shown, open],
     ([id]) => {

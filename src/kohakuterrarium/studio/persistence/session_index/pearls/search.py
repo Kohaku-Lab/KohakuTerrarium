@@ -2,6 +2,7 @@
 
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.pearls.words import passage
@@ -16,6 +17,8 @@ from kohakuterrarium.studio.persistence.session_index.pearls.collect import (
     collect_pearls,
 )
 from kohakuterrarium.studio.persistence.session_index.pearls.texts import PearlTexts
+from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 MAX_LIST_LIMIT = 1000
 _SESSION_FIELDS = (
@@ -68,15 +71,23 @@ def search_pearls(
     return {
         "pearls": page,
         "sessions": {
-            name: {field: row.get(field) for field in _SESSION_FIELDS}
-            for name, row in shelf.sessions.items()
-            if name in shown
+            name: _shown(row) for name, row in shelf.sessions.items() if name in shown
         },
         "projects": _projects(shelf),
         "total": len(found.pearls),
         "cut": found.cut,
         "unread": shelf.unread + len(texts.unread),
     }
+
+
+def _shown(row: dict[str, Any]) -> dict[str, Any]:
+    return {field: row.get(field) for field in _SESSION_FIELDS}
+
+
+def session_row(index: SessionIndex, path: Path) -> dict[str, Any]:
+    """The session at ``path`` as :func:`search_pearls` names it."""
+    row = index.get(path.name) or {}
+    return {**_shown(row), "name": normalize_session_stem(path)}
 
 
 def _find(
@@ -175,4 +186,4 @@ def _projects(shelf: Shelf) -> list[dict[str, str]]:
     ]
 
 
-__all__ = ["MAX_LIST_LIMIT", "search_pearls"]
+__all__ = ["MAX_LIST_LIMIT", "session_row", "search_pearls"]

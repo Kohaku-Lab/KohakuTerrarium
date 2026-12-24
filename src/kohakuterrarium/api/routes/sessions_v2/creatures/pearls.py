@@ -29,12 +29,14 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 delete_pearl_of = deferred(
-    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_of"
+    "kohakuterrarium.studio.sessions.pearls.deletion:delete_pearl_of"
 )
 
 delete_pearl_there = deferred(
-    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_there"
+    "kohakuterrarium.studio.sessions.pearls.deletion:delete_pearl_there"
 )
+
+saved_as = deferred("kohakuterrarium.studio.sessions.pearls.reading:saved_as")
 
 logger = get_logger(__name__)
 
@@ -161,6 +163,18 @@ async def list_pearls(
     return await _read(
         service, session_id, creature_id, "list_pearls", branch_view=view
     )
+
+
+@router.get(_BASE + "/saved-as")
+async def read_saved_names(
+    session_id: str,
+    creature_id: str,
+    service: TerrariumService = Depends(get_service),
+):
+    """The ``session`` and ``creature`` its pearls have in ``/api/pearls``."""
+    cid, copy = await place_to_read(service, session_id, creature_id)
+    node = HOST_NODE if copy else await machine_of(service, cid)
+    return await saved_as(service, node, cid, copy)
 
 
 @router.get(_VERSION)

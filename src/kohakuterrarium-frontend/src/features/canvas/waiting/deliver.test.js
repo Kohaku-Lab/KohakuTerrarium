@@ -95,6 +95,21 @@ describe("a text that waited for its machine", () => {
     expect([kept(), notices()]).toEqual([undefined, []])
   })
 
+  it.each([200, 423])("is saved in its session while that is stopped: %s", async (first) => {
+    write()
+    sessionAPI.getActive.mockRejectedValue(fails(404))
+    sessionAPI.getAway.mockRejectedValue(fails(404))
+    sessionAPI.describeDeletion.mockResolvedValue({})
+    // Another program has it open for a while.
+    if (first !== 200) pearlsAPI.save.mockRejectedValueOnce(fails(first))
+    await look()
+    await look()
+    const names = { session, creature: "alice", pearl: "w1" }
+    expect(pearlsAPI.save).toHaveBeenCalledWith(names, "w1", expect.anything())
+    expect(texts()).toEqual(["old", "mine"])
+    expect([kept(), notices()]).toEqual([undefined, []])
+  })
+
   it("is not saved again when the answer to the save was lost", async () => {
     write()
     const save = pearlsAPI.save.getMockImplementation()
@@ -163,7 +178,6 @@ describe("a text that waited for its machine", () => {
 
   it.each([
     ["the machine is away", 404, { session_id: "x", creatures: [] }, {}, 0],
-    ["the session is stopped", 404, null, {}, 1],
     ["the server does not answer", 503, null, {}, 0],
     ["the session is deleted", 404, null, null, 1],
   ])("is kept, and told where it cannot arrive: %s", async (_, active, away, saved, told) => {

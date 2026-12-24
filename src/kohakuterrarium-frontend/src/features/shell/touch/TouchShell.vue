@@ -41,7 +41,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * The phone's shell: one page at a time under one header, the main pages
  * in a bar at the bottom, and the sheet of everything that waits for the user.
  * A tablet has two columns: the sessions with that bar, and the page that is
- * open. The Lab and a session draw their own header.
+ * open. The Lab, a session and a pearl draw their own header.
  */
 const UPRIGHT_MAX = 480
 const LIST_WIDTH = "calc(320px + env(safe-area-inset-left, 0px))"
@@ -69,7 +69,7 @@ const title = computed(() => {
   if (!SESSION_KINDS.includes(tab.kind)) return tabTitle(tab, t)
   return sessionTitle.label.value || tabTitle({ ...tab, config_name: sessionTitle.name.value }, t)
 })
-const hasOwnHeader = computed(() => ["dashboard", "attach"].includes(tabs.activeTab?.kind))
+const hasOwnHeader = computed(() => ["dashboard", "attach", "pearl"].includes(tabs.activeTab?.kind))
 // A phone on its side has about 170 px left above the keyboard: all of it goes to the page.
 const cramped = computed(() => keyboard.isOpen.value && width.value > UPRIGHT_MAX)
 
