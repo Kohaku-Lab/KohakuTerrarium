@@ -16,9 +16,10 @@ from kohakuterrarium.cli.config.prompts import (
 from kohakuterrarium.cli.config.prompts import (
     prompt_variation_groups as _prompt_variation_groups,
 )
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
-    load_profiles,
     unresolved_model,
 )
 from kohakuterrarium.studio.identity.llm.default import (
@@ -38,75 +39,54 @@ from kohakuterrarium.studio.identity.settings import config_paths
 
 
 def list_cli(include_builtins: bool = False) -> int:
-    """List user presets and optionally built-in models."""
-    default_name = get_default()
-
-    def _print_row(entry: dict[str, Any]) -> None:
-        """Print one model summary row."""
-        marker = "*" if entry["name"] == default_name else ""
-        group_summary = ",".join(sorted((entry.get("variation_groups") or {}).keys()))
-        avail = "✓" if entry.get("available") else "·"
-        print(
-            f"{avail} {entry['name']:<24} "
-            f"{entry['provider']:<14} "
-            f"{entry['model']:<32} "
-            f"{group_summary:<18} {marker}"
-            f"{' (its provider is gone)' if entry.get('provider_missing') else ''}"
-        )
-
-    if include_builtins:
-        entries = list_all_models()
-        print(f"Profiles file: {config_paths()['llm_profiles']}")
-        print()
-        print(
-            f"  {'Name':<24} {'Provider':<14} {'Model':<32} {'Groups':<18} {'Default'}"
-        )
-        print("-" * 100)
-        user_entries = [e for e in entries if e.get("source") == "user"]
-        builtin_entries = [e for e in entries if e.get("source") != "user"]
-        if user_entries:
-            print("# User presets")
-            for entry in sorted(user_entries, key=lambda e: e["name"]):
-                _print_row(entry)
-            print()
-        if builtin_entries:
-            print("# Built-in presets")
-            for entry in sorted(
-                builtin_entries, key=lambda e: (e["provider"], e["name"])
-            ):
-                _print_row(entry)
-        print()
-        print("Legend: ✓ = API key/OAuth configured   · = not available   * = default")
-        return 0
-
-    profiles = load_profiles()
-    if not profiles:
-        print("No user-defined LLM presets.")
-        print(f"Profiles file: {config_paths()['llm_profiles']}")
-        print()
-        print("Tip: `kt config llm list --all` to include built-in presets.")
-        return 0
-    print(f"Profiles file: {config_paths()['llm_profiles']}")
+    """List the user's presets and the built-in ones they can use, or every one."""
+    entries = sorted(
+        (
+            entry
+            for entry in list_all_models()
+            if include_builtins or entry["source"] == "user" or entry["available"]
+        ),
+        key=lambda entry: (entry["source"] != "user", entry["provider"], entry["name"]),
+    )
+    print(say("Models are kept in {path}", path=config_paths()["llm_profiles"]))
     print()
-    print(f"  {'Provider/Name':<36} {'Model':<32} {'Groups':<18} {'Default'}")
-    print("-" * 100)
-    for (provider, name), profile in sorted(profiles.items()):
-        identifier = f"{provider}/{name}"
-        marker = "*" if default_name in {identifier, name} else ""
-        preset = get_preset_definition(name, provider)
-        group_summary = (
-            ",".join(sorted((preset.variation_groups or {}).keys())) if preset else ""
-        )
-        print(
-            f"  {identifier:<36} "
-            f"{profile.model:<32} "
-            f"{group_summary:<18} {marker}"
-            f"{'' if profile.backend_type else ' (its provider is gone)'}"
-        )
+    if entries:
+        _print_models(entries)
+    else:
+        print(say("No provider is set up yet, so no model can be used."))
+        print(say("Set one up: {command}", command="kt login"))
     print()
-    print("Tip: `kt config llm list --all` to include built-in presets.")
-    print("Tip: Reference models as 'provider/name' (e.g. 'codex/gpt-6-sol').")
+    if not include_builtins:
+        command = "kt model list --all"
+        print(say("Those of every provider KT knows: {command}", command=command))
     return 0
+
+
+def _print_models(entries: list[dict[str, Any]]) -> None:
+    """One line for each model: usable, name, what the provider calls it, variations."""
+    rows = [
+        (
+            f"{entry['provider']}/{entry['name']}",
+            entry["model"],
+            ", ".join(sorted(entry.get("variation_groups") or {})),
+        )
+        for entry in entries
+    ]
+    names, models = (max(cells(row[column]) for row in rows) for column in (0, 1))
+    for entry, (name, model, variations) in zip(entries, rows):
+        line = (
+            f"{'✓' if entry['available'] else '·'} {name:<{names}}  {model:<{models}}"
+        )
+        if variations:
+            line += f"  @{variations}"
+        if entry["is_default"]:
+            line += f"  * {say('default')}"
+        if entry.get("provider_missing"):
+            line += f"  ({say('its provider is gone')})"
+        print(line.rstrip())
+    if not all(entry["available"] for entry in entries):
+        print()
+        print(say("✓ can be used   · its provider has no key yet"))
 
 
 def show_cli(name: str) -> int:
