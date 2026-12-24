@@ -61,7 +61,7 @@ kt mcp-serve start --temporary
 
 OpenAI 不时会改动这些菜单，目前的步骤以[他们的说明](https://developers.openai.com/api/docs/guides/custom-mcp-server)为准。在公司的 ChatGPT 工作区中，能不能添加服务器由管理员决定。
 
-持有这个 URL 的任何人都能在这台电脑上读写文件和运行命令，注册的目录以外也可以，所以要像密码一样保管。ChatGPT 默认会在使用可能造成变更的工具之前先询问。电脑开着而且服务器在运行时才能连接：电脑重启后，再运行一次 `kt mcp-serve start`；使用固定网址时 URL 不变。如果你已经用同一个 ngrok 网址[在外面使用](use-from-outside.md) KT，两者只能开一个。
+持有这个 URL 的任何人都能在这台电脑上读写文件和运行命令，注册的目录以外也可以，所以要像密码一样保管。ChatGPT 默认会在使用可能造成变更的工具之前先询问。电脑开着而且服务器在运行时才能连接：电脑重启后，再运行一次 `kt mcp-serve start`；使用固定网址时 URL 不变。如果 KT 的网页也用[在外面使用](use-from-outside.md)开着同一个固定网址，请见[两个程序用同一个网址](#两个程序用同一个网址)。
 
 ### 日常使用：固定网址
 
@@ -252,12 +252,22 @@ kt mcp-serve status --json
 | `public_checked_at` | 最近一次公网检查的 Unix 时间戳（秒）。检查通过后约每 10 秒复查一次，未通过时约每 2 秒重试 |
 | `public_origin` | 当前的公开网址；临时网址尚未取得时，以及在 `openai` 模式下，为 `null` |
 | `address_changed` | 只在使用临时网址时出现：启动之后网址是否换过 |
+| `address_shared` | 同一个 KT 文件夹的网页是否也开着这个网址，见[两个程序用同一个网址](#两个程序用同一个网址) |
 | `from_setup` | 运行中的实例是否使用已保存的配置启动；另外开启的临时网址为 `false` |
 | `management` | 本地管理通道的状态，用于运行中的 `workspace` 命令；`state` 为 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
 | `error` | 最近一次错误信息，不含密钥 |
 | `home_dir` / `record_path` | 所属配置环境 / 端点记录 `connection.json` 的完整路径 |
 
 如果等待到期时监督进程还未接管实例，启动命令会回收该子进程并报告错误。较慢的宿主机可增加 `--wait` 后重试。
+
+### 两个程序用同一个网址
+
+KT 的网页（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以设置成同一个固定网址：你在 Cloudflare 的域名、ngrok 网址，或 OpenAI 的隧道。两边都照样启动，而且只要另一边还在，各自都会说明：这里是 `start` 和 `status`，网页则在 **设置 → 在外面使用**。只会查看同一个 KT 文件夹，变动会在几秒内显示。
+
+- **Cloudflare 和 OpenAI** 可能把每个请求送到两者中的任何一个，所以 agent 可能碰到它没预期的文件夹或登录，网址检查也可能偶尔失败。
+- **ngrok** 只会把网址连到其中一个；另一个会被拒绝，直到前一个停止。
+
+请停止不需要的那一个：`kt mcp-serve stop`，或在网页上按 **关闭**。要同时使用两者，请让它们各用一个网址。
 
 ## 注册与管理工作区
 

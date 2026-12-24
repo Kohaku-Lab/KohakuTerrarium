@@ -9,6 +9,7 @@ from typing import Any
 
 from starlette.types import ASGIApp
 
+from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.remote_access.audience import Audience, State
 from kohakuterrarium.api.remote_access.check.outside import Outcome
 from kohakuterrarium.api.remote_access.entrance.address import Address
@@ -38,6 +39,7 @@ class Timing:
     again: float = 15
     longest_again: float = 300
     goodbye: float = 0.3
+    look: float = 3
 
 
 # What may be over soon: the network comes back, or another server lets go.
@@ -52,6 +54,11 @@ _PASSING = frozenset(
         "unreachable",
     }
 )
+
+
+def way_lock(folder: Path, way: Way) -> FileLock | None:
+    """Held while a way that opens again by itself is open; None for the others."""
+    return FileLock(folder / f"{way.id}.lock") if way.reopens else None
 
 
 @dataclass(frozen=True)
@@ -74,6 +81,7 @@ class Opening:
         timing: Timing,
         check: Check,
         changed: Callable[[], None],
+        shared: Callable[[], bool] = lambda: False,
     ) -> None:
         self.way = way
         self.state: State = "closed"
@@ -87,6 +95,7 @@ class Opening:
         self._timing = timing
         self._check = check
         self._changed = changed
+        self._shared = shared
         self._welcomed: list[Audience] = []
         self.gate: EntranceGate | None = None
         self._line: Line | None = None
@@ -142,7 +151,8 @@ class Opening:
         """Keep the way open; a remembered one is opened again when it was lost."""
         # Two servers with one fixed address would share out its visitors.
         way = self.way
-        lock = FileLock(self._folder / f"{way.id}.lock") if way.reopens else None
+        lock = way_lock(self._folder, way)
+        looking = asyncio.create_task(self._look_for_another())
         pause = self._timing.again
         try:
             while True:
@@ -162,9 +172,20 @@ class Opening:
                 self.reason, self.detail = None, ""
                 self._set_state("opening")
         finally:
+            looking.cancel()
             if lock is not None:
                 lock.release()
             self._set_state("closed")
+
+    async def _look_for_another(self) -> None:
+        """Say so when another program starts or stops having the address open."""
+        known = False
+        while True:
+            now = await run_in_io_executor(self._shared)
+            if now != known:
+                known = now
+                self._changed()
+            await asyncio.sleep(self._timing.look)
 
     async def _run(self, lock: FileLock | None) -> str:
         """Open the way once; returns why it closed."""
@@ -324,4 +345,4 @@ async def _unless(
         task.cancel()
 
 
-__all__ = ["Check", "Entrance", "Opening", "Timing"]
+__all__ = ["Check", "Entrance", "Opening", "Timing", "way_lock"]

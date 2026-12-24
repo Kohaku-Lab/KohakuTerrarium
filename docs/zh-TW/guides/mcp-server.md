@@ -61,7 +61,7 @@ kt mcp-serve start --temporary
 
 OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https://developers.openai.com/api/docs/guides/custom-mcp-server)為準。在公司的 ChatGPT 工作區中，能不能加入伺服器由管理員決定。
 
-持有這個 URL 的任何人都能在這台電腦上讀寫檔案和執行命令，註冊的目錄以外也可以，所以要像密碼一樣保管。ChatGPT 預設會在使用可能造成變更的工具之前先詢問。電腦開著而且伺服器在執行時才能連線：電腦重新開機後，再執行一次 `kt mcp-serve start`；使用固定網址時 URL 不變。如果你已經用同一個 ngrok 網址[在外面使用](use-from-outside.md) KT，兩者只能開一個。
+持有這個 URL 的任何人都能在這台電腦上讀寫檔案和執行命令，註冊的目錄以外也可以，所以要像密碼一樣保管。ChatGPT 預設會在使用可能造成變更的工具之前先詢問。電腦開著而且伺服器在執行時才能連線：電腦重新開機後，再執行一次 `kt mcp-serve start`；使用固定網址時 URL 不變。如果 KT 的網頁也用[在外面使用](use-from-outside.md)開著同一個固定網址，請見[兩個程式用同一個網址](#兩個程式用同一個網址)。
 
 ### 日常使用：固定網址
 
@@ -252,12 +252,22 @@ kt mcp-serve status --json
 | `public_checked_at` | 最近一次公開檢查的 Unix 時間戳記（秒）。檢查通過後約每 10 秒複查一次，未通過時約每 2 秒重試 |
 | `public_origin` | 目前的公開網址；臨時網址尚未取得時，以及在 `openai` 模式下，為 `null` |
 | `address_changed` | 只在使用臨時網址時出現：啟動之後網址是否換過 |
+| `address_shared` | 同一個 KT 資料夾的網頁是否也開著這個網址，見[兩個程式用同一個網址](#兩個程式用同一個網址) |
 | `from_setup` | 執行中的實例是否使用已儲存的設定啟動；另外開啟的臨時網址為 `false` |
 | `management` | 本機管理通道的狀態，用於執行中的 `workspace` 命令；`state` 為 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
 | `error` | 最近一次錯誤訊息，不含密鑰 |
 | `home_dir` / `record_path` | 所屬設定環境 / 端點紀錄 `connection.json` 的完整路徑 |
 
 如果等待到期時監督程序尚未接管實例，啟動命令會回收該子程序並回報錯誤。較慢的主機可增加 `--wait` 後重試。
+
+### 兩個程式用同一個網址
+
+KT 的網頁（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以設定成同一個固定網址：你在 Cloudflare 的網域、ngrok 網址，或 OpenAI 的通道。兩邊都照樣啟動，而且只要另一邊還在，各自都會說明：這裡是 `start` 和 `status`，網頁則在 **設定 → 在外面使用**。只會查看同一個 KT 資料夾，變動會在幾秒內顯示。
+
+- **Cloudflare 和 OpenAI** 可能把每個請求送到兩者中的任何一個，所以 agent 可能碰到它沒預期的資料夾或登入，網址檢查也可能偶爾失敗。
+- **ngrok** 只會把網址連到其中一個；另一個會被拒絕，直到前一個停止。
+
+請停止不需要的那一個：`kt mcp-serve stop`，或在網頁上按 **關閉**。要同時使用兩者，請讓它們各用一個網址。
 
 ## 註冊與管理工作區
 

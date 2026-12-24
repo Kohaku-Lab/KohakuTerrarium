@@ -14,6 +14,7 @@ import uvicorn
 from mcp.types import LATEST_PROTOCOL_VERSION
 
 from kohakuterrarium.api.mcp_tools import create_app
+from kohakuterrarium.api.remote_access.shared_address import has_open
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import (
     management_snapshot,
@@ -32,6 +33,9 @@ from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
 
 logger = logging.getLogger(__name__)
+
+# How often to look whether the page has the same address open, in seconds.
+_LOOK_SECONDS = 3
 
 
 async def _publish(store, snapshot):
@@ -146,6 +150,24 @@ async def _note_address(store, record, run_id: str, security, origin) -> bool:
     return True
 
 
+async def _look_at_page(store: EndpointStore, record, snapshot) -> None:
+    """Note in ``snapshot`` whether KT's page has the address of this run open too."""
+    if not record.place:
+        return
+    try:
+        shared = await asyncio.to_thread(has_open, store.home_dir, record.place)
+    except OSError:
+        logger.warning("Could not look whether the page has the address open")
+    else:
+        snapshot["address_shared"] = shared
+
+
+async def _keep_looking(store: EndpointStore, record, snapshot) -> None:
+    while True:
+        await asyncio.sleep(_LOOK_SECONDS)
+        await _look_at_page(store, record, snapshot)
+
+
 async def _monitor(
     store, record, server, serving, snapshot, management, health, security=None
 ):
@@ -157,6 +179,8 @@ async def _monitor(
     snapshot.update(
         tunnel_state="external" if record.tunnel == "external" else "starting"
     )
+    await _look_at_page(store, record, snapshot)
+    looking = asyncio.create_task(_keep_looking(store, record, snapshot))
     try:
         while not serving.done() and not stop_requested(store, snapshot["run_id"]):
             now = time.monotonic()
@@ -250,6 +274,8 @@ async def _monitor(
             await _publish(store, snapshot)
             await asyncio.sleep(0.25)
     finally:
+        looking.cancel()
+        await asyncio.gather(looking, return_exceptions=True)
         if probing is not None:
             probing.cancel()
             await asyncio.gather(probing, return_exceptions=True)
@@ -342,6 +368,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
         snapshot.update(
             local_ready=False,
             public_ready=False,
+            address_shared=False,
             tunnel_pid=None,
             updated_at=time.time(),
             management={"protocol_version": 1, "state": "stopped"},

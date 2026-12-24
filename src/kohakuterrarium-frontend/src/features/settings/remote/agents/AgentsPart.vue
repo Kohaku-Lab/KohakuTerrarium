@@ -17,6 +17,7 @@
           <KButton size="sm" :disabled="remote.busy" data-control="agents.close" data-action="close-agents" @click="remote.closeForAgents()">{{ t("remote.close") }}</KButton>
         </div>
         <p v-if="agents.way === 'cloudflare_quick'" class="kt-text-caption text-warm-500">{{ t("remote.agents.quickEnds") }}</p>
+        <SharedAddress :way="used" />
       </div>
     </SettingsGroup>
 
@@ -49,6 +50,7 @@
       <div class="-mt-2 flex items-center gap-3 flex-wrap">
         <KButton variant="primary" :disabled="remote.busy || !ready || Boolean(downloading)" data-control="agents.open" data-action="open-agents" @click="open">{{ t("remote.open") }}</KButton>
         <p class="kt-text-caption" :class="problem ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-500'" data-agents-hint>{{ hint }}</p>
+        <SharedAddress v-if="chosen === used?.id" :way="used" />
       </div>
     </template>
   </div>
@@ -63,6 +65,7 @@ import AddAgent from "@/features/settings/remote/agents/AddAgent.vue"
 import AgentRow from "@/features/settings/remote/agents/AgentRow.vue"
 import FolderChoice from "@/features/settings/remote/agents/FolderChoice.vue"
 import { agreesToDownload, megabytes } from "@/features/settings/remote/askDownload"
+import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
@@ -79,6 +82,9 @@ const isTunnel = computed(() => agents.value.way === "openai")
 const active = computed(() => agents.value.state !== "closed")
 const requests = computed(() => agents.value.requests)
 const ways = computed(() => remote.status.ways.filter(({ serves }) => serves.includes("agents")))
+
+/** The way the agents come in through, or came in last. */
+const used = computed(() => ways.value.find((one) => one.id === agents.value.way))
 
 const chosen = ref(agents.value.way || ways.value.find((one) => one.address)?.id || "")
 const way = computed(() => ways.value.find((one) => one.id === chosen.value))
