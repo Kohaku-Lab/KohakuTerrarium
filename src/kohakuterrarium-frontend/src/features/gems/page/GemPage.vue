@@ -115,7 +115,7 @@ watch([unopened, view], ([ids, shown]) => {
 })
 
 const onWork = {
-  add: (what) => act(gemsAPI.addWork(props.id, { what })),
+  add: async (what, answered) => answered(await act(gemsAPI.addWork(props.id, { what }))),
   change: (item, values) => act(gemsAPI.changeWork(props.id, item, values)),
   remove: (item) => act(gemsAPI.removeWork(props.id, item)),
 }
