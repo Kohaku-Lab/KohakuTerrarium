@@ -1,14 +1,14 @@
 <template>
   <div ref="rootEl" class="relative mx-3 mb-1.5">
-    <button type="button" class="kt-v2-edge w-full h-9 px-2.5 rounded-lg border flex items-center gap-2 text-left hover:border-iolite/60 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40" :title="ws.root || ''" :aria-expanded="open" data-test="studio-ws-switch" @click="open = !open">
+    <button type="button" class="kt-v2-edge w-full min-h-9 py-1 px-2.5 rounded-lg border flex items-center gap-2 text-left hover:border-iolite/60 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40" :title="ws.root || ''" :aria-expanded="open" data-test="studio-ws-switch" @click="open = !open">
       <span :class="ws.summary?.is_project ? 'i-carbon-home' : 'i-carbon-folder'" class="text-warm-500 shrink-0" />
       <span class="min-w-0 flex-1">
-        <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ label || t("studioApp.ws.opening") }}</span>
+        <span class="kt-text-body leading-tight font-medium text-warm-800 dark:text-warm-100 line-clamp-2">{{ label || t("studioApp.ws.opening") }}</span>
       </span>
       <span v-if="ws.summary?.ref_prefix" class="font-mono kt-text-caption text-iolite shrink-0">{{ ws.summary.ref_prefix }}</span>
       <span class="i-carbon-chevron-sort text-warm-400 shrink-0" />
     </button>
-    <div v-if="open" class="kt-v2-float kt-v2-edge absolute left-0 right-0 top-10 z-30 rounded-lg border shadow-lg py-1 max-h-[60vh] overflow-y-auto" role="menu" data-test="studio-ws-menu">
+    <div v-if="open" class="kt-v2-float kt-v2-edge absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border shadow-lg py-1 max-h-[60vh] overflow-y-auto" role="menu" data-test="studio-ws-menu">
       <button type="button" role="menuitem" :class="ROW" data-test="studio-ws-project" @click="pick(PROJECT_REF)">
         <span class="i-carbon-home text-iolite shrink-0" />
         <span class="flex-1 truncate">{{ t("studioApp.ws.project") }}</span>
