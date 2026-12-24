@@ -3,7 +3,7 @@
 Demonstrates:
   - pre_llm_call: modify the messages list before it reaches the LLM
   - Dynamic context: inject timestamps, scratchpad data, or environment info
-  - Message format: how to add system messages to the conversation
+  - Message format: how to add a message to one request
 
 Usage in config.yaml:
     plugins:
@@ -49,7 +49,7 @@ class PromptInjectorPlugin(BasePlugin):
         self._ctx = context
 
     async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Insert one system message containing enabled static and dynamic context."""
+        """Add one message with the enabled rules and context at the end."""
         parts: list[str] = []
 
         if self._rules:
@@ -63,24 +63,10 @@ class PromptInjectorPlugin(BasePlugin):
         if not parts:
             return None
 
-        injection = {
-            "role": "system",
+        note = {
+            "role": "user",
             "content": "[Plugin: prompt_injector]\n" + "\n".join(parts),
         }
-
-        # Keep the primary system prompt first so agent identity remains authoritative.
-        insert_idx = 1
-        for i, msg in enumerate(messages):
-            if msg.get("role") == "system":
-                insert_idx = i + 1
-                break
-
-        modified = list(messages)
-        modified.insert(insert_idx, injection)
-
-        logger.debug(
-            "Injected context",
-            parts=len(parts),
-            insert_at=insert_idx,
-        )
-        return modified
+        logger.debug("Injected context", parts=len(parts))
+        # Everything before the note stays as it was, so the provider's cache holds.
+        return [*messages, note]

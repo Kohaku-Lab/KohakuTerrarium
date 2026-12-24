@@ -195,6 +195,10 @@ session saves automatically.
 
 ## What to read next
 
+- [Where a behaviour belongs](thinking-in-modules.md): a creature in a
+  group that reads every message without answering each one.
+- [A creature from scratch](creature-from-scratch.md): what each part does,
+  beginning with an empty file.
 - [Creatures](../guides/creatures.md): every config field, in context.
 - [Configuration reference](../guides/configuration.md): the exact
   schema and inheritance rules.

@@ -18,7 +18,7 @@ output module is the wrong shape. A plugin is the right shape.
 `config.yaml`:
 
 1. A **context injector** that adds the current UTC time to every LLM
-   call as a short system message.
+   call as a short message at the end.
 2. A **tool guard** that blocks any `bash` call containing `rm -rf`
    with an informative error the model can read.
 
@@ -79,27 +79,25 @@ class UTCInjectorPlugin(BasePlugin):
         self, messages: list[dict], **kwargs
     ) -> list[dict] | None:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        injection = {
-            "role": "system",
+        note = {
+            "role": "user",
             "content": f"[utc_injector] Current UTC time: {now}",
         }
-
-        # Insert after the first system message so the agent's real
-        # personality prompt stays first.
-        modified = list(messages)
-        insert_at = 1
-        for i, msg in enumerate(modified):
-            if msg.get("role") == "system":
-                insert_at = i + 1
-                break
-        modified.insert(insert_at, injection)
-        return modified
+        return [*messages, note]
 ```
 
 Notes:
 
 - `pre_llm_call` receives the full `messages` list that will be sent.
   Return a modified list to replace it, or `None` to leave it alone.
+- The note goes to the end. Everything before it stays as it was, so the
+  provider can still use its cache. A change at the front, in the system
+  prompt or right after it, makes the provider read the whole conversation
+  again.
+- Its role is `user`: some providers move every `system` message to the
+  front. It is part of this one request, and KohakuTerrarium does not save
+  it. For text the model should still see later, use
+  [`add_slip`](../reference/plugin-hooks.md).
 - `priority` is an int. Lower runs earlier in `pre_*` hooks, later in
   `post_*` hooks. `90` puts us after the framework's own hooks.
 - The `[utc_injector]` prefix is a convention so you can see which
@@ -205,7 +203,7 @@ Ask the agent a question whose answer depends on the current time:
 
 The creature should answer with a time close to *now* even though it
 has no native clock. (If your log level is `DEBUG`, you will see the
-injected system message directly.)
+injected message directly.)
 
 ### Confirm the guard
 

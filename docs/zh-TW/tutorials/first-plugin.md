@@ -13,7 +13,7 @@ tags:
 
 **完成狀態：** 你會透過 `config.yaml` 在一隻生物中接上兩個可運作的外掛：
 
-1. 一個**脈絡注入器**，把目前 UTC 時間作為簡短的 system message 加到每次 LLM 呼叫中。
+1. 一個**脈絡注入器**，把目前 UTC 時間作為一則簡短的訊息，加在每次 LLM 呼叫的最後面。
 2. 一個**工具守衛**，阻擋任何包含 `rm -rf` 的 `bash` 呼叫，並回傳模型可讀的說明性錯誤。
 
 **先決條件：**[第一隻生物](first-creature.md)，最好也看過[第一個自訂工具](first-custom-tool.md)：你應該已經熟悉如何編輯生物的 `config.yaml`，以及把 Python 檔案放在它旁邊。
@@ -65,26 +65,18 @@ class UTCInjectorPlugin(BasePlugin):
         self, messages: list[dict], **kwargs
     ) -> list[dict] | None:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        injection = {
-            "role": "system",
+        note = {
+            "role": "user",
             "content": f"[utc_injector] Current UTC time: {now}",
         }
-
-        # Insert after the first system message so the agent's real
-        # personality prompt stays first.
-        modified = list(messages)
-        insert_at = 1
-        for i, msg in enumerate(modified):
-            if msg.get("role") == "system":
-                insert_at = i + 1
-                break
-        modified.insert(insert_at, injection)
-        return modified
+        return [*messages, note]
 ```
 
 說明：
 
 - `pre_llm_call` 會收到即將送出的完整 `messages` 清單。你可以回傳修改後的清單來取代原本內容，或回傳 `None` 表示不改動。
+- 這段文字加在最後面，前面的內容都不變，供應商就能繼續用它的快取。改動前面（系統提示詞，或緊接在它後面）會讓供應商把整段對話重讀一次。
+- 角色用 `user`，因為有些供應商會把所有 `system` 訊息移到最前面。它只屬於這一次請求，KohakuTerrarium 不會存下來。如果之後也要讓模型看到，用 [`add_slip`](../reference/plugin-hooks.md)。
 - `priority` 是整數。在 `pre_*` hook 中，數值較小者先執行；在 `post_*` hook 中，數值較小者較晚執行。`90` 會讓我們排在框架內建 hook 之後。
 - `[utc_injector]` 前綴是一種慣例，這樣在記錄 messages 時，你能看出是哪個外掛貢獻了哪段內容。
 
@@ -178,7 +170,7 @@ kt run creatures/tutorial-creature --mode cli
 > what time is it right now, in UTC, to the nearest minute?
 ```
 
-即使它本身沒有時鐘，這隻生物也應該回答出接近*現在*的時間。（如果你的 log level 是 `DEBUG`，你會直接看到被注入的 system message。）
+即使它本身沒有時鐘，這隻生物也應該回答出接近*現在*的時間。（如果你的 log level 是 `DEBUG`，你會直接看到被注入的訊息。）
 
 ### 確認守衛
 
