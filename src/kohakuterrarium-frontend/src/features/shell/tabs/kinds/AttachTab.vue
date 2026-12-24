@@ -192,7 +192,7 @@ async function showAsKnownLast(id) {
 
 async function isUnsaved() {
   try {
-    await sessionAPI.describeDeletion(sessionName.value)
+    await sessionAPI.describeDeletion(props.tab.saved_name || sessionName.value)
     return false
   } catch (err) {
     // Another failure tells nothing.

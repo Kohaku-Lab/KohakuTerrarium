@@ -193,6 +193,21 @@ describe("HistoryPage: a session that runs", () => {
     await w.vm.$nextTick()
     expect(row(w, "saved").find('[data-test="history-resume"]').text()).toBe("common.resume")
   })
+
+  it("no longer says that it runs once it ended", async () => {
+    const conversations = useConversationsStore()
+    const saved = (more) => ({ sessions: [{ name: "saved", ...more }], total: 1 })
+    api.list.mockResolvedValue(saved({ lifecycle: { live: true } }))
+    conversations.rows = [liveRow()]
+    const w = mountPage()
+    await flushPromises()
+    const running = () => row(w, "saved").find('[data-test="history-status-running"]').exists()
+    expect(running()).toBe(true)
+    api.list.mockResolvedValue(saved({ stop_reason: "user", lifecycle: { live: false } }))
+    conversations.rows = []
+    await flushPromises()
+    expect(running()).toBe(false)
+  })
 })
 
 describe("HistoryPage: a running team", () => {

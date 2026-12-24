@@ -5,7 +5,11 @@
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { plainLine } from "@/features/chat/message/plainText"
-import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
+import {
+  savedSessionLabel,
+  sessionLabel,
+  writtenSummary,
+} from "@/features/shell/store/sessionLabels"
 import { dateText } from "@/platform/time/dateText"
 
 const HOST = "_host"
@@ -103,12 +107,11 @@ export function historyRow(session) {
   const recipe = savedSessionLabel(session)
   const title = (session?.title || "").trim()
   const gemId = session?.kept_by?.kind === "gem" ? session.kept_by.id : ""
-  // The prompts of a Gem are the notes that wake it, not words of the user.
-  const written = !gemId || session?.summary_source !== "heuristic"
-  const summaryText = (written && session?.summary ? session.summary : "").trim()
+  const summaryText = writtenSummary(session)
+  const present = session?.creatures?.length ? session.creatures : session?.agents || []
   const summary = plainLine(summaryText)
   const labelFrom = title ? "title" : summary ? "summary" : "recipe"
-  const label = title || summary || recipe
+  const label = sessionLabel(session) || recipe
   const preview = extractTextPreview(session?.preview, 200)
   const lastUser = (session?.last_user || "").trim()
   const lastReply = (session?.last_reply || "").trim()
@@ -128,8 +131,8 @@ export function historyRow(session) {
     config,
     chip: recipe !== label && recipe !== config ? recipe : "",
     failed: Boolean(session?.last_turn_failed),
-    agents: session?.agents?.length || 0,
-    agentNames: session?.agents || [],
+    agents: present.length,
+    agentNames: present,
     pwd: session?.pwd || "",
     pwdName: baseName(session?.pwd),
     projectId: session?.project?.id || "",

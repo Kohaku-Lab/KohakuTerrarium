@@ -99,6 +99,9 @@ describe("history rows", () => {
       forks: 2,
       hasVectorIndex: true,
     })
+    // Who left the session is in its agents, and does not count.
+    const smaller = historyRow({ name: "s", agents: ["a", "b", "c"], creatures: ["a", "Bea"] })
+    expect(smaller).toMatchObject({ agents: 2, agentNames: ["a", "Bea"] })
     expect(historyRow({ name: "solo", config_type: "agent" })).toMatchObject({
       label: "solo",
       config: "",
