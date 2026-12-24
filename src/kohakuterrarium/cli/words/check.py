@@ -148,6 +148,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "열려 있는 것: {count}",
         "Was offen ist: {count}",
     ),
+    "What is open: not known": (
+        "開放的事：不清楚",
+        "开放的事：不清楚",
+        "開いているもの: 不明",
+        "열려 있는 것: 알 수 없음",
+        "Was offen ist: nicht bekannt",
+    ),
     "What is open: nothing": (
         "開放的事：沒有",
         "开放的事：没有",

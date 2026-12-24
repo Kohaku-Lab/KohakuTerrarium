@@ -17,6 +17,7 @@ def open_things_lines() -> list[str]:
     """The findings of every running server here, else those of this machine alone."""
     findings: list[dict[str, Any]] = []
     notes = []
+    unknown = False
     for port in ports():
         answer = _ask_server(port)
         if answer is None:
@@ -25,6 +26,7 @@ def open_things_lines() -> list[str]:
                 "look in its Settings, under Check."
             )
             notes.append(say(unread, port=port))
+            unknown = True
             continue
         findings += [found for found in answer["findings"] if found not in findings]
         notes += [
@@ -35,8 +37,11 @@ def open_things_lines() -> list[str]:
         findings = [{**f.as_dict(), "node": ""} for f in machine_findings()]
     here = [{**f.as_dict(), "node": ""} for f in unread_findings(unread_settings())]
     findings += [found for found in here if found not in findings]
-    count = say("What is open: {count}", count=len(findings))
-    lines = [count if findings else say("What is open: nothing")]
+    if findings:
+        lines = [say("What is open: {count}", count=len(findings))]
+    else:
+        nothing = "What is open: not known" if unknown else "What is open: nothing"
+        lines = [say(nothing)]
     for finding in sorted(findings, key=lambda found: found["level"] != OTHERS):
         lines += _finding_lines(finding)
     return [*lines, *(f" ? {note}" for note in notes)]

@@ -445,7 +445,8 @@ so a DB leak cannot be replayed.
 
 **Settings → Check** lists what a host leaves open at the moment, such as a server
 others reach without a login or open registration, with a button for each.
-`kt doctor` prints the same list.
+`kt doctor` prints the same list, for a server that requires accounts only what the machine itself
+leaves open.
 
 | Threat | Defended by |
 |---|---|
@@ -479,6 +480,3 @@ a reverse proxy (Caddy / nginx / Traefik) in front for HTTPS.  See
   via ``LoadCredential=`` directives
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): TLS
   termination + CORS allowlist for hosted static frontends
-
-
-To run a local signed-in Antigravity CLI (``agy``) as an external creature, install the official [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) package.

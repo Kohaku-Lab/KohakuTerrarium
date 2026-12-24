@@ -239,4 +239,18 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
         "Eine Webseite, die die Kreatur besucht, könnte dann KohakuTerrarium steuern. Schalte allow_host_api in den Optionen des Browser-Plugins aus.",
     ),
+    "Settings with a value that KohakuTerrarium does not know": (
+        "有設定的值 KohakuTerrarium 看不懂",
+        "有设置的值 KohakuTerrarium 看不懂",
+        "KohakuTerrarium が理解できない値の設定があります",
+        "KohakuTerrarium이 알 수 없는 값의 설정이 있습니다",
+        "Einstellungen mit einem Wert, den KohakuTerrarium nicht kennt",
+    ),
+    "They count as not set. Behind each is what it takes: correct it where KohakuTerrarium is started, or in config.toml, and start it again.": (
+        "這些設定當作沒有設。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
+        "这些设置当作没有设。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
+        "設定されていないものとして扱います。後ろにあるのが使える値です。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
+        "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
+        "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
+    ),
 }
