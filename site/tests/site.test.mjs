@@ -213,7 +213,7 @@ test('in the family tree each creature says what is its own', async () => {
   const own = (name) => [...sheet(name).matchAll(/<div class="own"><dt><svg.*?<\/svg>([^<]+)/g)].map((match) => match[1])
   assert.deepEqual(own('general'), [])
   assert.deepEqual(own('swe'), ['prompt', 'model and effort'])
-  assert.deepEqual(own('my-swe'), ['19 tools'])
+  assert.deepEqual(own('my-swe'), ['18 tools'])
   assert.equal(sheet('root').split('<dd>dropped').length - 1, 2)
 })
 

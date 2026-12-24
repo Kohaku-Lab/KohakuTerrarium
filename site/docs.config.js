@@ -104,6 +104,7 @@ const pages = [
       "guides/split-tabs.md",
       "guides/multi-chat.md",
       "guides/canvas.md",
+      "guides/proposals.md",
       "guides/web-chat-slash-commands.md",
       "guides/chat-widgets.md",
       "guides/ui-extensions.md",
