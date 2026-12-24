@@ -200,7 +200,7 @@ class _Other:
     """Another client in the same session, as the page is: it has a line of its own."""
 
     def __init__(self, url: str, session_id: str) -> None:
-        self._url, self._id = url, session_id
+        self._url, self.id = url, session_id
 
     async def asks(self, method: str, path: str, body: Any = None) -> Any:
         ask = partial(httpx.request, method, f"{self._url}{path}", json=body)
@@ -210,11 +210,11 @@ class _Other:
         return response.json()
 
     async def does(self, what: str, **body: Any) -> Any:
-        path = f"/api/sessions/{self._id}/creatures/alice/{what}"
+        path = f"/api/sessions/{self.id}/creatures/alice/{what}"
         return await self.asks("POST", path, body)
 
     async def history(self) -> dict:
-        path = f"/api/sessions/{self._id}/creatures/alice/history"
+        path = f"/api/sessions/{self.id}/creatures/alice/history"
         return await self.asks("GET", path)
 
     async def sees(self, seen: Callable[[dict], Any], what: str) -> Any:
@@ -236,7 +236,7 @@ class _Other:
         return row["title"]
 
     async def names_it(self, title: str) -> None:
-        await self.asks("PUT", f"/api/sessions/{self._id}/title", {"title": title})
+        await self.asks("PUT", f"/api/sessions/{self.id}/title", {"title": title})
 
 
 @contextmanager
@@ -331,7 +331,7 @@ def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
         _slow("one") + "\n" + _slow("two"),
         "it goes on without me",
         "now it is done",
-        *[ScriptEntry("heard: {found}", find="(.+)")] * 3,
+        *[ScriptEntry("heard: {found}", find="(.+)")] * 4,
         _slow("never"),
         "well then",
     ]
@@ -574,6 +574,23 @@ async def _together(
     await other.names_it("named there")
     terminal.line("/rename")
     await terminal.shows("named there")
+
+    # a creature and a channel that is on screen get other names there
+    await terminal.goes_to("notes")
+    await terminal.shows("say something on #notes")
+    team = f"/api/sessions/topology/{other.id}"
+    post = f"{team}/channels/{{}}/send"
+    await other.asks("POST", post.format("notes"), {"content": "a first note"})
+    await terminal.shows("a first note")
+    await other.asks("POST", f"{team}/channels/notes/rename", {"name": "log"})
+    await terminal.shows("say something on #log", "a first note")
+    await other.asks("POST", post.format("log"), {"content": "a second note"})
+    await terminal.shows("a second note")
+    await other.does("rename", name="anna")
+    await terminal.goes_to("anna")
+    await terminal.shows("message anna")
+    terminal.line("is it you")
+    await terminal.shows("heard: is it you")
 
     # the other one stops a turn, and clears while nothing gets through
     terminal.line("once more")

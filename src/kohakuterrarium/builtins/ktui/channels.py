@@ -91,6 +91,17 @@ def open_channels(graph: Any) -> list[str]:
     return sorted(name for name, info in graph.channels.items() if not info.direct)
 
 
+def follow_names(opened: "dict[str, ChannelView]", graph: Any) -> None:
+    """The ``opened`` channels of the graph go by the names they have now."""
+    for name, info in graph.channels.items():
+        for former in reversed(info.former):
+            if former in opened and former not in graph.channels:
+                tab = opened.pop(former)
+                if name not in opened:
+                    opened[name] = tab
+                    tab.renamed(name)
+
+
 def _older_than(page: dict[str, Any]) -> str | None:
     """Where the session goes on before ``page``; None at the channel's beginning."""
     place = page.get("history_page") or {}
@@ -113,15 +124,24 @@ class ChannelView:
         self._before: str | None = None
         self._mark: Node | None = None
         self._reading = asyncio.Lock()
+        self._task: asyncio.Task = self._follows()
+
+    def _follows(self) -> asyncio.Task:
         # subscribed before the history is read, so nothing falls between (dupes are dropped)
-        events = shell.engine.subscribe(
+        events = self.shell.engine.subscribe(
             EventFilter(
                 kinds={EventKind.CHANNEL_MESSAGE},
                 graph_ids={self.graph_id},
-                channels={name},
+                channels={self.name},
             )
         )
-        self._task: asyncio.Task | None = shell.spawn(self._follow(events))
+        return self.shell.spawn(self._follow(events))
+
+    def renamed(self, name: str) -> None:
+        """The channel is called ``name`` from now on; what is drawn stays."""
+        self.name = name
+        self._task.cancel()
+        self._task = self._follows()
 
     @staticmethod
     def names(engine: Any, entry: Any) -> list[str]:

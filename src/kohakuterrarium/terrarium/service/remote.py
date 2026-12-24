@@ -919,8 +919,10 @@ class RemoteTerrariumService(
         )
         return unpack_channel_info(body["channel"])
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        body = {"graph_id": graph_id, "name": old, "new_name": new}
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, across: bool = False
+    ) -> str:
+        body = {"graph_id": graph_id, "name": old, "new_name": new, "across": across}
         answer = await self._req("rename_channel", body)
         error = answer.get("error")
         if error and error.get("kind") == "conflict" and error.get("code"):

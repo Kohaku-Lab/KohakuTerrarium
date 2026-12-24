@@ -586,7 +586,10 @@ class TerrariumRuntimeAdapter:
 
             case "rename_channel":
                 name = await self._engine.rename_channel(
-                    msg.body["graph_id"], msg.body["name"], msg.body["new_name"]
+                    msg.body["graph_id"],
+                    msg.body["name"],
+                    msg.body["new_name"],
+                    across=bool(msg.body.get("across")),
                 )
                 return {"name": name}
 

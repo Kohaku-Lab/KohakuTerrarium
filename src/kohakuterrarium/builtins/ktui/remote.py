@@ -404,7 +404,7 @@ class RemoteSession(FrameDispatch):
             await self._refresh(announce)
 
     async def _refresh(self, announce: bool) -> None:
-        before = self.session_id
+        session = self.session_id
         try:
             listed = await self._members()
         except NotRunning as exc:
@@ -416,7 +416,7 @@ class RemoteSession(FrameDispatch):
             raise
         self.running = True
         seen, met = set(), []
-        moved = changed = self.session_id != before
+        moved = changed = self.session_id != session
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:
@@ -424,9 +424,10 @@ class RemoteSession(FrameDispatch):
             seen.add(cid)
             self.moved.pop(cid, None)
             if (creature := self.creatures.get(cid)) is not None:
-                was_away, heard = absence_of(creature) is not None, creature.hearing
+                was_away = absence_of(creature) is not None
+                before = creature.name, creature.hearing
                 creature.update(info)
-                changed = changed or creature.hearing != heard
+                changed = changed or (creature.name, creature.hearing) != before
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False
@@ -459,8 +460,11 @@ class RemoteSession(FrameDispatch):
             channels = []
         names = {c.get("name") for c in self.channels}
         self.channels = [c for c in channels or [] if c.get("name")]
+        there = {c["name"] for c in self.channels}
         for c in self.channels:
-            self.channel_history.setdefault(c["name"], [])
+            said = self.channel_history.setdefault(c["name"], [])
+            for former in {*(c.get("former_names") or ())} - there:
+                said[:0] = self.channel_history.pop(former, [])
         moved = moved or names != {c.get("name") for c in self.channels}
         if (moved or changed) and announce:
             self._publish(

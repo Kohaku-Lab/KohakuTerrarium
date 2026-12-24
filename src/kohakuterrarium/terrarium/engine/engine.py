@@ -806,10 +806,15 @@ class Terrarium:
             )
         )
 
-    async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
-        """Rename a local channel while retaining its live delivery queues."""
+    async def rename_channel(
+        self, graph: GraphRef, old: str, new: str, *, across: bool = False
+    ) -> str:
+        """Rename a local channel while retaining its live delivery queues.
+
+        ``across`` says that its other machines rename it too.
+        """
         gid = self._resolve_graph_id(graph)
-        name = rename_live_channel(self, gid, old, new)
+        name = rename_live_channel(self, gid, old, new, across=across)
         await _checkpoint.checkpoint(self, gid)
         return name
 

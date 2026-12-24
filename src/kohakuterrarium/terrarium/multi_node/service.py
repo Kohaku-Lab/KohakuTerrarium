@@ -27,7 +27,6 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
-from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.streams import StreamDemux
@@ -50,6 +49,7 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.multi_node.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.channel_edits import (
     remove_channel as _cluster_remove_channel,
+    rename_channel as _cluster_rename_channel,
     update_channel as _cluster_update_channel,
 )
 from kohakuterrarium.terrarium.multi_node.channels import (
@@ -566,18 +566,10 @@ class MultiNodeTerrariumService(
         node_id = await self._resolve_graph_home(graph_id)
         return await self.service_for(node_id).add_channel(graph_id, name, description)
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        mixed = len(self._cluster_members_for(graph_id)) > 1
-        if not mixed and self.is_here(graph_id=graph_id):
-            return await self.service_for(HOST_NODE).rename_channel(graph_id, old, new)
-        raise ChannelRenameError(
-            "mixed_node_unsupported" if mixed else "remote_node_unsupported",
-            (
-                "The session spans multiple nodes"
-                if mixed
-                else "The session is owned by a remote node"
-            ),
-        )
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, across: bool = False
+    ) -> str:
+        return await _cluster_rename_channel(self, graph_id, old, new)
 
     async def update_channel(
         self,

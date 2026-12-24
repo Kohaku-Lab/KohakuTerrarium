@@ -37,7 +37,6 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
         )
         if away:
             await one.come_back()
-            await one.service.list_creatures()
         else:
             told = await asyncio.to_thread(read_session_meta, path)
             assert told["name"] == "The lighthouse"
@@ -52,3 +51,24 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
             lambda: kept().get("status") == "paused", timeout=10, what="end"
         )
         assert kept()["name"] == "The lighthouse"
+
+
+async def test_a_summary_is_written_again_where_the_session_runs(tmp_path, monkeypatch):
+    """Fault: only the copy here had it, and the next word of the machine undid it."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        made = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        sid, cid = made.session_id, made.creatures[0]["creature_id"]
+        far = one.engine.get_creature(cid)
+        await far.agent.run("where does the lighthouse stand")
+        copy = one.sessions / "mirror" / f"{sid}.kohakutr"
+        await wait_until(copy.exists, timeout=10, what="the copy")
+        done = await summary_edit.post_summary_refresh(
+            sid, service=one.service, folders=one.folders
+        )
+        assert "lighthouse" in done["summary"]["text"]
+        path = Path(far.agent.session_store.path)
+        for file in (path, copy):
+            meta = await asyncio.to_thread(read_session_meta, file)
+            assert meta["summary"]["text"] == done["summary"]["text"], file

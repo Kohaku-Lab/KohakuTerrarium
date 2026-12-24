@@ -35,6 +35,7 @@ from kohakuterrarium.studio.sessions.summary.edit import (
     set_title,
     set_user_summary,
 )
+from kohakuterrarium.studio.sessions.summary.record import copy_summary
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -154,12 +155,24 @@ async def post_summary_refresh(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
+    there: dict[str, Any] = {}
+
+    async def at_machine(machine: Elsewhere) -> None:
+        there.update(await machine.ask(service, "sessions.refresh_summary"))
+
+    async def saved(store: Any) -> dict:
+        if not there:
+            return await regenerate(store)
+        await store.run(copy_summary, store, there)
+        return there
+
     record = await change_session(
         service,
         folders,
         session_name,
         lambda: ask_live(service, "sessions.refresh_summary", session_name),
-        regenerate,
+        saved,
+        at_machine,
     )
     failed = record.pop("failed", "")
     return {"summary": record, **({"failed": failed} if failed else {})}

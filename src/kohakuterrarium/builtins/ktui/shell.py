@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 from kohakuterrarium.builtins.ktui.frame import ground
 from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
+from kohakuterrarium.builtins.ktui.channels import follow_names
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
@@ -280,6 +281,11 @@ class KtuiShell(ShellInput):
         except Exception:
             return
         focus = alive.get(self.focus_id)
+        for cid, entry in self.entries.items():
+            if cid in alive:
+                entry.view.name = alive[cid].name
+        if focus is not None:
+            follow_names(self.chrome.channels, self.engine.get_graph(focus.graph_id))
         for cid, creature in alive.items():
             joined = focus is not None and creature.graph_id == focus.graph_id
             if joined and cid not in self.entries:
