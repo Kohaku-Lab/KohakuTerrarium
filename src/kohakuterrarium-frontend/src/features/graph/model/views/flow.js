@@ -7,6 +7,8 @@
  *   wire), labelled on the line with what carries it.
  * - A room — a channel every member both sends on and listens to — has no
  *   direction; it is a chip on its members' cards, not edges.
+ * - Where every creature of a session is privileged none directs the others:
+ *   all are stages.
  * - Privileged nodes sit in their control group. Work enters through them: a
  *   channel no worker sends on becomes an arrow from the privileged nodes
  *   that send on it (all of them when none is listed) to each listener; a
@@ -21,8 +23,8 @@
  *   entry arrows; a handoff back to an earlier or equal rank is a return.
  * - Host / session groups are not containers here: each stage names its host
  *   (`multiHost`). Collapsed groups stay single aggregate stages.
- * - Direct links (see model.js) are `side` edges: drawn into a card's side
- *   across the flow, never ranking or placing anything.
+ * - Direct links (see model.js) are `side` edges: they never rank or place
+ *   anything.
  * Pure.
  */
 
@@ -56,6 +58,8 @@ export function hubNodeId(groupId) {
   return `hub:${groupId}`
 }
 
+const groupOfHub = (id) => (id.startsWith("hub:") ? id.slice(4) : null)
+
 /** Label for a handoff or entry / collect arrow: the channels it carries. */
 export function flowLabel(edge) {
   return (edge.labels || []).join(" · ")
@@ -71,8 +75,13 @@ export function isRoom(senders, listeners) {
 }
 
 function controlSets(projection) {
-  const privileged = new Set(projection.creatures.filter((c) => c.privileged).map((c) => c.id))
-  const controlGroups = controlGroupsOf(projection)
+  const directed = new Set(
+    projection.creatures.filter((c) => !c.privileged).map((c) => c.sessionId),
+  )
+  const privileged = new Set(
+    projection.creatures.filter((c) => c.privileged && directed.has(c.sessionId)).map((c) => c.id),
+  )
+  const controlGroups = controlGroupsOf(projection).filter((g) => directed.has(g.key))
   const viaGroup = new Map()
   for (const g of projection.groups) {
     if (g.collapsed && g.kind !== "control") for (const id of g.creatureIds) viaGroup.set(id, g.id)
@@ -82,7 +91,7 @@ function controlSets(projection) {
   return { privileged, controlGroups, resolve }
 }
 
-function stageNodes(projection, controlGroups) {
+function stageNodes(projection, controlGroups, privileged) {
   const controlIds = new Set(controlGroups.map((g) => g.id))
   const groupOf = new Map(controlGroups.map((g) => [g.key, g.id]))
   const stages = []
@@ -97,7 +106,7 @@ function stageNodes(projection, controlGroups) {
     })
   for (const n of projection.nodes) {
     if (n.kind === "creature") {
-      if (n.creature.privileged) addPrivileged(n.creature)
+      if (privileged.has(n.id)) addPrivileged(n.creature)
       else
         stages.push({
           id: n.id,
@@ -162,7 +171,7 @@ export const DEFAULT_PRIVILEGED_LINKS = "chips"
  */
 export function buildFlowInput(projection, { privilegedLinks = DEFAULT_PRIVILEGED_LINKS } = {}) {
   const { privileged, controlGroups, resolve } = controlSets(projection)
-  const { stages, privilegedNodes } = stageNodes(projection, controlGroups)
+  const { stages, privilegedNodes } = stageNodes(projection, controlGroups, privileged)
   const stageById = new Map(stages.map((n) => [n.id, n]))
   const pids = new Set(privilegedNodes.map((p) => p.id))
   const bySession = new Map()
@@ -348,6 +357,10 @@ export function buildFlowInput(projection, { privilegedLinks = DEFAULT_PRIVILEGE
         }
       : null,
     multiHost: projection.stats.hosts > 1,
+    // Lines into the control group need room between its head and its members.
+    ports: edges.some(
+      (e) => !e.layoutOnly && (pids.has(e.target) || hubs.has(groupOfHub(e.target))),
+    ),
   }
 }
 

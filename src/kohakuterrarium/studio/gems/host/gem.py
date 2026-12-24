@@ -21,12 +21,12 @@ from kohakuterrarium.studio.gems.rhythm.plan import (
 from kohakuterrarium.studio.gems.talk.reasons import (
     ASKED,
     CUT,
-    LETTER,
-    NEWS,
     OUTSIDE,
     TALKED,
     TOO_LONG,
     WROTE,
+    heard,
+    is_letter,
 )
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.caller import Reach
@@ -47,13 +47,6 @@ AGAIN_AFTER_ERROR_S = 60
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
 STOP_LOOK_S = 0.05
-# The reasons that news gives, and whether they are those of letters.
-_HEARD = ((LETTER, True), (NEWS, False))
-
-
-def _is_letter(entry: dict[str, Any]) -> bool:
-    """Whether a creature wrote it to the Gem; words of a chat group are none."""
-    return entry["kind"] == "message" and not entry.get("place")
 
 
 class LivingGem:
@@ -239,7 +232,7 @@ class LivingGem:
                 sender += f" ({letter['session']})"
             send_direct(creature, letter["text"], sender=sender, kind="group_send")
             state.news_handed.append(letter["seq"])
-            if _is_letter(letter):
+            if is_letter(letter):
                 self.desk.wrote.add(letter["path"])
             self._just_handed.append(letter["seq"])
         if letters:
@@ -268,8 +261,7 @@ class LivingGem:
         since = min((c.at for c in found if c.at <= now), default=None)
         reasons = [ASKED] if self._asked else []
         reasons += [c.reason for c in found] + state.unfinished
-        kinds = {_is_letter(e) for e in self._waking()}
-        reasons += [text for text, is_letter in _HEARD if is_letter in kinds]
+        reasons += heard(self._waking())
         for one in found:
             if one.item:
                 self.folder.work.woken(one.item, now + merge)
@@ -291,7 +283,7 @@ class LivingGem:
     async def _wake(self, now: float, reasons: list[str], since: float | None) -> None:
         state, told, kept = self.gem.state, self.folder.news.last_seq, []
         news = self._news(state.news_seen)
-        self.desk.wrote = {e["path"] for e in news if _is_letter(e)}
+        self.desk.wrote = {e["path"] for e in news if is_letter(e)}
         replaced = ""
         try:
             creature = await self.session.ready()

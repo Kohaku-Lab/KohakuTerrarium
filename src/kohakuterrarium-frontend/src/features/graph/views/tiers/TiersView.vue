@@ -66,7 +66,7 @@ const { boxes, card, subject, cardAt, closeCard, ask, showCard, goTo, onOpen, ex
   drawn: () => ({ nodes: nodes.value, edges: edges.value }),
 })
 
-const hoverLit = computed(() => (hoverId.value ? neighbourhoodOf(hoverId.value, input.value.nodes, input.value.edges) : null))
+const hoverLit = computed(() => (hoverId.value && !props.view.opened[hoverId.value] ? neighbourhoodOf(hoverId.value, input.value.nodes, input.value.edges) : null))
 
 function nameOf(id) {
   return props.view.index.get(id)?.item?.name || id

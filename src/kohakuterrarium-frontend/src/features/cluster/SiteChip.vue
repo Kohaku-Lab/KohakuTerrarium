@@ -49,13 +49,13 @@ const chipClasses = computed(() => {
     case "iolite":
       return "bg-iolite/15 text-iolite-shadow dark:text-iolite-light"
     case "rose":
-      return "bg-rose/15 text-rose-shadow dark:text-rose-light"
+      return "bg-rose/15 text-warm-700 dark:text-warm-200"
     case "violet":
-      return "bg-violet/15 text-violet-shadow dark:text-violet-light"
+      return "bg-violet/15 text-warm-700 dark:text-warm-200"
     case "cyan":
-      return "bg-cyan/15 text-cyan-shadow dark:text-cyan-light"
+      return "bg-cyan/15 text-warm-700 dark:text-warm-200"
     case "lime":
-      return "bg-lime/15 text-lime-shadow dark:text-lime-light"
+      return "bg-lime/15 text-warm-700 dark:text-warm-200"
     default:
       return "bg-warm-200 text-warm-700 dark:bg-warm-800 dark:text-warm-300"
   }

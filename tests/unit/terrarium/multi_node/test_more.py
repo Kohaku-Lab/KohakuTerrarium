@@ -15,6 +15,7 @@ import pytest
 from kohakuterrarium.terrarium.multi_node import service as mns_mod
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
+from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.multi_node.replication import (
     graphs_with_channel,
     local_broadcast_adapter,
@@ -887,17 +888,22 @@ class TestClusterGraphSnapshot:
         # Snapshot identity must not flip every call — if the same
         # cluster were assigned a different ``graph_id`` per request,
         # the frontend would render a fresh node each refresh.
+        # The list of running sessions names the cluster by the same id.
         svc = _make_service()
-        svc._cluster_links.add(frozenset({("w2", "g_z"), ("w1", "g_a")}))
+        svc._cluster_links.add(frozenset({("_host", "g_z"), ("w1", "g_a")}))
         engine_graphs = [
-            {"node_id": "w2", "graph_id": "g_z", "creature_ids": [], "channels": []},
+            {
+                "node_id": "_host",
+                "graph_id": "g_z",
+                "creatures": [{"creature_id": "a"}],
+            },
             {"node_id": "w1", "graph_id": "g_a", "creature_ids": [], "channels": []},
         ]
         out = svc._fold_clusters(engine_graphs)
-        # Lex-smallest (w1, g_a) wins → cluster graph_id == "g_a".
-        assert len(out) == 1
-        assert out[0]["graph_id"] == "g_a"
-        assert out[0]["node_id"] == "w1"
+        assert [(g["graph_id"], g["node_id"]) for g in out] == [("g_a", "w1")]
+        # Its creatures stay on their own machines.
+        assert [c["home_node"] for c in out[0]["creatures"]] == ["_host"]
+        assert list(cluster_groups(svc)) == ["g_a"]
 
     def test_three_engine_graphs_two_linked_one_alone(self):
         # w1.g_a ↔ w2.g_b are linked.  w3.g_c is alone.  Expect ONE

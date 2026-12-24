@@ -1,5 +1,7 @@
 /** Shapes of a line between two ports, and the heads it ends in. Pure. */
 
+import { roundedPath, routeMidpoint } from "@/features/graph/model/layout/route/route"
+
 const RIM = 7
 const BOW = 0.45
 const LEAST_BOW = 60
@@ -44,6 +46,17 @@ export function headsOf(points) {
   const [a, b] = points
   const [c, d] = points.slice(-2)
   return { leaving: unit(a.x - b.x, a.y - b.y), entering: unit(d.x - c.x, d.y - c.y) }
+}
+
+/** Whether a line of this kind (see EDGE_STYLES of the view store) is led around what lies between its ports. */
+export const needsWay = (kind) => kind === "orthogonal"
+
+/** A line of `kind` between the ports `a` and `b`, along `points` when it is led around things. */
+export function shapeOf(kind, [a, b], points, direction, labelPos = null) {
+  if (kind === "straight") return straightPath(a, b)
+  if (kind === "curved") return curvedPath(a, b, direction)
+  const at = labelPos || routeMidpoint(points)
+  return { path: roundedPath(points), labelX: at.x, labelY: at.y, ...headsOf(points) }
 }
 
 /** Length of the head of a line of `width`. */

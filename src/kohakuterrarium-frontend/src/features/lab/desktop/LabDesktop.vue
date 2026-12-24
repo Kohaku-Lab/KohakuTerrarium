@@ -1,8 +1,8 @@
 <template>
   <div class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab">
     <header class="kt-v2-line shrink-0 h-[52px] flex items-center gap-3 px-5 border-b">
-      <h1 class="text-[15px] font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.title") }}</h1>
-      <div class="flex items-center gap-3 text-xs text-warm-500" data-test="lab-counts">
+      <h1 class="shrink-0 whitespace-nowrap text-[15px] font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.title") }}</h1>
+      <div class="lt-sm:hidden min-w-0 overflow-hidden whitespace-nowrap flex items-center gap-3 text-xs text-warm-500" data-test="lab-counts">
         <template v-if="totals.running">
           <span data-test="lab-count-running"
             ><span class="font-mono text-warm-700 dark:text-warm-200">{{ totals.running }}</span> {{ t("lab.count.runningWord") }}</span
@@ -20,9 +20,9 @@
         <span v-else-if="!loading">{{ t("lab.nothingRunning") }}</span>
       </div>
       <span class="flex-1" />
-      <button v-if="sessions.length && view !== 'graph'" type="button" class="h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="previews ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="previews" :title="t('lab.previews.hint')" data-test="lab-previews" @click="togglePreviews"><span class="i-carbon-thumbnail-preview" />{{ t("lab.previews") }}</button>
-      <button type="button" class="h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="view === 'graph' ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="view === 'graph'" :title="t('lab.graphAll.hint')" data-test="lab-graph-all" @click="toggleGraph"><span class="i-carbon-network-3" />{{ t("lab.graphAll") }}</button>
-      <button v-if="railCollapsed" type="button" class="h-8 px-3 rounded-lg text-xs font-medium bg-iolite text-white hover:bg-iolite-shadow flex items-center gap-1.5" data-test="lab-new" @click="$emit('new', null)"><span class="i-carbon-add-large" />{{ t("lab.new.title") }}</button>
+      <button v-if="sessions.length && view !== 'graph'" type="button" class="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="previews ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="previews" :title="t('lab.previews.hint')" data-test="lab-previews" @click="togglePreviews"><span class="i-carbon-thumbnail-preview" />{{ t("lab.previews") }}</button>
+      <button type="button" class="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="view === 'graph' ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="view === 'graph'" :title="t('lab.graphAll.hint')" data-test="lab-graph-all" @click="toggleGraph"><span class="i-carbon-network-3" />{{ t("lab.graphAll") }}</button>
+      <button v-if="railCollapsed" type="button" class="shrink-0 whitespace-nowrap h-8 px-3 rounded-lg text-xs font-medium bg-iolite text-white hover:bg-iolite-shadow flex items-center gap-1.5" data-test="lab-new" @click="$emit('new', null)"><span class="i-carbon-add-large" />{{ t("lab.new.title") }}</button>
     </header>
 
     <div class="relative flex-1 min-h-0 flex">

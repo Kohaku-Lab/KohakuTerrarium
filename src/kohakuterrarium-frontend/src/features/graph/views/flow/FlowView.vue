@@ -17,13 +17,13 @@ import FlowPrivilegedNode from "@/features/graph/views/flow/FlowPrivilegedNode.v
 import FlowStageNode from "@/features/graph/views/flow/FlowStageNode.vue"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
 import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
+import { useLines } from "@/features/graph/live/useLines"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { groupTitle } from "@/features/graph/graphTheme"
 import { neighbourhoodOf } from "@/features/graph/model/data/projection"
 import { layoutGraph } from "@/features/graph/model/layout/auto"
-import { flowEndpoints, labelSize, sizeOf } from "@/features/graph/model/layout/place/elk"
-import { sharedShift, stretched } from "@/features/graph/model/layout/place/room"
-import { orthogonalRoute, sideRoute } from "@/features/graph/model/layout/route/route"
+import { labelSize, sizeOf } from "@/features/graph/model/layout/place/elk"
+import { directionOf, throughPorts, withHeadroom } from "@/features/graph/model/layout/route/ports"
 import { lineWords } from "@/features/graph/model/line"
 import { buildFlowInput, flowLabel } from "@/features/graph/model/views/flow"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -61,20 +61,20 @@ const fitScope = computed(() => `${props.view.effectiveSessionId || "*"}|${props
 const {
   boxes: closedBoxes,
   routes,
-  labels,
+  chosen,
   layoutError,
   fitSignal,
 } = useViewLayout({
   view: props.view,
   input,
   structure,
-  run: (i, ctx) => layoutGraph(i, "flow", ctx),
+  run: async (i, ctx) => throughPorts(i, await layoutGraph(i, "flow", ctx), ctx),
   sizeOf,
   fitScope,
 })
 
 const nodeById = computed(() => new Map(input.value.nodes.map((n) => [n.id, n])))
-const { boxes, card, subject, cardAt, closeCard, ask, showCard, goTo, onOpen, exposed } = useInPlace({
+const { boxes, heldId, card, subject, cardAt, closeCard, ask, showCard, goTo, onOpen, exposed } = useInPlace({
   view: props.view,
   host,
   closed: closedBoxes,
@@ -82,11 +82,12 @@ const { boxes, card, subject, cardAt, closeCard, ask, showCard, goTo, onOpen, ex
   lines: () => input.value.edges,
   drawn: () => ({ nodes: nodes.value, edges: edges.value }),
 })
-const endBoxes = (...ids) => ids.map((id) => [closedBoxes.value.get(id), boxes.value.get(id)])
+const drawing = computed(() => (input.value.ports ? { ...input.value, groups: withHeadroom(input.value.groups, directionOf(chosen.value)) } : input.value))
+const { direction, lines, labels, isLabelled, drawnBy } = useLines({ view: props.view, drawing, closed: closedBoxes, boxes, heldId, routes, chosen })
 
-const backdrops = computed(() => backdropElements(input.value.groups, boxes.value, props.view))
+const backdrops = computed(() => backdropElements(drawing.value.groups, boxes.value, props.view))
 
-const hoverLit = computed(() => (hoverId.value ? neighbourhoodOf(hoverId.value, input.value.nodes, input.value.edges) : null))
+const hoverLit = computed(() => (hoverId.value && !props.view.opened[hoverId.value] ? neighbourhoodOf(hoverId.value, input.value.nodes, input.value.edges) : null))
 
 function isDim(id) {
   if (props.view.projection.dimmed.has(id)) return true
@@ -107,7 +108,7 @@ const nodes = computed(() => {
     const box = boxes.value.get(n.id)
     if (!box) continue
     const node = { id: n.id, type: n.kind, position: { x: box.x, y: box.y }, style: boxStyle(box), connectable: n.kind === "stage" }
-    const common = { dimmed: isDim(n.id), lit: litOf(n.id), open: !!props.view.opened[n.id], headHeight: closedBoxes.value.get(n.id).height }
+    const common = { dimmed: isDim(n.id), lit: litOf(n.id), open: !!props.view.opened[n.id], headHeight: closedBoxes.value.get(n.id).height, direction: direction.value }
     if (n.kind === "privileged") {
       node.selected = props.view.selection?.id === n.id
       node.data = { ...common, target: { kind: "creature", item: n.creature }, creature: n.creature }
@@ -123,53 +124,30 @@ const nodes = computed(() => {
     }
     out.push(node)
   }
-  // A bundle label names the channel a whole fan of arrows carries; it follows the drawing, not a drag.
-  const endsOf = (b) => input.value.edges.filter((e) => b.members.includes(e.id)).flatMap((e) => [e.source, e.target])
+  // A bundle label names the channel a whole fan of arrows carries.
   for (const b of input.value.bundles) {
-    const ends = endsOf(b)
-    const by = sharedShift(closedBoxes.value, boxes.value, ends)
-    if (!labels.value.has(b.id) || !by || ends.some((id) => props.view.positionOverrides[id])) continue
     const at = labels.value.get(b.id)
+    if (!at) continue
     const size = labelSize(b.text)
-    out.push({ id: b.id, type: "bundleLabel", position: { x: at.x + by.x - size.width / 2, y: at.y + by.y - size.height / 2 }, style: boxStyle(size), draggable: false, selectable: false, connectable: false, zIndex: 5, data: { text: b.text, dimmed: b.members.every((id) => isDim(id)) } })
-  }
-  return out
-})
-
-// The axis work flows along in the chosen layout; direct links enter cards across it.
-const flowAxis = computed(() => (/^flow-down/.test(props.view.layoutInfo?.chosen || "") ? "down" : "right"))
-
-// Side routes depend only on the boxes and the axis, so hover and selection never recompute them.
-const sideRoutes = computed(() => {
-  const out = new Map()
-  const obstacles = [...boxes.value.values()]
-  for (const e of input.value.edges) {
-    if (!e.side || !boxes.value.has(e.source) || !boxes.value.has(e.target)) continue
-    out.set(e.id, sideRoute(boxes.value.get(e.source), boxes.value.get(e.target), flowAxis.value, obstacles))
+    out.push({ id: b.id, type: "bundleLabel", position: { x: at.x - size.width / 2, y: at.y - size.height / 2 }, style: boxStyle(size), draggable: false, selectable: false, connectable: false, zIndex: 5, data: { text: b.text, dimmed: b.members.every((id) => isDim(id)) } })
   }
   return out
 })
 
 const edges = computed(() =>
-  input.value.edges
+  lines.value
     .filter((e) => !e.layoutOnly && boxes.value.has(e.source) && boxes.value.has(e.target))
-    .map((e) => {
-      const [source, target] = flowEndpoints(e)
-      const laid = !e.side && !props.view.positionOverrides[source] && !props.view.positionOverrides[target] && routes.value.get(e.id)
-      const way = laid ? stretched(laid, labels.value.get(e.id), endBoxes(source, target)) : null
-      const points = e.side ? sideRoutes.value.get(e.id) : way?.points || orthogonalRoute(boxes.value.get(source), boxes.value.get(target))
-      return edgeElement(e, {
-        source,
-        target,
-        points,
-        labelPos: way?.label || null,
+    .map((e) =>
+      edgeElement(e, {
+        ...drawnBy(e),
         selected: props.view.selection?.id === e.id,
         dimmed: isDim(e.id),
         lit: !!hoverLit.value && hoverLit.value.has(e.id),
-        label: flowLabel(e),
+        label: isLabelled(e) ? flowLabel(e) : "",
+        told: !!flowLabel(e) && !isLabelled(e),
         menu: true,
-      })
-    }),
+      }),
+    ),
 )
 
 function nameOf(id) {

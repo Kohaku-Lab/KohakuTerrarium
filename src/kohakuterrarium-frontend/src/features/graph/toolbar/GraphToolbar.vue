@@ -143,7 +143,7 @@ const choices = computed(() => {
       ],
       pick: (id) => (view.channelMode = id),
     })
-  if (view.view === "network") found.push({ id: "edges", title: t("graph.toolbar.edgeStyle"), value: view.edgeStyle, options: labelled(EDGE_STYLES, "graph.edgeStyle"), pick: (id) => (view.edgeStyle = id) })
+  if (view.view === "network" || view.view === "flow") found.push({ id: "edges", title: t("graph.toolbar.edgeStyle"), value: view.edgeStyle, options: labelled(EDGE_STYLES, "graph.edgeStyle"), pick: (id) => (view.edgeStyle = id) })
   if (view.view === "flow") found.push({ id: "privileged", title: t("graph.toolbar.privilegedLinks"), value: view.privilegedLinks, options: labelled(PRIVILEGED_LINK_MODES, "graph.privilegedLinks"), pick: (id) => (view.privilegedLinks = id) })
   return found
 })

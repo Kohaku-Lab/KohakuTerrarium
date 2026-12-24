@@ -755,6 +755,7 @@ html.dark .kt-bus-colheads {
   z-index: 5;
 }
 .kt-bus-colcard {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 52px;
@@ -784,6 +785,16 @@ html.dark .kt-bus-colcard {
   gap: 0.15rem;
   justify-content: center;
   padding: 0 0.5rem;
+}
+/* The menu of a column lies over the end of its name, which has the whole width without it. */
+.kt-bus-col:not(.is-open) .kt-graph-more {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  background: var(--kt-color-warm-200);
+}
+html.dark .kt-bus-col:not(.is-open) .kt-graph-more {
+  background: var(--kt-color-warm-800);
 }
 /* The room below the row of an opened channel. */
 .kt-bus-room {

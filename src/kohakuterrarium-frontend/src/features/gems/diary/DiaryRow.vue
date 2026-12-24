@@ -19,7 +19,7 @@
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">
-        <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.diary.failed") }}<span v-if="open" class="block font-mono text-[12px] text-warm-600 dark:text-warm-400">{{ troubleText(entry.trouble, t) }}</span>
+        <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.diary.failed") }}<span v-if="open" class="block font-mono text-[12px] text-warm-600 dark:text-warm-400">{{ troubleText(entry.trouble, t, { whole: true }) }}</span>
       </p>
 
       <ul v-if="done.sessions.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">

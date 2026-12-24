@@ -5,7 +5,7 @@ import { onScopeDispose, watch } from "vue"
 import { sessionAPI } from "@/platform/api/api"
 import { costIn } from "@/platform/cost/cost"
 
-/** The server reads every event of the session for it, so a busy sub-agent does not ask each time. */
+/** A busy sub-agent does not ask each time. */
 const REST_MS = 3000
 
 /** Chat store -> its last question `{name, generation, at}`: who asks beside it shares the answer. */
@@ -29,7 +29,7 @@ async function ask(chat, name) {
   const question = { name, generation, at: Date.now() }
   asked.set(chat, question)
   try {
-    const { totals } = await sessionAPI.getSummary(name)
+    const { totals } = await sessionAPI.getSubagentUsage(name)
     if (asked.get(chat) === question && chat._instanceGeneration === generation)
       chat.savedSubagentUsage = fromServer(totals)
   } catch {
