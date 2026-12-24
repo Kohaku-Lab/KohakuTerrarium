@@ -2,6 +2,7 @@
 export default {
   en: {
     "lab.history.status.away": "machine away",
+    "lab.history.status.awayOn": "{machine} away",
     "lab.history.status.awayHint": "The machine this session ran on is not connected",
     "machine.messageWaits": "Not on {machines} yet: the message arrives there once it is back.",
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
@@ -56,6 +57,7 @@ export default {
   },
   "zh-TW": {
     "lab.history.status.away": "機器不在線",
+    "lab.history.status.awayOn": "{machine} 不在線",
     "lab.history.status.awayHint": "執行此工作階段的機器沒有連線",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
@@ -109,6 +111,7 @@ export default {
   },
   "zh-CN": {
     "lab.history.status.away": "机器不在线",
+    "lab.history.status.awayOn": "{machine} 不在线",
     "lab.history.status.awayHint": "运行此会话的机器没有连接",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
@@ -162,6 +165,7 @@ export default {
   },
   ja: {
     "lab.history.status.away": "マシン未接続",
+    "lab.history.status.awayOn": "{machine} 未接続",
     "lab.history.status.awayHint": "このセッションを実行していたマシンが接続されていません",
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
     "machine.messageLost":
@@ -220,6 +224,7 @@ export default {
   },
   ko: {
     "lab.history.status.away": "기기 연결 끊김",
+    "lab.history.status.awayOn": "{machine} 연결 끊김",
     "lab.history.status.awayHint": "이 세션을 실행하던 기기가 연결되어 있지 않습니다",
     "machine.messageWaits": "{machines}에는 아직 전달되지 않았습니다. 다시 연결되면 전달됩니다.",
     "machine.messageLost":
@@ -278,6 +283,7 @@ export default {
   },
   de: {
     "lab.history.status.away": "Maschine nicht verbunden",
+    "lab.history.status.awayOn": "{machine} nicht verbunden",
     "lab.history.status.awayHint": "Die Maschine, auf der diese Sitzung lief, ist nicht verbunden",
     "machine.messageWaits":
       "Noch nicht auf {machines}: Die Nachricht kommt dort an, sobald die Maschine zurück ist.",

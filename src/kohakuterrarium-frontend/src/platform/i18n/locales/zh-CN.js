@@ -105,6 +105,7 @@ export default {
   "sessions.noMatch": '找不到符合 "{query}" 的会话',
   "sessions.agentCount": ({ count }) => `${count} 个生物`,
   "sessions.resuming": "正在恢复...",
+  "sessions.resumeConverts": "正在把这个很长的会话转成新格式，只需要这一次",
   "sessions.resumePhase.starting": "准备中",
   "sessions.resumePhase.opening": "正在打开会话",
   "sessions.resumePhase.copying": "正在复制会话",
