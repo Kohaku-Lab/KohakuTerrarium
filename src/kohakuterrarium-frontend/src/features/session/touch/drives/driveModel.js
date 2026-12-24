@@ -7,10 +7,10 @@ const ENDED = new Set(["completed", "failed", "cancelled", "retired"])
 /** Icon and tone of a status. */
 export const statusLook = (status) => statusDisplay(status)
 
-/** The name of the creature a drive is given to; its id when that creature is gone, "" for none. */
-export function assigneeName(record, creatures = []) {
+/** What `names` (by id) calls the creature a drive is given to; its id when nobody knows, "" for none. */
+export function assigneeName(record, names) {
   const id = record.assignee_creature_id
-  return id ? creatures.find((c) => c.creature_id === id)?.name || id : ""
+  return id ? names.get(id) || id : ""
 }
 
 /** What needs the user's eye beside the status: string keys. */

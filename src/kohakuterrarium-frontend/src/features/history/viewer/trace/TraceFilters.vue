@@ -4,7 +4,7 @@
     <div class="flex items-center gap-1.5">
       <span class="text-warm-400">{{ t("sessionViewer.trace.filters.agent") }}:</span>
       <el-select v-model="agentModel" size="small" style="width: 140px" @change="onAgentChange">
-        <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+        <el-option v-for="a in agents" :key="a" :value="a" :label="labelOf(a)" />
       </el-select>
     </div>
 
@@ -53,6 +53,8 @@ const props = defineProps({
     required: true,
   },
   agents: { type: Array, default: () => [] },
+  // What the reader sees for an agent.
+  labelOf: { type: Function, default: (agent) => agent },
   liveStatus: { type: String, default: "" },
 })
 const emit = defineEmits(["update:modelValue"])

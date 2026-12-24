@@ -32,7 +32,7 @@
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="kt-text-caption px-2 py-1.5 text-warm-500">{{ row.kind || "—" }}</td>
-          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner, names) }}</td>
+          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ words.who(row.owner, names) }}</td>
           <td class="px-4 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ assigneeName(row.assignee_creature_id) }}</td>
         </tr>
       </tbody>
@@ -45,6 +45,7 @@
 import { computed, ref } from "vue"
 
 import NewDrive from "@/features/session/drives/NewDrive.vue"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { machinesAway } from "@/features/session/model/widgets/machinesAway"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
@@ -53,7 +54,7 @@ import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
-import { TONE_TEXT, actorLabel, statusDisplay } from "@/features/drives/store/driveStatus"
+import { TONE_TEXT, statusDisplay } from "@/features/drives/store/driveStatus"
 
 /** The session's drives with status, kind, owner and assignee; a row opens its detail beside the chat (full screen on phones). */
 const ctx = useSessionV2()
@@ -64,7 +65,7 @@ const { status: driveStatus } = words
 const now = useNow(30000)
 const { store } = useSessionDrives(ctx, { poll: true, kept: true })
 
-const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
+const names = computed(() => creatureNames(ctx.instance.value))
 const PAGE = 20
 const shown = ref(PAGE)
 const rows = computed(() => store.all.slice(0, shown.value))
