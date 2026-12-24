@@ -36,6 +36,8 @@ async def question_event(
     question_id, number = new_question_id(), 1
     if former is not None:
         question_id, number = former.question_id, split_version_id(former.id)[1] + 1
+        if not (args.get("yes") or args.get("then")):
+            args = args | {"yes": former.spec.get("yes")}
     spec = await _spec(args, shelf, question_id, number)
     spec["title"] = title_of(args) or (former.spec["title"] if former else "")
     spec["prompt"] = as_text(spec)

@@ -56,5 +56,5 @@ earlier one allowed.
 
 ### The next version
 
-Call `ask` with `id` and everything the new card should hold; only `title` is kept
-when you leave it out. The earlier card is marked as replaced.
+Call `ask` with `id` and everything the new card should hold; `title` and `yes`
+are kept when you leave them out, the calls of `then` are not. The earlier card is marked as replaced.
