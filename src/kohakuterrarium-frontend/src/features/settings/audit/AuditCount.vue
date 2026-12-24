@@ -17,7 +17,7 @@ const hosts = useHostsStore()
 const { t } = useI18n()
 
 watch(
-  () => [hosts.activeHostId, auth.mayChangeHost],
+  () => [hosts.activeHostId, auth.hostKnown, auth.mayChangeHost],
   () => audit.loadQuietly(),
   { immediate: true },
 )

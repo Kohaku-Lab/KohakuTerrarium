@@ -151,6 +151,11 @@ export const useAuthStore = defineStore("auth", {
       return this.multiUserEnabled && this.currentUser?.role === "admin"
     },
 
+    /** Whether the active host has said what logins it asks for. */
+    hostKnown() {
+      return !!this.capabilitiesByHost[this._activeKey]
+    },
+
     /** Whether this page may change what every user of the host shares: keys,
      *  models, packages, MCP servers and updates. */
     mayChangeHost() {

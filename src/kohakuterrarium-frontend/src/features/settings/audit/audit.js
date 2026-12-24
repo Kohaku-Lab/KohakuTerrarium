@@ -41,7 +41,7 @@ export const useAuditStore = defineStore("audit", {
       const auth = useAuthStore()
       this.$reset()
       const asks = auth.adminTokenEnabled && !auth.isAdmin && !useHostsStore().activeAdminToken
-      if (!auth.mayChangeHost || asks) return
+      if (!auth.hostKnown || !auth.mayChangeHost || asks) return
       try {
         await this.load()
       } catch {
