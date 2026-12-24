@@ -28,9 +28,9 @@ export default {
     "browser.program.remove": "Delete Chromium",
     "browser.logins": "Logins to websites",
     "browser.logins.hint":
-      "For websites that ask for an account. Sign in once here, and all creatures with the browser are signed in, also after a restart. It is kept on this computer, apart from your own browser. “Open a window to sign in” does so on the computer KohakuTerrarium runs on, “Sign in on this page” shows the browser here; tick “Stay signed in” where a website offers it.",
-    "browser.logins.signIn": "Open a window to sign in",
-    "browser.logins.here": "Sign in on this page",
+      "For websites that ask for an account. Sign in once here, and all creatures with the browser are signed in, also after a restart. It is kept on this computer, apart from your own browser. “Sign in in a window” does so on the computer KohakuTerrarium runs on, “Sign in here” shows the browser on this page; tick “Stay signed in” where a website offers it.",
+    "browser.logins.signIn": "Sign in in a window",
+    "browser.logins.here": "Sign in here",
     "browser.logins.hereDone": "Done",
     "browser.logins.open":
       "The window is open. Creatures wait with the browser until it is closed.",
@@ -150,9 +150,9 @@ export default {
     "browser.program.remove": "刪除 Chromium",
     "browser.logins": "網站的登入",
     "browser.logins.hint":
-      "給需要帳號的網站用。你在這裡登入一次，所有用瀏覽器的生物就都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。「開視窗登入」會在執行 KohakuTerrarium 的電腦上開一個視窗，「在這一頁登入」則直接在這裡操作；網站有「保持登入」時請勾選。",
+      "給需要帳號的網站用。你在這裡登入一次，所有用瀏覽器的生物就都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。「開視窗登入」會在執行 KohakuTerrarium 的電腦上開一個視窗，「在這裡登入」則直接在這一頁操作；網站有「保持登入」時請勾選。",
     "browser.logins.signIn": "開視窗登入",
-    "browser.logins.here": "在這一頁登入",
+    "browser.logins.here": "在這裡登入",
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
     "browser.logins.done": "好了，關閉視窗",
@@ -268,9 +268,9 @@ export default {
     "browser.program.remove": "删除 Chromium",
     "browser.logins": "网站的登录",
     "browser.logins.hint":
-      "给需要账号的网站用。你在这里登录一次，所有用浏览器的生物就都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。“开窗口登录”会在运行 KohakuTerrarium 的电脑上开一个窗口，“在这一页登录”则直接在这里操作；网站有“保持登录”时请勾选。",
+      "给需要账号的网站用。你在这里登录一次，所有用浏览器的生物就都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。“开窗口登录”会在运行 KohakuTerrarium 的电脑上开一个窗口，“在这里登录”则直接在这一页操作；网站有“保持登录”时请勾选。",
     "browser.logins.signIn": "开窗口登录",
-    "browser.logins.here": "在这一页登录",
+    "browser.logins.here": "在这里登录",
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
     "browser.logins.done": "好了，关闭窗口",
@@ -389,9 +389,9 @@ export default {
     "browser.program.remove": "Chromium を削除",
     "browser.logins": "サイトへのログイン",
     "browser.logins.hint":
-      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。「ウィンドウでログイン」は KohakuTerrarium が動いているコンピューターでウィンドウを開き、「このページでログイン」ならここで操作できます。サイトに「ログインしたままにする」があれば選んでください。",
+      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。「ウィンドウでログイン」は KohakuTerrarium が動いているコンピューターでウィンドウを開き、「ここでログイン」ならこのページで操作できます。サイトに「ログインしたままにする」があれば選んでください。",
     "browser.logins.signIn": "ウィンドウでログイン",
-    "browser.logins.here": "このページでログイン",
+    "browser.logins.here": "ここでログイン",
     "browser.logins.hereDone": "完了",
     "browser.logins.open":
       "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
@@ -519,9 +519,9 @@ export default {
     "browser.program.remove": "Chromium 삭제",
     "browser.logins": "웹사이트 로그인",
     "browser.logins.hint":
-      "계정이 필요한 웹사이트를 위한 것입니다. 여기서 한 번 로그인하면 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. “창에서 로그인”은 KohakuTerrarium이 실행되는 컴퓨터에서 창을 열고, “이 페이지에서 로그인”은 여기에서 바로 할 수 있습니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
+      "계정이 필요한 웹사이트를 위한 것입니다. 여기서 한 번 로그인하면 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. “창에서 로그인”은 KohakuTerrarium이 실행되는 컴퓨터에서 창을 열고, “여기에서 로그인”은 이 페이지에서 바로 할 수 있습니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
     "browser.logins.signIn": "창에서 로그인",
-    "browser.logins.here": "이 페이지에서 로그인",
+    "browser.logins.here": "여기에서 로그인",
     "browser.logins.hereDone": "완료",
     "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
     "browser.logins.done": "완료, 창 닫기",
@@ -646,9 +646,9 @@ export default {
     "browser.program.remove": "Chromium löschen",
     "browser.logins": "Anmeldungen bei Websites",
     "browser.logins.hint":
-      "Für Websites, die ein Konto verlangen. Melde dich hier einmal an, dann sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. „In einem Fenster anmelden“ öffnet eines auf dem Computer, auf dem KohakuTerrarium läuft, „Auf dieser Seite anmelden“ zeigt den Browser hier; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
+      "Für Websites, die ein Konto verlangen. Melde dich hier einmal an, dann sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. „In einem Fenster anmelden“ öffnet eines auf dem Computer, auf dem KohakuTerrarium läuft, „Hier anmelden“ zeigt den Browser auf dieser Seite; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
     "browser.logins.signIn": "In einem Fenster anmelden",
-    "browser.logins.here": "Auf dieser Seite anmelden",
+    "browser.logins.here": "Hier anmelden",
     "browser.logins.hereDone": "Fertig",
     "browser.logins.open":
       "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",

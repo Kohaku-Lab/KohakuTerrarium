@@ -172,9 +172,9 @@ always the present one.
 
 Click or type in the picture and it goes to the desktop at once. Until five seconds
 after your last input the creature leaves the screen to you, and it is told that you
-worked there. A list of steps that waited for you meanwhile is not done: the creature gets
-the screen as you left it and decides anew. On a touch screen, tap to click and move the
-finger to scroll; hold it still for a moment to drag.
+worked there. A list of steps it wrote without having seen what you did is not done: the creature
+gets the screen as you left it and decides anew. On a touch screen, tap to click and move the
+finger to scroll; hold it still for a moment to drag. On an Android phone your finger is a finger there too.
 
 What the creature did last is one line below the picture, without the text it typed.
 

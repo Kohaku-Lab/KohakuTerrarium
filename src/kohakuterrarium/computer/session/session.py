@@ -62,8 +62,8 @@ INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "typ
 CLOSED = "its creature is stopped; its computer starts with it again"
 USED = "The user has worked on this screen since your last call."
 OVERTAKEN = (
-    "the user worked on this screen while the list waited; nothing was done, go on "
-    "from the screen as it is now"
+    "the user worked on this screen since your last call; nothing was done, go on from "
+    "the screen as it is now"
 )
 
 
@@ -115,7 +115,7 @@ class ComputerSession:
         # whether the desk may run, also without a connection to it
         self._started = False
         self._news = ""
-        # whether the user worked on the screen while the call waited
+        # whether the user did something there that the creature has not seen
         self._overtaken = False
         self._holds = holds
         self._lock = asyncio.Lock()
@@ -253,13 +253,12 @@ class ComputerSession:
         A call that does ``steps`` has the screen from the moment the user is done.
         """
         async with self._lock:
-            waited = await self.control.free(
+            await self.control.free(
                 lambda waits: tell.waits(USER_HOLDS if waits else "", "")
             )
             self.doing = steps
-            used = self.control.was_used()
-            self._news = USED if used else ""
-            self._overtaken = waited and used
+            self._overtaken = self.control.was_used()
+            self._news = USED if self._overtaken else ""
             try:
                 with self._held():
                     screen = await self._opened()

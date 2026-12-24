@@ -313,7 +313,7 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         # No field has the keyboard, but a secret can be read on the page.
         assert (kept()["screen"]["private"], kept()["screen"]["picture"]) == (True, "")
 
-        # A list that waited while the user worked was written for another page.
+        # A list written before the user worked is for another page: one that waited,
         await stream.send({"type": "take"})
         await user.until(lambda now: now["holder"] == "user", "taking over again")
         typing = {"kind": "type", "ref": name, "text": "Lovelace"}
@@ -324,11 +324,19 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         await stream.send({"type": "give_back"})
         told = await within(late, "the list ends undone")
         assert "Actions: 0 of 1 done" in told
-        assert (
-            "worked in the browser while this list waited" in told and "Mary " in told
-        )
-        page = await creature.call("browser_snapshot")
-        assert "Mary " in page and "Lovelace" not in page
+        assert "nothing was done, go on from the page" in told and "Mary " in told
+        # and one that came when they were done. Scrolling alone changes nothing.
+        await stream.send({"type": "take"})
+        await user.click(20)
+        await user.do("type", text="Ann ")
+        await stream.send({"type": "give_back"})
+        await user.until(lambda now: now["holder"] == "creature", "giving back")
+        told = await creature.call("browser_act", actions=[typing])
+        assert "Actions: 0 of 1 done" in told and "Ann " in told
+        await user.do("scroll", x=100, y=100, dx=0, dy=1)
+        await user.until(lambda now: now["holder"] == "user", "scrolling")
+        told = await creature.call("browser_act", actions=[typing])
+        assert "Actions: 1 of 1 done" in told
 
         # Watched it stays open; once nobody looks, it closes by itself.
         await asyncio.sleep(1.5)

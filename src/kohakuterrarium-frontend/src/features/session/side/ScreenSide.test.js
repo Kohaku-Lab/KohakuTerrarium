@@ -269,6 +269,28 @@ describe("ScreenSide", () => {
     ])
   })
 
+  it("leaves a finger on a phone a finger", async () => {
+    open({}, ["alice"], { alice: ["android"] })
+    await say({ ...PLACES, places: ["android"] }, state({ place: "android" }), FRAME)
+    for (const [kind, clientY] of [
+      ["down", 300],
+      ["move", 100],
+      ["up", 100],
+    ])
+      await part("screen-picture").trigger(`pointer${kind}`, {
+        pointerType: "touch",
+        pointerId: 1,
+        clientX: 100,
+        clientY,
+      })
+    expect(sent().map((one) => one.step.do)).toEqual(["down", "move", "up"])
+  })
+
+  it("shows the browser before any screen was used, which is there at once", () => {
+    open({}, ["alice"], { alice: ["linux.docker", "browser"] })
+    expect(socket().path).toContain("?place=browser")
+  })
+
   it("shows the only picture of a new connection that comes while an old one is drawn", async () => {
     open({ creature: "alice" }, ["alice", "bob"], { alice: ["linux.docker"], bob: ["android"] })
     await say(PLACES, state())
@@ -399,16 +421,21 @@ describe("ScreenSide", () => {
 
   it("says where a download went that ended while it is open", async () => {
     open({ creature: "bob", place: "browser" })
-    const saved = (id, path) => state({ ...PAGE, saved: { id, name: "a.csv", path } })
+    const saved = (id, path, reason = "") =>
+      state({ ...PAGE, saved: { id, name: "a.csv", path, reason } })
     await say(PLACES, saved(1, "/w/old.csv"), FRAME)
     expect(part("screen-saved").exists()).toBe(false)
     await say(saved(2, "/w/a.csv"))
     expect(part("screen-saved").text()).toContain("/w/a.csv")
+    await part("[data-action='open-saved']").trigger("click")
+    await nextTick()
+    expect(session.side.value).toMatchObject({ kind: "file", payload: { path: "/w/a.csv" } })
     await part("[data-action='saved-ok']").trigger("click")
     await say(saved(2, "/w/a.csv"))
     expect(part("screen-saved").exists()).toBe(false)
-    await say(saved(3, ""))
-    expect(part("screen-saved").text()).toContain("not saved")
+    await say(saved(3, "", "refused: over the limit"))
+    expect(part("screen-saved").text()).toContain("over the limit")
+    expect(part("[data-action='open-saved']").exists()).toBe(false)
   })
 
   it("sends the page of a browser the files it asks for, in pieces that wait for the line", async () => {

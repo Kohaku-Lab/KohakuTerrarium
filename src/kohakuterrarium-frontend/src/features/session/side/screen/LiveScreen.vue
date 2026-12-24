@@ -15,11 +15,14 @@
     <p v-if="missed || (seen && error)" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption break-words bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ missed ? t(`side.screen.${missed}`) : error }}</p>
     <div v-if="saved" class="shrink-0 flex items-center gap-2 px-3 py-1 kt-text-caption text-warm-600 dark:text-warm-300 border-b kt-v2-line" role="status" data-test="screen-saved">
       <span class="i-carbon-download shrink-0" />
-      <span class="flex-1 min-w-0 break-words">{{ t(saved.path ? "side.screen.page.saved" : "side.screen.page.notSaved", saved) }}</span>
+      <span class="flex-1 min-w-0 break-words"
+        >{{ t(saved.path ? "side.screen.page.saved" : "side.screen.page.notSaved", saved) }}<span v-if="!saved.path && saved.reason" class="text-warm-500"> {{ saved.reason }}</span></span
+      >
+      <KButton v-if="saved.path && openFile" size="sm" data-action="open-saved" @click="openFile({ path: saved.path })">{{ t("side.screen.page.savedOpen") }}</KButton>
       <KButton size="sm" variant="ghost" icon="i-carbon-close" :aria-label="t('side.screen.page.savedOk')" data-action="saved-ok" @click="saved = null" />
     </div>
     <p v-if="readable" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-open-line">{{ t("side.screen.page.openLine") }}</p>
-    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
+    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :swipes="screen.place === 'android'" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
       <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
       <template v-if="isCompact" #below>
         <div class="flex items-center gap-3">
@@ -62,6 +65,7 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import { useFileLinks } from "@/features/chat/markdown/fileLinks"
 import WorkWindowLine from "@/features/chat/tools/WorkWindowLine.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import PageAsks from "@/features/session/side/screen/PageAsks.vue"
@@ -122,6 +126,7 @@ const before = computed(() => {
   return props.name ? t("side.screen.beforeOf", { name: props.name, what }) : t("side.screen.before", { what })
 })
 
+const openFile = useFileLinks()
 /** The download that ended while this is open, until the user closes the line. */
 const saved = ref(null)
 let lastSaved = null

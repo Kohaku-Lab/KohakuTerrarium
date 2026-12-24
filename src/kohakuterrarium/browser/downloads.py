@@ -103,7 +103,7 @@ class Downloads:
     files; ``write_check`` judges every path before it is created, and a
     download it refuses is cancelled and reported as refused. Without a
     ``directory`` every download is cancelled and reported as refused.
-    ``last`` is the one that ended last: its number, its name, and its path or ``""``.
+    ``last`` is the one that ended last: its number, name, path and why it was not kept.
     """
 
     def __init__(
@@ -128,7 +128,7 @@ class Downloads:
         self._finished: list[tuple[str, str]] = []
         self._failed: list[tuple[str, str]] = []
         self._ended = 0
-        self.last: tuple[int, str, str] | None = None
+        self.last: tuple[int, str, str, str] | None = None
 
     @property
     def directory(self) -> Path | None:
@@ -203,15 +203,15 @@ class Downloads:
             return
         self._bytes += size
         self._finished.append((name, str(path)))
-        self._end(name, str(path))
+        self._end(name, str(path), "")
 
     def _fail(self, name: str, reason: str) -> None:
         self._failed.append((name, reason))
-        self._end(name, "")
+        self._end(name, "", reason)
 
-    def _end(self, name: str, path: str) -> None:
+    def _end(self, name: str, path: str, reason: str) -> None:
         self._ended += 1
-        self.last = (self._ended, name, path)
+        self.last = (self._ended, name, path, reason)
 
     async def wait(self, timeout: float) -> None:
         """Wait up to ``timeout`` seconds for saves in progress."""

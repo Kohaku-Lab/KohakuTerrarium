@@ -50,6 +50,14 @@ def test_a_screen_used_in_passing_is_soon_the_creatures_again(control, clock):
     assert (control.was_used(), control.was_used()) == (True, False)
 
 
+def test_only_looking_around_is_nothing_the_creature_has_to_know(control):
+    control.use(looking=True)
+    assert control.holder == USER and not control.was_used()
+    control.use()
+    control.use(looking=True)
+    assert control.was_used()
+
+
 def test_using_a_screen_that_was_taken_over_keeps_it(control, clock):
     control.take()
     control.use()

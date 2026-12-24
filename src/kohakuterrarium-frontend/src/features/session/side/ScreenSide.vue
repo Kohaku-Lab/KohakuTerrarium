@@ -20,9 +20,10 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import { lastPlaceOf, placesOfTurn, worksAtScreen } from "@/features/chat/tools/screen/screenLink"
+import { BROWSER, lastPlaceOf, placesOfTurn, worksAtScreen } from "@/features/chat/tools/screen/screenLink"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { isCreatureBusy, screensOf } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -37,7 +38,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The screens the creatures of a session work at, live beside the chat, one tab each: desktops and
- * browsers. Opened without a place, it shows the one the creature worked at last.
+ * browsers. Opened without a place, it shows the one the creature worked at last. A file that was
+ * downloaded opens as one of the creature's.
  */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 
@@ -56,14 +58,16 @@ function known(name) {
   return all.value[0]?.creature || names.value[0] || ""
 }
 const creature = ref(known(props.payload.creature || focusedCreature(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)))
+provideConversationFiles(ctx, () => creature.value, { inSide: true })
 const tabKey = computed(() => tabKeyFor(creature.value, ctx.chat._rootSourceName))
 const rows = computed(() => ctx.chat.messagesByTab?.[tabKey.value] || [])
 const meant = (named) => named || firstDesk(ctx.instance.value, creature.value)
-function usedLast() {
-  const last = lastPlaceOf(rows.value, meant)
-  return all.value.some((one) => one.creature === creature.value && one.place === last) ? last : ""
+/** The place used last; before that the browser, which is there at once. */
+function likely() {
+  const has = (place) => all.value.some((one) => one.creature === creature.value && one.place === place)
+  return [lastPlaceOf(rows.value, meant), BROWSER].find(has) || ""
 }
-const place = ref(props.payload.place || usedLast())
+const place = ref(props.payload.place || likely())
 
 /** The machine the creature runs on, while it is away. */
 const away = computed(() => ctx.chat.machineAwayAt?.(tabKey.value) || "")

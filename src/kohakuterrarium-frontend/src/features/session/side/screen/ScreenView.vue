@@ -16,7 +16,8 @@ import { buttonOf, isPaste, keyStep, pointAt, wheelNotches } from "@/features/se
 /**
  * The picture of a creature's screen; while it is `usable`, mouse and keyboard on it are sent
  * as steps. A pointer that only passes over is sent once the picture was clicked. A finger taps to
- * click, moves to scroll, and drags after it was held still for a moment. `held`: the
+ * click, moves to scroll, and drags after it was held still for a moment; on a screen that
+ * `swipes`, such as a phone, it is a finger there too. `held`: the
  * user has mouse and keyboard now. The slot lies over the picture, the slot `below` stands
  * under it.
  */
@@ -26,6 +27,7 @@ const props = defineProps({
   size: { type: Array, required: true },
   usable: { type: Boolean, default: false },
   held: { type: Boolean, default: false },
+  swipes: { type: Boolean, default: false },
   label: { type: String, default: "" },
 })
 const emit = defineEmits(["step", "fit"])
@@ -111,8 +113,9 @@ function down(event) {
   if (!props.usable) return
   event.preventDefault()
   event.currentTarget.setPointerCapture?.(event.pointerId)
-  if (event.pointerType === "touch") return fingerDown(event)
-  focus()
+  const touch = event.pointerType === "touch"
+  if (touch && !props.swipes) return fingerDown(event)
+  if (!touch) focus()
   press(at(event), buttonOf(event))
 }
 

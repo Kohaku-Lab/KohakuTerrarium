@@ -47,8 +47,8 @@ USED = (
 )
 TAKEN_OVER = "the user took over the browser; go on, your next call waits until they give it back"
 OVERTAKEN = (
-    "the user worked in the browser while this list waited; go on from the page as it "
-    "is now"
+    "the user worked in the browser since your last call; nothing was done, go on from "
+    "the page as it is now"
 )
 WHERE = "browser"
 # After these the field with the keyboard may be another one.
@@ -129,12 +129,13 @@ class SessionLiveMixin:
         }
 
     def _saved(self) -> dict[str, Any] | None:
-        """The download that ended last; its ``path`` is empty when it was not kept."""
+        """The download that ended last; without a ``path`` it was not kept, for ``reason``."""
         last = self._downloads.last
         if last is None:
             return None
-        number, name, path = last
-        return {"id": number, "name": self._redact(name), "path": self._redact(path)}
+        number, *told = last
+        name, path, reason = map(self._redact, told)
+        return {"id": number, "name": name, "path": path, "reason": reason}
 
     def name_of(self, ref: str, tab_id: str | None = None) -> str:
         """What the page called the control ``ref`` when it was shown; ``""`` if unknown."""

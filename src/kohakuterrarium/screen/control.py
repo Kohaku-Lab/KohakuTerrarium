@@ -64,12 +64,15 @@ class Control:
         self._last_input = self._left = None
         self._in_passing = self.pressed = False
 
-    def use(self) -> None:
-        """The user did something on the screen, whoever had it."""
+    def use(self, *, looking: bool = False) -> None:
+        """The user did something on the screen, whoever had it.
+
+        ``looking``: only moved the pointer or scrolled, of which nothing is told.
+        """
         in_passing = self._in_passing or self.holder != USER
         self.take()
         self._in_passing = in_passing
-        self._used = True
+        self._used = self._used or not looking
 
     def was_used(self) -> bool:
         """Whether the user did something since this was asked last."""
@@ -108,13 +111,13 @@ class Control:
                 shown["returns_in"] = max(0, round(RETURN_AFTER_S - idle))
         return shown
 
-    async def free(self, on_wait: Callable[[bool], None] | None = None) -> bool:
-        """Wait until the creature may use the screen; whether it had to.
+    async def free(self, on_wait: Callable[[bool], None] | None = None) -> None:
+        """Wait until the creature may use the screen.
 
         ``on_wait``, or else :data:`waits_told`, hears when a wait begins and ends.
         """
         if self.holder != USER:
-            return False
+            return
         tell = on_wait or waits_told.get() or (lambda waits: None)
         self.waiting += 1
         tell(True)
@@ -126,7 +129,6 @@ class Control:
         finally:
             self.waiting -= 1
             tell(False)
-        return True
 
     def _let_expire(self) -> None:
         if self._last_input is None:
