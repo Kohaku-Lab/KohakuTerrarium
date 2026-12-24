@@ -239,6 +239,23 @@ def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
     assert read(friend, other).json()["content"] == "note"
     assert {"read", "bash"} <= tools(friend, other)
 
+    # Code in their Studio runs for the friend and not for the guest.
+    for who, runs in ((guest, False), (friend, True)):
+        studio, ran = "/api/studio", other / f"ran-{runs}"
+        opened = client.post(
+            f"{studio}/workspace/open", json={"path": "@"}, headers=who
+        )
+        assert opened.status_code == 200, opened.text
+        made = client.post(f"{studio}/modules/tools", json={"name": "t"}, headers=who)
+        assert made.status_code == 201, made.text
+        source = f"open({str(ran)!r}, 'w').close()\n" + made.json()["raw_source"]
+        saved = {"mode": "raw", "raw_source": source}
+        url = f"{studio}/modules/tools/t"
+        assert client.put(url, json=saved, headers=who).status_code == 200
+        for asked in ("check", "try"):
+            answer = client.post(f"{url}/{asked}", json={"args": {}}, headers=who)
+            assert (answer.status_code, ran.exists()) == (200, runs), answer.text
+
     # The keys of the servers all accounts use are for who sets them up.
     servers = "/api/settings/mcp"
     for server in (
@@ -1345,8 +1362,18 @@ def _a_phone_uses_this_computer(app, folder):
             assert phone.post("/api/settings/keys", json=key).status_code == 200
             assert "openai" in computer.get("/api/settings/keys").text
             assert len(phone.get(base).json()["devices"]) == 1
-            kept = phone.post(f"{base}/requests/x", json=answer)
-            assert kept.json()["detail"]["error"] == "only_at_computer"
+            # The phone lets a tablet in, while nobody is at the computer.
+            shown = phone.post(f"{base}/code").json()["code"]["link"]
+            with httpx.Client(base_url=address, trust_env=False) as tablet:
+                code = {"code": shown.partition("#pair=")[2]}
+                started = tablet.post("/pair/start", json=code).json()
+                asked = phone.get(base).json()["request"]
+                assert asked["number"] == started["number"]
+                phone.post(f"{base}/requests/{asked['id']}", json=answer)
+                ticket = {"ticket": started["ticket"]}
+                paired = tablet.post("/pair/wait", json=ticket).json()
+                assert paired == {"state": "allowed"}
+                assert tablet.post(f"{base}/self/leave").json() == {"left": True}
 
             name, secret = next(iter(phone.cookies.items()))
             cookie = {"Cookie": f"{name}={secret}"}

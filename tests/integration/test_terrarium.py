@@ -1747,7 +1747,7 @@ class TestTerrariumIntegration:
                 await member.run("compact what precedes this", timeout=5)
                 manager = member.agent.compact_manager
                 assert manager.trigger_compact()
-                await asyncio.wait_for(manager._compact_task, 10)
+                await asyncio.wait_for(manager.wait_for_current(), 10)
                 assert manager._compact_count == 1
             compacted_histories = {m.name: _dialogue(m) for m in (reader, writer)}
             assert not any(
@@ -2836,6 +2836,13 @@ class TestTerrariumIntegration:
                 for m in worker.agent.conversation_history
             )
             assert "acknowledged the drive" in joined
+            # The event says which drive it is and what it is about.
+            told = [
+                str(m.get("content"))
+                for m in worker.agent.conversation_history
+                if m.get("role") == "user"
+            ][-1]
+            assert drive_id in told and "deploywatch" in told
             await asyncio.sleep(0.05)
             assert any(ev.kind == EventKind.DRIVE_READY for ev in events)
             assert any(ev.kind == EventKind.DRIVE_CREATED for ev in events)

@@ -366,7 +366,8 @@ class TestSymbionts:
             await answers("submit", text="yes, but slowly")
             assert "yes, but slowly" in await kt_link("wait", "--for", "30")
             await kt_link("ask", "user", "And then?")
-            code, said = await agent.run("ask", "user", "x", "--show", "no.such")
+            missing = ("--show", "no.such", "--yes", "I send it")
+            code, said = await agent.run("ask", "user", "x", *missing)
             assert code == 1 and "no.such" in said
 
             # KT restarts while it waits: it goes on waiting, and nothing is lost.

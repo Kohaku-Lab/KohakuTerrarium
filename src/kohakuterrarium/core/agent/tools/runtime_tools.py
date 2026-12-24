@@ -1,7 +1,6 @@
 import time
 from typing import Any
 
-from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
@@ -9,7 +8,6 @@ from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.jobs.job import FINAL_STATE_LABELS, failed_final_state
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
-from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import content_parts_to_dicts
@@ -38,6 +36,14 @@ class AgentRuntimeToolsMixin:
         if meta and "notify_controller_on_background_complete" in meta:
             return bool(meta["notify_controller_on_background_complete"])
         return bool(self._bg_controller_notify.get(job_id, True))
+
+    def _end_quietly(self, job_id: str) -> None:
+        """Keep the end of a background job that the creature stops out of its turns."""
+        if job_id in self._bg_controller_notify:
+            self._bg_controller_notify[job_id] = False
+        if meta := self._direct_job_meta.get(job_id):
+            meta["notify_controller_on_background_complete"] = False
+        self._turn_dispatched_bg.discard(job_id)
 
     def _notify_command_result(self, parse_event: CommandResultEvent) -> None:
         """Route command results to activity log (not user-facing output)."""
@@ -148,17 +154,6 @@ class AgentRuntimeToolsMixin:
         if meta is not None:
             meta["cancel_requested"] = True
             meta.setdefault("stop_asked_at", time.monotonic())
-
-    def _cancel_handles(self, handles: dict[str, BackgroundifyHandle]) -> None:
-        """Cancel all non-promoted handles (on interrupt)."""
-        for job_id, handle in handles.items():
-            if handle.promoted:
-                logger.debug("Skipping promoted handle", job_id=job_id)
-                continue
-            if not handle.done:
-                self._note_stop_asked(job_id)
-                request_cancellation(handle.task)
-                logger.debug("Cancelled direct handle", job_id=job_id)
 
     def _reset_output_state(self) -> None:
         """Reset output router and default output for a new iteration."""

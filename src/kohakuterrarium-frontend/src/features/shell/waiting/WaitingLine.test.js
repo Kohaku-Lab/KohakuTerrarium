@@ -100,7 +100,7 @@ it("a folded project says it for its sessions, an open one leaves it to their ro
   expect(wrapper.find('[data-test="waiting-line"]').exists()).toBe(false)
 })
 
-it("a Lab tile says it in place of its summary, and only then", async () => {
+it("a Lab tile says it under its summary", async () => {
   useConversationsStore().rows = [row("g1", WAITS)]
   const session = (id) => ({
     id,
@@ -113,9 +113,9 @@ it("a Lab tile says it in place of its summary, and only then", async () => {
   const digest = { summary: "Builds the limiter" }
   wrapper = mount(LabSessionTile, { props: { session: session("g1"), digest, level: "brief" } })
   expect(wrapper.get('[data-test="waiting-line"]').text()).toContain("coder · bash")
-  expect(wrapper.find('[data-test="lab-tile-text"]').exists()).toBe(false)
+  expect(wrapper.get('[data-test="lab-tile-text"]').text()).toBe("Builds the limiter")
   await wrapper.get('[data-test="waiting-line"]').trigger("click")
   expect(wrapper.emitted("focus")).toBeUndefined()
   await wrapper.setProps({ session: session("g2") })
-  expect(wrapper.get('[data-test="lab-tile-text"]').text()).toBe("Builds the limiter")
+  expect(wrapper.find('[data-test="waiting-line"]').exists()).toBe(false)
 })

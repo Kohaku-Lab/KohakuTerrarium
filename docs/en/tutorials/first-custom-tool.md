@@ -71,7 +71,7 @@ class WordCountTool(BaseTool):
 
     @property
     def description(self) -> str:
-        # One line; goes straight into the system prompt.
+        # One line: what the model reads when it decides whether to call this.
         return "Count the words in a given piece of text."
 
     @property

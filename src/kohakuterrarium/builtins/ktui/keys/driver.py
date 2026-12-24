@@ -103,6 +103,9 @@ class Keys:
             wanted["esc"] = "escape"
         if state.paging:
             wanted.update(page_bindings(state.page))
+        # with a draft the input box sends that one itself
+        if state.empty and state.queued and state.working:
+            wanted["ctrl+s"] = "send_queued"
         app = self.shell.app
         bound = self._passing
         for chord in [c for c, action in bound.items() if wanted.get(c) != action]:

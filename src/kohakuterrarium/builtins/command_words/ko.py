@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "현재 세션을 새 파일로 분기",
     "Show available commands": "사용할 수 있는 명령 표시",
     "List running jobs for the focused creature": "포커스된 크리처의 실행 중인 작업 나열",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | clear"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
+        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | clear | from <프로젝트>"
     ),
     "<name>": "<이름>",
     "<text>": "<내용>",
@@ -261,6 +261,13 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "메모리가 비어 있습니다",
+    "There is no former project '{name}' here": "여기에 이전 프로젝트 '{name}'이(가) 없습니다",
+    "{name} had {n} kept notes, and its folder is gone. If it is this project "
+    "under its former name: /memory from {name}": (
+        "{name}에 보관 메모 {n}개가 있었지만 폴더가 없어졌습니다. 이 프로젝트의 이전 이름이라면: /memory from {name}"
+    ),
+    "[{n} characters in all: /memory {name}]": "[모두 {n}자: /memory {name}]",
+    "Not read, too large or no text: {files}": "읽지 못함(너무 크거나 텍스트가 아님): {files}",
     "There is no note '{name}'": "'{name}' 노트가 없습니다",
     "What should '{name}' say?": "'{name}'에 무엇을 적을까요?",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -288,15 +295,16 @@ WORDS = {
     "kept": "장기",
     "you": "나",
     "sub-agent {name}": "서브 에이전트 {name}",
-    "someone outside KT": "KT 밖의 누군가",
+    "someone who opened its file": "파일을 직접 연 사람",
     "a program": "프로그램",
     # /model
     "Current model: {name}": "현재 모델: {name}",
     "Available models:": "사용할 수 있는 모델:",
+    "{count} more. To list all: {command}": "{count}개 더 있음. 모두 보기: {command}",
     "No models with API keys configured.": "API 키가 설정된 모델이 없습니다.",
     "Run: {command}": "실행: {command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "전환: /model <provider>/<name>(예: /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "전환: /model <provider>/<name>(예: /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)"
     ),
     "Switch Model": "모델 전환",
     "No agent context for model switching.": "모델을 전환할 크리처가 없습니다.",

@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia } from "pinia"
 import { expect, it } from "vitest"
 
+import { whenLabel } from "@/features/history/list/historyRows"
 import RailItem from "@/features/shell/rail/RailItem.vue"
 import { projectSessionRows, sessionSavedName } from "./projectSessions"
 
@@ -87,7 +88,7 @@ it("matches the indexed project across a project mismatch and distinguishes unkn
   }
 })
 
-it("says that a turn was stopped in amber, apart from a failed one", () => {
+it("says of a session at rest how its turn ended and when, not how long it took", () => {
   const shown = (state) => {
     const wrapper = mount(RailItem, {
       props: {
@@ -97,8 +98,8 @@ it("says that a turn was stopped in amber, apart from a failed one", () => {
           runtime_id: "a",
           turn: {
             state,
-            started_at: "2026-05-01T00:00:00Z",
-            ended_at: "2026-05-01T00:01:05Z",
+            started_at: "2025-05-01T00:00:00Z",
+            ended_at: "2025-05-01T12:01:05Z",
             now: "2026-05-01T00:02:00Z",
           },
         },
@@ -113,8 +114,11 @@ it("says that a turn was stopped in amber, apart from a failed one", () => {
     wrapper.unmount()
     return seen
   }
-  expect(shown("stopped")).toEqual(["Stopped1:05", "text-amber-shadow"])
-  expect(shown("failed")).toEqual(["Failed1:05", "text-coral-shadow"])
+  const when = whenLabel("2025-05-01T12:01:05Z", (key) => key)
+  expect(when).not.toBe("")
+  expect(shown("stopped")).toEqual([`Stopped${when}`, "text-amber-shadow"])
+  expect(shown("failed")).toEqual([`Failed${when}`, "text-coral-shadow"])
+  expect(shown("idle")[0]).toBe(when)
 })
 
 it("keeps a session whose machine is away among the live ones", () => {

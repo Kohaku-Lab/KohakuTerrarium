@@ -17,13 +17,13 @@ is already there.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Connect a first model | Settings → **Setup and tutorial** | `/setup` | `kt setup` |
-| Enter a key | Settings → **Providers** | `ctrl+k` → **API keys** | `kt config key set <provider>` |
+| Connect a first model | Settings → **Providers** → **Connect a model** | `/setup` | `kt setup` |
+| Enter a key | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config key set <provider>` |
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
 | Delete a provider; each place asks whether its models go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
-| Choose what happens [when a service does not answer](#when-the-model-does-not-answer) | Settings → **Providers** | | `kt config provider outage` |
-| Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Your models** | `kt config llm add` |
+| Choose what happens [when a service does not answer](#when-the-model-does-not-answer) | Settings → **Providers** | `ctrl+k` → **Providers** → the provider | `kt config provider outage` |
+| Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
 | Start with another model once | | | `--llm <name>` with `kt-ui`, `kt run` or `kt resume` |
@@ -39,11 +39,11 @@ With [accounts](authentication.md) on, only an administrator sees Providers and 
 ChatGPT, Grok, Kimi Code, GLM Coding and OpenCode Go need no address. ChatGPT: `kt login codex`, or
 **Log in** under Settings → **Providers**. Grok: KT uses the sign-in of the Grok CLI. The others give
 you a key on their page; enter it at their name. Claude and Antigravity work through the packages
-`kt-claude-code` and `kt-agy`. What is left of a subscription is under Settings → **Account**.
+`kt-claude-code` and `kt-agy`. What is left of a subscription is under Settings → **Providers**.
 
 ### OpenRouter
 
-One key for the models of many companies. In **Setup and tutorial** you sign in on the page of OpenRouter
+One key for the models of many companies. In **Connect a model** you sign in on the page of OpenRouter
 and KT gets a key by itself, or enter a key at **OpenRouter**. Then choose models under
 Settings → **Models** → **Add a model**.
 
@@ -66,7 +66,7 @@ These services differ in what they accept. KT learns it from the first refusal, 
 
 ### A model on your own computer
 
-Start the server first; **Setup and tutorial** finds Ollama, LM Studio, vLLM and llama.cpp on this
+Start the server first; **Connect a model** finds Ollama, LM Studio, vLLM and llama.cpp on this
 computer by itself. For another computer enter its address there, such as `http://192.168.1.5:8000/v1`.
 
 - **Room.** A creature needs a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
@@ -85,8 +85,10 @@ The first of these that is set:
 
 A choice in a session changes that one creature. The others in the session, and new sessions, keep theirs.
 
-A model is written `provider/name`, for example `codex/gpt-6-sol`. `kt model list` shows those you
-have a key for, `kt model list --all` every one; variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-4.7@reasoning=xhigh`.
+A model is written `provider/name`, for example `codex/gpt-6.2-sol`. `kt model list` shows the
+few that KT recommends at the providers you have a key for, `kt model list --all` every one. The lists in the
+app and in ktui do the same: the others are behind "more", and a search finds them all. A model that has been
+succeeded stays usable and names the newer one. Variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-5.6@reasoning=xhigh`.
 
 ## Where keys are kept
 

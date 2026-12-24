@@ -60,7 +60,7 @@ def test_an_update_that_fails_is_no_success_and_stops_no_other(monkeypatch):
         (packages_dir() / name / "kohaku.yaml").write_text(f"name: {name}\n")
     commits = {"bad": "1", "same": "1", "new": "1"}
 
-    def update(name):
+    def update(name, report):
         if name == "bad":
             raise RuntimeError("no network")
         commits[name] = {"same": "1", "new": "2"}[name]

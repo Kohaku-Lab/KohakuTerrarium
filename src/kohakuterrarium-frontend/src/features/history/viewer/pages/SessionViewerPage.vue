@@ -69,7 +69,9 @@ import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/stor
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { openPlace } from "@/features/shell/places/places"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
+import { nameList } from "@/platform/i18n/nameList"
 import { dateText } from "@/platform/time/dateText"
 import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -132,18 +134,27 @@ watch(
   () => Boolean(savedRow.value),
   (listed) => listed && gone.value && detail.load(sessionName.value),
 )
+/** How many creatures the head of the page names. */
+const SHOWN = 3
 /** What is not there of a team on several machines. */
 const missing = computed(() =>
   detail.parts
     .filter((part) => part.state)
     .map(({ name, node_id: node, agents, state }) => {
       const machine = machineName(node, t)
-      return { name, text: t(state === "gone" ? "machine.partGone" : "machine.partAway", { machine, names: agents.join(", ") }) }
+      return { name, text: t(state === "gone" ? "machine.partGone" : "machine.partAway", { machine, names: nameList(agents.map(detail.labelOf), SHOWN) }) }
     }),
 )
 
 /** The creatures of a team on several machines, "" for any other session. */
-const team = computed(() => (detail.parts.length > 1 ? detail.parts.flatMap((part) => part.agents).join(", ") : ""))
+const team = computed(() =>
+  detail.parts.length > 1
+    ? nameList(
+        detail.parts.flatMap((part) => part.agents.map(detail.labelOf)),
+        SHOWN,
+      )
+    : "",
+)
 
 /** What the session is, with the name of its creature or team when the heading is another one. */
 const kind = computed(() => {
@@ -168,6 +179,11 @@ const tabs = computed(() => {
   if (hasDrives.value) base.push({ id: "drives", label: t("drive.title"), icon: "i-carbon-flow" })
   return base
 })
+
+const openTabs = useTabsStore()
+/** What the page was opened to look for in the session; the search tab takes it. */
+const lookFor = computed(() => (props.live ? "" : openTabs.byId[`session:${sessionName.value}`]?.search || ""))
+watch(lookFor, (words) => words && detail.setTab("find"))
 
 // Bumped on every probe so a slow response for a previously-selected
 // session cannot commit to the shared ``hasDrives`` after the user has
@@ -208,7 +224,8 @@ watch(
     if (!name) return
     detail.live = live
     // On a touch screen a session opens at what was said.
-    const tab = touch.value && !detail.name ? "conv" : detail.activeTab
+    const first = touch.value && !detail.name ? "conv" : detail.activeTab
+    const tab = lookFor.value ? "find" : first
     detail.load(name, { tab })
     probeDrives(name)
   },

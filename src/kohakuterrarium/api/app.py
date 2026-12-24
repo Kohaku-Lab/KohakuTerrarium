@@ -127,6 +127,7 @@ from kohakuterrarium.api.routes.identity import ui_prefs as identity_ui_prefs
 from kohakuterrarium.api.routes.persistence import artifacts as persistence_artifacts
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
 from kohakuterrarium.api.routes.persistence import history as persistence_history
+from kohakuterrarium.api.routes.persistence import imported as persistence_imported
 from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
@@ -179,6 +180,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    shell_lines as sessions_creatures_shell_lines,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     state as sessions_creatures_state,
@@ -405,6 +409,9 @@ def create_app(
     )
     app.include_router(
         persistence_fork.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_imported.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_history.router, prefix="/api/sessions", tags=["sessions"]
@@ -689,6 +696,11 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_undo.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_shell_lines.router,
+        prefix="/api/sessions",
+        tags=["sessions"],
     )
     app.include_router(
         sessions_creatures_subagents.router, prefix="/api/sessions", tags=["sessions"]

@@ -180,7 +180,8 @@ Lifecycle:
   to force something or something did not end.
 - `agent.interrupt()`: cancel the active turn (non-blocking). With
   `send_now=True` the user's next message tells the model which requests that
-  cut off, so that it returns to them.
+  cut off, so that it returns to them. `send_now="<pending_id>"` sends that queued
+  message alone; the others stay queued.
 - `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`: the same, and wait
   until the turn has ended.
 - `agent.pause()` / `agent.resume()`, read with `agent.paused`: a paused agent starts no
@@ -616,7 +617,8 @@ bumps `last_active` or flips `status`. Context-manager friendly.
 - `reader.search(query, *, mode="fts", k=10, agent=None) -> list[SearchResult]`:
   `mode` is `"fts"` (words), `"semantic"` (vectors, when they were built),
   `"hybrid"` (both) or `"auto"`; a session without an index returns no hits.
-- `reader.index() -> int`: build the FTS index for `search` ad hoc.
+- `reader.index() -> int`: build the FTS index for `search` ad hoc, in a file
+  of its own in `.kt-search` beside the session.
 - `reader.close()`: or use `with SessionReader(...) as r:`.
 
 ```python
@@ -734,7 +736,8 @@ Sessions and reads:
   `async with BrowserSession(...) as session:` closes it on exit.
   Without `downloads_dir`, downloads are cancelled.
   `external_check(host, port) -> str | None` is asked for every
-  connection (a reason refuses it).
+  connection (a reason refuses it). `reach() -> Reach` says what may be opened
+  besides the web; without it everything is.
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`:
   load `url` in a temporary tab invisible to the session's other
   operations and return it as data. Same URL check, proxy and network
@@ -907,9 +910,9 @@ on the first problem; `kt doctor` is the CLI wrapper.
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5.5@reasoning=high")
+kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5.5")
+await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
 ---

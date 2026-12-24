@@ -16,6 +16,7 @@ vi.mock("element-plus", () => ({
 }))
 
 import { useI18n } from "@/platform/i18n/i18n"
+import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import { deleteSession, deleteSessions } from "./deleteSession"
@@ -117,6 +118,8 @@ describe("deleting a session", () => {
     expect(done).toBe(true)
     expect(api.delete).toHaveBeenCalledExactlyOnceWith("s1", { artifacts: false })
     expect(messages.success).toHaveBeenCalledWith("Session deleted; its files stay on the disk")
+    // Other lists of this window drop it.
+    expect(useSessionDeleteStore().completed).toEqual({ names: ["s1"] })
   })
 
   it("deletes them when it is, and starts without the tick the next time", async () => {

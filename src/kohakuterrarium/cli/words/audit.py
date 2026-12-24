@@ -31,14 +31,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Agents elsewhere can use this computer": (
         "外面的 agent 能使用這台電腦",
-        "外面的 agent 能使用这台电脑",
+        "外面的 Agent 能使用这台电脑",
         "外部のエージェントがこのコンピューターを使えます",
         "외부 에이전트가 이 컴퓨터를 사용할 수 있습니다",
         "Agenten von außen können diesen Computer benutzen",
     ),
     "Only agents you allowed get in at {address} ({agents} so far). They can change files and run commands on this computer.": (
         "在 {address}，只有你允許過的 agent 進得來（目前 {agents} 個）。它們能在這台電腦上修改檔案、執行指令。",
-        "在 {address}，只有你允许过的 agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
+        "在 {address}，只有你允许过的 Agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
         "{address} に入れるのは許可したエージェントだけです（現在 {agents} 件）。このコンピューターでファイルの変更とコマンドの実行ができます。",
         "{address}에는 허용한 에이전트만 들어올 수 있습니다(현재 {agents}개). 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다.",
         "Unter {address} kommen nur Agenten herein, die du erlaubt hast (bisher {agents}). Sie können auf diesem Computer Dateien ändern und Befehle ausführen.",
@@ -120,12 +120,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "거부함: {page} 사이트의 요청 ({count}건)",
         "Abgelehnt: Anfragen der Website {page} ({count})",
     ),
-    "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Use from outside.": (
-        "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「在外面使用」用代碼允許它。",
-        "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“在外面使用”用代码允许它。",
-        "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「外出先で使う」でコードを使って許可してください。",
-        "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘밖에서 사용’에서 코드로 허용하세요.",
-        "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Von außen nutzen“ mit einem Code.",
+    "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Phone and remote.": (
+        "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
+        "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用代码允许它。",
+        "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「スマホとリモート」でコードを使って許可してください。",
+        "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘휴대폰과 원격’에서 코드로 허용하세요.",
+        "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy und Fernzugriff“ mit einem Code.",
     ),
     "Anyone who can open the page can make an account": (
         "能打開頁面的人都能自己註冊帳號",
@@ -163,8 +163,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Ohne Verschlüsselung verbundene Maschinen",
     ),
     "Others on the network between can read what is sent: the laboratory token, conversations and model logins. This does not matter inside a VPN.": (
-        "中間網路上的其他人讀得到傳輸的內容：laboratory 的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
-        "中间网络上的其他人能读到传输的内容：laboratory 的 token、对话和模型登录信息。在 VPN 里则没有影响。",
+        "中間網路上的其他人讀得到傳輸的內容：實驗室的權杖、對話和模型登入資訊。在 VPN 裡則沒有影響。",
+        "中间网络上的其他人能读到传输的内容：实验室的令牌、对话和模型登录信息。在 VPN 里则没有影响。",
         "途中のネットワークにいる人が、laboratory のトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
         "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
         "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Laboratory, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",

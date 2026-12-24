@@ -3,10 +3,8 @@
 import { h } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessionQuestion.vue"
-import { dropDrafts } from "@/features/session/chat/drafts"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import "@/platform/i18n/deletionTexts"
@@ -30,18 +28,11 @@ async function ask(t, sessions) {
   }
 }
 
-/** Drop what this window keeps of a session that is gone, and close its tabs. */
-function forget(name) {
-  for (const key of Object.keys(readTexts(name))) keepText(name, key, null)
-  dropDrafts(name)
-  useTabsStore().closeDeleted(name)
-}
-
 const tellFailed = (t, err) =>
   ElMessage.error(t("sessions.deleteFailed", { message: apiErrorDetail(err) }))
 
 /**
- * Resolves to whether the session kept as `name` was deleted, and closes its tabs; says itself how it went.
+ * Resolves to whether the session kept as `name` was deleted, closes its tabs and takes it off the lists; says itself how it went.
  * `label` is what the row that was pressed calls it.
  */
 export async function deleteSession(t, name, label = name) {
@@ -49,7 +40,7 @@ export async function deleteSession(t, name, label = name) {
   if (!chosen) return false
   try {
     const done = await sessionAPI.delete(name, chosen)
-    forget(name)
+    forgetSaved([name])
     ElMessage.success(outcome(t, done))
     return true
   } catch (err) {
@@ -74,7 +65,7 @@ export async function deleteSessions(t, sessions, onBusy = () => {}) {
       sessions.map((one) => one.name),
       chosen,
     )
-    done.deleted.forEach(forget)
+    forgetSaved(done.deleted)
     if (done.deleted.length) ElMessage.success(outcomeOfSeveral(t, done))
     if (done.failed.length) ElMessage.error(failures(t, done.failed, sessions))
     return done.failed.map((one) => one.name)

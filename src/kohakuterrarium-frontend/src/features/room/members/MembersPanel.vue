@@ -1,5 +1,5 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'border-l'" :style="inside ? null : { width: `${width}px`, maxWidth: 'max(15rem, 45%)' }" data-test="channel-members">
+  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'border-l'" :style="inside ? null : { width: `${width}px`, maxWidth: 'max(15rem, 45%)' }" :data-region="inside ? null : ''" :aria-label="t('members.title')" data-test="channel-members">
     <div v-if="!inside" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="channel-members-grip" @pointerdown="startDrag" @dblclick="reset" />
     <p v-if="inside && people.about.value" class="shrink-0 px-3.5 pt-2.5 kt-text-caption leading-normal text-warm-500 [overflow-wrap:anywhere]">{{ people.about.value }}</p>
     <header v-if="!inside" class="kt-v2-line shrink-0 flex items-start gap-2 pl-3.5 pr-2 py-2.5 border-b">

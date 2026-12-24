@@ -102,9 +102,9 @@ beforeEach(() => {
   server = {
     projects: [
       P("pinned", { pinned: true, saved: true }),
-      P("busy", { running_count: 2 }),
+      P("busy", { running_count: 2, above: "shop" }),
       P("gone", { exists: false }),
-      P("far", { node: "worker-1" }),
+      P("far", { node: "worker-1", above: "worker-1" }),
     ],
     unassigned: { session_count: 5, running_count: 0, last_active: null },
   }
@@ -141,6 +141,9 @@ describe("RailProjects: list", () => {
     expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
     const names = w.findAll('[data-test="project-name"]').map((n) => n.text())
     expect(names).toEqual(["PINNED", "BUSY", "GONE", "FAR"])
+    expect(projectRow(w, "busy").find('[data-test="project-above"]').text()).toBe("shop")
+    // Its machine stands there already.
+    expect(projectRow(w, "far").find('[data-test="project-above"]').exists()).toBe(false)
     expect(projectRow(w, "pinned").find('[data-test="project-pinned"]').exists()).toBe(true)
     expect(projectRow(w, "busy").find('[data-test="project-running"]').text()).toBe("2")
     expect(projectRow(w, "pinned").find('[data-test="project-running"]').exists()).toBe(false)
@@ -357,7 +360,7 @@ describe("RailProjects: a saved session's context menu", () => {
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
     expect(useProjectsStore().sessions.busy.rows).toHaveLength(before - 1)
     expect(useProjectsStore().byId("busy").session_count).toBe(1)
-    expect(useSessionDeleteStore().completed).toEqual({ name: "old_s" })
+    expect(useSessionDeleteStore().completed).toEqual({ names: ["old_s"] })
     expect(sessionRow(w, "old_s").exists()).toBe(false)
     w.unmount()
   })
@@ -488,7 +491,10 @@ describe("RailProjects: actions", () => {
   })
 
   it("anchors the keyboard more button above the compact drawer and flips a row menu at the pointer", async () => {
-    const w = mountRail()
+    const w = mount(RailProjects, {
+      attachTo: document.body,
+      global: { stubs: { teleport: true } },
+    })
     await flushPromises()
     document.documentElement.style.zoom = "1.5"
     vi.stubGlobal("innerHeight", 600)

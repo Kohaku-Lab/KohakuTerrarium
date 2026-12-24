@@ -38,7 +38,10 @@ vi.mock("@/features/drives/store/driveSettingsApi", () => ({
 }))
 vi.mock("@/features/shell/update/appUpdateApi", () => ({
   appUpdateAPI: {
-    getState: async () => ({ settings: { channel: ["", "stable", "beta"][server.number] } }),
+    getState: async () => ({
+      launcher_install: true,
+      settings: { channel: ["", "stable", "beta"][server.number] },
+    }),
   },
 }))
 vi.mock("@/features/catalog/store/marketplaceApi", () => ({
@@ -62,7 +65,7 @@ const values = (page) => page.findAll("b").map((one) => one.text())
 
 it.each([
   ["process", NodeSettingsPanel, (page) => values(page)[0], "same", "separate"],
-  ["drives", DriveSettingsPanel, (page) => values(page)[0], "1", "2"],
+  ["drives", DriveSettingsPanel, (page) => values(page)[3], "1", "2"],
   ["updates", SoftwareSection, (page) => values(page)[1], "stable", "beta"],
   ["library", CatalogTab, (page) => String(page.text().includes("kt-second")), "false", "true"],
 ])(

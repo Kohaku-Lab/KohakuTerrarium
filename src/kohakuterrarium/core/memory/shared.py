@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.memory.ids import GONE, gone_id, new_id, split_id
@@ -107,7 +108,8 @@ class SharedNotes:
                 raise ValueError(f"There is no {self.place_name} note '{name}'")
             self._check_seen(now, by, None)
             text, secret = mask_secrets(replace_once(now, old, new))
-            return self._new(name, text, by, secret)
+            change = self._new(name, text, by, secret)
+            return replace(change, written=now.written or now.at)
 
         return await self._change(name, by, make)
 
@@ -157,4 +159,10 @@ class SharedNotes:
         else:
             known = by == USER or (by, now.id) in self._read_by
         if not known:
-            raise NoteConflict(now)
+            raise NoteConflict(now, self._has_read_before(now.name, by))
+
+    def _has_read_before(self, name: str, by: str) -> bool:
+        """Whether ``by`` has read any text of the note ``name``."""
+        if by in (CREATURE, USER):
+            return self.knows(name)
+        return any(who == by and split_id(i)[2] == name for who, i in self._read_by)

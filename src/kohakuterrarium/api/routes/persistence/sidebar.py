@@ -38,14 +38,16 @@ async def read_sidebar(
 
     ``open`` is what ``/api/sessions/open?since=`` answers, ``projects`` what
     ``/api/projects`` does, or null when that has an error to tell, and ``recent`` the
-    ``recent`` latest rows of ``/api/sessions``.
+    ``recent`` latest rows of ``/api/sessions``, without those that Gems live in.
     """
     user_id = user.id if user is not None else None
     with one_look():
         opened = (await refreshed_open_list(service, folders, user_id)).since("")
         live = projects.live_locations(opened["rows"])
         listed = await run_in_persistence_executor(_projects, folders, user_id, live)
-        latest = await saved_rows(request.app, service, folders, user_id, limit=recent)
+        latest = await saved_rows(
+            request.app, service, folders, user_id, limit=recent, of_gems=False
+        )
     return await json_response({"open": opened, "projects": listed, "recent": latest})
 
 

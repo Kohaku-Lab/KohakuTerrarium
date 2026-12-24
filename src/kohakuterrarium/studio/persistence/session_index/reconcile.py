@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.machines import MIRROR_FOLDER, workers_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import is_damaged
@@ -32,10 +32,12 @@ from kohakuterrarium.session.repair.damage import (
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.repair.words import UNREADABLE
+from kohakuterrarium.session.search.saved_files import index_files, remove_index
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.stored_vectors import has_vectors
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
+from kohakuterrarium.session.store.lifecycle.version import archive_family
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
     _max_mtime_with_wal,
@@ -352,6 +354,9 @@ def _reconcile(
     gone = in_index - on_disk.keys()
     for fname in gone:
         index._delete_if_unchanged(fname, revision)
+        for path in (session_dir / fname, session_dir / MIRROR_FOLDER / fname):
+            if index_files(path) and not any(archive_family(path)):
+                remove_index(path)
 
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.

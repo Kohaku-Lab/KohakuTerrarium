@@ -186,7 +186,7 @@ streams; these routes do not.
 | `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
 | `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
 | `GET {creature}/command-inventory` | The commands and skills this creature has, their descriptions also in other languages (`description_i18n`). |
-| `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off. Returns `{"status": "interrupted"}`. |
+| `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off; with the `event_id` of a queued message instead of `true`, that one is sent alone and the others stay queued. Returns `{"status": "interrupted"}`. |
 | `POST {creature}/start`, `POST {creature}/stop` | Start or stop the creature itself. |
 
 ### Answer again, edit, rewind
@@ -232,6 +232,9 @@ Cut the conversation off at a message without answering. Returns
 | `GET {creature}/jobs` | The running jobs. |
 | `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
 | `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
+| `POST {creature}/shell-lines` | Run a shell line of the user in the creature's folder, on its machine: `{id, line}`, with an `id` of your own; the same `id` again runs nothing. Returns `machine` and `folder`. Not for limited accounts, like the two below. |
+| `GET {creature}/shell-lines/{id}?after=` | Its output from character `after` on: `{start, text, cursor, running}`, at the end also `code`, `stopped` or `error`. Waits some seconds for something new. A line that nobody asks for during ten minutes is ended. |
+| `DELETE {creature}/shell-lines/{id}` | End it and what it started. |
 
 ### Settings of a running creature
 
@@ -270,7 +273,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 ## What is open
 
-The list of **Settings → Check**; with accounts it takes the admin role or the admin
+The list of **Settings → Security check**; with accounts it takes the admin role or the admin
 token. Nothing is refused because of a finding.
 
 | Route | |
@@ -292,7 +295,11 @@ Query params:
 |---|---|---|---|
 | `limit` | int | `20` | Max sessions. |
 | `offset` | int | `0` | Skip N. |
-| `search` | str | (none) | Filter by name, config, agents, preview (case-insensitive). |
+| `search` | str | (none) | Words of the title, summary, paths, creatures and of what was said. |
+| `read` | bool | `false` | With `search`: spend about a second on reading what was said in sessions that no search has seen yet. |
+| `after`, `before` | str | (none) | ISO times: last active from `after` on and before `before`. |
+| `creature` | str | (none) | Only sessions with a creature of this name. |
+| `gems` | bool | `true` | `false` leaves out the sessions that Gems live in. |
 | `refresh` | bool | `false` | Reconcile the index against disk before listing (incremental, fingerprint-diffed). Concurrent refreshes are single-flighted: a burst costs at most two scans, and each refresh reflects changes up to its own arrival. |
 | `project` | str | (none) | Only sessions of this project id (see [Projects](#projects)); `none` = sessions without a working folder. |
 
@@ -317,10 +324,42 @@ Response:
 
 Side effects: the index is rebuilt on first request or after 30 seconds.
 
-Each row also has `"project": {"id", "name"}` (the session's project, see
+Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. Under multi-user auth
 the list reads the calling user's session folder only.
+
+The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
+ask again with `read=true` until it is 0. A row found by what was said has `said`:
+`{"text", "agent", "turn"}`, the place of it, else `null`.
+
+### `GET /api/sessions/choices`
+
+What the list can be narrowed to: `{"oldest": "<ISO time>" or null, "creatures": [{"name", "count"}]}`,
+the creatures in the most sessions first.
+
+### `POST /api/sessions/import`
+
+Save a session that somebody gave you. The body is the file itself: a session file, or the
+zip archive that `GET .../file?whole=true` makes. Query: `name`, what the file was called.
+
+- Response: `{"name"}`, the new session.
+- Status codes: `200`, `400` (the file is no session).
+
+### `GET /api/sessions/{session_name}/file`
+
+The session as one file, also while it runs; a damaged one as it is. With `whole=true` it is
+named after the title, and pictures and other files come along in a zip archive.
+
+### `POST /api/sessions/{session_name}/fork`
+
+Copy a session up to one place into a new one.
+
+- Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
+  the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
+  (`{"kind", "args"}`).
+- Response: `{"session_id", "fork_point", "path", "name"}`; the new session is opened by `name`.
+- Status codes: `200`, `400` (no such place), `404`, `409` (a job runs across that place).
 
 ### `GET /api/sessions/open`
 
@@ -328,7 +367,7 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
+(`{"id", "name", "above"}` or `null`, by the same rule as `GET /api/sessions`), and
 `kept_by` as there. A list calls the session by the first of `title`, `summary` and
 `preview` (what was said first) that has text, as in `GET /api/sessions`, else by
 `config_name`; without a title a running one may have only one of the other two. A live
@@ -349,7 +388,7 @@ told of a change by `/ws/changes`: the list may be as old as that news.
 
 What the sidebar of the web page shows, in one answer: `{"open", "projects", "recent"}`,
 as `GET /api/sessions/open?since=`, `GET /api/projects` and the `?recent=` (12) newest rows of
-`GET /api/sessions` give it. `projects` is `null` when it cannot be read.
+`GET /api/sessions?gems=false` give it. `projects` is `null` when it cannot be read.
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -503,7 +542,8 @@ Stop a running job. Returns its last state.
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
 Serve a binary artifact stored under the session's sibling
-`<session>.artifacts/` directory.
+`<session>.artifacts/` directory. With `small=true` a still picture comes as WebP of at
+most 720 px a side; what is small already or cannot be made small comes as it is.
 
 - `filepath` is relative to that artifacts root (for example
   `generated_images/cat.png`).
@@ -572,9 +612,11 @@ note also `creature:<name>`, and `outside` when a kept note's file was edited by
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
 content from the web was read. `where` is `session`, `team` or `kept`. Beside the
 notes, `kept` says who shares the kept ones and in which folder they lie:
-`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
-nothing can be kept; `team` is true while others in the graph would see a team
-note.
+`{"kind": "project" | "creature" | "folder", "name", "path", "unread",
+"former"}`, or `null` when nothing can be kept. `unread` names files that are no
+readable note, `former` (`[{"name", "folder", "notes"}]`) projects beside this one whose folder
+is gone, while this one has no kept notes; `POST .../memory/take-over` with
+`{"folder"}` gives it theirs. `team` is true while others in the graph would see a team note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
 the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
@@ -679,7 +721,8 @@ the last folder segment. `exists` is whether the folder exists on this host
 - Response: `{"projects": [P, ...], "unassigned": {"session_count",
   "running_count", "last_active"}}`. Order: pinned first; in each group the projects
   without a place of their own (most recent `last_active`, then name), then the others in
-  the order that was saved.
+  the order that was saved. `above` of a project holds the folders around it that tell it
+  from others of the same name (or its machine), and is empty when no other has the name.
 
 ### `PUT /api/projects/order`
 
@@ -943,18 +986,19 @@ Read a text file.
 - Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
 
-With `session` and `creature` the read is confined to that creature: `path` may
-be relative to its working directory, or be an artifact URL of its session, and
-anything outside (through `..`, links, network shares or URLs) is refused as
-`outside`, and a text over 2 MB as `too_large`. The creature is looked up in the
+With `session` and `creature` the file is one that this creature names: `path` may
+be relative to its working directory, or be an artifact URL of its session. It may
+lie outside that directory, as far as the caller may read files there. A network
+share outside it is refused as `outside`, a URL as `invalid`, and a text over 2 MB
+as `too_large`. The creature is looked up in the
 requesting user's own engine, and the file is read on the machine that runs it.
 
 ### `GET /api/files/raw`
 
-A file's bytes with its media type. Same query params, confinement and errors as
-`GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
+A file's bytes with its media type. Same query params and errors as
+`GET /api/files/read`, with a 32 MB limit for a file of a creature, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
-`Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+`Content-Security-Policy`, and HTML of a creature is returned as `text/plain`.
 
 - `conversation` and `speaker` name the session and creature that show the file. It
   is then read on the machine of that session; `503` with the code `away` when that
@@ -1399,7 +1443,9 @@ From the client:
   `superseded` (answered elsewhere) or `unknown` (nobody waits for it any more).
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
-  and what happens in them.
+  and what happens in them. With a `confirm` of your own a `widget_msg` is taken once, however
+  often it comes, and each of them is answered by a `widget_ack` with the same `confirm` and a
+  `status`.
 - `{"type": "ping"}`: answered with `{"type": "pong"}`. A phone that lost its network
   for a while keeps a connection that carries nothing any more; this finds out.
 

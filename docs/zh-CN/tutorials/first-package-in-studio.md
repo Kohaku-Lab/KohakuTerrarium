@@ -25,15 +25,15 @@ tags:
 ## 第 2 步：自己的工具
 
 1. 在这只生物左边的列表里，**这个工作区**下面选**自己做一个…**，再选**它能调用的工具**。
-2. 从**返回一个值**开始，名称写 `reserve`。`clerk` 旁边已经打勾：工具会接到它身上。
+2. 从**返回一个值**开始，名称写 `reserve`，**它是做什么的？**写 *Reserve plants for a customer.*：模型决定要不要调用它时读的就是这一句。`clerk` 旁边已经打勾：工具会接到它身上。
 3. 按**创建工具**。这时工具已经能用：它会把收到的文字原样交回。
-4. 在**简易**里可以改说明、参数和代码内容。说明写 *Reserve plants for a customer.*，代码内容的最后一行改成：
+4. 在**表单**里可以改描述、参数和代码。代码的最后一行改成：
 
    ```python
    return ToolResult(output=f"Reserved: {args['text']}", exit_code=0)
    ```
 
-5. 先**保存**，再按**检查**。看到“可加载：ReserveTool”就表示生物能用它；不然会写出哪一行有错。
+5. 在右边的**试一下**，`text` 填 *three ferns*，按**运行**。KT 会先保存，再调用这个工具一次：那里会写出它的回答，或是哪一行出了什么错。
 
 ## 第 3 步：试用
 
@@ -65,14 +65,14 @@ modules/tools/reserve.py
 
 ## 第 6 步：在另一台电脑上
 
-把文件夹 `plant-shop` 带过去，或推到一个 git 地址。然后在那个 KT 的网页上用**资源库** → **从来源安装**，填入文件夹或地址，或在终端运行：
+把 `plant-shop` 用文件夹或 zip 文件带过去，或推到一个 git 地址。然后在那个 KT 的网页上用**资源库** → **从来源安装**，填入文件夹、zip 文件或地址，或在终端运行：
 
 ```bash
 kt install ./plant-shop
 kt ui @plant-shop/creatures/clerk
 ```
 
-生物用到别的包（例如 `kt-biome`）吗？做成包时网页会告诉你，包的 `README.md` 里也有写：在那里也要安装它。工具会导入的 Python 库，写进 `kohaku.yaml`：
+生物用到别的包（例如 `kt-biome`）吗？KT 会写进 `kohaku.yaml`，安装时就一起装好。只存在你电脑上的包没办法一起带走：做成包时网页会告诉你，`README.md` 里也有写。工具会导入的 Python 库，写进 `kohaku.yaml`：
 
 ```yaml
 python_dependencies:
@@ -82,5 +82,6 @@ python_dependencies:
 ## 接下来
 
 - [第一个包](first-package.md)：自己动手写同样的东西，还有一个有设置的插件和一个测试。
+- [分享包](sharing-a-package.md)：版本、更新和市场。
 - [包](../guides/packages.md)：包还能放什么，以及怎么发布。
 - [生物](../guides/creatures.md)：生物的配置文件能写的一切。

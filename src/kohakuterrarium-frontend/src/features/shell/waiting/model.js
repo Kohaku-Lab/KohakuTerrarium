@@ -14,6 +14,12 @@ import { isOpenPrompt } from "@/features/questions/open"
 export const isPatient = (item) =>
   item.message ? goesOn(item.message) : item.asked?.wait === false
 
+/** When `item` was asked, or null when nobody says. */
+export function askedAt({ message, asked }) {
+  const seconds = message ? message.payload?.asked_at : asked?.asked_at
+  return seconds ? new Date(seconds * 1000) : message?.timestamp || null
+}
+
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
 
 /** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, machine, message }]`, `machine` "" for the server's. */
@@ -80,13 +86,13 @@ export function waitingItems({
       const machine = otherMachine(row.creatures?.find((one) => one.name === who))
       items.push({ key, sessionId, scope: null, tab: null, who, machine, message: null, asked })
     }
-    // Those someone waits with are counted above.
+    // Those a turn waits with are counted above.
     for (const { creature: who, ...asked } of row.questions || []) {
-      if (row.is_live && asked.wait) continue
+      if (asked.wait && row.waiting?.includes(who)) continue
       const sessionId = row.runtime_id || row.saved_name
       const key = waiterKey(sessionId, who)
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
-      const question = { ...asked, wait: false }
+      const question = { ...asked, wait: !!(row.is_live && asked.wait) }
       const machine = otherMachine(row.creatures?.find((one) => one.name === who))
       items.push({
         key: asked.id,

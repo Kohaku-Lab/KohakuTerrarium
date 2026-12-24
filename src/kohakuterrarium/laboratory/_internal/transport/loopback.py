@@ -1,7 +1,6 @@
 """Transport between processes of one computer: frames over a loopback socket."""
 
 import asyncio
-import time
 from collections.abc import AsyncIterator
 
 from kohakuterrarium.laboratory._internal.transport.base import (
@@ -11,6 +10,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Server,
 )
+from kohakuterrarium.utils.clock import awake
 from kohakuterrarium.utils.local_port import open_local
 
 LOOPBACK = "127.0.0.1"
@@ -59,7 +59,7 @@ class LoopbackConnection:
             data = await self._reader.readexactly(int.from_bytes(head, "big"))
         except (asyncio.IncompleteReadError, OSError) as exc:
             raise ConnectionClosed("the other process closed") from exc
-        self._heard_at = time.monotonic()
+        self._heard_at = awake()
         return data
 
     async def close(self) -> None:

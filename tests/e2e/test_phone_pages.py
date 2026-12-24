@@ -91,10 +91,10 @@ PLACES = {
     "pearls": "pearl-kind-code",
     "library": "library-tag-plugins",
     "settings": "settings-host",
-    "settings/appearance": "text-size-steps-canvas",
+    "settings/appearance": "overlays-settings",
     "settings/models": "model-list",
     "settings/modules": "module-settings",
-    "settings/remote": "remote-pages",
+    "settings/remote": "remote-switch",
 }
 # Inside a conversation: what is tapped on the sheet of all that is in it, and the same.
 INSIDE = {

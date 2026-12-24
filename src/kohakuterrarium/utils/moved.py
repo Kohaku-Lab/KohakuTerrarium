@@ -105,7 +105,7 @@ def tell_moved(old: str, new: str) -> None:
     moved = {was: now for was, now in moved.items() if not _same(was, old)}
     if not _same(old, new):
         moved[old] = new
-    _write(places(), moved)
+    _write(places() or [here()], moved)
 
 
 def _write(known: list[Place], moved: dict[str, str]) -> None:

@@ -13,8 +13,8 @@ from kohakuterrarium.llm.discovery import (
 from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.profiles.resolve import (
     find_preset,
+    first_model,
     preset_for_model,
-    provider_default,
 )
 from kohakuterrarium.llm.profiles.types import LLMPreset
 from kohakuterrarium.llm.recovery.errors import is_loading
@@ -112,7 +112,7 @@ def choose(
         if preset is not None:
             return Choice(preset)
         return Choice(*preset_for_model(provider, DiscoveredModel(wanted)))
-    preset = find_preset(provider_default(provider), provider)
+    preset = find_preset(first_model(provider, listed), provider)
     if preset is not None:
         return Choice(preset)
     if models is None:

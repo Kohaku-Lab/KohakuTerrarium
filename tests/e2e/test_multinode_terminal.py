@@ -3,80 +3,35 @@
 The host and the worker are real ``kt`` processes with homes of their own. ktui runs in
 this process on emulated screens, everything it shows comes from the server. The person sees
 the session with its machine, goes on with it there from ktui, from ``kt resume`` and with
-``kt attach``, and renames it. A session that runs is deleted from the launcher. While the machine is away, or no KT runs, one sentence says so,
+``kt attach``, and renames it. In the launcher a
+saved session is deleted and one that runs is stopped. While the machine is away, or no KT runs, one sentence says so,
 and the session can go on on the host instead. Where a folder is gone, another one is asked
 for, and only who worked there moves.
 """
 
 import asyncio
 import shutil
-import sys
 from collections.abc import Awaitable, Callable
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
 from tests.e2e._kt import Kt, Server, free_port
-from tests.helpers.waiting import wait_until, wait_until_sync
+from tests.helpers.waiting import finish_within, wait_until, wait_until_sync
 
 pytest.importorskip("kohakutui")
 
 from kohakutui import App  # noqa: E402
 
 from kohakuterrarium.builtins.ktui import launcher  # noqa: E402
-from kohakuterrarium.builtins.ktui import shell as ktui_shell  # noqa: E402
 from kohakuterrarium.cli.resume import resume_cli  # noqa: E402
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_cli  # noqa: E402
+from tests.e2e._terminal import Screen, at_the_terminal  # noqa: E402
 
 pytestmark = pytest.mark.timeout(300)
 
 TOKEN = "for-this-test"
 TITLE = "Harbour plan"
-
-
-class Screen:
-    """An emulated terminal and the person before it."""
-
-    def __init__(self, app: App) -> None:
-        self.app = app
-
-    def __contains__(self, words: str) -> bool:
-        return words in "\n".join((*self.app.history(), *self.app.screen()))
-
-    async def shows(self, *words: str) -> None:
-        for one in words:
-            await wait_until(
-                lambda: one in self, what=f"{one!r} in {self.app.screen()}", timeout=40
-            )
-
-    async def type(self, text: str) -> None:
-        self.enter(text)
-        # The composer takes typed text at the pace of a person.
-        await asyncio.sleep(0.05 + 0.012 * len(text))
-
-    def enter(self, text: str) -> None:
-        """Type what ends this screen."""
-        self.app.inject({"text": text}, {"key": "enter"})
-
-
-@contextmanager
-def _at_the_terminal(*sittings: Callable[[Screen], Awaitable[None]]):
-    """Each screen that ktui opens is used by the next of ``sittings``."""
-    left, ran = list(sittings), []
-
-    def terminal(**given) -> App:
-        app = App(backend="test", size=(110, 32), **given)
-        ran.append(asyncio.ensure_future(left.pop(0)(Screen(app))))
-        return app
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(ktui_shell, "App", terminal)
-        patch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
-        yield
-    assert not left
-    for sitting in ran:
-        sitting.result()
 
 
 def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
@@ -151,6 +106,22 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         await screen.shows("deleted ", "running    1", "recent     1")
         app.inject({"key": "esc"})
 
+    async def stops(app: App) -> None:
+        screen = Screen(app)
+        await screen.shows("Pier plan", "running    1")
+        app.inject({"key": "enter"})
+        await screen.shows("attach", "‹ back")
+        app.inject({"key": "down"}, {"key": "enter"})
+        # Nobody works in it, so nothing is asked.
+        await screen.shows("stopped Pier plan")
+
+        def listed_again() -> bool:
+            rows = "\n".join(app.screen())
+            return "type to search" in rows and "running    1" not in rows
+
+        await wait_until(listed_again, what="the list without it", timeout=40)
+        app.inject({"key": "esc"})
+
     with host.serve("--dev", *lab) as server:
         # Named, so that no other KT of this machine is looked at.
         for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
@@ -178,30 +149,35 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             assert row.endswith("on desk"), listed.stdout
             assert homes(server) == {solo: "_host"}
 
-            with _at_the_terminal(from_another_session, asks):
+            with at_the_terminal(from_another_session, asks):
                 assert attach_cli("solo") == 0
             assert homes(server) == {solo: "_host", bay: "desk"}
-            with _at_the_terminal(reads):
+            with at_the_terminal(reads):
                 assert attach_cli(TITLE) == 0
             [solo_file] = (host.home / "sessions").glob("solo*.kohakutr")
-            with _at_the_terminal(from_another_session, reads):
+            with at_the_terminal(from_another_session, reads):
                 assert attach_cli(solo_file.stem) == 0
             stop(server, bay)
-            with _at_the_terminal(reads):
+            with at_the_terminal(reads):
                 assert resume_cli(TITLE, None, "INFO") == 0
             assert homes(server)[bay] == "desk"
 
-            app = App(backend="test", size=(110, 32), interrupt="event")
+            async def in_the_launcher(person: Callable[[App], Awaitable[None]]) -> None:
+                app = App(backend="test", size=(110, 32), interrupt="event")
+                opened = asyncio.ensure_future(launcher.launch(server.url, app))
+                try:
+                    await person(app)
+                    assert await finish_within(opened, "the launcher", 40) is None
+                finally:
+                    # A person who gave up leaves no open screen that holds the test.
+                    app.stop()
+                    opened.cancel()
 
-            async def in_the_launcher() -> None:
-                opened = launcher.launch(server.url, app)
-                chosen, _ = await asyncio.gather(opened, renames_and_deletes(app))
-                assert chosen is None
-
-            asyncio.run(in_the_launcher())
+            asyncio.run(in_the_launcher(renames_and_deletes))
             [running] = server.get("/api/sessions/active")
             assert running["name"] == "Pier plan"
-            stop(server, bay)
+            asyncio.run(in_the_launcher(stops))
+            assert homes(server) == {}
             idle = host.run("attach", "Pier plan")
             assert idle.returncode == 1 and f"kt resume {bay}" in idle.stderr
         finally:
@@ -262,7 +238,7 @@ def test_a_team_goes_on_though_a_folder_is_gone_on_one_machine(
             server.http.delete(f"/api/sessions/active/{running()}").raise_for_status()
 
         def resume(*given, **options) -> None:
-            with _at_the_terminal(leaves):
+            with at_the_terminal(leaves):
                 assert resume_cli(TITLE, *given, "INFO", **options) == 0
             assert f'Resuming "{TITLE}" on desk' in capsys.readouterr().err
 

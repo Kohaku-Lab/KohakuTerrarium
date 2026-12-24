@@ -15,7 +15,10 @@
         <button class="nodrag kt-tap-around kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="kt-graph-text-line font-mono text-warm-500">{{ t("graph.group.counts", { n: g.creatureIds.length, busy: g.busy }) }}</div>
-      <div v-if="g.asks" class="kt-graph-text-line flex items-center gap-1 whitespace-nowrap text-amber-shadow dark:text-amber-light font-medium" data-test="graph-group-asks"><span class="i-carbon-warning-alt text-amber text-sm shrink-0" />{{ t("graph.asks.count", { n: g.asks }) }}</div>
+      <div v-if="g.asks || g.failed" class="kt-graph-text-line flex items-center gap-2 whitespace-nowrap font-medium overflow-hidden">
+        <span v-if="g.asks" class="flex items-center gap-1 text-amber-shadow dark:text-amber-light" data-test="graph-group-asks"><span class="i-carbon-warning-alt text-amber text-sm shrink-0" />{{ t("graph.asks.count", { n: g.asks }) }}</span>
+        <span v-if="g.failed" class="flex items-center gap-1 text-coral-shadow dark:text-coral-light" data-test="graph-group-failed"><span class="w-1.5 h-1.5 rounded-full shrink-0 bg-coral" />{{ t("lab.session.errors", { n: g.failed }) }}</span>
+      </div>
       <div v-else class="flex gap-0.5 overflow-hidden">
         <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" :title="t(statusKey(s.status))" />
       </div>

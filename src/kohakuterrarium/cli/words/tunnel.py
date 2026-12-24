@@ -427,40 +427,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Erlaubt, in diesem Browser. Ansehen mit: {command}",
     ),
     # The program of a way
-    "This way needs {name}, a program by Cloudflare. KT would download it from {source} ({size} MB) and check its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms": (
+    "This way needs {name}, a program by Cloudflare. KT downloads it from {source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms": (
         "這個方式需要 {name}，Cloudflare 的程式。KT 會從 {source} 下載（{size} MB）並檢查它的指紋。適用 Cloudflare 的條款：cloudflare.com/website-terms",
         "这个方式需要 {name}，Cloudflare 的程序。KT 会从 {source} 下载（{size} MB）并检查它的指纹。适用 Cloudflare 的条款：cloudflare.com/website-terms",
         "この方法には Cloudflare のプログラム {name} が必要です。KT が {source} からダウンロードし（{size} MB）、指紋を確認します。Cloudflare の規約が適用されます: cloudflare.com/website-terms",
         "이 방법에는 Cloudflare의 프로그램 {name}이(가) 필요합니다. KT가 {source}에서 내려받고({size} MB) 지문을 확인합니다. Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
-        "Dieser Weg braucht {name}, ein Programm von Cloudflare. KT würde es von {source} herunterladen ({size} MB) und seinen Fingerabdruck prüfen. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
-    ),
-    "Not downloaded: run this in a terminal to answer.": (
-        "沒有下載：請在終端機裡執行，才能回答。",
-        "没有下载：请在终端里执行，才能回答。",
-        "ダウンロードしていません。答えるにはターミナルで実行してください。",
-        "내려받지 않았습니다. 답하려면 터미널에서 실행하세요.",
-        "Nicht heruntergeladen: Führe es in einem Terminal aus, um zu antworten.",
-    ),
-    "Not downloaded. Run this in a terminal to answer, or add --download to agree.": (
-        "沒有下載。請在終端機裡執行，才能回答；或加上 --download 表示同意。",
-        "没有下载。请在终端里执行，才能回答；或加上 --download 表示同意。",
-        "ダウンロードしていません。ターミナルで実行して答えるか、--download を付けて同意してください。",
-        "내려받지 않았습니다. 터미널에서 실행해 답하거나, --download를 붙여 동의하세요.",
-        "Nicht heruntergeladen. Führe es in einem Terminal aus, um zu antworten, oder stimme mit --download zu.",
-    ),
-    "Download it? [y/N] ": (
-        "要下載嗎？[y/N] ",
-        "要下载吗？[y/N] ",
-        "ダウンロードしますか？ [y/N] ",
-        "내려받을까요? [y/N] ",
-        "Herunterladen? [y/N] ",
-    ),
-    "Not downloaded.": (
-        "沒有下載。",
-        "没有下载。",
-        "ダウンロードしていません。",
-        "내려받지 않았습니다.",
-        "Nicht heruntergeladen.",
+        "Dieser Weg braucht {name}, ein Programm von Cloudflare. KT lädt es von {source} herunter ({size} MB) und prüft seinen Fingerabdruck. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
     ),
     "{done} of {size} MB": (
         "{done} / {size} MB",

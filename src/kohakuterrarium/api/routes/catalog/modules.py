@@ -1,11 +1,16 @@
 """Manage every supported workspace module kind through one router."""
 
 import asyncio
+from pathlib import Path
 
 from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.auth.host_paths import (
+    HostPaths,
+    caller_limits,
+    get_host_paths,
+)
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
@@ -19,8 +24,10 @@ from kohakuterrarium.studio.editors.codegen.contract import (
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
 from kohakuterrarium.studio.editors.workspace.manifest import KNOWN_KINDS, Workspace
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import Limits, under
 
 check_module = deferred("kohakuterrarium.studio.editors.module_check:check_module")
+try_tool = deferred("kohakuterrarium.studio.editors.tool_trial:try_tool")
 _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
@@ -31,6 +38,7 @@ router = Router()
 class ScaffoldBody(BaseModel):
     name: str
     template: str | None = None
+    description: str = ""
     plug_into: list[str] = Field(default_factory=list)
 
 
@@ -47,6 +55,13 @@ class SaveBody(BaseModel):
     form: dict = Field(default_factory=dict)
     execute_body: str | None = None
     raw_source: str = ""
+
+
+class TryBody(BaseModel):
+    """One call of a tool: its arguments, and the folder it works in."""
+
+    args: dict = Field(default_factory=dict)
+    pwd: str = ""
 
 
 class DocSaveBody(BaseModel):
@@ -105,7 +120,7 @@ async def scaffold_module(
     _check_kind(kind)
     try:
         return ws.scaffold_module(  # type: ignore[attr-defined]
-            kind, body.name, body.template, body.plug_into
+            kind, body.name, body.template, body.plug_into, body.description
         )
     except FileExistsError:
         raise HTTPException(
@@ -183,15 +198,39 @@ async def _edit_wiring(kind: str, name: str, body: PlugBody, ws, plug: bool) -> 
 
 @router.post("/{kind}/{name}/check")
 async def check(
-    kind: str, name: str, ws: Workspace = Depends(get_workspace_to_read)
+    kind: str,
+    name: str,
+    ws: Workspace = Depends(get_workspace_to_read),
+    limits: Limits | None = Depends(caller_limits),
 ) -> dict:
     """Compile and load the saved module as a creature would; ``{ok, errors, loaded}``."""
     _check_kind(kind)
     try:
-        return await asyncio.to_thread(check_module, ws, kind, name)
+        with under(limits):
+            return await asyncio.to_thread(check_module, ws, kind, name)
     except FileNotFoundError:
         raise HTTPException(
             404, detail={"code": "not_found", "message": f"{kind}/{name} not found"}
+        )
+    except ValueError as e:
+        raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
+
+
+@router.post("/tools/{name}/try")
+async def try_one(
+    name: str,
+    body: TryBody,
+    ws: Workspace = Depends(get_workspace_to_read),
+    limits: Limits | None = Depends(caller_limits),
+) -> dict:
+    """Call the saved tool once; ``{ok, output, error, line, seconds}``."""
+    folder = Path(body.pwd or ws.root).expanduser()
+    try:
+        with under(limits):
+            return await asyncio.to_thread(try_tool, ws, name, body.args, folder)
+    except FileNotFoundError:
+        raise HTTPException(
+            404, detail={"code": "not_found", "message": f"tools/{name} not found"}
         )
     except ValueError as e:
         raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})

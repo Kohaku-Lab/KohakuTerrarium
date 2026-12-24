@@ -5,14 +5,18 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
     run_pre_tool_dispatch,
 )
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 # ── stubs ────────────────────────────────────────────────────────
 
@@ -191,3 +195,27 @@ class TestRunPreSubagentDispatch:
         mgr = _StubPluginManager(prehook_raise=PluginBlockError("policy violation"))
         with pytest.raises(PluginBlockError, match="policy violation"):
             await run_pre_subagent_dispatch(_agent(plugins=mgr), evt)
+
+
+class _ChildPlugin(BasePlugin):
+    name = "child"
+
+    async def pre_tool_dispatch(self, event, ctx):
+        self.child = ctx.spawn_child_agent({"name": "helper"}, role="check")
+
+
+async def test_a_hook_before_a_call_may_start_a_child_agent(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    plugin = _ChildPlugin()
+    config = AgentConfig(name="host", agent_path=tmp_path)
+    agent = Agent(config, llm=ScriptedLLM([]), plugins=[plugin])
+    try:
+        agent.attach_session_store(store)
+        await run_pre_tool_dispatch(agent, ToolCallEvent("bash", {}, ""))
+        assert plugin.child.config.name == "helper"
+        (event,) = [
+            e for e in store.get_events("host") if e["type"] == "agent_attached"
+        ]
+        assert event["attached_by"] == "plugin:child"
+    finally:
+        store.close()

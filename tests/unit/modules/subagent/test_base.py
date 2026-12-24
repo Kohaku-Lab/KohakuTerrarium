@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
+from kohakuterrarium.core.outage import OutageDesk
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.media.reference import current_media_session_path
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
@@ -16,6 +18,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.modules.subagent.runtime_builders import build_compact_manager
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig, ToolResult
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
@@ -23,6 +26,7 @@ from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.work_clock import waiting_for_person
+from tests.helpers.waiting import wait_until
 
 
 class _EchoTool(BaseTool):
@@ -234,6 +238,31 @@ class TestCancellation:
         assert result.success is False
         assert result.interrupted is True
         assert result.error == "User manually interrupted this job."
+
+    @pytest.mark.parametrize("tool_format", ["native", "bracket"])
+    @pytest.mark.parametrize("how", ["timeout", "stop"])
+    async def test_what_it_had_said_is_in_the_result(self, how, tool_format, tmp_path):
+        written = asyncio.Event()
+
+        class _HalfLLM:
+            model = "x"
+
+            async def chat(self, messages, *, stream=True, **kwargs):
+                yield "Half an answer"
+                written.set()
+                await asyncio.Event().wait()
+
+        manager = SubAgentManager(_registry(), _HalfLLM(), tool_format=tool_format)
+        limit = 0.05 if how == "timeout" else 0
+        manager.register(SubAgentConfig(name="x", timeout=limit))
+        job = await manager.spawn("x", "task")
+        await asyncio.wait_for(written.wait(), 10)
+        if how == "stop":
+            await manager.cancel(job)
+        result = await manager.wait_for(job, timeout=10)
+        assert not result.success and result.output == "Half an answer"
+        kept = manager.get_subagent_conversation(job)[-1]
+        assert (kept["role"], kept["content"]) == ("assistant", "Half an answer")
 
     def test_cancel_sets_flags(self):
         llm = ScriptedLLM(["x"])
@@ -480,7 +509,7 @@ class TestNativeMode:
             text = messages[1]["content"]
         assert "video.mp4" in text
         assert "x" * 32 in text and "x" * 100 not in text
-        assert "tool output truncated to 32 bytes" in text
+        assert "output truncated: " in text
         if mode == "bracket":
             assert (
                 text.index("echoed: before")
@@ -553,8 +582,8 @@ class TestNativeMode:
             if message.get("role") == "tool"
         )
         assert tool_message["content"].startswith("[large]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in tool_message["content"]
-        assert "68 bytes omitted" in tool_message["content"]
+        assert "output truncated: " in tool_message["content"]
+        assert "68 of 100 bytes left out" in tool_message["content"]
         assert "x" * 100 not in tool_message["content"]
 
     async def test_text_tool_output_honors_configured_byte_cap(self):
@@ -587,8 +616,8 @@ class TestNativeMode:
         user_message = sa.conversation.to_messages()[-2]
         assert user_message["role"] == "user"
         assert user_message["content"].startswith("[large]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in user_message["content"]
-        assert "68 bytes omitted" in user_message["content"]
+        assert "output truncated: " in user_message["content"]
+        assert "68 of 100 bytes left out" in user_message["content"]
         assert "x" * 100 not in user_message["content"]
 
     async def test_bash_raw_output_cleanup_matches_truncation(self, tmp_path):
@@ -653,7 +682,7 @@ class TestNativeMode:
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert f"Full output saved to {raw_path.as_posix()}" in tool_message["content"]
+        assert raw_path.as_posix() in tool_message["content"]
 
         raw_path.write_text("failed", encoding="utf-8")
         sa = SubAgent(
@@ -670,7 +699,7 @@ class TestNativeMode:
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert tool_message["content"] == "[bash] Error: boom"
+        assert tool_message["content"] == "[bash] Error: boom\nfailed"
 
         raw_path.write_text("x" * 100, encoding="utf-8")
         sa = SubAgent(
@@ -681,13 +710,14 @@ class TestNativeMode:
         )
         result = await sa.run("run a large failing command")
         assert result.success is True
-        assert raw_path.exists() is False
+        assert raw_path.exists() is True
         tool_message = next(
             message
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert tool_message["content"] == "[bash] Error: boom"
+        assert tool_message["content"].startswith("[bash] Error: boom\nx")
+        assert raw_path.as_posix() in tool_message["content"]
 
     async def test_legacy_string_tool_output_honors_configured_byte_cap(self):
         class _LegacyStringTool(BaseTool):
@@ -718,7 +748,7 @@ class TestNativeMode:
         assert result.success is True
         user_message = sa.conversation.to_messages()[-2]
         assert user_message["content"].startswith("[legacy]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in user_message["content"]
+        assert "output truncated: " in user_message["content"]
         assert "x" * 100 not in user_message["content"]
 
     async def test_native_turn_applies_plugin_tool_visibility(self):
@@ -1107,6 +1137,46 @@ class TestToolActivityCallbacks:
 
 
 class TestToolExecutionEdgeCases:
+    async def test_calls_of_one_answer_run_together_but_changes_in_order(self):
+        both, changes = asyncio.Barrier(2), []
+
+        @kt_tool
+        async def look() -> str:
+            """Look, together with another one."""
+            await asyncio.wait_for(both.wait(), 5)
+            return "seen"
+
+        @kt_tool
+        async def change(what: str) -> str:
+            """Change something."""
+            changes.append(f"{what} begins")
+            await asyncio.sleep(0)
+            changes.append(f"{what} ends")
+            return what
+
+        change.is_concurrency_safe = False
+        calls = [
+            _bracket_call("change", what="a"),
+            _bracket_call("look"),
+            _bracket_call("change", what="b"),
+            _bracket_call("look"),
+        ]
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["look", "change"], max_turns=3),
+            _registry(look, change),
+            ScriptedLLM(["\n".join(calls), "done"]),
+            tool_format="bracket",
+        )
+        await sa.run("go")
+        assert changes == ["a begins", "a ends", "b begins", "b ends"]
+        given = sa.conversation.get_messages()[-2].content
+        assert [line for line in given.split("\n") if line in ("a", "b", "seen")] == [
+            "a",
+            "seen",
+            "b",
+            "seen",
+        ]
+
     async def test_unavailable_tool_reports_error_in_results(self):
         # The parser knows a tool name but the registry doesn't have it.
         echo = _EchoTool()
@@ -1196,7 +1266,7 @@ class TestParserFormatResolution:
 
 
 class TestContextWindow:
-    def _agent(self, llm, **compact):
+    def _agent(self, llm, plugins=None, **compact):
         config = SubAgentConfig(
             name="x", tools=["echo"], max_turns=0, compact=compact or None
         )
@@ -1205,13 +1275,53 @@ class TestContextWindow:
             _registry(_EchoTool()),
             llm,
             tool_format="bracket",
+            plugin_manager=plugins,
             compact_manager=build_compact_manager(config, llm),
         )
+
+    async def test_its_plugins_may_refuse_a_compaction(self):
+        class Keeps(BasePlugin):
+            name = "keeps"
+
+            async def on_compact_start(self, context_length):
+                return False
+
+        plugins = PluginManager()
+        plugins.register(Keeps())
+        llm = ScriptedLLM([_bracket_call("echo", text="y" * 3500)] * 6 + ["done"])
+        sa = self._agent(llm, plugins, max_tokens=4000, keep_recent_turns=2)
+        sa.compact_manager._llm = summarizer = ScriptedLLM(["S"])
+        await sa.run("the task")
+        assert summarizer.call_count == 0
+
+    async def test_the_history_fits_the_model_it_is_switched_to(self):
+        class Silent(ScriptedLLM):
+            _profile_max_context = 200_000
+
+            async def chat(self, messages, **kwargs):
+                if self.call_count == 6:
+                    raise ConnectionError("the service does not answer")
+                async for chunk in super().chat(messages, **kwargs):
+                    yield chunk
+
+        new = ScriptedLLM(["done"])
+        new._profile_max_context = 4000
+        old = Silent([_bracket_call("echo", text="y" * 3500)] * 6)
+        sa = self._agent(old, keep_recent_turns=2)
+        sa.compact_manager.use_model(ScriptedLLM(["S"] * 10))
+        new.fork = lambda: ScriptedLLM(["S"] * 10)
+        desk = OutageDesk(None, lambda _: None)
+        sa.wait_at(desk, lambda: new)
+        running = asyncio.create_task(sa.run("the task"))
+        await wait_until(desk.try_now)
+        assert (await running).output == "done"
+        [sent] = new.call_log
+        assert sum(len(m["content"]) for m in sent) / 3.5 <= 4000
 
     async def test_oversized_history_is_compacted_before_the_request(self):
         steps = [_bracket_call("echo", text="y" * 3500) for _ in range(6)]
         llm = ScriptedLLM([*steps, "done"])
-        sa = self._agent(llm, max_tokens=4000, keep_recent_turns=2, cooldown=0)
+        sa = self._agent(llm, max_tokens=4000, keep_recent_turns=2, cooldown_seconds=0)
         summarizer = ScriptedLLM(["S"] * 10)
         sa.compact_manager._llm = summarizer
         result = await sa.run("the task")

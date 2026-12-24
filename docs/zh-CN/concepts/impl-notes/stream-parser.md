@@ -25,7 +25,7 @@ tags:
 
 ## 曾考虑的方案
 
-- **轮次后派送**。 较简单，但浪费了串流视窗；工具只能排在 LLM 后面。
+- **轮次后派送**。 较简单，但浪费了串流窗口；工具只能排在 LLM 后面。
 - **推测式派送**。 在 LLM 串流时就开始跑工具；如果后来发现区块不完整
   再取消。错误风险太高。
 - **在区块关闭时，以确定性的状态机派送**。 这就是我们实际的做法。
@@ -44,7 +44,7 @@ LLM 输出的串流会逐块送入 parser 状态机。Parser 会依照目前配�
   （以及在 parser 的 DEFAULT_COMMANDS 集合中的 `read_job`）。
   这些和工具调用共享相同的 bracket/XML 框架。关于格式如何配置，
   请参阅 [modules/tool 的 formats 一节](../modules/tool.md) 与
-  [modules/plugin](../modules/plugin.md)。
+  [插件](../modules/plugin.md)。
 
 当一个区块关闭时，parser 会在其输出 generator 上发出事件。
 控制器接着做出反应：
@@ -82,5 +82,5 @@ LLM 输出的串流会逐块送入 parser 状态机。Parser 会依照目前配�
 
 - [Composing an Agent](../foundations/composing-an-agent.md)：从轮次层级
   理解本页所放大的流程。
-- [Tool](../modules/tool.md)：执行模式（direct / background /
+- [工具](../modules/tool.md)：执行模式（direct / background /
   stateful）。

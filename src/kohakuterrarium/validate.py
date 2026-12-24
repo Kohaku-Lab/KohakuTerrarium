@@ -6,9 +6,9 @@ first failure, allowing scripts and CI to use validation as a gate::
     import kohakuterrarium as kt
 
     kt.validate.config("./scoring-agent")          # config parses + base resolves
-    kt.validate.llm("openai/gpt-5@reasoning=high") # profile + credentials resolve
+    kt.validate.llm("openai/gpt-6.2-sol@high")  # profile + credentials resolve
     report = kt.validate.creature("./scoring-agent")  # full build dry-run
-    await kt.validate.ping("openai/gpt-5")         # one real round-trip
+    await kt.validate.ping("openai/gpt-6.2-sol")   # one real round-trip
 
 ``kt doctor`` is the CLI wrapper over the same functions.
 """
@@ -33,7 +33,7 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
-from kohakuterrarium.core.compact.manager import compact_config
+from kohakuterrarium.core.compact.config import compact_config
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature

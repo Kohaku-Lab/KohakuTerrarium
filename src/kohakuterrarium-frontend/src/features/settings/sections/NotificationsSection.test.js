@@ -50,9 +50,7 @@ describe("NotificationsSection", () => {
     const permissionButton = wrapper.find("[data-notification-permission-action]")
     expect(permissionButton.exists()).toBe(true)
     expect(wrapper.find("[data-system-notifications]").exists()).toBe(false)
-    expect(
-      wrapper.find('[data-attention-setting="notifyWaiting"]').attributes("disabled"),
-    ).toBeDefined()
+    expect(wrapper.find('[data-attention-setting="notifyWaiting"]').exists()).toBe(false)
 
     await permissionButton.trigger("click")
     await flushPromises()
@@ -61,6 +59,7 @@ describe("NotificationsSection", () => {
     expect(wrapper.vm.attentionPrefs.state.systemNotifications).toBe(true)
     expect(wrapper.vm.notificationPermission).toBe("granted")
     expect(wrapper.find("[data-system-notifications]").exists()).toBe(true)
+    expect(wrapper.find('[data-attention-setting="notifyWaiting"]').exists()).toBe(true)
   })
 
   it("unlocks audio immediately when attention sound is enabled", async () => {

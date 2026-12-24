@@ -6,6 +6,7 @@ Blocking. No session file is opened; a pearl's content is a file beside it.
 import time
 from typing import Any
 
+from kohakuterrarium.session.pearls.record import PICTURES
 from kohakuterrarium.session.pearls.words import read_words
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.persistence.session_index.pearls.collect import Shelf
@@ -33,7 +34,7 @@ class PearlTexts:
     def of(self, pearl: dict[str, Any]) -> Words | None:
         """Its text and whether that is cut; ``None`` when it is not read yet."""
         session, artifact = pearl["session"], pearl["artifact"]
-        if pearl["kind"] == "image" or not artifact:
+        if pearl["kind"] in PICTURES or not artifact:
             return "", False
         kept = self._of_session(session)
         if artifact in kept:

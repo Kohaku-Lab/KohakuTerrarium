@@ -130,7 +130,8 @@ class AgentRequestsMixin:
             recorded = [opener, *(event for event in recorded if event is not opener)]
         self._owed_requests = []
         told = None
-        if any(
+        # A turn that was stopped already leaves it to the next one.
+        if not self._interrupt_requested and any(
             e.type == "user_input" and not _is_empty_content(e.content) for e in events
         ):
             told, self._cut_off = self._live_cut_off(), None

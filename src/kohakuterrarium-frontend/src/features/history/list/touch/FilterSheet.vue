@@ -2,7 +2,17 @@
   <AppSheet :title="t('history.filter')" test-id="history-filter-sheet" @close="$emit('close')">
     <h3 id="history-order" :class="CAPTION">{{ t("history.order") }}</h3>
     <div class="kt-v2-edge mx-4 mb-2.5 flex rounded-xl border overflow-hidden" role="radiogroup" aria-labelledby="history-order">
-      <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="flex-1 min-h-[42px] px-2 text-[14.5px]" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-700 dark:text-warm-200'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
+      <button v-for="o in sorts" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="flex-1 min-h-[42px] px-2 text-[14.5px]" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-700 dark:text-warm-200'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
+    </div>
+
+    <div class="mx-4 mb-1 flex gap-2.5">
+      <label v-for="one in narrow" :key="one.id" class="flex-1 min-w-0 flex flex-col gap-1.5 text-[13px] font-semibold text-warm-600 dark:text-warm-400">
+        {{ t(one.title) }}
+        <select :value="one.value" class="kt-v2-edge kt-v2-card !rounded-xl w-full min-w-0 h-11 px-3 border text-[15px] font-normal text-warm-800 dark:text-warm-100" :data-test="`history-${one.id}`" @change="one.pick($event.target.value)">
+          <option value="">{{ t(one.any) }}</option>
+          <option v-for="o in one.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+      </label>
     </div>
 
     <h3 id="history-projects" :class="CAPTION">{{ t("lab.history.project") }}</h3>
@@ -25,8 +35,12 @@
       <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ t(grouped ? "history.on" : "history.off") }}</span>
     </button>
     <button type="button" :class="SHEET_ROW" data-test="history-choose" @click="$emit('choose')">
-      <span :class="SHEET_ICON" class="i-carbon-list-checked" />
+      <span :class="SHEET_ICON" class="i-carbon-checkbox-checked" />
       <span class="flex-1 min-w-0">{{ t("history.choose") }}</span>
+    </button>
+    <button type="button" :class="SHEET_ROW" data-test="history-import" @click="$emit('import')">
+      <span :class="SHEET_ICON" class="i-carbon-document-import" />
+      <span class="flex-1 min-w-0">{{ t("history.openFile") }}</span>
     </button>
     <button type="button" :class="SHEET_ROW" data-test="history-refresh" @click="$emit('refresh')">
       <span :class="SHEET_ICON" class="i-carbon-renew" />
@@ -41,16 +55,19 @@ import { computed } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
-import { SORTS } from "@/features/history/list/useSavedSessions"
 import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * How the History list on a touch screen is put together: its order, one
- * project or all (choosing one closes the sheet), the machine to resume on when there are
- * several `sites`, and headings by project. Every choice counts at once.
+ * How the History list on a touch screen is put together: its order, a month, a creature,
+ * one project or all (choosing one closes the sheet), the machine to resume on when there are
+ * several `sites`, and headings by project. Every choice counts at once. `choose` starts to
+ * choose several rows, `import` takes in a session file.
  */
 const props = defineProps({
+  sorts: { type: Array, required: true },
+  months: { type: Array, default: () => [] },
+  creatures: { type: Array, default: () => [] },
   projects: { type: Array, required: true },
   unassigned: { type: Number, default: 0 },
   all: { type: Number, default: null },
@@ -60,7 +77,9 @@ const sort = defineModel("sort", { type: String, required: true })
 const project = defineModel("project", { type: String, required: true })
 const resumeOn = defineModel("resumeOn", { type: String, required: true })
 const grouped = defineModel("grouped", { type: Boolean, required: true })
-const emit = defineEmits(["close", "refresh", "choose"])
+const month = defineModel("month", { type: String, required: true })
+const creature = defineModel("creature", { type: String, required: true })
+const emit = defineEmits(["close", "refresh", "choose", "import"])
 
 const { t } = useI18n()
 const machines = computed(() => [
@@ -70,6 +89,11 @@ const machines = computed(() => [
     name: machineName(site.nodeId, t),
     icon: "i-carbon-bare-metal-server",
   })),
+])
+
+const narrow = computed(() => [
+  { id: "month", title: "history.month", any: "history.anyTime", value: month.value, options: props.months, pick: (value) => (month.value = value) },
+  { id: "creature", title: "history.creature", any: "history.anyCreature", value: creature.value, options: props.creatures.map(({ name }) => ({ value: name, label: name })), pick: (value) => (creature.value = value) },
 ])
 
 function pick(id) {

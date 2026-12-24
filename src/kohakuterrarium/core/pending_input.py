@@ -1,10 +1,5 @@
-"""Stable identities and edit or cancellation helpers for queued input.
+"""The stable identity of a queued message, by which it is changed or taken back."""
 
-Edits apply only while an event remains in the live queue; once the consumer
-claims it, the operation safely reports that the message is no longer pending.
-"""
-
-from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.core.events import TriggerEvent
@@ -38,21 +33,3 @@ def pending_id_of(event: TriggerEvent) -> str | None:
     if not ctx:
         return None
     return ctx.get(PENDING_ID_KEY)
-
-
-def edit_pending(buffer: list[TriggerEvent], pending_id: str, content: Any) -> bool:
-    """Replace queued content and report whether the event was still pending."""
-    for event in buffer:
-        if pending_id_of(event) == pending_id:
-            event.content = content
-            return True
-    return False
-
-
-def cancel_pending(buffer: list[TriggerEvent], pending_id: str) -> bool:
-    """Remove a queued event and report whether it was still pending."""
-    for idx, event in enumerate(buffer):
-        if pending_id_of(event) == pending_id:
-            del buffer[idx]
-            return True
-    return False

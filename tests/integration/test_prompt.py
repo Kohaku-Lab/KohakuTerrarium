@@ -294,7 +294,7 @@ class TestPromptIntegration:
             assert "## Calling functions" in system_prompt
             assert "[/function_name" in system_prompt
             assert "[/info]" in system_prompt
-            assert "returns no result and gives you no extra turn" in system_prompt
+            assert "Background work reports once" in system_prompt
             assert "server, watcher, or daemon" in system_prompt
             assert "controller round" not in system_prompt
             # The builtin ``fork`` sub-agent and ``bash`` are both visible.
@@ -375,7 +375,7 @@ class TestPromptIntegration:
             assert "`canvas`" not in agent.get_system_prompt(), "no hello yet"
             web.set_client_renderers({"kt.app": 1})
             live = agent.get_system_prompt()
-            assert "- `canvas`: Put a page (HTML app), document, code or image" in live
+            assert "- `canvas`: Put a page (HTML app), document, code, image" in live
             assert "load only from esm.sh" in live
             guidance = live.index("`kt.send(name, data)`")
             assert live.index("## Available Functions") < guidance

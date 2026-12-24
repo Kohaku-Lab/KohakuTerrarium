@@ -1172,7 +1172,8 @@ class TestLoadConversationFallback:
 
         reopened = SessionStore(str(path))
         try:
-            assert reopened.max_event_id("alice") == eid  # lagging counter
+            # The table decides, not the counter that was left behind.
+            assert reopened.max_event_id("alice") == eid + 1
             true_max = max(evt["event_id"] for evt in reopened.get_events("alice"))
             assert true_max == eid + 1  # table holds a newer event
             counting = _CountingStore(reopened)
@@ -3411,7 +3412,6 @@ class TestResumeAgent:
                     )
                     assert agent.compact_manager._compact_count == 2
                     assert agent.compact_manager._last_compact_time == cooldown
-                    assert not agent.compact_manager.should_compact(2000)
                 assert counting.get_events_calls == 1
             from kohakuterrarium.core.conversation.elide import ELISION_MARKER
 

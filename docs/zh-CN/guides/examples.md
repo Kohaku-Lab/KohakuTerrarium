@@ -10,7 +10,7 @@ tags:
 
 适合想找可执行代码与设置来学习的读者。
 
-`examples/` 目录依类型整理可执行内容：独立代理设置、生态瓶设置、插件实作，以及将框架嵌入其中的 Python 脚本。每个目录都示范了一种你可以直接复制或继承的模式。
+`examples/` 目录依类型整理可执行内容：独立 Agent 设置、生态瓶设置、插件实现，以及将框架嵌入其中的 Python 脚本。每个目录都示范了一种你可以直接复制或继承的模式。
 
 概念阅读指引：[boundaries 概念](../concepts/boundaries.md)，示例刻意涵盖系统边界情况。
 
@@ -46,7 +46,7 @@ kt-ui examples/terrariums/<name>
 | 生态瓶 | 拓扑 | 生物 |
 |---|---|---|
 | `novel_terrarium` | 带回馈的管线 | brainstorm → planner → writer |
-| `code_review_team` | 带关卡的回圈 | developer、reviewer、tester |
+| `code_review_team` | 带关卡的循环 | developer、reviewer、tester |
 | `research_assistant` | 星状加协调者 | coordinator + searcher + analyst |
 | `pair_programming` | 两只轮流 | driver、navigator |
 | `auto_research` | 不停的循环 | ideator → coder → runner → analyzer |
@@ -57,7 +57,7 @@ kt-ui examples/terrariums/<name>
 
 每个 hook 类别各有一个示例。编写自己的插件时，可把它们当成参考。
 
-| Plugin | Hooks | 等级 |
+| 插件 | Hooks | 等级 |
 |---|---|---|
 | `hello_plugin` | `on_load`、`on_agent_start/stop` | 初学 |
 | `tool_timer` | `pre/post_tool_execute`、state | 初学 |
@@ -84,7 +84,7 @@ kt-ui examples/terrariums/<name>
 
 ## `examples/code/`：Python 嵌入
 
-这些脚本示范如何把框架嵌入你的程式中，并由你的代码担任协调者。每个示例都使用 compose algebra 的不同片段，或 `Terrarium` / `Creature` / `Studio` / 底层 `Agent` API。
+这些脚本示范如何把框架嵌入你的程序中，并由你的代码担任协调者。每个示例都使用 compose algebra 的不同片段，或 `Terrarium` / `Creature` / `Studio` / 底层 `Agent` API。
 
 | Script | 模式 | 使用的功能 |
 |---|---|---|
@@ -109,7 +109,7 @@ kt-ui examples/terrariums/<name>
 
 1. **先运行一个**。 `kt run examples/agent-apps/bounded_agent`，先感受生物如何工作。
 2. **再从它继承**。 复制目录、调整 `config.yaml`，然后重新执行。
-3. **加入插件**。 把 `examples/plugins/tool_timer.py` 复制到生物配置文件旁的 `plugins/` 文件夹，再加上该文件开头印出的 `plugins:` 条目。
+3. **加入插件**。 把 `examples/plugins/tool_timer.py` 复制到生物配置文件旁的 `plugins/` 文件夹，再加上该文件开头打印出的 `plugins:` 条目。
 4. **进入 Python**。 打开 `examples/code/programmatic_chat.py` 并执行它。
 5. **试试组合**。 用 `examples/code/review_loop.py` 看 compose algebra 如何工作。
 6. **改为运行多代理**。 执行 `examples/terrariums/code_review_team`，观察频道流量。

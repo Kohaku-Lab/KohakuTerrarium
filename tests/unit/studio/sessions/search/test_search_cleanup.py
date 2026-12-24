@@ -17,6 +17,7 @@ from kohakuterrarium.errors import SessionError
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.saved import saved_history
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.handles import is_disposed
@@ -58,18 +59,16 @@ def _assert_owned_closed(
 
 
 class _CaptureMemory:
-    """Wrap real HistoryIndex so tests can inspect the instance after search."""
+    """Give real indexes of saved sessions, to be inspected after the search."""
 
     def __init__(self) -> None:
         self.instances: list[HistoryIndex] = []
         self.stores: list[SessionStore] = []
 
-    def __call__(self, *args: Any, **kwargs: Any) -> HistoryIndex:
-        memory = HistoryIndex(*args, **kwargs)
-        self.instances.append(memory)
-        store = live_store_for(memory._path)
-        assert store is not None, "owned SessionStore was not registered"
+    def __call__(self, path: Path, store: SessionStore) -> HistoryIndex:
         self.stores.append(store)
+        memory = saved_history(path, store)
+        self.instances.append(memory)
         return memory
 
 
@@ -78,7 +77,7 @@ class TestOwnedStoreCleanupOnFailure:
         path = tmp_path / "index-fail.kohakutr"
         _seed_session(path)
         capture = _CaptureMemory()
-        monkeypatch.setattr(mem_mod, "HistoryIndex", capture)
+        monkeypatch.setattr(mem_mod, "saved_history", capture)
 
         def boom(self, agent):
             raise RuntimeError("synthetic index failure")
@@ -103,13 +102,11 @@ class TestOwnedStoreCleanupOnFailure:
         _seed_session(path)
         holders: list[SessionStore] = []
 
-        def factory(*args: Any, **kwargs: Any) -> HistoryIndex:
-            store = live_store_for(path)
-            assert store is not None, "owned SessionStore was not registered"
+        def factory(path: Path, store: SessionStore) -> HistoryIndex:
             holders.append(store)
             raise RuntimeError("synthetic memory constructor failure")
 
-        monkeypatch.setattr(mem_mod, "HistoryIndex", factory)
+        monkeypatch.setattr(mem_mod, "saved_history", factory)
 
         with pytest.raises(SessionError, match="synthetic memory constructor failure"):
             mem_mod._search_session_sync(
@@ -178,14 +175,14 @@ class TestCancelWaiterWorkerStillCloses:
         original = mem_mod._search_session_sync
 
         def factory(config):
-            holders.append(live_store_for(path))
             entered.set()
             if not release.wait(15):
                 raise RuntimeError("probe release deadline")
             return NullEmbedder()
 
         def capture_memory(*args, **kwargs):
-            memory = HistoryIndex(*args, **kwargs)
+            holders.append(args[1])
+            memory = saved_history(*args, **kwargs)
             memories.append(memory)
             return memory
 
@@ -205,7 +202,7 @@ class TestCancelWaiterWorkerStillCloses:
 
         monkeypatch.setattr(mem_mod, "create_embedder", factory)
         monkeypatch.setattr(mem_mod, "_search_session_sync", worker)
-        monkeypatch.setattr(mem_mod, "HistoryIndex", capture_memory)
+        monkeypatch.setattr(mem_mod, "saved_history", capture_memory)
 
         task = asyncio.create_task(
             mem_mod.search_session_history(

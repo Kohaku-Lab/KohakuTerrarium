@@ -10,6 +10,10 @@ ImageChops = deferred_module("PIL.ImageChops")
 
 # A pixel counts as different from this much in any colour channel.
 DIFFERENT_BY = 24
+# The same where a picture is not shown again because of it.
+SHOWN_AGAIN_BY = 6
+# What is left around a part that changed, so that one sees where it belongs.
+AROUND_PART = 16
 JPEG_QUALITIES = (90, 80, 70, 60, 45, 30)
 
 
@@ -25,6 +29,33 @@ def share_different(a: "Image.Image", b: "Image.Image") -> float:
     strongest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
     counts = strongest.histogram()
     return sum(counts[DIFFERENT_BY + 1 :]) / (a.width * a.height)
+
+
+def part_different(before: bytes, now: bytes) -> tuple[int, int, int, int] | None:
+    """The part of ``now`` that holds all that differs, with a little around it.
+
+    Its width is 0 when nothing does. ``None`` for pictures of two sizes.
+    """
+    a, b = opened(before), opened(now)
+    if a.size != b.size:
+        return None
+    red, green, blue = ImageChops.difference(a, b).split()
+    strongest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    box = strongest.point(lambda value: 255 * (value > SHOWN_AGAIN_BY)).getbbox()
+    if box is None:
+        return 0, 0, 0, 0
+    left, top = max(0, box[0] - AROUND_PART), max(0, box[1] - AROUND_PART)
+    right = min(b.width, box[2] + AROUND_PART)
+    bottom = min(b.height, box[3] + AROUND_PART)
+    return left, top, right - left, bottom - top
+
+
+def cut_out(png: bytes, region: tuple[int, int, int, int]) -> bytes:
+    """The part ``region`` of a picture, as a PNG."""
+    x, y, width, height = region
+    out = io.BytesIO()
+    opened(png).crop((x, y, x + width, y + height)).save(out, "PNG")
+    return out.getvalue()
 
 
 def fitted(png: bytes, max_bytes: int) -> tuple[bytes, str]:

@@ -1,5 +1,7 @@
 """Unit tests for the ``ui.apps`` builtin plugin."""
 
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +15,7 @@ from kohakuterrarium.builtins.plugins.apps.plugin import (
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import PluginContext, ToolVisibility
+from kohakuterrarium.modules.tool.base import ToolResult
 from tests.unit.test_tool_doc_shape import DISCOURAGING
 
 
@@ -83,3 +86,54 @@ def test_presentation_part_follows_canvas_visibility():
 def test_the_part_needs_a_client_that_draws_pages():
     terminal = _context({"kt.ui": 1}, visible=True, tool=CanvasTool())
     assert AppsPlugin().presentation_contribution(terminal) is None
+
+
+@pytest.mark.parametrize(
+    ("tool", "path", "draws", "success", "told"),
+    [
+        ("write", "logo.svg", True, True, True),
+        ("edit", "a/LOGO.SVG", True, True, True),
+        ("write", "logo.svg", False, True, False),
+        ("write", "logo.svg", True, False, False),
+        ("write", "page.html", True, True, False),
+        ("read", "logo.svg", True, True, False),
+    ],
+)
+async def test_a_drawing_in_a_file_says_how_to_show_it(
+    tool, path, draws, success, told
+):
+    plugin = AppsPlugin()
+    renderers = {"kt.app": 1} if draws else {"kt.ui": 1}
+    await plugin.on_load(_context(renderers, visible=True, tool=CanvasTool()))
+    given = ToolResult(output="Created", error=None if success else "no")
+    result = await plugin.post_tool_execute(given, tool_name=tool, args={"path": path})
+    text = "Created" if result is None else result.output
+    assert ("`canvas`" in text) is told and text.startswith("Created")
+
+
+GEMS_CSS = (
+    Path(__file__).parents[4]
+    / "src/kohakuterrarium-frontend/src/features/chat/widgets/app/page/gems"
+    / "kohaku-gems.css"
+)
+
+
+def test_the_topic_of_the_look_names_only_what_the_style_sheet_has():
+    plugin = AppsPlugin()
+    assert plugin.doc_topics(None) == ["gems"]
+    assert plugin.doc_topic("nope", None) is None
+    doc, css = plugin.doc_topic("gems", None), GEMS_CSS.read_text(encoding="utf-8")
+    classes = {
+        name
+        for names in re.findall(r'class="([^"]+)"', doc)
+        for name in names.split()
+        if name.startswith("kg-")
+    }
+    classes |= set(re.findall(r"`(kg-[a-z-]+[a-z])`", doc))
+    icons = re.search(r"`kg-i-` and (.*?)\.\n", doc, re.S)[1]
+    classes |= {f"kg-i-{name}" for name in re.split(r",\s+", icons)}
+    assert len(classes) > 60
+    missing = [name for name in classes if not re.search(rf"\.{name}(?![\w-])", css)]
+    assert missing == []
+    tokens = set(re.findall(r"--kg-(?!min\b)[a-z0-9-]*[a-z0-9](?![-…a-z])", doc))
+    assert [name for name in tokens if f"{name}:" not in css] == []
