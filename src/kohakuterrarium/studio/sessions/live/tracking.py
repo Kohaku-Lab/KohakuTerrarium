@@ -23,6 +23,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# The kind of a keeper that raises creatures (``studio/raising/``).
+STUDIO = "studio"
 _LISTENER_ATTR = "_kt_live_listener"
 # The sessions that somebody else in this process loads after a restart, by their
 # keys: a file of each, and who that is.
@@ -52,8 +54,11 @@ def kept_by(
 
     ``started_by`` is what the file says about its start: a session that was joined
     with one of the user belongs to the user, whoever loads it.
-    ``key`` is the :func:`session_key` of the file, when the caller has it.
+    ``key`` is the :func:`session_key` of the file, when the caller has it. Studio
+    keeps what its mark says, whether or not it has loaded the session.
     """
+    if isinstance(started_by, dict) and started_by.get("kind") == STUDIO:
+        return {"kind": STUDIO, "id": str(started_by.get("id") or "")}
     if not _kept:
         return None
     _path, by = _kept.get(key or session_key(path), (None, None))
