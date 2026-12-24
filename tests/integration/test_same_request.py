@@ -300,10 +300,15 @@ def _shown(saved: Path) -> dict[str, str]:
     store = SessionStore.open_to_read(saved)
     events = store.get_events("keeper")
     page = page_events(store, "keeper", session_id="s", limit=500)
+
+    def own(rows: list[dict]) -> list[dict]:
+        """Without what a new branch repeats of an earlier one."""
+        return [row for row in rows if not row.get("carried")]
+
     shown = {
-        "page": page["items"],
+        "page": own(page["items"]),
         "export": replay_conversation(events),
-        "search": [block.content for block in extract_blocks("keeper", events)],
+        "search": [block.content for block in extract_blocks("keeper", own(events))],
     }
     store.close(update_status=False)
     return {name: json.dumps(rows, default=str) for name, rows in shown.items()}
@@ -337,6 +342,9 @@ async def _work(creature: Any, rerun: bool) -> None:
     await moved
     await agent.inject_input("Opens moved, and now?")
     await agent.wait_until_settled()
+    if rerun:
+        await agent.regenerate_last_response()
+        await agent.wait_until_settled()
 
     # Told between two calls of a turn, which is then answered again or edited.
     for beside, last in (("again", "one"), ("edited", "two")) if rerun else ():

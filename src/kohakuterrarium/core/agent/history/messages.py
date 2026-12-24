@@ -57,6 +57,7 @@ from kohakuterrarium.core.conversation.locator import (
     is_summary_message,
     is_user_turn_message,
     joined_answer,
+    results_before,
     place_in_turn,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
@@ -443,9 +444,10 @@ class AgentMessagesMixin:
             if question is not None:
                 question.metadata["event_id"] = event_id
         opening = self._carry_opening_slips(conv.get_messages())
-        turn = conv.get_messages()[opening:]
+        messages = conv.get_messages()
+        turn = messages[opening:]
         kept_slips = self._keep_slips(turn[1:])
-        jobs = feedback_jobs(conv.get_messages())
+        jobs = feedback_jobs(messages[results_before(messages, opening) :])
         if self.session_store is not None and (
             jobs
             or len(turn) > 1
