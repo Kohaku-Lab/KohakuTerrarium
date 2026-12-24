@@ -29,6 +29,12 @@ class NoteWrite(BaseModel):
     where: str = "session"
 
 
+class FormerFolder(BaseModel):
+    """The folder a project had before, as ``kept.former`` names it."""
+
+    folder: str
+
+
 @router.get("/{session_id}/creatures/{creature_id}/memory")
 async def read_memory(
     session_id: str,
@@ -60,6 +66,24 @@ async def write_memory(
     args = {"creature_id": cid, **req.model_dump()}
     try:
         return await service.node_call("memory.write", args, creature=cid)
+    except KeyError as exc:
+        raise HTTPException(404, error_text(exc)) from exc
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.post("/{session_id}/creatures/{creature_id}/memory/take-over")
+async def take_memory_over(
+    session_id: str,
+    creature_id: str,
+    req: FormerFolder,
+    service: TerrariumService = Depends(get_service),
+):
+    """Go on with the kept notes of a project whose folder was renamed or moved."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    args = {"creature_id": cid, "folder": req.folder}
+    try:
+        return await service.node_call("memory.take_over", args, creature=cid)
     except KeyError as exc:
         raise HTTPException(404, error_text(exc)) from exc
     except ValueError as e:

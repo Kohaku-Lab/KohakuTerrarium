@@ -1,11 +1,10 @@
 <template>
   <div class="rounded-md kt-v2-line border px-2 py-1.5" :data-note="note.name" :data-where="note.where">
     <div class="flex items-center gap-1.5">
-      <span class="font-mono kt-text-body text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
+      <span class="shrink-0 max-w-[60%] font-mono kt-text-body text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
       <span v-if="note.secret" class="shrink-0 i-carbon-warning-alt kt-text-body text-amber-shadow dark:text-amber-light" :title="t(`memory.secret.${note.secret}`)" :aria-label="t(`memory.secret.${note.secret}`)" role="img" data-test="memory-secret" />
       <span v-if="note.after_web" class="shrink-0 i-carbon-link kt-text-body text-warm-400" :title="t('memory.afterWeb')" :aria-label="t('memory.afterWeb')" role="img" data-test="memory-web" />
-      <span class="flex-1" />
-      <span class="shrink-0 kt-text-micro text-warm-400">{{ facts }}</span>
+      <span class="flex-1 min-w-0 truncate text-right kt-text-micro text-warm-400" :title="facts">{{ facts }}</span>
       <template v-if="!editing">
         <button v-if="canShare" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.share')" :aria-label="t('memory.share')" data-test="memory-share" @click="move('team', note)"><span class="block i-carbon-user-multiple" /></button>
         <button v-if="canKeep" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.keep')" :aria-label="t('memory.keep')" data-test="memory-keep" @click="move('kept', note)"><span class="block i-carbon-bookmark" /></button>
