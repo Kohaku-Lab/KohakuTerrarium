@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
+from kohakuterrarium.core.agent.missing_folder import tell_missing_folder
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
@@ -252,6 +253,7 @@ class AgentInitMixin:
         # The runtime working directory is independent of config-relative agent_path.
         explicit_pwd = getattr(self, "_explicit_pwd", None)
         if explicit_pwd:
+            tell_missing_folder(explicit_pwd)
             self.executor._working_dir = Path(explicit_pwd).resolve()
         else:
             self.executor._working_dir = Path.cwd()

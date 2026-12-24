@@ -123,6 +123,8 @@ except kt.errors.KTError as e:
   - `io`：`"config"` (按声明启动 I/O)、`"none"` (停用输入)、
     `"headless"` (停用输入且静音默认输出；批处理任务的默认)。
     明确指定的 `input_module` / `output_module` 优先于 `io`。
+  - `pwd`：生物工作的文件夹；没有给就用进程当前的文件夹。文件夹不存在时
+    生物照样启动，`MissingFolderWarning` 会说出是哪个文件夹。
   - `tools` / `plugins` / `subagents`：在系统提示词聚合之前注册的
     实例 (`kt.tool` adapter、`BasePlugin` 对象、`SubAgentConfig`)。
   - `outputs`：额外的具名输出 `{name: OutputModule}`；

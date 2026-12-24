@@ -6,6 +6,7 @@ from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
+from kohakuterrarium.core.agent.missing_folder import missing_folder
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.child_model import (
@@ -273,6 +274,7 @@ async def _start_here(
             or room_below(gctx.engine, caller).in_words,
             "task_delivered": bool(asked.task),
             "channels": asked.channels,
+            **({"folder": gone} if (gone := missing_folder(pwd)) else {}),
             **model_payload(choice),
         }
     )

@@ -129,6 +129,9 @@ Construction:
     suppressed), `"headless"` (input suppressed AND default output
     silenced; the batch default). Explicit `input_module` /
     `output_module` win over `io`.
+  - `pwd`: the folder the creature works in; without one the folder of the
+    process. When it does not exist the creature starts all the same, and a
+    `MissingFolderWarning` names the folder.
   - `tools` / `plugins` / `subagents`: instances registered before
     the system prompt aggregates (`kt.tool` adapters, `BasePlugin`
     objects, `SubAgentConfig`s).
