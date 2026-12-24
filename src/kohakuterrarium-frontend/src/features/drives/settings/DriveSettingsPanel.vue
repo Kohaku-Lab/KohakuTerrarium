@@ -104,6 +104,7 @@ useServerChanged(["settings"], store.follow)
   border-bottom: 0;
 }
 .tuning :deep(.el-collapse-item__header) {
+  font-size: var(--kt-fs-body);
   padding-inline: 1rem;
 }
 .tuning :deep(.el-collapse-item__content) {

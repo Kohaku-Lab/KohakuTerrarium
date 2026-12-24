@@ -75,8 +75,8 @@ describe("provider card hierarchy", () => {
   it("keeps Codex quota and reset credits inside one visual card with a single default heading", async () => {
     const usage = codexUsage()
     const wrapper = card(CodexUsageCard, usage)
-    expect(wrapper.classes()).toContain("card")
-    expect(wrapper.element.querySelectorAll(".card")).toHaveLength(0)
+    expect(wrapper.classes()).toContain("kt-v2-card")
+    expect(wrapper.element.querySelectorAll(".kt-v2-card")).toHaveLength(0)
     expect(wrapper.get("header").text()).toContain("Codex")
     expect(wrapper.get("header").text()).toContain("pro")
     expect(wrapper.findAll("[data-snapshot] h4")).toHaveLength(0)
@@ -135,8 +135,8 @@ describe("provider card hierarchy", () => {
 
   it("orders Grok quota, labeled breakdown and credits, then low-priority metadata", () => {
     const wrapper = card(GrokUsageCard, grokUsage())
-    expect(wrapper.classes()).toContain("card")
-    expect(wrapper.element.querySelectorAll(".card")).toHaveLength(0)
+    expect(wrapper.classes()).toContain("kt-v2-card")
+    expect(wrapper.element.querySelectorAll(".kt-v2-card")).toHaveLength(0)
     const quota = wrapper.get("[data-quota]")
     expect(quota.text()).toContain("Weekly shared quota")
     expect(quota.get("[data-usage-bar]").classes()).toContain("bg-iolite-mark")
