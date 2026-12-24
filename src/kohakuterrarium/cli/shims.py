@@ -27,6 +27,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from kohakuterrarium.cli.installs import kt_commands
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.interpreter import (
     bundled_runtime,
@@ -390,6 +392,10 @@ def shims_uninstall() -> int:
 
 def shims_summary() -> str:
     """One-line status for ``kt doctor`` (never raises)."""
+    own = package_install()
+    for command in kt_commands() if own else ():
+        if command.package == own:
+            return f"{command.path} ({own.manager})"
     try:
         plan = build_plan()
     except Exception as exc:  # pragma: no cover - defensive

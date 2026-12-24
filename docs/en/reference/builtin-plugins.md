@@ -492,7 +492,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about tools that change nothing (`changes_nothing` on the tool class): reading, searching, notes, messages and what it shows you (`canvas`, `show_card`). A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`, `show_card`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -715,7 +715,7 @@ the runtime is `src/kohakuterrarium/browser/`.
 | `allow_host_api` | bool | false | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
 | `secrets` | dict | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}` (a non-empty list of `scheme://host[:port]`), for `type` actions; typed only into those origins, values redacted from results. |
 | `nav_timeout_s` | float | 30 | Navigation timeout in seconds. |
-| `action_timeout_s` | float | 5 | Per-action timeout in seconds; one `browser_act` batch gets 60 s, or three times (this + 10 s) when longer. |
+| `action_timeout_s` | float | 5 | Per-action timeout in seconds; an action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when longer. |
 | `snapshot_max_chars` | int | 20000 | Snapshot size cap (1000–1000000). |
 | `idle_close_s` | float | 600 | Close the browser after this many idle seconds; the next call starts a fresh one. |
 

@@ -9,6 +9,8 @@
 
 export const INTERACTION_WINDOW_MS = 5000
 export const APP_ERROR = "__error__"
+/** What a page is told when `kt.send` could not go out. */
+export const NOT_SENT = "not sent: the agent cannot be reached now"
 
 export function createAppBridge({
   getFrame,
@@ -88,7 +90,7 @@ export function createAppBridge({
         const data =
           params.data && typeof params.data === "object" ? params.data : { value: params.data }
         if (host.send(name, data, "app") === false) {
-          reply(msg.id, null, "not sent: the agent cannot be reached now")
+          reply(msg.id, null, NOT_SENT)
           onUnsent?.()
           break
         }

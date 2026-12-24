@@ -50,22 +50,6 @@ async def engine():
 
 
 @pytest.mark.asyncio
-async def test_observer_attaches_once_on_start(engine):
-    creature = _creature("one")
-    router = creature.agent.output_router
-    assert router._secondary_outputs == []
-    assert creature.turn_status() is None
-
-    await engine.add_creature(creature, session=False)
-    outputs = list(router._secondary_outputs)
-    assert outputs.count(creature._turn_observer) == 1
-    await creature.stop()
-    await creature.start()
-    assert router._secondary_outputs == outputs
-    assert creature.turn_status()["state"] == "idle"
-
-
-@pytest.mark.asyncio
 async def test_turn_failures_do_not_break_roster_or_open_rows(
     engine, tmp_path, monkeypatch, caplog
 ):

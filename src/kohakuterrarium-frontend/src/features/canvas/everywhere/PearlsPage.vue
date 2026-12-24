@@ -35,7 +35,7 @@
 
       <ul v-if="cards.length" class="pearl-grid">
         <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
-          <div class="pearl-tile" :class="{ 'is-waiting': opening }" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
+          <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
             <span class="pearl-tile-look" aria-hidden="true">
               <img v-if="pearl.kind === 'image' && !broken.has(pearl.artifact)" :src="savedPicture(pearl)" loading="lazy" alt="" @error="broken.add(pearl.artifact)" />
               <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code', 'is-found': pearl.in_text.length }"
@@ -47,16 +47,18 @@
               <span v-else class="pearl-tile-icon" :class="pearlIcon(pearl.kind)" />
             </span>
             <span class="pearl-tile-words">
-              <button type="button" class="pearl-tile-open kt-tap-around" :disabled="!!opening">{{ pearl.title || t("pearl.name") }}</button>
+              <button type="button" class="pearl-tile-open kt-tap-around">{{ pearl.title || t("pearl.name") }}</button>
               <small class="pearl-tile-facts"
                 ><button v-if="projectOf(pearl)" type="button" class="pearl-tile-project kt-tap-around" :title="projectOf(pearl).name" :data-test="`pearl-project-${pearl.pearl_id}`" @click.stop="project = projectOf(pearl).id">{{ projectOf(pearl).name }}</button><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
               >
-              <small v-if="opening === pearl">{{ t("pearl.list.opening") }}</small>
-              <small v-else
+              <small
                 >{{ whenOf(pearl) }}{{ whenOf(pearl) && " · " }}<span class="pearl-tile-by">{{ pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }) }}</span
                 ><span class="pearl-tile-maker">{{ pearl.made_by === "user" ? t("pearl.byYou") : pearl.creature }}</span></small
               >
               <small :title="sessionOf(pearl)">{{ sessionOf(pearl) }}</small>
+              <small
+                ><button type="button" class="pearl-tile-session kt-tap-around" :disabled="!!opening" :aria-label="`${t('pearl.openSession')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-session-${pearl.pearl_id}`" @click.stop="openSession(pearl)">{{ t(opening === pearl ? "pearl.list.opening" : "pearl.openSession") }}</button></small
+              >
             </span>
           </div>
           <button type="button" class="pearl-tile-delete" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-delete-${pearl.pearl_id}`" @click="remove(pearl)"><span class="i-carbon-trash-can" /></button>
@@ -79,6 +81,7 @@ import { ElMessage } from "element-plus"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
+import { pearlTab } from "@/features/canvas/alone/pearlTab"
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
 import { deletePearl } from "@/features/canvas/deletion/deletePearl"
 import { usePearlsPlaceStore } from "@/features/canvas/everywhere/pearlsPlace"
@@ -96,8 +99,8 @@ import { relativeTime } from "@/platform/time/relativeTime"
 /**
  * The page of the pearls: what the creatures of every session made, running or not, changed
  * last first, with one card for the unchanged copies in forks. The search also finds words
- * of the text and shows where; a click opens the pearl in its newest session, and one can be
- * deleted from all of them. Coming back goes on where the user left.
+ * of the text and shows where; a click opens the pearl by itself, a button its newest session,
+ * and one can be deleted from all of them. Coming back goes on where the user left.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 
@@ -226,7 +229,12 @@ async function more() {
   }
 }
 
-async function open(pearl) {
+function open(pearl) {
+  tabs.openTab(pearlTab({ ...pearl, pearl: pearl.pearl_id }))
+}
+
+/** Go to where it was made, resuming that session when it does not run. */
+async function openSession(pearl) {
   if (opening.value) return
   opening.value = pearl
   try {
@@ -361,11 +369,8 @@ onBeforeUnmount(() => {
   text-align: left;
   cursor: pointer;
 }
-.pearl-tile:hover:not(.is-waiting) {
+.pearl-tile:hover {
   border-color: var(--kg-edge-iolite);
-}
-.pearl-tile.is-waiting {
-  cursor: default;
 }
 .pearl-tile:has(.pearl-tile-open:focus-visible) {
   outline: 2px solid var(--kg-edge-iolite);
@@ -448,6 +453,13 @@ onBeforeUnmount(() => {
   font: inherit;
   text-align: left;
   cursor: inherit;
+}
+.pearl-tile-words .pearl-tile-session {
+  color: var(--kg-ink-iolite);
+  cursor: pointer;
+}
+.pearl-tile-words .pearl-tile-session:hover {
+  text-decoration: underline;
 }
 .pearl-tile-words .pearl-tile-open {
   display: -webkit-box;

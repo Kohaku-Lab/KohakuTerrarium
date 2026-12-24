@@ -2,13 +2,20 @@
 
 from typing import Any
 
+from kohakuterrarium.launcher.package_install import (
+    HOW_TO_ADD_SOURCE,
+    PackageInstall,
+    package_install,
+)
 from kohakuterrarium.launcher.paths import runtime_dir
 from kohakuterrarium.launcher.tree_ops import (
     ActivePointer,
+    TreeOpError,
     list_installed_versions,
     read_active_pointer,
+    read_manifest,
 )
-from kohakuterrarium.launcher.update_runner import bundled_version
+from kohakuterrarium.launcher.update_runner import bundled_version, package_release
 from kohakuterrarium.launcher.versions import is_newer
 
 
@@ -20,12 +27,48 @@ def _public(pointer: ActivePointer) -> dict[str, str]:
     }
 
 
+def describe_package(package: PackageInstall) -> dict[str, Any]:
+    """Who installed KT and the commands that update or repair it; ``add_source`` is the
+    page that says how to add our source, when the package manager does not have it."""
+    return {
+        "manager": package.manager,
+        "package": package.package,
+        "update": package.update_command(),
+        "repair": package.repair_command() if package.in_place else None,
+        "add_source": None if package.has_source else HOW_TO_ADD_SOURCE,
+    }
+
+
+def package_pointer(package: PackageInstall) -> ActivePointer | None:
+    """The release ``package`` runs, in the form of an active pointer."""
+    try:
+        said = read_manifest(package_release(package))
+    except TreeOpError:
+        return None
+    return ActivePointer(
+        version=str(said.get("version") or ""),
+        build_id=str(said.get("build_id") or ""),
+        installed_at=str(said.get("generated_at") or ""),
+    )
+
+
 def describe() -> dict[str, Any]:
     """Return the active release, every installed one and the release shipped with the shell.
 
     ``bundled_newer`` is true when the shipped release would replace the active
-    one at the next start.
+    one at the next start. Of an install by a package manager only its own release counts.
     """
+    package = package_install()
+    if package is not None:
+        active = package_pointer(package)
+        return {
+            "active": _public(active) if active is not None else None,
+            "installed": [],
+            "bundled": None,
+            "bundled_newer": False,
+            "runtime_dir": str(package.root),
+            "package": describe_package(package),
+        }
     active = read_active_pointer()
     shipped = bundled_version()
     return {
@@ -41,4 +84,5 @@ def describe() -> dict[str, Any]:
         "bundled_newer": shipped is not None
         and (active is None or is_newer(shipped, active.version)),
         "runtime_dir": str(runtime_dir()),
+        "package": None,
     }

@@ -41,11 +41,14 @@ RUNTIME = {
 }
 AGENT_FACING = {
     "actions",
+    "actions.cover",
     "actions.find",
     "actions.kinds",
     "actions.parse",
     "actions.report",
     "actions.run",
+    "actions.stand",
+    "actions.tick",
     "hidden",
     "images",
     "observe",

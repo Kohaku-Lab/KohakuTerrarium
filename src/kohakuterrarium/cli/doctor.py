@@ -11,6 +11,7 @@ import importlib
 import importlib.util
 
 from kohakuterrarium import validate
+from kohakuterrarium.cli.installs import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
 from kohakuterrarium.cli.words import WORDS, say, told
@@ -178,6 +179,9 @@ def doctor_cli(
         all_ok = all_ok and ok
     for warning in warnings:
         print(f" ! {warning}")
+
+    if several := several_lines():
+        print("\n".join([f" ! {several[0]}", *several[1:]]))
 
     print()
     print("\n".join(open_things_lines()))

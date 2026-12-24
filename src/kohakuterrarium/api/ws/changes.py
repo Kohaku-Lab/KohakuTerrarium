@@ -25,6 +25,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 
@@ -48,8 +49,11 @@ from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
+
+stamp_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:stamp_of")
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -133,6 +137,10 @@ async def _remote_access(caller: Caller, _: str) -> Any:
     return caller.websocket.app.state.remote_access.version
 
 
+async def _joining(caller: Caller, _: str) -> Any:
+    return caller.websocket.app.state.joining.overview()
+
+
 async def _prefs(caller: Caller, _: str) -> Any:
     """What was set for every browser of the user; not what one of them chose."""
     prefs = await run_in_io_executor(load_prefs, caller.user_id)
@@ -149,6 +157,14 @@ async def _packages(caller: Caller, _: str) -> Any:
 
 async def _returns(caller: Caller, _: str) -> Any:
     return failed_on_workers(caller.service())
+
+
+async def _pearl(caller: Caller, address: str) -> Any:
+    names = [unquote(part) for part in address.split("/")]
+    if len(names) != 3:
+        return None
+    path = await asyncio.to_thread(caller.folders.exact, names[0])
+    return await stamp_of(caller.service(), path, *names[1:])
 
 
 @dataclass(frozen=True)
@@ -171,10 +187,13 @@ KINDS: dict[str, Kind] = {
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
     "session": Kind(_session, of_session=True, news=True),
+    # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
+    "pearl": Kind(_pearl, of_session=True, news=True, turns=True),
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),
     "remote_access": Kind(_remote_access),
+    "joining": Kind(_joining),
     "node": Kind(_node, news=True),
     "returns": Kind(_returns, news=True),
     "prefs": Kind(_prefs),

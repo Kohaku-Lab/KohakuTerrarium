@@ -11,6 +11,7 @@ import pytest
 
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.service import status
+from tests.helpers.fake_codex_issuer import free_port
 from tests.helpers.fake_tunnel_programs import NAME, about, launcher
 from tests.helpers.waiting import wait_until_sync
 
@@ -185,7 +186,7 @@ def test_one_command_opens_a_temporary_address(tmp_path):
         assert not store.record_path.exists()
 
         # With a saved setup it is a run beside it, and the setup stays as it is.
-        options = ("setup", "--non-interactive", "--mode")
+        options = ("setup", "--non-interactive", "--port", free_port(), "--mode")
         assert cli(*options, "external", "--origin", "https://kt.example.com")[0] == 0
         saved = store.record_path.read_bytes()
         code, said = cli("start", "--temporary", "--wait", "120")

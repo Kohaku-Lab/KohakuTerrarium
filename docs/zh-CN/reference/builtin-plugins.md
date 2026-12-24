@@ -365,7 +365,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要批准的工具。空列表 = 每个工具；`"*"` 也符合每个工具。 |
 | `allowlist` | list[str] | `[]` | 永远不需要批准的工具，即使也列在 `gated_tools` 里。 |
-| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的工具（工具类上的 `changes_nothing`）：读取、搜索、笔记、消息，以及只是给你看的内容（`canvas`、`show_card`）。写在 `gated_tools` 里的工具照样询问。 |
+| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的调用（工具类上的 `changes_nothing`，或单次调用的 `only_reads(args)`）：读取、搜索、笔记、消息、只是给你看的内容（`canvas`、`show_card`），以及 `group_channel` 的读取。写在 `gated_tools` 里的工具照样询问。 |
 | `timeout_s` | float | null | 等待用户的秒数；null = 一直等。超时没有响应就拒绝。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出现的位置。 |
 
@@ -532,7 +532,7 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
 | `allow_host_api` | bool | false | 允许本机上的 KohakuTerrarium 服务器（API、多节点、MCP）。 |
 | `secrets` | dict | `{}` | 密钥名称，各自对应 `{env: VAR_NAME, origins: [...]}`（非空的 `scheme://host[:port]` 列表），供 `type` 动作使用；只会输入到这些来源，值会从结果中遮蔽。 |
 | `nav_timeout_s` | float | 30 | 导览超时秒数。 |
-| `action_timeout_s` | float | 5 | 每个动作的超时秒数；一批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更长则取后者。 |
+| `action_timeout_s` | float | 5 | 每个动作的超时秒数；`browser_act` 的一个动作超过 60 秒算卡住，若（此值 + 10 秒）的三倍更长则取后者。 |
 | `snapshot_max_chars` | int | 20000 | 快照长度上限（1000–1000000）。 |
 | `idle_close_s` | float | 600 | 闲置这么多秒后关闭浏览器；下一次调用会启动新的。 |
 

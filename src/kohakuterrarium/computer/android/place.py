@@ -36,7 +36,7 @@ from kohakuterrarium.computer.places.protocol import (
     Report,
 )
 from kohakuterrarium.computer.places.setup import SetUp
-from kohakuterrarium.computer.steps.kinds import KINDS
+from kohakuterrarium.computer.steps.kinds import OF_A_DESKTOP
 from kohakuterrarium.utils.config_dir import config_path
 
 WHOLE_MB, PHONE_MB = 6900, 3300
@@ -70,7 +70,7 @@ class AndroidPlace:
     """Phones in Google's emulator; the first one is prepared, the others are copies."""
 
     id = "android"
-    features = Features(steps=frozenset(KINDS), about=ABOUT)
+    features = Features(steps=OF_A_DESKTOP, about=ABOUT)
 
     def __init__(
         self,

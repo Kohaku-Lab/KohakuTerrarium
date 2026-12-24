@@ -667,7 +667,7 @@ src/kohakuterrarium/
 ├── validate.py               # kt.validate.config/llm/creature/ping: pre-flight checks
 │                             #   that raise typed errors; `kt doctor` wraps these
 ├── __briefcase__.py          # Briefcase desktop entry: delegates to launcher.main
-├── app_icon.{ico,icns,png}   # Desktop app icons
+├── app_icons/                # Icons of the apps, made by packaging/icons/make_icons.py
 └── web_dist/                 # Built Vue frontend (output of `npm run build`)
 ```
 

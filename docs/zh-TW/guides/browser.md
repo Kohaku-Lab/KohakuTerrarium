@@ -130,6 +130,7 @@ agent = await Agent.build(
 
 | kind | 欄位 |
 |---|---|
+| `open` | `url`，在這個分頁載入的網址，和 `browser_navigate` 一樣 |
 | `click` | 目標，或 viewport 像素座標 `x` / `y`；`button`、`double`、`modifiers` |
 | `type` | 目標；`text`，或 `secret`（已設定的密鑰名稱）；`submit`；`slowly`（僅搭配 `text`） |
 | `select` | 目標、`values`（選項標籤） |
@@ -139,7 +140,7 @@ agent = await Agent.build(
 | `scroll` | 目標（捲動到可見範圍），或 `dx` / `dy` 像素 |
 | `drag` | 起點 `ref` 或 `x` / `y`；終點 `to`（一個 ref）或 `to_x` / `to_y` |
 | `upload` | 目標、`files`（指向該次呼叫 `files` 清單的索引） |
-| `wait` | `until` 加一個條件，可帶 `timeout` 秒數；或 `seconds` |
+| `wait` | `until` 加一個條件，最多等 `seconds` 或 `timeout` 秒；或只給 `seconds` |
 | `repeat` | `steps`；`times`（預設 100）、`until` 加一個條件 |
 | `dialog` | `accept`（預設 true），prompt 對話框用 `text` |
 
@@ -147,17 +148,26 @@ agent = await Agent.build(
 還沒看過的頁面上也能用，所以一串動作可以跨好幾個頁面繼續下去：
 
 ```json
-[{"kind": "repeat", "times": 50,
+[{"kind": "open", "url": "http://shop.test/orders"},
+ {"kind": "repeat", "times": 50,
   "steps": [{"kind": "click", "role": "button", "name": "More"}],
   "until": {"control_gone": {"role": "button", "name": "More"}}},
- {"kind": "click", "role": "link", "name": "Export"},
+ {"kind": "click", "name": "Edit", "row": "Anna"},
  {"kind": "wait", "until": {"text": "Ready"}, "timeout": 60}]
 ```
 
 - 名稱必須整個相同，不分大小寫。找不到時會等，最多等 `action_timeout_s`。
 - 有好幾個控制項都叫這個名稱時，什麼都不會按：結果會列出它們的 ref 與所在的頁面
-  區域，再用 `nth` 選一個（1 是頁面上的第一個）。一個都沒有時，會列出名稱相近的
-  控制項。
+  區域。`row` 選旁邊有這段文字的那一個，`nth` 依順序選（1 是頁面上的第一個）。一個
+  都沒有時，會列出名稱相近的控制項。
+- 頁面重新繪製後，每個控制項都有新的 ref。這時帶舊 ref 的動作會改用角色相同、名稱
+  相同、整列文字也相同，而且在同一網址、同一 frame 裡的控制項，狀態會寫
+  `found again as e31`。那一列的文字變了、那一列不見了，或有兩列文字相同時，什麼都
+  不會按，結果會列出新的 ref。
+- 控制項被別的東西蓋住時，結果會說明那是什麼，以及它有哪些按鈕。
+- `open` 就是寫在一串動作裡的 `browser_navigate`：網路政策、沙箱與下載照樣適用；
+  `browser_navigate` 屬於 `permgate` 要詢問的工具時，也會詢問；`browser_navigate` 被關掉
+  時，含有 `open` 的整串動作會被拒絕。網址被拒絕時，這個動作失敗，後面的動作不執行。
 - 條件是 `text`、`text_gone`、`control`、`control_gone` 之一。被停用的控制項算作
   不在。frame 裡的文字不看。
 - `repeat` 的條件在每一輪之後檢查。所有輪數用完而條件仍不成立時，動作失敗並說明
@@ -165,8 +175,10 @@ agent = await Agent.build(
 
 動作用不到的欄位可以傳空值。兩個欄位都可能生效時：非空的 `ref` 優先於 `role` /
 `name`，它們又優先於 `x` / `y`（`0, 0` 表示沒有座標），`secret` 優先於 `text`
-（空的 `text` 會清空欄位），`until` 優先於 `seconds`。在屬於別種動作的欄位上給實際
-的值會被拒絕。
+（空的 `text` 會清空欄位）。在屬於別種動作的欄位上給實際的值會被拒絕。
+
+`computer_do` 的寫法（`do`、`key` 配 `keys`、`ms`、放在 `that` 下的條件）在這裡也讀得
+懂，反過來也一樣。條件可能有兩種意思時會被拒絕，並附上正確寫法的例子。
 
 在文字型的工具呼叫格式裡，所有參數都是字串，所以 `actions` 也可以是 JSON 字串
 或呼叫的本文。
@@ -189,10 +201,11 @@ agent = await Agent.build(
    `- iframe [ref=e12] [origin=https://pay.example]:`。
 3. **一次送出一批。** 把同一個意圖的步驟放進同一個 `browser_act`：輸入名稱、選方案、
    勾選方塊、按儲存，再 `wait` 確認訊息出現。動作依序執行，遇到第一個失敗就停，
-   其餘的會標成未執行。導覽被網路政策擋下的動作也算失敗；這批動作到達時間上限時
-   正在執行的動作同樣算失敗，上限是 60 秒，若（`action_timeout_s` + 10 秒）的
-   三倍更長則取後者，再加上每個 `wait` 的 `timeout`；帶 `repeat` 時為 10 分鐘。之所以一個意圖一次呼叫，是因為同一回合裡的工具呼叫會並行
-   執行，分開的呼叫無法表達「先點，再輸入，點失敗就停」；而且每次來回模型，正是
+   其餘的會標成未執行。導覽被網路政策擋下的動作也算失敗，卡住的動作同樣算失敗：
+   超過 60 秒還沒結束，若（`action_timeout_s` + 10 秒）的三倍更長則取後者，`wait`
+   再加上它的 `timeout`。一直有進展的一批動作最多可以執行 10 分鐘。使用者按停止會
+   立刻生效，後面的動作都不執行。之所以一個意圖一次呼叫，是因為同一回合裡的工具
+   呼叫會並行執行，分開的呼叫無法表達「先點，再輸入，點失敗就停」；而且每次來回模型，正是
    瀏覽任務裡最慢的部分。
 4. **讀結果。** 同一頁面上的一批動作，結果是變化：相對於這批動作前的快照，有哪些
    行被新增（`+`）或變更（`~`）、哪些元素換了位置（標成 `(moved)`）、URL 與標題的
@@ -276,7 +289,7 @@ options，以及停用後再啟用外掛。它只認得這個行程啟動的瀏�
 | `allow_host_api` | bool | `false` | 允許本機上的 KohakuTerrarium 伺服器：網頁介面與其 API、多節點埠、MCP 伺服器。 |
 | `secrets` | map | `{}` | 密鑰名稱，各自對應到 `{env: VAR_NAME, origins: [...]}`：存放它的環境變數，以及允許輸入它的網頁來源，供 `type` 動作使用。見[密鑰](#密鑰)。 |
 | `nav_timeout_s` | number | `30` | 導覽逾時秒數（大於 0，最多 3600）。 |
-| `action_timeout_s` | number | `5` | 每個動作與頁面讀取的逾時秒數（大於 0，最多 3600）。一整批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更長則取後者。 |
+| `action_timeout_s` | number | `5` | 每個動作與頁面讀取的逾時秒數（大於 0，最多 3600）。`browser_act` 的一個動作超過 60 秒算卡住，若（此值 + 10 秒）的三倍更長則取後者。 |
 | `snapshot_max_chars` | int | `20000` | 快照長度上限（1000–1000000）。被截斷的快照最後一行會說明省略了多少、該怎麼縮小範圍。 |
 | `idle_close_s` | number | `600` | 超過這麼多秒沒有呼叫就關閉瀏覽器（大於 0，最多 86400）。 |
 
@@ -561,9 +574,8 @@ async def summarize_page(url: str, context) -> str:
 
 ## 限制與已知缺口
 
-- 每個 `browser_act` 最多 20 個動作，`repeat` 裡的動作只算一次；`wait` 的 `seconds`
-  最多 10 秒。一批最多 60 秒（`action_timeout_s` 或 `timeout` 較長時更多），帶
-  `repeat` 時為 10 分鐘。
+- 每個 `browser_act` 最多執行 10 分鐘，動作數量不限。只給 `seconds` 的 `wait` 最多
+  10 秒。
 - 最多 20 個開著的分頁；`browser_tabs` 會拒絕再開新的，頁面超出上限開的分頁
   （或恢復的 profile 帶來的分頁）會被關閉並回報。
 - `browser_eval` 的結果在 10000 個字元處截斷，指令碼必須在 `action_timeout_s`
@@ -592,7 +604,7 @@ async def summarize_page(url: str, context) -> str:
   瀏覽器外再加一層更強的邊界：每個租戶一個獨立的作業系統使用者、容器或虛擬機，並有
   各自的儲存配額與對外網路控制。
 - 不支援：附加到你自己正在執行的 Chrome 或它的預設設定檔；隱匿、規避反機器人
-  或解 CAPTCHA（遇到 CAPTCHA 或兩步驟驗證時應交給使用者）；操作桌面或其他應用程式。
+  或解 CAPTCHA（遇到 CAPTCHA 或兩步驟驗證時應交給使用者）；操作桌面或其他應用程式（見[電腦操作](computer-use.md)）。
 - 尚未實作：專門用來瀏覽的子代理、提示注入分類器、供應商原生的 computer-use 工具，
   以及記住過往瀏覽流程的記憶。
 
@@ -604,7 +616,7 @@ async def summarize_page(url: str, context) -> str:
 提示詞要求它只回報頁面上真的出現的結果。
 
 ```bash
-kt run examples/agent-apps/web_tester --llm <your preset>
+kt run examples/agent-apps/web_tester --llm <model>
 ```
 
 ## 疑難排解

@@ -62,6 +62,8 @@ class GemPlaces:
         self._changed = asyncio.Event()
         self._task: asyncio.Task | None = None
         self._store: Any = None
+        # Where its creature waits when the service of its model does not answer.
+        self._outage: Any = None
         self._turns: set[asyncio.Task] = set()
         # How far the session was read by this process.
         self._reading = asyncio.Lock()
@@ -93,6 +95,7 @@ class GemPlaces:
             one.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._listen(None)
+        self._watch(None)
         await self.door.stop()
 
     async def delete(self) -> None:
@@ -121,6 +124,7 @@ class GemPlaces:
             times = [self._clock.now() + LOOK_AGAIN_S]
             try:
                 await self._read_on()
+                self._tell_wait()
                 times += self._tell_results()
             except Exception:  # noqa: BLE001 - the next look may do better
                 logger.exception("What a Gems said was not read", gem=self._gem.name)
@@ -132,6 +136,7 @@ class GemPlaces:
             creature = self._gem.session.creature
             store = creature.agent.session_store if creature is not None else None
             self._listen(store)
+            self._watch(creature.agent.outage if creature is not None else None)
             if store is None:
                 return
             path, since, after = lasting_path(store.path), self._read_to, 0.0
@@ -238,6 +243,21 @@ class GemPlaces:
         if store is not None:
             self._loop = asyncio.get_running_loop()
             store.subscribe(self._heard_event)
+
+    def _watch(self, outage: Any) -> None:
+        """Be told when the creature that is loaded now waits for its model."""
+        if outage is self._outage:
+            return
+        if self._outage is not None:
+            self._outage.watchers.discard(self.look)
+        self._outage = outage
+        if outage is not None:
+            outage.watchers.add(self.look)
+
+    def _tell_wait(self) -> None:
+        """Who waits for an answer learns once that the model does not give one."""
+        told = self._outage.told() if self._outage is not None else None
+        self.door.inbox.silent(told is not None and not told["who"])
 
     def _heard_event(self, _key: str, event: dict[str, Any]) -> None:
         if event.get("type") in TELLING:

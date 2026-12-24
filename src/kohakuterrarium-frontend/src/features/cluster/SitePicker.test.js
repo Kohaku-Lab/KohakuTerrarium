@@ -184,6 +184,6 @@ describe("SiteChip", () => {
     const w = mount(SiteChip, { props: { nodeId: "_host", alwaysShow: true } })
     expect(w.find("span").exists()).toBe(true)
     // Renders the host label.
-    expect(w.text()).toMatch(/host/i)
+    expect(w.text()).toBe("This computer")
   })
 })

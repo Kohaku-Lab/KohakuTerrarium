@@ -3,11 +3,13 @@
 import asyncio
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 import kohakuterrarium.bootstrap.agent_init as agent_init
 import kohakuterrarium.bootstrap.llm as bootstrap_llm
+from kohakuterrarium.api.auth import scopes as scopes_module
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
@@ -15,12 +17,13 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
-    _user_session_dir,
+    user_id_for_session_dir,
     user_is_admin,
 )
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.studio.identity.drive_settings.settings import resolve_drive_kwargs
 from kohakuterrarium.terrarium import host_resources_allowed
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -37,30 +40,36 @@ def fresh_dirs(tmp_path, monkeypatch):
     yield tmp_path
 
 
-class TestSessionDirResolution:
-    def test_none_user_uses_shared_sessions(self, fresh_dirs):
-        path = _user_session_dir(None)
-        assert path == fresh_dirs / "sessions"
-
-    def test_user_id_under_users_namespace(self, fresh_dirs):
-        path = _user_session_dir(42)
-        assert path == fresh_dirs / "users" / "42" / "sessions"
-
-    def test_session_dir_is_created_on_first_access(self, fresh_dirs):
-        scopes = Scopes(max_active=2)
-        scopes.get_or_create(7)
-        assert (fresh_dirs / "users" / "7" / "sessions").is_dir()
-        asyncio.run(scopes.evict_all_async())
-
-
 class TestGetOrCreate:
-    def test_an_account_works_in_its_own_folders(self, fresh_dirs):
-        scopes = Scopes(max_active=1)
-        node = scopes.get_or_create(7)
-        assert node.session_dir == fresh_dirs / "users" / "7" / "sessions"
-        assert Path(node.engine._session_dir) == node.session_dir
-        assert Path(node.engine.data_dir) == fresh_dirs / "users" / "7"
-        assert node.engine.host_resources is False and node.engine.limits is None
+    def test_each_account_has_a_node_and_folders_of_its_own(self, fresh_dirs):
+        scopes = Scopes(max_active=4)
+        nodes = {who: scopes.get_or_create(who) for who in (None, 1, 7)}
+        assert len({id(node.engine) for node in nodes.values()}) == 3
+        for who, node in nodes.items():
+            assert scopes.get_or_create(who) is node
+            root = fresh_dirs if who is None else fresh_dirs / "users" / str(who)
+            assert node.session_dir == root / "sessions" and node.session_dir.is_dir()
+            assert user_id_for_session_dir(str(node.session_dir)) == (True, who)
+        assert Path(nodes[7].engine.data_dir) == fresh_dirs / "users" / "7"
+        assert nodes[7].engine.limits is None
+        assert asyncio.run(scopes.evict_all_async()) == 3
+        assert scopes.live_user_ids() == []
+
+    @pytest.mark.parametrize(
+        "path", ["sessions/x", "users/bob/sessions", "users/4/other", "else/4/sessions"]
+    )
+    def test_no_other_folder_belongs_to_an_account(self, fresh_dirs, path):
+        assert user_id_for_session_dir(fresh_dirs / path) == (False, None)
+
+    @pytest.mark.parametrize("policy", [resolve_drive_kwargs, None])
+    def test_each_account_has_drives_of_its_own(self, fresh_dirs, policy):
+        """Everybody's come from one policy or the default, and share no object."""
+        scopes = Scopes(max_active=4, drive_resolver=policy)
+        first, second = (scopes.get_or_create(n).engine.drives for n in (1, 2))
+        kinds = [entry.descriptor.name for entry in first.snapshot.entries]
+        assert kinds == ["generic", "goal"]
+        for one, other in zip(first.snapshot.entries, second.snapshot.entries):
+            assert one.registration is not other.registration
         asyncio.run(scopes.evict_all_async())
 
     async def test_what_its_creatures_know_of_the_group_is_kept_up_to_date(
@@ -74,34 +83,6 @@ class TestGetOrCreate:
             while node.engine._runtime_prompt._task is None:
                 await asyncio.sleep(0.01)
         await scopes.evict_all_async()
-
-    def test_same_user_returns_same_engine(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        e1 = scopes.get_or_create(1).engine
-        e2 = scopes.get_or_create(1).engine
-        assert e1 is e2
-        asyncio.run(scopes.evict_all_async())
-
-    def test_different_users_get_different_engines(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        e1 = scopes.get_or_create(1).engine
-        e2 = scopes.get_or_create(2).engine
-        assert e1 is not e2
-        asyncio.run(scopes.evict_all_async())
-
-    def test_anonymous_slot_is_shared(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        e1 = scopes.get_or_create(None).engine
-        e2 = scopes.get_or_create(None).engine
-        assert e1 is e2
-        asyncio.run(scopes.evict_all_async())
-
-    def test_anonymous_and_user_are_distinct(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        anon = scopes.get_or_create(None).engine
-        named = scopes.get_or_create(1).engine
-        assert anon is not named
-        asyncio.run(scopes.evict_all_async())
 
 
 class TestHostResources:
@@ -225,81 +206,20 @@ class TestHostResources:
         _reset_migration_state_for_tests()
 
 
-class TestLruEviction:
-    def test_oldest_evicted_at_capacity(self, fresh_dirs):
+class TestEviction:
+    @pytest.mark.parametrize("coarse", [False, True])
+    def test_the_one_not_used_for_longest_goes(self, fresh_dirs, monkeypatch, coarse):
+        """Also where the clock of the computer shows the same time for all of them."""
+        if coarse:
+            clock = SimpleNamespace(monotonic=lambda: 42.0)
+            monkeypatch.setattr(scopes_module, "time", clock)
         scopes = Scopes(max_active=2)
-        scopes.get_or_create(1)  # oldest
-        scopes.get_or_create(2)
-        # Insert third user → triggers eviction of the LRU.
-        scopes.get_or_create(3)
-        live = set(scopes.live_user_ids())
-        assert 1 not in live
-        assert {2, 3}.issubset(live)
+        for who in (1, 2, 1, 3):
+            scopes.get_or_create(who)
+        assert set(scopes.live_user_ids()) == {1, 3}
+        assert scopes.evict(1) is True and scopes.evict(1) is False
+        assert scopes.live_user_ids() == [3]
         asyncio.run(scopes.evict_all_async())
-
-    def test_touch_keeps_user_alive(self, fresh_dirs):
-        scopes = Scopes(max_active=2)
-        scopes.get_or_create(1)
-        scopes.get_or_create(2)
-        # Touch 1 so it's no longer the LRU.
-        scopes.get_or_create(1)
-        scopes.get_or_create(3)  # forces eviction
-        live = set(scopes.live_user_ids())
-        # 2 was LRU after the touch — it should be the one evicted.
-        assert 2 not in live
-        assert {1, 3}.issubset(live)
-        asyncio.run(scopes.evict_all_async())
-
-    def test_touch_under_clock_tie(self, fresh_dirs):
-        # Simulates the Windows ``time.monotonic()`` low-resolution
-        # case: back-to-back calls in a busy loop can all return the
-        # same float value (the kernel scheduler tick + float
-        # precision conspire to lose ~100ns deltas).  In that case
-        # LRU eviction must fall back on dict iteration order =
-        # insertion / touch order, not the tied timestamps.  Audit
-        # caught this when the CI matrix for Windows + py312 went
-        # red on ``test_touch_keeps_user_alive`` with the wrong
-        # user evicted.
-        scopes = Scopes(max_active=2)
-        # Pin every monotonic() read to the same value so ALL
-        # touches tie.
-        scopes._monotonic = lambda: 42.0  # type: ignore[assignment]
-        scopes.get_or_create(1)
-        scopes.get_or_create(2)
-        scopes.get_or_create(1)  # touch 1 — must reorder despite tie
-        scopes.get_or_create(3)
-        live = set(scopes.live_user_ids())
-        assert (
-            2 not in live
-        ), f"under clock-tie, 2 should be evicted (LRU); got live={live}"
-        assert {1, 3}.issubset(live)
-        asyncio.run(scopes.evict_all_async())
-
-
-class TestEvict:
-    def test_evict_specific_user(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        scopes.get_or_create(1)
-        scopes.get_or_create(2)
-        assert scopes.evict(1) is True
-        assert scopes.evict(1) is False  # already gone
-        assert 1 not in set(scopes.live_user_ids())
-        assert 2 in set(scopes.live_user_ids())
-        asyncio.run(scopes.evict_all_async())
-
-    def test_evict_anonymous(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        scopes.get_or_create(None)
-        assert scopes.evict(None) is True
-        assert None not in set(scopes.live_user_ids())
-
-    def test_evict_all(self, fresh_dirs):
-        scopes = Scopes(max_active=4)
-        scopes.get_or_create(1)
-        scopes.get_or_create(2)
-        scopes.get_or_create(None)
-        assert asyncio.run(scopes.evict_all_async()) == 3
-        assert scopes.live_user_ids() == []
 
 
 class TestWorkers:
@@ -329,35 +249,24 @@ async def busy_engine(scopes, user_id):
 
 
 class TestEnginesHostingCreaturesAreNeverStopped:
-    async def test_capacity_pressure_does_not_stop_a_busy_engine(self, fresh_dirs):
+    async def test_room_is_made_by_an_idle_one_or_not_at_all(self, fresh_dirs):
         scopes = Scopes(max_active=1)
         busy = await busy_engine(scopes, 1)
-
-        scopes.get_or_create(2)
-        await asyncio.sleep(0)
-
-        assert set(scopes.live_user_ids()) == {1, 2}
+        for who in (2, 3):
+            scopes.get_or_create(who)
+            await asyncio.sleep(0)
+            assert set(scopes.live_user_ids()) == {1, who}
         assert [c.name for c in busy.list_creatures()] == ["worker"]
         await scopes.evict_all_async()
 
-    async def test_capacity_pressure_stops_an_idle_engine_before_a_busy_one(
-        self, fresh_dirs
+    async def test_engines_are_not_expired_by_the_passage_of_time(
+        self, fresh_dirs, monkeypatch
     ):
-        scopes = Scopes(max_active=2)
-        busy = await busy_engine(scopes, 1)
-        scopes.get_or_create(2)
-
-        scopes.get_or_create(3)
-        await asyncio.sleep(0)
-
-        assert set(scopes.live_user_ids()) == {1, 3}
-        assert len(busy.list_creatures()) == 1
-        await scopes.evict_all_async()
-
-    async def test_engines_are_not_expired_by_the_passage_of_time(self, fresh_dirs):
         clock = [1000.0]
         scopes = Scopes(max_active=4)
-        scopes._monotonic = lambda: clock[0]  # type: ignore[assignment]
+        monkeypatch.setattr(
+            scopes_module, "time", SimpleNamespace(monotonic=lambda: clock[0])
+        )
         busy = await busy_engine(scopes, 1)
         idle = scopes.get_or_create(2).engine
 

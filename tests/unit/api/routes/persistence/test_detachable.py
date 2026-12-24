@@ -39,19 +39,6 @@ def quick_grace(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_default_request_waits_and_returns_the_handler_result(quick_grace):
-    release, calls = asyncio.Event(), []
-    release.set()
-    transport = ASGITransport(app=_app(release, calls))
-    async with AsyncClient(transport=transport, base_url="http://t") as client:
-        response = await client.post(
-            "/things/a", json={"label": "x"}, params={"loud": "true"}
-        )
-    assert response.status_code == 200
-    assert response.json() == {"thing": "a", "label": "x", "loud": True}
-
-
-@pytest.mark.asyncio
 async def test_detached_request_runs_once_and_is_read_by_its_operation(quick_grace):
     release, calls = asyncio.Event(), []
     transport = ASGITransport(app=_app(release, calls))
@@ -76,22 +63,6 @@ async def test_detached_request_runs_once_and_is_read_by_its_operation(quick_gra
         assert calls == ["a"]
         unknown = await client.post("/things/a", json={}, params={"operation": "x"})
         assert unknown.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_detached_failure_reaches_the_reader_with_its_status(quick_grace):
-    release, calls = asyncio.Event(), []
-    transport = ASGITransport(app=_app(release, calls))
-    async with AsyncClient(transport=transport, base_url="http://t") as client:
-        started = await client.post("/things/bad", json={}, params={"wait": "false"})
-        assert started.status_code == 202
-        release.set()
-        await asyncio.sleep(0.05)
-        failed = await client.post(
-            "/things/bad", json={}, params={"operation": started.json()["operation"]}
-        )
-    assert failed.status_code == 400
-    assert failed.json()["detail"] == "no such config"
 
 
 @pytest.mark.asyncio

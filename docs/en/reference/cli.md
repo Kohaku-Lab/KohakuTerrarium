@@ -470,6 +470,17 @@ Same fields as `add`, pre-filled from the current entry.
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+What a creature does [while the service of a provider does not
+answer](configuration.md#while-a-service-does-not-answer). Without a name it lists the
+providers you can use, with a name alone that provider. `--tries 0` has no end, `default` brings
+the defaults back. A change holds from the next fault on, for running creatures too.
+
 #### `kt config provider delete`
 
 ```
@@ -808,7 +819,7 @@ kt web [flags]
 
 ### `kt app`
 
-Run the native desktop build (requires pywebview).
+Open KT in a desktop window (needs pywebview: `pip install "kohakuterrarium[desktop]"`).
 
 ```
 kt app [--port 8001] [--log-level ...]
@@ -961,14 +972,14 @@ kt host [flags]
 Connect this machine to a lab host as a worker, in the foreground.
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--host` | URL | (none) | The host's `--lab-bind` address, e.g. `ws://192.168.1.10:8100`. |
 | `--token` | str | (none) | The host's `--lab-token`. |
-| `--name` | str | (none) | This worker's name, unique on the host. |
+| `--name` | str | name of this computer | This worker's name, unique on the host. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this worker: keys, OAuth tokens, profiles, sessions. |
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
 | `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |
@@ -1037,7 +1048,9 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 ### `kt self-update`
 
 Update an install that the launcher manages (the install script or the desktop
-app). Update a pip install with pip. See [App update](../guides/app-update.md).
+app). Update a pip install with pip. For a KT from a
+[package manager](../guides/package-managers.md) it names the command to run and
+exits with `2`. See [App update](../guides/app-update.md).
 
 ```
 kt self-update [flags]

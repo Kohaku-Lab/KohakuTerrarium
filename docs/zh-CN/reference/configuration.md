@@ -85,6 +85,7 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `api_key_env` | str | `""` | 装 key 的环境变量。 |
 | `base_url` | str | `""` | 覆盖 endpoint URL。 |
 | `temperature` | float | `0.7` | Sampling temperature。 |
+| `outage` | bool \| dict | 供应商的 | [服务没有响应时](#服务没有响应时)怎么做：`enabled`、`tries`、`first_wait`，或只写 `false`。 |
 | `max_tokens` | int \| null | `null` | 对映到解析后 profile 的 `max_output` (每次响应的输出上限)，不是 `max_context` (整体 window)。 |
 | `reasoning_effort` | str | `"medium"` | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接读取；其他 provider 请用 `extra_body` (见 [Provider 专属 `extra_body` 说明](#provider-专属-extra_body-说明))。 |
 | `service_tier` | str | `null` | `priority`、`flex`。 |
@@ -966,6 +967,37 @@ child_models:
 直接创建 `OpenAIProvider` 时，没写 `retry_policy` 就以 `max_retries` 作为预算；明确的规则优先。默认允许三次重试。`max_retries=0` 或 `retry_policy={"max_retries": 0}` 停用重试。溢出恢复是另一回事：它可能先压缩或去掉一轮工具，再发送较小的请求。
 
 这些说的是 `OpenAIProvider`；LiteLLM 与原生 Anthropic 客户端有自己的重试行为。
+
+### 服务没有响应时
+
+上面的重试只有几秒。用完之后，如果是会过去的问题，回合会继续开着：生物等待，然后再问一次。它说过的话和运行过的工具都留着。回答到一半中断时，会请它从中断的地方接着说，否则就再发送同一个请求。这适用于 KT 自己连接的每个供应商，也适用于子代理；子代理自己的时间上限在等待时不计。其他程序的 Agent（例如作为生物的 Claude Code）用自己的方式等待。
+
+| 问题 | 会怎么做 |
+|---|---|
+| 连不上、超时、`408`、`429`、`5xx`、过载、流中断 | 等待。 |
+| `Retry-After`，或说明配额何时恢复的 `429` | 等到那个时间，最多 6 小时；更久的话，回合以错误结束并说明那个时间。从第二次尝试起，比一般等待更短的时间不算。 |
+| 额度或配额用完，没有说时间 | 回合以错误结束。 |
+| 密钥被拒绝、模型不存在、请求被拒绝、上下文过长 | 回合以错误结束，或由它自己的修复处理。 |
+
+等待时间是 30 秒、1、2、5 分钟，之后每 10 分钟一次；20 次之后，回合以错误结束。等同一个服务的生物会一个接一个地问。用户的消息或停止会立刻结束等待；换了模型就立刻问新的模型。等待不计入 `termination` 的 `max_duration` 与 `idle_timeout`。在 [`compose`](../guides/composition.md) 流程里，只有设置写了 `outage` 的生物才会等待，因为流程有自己的重试与备援。传给 `agent.run()` 的 `timeout` 在等待时照常计时。
+
+供应商的设置在 `~/.kohakuterrarium/llm_profiles.yaml`，由「设置 → **供应商**」与 [`kt config provider outage`](cli.md#kt-config-provider-outage) 写入。worker 机器上的生物在启动或换模型时取得这项设置。没写的字段用默认值：
+
+```yaml
+outage:
+  openrouter:
+    enabled: true     # false：回合立刻以错误结束
+    tries: 20         # 0 表示没有上限
+    first_wait: 30    # 秒；之后的等待是它的 2、4、10、20 倍
+```
+
+生物的设置只写与供应商不同的字段，也可以只写 `false`：
+
+```yaml
+controller:
+  llm: openrouter/some-model
+  outage: { tries: 0 }
+```
 
 ### 新增自定义 LLM backend provider
 

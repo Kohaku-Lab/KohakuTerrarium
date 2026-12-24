@@ -15,7 +15,7 @@ from kohakutui.ui import Card, Node, Picker
 
 from kohakuterrarium.builtins.ktui.format import duration, one_line
 from kohakuterrarium.builtins.ktui.guests import guest_of
-from kohakuterrarium.builtins.ktui.pages.graph.picture import resting
+from kohakuterrarium.builtins.ktui.pages.graph.picture import at_work, resting
 from kohakuterrarium.builtins.ktui.trace import (
     Trace,
     board_detail,
@@ -94,7 +94,7 @@ class Board:
                     running, what = False, say("outside KT")
                 icon, _, state = resting(entry)
                 if running:
-                    icon, state = "⚙", say("running")
+                    icon, state = at_work(entry, say("running"))
                 items.append(
                     {
                         "label": f"{icon} {view.name}",

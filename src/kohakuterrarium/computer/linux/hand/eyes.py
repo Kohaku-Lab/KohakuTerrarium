@@ -3,19 +3,24 @@
 import csv
 import io
 import os
+import select
 import subprocess
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 from Xlib import X, Xatom, error
-from Xlib.ext import res
+from Xlib.ext import damage, res
 
 from kohakuterrarium.computer.linux.hand.hands import HandError
+from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
 from kohakuterrarium.computer.shared.reader import Reader, open_reader
 
 PNG_LEVEL = 1
-VIEW_QUALITY = 70
+# How often a waiting view asks where the pointer is.
+POINTER_S = 0.05
 READER_FOLDER = Path(os.environ.get("KT_READER", "/opt/kt-reader"))
 # tesseract reads interface text better when it is larger
 READ_SCALE = 2
@@ -33,10 +38,20 @@ Region = tuple[int, int, int, int]
 
 
 class Eyes:
-    """Looks at the screen of ``display``; remembers the last view frame it gave."""
+    """Looks at the screen of ``display``; remembers the last view frame it gave.
 
-    def __init__(self, display) -> None:
+    A waiting view ends when ``hurried`` says so, which is asked after each byte that
+    can be read from the file ``wake``.
+    """
+
+    def __init__(
+        self, display, wake: int, hurried: Callable[[], bool] = lambda: False
+    ) -> None:
         self._display = display
+        self._wake = wake
+        self._hurried = hurried
+        self._damage: int | None = None
+        self._pointer_seen: tuple[int, int] | None = None
         screen = display.screen()
         self._root = screen.root
         self._last_view: Image.Image | None = None
@@ -61,18 +76,67 @@ class Eyes:
         image.save(out, "PNG", compress_level=PNG_LEVEL)
         return out.getvalue()
 
-    def view(self, fresh: bool = False) -> bytes | None:
-        """The screen as a JPEG for a person, ``None`` when it looks as last time."""
-        image = self.image()
-        self._draw_pointer(image, None)
-        last = self._last_view
-        if not fresh and last is not None and last.size == image.size:
-            if ImageChops.difference(last, image).getbbox() is None:
-                return None
-        self._last_view = image
-        out = io.BytesIO()
-        image.save(out, "JPEG", quality=VIEW_QUALITY)
-        return out.getvalue()
+    def view(
+        self,
+        fresh: bool = False,
+        fit: tuple[int, int] | None = None,
+        quality: int = VIEW_QUALITY,
+        wait: float = 0.0,
+    ) -> bytes | None:
+        """The screen for a person, once it looks other than last time.
+
+        ``None`` when it did not within ``wait`` seconds, or when it was hurried.
+        """
+        until = time.monotonic() + wait
+        fresh = fresh or self._last_view is None
+        while fresh or self._changes(until):
+            if self._damage is not None:
+                self._display.damage_subtract(self._damage)
+            self._pointer_seen = self._pointer()
+            image = self.image()
+            self._draw_pointer(image, None)
+            last = self._last_view
+            if (
+                fresh
+                or last.size != image.size
+                or ImageChops.difference(last, image).getbbox() is not None
+            ):
+                self._last_view = image
+                return for_a_person(image, fit, quality)
+        return None
+
+    def _changes(self, until: float) -> bool:
+        """Wait for something to be drawn or the pointer to move, at most ``until``."""
+        if self._damage is None:
+            self._damage = self._watched()
+            return True
+        while True:
+            moved = self._pointer() != self._pointer_seen
+            if self._drawn() or moved:
+                return True
+            left = until - time.monotonic()
+            if left <= 0 or self._hurried():
+                return False
+            ready, _, _ = select.select(
+                [self._display, self._wake], [], [], min(left, POINTER_S)
+            )
+            if self._wake in ready:
+                os.read(self._wake, 4096)
+
+    def _watched(self) -> int:
+        """Have the screen tell when something is drawn on it."""
+        self._display.damage_query_version()
+        return self._root.damage_create(damage.DamageReportNonEmpty)
+
+    def _drawn(self) -> bool:
+        drawn, kind = False, self._display.extension_event.DamageNotify
+        while self._display.pending_events():
+            drawn |= self._display.next_event().type == kind
+        return drawn
+
+    def _pointer(self) -> tuple[int, int]:
+        at = self._root.query_pointer()
+        return at.root_x, at.root_y
 
     def windows(self) -> list[dict[str, Any]]:
         """The open windows as the window manager lists them, the lowest first."""
@@ -140,8 +204,7 @@ class Eyes:
         return read_lines(table, left, top)
 
     def _draw_pointer(self, image: Image.Image, region: Region | None) -> None:
-        at = self._root.query_pointer()
-        x, y = at.root_x, at.root_y
+        x, y = self._pointer()
         if region:
             x, y = x - region[0], y - region[1]
         ImageDraw.Draw(image).polygon(

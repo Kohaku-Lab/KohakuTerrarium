@@ -290,7 +290,7 @@ LLM 密钥、配置文件和 MCP 服务器是**共享的**（管理员只需要�
 但知道会话名称仍然可以打开它。合并后的会话会显示给启动过其中任一部分的每个用户。
 在任何模式下，用户的新会话都保存在自己的文件夹中。
 
-**账户的 worker。** 在接受 worker 的主机上（``kt serve start --mode lab-host``），
+**账户的 worker。** 在接受 worker 的主机上（设置 → **机器**，或 ``kt serve start --mode lab-host``），
 每个 worker 属于一个账户，只有该账户能看到它、它的生物和它的会话。由 worker 出示的
 令牌决定：主令牌（``--lab-token``）属于第一个启用的管理员。管理员用
 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 为其他账户创建令牌，它保存在

@@ -32,6 +32,9 @@
       </div>
     </div>
     <div v-if="unsent && host?.awayAt" class="app-frame-notice" role="status" data-test="app-frame-waits">{{ t("interaction.whenBack", { machine: host.awayAt }) }}</div>
+    <div v-else-if="unsent && host?.wake" class="app-frame-notice" role="status" data-test="app-frame-asleep">
+      {{ t("pearl.asleep") }} <button type="button" class="app-frame-wake" data-test="app-frame-wake" @click="host.wake()">{{ t("pearl.openSession") }}</button>
+    </div>
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
@@ -52,7 +55,7 @@ import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
 
-import { createAppBridge } from "./appBridge.js"
+import { createAppBridge, NOT_SENT } from "./appBridge.js"
 import { buildSrcdoc, buildTabPage, readTheme } from "./appDocument.js"
 
 const CHAT_MAX_VH = 70
@@ -143,6 +146,8 @@ const bridge = createAppBridge({
   host: props.host,
   getInit: initPayload,
   onError: (message, line, sent) => {
+    // The line above the page says it in the user's words.
+    if (message === NOT_SENT && (props.host?.awayAt || props.host?.wake)) return
     props.host?.pageErrors?.failed({ message, line, sent })
     const known = failures.value.some((one) => one.message === message && one.line === line)
     if (!known && failures.value.length < MAX_FAILURES) failures.value.push({ message, line })
@@ -421,6 +426,17 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   flex: 1;
   border-radius: 0;
   border: 0;
+}
+.app-frame-wake {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kg-ink-iolite);
+  font: inherit;
+  cursor: pointer;
+}
+.app-frame-wake:hover {
+  text-decoration: underline;
 }
 .app-frame-notice {
   font-size: var(--kt-fs-caption);

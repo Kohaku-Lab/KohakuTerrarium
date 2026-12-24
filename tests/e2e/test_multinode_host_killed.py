@@ -175,11 +175,14 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         address = ("--host", f"ws://{door}", "--token", TOKEN)
         return bay.start("lab-client", *address, "--name", "bay")
 
-    def add(server: Server, kt: Kt, name: str, node: str) -> tuple[str, str]:
+    def add(
+        server: Server, kt: Kt, name: str, node: str, typed: str | None = None
+    ) -> tuple[str, str]:
         body = {
             "config_path": _creature(kt, name),
             "pwd": str(kt.work),
             "on_node": node,
+            "name": typed,
         }
         made = server.post("/api/sessions/active/creature", body)
         return made["session_id"], made["creatures"][0]["creature_id"]
@@ -197,6 +200,12 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
                 if "mika" in found:
                     return row["session_id"], found
         return "", {}
+
+    def titles(server: Server) -> list[str]:
+        """What the running sessions are called; empty while the graph differs."""
+        listed = sorted(row["name"] for row in server.get("/api/sessions/active"))
+        graphs = server.get("/api/runtime/graph")["graphs"]
+        return listed if sorted(one["name"] for one in graphs) == listed else []
 
     def together(server: Server) -> bool:
         _id, found = room(server)
@@ -244,6 +253,7 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         # Somebody opens it: the answer comes when the team is linked again.
         answer = server.post(f"/api/sessions/{room(server)[0]}/resume", {})
         assert answer["already_running"] and "absent" not in answer
+        assert titles(server) == [called]
         they_hear_each_other(server)
 
     with serve() as server, join():
@@ -252,9 +262,24 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         )
         mika = add(server, host, "mika", "_host")
         connect(server, mika, add(server, host, "otto", "_host"))
-        ren = add(server, bay, "ren", "bay")
-        connect(server, (room(server)[0], mika[1]), ren)
-        connect(server, ren, mika)
+        ren = add(server, bay, "ren", "bay", typed="ren")
+        ours, called = room(server)[0], "ren"
+        # Whichever is listed first, they are called as a person called one of them, or
+        # else like the session that the other one joined.
+        if ren[0] < ours:
+            called = "Harbour"
+            path = f"/api/sessions/active/terrariums/{ours}/rename"
+            server.post(path, {"name": called})
+        alone = titles(server)
+        assert len(alone) == 2 and called in alone, alone
+        connect(server, ren, (ours, mika[1]))
+        assert titles(server) == [called]
+        # Apart again, each has its own name.
+        ends = {"sender": ren[1], "receiver": mika[1], "channel": "plan"}
+        server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
+        wait_until_sync(lambda: titles(server) == alone, what=f"{alone} again")
+        connect(server, ren, (ours, mika[1]))
+        connect(server, mika, ren)
         whole(server)
 
     # What they saved is as a KT before format 4 left it.
@@ -279,7 +304,7 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         rows = server.get("/api/sessions/open")
         (row,) = [one for one in rows if one["saved_name"] == ren_session]
         path = f"/api/sessions/open/{row['conversation_id']}/end"
-        assert server.post(path, {})["waiting"] == [{"name": "ren", "machine": "bay"}]
+        assert server.post(path, {})["waiting"] == [{"name": called, "machine": "bay"}]
         return ren_session
 
     # Ended while its machine is away, and kept after all.

@@ -1,6 +1,14 @@
 /** The trigger whose notice tells that the server restarted. */
 export const RESTARTED = "server_restart"
 
+const NOTICES = {
+  [RESTARTED]: "chat.row.serverRestarted",
+  service_back: "chat.row.answerBrokeOff",
+}
+
+/** The text key of a notice that has a creature go on where it was, "" for any other trigger. */
+export const goesOnKey = (triggerName) => NOTICES[triggerName] || ""
+
 /** Whether a logged input is the note of a restart, as earlier versions store it. */
 export const isRestartNote = (event) => event.source === "resume"
 

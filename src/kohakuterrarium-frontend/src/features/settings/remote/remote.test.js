@@ -323,6 +323,12 @@ describe("at the computer", () => {
     await poller.callback()
     await flushPromises()
     expect(section.get("[data-row-status]").text()).toContain("ERR_NGROK_105")
+    expect(section.find("[data-shared-address]").exists()).toBe(false)
+    const taken = { ...ready, stop_other: "kt mcp-serve stop" }
+    server.status = { ...CLOSED, ...refused, ways: [taken] }
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-shared-address]").text()).toContain("only one of the two")
     server.status = { ...CLOSED, ways: [{ ...way, missing: "ngrok_missing", setup: null }] }
     await poller.callback()
     await flushPromises()

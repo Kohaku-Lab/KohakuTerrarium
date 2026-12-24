@@ -34,7 +34,7 @@ import { situationOf } from "@/features/looks/play/situation"
 import { lookOf } from "@/features/looks/store/catalog"
 import { looksShown } from "@/features/looks/store/shown"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
-import { boxesAt, freePlace, leastAt, lineEnds, placeInside, sizeAt } from "@/features/looks/graph/standing"
+import { boxesAt, freePlace, isUnder, leastAt, lineEnds, placeInside, sizeAt } from "@/features/looks/graph/standing"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
 import { useSleep } from "@/features/looks/play/useSleep"
 
@@ -166,18 +166,38 @@ watch(zoom, () => {
 const up = ref(false)
 watch([wanted, settled], () => (up.value = wanted.value && (up.value || settled.value)), { immediate: true, flush: "sync" })
 let stands = ""
+// While a card is dragged she stays where she stands, until a card comes under her.
+const parts = inject("ktGraphParts", null)
+const dragged = computed(() => Object.keys(parts?.view.dragPositions || {}).length > 0)
+let last = null
+function stays(card) {
+  if (!dragged.value || last?.forms !== forms.value || last.acts !== acts.value) return false
+  if (!last.at) return !last.driven
+  const cards = getNodes.value.filter(({ id, type }) => id !== node.id && type !== "group")
+  return !isUnder(
+    cards.map((n) => ({ ...n.computedPosition, ...n.dimensions })),
+    card,
+    last.at,
+  )
+}
+
 watchPostEffect(() => {
   const { width, height } = node.dimensions
   if (!layer.value || !width || props.open || !(acts.value || pointed.value)) {
-    found.value = null
+    found.value = last = null
     stands = ""
     standing.delete(me)
     fade([])
     return
   }
   const card = { ...node.computedPosition, width, height }
+  if (stays(card)) {
+    if (last.at && !last.at.inside && acts.value) stand(me, { layer: layer.value, asks: asks.value, boxes: boxesAt(last.at.side, card, last.at, last.at.out) })
+    return
+  }
   const near = around(card)
   const at = findPlace(card, near)
+  last = { at, forms: forms.value, acts: acts.value, driven: dragged.value }
   found.value = at
   stands = at && !at.inside ? at.side : ""
   if (at && JSON.stringify(at) !== JSON.stringify(end.value)) end.value = at

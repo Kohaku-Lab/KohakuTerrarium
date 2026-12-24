@@ -15,6 +15,7 @@ from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.compact.branch import (
     capture_compact_metadata,
     live_turn_window,
+    newest_turn,
     persist_compacted_async,
 )
 from kohakuterrarium.core.compact.carry import carry_over, earlier_summary
@@ -466,7 +467,9 @@ class CompactManager:
 
             # What the summary covers is fixed here, while the turn goes on.
             follows = what_follows(messages[boundary:])
-            captured, metadata = await self._capture(compact_messages, live_turn_count)
+            captured, metadata = await self._capture(
+                compact_messages, live_turn_count, newest_turn(messages)
+            )
             text = await asyncio.to_thread(summary_input, captured) + follows
             source_path = (
                 {tuple(pair) for pair in metadata["compact_source_path"]}
@@ -683,7 +686,9 @@ class CompactManager:
                 self._active_lease = None
                 self._compact_task = None
 
-    async def _capture(self, messages: list, live_turn_count: int) -> tuple[list, dict]:
+    async def _capture(
+        self, messages: list, live_turn_count: int, newest: int | None
+    ) -> tuple[list, dict]:
         """Detached copies of ``messages`` and the event coverage of those copies.
 
         A store replaced meanwhile numbers the events differently, in the live
@@ -700,6 +705,7 @@ class CompactManager:
                     captured,
                     live_turn_count,
                     self._compact_count + 1,
+                    newest,
                 )
             except Exception:
                 if store is self._session_store:

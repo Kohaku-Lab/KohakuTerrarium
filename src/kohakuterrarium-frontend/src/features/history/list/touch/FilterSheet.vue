@@ -38,6 +38,7 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
 import { SORTS } from "@/features/history/list/useSavedSessions"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -62,7 +63,7 @@ const machines = computed(() => [
   { id: "", name: t("lab.history.lastRan"), icon: "i-carbon-recently-viewed" },
   ...props.sites.map((site) => ({
     id: site.nodeId,
-    name: site.isHost ? t("cluster.site.host") : site.nodeId,
+    name: machineName(site.nodeId, t),
     icon: "i-carbon-bare-metal-server",
   })),
 ])

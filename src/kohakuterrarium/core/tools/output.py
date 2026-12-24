@@ -23,6 +23,7 @@ from kohakuterrarium.llm.message import (
     TextPart,
     normalize_content_parts,
 )
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.modules.tool.media_policy import (
     METADATA_KEY as MEDIA_POLICY_KEY,
@@ -95,7 +96,7 @@ def discard_raw_output_file(metadata: dict[str, Any]) -> None:
     if not raw_output_path:
         return
     try:
-        Path(str(raw_output_path)).unlink(missing_ok=True)
+        remove_file(Path(str(raw_output_path)))
     except OSError as e:
         logger.warning(
             "Failed to remove complete raw tool output file",

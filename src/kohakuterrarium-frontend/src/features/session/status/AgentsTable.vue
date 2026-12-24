@@ -19,7 +19,7 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
-    <table v-else class="w-full kt-text-body">
+    <table v-else class="w-full kt-text-body whitespace-nowrap">
       <thead class="kt-text-caption text-warm-400 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>
@@ -70,7 +70,7 @@
             <td colspan="6" class="px-4 py-2"><ReturnFailed :failed="row.absence.notBack" @done="ctx.refresh()" /></td>
           </tr>
           <tr v-if="removing === row.id" class="border-b last:border-b-0 kt-v2-line">
-            <td colspan="6" class="px-4 py-2"><RemoveCreature class="max-w-lg ml-auto" :creature-id="row.id" @close="closeRemoval" /></td>
+            <td colspan="6" class="px-4 py-2 whitespace-normal"><RemoveCreature class="max-w-lg ml-auto" :creature-id="row.id" @close="closeRemoval" /></td>
           </tr>
         </template>
       </tbody>
@@ -125,6 +125,7 @@ const rows = computed(() =>
     runningJobs: chat.runningJobs,
     modelByTab: chat.modelByTab,
     processing: chat.processingByTab,
+    outages: chat.outageByTab,
     rootName: chat._rootSourceName,
   }),
 )

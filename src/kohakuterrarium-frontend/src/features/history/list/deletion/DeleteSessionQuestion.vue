@@ -25,6 +25,7 @@ import { computed, onMounted, ref } from "vue"
 import { sessionAPI } from "@/platform/api/api"
 import { textTitles } from "@/features/canvas/waiting/waitingTexts"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The question before a session is deleted: what goes, what stays, and `artifacts` tells whether its files go too. */
@@ -32,7 +33,7 @@ const props = defineProps({ name: { type: String, required: true }, label: { typ
 defineEmits(["artifacts"])
 const { t } = useI18n()
 const about = ref(null)
-const unsaved = textTitles(props.name, { all: true })
+const unsaved = textTitles(props.name)
 const files = computed(() => (about.value?.shown_elsewhere ? 0 : about.value?.files))
 /** What the box deletes: its files, the desktops of its creatures, what a machine that is away may have. */
 const offers = computed(() => {
@@ -50,7 +51,7 @@ const machines = computed(() => {
   const { node, node_away: away, nodes_now: now } = about.value
   const line = t(away ? "sessionDelete.machineAway" : "sessionDelete.machine", { machine: node })
   if (!now?.length) return line
-  const names = now.map((one) => (one === "_host" ? t("cluster.site.host") : one))
+  const names = now.map((one) => machineName(one, t))
   return `${t("sessionDelete.machineNow", { machines: names.join(", ") })} ${line}`
 })
 

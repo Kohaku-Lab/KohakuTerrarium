@@ -1,10 +1,13 @@
 <template>
   <div class="kt-graph-surface h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
-    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
+    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @relayout="relayout" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
 
     <div class="flex-1 min-h-0 relative">
       <BusView v-if="view.view === 'bus'" ref="canvasEl" :view="view" :actions="actions" @request-delete="requestDelete()" @menu="openMenu" />
-      <component :is="canvasView" v-else :key="view.view" ref="canvasEl" :view="view" :actions="actions" :flow-id="`${flowId}-${view.view}`" @request-delete="requestDelete()" @quick-add="onCanvasQuickAdd" @focus-search="toolbarEl?.focusSearch()" @menu="openMenu" />
+      <component :is="canvasView" v-else :key="view.view" ref="canvasEl" :view="view" :actions="actions" :flow-id="`${flowId}-${view.view}`" @request-delete="requestDelete()" @quick-add="onCanvasQuickAdd" @focus-search="toolbarEl?.focusSearch()" @menu="openMenu" @fit="fit" />
+      <div class="absolute inset-x-0 top-2 z-10 flex justify-center pointer-events-none" role="status">
+        <span v-if="note" class="kt-text-caption px-2 py-1 rounded bg-warm-200 dark:bg-warm-800 text-warm-700 dark:text-warm-200" data-test="graph-note">{{ note }}</span>
+      </div>
     </div>
 
     <footer class="h-6 shrink-0 flex items-center gap-3 px-2 kt-text-micro font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
@@ -88,8 +91,23 @@ const wsDot = computed(() => {
 const layoutTitle = computed(() => (view.layoutInfo?.tried || []).map((c) => (c.metrics ? `${c.name}: cost ${c.metrics.cost}, ${c.metrics.crossings} crossings, ${c.metrics.merged}px shared by unrelated edges, ${c.metrics.nodeHits} through nodes, length ${c.metrics.length} (ink ${c.metrics.ink}), ${c.metrics.width}×${c.metrics.height} (aspect ${c.metrics.aspect} vs view ${view.viewportAspect})` : `${c.name}: ${c.error}`)).join("\n"))
 const wsLabel = computed(() => (view.isSample ? t("graph.summary.sampleData") : t(`graph.ws.${live.wsStatus}`)))
 
+// Said for a moment when a button has nothing to do.
+const NOTE_MS = 2000
+const note = ref("")
+let noteEnds = null
+function say(text) {
+  clearTimeout(noteEnds)
+  note.value = text
+  noteEnds = setTimeout(() => (note.value = ""), NOTE_MS)
+}
+onUnmounted(() => clearTimeout(noteEnds))
+
 function fit() {
-  canvasEl.value?.fit()
+  if (canvasEl.value?.fit() === false) say(t("graph.note.fits"))
+}
+
+async function relayout() {
+  if ((await canvasEl.value?.rearrange()) === false) say(t("graph.note.arranged"))
 }
 
 // The question a removal asks, inside the node it is about.
@@ -219,7 +237,7 @@ function onMenuPick(id) {
     case "fit":
       return fit()
     case "relayout":
-      return view.relayout()
+      return relayout()
   }
 }
 

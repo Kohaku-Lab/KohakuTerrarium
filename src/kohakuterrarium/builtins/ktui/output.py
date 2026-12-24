@@ -383,8 +383,12 @@ class KtuiOutput(BaseOutputModule):
             case "session_info":
                 if "waiting" in md:
                     self._waits(md["waiting"] or [])
+                if "outage" in md:
+                    view.render("outage", md["outage"])
                 view.usage.model = model_shown(md) or view.usage.model
                 view.usage.take_sizes(md)
+            case "service_outage":
+                view.render("outage", md["outage"])
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":
@@ -441,7 +445,9 @@ class KtuiOutput(BaseOutputModule):
                 )
             case "processing_error":
                 kind = md.get("error_type") or say("Error")
-                said = said_error(kind, str(md.get("error", rest)), "/setup")
+                said = said_error(
+                    kind, str(md.get("error", rest)), "/setup", md.get("returns_at")
+                )
                 view.render("error", ": ".join(said))
             case "interrupt":
                 view.traces.interrupted()

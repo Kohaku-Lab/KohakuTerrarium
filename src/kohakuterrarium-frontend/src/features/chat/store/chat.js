@@ -1204,7 +1204,9 @@ export function _replayEvents(messages, events, branchView = null, tab = "") {
 }
 
 /** What an error row keeps of a turn that a plugin stopped. */
+/** How a turn ended early: it was stopped, or its model's service answers again only later. */
 function _stopFields(event) {
+  if (event.returns_at) return { returnsAt: event.returns_at }
   if (!event.stopped) return {}
   return { stopped: true, ...(event.stop_parts ? { stopParts: event.stop_parts } : {}) }
 }
@@ -2609,6 +2611,8 @@ const _chatStoreOptions = {
      */
     processingByTab: {},
     modelRecoveryByTab: {},
+    // Tab -> the wait for a model's service that does not answer, `{service, at, try, of, who}`.
+    outageByTab: {},
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
@@ -3145,6 +3149,7 @@ const _chatStoreOptions = {
       this.tabsLeft = []
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
+      this.outageByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
@@ -3785,6 +3790,7 @@ const _chatStoreOptions = {
         this._noteClosed(event?.code)
         this._chatHeard = false
         this.modelRecoveryByTab = {}
+        this.outageByTab = {}
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
@@ -4126,6 +4132,10 @@ const _chatStoreOptions = {
       if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
+      if (data.type === "service_outage") {
+        if (source) this._updateOutage(source, data.outage)
+        return
+      }
       if (data.type === "tool_args_progress") {
         if (source) this._updateToolArgsProgress(source, data)
         return
@@ -4823,6 +4833,7 @@ const _chatStoreOptions = {
 
       if (at === "session_info") {
         if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
+        if ("outage" in data) this._updateOutage(source, data.outage)
         if (Object.prototype.hasOwnProperty.call(data, "model_recovery")) {
           if (data.model_recovery) {
             this._updateModelRecovery(source, { ...data.model_recovery, type: "model_recovery" })
@@ -5548,6 +5559,11 @@ const _chatStoreOptions = {
           this._promoteStreamingTarget(tab, next.turn_index, next.branch_id)
         }
       }
+    },
+
+    _updateOutage(tab, told) {
+      if (told) this.outageByTab[tab] = told
+      else delete this.outageByTab[tab]
     },
 
     _updateToolArgsProgress(tab, frame) {
@@ -7556,6 +7572,7 @@ const _chatStoreOptions = {
       this.processingByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
+      this.outageByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
@@ -7613,6 +7630,7 @@ const _chatStoreOptions = {
       this.branchOperationByTab = {}
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
+      this.outageByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}

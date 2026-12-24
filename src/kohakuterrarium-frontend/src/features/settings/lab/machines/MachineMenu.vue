@@ -1,6 +1,6 @@
 <template>
   <el-dropdown trigger="click" @command="(command) => $emit('command', command)">
-    <button type="button" class="kt-text-body px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :aria-label="`${t('cluster.settings.headers.actions')}: ${nodeId}`" :data-control="`machine.menu:${nodeId}`" :data-test="`machine-menu-${nodeId}`">
+    <button type="button" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :aria-label="`${t('cluster.settings.headers.actions')}: ${nodeId}`" :data-control="`machine.menu:${nodeId}`" :data-test="`machine-menu-${nodeId}`">
       <span class="i-carbon-overflow-menu-horizontal" />
     </button>
     <template #dropdown>

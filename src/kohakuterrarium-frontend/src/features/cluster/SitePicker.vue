@@ -4,7 +4,7 @@
     <select :value="modelValue" class="px-2 py-1 rounded border border-warm-300 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 text-warm-700 dark:text-warm-200 focus:outline-none focus:border-iolite" @change="$emit('update:modelValue', $event.target.value)">
       <option v-if="isGone" :value="modelValue" disabled>{{ t("site.select") }}</option>
       <option v-for="site in cluster.sites" :key="site.nodeId" :value="site.nodeId">
-        {{ site.isHost ? t("cluster.site.host") : site.nodeId }}
+        {{ machineName(site.nodeId, t) }}
       </option>
     </select>
   </div>
@@ -12,6 +12,7 @@
 
 <script setup>
 import { computed, watch } from "vue"
+import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 

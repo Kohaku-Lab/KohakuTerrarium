@@ -290,6 +290,8 @@ it("leads ChatGPT through OpenAI's tunnel, where nobody signs in", async () => {
   const typed = { name: "tunnel_1", key: "sk-1", program: "/x/tunnel-client" }
   expect(server.asked).toEqual([["setUp", "openai", typed]])
 
+  const openai = { ...WAYS.at(-1), missing: null, setup: null }
+  server.status = { ...server.status, ways: [openai] }
   const newOne = { ...CHATGPT, used_at: 1, calls: [] }
   now({ state: "open", way: "openai", address: "tunnel_1", agents: [newOne] })
   await useRemoteAccessStore().refresh()
@@ -301,4 +303,13 @@ it("leads ChatGPT through OpenAI's tunnel, where nobody signs in", async () => {
   expect(steps.text()).not.toContain("OAuth")
   // An address with a key would lead nowhere.
   expect(steps.find('[data-client="other"]').exists()).toBe(false)
+
+  // Another program can take the same tunnel; it is named only while it does.
+  expect(part.find("[data-shared-address]").exists()).toBe(false)
+  const shared = { ...openai, stop_other: "kt mcp-serve stop --home-dir X" }
+  server.status = { ...server.status, ways: [shared] }
+  await useRemoteAccessStore().refresh()
+  await flushPromises()
+  const said = part.get('[data-test="agents-address"] [data-shared-address]').text()
+  expect(said).toContain("kt mcp-serve stop --home-dir X")
 })

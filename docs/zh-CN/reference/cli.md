@@ -406,6 +406,14 @@ kt config provider add [name]
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+供应商的[服务没有响应时](configuration.md#服务没有响应时)，生物怎么做。不给名称时列出你能用的供应商，只给名称时显示那一个。`--tries 0` 表示没有上限，`default` 回到默认值。修改从下一次出问题时开始生效，运行中的生物也一样。
+
 #### `kt config provider delete`
 
 ```
@@ -704,7 +712,7 @@ kt web [flags]
 
 ### `kt app`
 
-跑原生桌面版本 (需要 pywebview)。
+在桌面窗口里打开 KT（需要 pywebview：`pip install "kohakuterrarium[desktop]"`）。
 
 ```
 kt app [--port 8001] [--log-level ...]
@@ -844,14 +852,14 @@ kt host [flags]
 把这台机器以 worker 身份连到 lab host，在前台运行。
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--host` | URL |（无）| host 的 `--lab-bind` 地址，例如 `ws://192.168.1.10:8100`。 |
 | `--token` | str |（无）| host 的 `--lab-token`。 |
-| `--name` | str |（无）| 这个 worker 的名称，在 host 上必须唯一。 |
+| `--name` | str | 这台电脑的名称 | 这个 worker 的名称，在 host 上必须唯一。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 这个 worker 的配置目录：密钥、OAuth token、profile、会话。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 会话文件的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
@@ -910,7 +918,7 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 
 ### `kt self-update`
 
-更新由 launcher 管理的安装（安装脚本或桌面 app）。用 pip 安装的请用 pip 更新。见 [App update](../guides/app-update.md)。
+更新由 launcher 管理的安装（安装脚本或桌面 app）。用 pip 安装的请用 pip 更新。用[包管理器](../guides/package-managers.md)安装的，它会列出该运行的命令，并以 2 退出。见 [App update](../guides/app-update.md)。
 
 ```
 kt self-update [flags]

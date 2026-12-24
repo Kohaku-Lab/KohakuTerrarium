@@ -26,6 +26,7 @@ from kohakuterrarium.core.event_inbox import (
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
 from kohakuterrarium.core.metrics_hook import metrics
+from kohakuterrarium.core.outage import OutageDesk
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
@@ -33,7 +34,9 @@ from kohakuterrarium.core.ways import way_said
 from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
 from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import WaitGroup, counting
@@ -85,6 +88,7 @@ class AgentEventLoopMixin:
         self._consumer_task: asyncio.Task | None = None
         # Paused while the running turn waits for a person.
         self._turn_waits = WaitGroup()
+        self.outage = OutageDesk(self.config.outage, self._tell_outage)
         # Warm-pause gate for the consumer: set = draining, cleared = paused.
         self._consumer_resume = asyncio.Event()
         self._consumer_resume.set()
@@ -229,6 +233,10 @@ class AgentEventLoopMixin:
         finally:
             self._drain_and_reject_inbox()
             self._settle_wake.set()
+
+    def _tell_outage(self, told: dict[str, Any] | None) -> None:
+        """Show that the creature waits for a model's service, or no longer does."""
+        self.output_router.notify_activity(OUTAGE_ACTIVITY, "", {"outage": told})
 
     async def _keep_waiting_pictures(self) -> None:
         await keep_waiting_pictures(self._event_inbox, self.session_store)
@@ -623,7 +631,7 @@ class AgentEventLoopMixin:
             self._run_controller_loop(controller, all_round_text)
         )
         self._processing_task = loop_task
-        response_stream_failed = False
+        failed = response_stream_failed = False
         try:
             await loop_task
         except asyncio.CancelledError:
@@ -632,11 +640,16 @@ class AgentEventLoopMixin:
                 "interrupt", "[system] Processing interrupted"
             )
         except Exception as e:
+            failed = True
             error_type = type(e).__name__
             error_msg = str(e)
             self._record_rerun_execution_error(primary, e)
             logger.error("Processing error", error_type=error_type, error=error_msg)
             error_metadata = {"error_type": error_type, "error": error_msg}
+            if e is controller.model_fault and passing_fault(e) is not None:
+                error_metadata["passing"] = True
+                if (returns_at := self.outage.returns_at(e)) is not None:
+                    error_metadata["returns_at"] = returns_at
             if isinstance(e, (ResponseStreamError, UnusableResponseError)):
                 response_stream_failed = True
                 error_metadata["response_outcome"] = e.response_outcome
@@ -647,9 +660,9 @@ class AgentEventLoopMixin:
             )
             metrics.observe_error("controller")
         finally:
-            self._release_direct_collectors(settle_uncollected=response_stream_failed)
+            self._release_direct_collectors(settle_uncollected=failed)
             self._processing_task = None
-        if response_stream_failed and self._interrupt_finalizers:
+        if failed and self._interrupt_finalizers:
             # Settle direct results before the turn snapshot. The wait is
             # cancellable independently of the finalizers that own the jobs.
             self._processing_task = asyncio.create_task(

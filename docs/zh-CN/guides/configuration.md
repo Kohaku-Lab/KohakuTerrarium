@@ -21,7 +21,7 @@ tags:
 
 连接供应商、密钥与默认模型见[模型与密钥](models-and-keys.md)。在生物的配置里：
 
-从 `~/.kohakuterrarium/llm_profiles.yaml` 挑一个 preset (或用 `kt config llm add` 新增)：
+写上 `kt model list` 列出的模型（用 `kt config llm add` 新增）：
 
 ```yaml
 controller:
@@ -29,7 +29,7 @@ controller:
   reasoning_effort: high
 ```
 
-你也可以钉住 preset 的某个 **variation**：内置 preset 会暴露 `reasoning`、`speed`、`thinking` 这类 group (见 [reference/builtins：Variation groups](../reference/builtins.md#variation-groups))：
+你也可以钉住模型的某个 **variation**：内置模型有 `reasoning`、`speed`、`thinking` 这类 group (见 [reference/builtins：Variation groups](../reference/builtins.md#variation-groups))：
 
 ```yaml
 controller:
@@ -106,7 +106,7 @@ controller:
 
 GPT-6 家族的 preset 以模型完整的 1M 窗口（输入加输出）作为 `max_context`，并记录为 `context_window`。Codex 客户端自己的 272K/500K 是它的运作上限，这里不套用；`context=<size>`（例如 `context=872k` 或 `context=272000`）可为 KT 的压缩门槛选更小的值。GPT-6 preset 提供 low 到 max 的推理等级。这些是订阅的控件，和直接使用 OpenAI API 的设置分开。
 
-`sol` 这类名指向较早的模型；要用新的 preset，请写明确的 provider/model。
+`sol` 这类别名指向较早的模型；要用新的 preset，请写明确的 provider/model。
 
 ### 通过 Codex OAuth 使用 Daybreak Blue
 
@@ -181,7 +181,7 @@ tools:
 
 全局默认值不会改变已存在、恢复或复制的会话。会话的修改只更新所选生物与写出的字段。默认值只设置已有的组件，不会加入工具或安装插件。全局目录列出可设置的内置工具与找到的插件；会话设置还包含已加载的可设置自定义工具。
 
-默认值存在 `~/.kohakuterrarium/module-defaults.json`（设置了 `KT_CONFIG_DIR` 时在该目录下）。启用管理令牌时，保存全局设置需要它。Textual TUI 按 **F2 → Tools**，选工具后按 **Save**。Rich CLI 也可以用 `/module edit web_search` 与 `/module edit web_fetch`。
+默认值存在 `~/.kohakuterrarium/module-defaults.json`（设置了 `KT_CONFIG_DIR` 时在该目录下）。启用管理令牌时，保存全局设置需要它。ktui 的 `/settings` → **工具**列出生物的工具，在其中一个上按 `enter` 打开它的选项；`/module edit web_search` 则用你的编辑器打开。
 
 搜索接受 `max_results`（1–50）、`need_content` 与可选的 `ori_question`（1–128 个字符）；可选的 `localization` 是 IP 地址，不是地区码。获取接受 `max_length`（1–100000），默认 backend 是 `auto`（一串获取器）。设置 `fallback: auto` 时，DeepSeek 暂时失败后会改用这一串；政策拒绝与找不到页面不会触发。
 
@@ -526,7 +526,7 @@ kt run /path/to/creature
 
 - **环境变量没展开。** 用 `${VAR}` (有大括号)。`$VAR` 会被当字面字符串。
 - **子 config「搞丢」了父层的某个工具。** 因为你写了 `no_inherit: [tools]`。拿掉就会改成延伸。
-- **Config 加载成功但工具不见。** 简写名称会去查内置工具目录，拼错会静静 fall through。跑 `kt info path/to/creature` 检查。
+- **Config 加载成功但工具不见。** KT 不认识的工具会略过，并在日志里写一条警告。`kt doctor path/to/creature` 会指出是哪一个。
 - **供应商原生的工具没出现。** 确认 backend 在 `provider_native_tools` 里列出它，而且你没有用 `disable_provider_tools` 关掉。
 - **换模型时不确定会换到哪一个。** 用完整的 `provider/name`（`/model codex/gpt-6-sol`、`/model openai/gpt-5.4`）。
 - **两个设置互相打架。** CLI 覆盖 (`--llm`) > config > `llm_profiles.yaml` 的 `default_model`。

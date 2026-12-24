@@ -44,6 +44,8 @@ dialogs, tables, rows, articles and named containers carry refs like `[ref=e12]`
 
 Refs look like `e12`; after the tab loads a new page they carry a prefix such as `f1e12` or `f2e12`, and elements in frames carry their frame's prefix. Use refs exactly as shown. Unnamed landmarks and wrappers (`main`, `list`) have no ref. A frame showing another origin than the page has it on its line: `- iframe [ref=e12] [origin=https://pay.example]:`.
 
+A box, radio button or switch says `[checked]`, `[checked=mixed]` or `[not checked]`. The first line of a `group` that folds is its title: a click on it opens and closes the group.
+
 ### What is left out
 
 - Text hidden from sight (zero opacity, off-screen, same colour as the

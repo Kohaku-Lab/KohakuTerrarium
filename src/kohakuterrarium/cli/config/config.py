@@ -6,6 +6,7 @@ login_cli = deferred("kohakuterrarium.cli.auth:login_cli")
 _backend_add_cli = deferred("kohakuterrarium.cli.identity.backend:add_or_update_cli")
 _backend_delete_cli = deferred("kohakuterrarium.cli.identity.backend:delete_cli")
 _backend_list_cli = deferred("kohakuterrarium.cli.identity.backend:list_cli")
+_outage_cli = deferred("kohakuterrarium.cli.identity.outage:outage_cli")
 models_cli = deferred("kohakuterrarium.cli.identity.discovery:models_cli")
 _keys_delete_cli = deferred("kohakuterrarium.cli.identity.keys:delete_cli")
 _keys_list_cli = deferred("kohakuterrarium.cli.identity.keys:list_cli")
@@ -46,6 +47,8 @@ def _dispatch_provider(args):
             return _backend_add_cli(name)
         case "delete":
             return _backend_delete_cli(name, getattr(args, "presets", None))
+        case "outage":
+            return _outage_cli(name, args.state, args.tries, args.first_wait)
     print("Usage: kt config provider")
     return 1
 

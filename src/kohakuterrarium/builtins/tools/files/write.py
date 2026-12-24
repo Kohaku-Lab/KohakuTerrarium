@@ -18,6 +18,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.change import lost_change, text_change
 from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.logging import get_logger
@@ -106,7 +107,7 @@ class WriteTool(BaseTool):
             if existing_mode is not None:
                 os.chmod(temp_path, existing_mode)
             change = await asyncio.to_thread(_change_to, file_path, content)
-            os.replace(temp_path, file_path)
+            await asyncio.to_thread(replace_file, temp_path, file_path)
             temp_path = None
 
             action = "Updated" if exists else "Created"

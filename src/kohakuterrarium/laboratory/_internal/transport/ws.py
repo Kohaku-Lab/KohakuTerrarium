@@ -46,7 +46,9 @@ def _parse_bind_addr(addr: str) -> tuple[str, int]:
     """Parse a ``host:port`` bind address. Trailing ``/path`` is ignored."""
     if ":" not in addr:
         raise ValueError(f"invalid bind addr (need host:port): {addr!r}")
-    host, _, tail = addr.rpartition(":")
+    head, _, tail = addr.rpartition(":")
+    # The system takes an IPv6 address without the brackets that a URL has.
+    host = head.strip("[]")
     port_str = tail.split("/", 1)[0]
     try:
         port = int(port_str)

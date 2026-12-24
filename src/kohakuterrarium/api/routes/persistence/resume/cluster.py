@@ -677,7 +677,9 @@ async def resume_cluster(
             if member.sid in running or resumed[member.sid][0] in team:
                 continue
             connected_pairs.append((primary_cid, peer_cid))
-            await service.connect(primary_cid, peer_cid, channel="default")
+            await service.connect(
+                primary_cid, peer_cid, channel="default", into=primary_cid
+            )
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,
