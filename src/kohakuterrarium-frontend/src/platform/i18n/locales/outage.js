@@ -13,6 +13,7 @@ export default {
     "outage.state": "waits for its model's service",
     "outage.waiting": "Waiting",
     "chat.row.answerBrokeOff": "The answer broke off. The creature goes on from there.",
+    "chat.row.screenReturned": "You gave the screen back. The creature goes on.",
   },
   "zh-TW": {
     "outage.line": "{service} 的服務沒有回應。",
@@ -27,6 +28,7 @@ export default {
     "outage.state": "在等模型的服務",
     "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中斷了，生物會接著做下去。",
+    "chat.row.screenReturned": "你把畫面還回去了，生物會接著做下去。",
   },
   "zh-CN": {
     "outage.line": "{service} 的服务没有响应。",
@@ -41,6 +43,7 @@ export default {
     "outage.state": "在等模型的服务",
     "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中断了，生物会接着做下去。",
+    "chat.row.screenReturned": "你把画面还回去了，生物会接着做下去。",
   },
   ja: {
     "outage.line": "{service} のサービスが応答しません。",
@@ -55,6 +58,7 @@ export default {
     "outage.state": "モデルのサービスを待っています",
     "outage.waiting": "待機中",
     "chat.row.answerBrokeOff": "回答が途切れました。クリーチャーは続きから作業します。",
+    "chat.row.screenReturned": "画面を返しました。クリーチャーは続きから作業します。",
   },
   ko: {
     "outage.line": "{service} 서비스가 응답하지 않습니다.",
@@ -69,6 +73,7 @@ export default {
     "outage.state": "모델 서비스를 기다리는 중",
     "outage.waiting": "대기 중",
     "chat.row.answerBrokeOff": "답변이 끊겼습니다. 크리처가 이어서 진행합니다.",
+    "chat.row.screenReturned": "화면을 돌려주었습니다. 크리처가 이어서 진행합니다.",
   },
   de: {
     "outage.line": "Der Dienst von {service} antwortet nicht.",
@@ -83,5 +88,6 @@ export default {
     "outage.state": "wartet auf den Dienst seines Modells",
     "outage.waiting": "Wartet",
     "chat.row.answerBrokeOff": "Die Antwort brach ab. Die Kreatur macht dort weiter.",
+    "chat.row.screenReturned": "Du hast den Bildschirm zurückgegeben. Die Kreatur macht weiter.",
   },
 }

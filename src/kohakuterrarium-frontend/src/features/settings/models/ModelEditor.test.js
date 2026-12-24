@@ -169,7 +169,7 @@ describe("ModelEditor", () => {
     const wrapper = await mountEditor({ preset: USER, mode: "edit" }, true)
 
     await wrapper.find("input[data-knob-scale]").setValue("slow turbo")
-    await wrapper.find("input[data-knob-scale]").trigger("keyup", { key: "Enter" })
+    await wrapper.find("input[data-knob-scale]").trigger("keydown", { key: "Enter" })
     await action(wrapper, "save").trigger("click")
 
     expect(wrapper.emitted("save")[0][0].variation_groups.speed).toMatchObject({

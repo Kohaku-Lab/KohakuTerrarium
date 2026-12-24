@@ -561,7 +561,7 @@ class TestSessionIntegration:
             renderer_changes = []
             router.add_renderers_listener(lambda old, new: renderer_changes.append(new))
             web_frames = asyncio.Queue()
-            web = StreamOutput("scribe", web_frames, [], agent=agent)
+            web = StreamOutput("scribe", web_frames, agent=agent)
             router.add_secondary(web)
             with pytest.raises(RendererUnavailable):
                 await router.widgets.open("kt.ui", {"root": {}})
@@ -631,7 +631,7 @@ class TestSessionIntegration:
             address = (first["turn_index"], first["branch_id"])
             ((block, _),) = block_ids(INLINE_BLOCK)
             other_frames = asyncio.Queue()
-            other = StreamOutput("scribe", other_frames, [], agent=agent)
+            other = StreamOutput("scribe", other_frames, agent=agent)
             router.add_secondary(other)
             acks = []
             frame = {

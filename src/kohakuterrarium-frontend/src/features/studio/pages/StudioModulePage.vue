@@ -47,7 +47,7 @@
         <span v-else-if="mod.dirty || docDirty" class="text-iolite dark:text-iolite-light"> ● {{ t("studio.frame.unsaved") }} </span>
         <span v-else-if="mod.saved">✓ {{ t("studio.frame.saved") }}</span>
         <div class="flex-1" />
-        <span v-if="mod.path" class="font-mono truncate" :title="mod.path">{{ mod.path }}</span>
+        <PathText v-if="mod.path" class="font-mono" :path="mod.path" />
         <span class="ml-2">Ctrl/Cmd-S</span>
       </template>
     </EditorFrame>
@@ -58,6 +58,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
 import KButton from "@/features/studio/common/KButton.vue"
 import PackageNote from "@/features/catalog/PackageNote.vue"
 import { copyTexts } from "@/features/catalog/packageCopy"

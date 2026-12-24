@@ -35,6 +35,8 @@ Step-by-step learning paths.
 - [First Python Embedding](tutorials/first-python-embedding.md)
 - [First Custom Tool](tutorials/first-custom-tool.md)
 - [First Plugin](tutorials/first-plugin.md)
+- [First Package](tutorials/first-package.md)
+- [First Package in Studio](tutorials/first-package-in-studio.md)
 - [Locking down your host](tutorials/locking-down-your-host.md)
 
 ### Guides
@@ -47,6 +49,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Models and keys](guides/models-and-keys.md): connect a provider, store a key or sign in, choose the model.
 - [Asking before changes](guides/asking-before-changes.md): whether creatures ask before they run a command or change a file.
 - [Settings of the app](guides/settings.md): theme, language, notifications, log files, folders, and what is open to others.
+- [Back up and move](guides/back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](guides/cost.md): what a session spends, and how to spend less.
 - [Terminal interface](guides/ktui.md): the pages, keys and commands of ktui.
 - [Terminal commands](guides/terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
@@ -54,6 +57,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
 - [Canvas](guides/canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
 - [Proposals](guides/proposals.md): answer what creatures ask, look at what they hand in and say what to change.
+- [Stickers](guides/stickers.md): send them, let a Gems answer with one, and make a pack of your own.
 - [Sessions](guides/sessions.md): `.kohakutr` files, resume, compaction.
 - [History search](guides/history-search.md): embedding providers, FTS and vector search, `search_history` tool.
 

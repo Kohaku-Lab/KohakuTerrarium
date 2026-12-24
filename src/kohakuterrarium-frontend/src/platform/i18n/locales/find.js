@@ -10,6 +10,8 @@ export default {
     "find.elsewhere": "Elsewhere in KT",
     "find.looking": "Searching…",
     "find.failed": "Not everything could be searched.",
+    "find.covers":
+      "Sessions are found by title, summary and their first and last words. For anything said in between, open the session and use the search inside.",
     "find.all": "Show all {n} in History",
     "find.morePearls": "More on the page Pearls",
     "find.tutorial": "Learn KT in a practice session",
@@ -55,6 +57,8 @@ export default {
     "find.elsewhere": "在 KT 的其他地方",
     "find.looking": "搜尋中…",
     "find.failed": "有些內容沒能搜尋。",
+    "find.covers":
+      "工作階段是用標題、摘要和開頭結尾的話來找的。中間說過的話，請打開那個工作階段，用裡面的搜尋。",
     "find.all": "在歷史裡看全部 {n} 個",
     "find.morePearls": "在「珍珠」頁看更多",
     "find.tutorial": "用練習認識 KT",
@@ -99,6 +103,8 @@ export default {
     "find.elsewhere": "在 KT 的其他地方",
     "find.looking": "搜索中…",
     "find.failed": "有些内容没能搜索。",
+    "find.covers":
+      "会话是用标题、摘要和开头结尾的话来找的。中间说过的话，请打开那个会话，用里面的搜索。",
     "find.all": "在历史里看全部 {n} 个",
     "find.morePearls": "在“珍珠”页看更多",
     "find.tutorial": "用练习认识 KT",
@@ -143,6 +149,8 @@ export default {
     "find.elsewhere": "KT のほかの場所",
     "find.looking": "検索中…",
     "find.failed": "一部を検索できませんでした。",
+    "find.covers":
+      "セッションはタイトル、要約、最初と最後の言葉で探します。途中の発言は、そのセッションを開いて中の検索を使ってください。",
     "find.all": "履歴で {n} 件すべてを見る",
     "find.morePearls": "「パール」ページでもっと見る",
     "find.tutorial": "練習用のセッションで KT を知る",
@@ -187,6 +195,8 @@ export default {
     "find.elsewhere": "KT의 다른 곳",
     "find.looking": "검색 중…",
     "find.failed": "일부를 검색하지 못했습니다.",
+    "find.covers":
+      "세션은 제목, 요약, 처음과 마지막 말로 찾습니다. 중간에 한 말은 그 세션을 열어 안의 검색을 쓰세요.",
     "find.all": "기록에서 {n}개 모두 보기",
     "find.morePearls": "진주 페이지에서 더 보기",
     "find.tutorial": "연습 세션으로 KT 알아보기",
@@ -231,6 +241,8 @@ export default {
     "find.elsewhere": "Anderswo in KT",
     "find.looking": "Suche läuft…",
     "find.failed": "Nicht alles konnte durchsucht werden.",
+    "find.covers":
+      "Sitzungen werden über Titel, Zusammenfassung und ihre ersten und letzten Worte gefunden. Was dazwischen gesagt wurde, findet die Suche in der Sitzung.",
     "find.all": "Alle {n} im Verlauf zeigen",
     "find.morePearls": "Mehr auf der Seite Perlen",
     "find.tutorial": "KT in einer Übungssitzung kennenlernen",

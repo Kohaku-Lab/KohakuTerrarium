@@ -26,6 +26,7 @@ from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.recovery.service import service_refusal, told_of
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
+    ExecutionMode,
     ToolContext,
     ToolResult,
     resolve_tool_path,
@@ -51,6 +52,7 @@ _NO_IMAGE_HINT = (
 class ImageGenTool(BaseTool):
     """Text-to-image and image editing with the model Codex uses."""
 
+    execution_mode = ExecutionMode.BACKGROUND
     needs_context = True
     network_access = True
     path_arguments: ClassVar[dict[str, str]] = {"referenced_image_paths": "read"}

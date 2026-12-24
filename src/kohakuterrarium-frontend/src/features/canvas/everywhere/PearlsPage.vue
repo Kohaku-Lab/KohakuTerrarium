@@ -426,6 +426,7 @@ onBeforeUnmount(() => {
   cursor: inherit;
 }
 .pearl-tile-words .pearl-tile-open {
+  unicode-bidi: plaintext;
   display: -webkit-box;
   width: 100%;
   overflow: hidden;
@@ -437,6 +438,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 .pearl-tile-text {
+  unicode-bidi: plaintext;
   display: -webkit-box;
   margin: 0.125rem 0 0.25rem;
   overflow: hidden;
@@ -468,6 +470,7 @@ onBeforeUnmount(() => {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .pearl-tile-words small > :not(:first-child)::before {

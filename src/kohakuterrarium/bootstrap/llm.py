@@ -20,9 +20,9 @@ from kohakuterrarium.llm.profiles.api_keys import (
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     INTERNAL_BACKEND_TYPES,
-    PackageBackendError,
     ensure_unbound,
     load_backend_class,
+    missing_backend,
     package_backend,
 )
 from kohakuterrarium.llm.profiles.backends import check_profiles_readable
@@ -218,10 +218,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
     if profile.backend_type and profile.backend_type not in (
         BUILTIN_BACKEND_TYPES | INTERNAL_BACKEND_TYPES
     ):
-        raise PackageBackendError(
-            f"Backend type {profile.backend_type!r} of profile {profile.name!r} "
-            "is not built in and no installed package provides it"
-        )
+        raise missing_backend(profile.backend_type, profile.name)
 
     key_env = profile.api_key_env or (
         PROVIDER_KEY_MAP.get(profile.provider, "") if not profile.base_url else ""
@@ -404,7 +401,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
     if not config.model:
         check_profiles_readable()
         setup = to_run("kt setup", "'")
-        raise ValueError(
+        raise LLMNotConfiguredError(
             f"{NO_MODEL_CHOSEN}. "
             f"Run {setup} in a terminal to connect one and make it the default, "
             "or add 'llm: <profile>' to your creature config."

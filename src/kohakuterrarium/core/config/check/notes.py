@@ -1,16 +1,13 @@
 """What a creature config says and KT does not use."""
 
-import difflib
 from collections.abc import Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.core.config.check.wording import is_name
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.near_words import close_to
 
 sandbox_profile = deferred_module("kohakuterrarium.modules.sandbox.profile")
-
-# Close enough to be the same word with a slip in it.
-_CLOSE = 0.8
 
 _BOTH_SCOPES = """
 llm llm_profile model provider variation_selections variation auth_mode api_key_env
@@ -60,14 +57,6 @@ _TRIGGER_KEYS = {
     "channel": {"channel", "filter_sender"},
 }
 _NAMES = ("subagents", "plugins", "default_plugins", "skills", "disable_provider_tools")
-
-
-def close_to(word: Any, known: Iterable[str]) -> str:
-    """The known word that ``word`` was probably meant to be, or ``""``."""
-    if not isinstance(word, str) or word in (known := list(known)):
-        return ""
-    close = difflib.get_close_matches(word, known, n=1, cutoff=_CLOSE)
-    return close[0] if close else ""
 
 
 def slips(place: str, block: Any, known: Iterable[str]) -> Iterator[str]:

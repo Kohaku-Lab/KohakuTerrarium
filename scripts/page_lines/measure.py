@@ -6,7 +6,12 @@ Lists, for what is really drawn (the ink of words and icons, the edges of boxes)
 - ``middle``: things in one row whose middles, and whose lines of writing, differ
 - ``corner``: a filled button not as far from the side as from the edge above or below it
 
-and draws each of them as guide lines on a picture. A hit is a place to look at, not a
+and with ``--seen``, which takes a round box at the edge the eye sees (its blurred weight):
+
+- ``weight``: the only icon of a button too far left or right by its weight
+- ``nested``: a round corner in another one whose radius is not the outer one less the gap
+
+It draws each of them as guide lines on a picture. A hit is a place to look at, not a
 fault: an indent can be meant. ``lines`` and ``draw`` work on any page of Playwright.
 """
 
@@ -30,7 +35,7 @@ GUIDES = """({ found, colours }) => {
     const [t, b] = [Math.min(...all.map((d) => d.t)) - 6, Math.max(...all.map((d) => d.b)) + 6]
     const [l, r] = [Math.min(...all.map((d) => d.l)) - 6, Math.max(...all.map((d) => d.r)) + 6]
     ;[f.a, f.b].forEach((side, i) => {
-      if (f.rule === "corner") { if (!i) put(`left:${side[0].l}px;top:${side[0].t}px;width:${side[0].r - side[0].l}px;height:${side[0].b - side[0].t}px;outline:1px dashed ${colours[1]}`) }
+      if (!f.at) { if (!i) put(`left:${side[0].l}px;top:${side[0].t}px;width:${side[0].r - side[0].l}px;height:${side[0].b - side[0].t}px;outline:1px dashed ${colours[1]}`) }
       else if (f.rule === "middle") put(`left:${l}px;width:${r - l}px;top:${f.at[i]}px;border-top:0.7px solid ${colours[i]}`)
       else put(`top:${t}px;height:${b - t}px;left:${f.at[i]}px;border-left:0.7px dashed ${colours[i]}`)
     })
@@ -40,15 +45,21 @@ GUIDES = """({ found, colours }) => {
 
 
 def lines(
-    page: Page, skip: str = "", inside: str = "", near=2.0, far=12.0, off=1.0
+    page: Page,
+    skip: str = "",
+    inside: str = "",
+    near: float = 2.0,
+    far: float = 12.0,
+    off: float = 1.0,
+    seen: bool = False,
 ) -> list[dict]:
     """The hits of the page as it is now.
 
     ``inside`` selects the one part to look at (else an open dialog, or the page),
-    ``skip`` the parts to leave out.
+    ``skip`` the parts to leave out. ``seen`` measures round things as the eye sees them.
     """
     how = {"skip": skip, "inside": inside, "near": near, "far": far, "off": off}
-    return page.evaluate(DRAWN, how)["found"]
+    return page.evaluate(DRAWN, {**how, "seen": seen})["found"]
 
 
 def draw(page: Page, found: list[dict], path: Path) -> None:
@@ -72,6 +83,7 @@ def main() -> None:
     parser.add_argument("--skip", default="", help="CSS of parts to leave out")
     parser.add_argument("--inside", default="", help="CSS of the one part to look at")
     parser.add_argument("--size", choices=SIZES, action="append")
+    parser.add_argument("--seen", action="store_true", help="round things by eye")
     parser.add_argument("--light", action="store_true")
     parser.add_argument("--out", type=Path, default=Path("page-lines"))
     args = parser.parse_args()
@@ -91,7 +103,7 @@ def main() -> None:
             for one in args.click:
                 page.locator(one).first.click()
                 page.wait_for_timeout(600)
-            found = lines(page, args.skip, args.inside)
+            found = lines(page, args.skip, args.inside, seen=args.seen)
             draw(page, found, args.out / f"{size}.png")
             text = json.dumps(found, ensure_ascii=False, indent=1)
             (args.out / f"{size}.json").write_text(text, encoding="utf-8")

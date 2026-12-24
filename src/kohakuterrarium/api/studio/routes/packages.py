@@ -8,14 +8,22 @@ shown in the Studio UI. Reuses the existing
 ``kohakuterrarium.packages.walk.get_package_modules`` helpers.
 """
 
-from fastapi import APIRouter, HTTPException
+from typing import Any
 
+from fastapi import Depends, HTTPException
+
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE, ask_catalog
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import get_package_modules
-from kohakuterrarium.studio.catalog.packages.packages import list_installed_packages
+from kohakuterrarium.studio.catalog.packages.packages import (
+    list_installed_packages,
+    list_missing_packages,
+)
 
-router = APIRouter()
+router = Router()
 
 
 # These manifest keys map directly to discovery endpoints. ``skills`` remains
@@ -44,9 +52,21 @@ def _require_package_root(name: str):
 
 
 @router.get("")
-async def list_all_packages() -> list[dict]:
-    """Return a summary of every installed kt package."""
-    return list_installed_packages()
+async def list_all_packages(
+    on_node: str = HOST_NODE,
+    with_missing: bool = False,
+    service: Any = Depends(get_service),
+) -> list[dict]:
+    """Return a summary of every kt package installed on this or another machine.
+
+    ``with_missing`` adds the linked ones of this machine whose folder is not there,
+    ``missing`` true.
+    """
+    if on_node != HOST_NODE:
+        found = await ask_catalog(service, on_node, "list", {}, 10.0)
+        return found["packages"]
+    missing = list_missing_packages() if with_missing else []
+    return [*list_installed_packages(), *missing]
 
 
 @router.get("/{name}")

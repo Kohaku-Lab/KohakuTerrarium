@@ -15,7 +15,7 @@
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 flex flex-wrap gap-x-2 [&>*]:[overflow-wrap:anywhere]">
-                <span class="font-mono">{{ item.label }}</span>
+                <span class="font-mono">{{ item.tool ? allowedName(item.tool, t) : item.label }}</span>
                 <span v-if="item.detail" class="text-warm-500">{{ item.detail }}</span>
                 <span v-if="item.brought" class="text-warm-500">{{ t("audit.brought") }}</span>
               </span>
@@ -42,6 +42,7 @@ import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { onShownAgain } from "@/features/session/settings/useSectionTarget"
 import PageHosts from "@/features/settings/audit/PageHosts.vue"
 import { useAuditStore } from "@/features/settings/audit/audit"
+import { allowedName } from "@/features/shell/waiting/approval"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -103,7 +104,7 @@ const FIXES = {
   ask: (finding) => auditAPI.ask(finding.node),
   invite_only: inviteOnly,
   library: () => tabs.openTab({ kind: "catalog", id: "catalog", view: "installed" }),
-  guide: () => openGuide("authentication"),
+  login: () => openSettingsSection("account", { anchor: "people" }),
   lab_guide: () => openGuide("laboratory", ENCRYPTION),
   remote: () => openSettingsSection("remote"),
   machines: () => openSettingsSection("sites"),
@@ -115,7 +116,7 @@ const ITEM_FIXES = {
   remove_device: (_finding, item) => remoteAccessAPI.removeDevice(item.device),
   session: (_finding, item) => openSessionScope(item.session),
 }
-const LEAVES = new Set(["library", "guide", "lab_guide", "remote", "machines", "accounts", "session"])
+const LEAVES = new Set(["library", "login", "lab_guide", "remote", "machines", "accounts", "session"])
 
 async function look() {
   busy.value = true

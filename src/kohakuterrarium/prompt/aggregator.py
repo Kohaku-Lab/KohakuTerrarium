@@ -160,7 +160,7 @@ def _has_background_tool(registry: Registry, tool_names: list[str]) -> bool:
     return False
 
 
-def _names_folder(prompt: str, folder: str) -> bool:
+def names_folder(prompt: str, folder: str) -> bool:
     """Whether ``prompt`` spells out ``folder``; the root of a drive is in any path."""
     return len(folder) > 3 and (folder in prompt or folder.replace("\\", "/") in prompt)
 
@@ -301,7 +301,7 @@ def prompt_sections(
         rendered_base.replace(working_folder, "").replace(
             working_folder.replace("\\", "/"), ""
         )
-        if _names_folder(rendered_base, working_folder)
+        if names_folder(rendered_base, working_folder)
         else None
     )
     parts.append(Section(BASE, rendered_base, same_as=anywhere))
@@ -374,7 +374,7 @@ def prompt_sections(
 
         if (
             working_folder
-            and not _names_folder(rendered_base, working_folder)
+            and not names_folder(rendered_base, working_folder)
             and works_in_folder(registry, visible_tool_names(registry, visibility))
         ):
             line = working_folder_line(working_folder)

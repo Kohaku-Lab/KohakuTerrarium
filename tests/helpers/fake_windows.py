@@ -336,6 +336,78 @@ class FakeScrolling:
 
 
 @dataclass
+class FakeKeyboard:
+    """Windows that get keys; text turns them green, except in those that lose it."""
+
+    api: FakeApi
+    told: list[tuple[Any, ...]] = field(default_factory=list)
+    deaf: set[int] = field(default_factory=set)
+    losing: set[int] = field(default_factory=set)
+    # windows in which the driver only believes that a key arrived
+    needed: set[int] = field(default_factory=set)
+    # the front window of the user that shares its keys with others
+    user_types_in: int = 0
+
+    def meets_user(self, window):
+        return self.user_types_in
+
+    def is_needed(self, window):
+        return window in self.needed
+
+    def press(self, window, held, key):
+        if window not in self.deaf:
+            self.told.append((window, held, key))
+        return window not in self.deaf
+
+    def type(self, window, text, ms=0):
+        if window not in self.deaf | self.losing:
+            self.told.append((window, text))
+            self.api.there[window].colour = "green"
+        return window not in self.deaf
+
+
+@dataclass
+class FakeMouse:
+    told: list[tuple[Any, ...]] = field(default_factory=list)
+
+    def __getattr__(self, name):
+        def tell(*values):
+            self.told.append((name, *values))
+            return True
+
+        return tell
+
+
+@dataclass
+class FakePopups:
+    """Draws menus that the driver leaves out."""
+
+    api: FakeApi
+
+    def picture(self, window):
+        there = self.api.there[window]
+        return None if there.title else Image.new("RGB", there.box[2:], there.colour)
+
+
+@dataclass
+class FakePages:
+    """Windows with a page that moves when it is told."""
+
+    moved: dict[int, list[tuple[int, ...]]] = field(default_factory=dict)
+
+    def scroll(self, window, *values):
+        if window in self.moved:
+            self.moved[window].append(values)
+        return window in self.moved
+
+
+def own_ways(api: FakeApi) -> dict[str, Any]:
+    """What KT does by itself beside the driver, for a hand."""
+    ways = {"keyboard": FakeKeyboard(api), "mouse": FakeMouse()}
+    return {**ways, "popups": FakePopups(api), "pages": FakePages()}
+
+
+@dataclass
 class FakePrint:
     """How a window looks, drawn by Windows: those in ``black`` are black inside, and
     those in ``frozen`` stay as they were."""

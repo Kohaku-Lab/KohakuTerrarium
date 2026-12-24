@@ -5,7 +5,6 @@ streams, since they are the two producers of progress reports.
 """
 
 import asyncio
-from collections import deque
 from types import SimpleNamespace
 
 import pytest
@@ -159,13 +158,13 @@ class TestControllerPath:
         ]
         provider = OpenAIProvider(api_key="sk-test", model="gpt-x")
         provider._client = _Client(chunks)
-        queue, log = asyncio.Queue(), deque()
+        queue = asyncio.Queue()
         store = SessionStore(tmp_path / "s.kohakutr")
         try:
             controller = Controller(provider, ControllerConfig(), registry=Registry())
             router = OutputRouter(
                 StreamOutput(
-                    "w", queue, log, agent=SimpleNamespace(_turn_index=1, _branch_id=1)
+                    "w", queue, agent=SimpleNamespace(_turn_index=1, _branch_id=1)
                 )
             )
             router.add_secondary(SessionOutput("w", store, None))
@@ -186,6 +185,5 @@ class TestControllerPath:
             assert not any(
                 e["type"] == "tool_args_progress" for e in store.get_events("w")
             )
-            assert not any(f.get("type") == "tool_args_progress" for f in log)
         finally:
             store.close()

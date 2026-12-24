@@ -1,5 +1,5 @@
 import { ElMessage } from "element-plus"
-import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { effectScope, getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
@@ -97,6 +97,7 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"
+import { serverSilent } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -3590,8 +3591,12 @@ const _chatStoreOptions = {
         if (waiting) waiting.push(data)
         else this._onMessage(data)
       }
+      const silence = markRaw(effectScope(true))
+      let lost = false
       ws.onclose = (event) => {
-        if (generation !== this._instanceGeneration || ws !== this._ws) return
+        silence.stop()
+        if (lost || generation !== this._instanceGeneration || ws !== this._ws) return
+        lost = true
         this.wsStatus = "reconnecting"
         this._noteClosed(event?.code)
         this._chatHeard = false
@@ -3636,6 +3641,12 @@ const _chatStoreOptions = {
           ),
         )
       }
+      // A socket that outlived a silence of the server may be dead without telling.
+      silence.run(() =>
+        watch(serverSilent, (silent) => {
+          if (!silent && autoReconnect && ws === this._ws) ws.onclose()
+        }),
+      )
       ws.onerror = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         // onclose fires after this; reconnect is scheduled there.

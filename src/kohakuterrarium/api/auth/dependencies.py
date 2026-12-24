@@ -176,6 +176,18 @@ def verify_admin_token(
         _refuse_non_admin(user)
 
 
+def may_change_host(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> bool:
+    """Whether :func:`verify_admin_token` lets the caller pass."""
+    try:
+        verify_admin_token(conn_info, user)
+    except HTTPException:
+        return False
+    return True
+
+
 def require_operator(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),
@@ -219,6 +231,7 @@ __all__ = [
     "get_optional_user",
     "holds_admin_token",
     "login_required_error",
+    "may_change_host",
     "refuse_anonymous",
     "require_operator",
     "verify_admin_token",

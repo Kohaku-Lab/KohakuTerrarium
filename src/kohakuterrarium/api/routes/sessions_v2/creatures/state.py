@@ -8,7 +8,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import (
@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.host_paths import (
     require_unlimited,
 )
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.errors import KTError, WorkspaceMoveError
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
@@ -30,7 +31,7 @@ from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class ScratchpadPatch(BaseModel):

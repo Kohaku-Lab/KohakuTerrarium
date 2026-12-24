@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.asked import answers, said_lines, whole
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.format import clock
+from kohakuterrarium.builtins.ktui.pending import declining_first
 from kohakuterrarium.builtins.ktui.spent import used
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
 from kohakuterrarium.builtins.ktui.trace import Trace, step_props
@@ -67,7 +68,8 @@ class Question(Detail):
         elif about:
             card = pending.event.type == "card"
             self.doc.add(Markdown(source=about) if card else Code(value=about))
-        labels = [str(o.get("label") or o.get("id")) for o in pending.options()]
+        options = declining_first(pending.options())
+        labels = [str(o.get("label") or o.get("id")) for o in options]
         if labels:
             self.doc.add(
                 Text(

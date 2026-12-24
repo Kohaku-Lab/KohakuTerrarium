@@ -690,6 +690,7 @@ class TestTheWholeKt:
             "name": "fox",
             "title": "Fix it",
             "folder": "/w",
+            "machine": "box",
             "creatures": [{"name": "ada", "state": "idle"}],
         }
         you = {"name": "claude", "whole_kt": True}
@@ -699,7 +700,7 @@ class TestTheWholeKt:
         ]
         main(["who"])
         said = capsys.readouterr().out
-        assert '"Fix it" in /w: ada idle\n    in commands: fox\n' in said
+        assert '"Fix it" in /w on box: ada idle\n    in commands: fox\n' in said
         assert "Ruby" in said
         main(["who"])
         assert "No session is running." in capsys.readouterr().out

@@ -10,6 +10,9 @@ truth. Kept free of any KohakuTerrarium imports so low-level modules
 
 import re
 
+# The arguments that say what a call works on, the first one present counts.
+SUBJECT_ARGS = ("command", "path", "file_path")
+
 _JOB_LABEL = re.compile(r"([^\[\]\r\n]+)\[[0-9a-fA-F]{6}\]")
 
 
@@ -34,7 +37,7 @@ def make_job_label(job_id: str) -> tuple[str, str]:
 
 def call_subject(args: dict) -> str:
     """What a call works on, in one short line: its command or its file."""
-    subject = args.get("command") or args.get("path") or args.get("file_path") or ""
+    subject = next((args[key] for key in SUBJECT_ARGS if args.get(key)), "")
     line = " ".join(str(subject).split())
     return line if len(line) <= 60 else line[:59] + "…"
 

@@ -130,6 +130,35 @@ Fire-and-forget callbacks (no return value, no ability to modify):
 
 You can also declare a cheap static gate with `applies_to = {agent_names: [...], model_patterns: [...]}`.
 
+### Settings of a plugin
+
+`options:` of a config entry arrive as arguments of `__init__`. To have them checked and
+shown in the session's **Settings** → **Tools & Plugins**, name them in `option_schema()`:
+
+```python
+class ToolGuard(BasePlugin):
+    name = "tool_guard"
+
+    @classmethod
+    def option_schema(cls) -> dict:
+        return {
+            "most": {"type": "int", "default": 5, "min": 1, "doc": "Calls per turn."},
+            "mode": {"type": "enum", "values": ["block", "log"], "default": "block"},
+        }
+
+    def __init__(self, most: int = 5, mode: str = "block"):
+        super().__init__()
+        self.set_options({"most": most, "mode": mode})
+```
+
+- `type` is `string`, `int`, `float`, `bool`, `enum` (with `values`), `list` (with
+  `item_type`) or `dict`; `min` and `max` bound a number, `doc` is the text beside it.
+- Read `self.options["most"]` in the hook. A value changed while the creature runs then
+  counts from the next call. Whatever you compute from the options goes into
+  `refresh_options()`, which runs after each change.
+- A wrong value in a config is an error when the creature is built: `'most' must be an
+  integer`.
+
 ### Persistent plugin state
 
 `context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures
@@ -555,8 +584,12 @@ When multiple plugins implement the same hook:
 - Each `pre_*` hook gets the value the plugin before it returned, and each `post_*` hook the
   previous plugin's result. Returning `None` keeps the value.
 - Fire-and-forget hooks all run.
-- An error in a hook is logged and the plugin skipped for that call; only `PluginBlockError`
-  from a `pre_*` hook stops it.
+- An error in a hook leaves the plugin out for that call, and the call goes on; only
+  `PluginBlockError` from a `pre_*` hook stops it. The first failure of each hook is a line
+  in the conversation, one while the plugin loads a warning of `kt run` and the page. Every
+  failure is in the log with its traceback (`~/.kohakuterrarium/logs/`; `KT_LOG_STDERR=1`
+  shows it in the terminal). A `pre_*` hook that returns another type than the table above
+  names counts as failed.
 
 Raising `PluginBlockError` from any `pre_*` hook short-circuits the operation for all subsequent plugins.
 
@@ -584,7 +617,8 @@ last one shows what the model read after the block.
 ## Troubleshooting
 
 - **Plugin class not found.** Check `class` (not `class_name`; plugins use `class`). The config loader accepts both, but the package manifest uses `class`.
-- **Hook never fires.** Confirm the hook name; typos in `pre_llm_call` vs `pre_tool_execute` silently do nothing.
+- **Hook never fires.** Run `kt doctor <creature>`: it names a method that looks like a hook and is none.
+- **The plugin does nothing, and the conversation says that it failed.** The line names the hook and the error; the traceback is in the log.
 - **`PluginBlockError` raised but call still executes.** The error was raised from a `post_*` hook. Use `pre_tool_execute` to block.
 - **Order-sensitive stacking misbehaves.** Hooks run by `priority`; change it, or for equal priorities the order of the `plugins:` list.
 

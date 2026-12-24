@@ -25,12 +25,7 @@ class PluginCommandRefreshMixin:
             try:
                 contributed = plugin.contribute_user_commands() or {}
             except Exception as e:
-                logger.warning(
-                    "Plugin contribute_user_commands raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "contribute_user_commands", e)
                 continue
             origin = getattr(plugin, "name", "?")
             for name, cmd in contributed.items():
@@ -80,12 +75,7 @@ class PluginCommandRefreshMixin:
                 try:
                     tools = list(plugin.contribute_tools() or [])
                 except Exception as e:
-                    logger.warning(
-                        "Plugin contribute_tools raised",
-                        plugin_name=origin,
-                        error=str(e),
-                        exc_info=True,
-                    )
+                    self.hook_failed(plugin, "contribute_tools", e)
                     tools = []
                 cached = (plugin, tools)
                 cache[id(plugin)] = cached

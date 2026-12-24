@@ -3,7 +3,7 @@
     <TouchHeader root>
       <template #title>
         <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
-          <BrandMark class="w-[30px] h-[30px] rounded-full shrink-0" />
+          <BrandMark class="round-left w-[30px] h-[30px] rounded-full shrink-0" />
           <span class="flex-1 min-w-0 h-[26px] overflow-hidden flex flex-wrap"
             ><span class="w-0 h-[26px]" />
             <h1 class="text-[17px] leading-[26px] font-semibold whitespace-nowrap" data-test="lab-brand"><span class="text-[var(--kt-color-amber)]">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1></span
@@ -41,7 +41,7 @@
       <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })" />
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
-      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t("sessions.noSaved") }}</p>
+      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t(recent.error.value ? "sessions.failedTitle" : "sessions.noSaved") }}</p>
       <div v-for="r in settled ? saved : []" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
@@ -83,6 +83,7 @@ import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
 import SitePopover from "@/features/cluster/SitePopover.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
+import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import AwayRows from "@/features/lab/touch/AwayRows.vue"
 import LabCap from "@/features/lab/touch/LabCap.vue"
@@ -141,6 +142,8 @@ const projects = useProjectsStore()
 const waiting = useWaiting()
 const go = inject(GO, tabs.openTab)
 
+const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
+
 const items = waiting.items
 const open = waiting.all
 // Who waits stands above the sessions: shown later, it would move them under a finger.
@@ -155,14 +158,20 @@ const sitesOpen = ref(false)
 const moreId = ref(null)
 const readingKey = ref("")
 const reading = computed(() => items.value.find((item) => item.key === readingKey.value) || null)
-const sessions = computed(() => props.bench.sessions.value)
+const sessions = useUsedOrder(
+  () => props.bench.sessions.value,
+  (s) => rowOf(s.id)?.last_active,
+)
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
-const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)).slice(0, SAVED_SHOWN))
+/** Whether the session is listed under its machine, which is away. */
+function isUnderItsMachine(row) {
+  const machine = cluster.awayOf(row.key)
+  return Boolean(machine && !machine.returning)
+}
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !isUnderItsMachine(r)).slice(0, SAVED_SHOWN))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
-
-const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
 
 /** Every saved session, or those of one project. */
 const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-sessions", project })

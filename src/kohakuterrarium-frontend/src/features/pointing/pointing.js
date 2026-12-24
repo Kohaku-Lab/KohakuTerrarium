@@ -66,9 +66,14 @@ export function wayTo(name) {
   return way && !way.element.matches(OPEN) ? { element: way.element, first: true } : null
 }
 
-/** Whether something that is there makes the step unnecessary. */
-export const isPassed = ({ control, unless, reveals }) =>
-  Boolean(elementOf(reveals)) || (!elementOf(control) && unless.some(elementOf))
+/**
+ * Whether something that is there makes the step unnecessary. `used` is the control of the
+ * step before, which may still be leaving the page: a menu that closes.
+ */
+export function isPassed({ control, unless, reveals }, used = null) {
+  const shown = elementOf(reveals)
+  return Boolean(shown && shown !== used) || (!elementOf(control) && unless.some(elementOf))
+}
 
 /** Begin a guide; false when a step names a control that no page has. */
 export function point(steps, id = "") {
