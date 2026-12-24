@@ -60,6 +60,7 @@ import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
+import { keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumeProgress"
@@ -2134,5 +2135,7 @@ export const nodesAPI = {
     return data
   },
 }
+
+keepPrefsOn(settingsAPI)
 
 export default api

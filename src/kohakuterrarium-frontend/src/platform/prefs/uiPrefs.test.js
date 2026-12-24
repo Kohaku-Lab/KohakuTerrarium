@@ -1,26 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/platform/api/api", () => ({
-  settingsAPI: {
-    getUIPrefs: vi.fn(async () => ({ values: {} })),
-    updateUIPrefs: vi.fn(async (values) => ({ values })),
-  },
-}))
-
-import { settingsAPI } from "@/platform/api/api"
 import {
   _resetUIPrefsForTests,
   ensureUIPrefsLoaded,
   getHybridPrefSync,
+  keepPrefsOn,
   readLocalPref,
   removeHybridPref,
   setHybridPref,
 } from "./uiPrefs.js"
 
+const settingsAPI = { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn() }
+
 let storage
 
 beforeEach(() => {
   _resetUIPrefsForTests()
+  keepPrefsOn(settingsAPI)
   vi.clearAllMocks()
   settingsAPI.getUIPrefs.mockImplementation(async () => ({ values: {} }))
   settingsAPI.updateUIPrefs.mockImplementation(async (values) => ({ values }))
