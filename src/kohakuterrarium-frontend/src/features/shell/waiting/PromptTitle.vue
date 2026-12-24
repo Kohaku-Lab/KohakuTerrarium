@@ -5,7 +5,7 @@
       ><template v-if="ask?.subagent"> ({{ ask.subagent }})</template></span
     >{{ " " }}<span class="shrink-0">{{ t(ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits") }}</span
     ><template v-if="ask?.tool"
-      >{{ " " }}<b class="shrink-0 max-w-1/2 truncate font-semibold" data-test="prompt-tool">{{ ask.tool }}</b></template
+      >{{ " " }}<b class="shrink-0 truncate font-semibold" :class="wrap ? 'max-w-full' : 'max-w-1/2'" data-test="prompt-tool">{{ ask.tool }}</b></template
     ></span
   >
 </template>

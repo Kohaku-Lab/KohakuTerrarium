@@ -648,8 +648,7 @@ export default {
     "library.search.modules": "Module suchen…",
     "library.search.modulesN": ({ n }) => `${n} ${n === 1 ? "Modul" : "Module"} durchsuchen…`,
     "library.search.browse": "Marktplatz durchsuchen…",
-    "library.search.browseN": ({ n }) =>
-      `${n} ${n === 1 ? "Paket" : "Pakete"} im Marktplatz durchsuchen…`,
+    "library.search.browseN": ({ n }) => `${n} ${n === 1 ? "Paket" : "Pakete"} durchsuchen…`,
     "library.search.installed": "Installierte Pakete suchen…",
     "library.search.installedN": ({ n }) =>
       `${n} ${n === 1 ? "installiertes Paket" : "installierte Pakete"} durchsuchen…`,

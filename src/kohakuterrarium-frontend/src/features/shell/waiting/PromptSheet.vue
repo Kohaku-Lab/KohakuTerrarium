@@ -1,7 +1,7 @@
 <template>
   <AppSheet full :depth="depth" body-class="flex flex-col" test-id="prompt-sheet" @close="$emit('close')" @back="$emit('back')">
     <template #title>
-      <h2 class="flex-1 min-w-0 text-[15px] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
+      <h2 class="flex-1 min-w-0 py-2 text-[15px] leading-[21px] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
     </template>
     <div v-if="!approval" class="p-4"><UIEventBlock v-if="item.message" :message="item.message" @reply="({ actionId, values }) => $emit('answer', actionId, values)" /></div>
     <template v-else>

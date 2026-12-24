@@ -1,8 +1,8 @@
 <template>
   <div class="ui-event-card" :class="['accent-' + (spec.accent || 'neutral'), { 'ui-event-done': isResolved && hasActions }]">
-    <div class="ui-event-header">
+    <div class="ui-event-header flex-wrap">
       <span v-if="spec.icon" class="text-sm">{{ spec.icon }}</span>
-      <span class="text-sm font-semibold flex-1">{{ spec.title || "" }}</span>
+      <span class="min-w-0 text-sm font-semibold flex-auto break-words">{{ spec.title || "" }}</span>
       <span v-if="spec.subtitle" class="text-xs text-warm-500">{{ spec.subtitle }}</span>
     </div>
     <div v-if="spec.body" class="text-sm py-2 px-1">
