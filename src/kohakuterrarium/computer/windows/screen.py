@@ -8,7 +8,8 @@ from kohakuterrarium.computer.errors import UserWorksHereError
 from kohakuterrarium.computer.pictures import opened
 from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
+from kohakuterrarium.computer.shared.picture import for_a_person
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
 from kohakuterrarium.computer.shared.words import words_of
 

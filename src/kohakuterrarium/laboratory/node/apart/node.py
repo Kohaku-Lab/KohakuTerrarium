@@ -63,8 +63,15 @@ class ApartNode(HostNode):
         was_doing: WasDoing = nothing_known,
         version: str = "",
         on_join: OnJoin | None = None,
+        while_there: OnJoin | None = None,
     ) -> None:
-        super().__init__(None, session_dir, version=version, on_join=self._joined)
+        super().__init__(
+            None,
+            session_dir,
+            version=version,
+            on_join=self._joined,
+            while_there=while_there,
+        )
         self._after_join = on_join
         self.directory = OwnDirectory(asleep=True)
         self.service.use_node_process(self.directory)

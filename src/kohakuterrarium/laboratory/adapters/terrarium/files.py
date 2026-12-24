@@ -35,6 +35,7 @@ from kohakuterrarium.studio.catalog.packages.scan import scan_worker_creatures
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.path import is_link, named_entry
 from kohakuterrarium.utils.logging import get_logger
 
 aiofiles = deferred_module("aiofiles")
@@ -435,6 +436,13 @@ class TerrariumFilesAdapter:
                 "pass an explicit non-empty path"
             )
         target = resolve_in_scope(scope, rel, self._engine)
+        root = resolve_in_scope(scope, "", self._engine)
+        if target == root:
+            raise ScopeError(f"refusing to delete scope root {scope!r}")
+        if is_link(named := named_entry(root / rel)):
+            # The link goes, not what it leads to.
+            await asyncio.to_thread(os.unlink, named)
+            return {}
         self._reject_active_session_path(target, include_descendants=True)
         if not target.exists():
             raise FileNotFoundError(f"no such path: {scope}/{rel}")

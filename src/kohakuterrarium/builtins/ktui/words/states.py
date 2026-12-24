@@ -111,6 +111,13 @@ WORDS = {
         "실행 중 {time}",
         "läuft {time}",
     ),
+    "waiting for your answer": (
+        "等你回答",
+        "等你回答",
+        "あなたの返事待ち",
+        "대답을 기다리는 중",
+        "wartet auf deine Antwort",
+    ),
     "idle": ("閒置", "空闲", "待機中", "대기 중", "untätig"),
     "waits for its model": (
         "在等模型",

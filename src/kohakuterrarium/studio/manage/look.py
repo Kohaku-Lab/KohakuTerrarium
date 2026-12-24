@@ -7,7 +7,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.channel import plain_text, short_id
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.pearls.book import pearl_book
+from kohakuterrarium.session.pearls.read import list_pearls
+from kohakuterrarium.session.repair.damage import damage_told
+from kohakuterrarium.session.repair.words import ROWS
+from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
@@ -28,11 +34,21 @@ from kohakuterrarium.studio.persistence.session_index.exchange import recent_exc
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
+from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.service.direct import Question, question_of
 
 LISTED = 30
 LINE = 160
 EXCHANGE = 1500
+PROBLEM = 400
+MADE = 5
+PEARLS = "/?open=pearls"
+# Why a saved session is not running, where that was not the user's doing.
+_ENDED = {
+    STOP_CRASH: "KT ended without notice while it ran",
+    STOP_SHUTDOWN: "it ran until KT was closed",
+    STOP_AWAY: "it ran on another machine, which is away",
+}
 
 
 async def look(
@@ -66,7 +82,7 @@ async def look(
         count = max(1, min(int(args.get("last") or 10), 20))
         return Outcome(await _channel(service, reach, session, rest[1:], count))
     if session_id is not None:
-        return Outcome(_session(service, book, session_id, rest, last))
+        return Outcome(await _session(service, book, session_id, rest, last))
     path = await saved_file(reach, session)
     if path is not None:
         return Outcome(await asyncio.to_thread(_file, path, rest, last))
@@ -100,6 +116,10 @@ def creature_state(creature: Any) -> str:
         at = _local_minute(outage["at"])
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
+    if state in ("failed", "stopped") and creature.turn_problem:
+        return f"{state}: {cut(creature.turn_problem, PROBLEM)}"
+    if state == "interrupted" and turn.get("cut_off"):
+        return "cut off when KT ended; goes on when somebody writes to it"
     return f"runs {turn['job']}" if turn.get("job") else state
 
 
@@ -152,7 +172,9 @@ def _approval(question: Question, session: str) -> str:
     return f"{who} waits for approval of {question.tool}{about}"
 
 
-def _session(service: Any, book: Book, session_id: str, rest: str, last: int) -> str:
+async def _session(
+    service: Any, book: Book, session_id: str, rest: str, last: int
+) -> str:
     creatures = members(service, session_id)
     graph = as_engine(service).get_graph(session_id)
     channels = ", ".join(f"#{name}" for name in sorted(graph.channels))
@@ -165,8 +187,11 @@ def _session(service: Any, book: Book, session_id: str, rest: str, last: int) ->
         names = ", ".join(c.name for c in creatures)
         raise NotFoundError(f"No creature {rest!r} in {word}; there are: {names}")
     for creature in wanted:
-        lines.append(f"\n{creature.name}: {creature_state(creature)}")
+        screens = ", ".join(screens_of(creature.agent))
+        works = f"; its screen: {screens}" if screens else ""
+        lines.append(f"\n{creature.name}: {creature_state(creature)}{works}")
         lines += _exchange_lines(live_exchanges(creature, last))
+        lines += await _made_by(creature.agent)
     book.saw(session_path(service, session_id), [c.name for c in wanted])
     return "\n".join(lines)
 
@@ -220,16 +245,39 @@ def _channel_line(row: dict[str, Any]) -> str:
 
 
 def _file(path: Path, rest: str, last: int) -> str:
-    store = SessionStore.open_readonly(path)
-    try:
-        name = normalize_session_stem(path)
-        payload = build_exchanges_payload(store, name, agent=rest or None, limit=last)
-    finally:
-        store.close(update_status=False)
-    lines = [f'{name} "{payload["title"]}" (saved, not running), {payload["agent"]}']
+    name = normalize_session_stem(path)
+    with damage_told(path):
+        store = SessionStore.open_readonly(path)
+        try:
+            payload = build_exchanges_payload(
+                store, name, agent=rest or None, limit=last
+            )
+            made = _made(store, payload["agent"])
+        finally:
+            store.close(update_status=False)
+    ended = _ENDED.get(payload["stop_reason"])
+    state = "saved, not running" + (f": {ended}" if ended else "")
+    lines = [f'{name} "{payload["title"]}" ({state}), {payload["agent"]}']
     if payload["summary"]:
         lines.append(cut(payload["summary"], EXCHANGE))
-    return "\n".join(lines + _exchange_lines(payload["exchanges"]))
+    return "\n".join(lines + _exchange_lines(payload["exchanges"]) + made)
+
+
+async def _made_by(agent: Any) -> list[str]:
+    book = pearl_book(agent)
+    if book.store is None:
+        return []
+    view = selected_branch_view(agent)
+    return await book.store.run(_made, book.store, book.creature, view)
+
+
+def _made(store: Any, name: str, view: dict | None = None) -> list[str]:
+    """The newest Pearls of a creature, in one line."""
+    pearls = list_pearls(store, name, view)
+    if not pearls:
+        return []
+    named = ", ".join(f'"{cut(p["title"], 60)}" ({p["kind"]})' for p in pearls[-MADE:])
+    return [f"Made {len(pearls)} in all, listed on [Pearls]({PEARLS}): {named}"]
 
 
 def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
@@ -252,6 +300,8 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
             continue
         title = cut(row.get("title") or row.get("preview"), 60)
         about = cut(row.get("summary") or row.get("last_user"))
+        if damage := row.get("damage"):
+            about = f"{ROWS[damage]}. {about}".rstrip()
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         where = f" [{place['name']}]" if place.get("name") else ""
         when = _local_minute(str(row.get("last_active") or ""))

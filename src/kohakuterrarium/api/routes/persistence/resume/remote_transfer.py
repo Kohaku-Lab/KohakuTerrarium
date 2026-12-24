@@ -15,6 +15,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
+from kohakuterrarium.laboratory.passing import WorkerBusyError
 from kohakuterrarium.session.migrations.v4.copying import building_name, copy_drives
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.resume.staged import staged_path
@@ -24,6 +25,10 @@ from kohakuterrarium.session.run_sync.leave_out import (
     without_runs,
 )
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.persistence.one_resume import (
+    GaveWayError,
+    giving_way,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
@@ -132,11 +137,11 @@ async def push_and_resume_member(
     ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
     turn that ended with the worker's last process goes on without being asked to.
     Meanwhile nobody opens the file: raises :class:`SessionLockedError` when somebody
-    has it open.
+    has it open. A deletion of the session, or of one resumed with it, ends this: 409.
     """
     saved_id = normalize_session_stem(path)
     with held_as_it_is(path):
-        return await _push(
+        sending = _push(
             host,
             request,
             path,
@@ -158,6 +163,10 @@ async def push_and_resume_member(
             },
             member_id,
         )
+        try:
+            return await giving_way(sending)
+        except GaveWayError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 async def _push(
@@ -247,10 +256,11 @@ async def _push(
             kind = error.get("kind") if isinstance(error, dict) else None
             status = 400 if kind in ("invalid", "not_found") else 502
             message = error.get("message", "") if isinstance(error, dict) else ""
+            busy = isinstance(error, dict) and error.get("busy") is True
             raise HTTPException(
                 status_code=status,
                 detail=f"worker {on_node!r} resume failed: {message}",
-            )
+            ) from (WorkerBusyError(message) if busy else None)
         sid = worker_response.get("session_id", "")
         if not isinstance(sid, str) or not sid:
             raise HTTPException(

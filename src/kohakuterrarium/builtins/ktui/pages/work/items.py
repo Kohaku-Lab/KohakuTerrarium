@@ -82,6 +82,8 @@ def running(shell: "KtuiShell") -> list[Entry]:
     found = []
     for cid, entry in shell.entries.items():
         for job in entry.view.jobs.values():
+            if job.asks:
+                continue
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,

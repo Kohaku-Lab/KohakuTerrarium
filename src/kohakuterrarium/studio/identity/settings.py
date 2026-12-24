@@ -21,10 +21,10 @@ def config_paths() -> dict[str, Path]:
     }
 
 
-def show_paths() -> int:
+def show_paths(title: str = "KohakuTerrarium config paths") -> int:
     """Print all configured paths and return the CLI exit code."""
     paths = config_paths()
-    print("KohakuTerrarium config paths")
+    print(title)
     for name, path in paths.items():
         print(f"  {name:<12} {path}")
     return 0

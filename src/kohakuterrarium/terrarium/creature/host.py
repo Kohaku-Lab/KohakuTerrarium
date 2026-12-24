@@ -12,6 +12,7 @@ both ``AgentConfig`` (file path or object) and ``CreatureConfig``
 import asyncio
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
+from copy import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -227,6 +228,13 @@ class Creature:
         if turn["state"] == "failed" and self._turn_observer.service_failed:
             return {**turn, "cut_off": True}
         return turn
+
+    @property
+    def turn_problem(self) -> str:
+        """Why the last turn failed or was stopped; empty when it was not."""
+        if self._input_loop_error is not None:
+            return str(self._input_loop_error)
+        return self._turn_observer.why if self._turn_observer is not None else ""
 
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
@@ -1034,7 +1042,7 @@ def _build_creature_from_config(
     fallback_llm: str | None = None,
 ) -> Creature:
     """Load the config, whatever its shape, and build the one agent for it."""
-    member = config if isinstance(config, CreatureConfig) else None
+    member = copy(config) if isinstance(config, CreatureConfig) else None
     source_ref = None
     if member is not None:
         agent_config = build_agent_config(
@@ -1044,7 +1052,7 @@ def _build_creature_from_config(
         session_key = member.name
         source_ref = str(member.config_data.get("base_config") or "") or None
     elif isinstance(config, AgentConfig):
-        agent_config = config
+        agent_config = copy(config)
         session_key = creature_id or config.name
     elif isinstance(config, (str, Path)):
         agent_config = load_agent_config(config)
@@ -1060,11 +1068,14 @@ def _build_creature_from_config(
     no_input = io != "config" or (
         member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES
     )
+    session = (
+        environment.fresh_session(session_key) if environment is not None else None
+    )
     agent = Agent(
         agent_config,
         input_module=NoneInput() if no_input else None,
         output_module=NoneOutput() if io == "headless" else None,
-        session=environment.get_session(session_key) if environment else None,
+        session=session,
         environment=environment,
         llm=llm,
         pwd=pwd,

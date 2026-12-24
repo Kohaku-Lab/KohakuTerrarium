@@ -19,11 +19,13 @@ from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.launcher.migration import is_launcher_install
-from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
 router = APIRouter()
 

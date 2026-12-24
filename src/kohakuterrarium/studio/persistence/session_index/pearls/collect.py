@@ -53,7 +53,7 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
         path = index.path_of(row["filename"])
         stamp = _stamp(path)
         known[at] = _of_this_version(index.known_pearls(row["filename"]))
-        if not _is_current(known[at], stamp):
+        if not row.get("damage") and not _is_current(known[at], stamp):
             due.append((at, index, path, stamp))
     due.sort(key=lambda one: known[one[0]] is not None)
     read = 0

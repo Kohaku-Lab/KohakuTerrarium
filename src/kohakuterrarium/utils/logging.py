@@ -252,10 +252,11 @@ def log_dir() -> Path:
 
 
 def configure_utf8_stdio(*, log: bool = False) -> None:
-    """Best-effort UTF-8 configuration for stdout/stderr.
+    """Best-effort UTF-8 configuration for the standard streams.
 
     Reconfigures text streams when possible so streamed model output does not
-    inherit a legacy Windows console encoding like cp950/cp1252.
+    inherit a legacy Windows console encoding like cp950/cp1252. Piped input keeps
+    bytes that are not UTF-8 for ``utils.stdin_line.piped_text`` to read.
     """
     for stream_name in ("stdout", "stderr"):
         stream = getattr(sys, stream_name, None)
@@ -268,6 +269,11 @@ def configure_utf8_stdio(*, log: bool = False) -> None:
             reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+    try:
+        if not sys.stdin.isatty():
+            sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
+    except (AttributeError, OSError, ValueError):  # no stdin, or not a plain one
+        pass
 
     if log:
         logger = cast(KTLogger, logging.getLogger("kohakuterrarium.startup"))

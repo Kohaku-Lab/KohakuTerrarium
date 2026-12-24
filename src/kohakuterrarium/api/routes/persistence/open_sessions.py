@@ -46,6 +46,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
@@ -346,6 +347,8 @@ async def end_open_conversation(
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
         await asyncio.to_thread(_end_saved_conversation, path, session_dir)
+        parts = {str(part["name"]) for part in row.get("parts") or ()}
+        record_of(service).returns.settle_graphs({saved_name, *parts})
         await run_in_persistence_executor(_look_again, session_dir)
         return ended
 

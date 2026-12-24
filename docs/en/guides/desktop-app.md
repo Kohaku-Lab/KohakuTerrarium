@@ -126,10 +126,10 @@ default).
 ## Deleting a saved session from the sidebar
 
 In the desktop app, right-click a saved session's row under its project in the
-left sidebar and choose **Delete**. A confirmation asks before the session data
-is removed; generated artifacts are retained, and the row disappears without a
-manual refresh. Sessions that live on a remote worker node's project offer no
-menu there — delete those from the History page on that node instead.
+left sidebar and choose **Delete**. A confirmation asks first. Its pictures, videos
+and other files stay on the disk unless you tick the box that deletes them too.
+Sessions that live on a remote worker node's project offer no menu there — delete
+those from the History page on that node instead.
 
 The WebView's own right-click menu (Back, Refresh, Save as, Print) never opens
 in the app window; the native menu stays available on text fields and on

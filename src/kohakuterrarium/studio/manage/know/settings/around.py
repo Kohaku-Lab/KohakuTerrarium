@@ -185,7 +185,7 @@ ENTRIES = (
     ),
     Entry(
         "outside-agents",
-        "gems",
+        "symbionts",
         "Agents outside KT, such as Claude Code or Codex, that manage it.",
         _outside_agents,
         "symbionts",

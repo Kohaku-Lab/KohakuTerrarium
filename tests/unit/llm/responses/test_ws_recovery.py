@@ -150,6 +150,14 @@ class TestToolsTheServerRuns:
         assert all("request_replay" not in sent["tools"][0] for sent in socket.sent)
         assert provider.extra_body["tools"] == [spec]
 
+    async def test_an_argument_of_that_name_stays(self, provider, socket):
+        takes = {"properties": {"request_replay": {"type": "string"}}}
+        spec = {"type": "function", "name": "own", "parameters": takes}
+        provider.extra_body["tools"] = [{**spec, "request_replay": "allow"}]
+        socket.scripts = [[completed("ok")]]
+        await turn(provider)
+        assert socket.sent[0]["tools"] == [spec]
+
     @pytest.mark.parametrize("policy", [True, "maybe", None, {"allow": True}])
     async def test_an_unclear_rule_is_refused_before_anything_is_sent(
         self, provider, socket, policy

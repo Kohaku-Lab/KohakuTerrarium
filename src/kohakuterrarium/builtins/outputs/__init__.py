@@ -6,23 +6,30 @@ from typing import Any
 
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.builtins.outputs.stdout import PrefixedStdoutOutput, StdoutOutput
-from kohakuterrarium.builtins.outputs.tts import (
-    ConsoleTTS,
-    DummyTTS,
-    TTSConfig,
-    TTSModule,
+from kohakuterrarium.utils.deferred import lazy_exports
+
+_TTS = "kohakuterrarium.builtins.outputs.tts"
+_TUI = "kohakuterrarium.builtins.tui.output"
+__getattr__, __dir__ = lazy_exports(
+    __name__,
+    {
+        **dict.fromkeys(("ConsoleTTS", "DummyTTS", "TTSConfig", "TTSModule"), _TTS),
+        "TUIOutput": _TUI,
+    },
 )
 
 _BUILTIN_OUTPUTS: dict[str, type] = {
     "stdout": StdoutOutput,
     "stdout_prefixed": PrefixedStdoutOutput,
     "none": NoneOutput,
-    "console_tts": ConsoleTTS,
-    "dummy_tts": DummyTTS,
 }
 
 _BUILTIN_OUTPUT_FACTORIES: dict[str, Any] = {}
-_LAZY_OUTPUTS = {"tui": ("kohakuterrarium.builtins.tui.output", "TUIOutput")}
+_LAZY_OUTPUTS = {
+    "console_tts": (_TTS, "ConsoleTTS"),
+    "dummy_tts": (_TTS, "DummyTTS"),
+    "tui": (_TUI, "TUIOutput"),
+}
 _OUTPUTS_LOCK = threading.Lock()
 
 
@@ -83,15 +90,6 @@ def create_builtin_output(name: str, options: dict[str, Any] | None = None) -> A
         return cls(**options)
 
     raise ValueError(f"Unknown builtin output type: {name}")
-
-
-def __getattr__(name: str):
-    if name != "TUIOutput":
-        raise AttributeError(name)
-    module_name, class_name = _LAZY_OUTPUTS["tui"]
-    value = getattr(importlib.import_module(module_name), class_name)
-    globals()[name] = value
-    return value
 
 
 __all__ = [

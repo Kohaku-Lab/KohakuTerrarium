@@ -4,7 +4,8 @@
       <SessionJar :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline">{{ headline }}</span>
-        <span v-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
+        <span v-if="row.damage" class="block text-[13px] leading-[18px]" :class="row.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="history-damage"><span class="i-carbon-warning-alt align-[-2px] mr-1.5" />{{ t(`history.damage.${row.damage}`) }}</span>
+        <span v-else-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
         <span class="flex flex-wrap-reverse mt-px overflow-hidden text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
           <span v-if="stands" class="max-w-full truncate mr-3.5">
             <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }}</template>
@@ -45,7 +46,7 @@ import { useLongPress } from "@/platform/navigation/useLongPress"
 /**
  * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
  * stands, when, on which other machine, its name and its project. Where one line is too
- * short for all, the state goes under the rest. A tap emits
+ * short for all, the state goes under the rest. A damaged file is said instead of both. A tap emits
  * `open`; the three dots and a held finger `more`.
  */
 const props = defineProps({
@@ -62,7 +63,7 @@ const { t } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const creatures = computed(() => creaturesOf(props.row))
 const waits = computed(() => props.asks.map((ask) => ask.who))
-const standing = computed(() => standingOf(props.row))
+const standing = computed(() => (props.row.damage ? null : standingOf(props.row)))
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {
   const { keptFrom, startedBy, gemId, projectName, pwdName } = props.row

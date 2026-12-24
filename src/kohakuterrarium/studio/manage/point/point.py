@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from difflib import get_close_matches
 from typing import Any
 
@@ -11,9 +12,10 @@ from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
 from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
-from kohakuterrarium.studio.manage.know.settings.show import ENTRIES
+from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, visible
 from kohakuterrarium.studio.manage.point.controls import (
     DONE,
+    SETTING,
     Control,
     control_of,
     controls,
@@ -44,8 +46,10 @@ _SHOW = (
     "{language}, which calls the control what stands on it (the words in quotes behind "
     "its name), one for each thing they press or fill in, until what they want "
     "works and not only to the first save. It frames them one after the other in their "
-    "page, across parts of it too. Then one sentence that it is there is enough."
+    "page, across parts of it too. Then one sentence that it is there is enough; "
+    "without the call nothing is marked, so do not say it is."
 )
+PART = "This part of the settings page"
 _SHOWN = (
     "It is shown now in the page the user has open, which went to the right part by "
     "itself: they open nothing first. Tell them so in one sentence and do "
@@ -139,6 +143,8 @@ def _step(here: Here, number: int, given: Any) -> dict[str, Any]:
     for name in unless:
         _named(here, number, name)
     step = {"control": str(given["control"]), "text": text, "done": done}
+    if step["control"].startswith(SETTING):
+        step["place"] = control.place
     return {**step, "unless": unless} if unless else step
 
 
@@ -157,11 +163,27 @@ def _missing(here: Here, steps: list[dict[str, Any]]) -> str:
     return more.format(last=last, model=model, then=", ".join(then))
 
 
+def _parts(here: Here) -> dict[str, Control]:
+    """The parts of the settings page this user has, by the names steps give them."""
+    whole = controls()[SETTING]
+    return {
+        SETTING + entry.id: replace(whole, name=SETTING + entry.id, place=entry.page)
+        for entry in visible(here)
+        if _is_part(entry) and entry.there(here)
+    }
+
+
+def _is_part(entry: Entry) -> bool:
+    return entry.page.startswith("settings/")
+
+
 def _named(here: Here, number: int, name: Any) -> Control:
-    control = control_of(str(name or ""))
+    name = str(name or "")
+    parts = _parts(here) if name.startswith(SETTING) else {}
+    control = parts.get(name) if parts else control_of(name)
     if control is None:
-        known = [c.name for c in controls().values()]
-        near = get_close_matches(str(name), known, 4, 0.4)
+        known = [*parts, *(c.name for c in controls().values())]
+        near = get_close_matches(name, known, 4, 0.4)
         hint = f" Near it: {', '.join(near)}." if near else ""
         raise InvalidRequestError(
             f"Step {number}: there is no control {name!r}.{hint} "
@@ -194,7 +216,8 @@ async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
 
 def _link(guide: Guide) -> str:
     """The page of the first step, without its card, which settings would frame, too."""
-    place = control_of(guide.steps[0]["control"]).place.split("/")
+    first = guide.steps[0]
+    place = (first.get("place") or control_of(first["control"]).place).split("/")
     return f"/?open={'/'.join(place[:2])}&point={guide.id}"
 
 
@@ -206,17 +229,23 @@ def has_page(service: Any) -> bool:
 async def ways_to_show(here: Here, entries: list[Entry]) -> str:
     """What can be framed of the settings ``entries``; empty when nothing can."""
     known = controls()
-    near = [
-        control
-        for control in known.values()
-        if any(_covers(entry, control.place) for entry in entries)
-    ]
+    near, parts = [], []
+    for entry in entries:
+        own = [
+            control
+            for control in known.values()
+            if control.name != SETTING and _covers(entry, control.place)
+        ]
+        near += own
+        if not own and _is_part(entry) and entry.there(here):
+            parts.append(replace(known[SETTING], name=SETTING + entry.id, what=PART))
     after = [known[name] for control in near for name in control.then]
     there = [
         control
         for control in dict.fromkeys([*near, *after])
         if await asyncio.to_thread(_is_there, here, control)
     ]
+    there += parts
     page = pages_of(as_engine(here.service)).front()
     if not there or page is None:
         return ""

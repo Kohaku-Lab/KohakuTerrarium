@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakuterrarium.computer.places.protocol import Features, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import LOOK_EVERY_S
 from kohakuterrarium.computer.shared.words import words_of
 from kohakuterrarium.computer.steps.kinds import OF_A_DESKTOP

@@ -122,6 +122,13 @@ CLI and ktui settings screens. An existing `http` entry is shown as SSE. The
 HTTP API accepts `stdio`, `streamable_http`, `sse` and `http`, and rejects
 anything else with `422`.
 
+### Servers with a sign-in
+
+Some remote servers ask for a sign-in in the browser instead of a token. Enter only the address, with
+`streamable_http` and without an `Authorization` header: when the server asks, KT opens its sign-in page in the
+browser of the computer KT runs on. KT keeps the sign-in in the keychain of the system, so with `pip` this needs
+`kohakuterrarium[keychain]`. `kt mcp logout <name>` forgets it.
+
 ## How MCP tools reach the LLM
 
 Once a server is connected, KohakuTerrarium surfaces its tools through **meta-tools**:
@@ -254,7 +261,7 @@ appear in messages or logs.
 
 | Message | What to do |
 | --- | --- |
-| `HTTP 401 Unauthorized from <url>; check the headers/token` (or 403) | The `Authorization` header is missing or wrong. If it uses `${VAR}`, check the variable is set for the KT process. |
+| `HTTP 401 Unauthorized from <url>; check the headers/token` (or 403) | The `Authorization` header is missing or wrong. If it uses `${VAR}`, check the variable is set for the KT process. For a server with a sign-in, see [above](#servers-with-a-sign-in). |
 | `HTTP 400 Bad Request from <url>; the server may speak streamable HTTP: try the streamable_http transport` | The entry uses `sse` / `http` but the server only speaks streamable HTTP. |
 | `HTTP 404 Not Found from <url>; check the URL path (for example /mcp)` | Wrong endpoint path. FastMCP serves streamable HTTP at `/mcp` and SSE at `/sse`. |
 | `HTTP 5xx ...; server error: check the MCP server's logs` | The server failed while answering. |

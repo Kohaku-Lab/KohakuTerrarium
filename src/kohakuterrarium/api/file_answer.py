@@ -3,6 +3,8 @@
 import re
 from collections.abc import Mapping
 from email.utils import formatdate
+from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from fastapi import Response
 from fastapi.responses import FileResponse, StreamingResponse
@@ -10,6 +12,9 @@ from starlette.types import Receive, Scope, Send
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.studio.attach.workspace.source import FileSource
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.persistence.raw_file import RawFile
 
 _ONE_RANGE = re.compile(r"bytes=\s*(\d*)\s*-\s*(\d*)\s*$")
 
@@ -58,6 +63,16 @@ def _part_of(wanted: str, size: int) -> tuple[int, int] | None:
     return None
 
 
+def raw_file_answer(raw: "RawFile") -> Response:
+    """The file of a session, to be saved by the browser."""
+    kind = "application/octet-stream"
+    headers = untrusted_content_headers(kind)
+    headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(raw.name)}"
+    if raw.size is not None:
+        headers["Content-Length"] = str(raw.size)
+    return _Raw(raw, media_type=kind, headers=headers)
+
+
 class _Pieces(StreamingResponse):
     """Asks for no more pieces once the client has left."""
 
@@ -68,4 +83,18 @@ class _Pieces(StreamingResponse):
             await self.body_iterator.aclose()
 
 
-__all__ = ["file_answer"]
+class _Raw(_Pieces):
+    """Ends the file once it was sent or the client has left."""
+
+    def __init__(self, raw: "RawFile", **options: Any) -> None:
+        super().__init__(raw.pieces, **options)
+        self._raw = raw
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._raw.close()
+
+
+__all__ = ["file_answer", "raw_file_answer"]

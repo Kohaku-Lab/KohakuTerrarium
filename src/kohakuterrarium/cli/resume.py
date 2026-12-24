@@ -14,10 +14,16 @@ import os
 import sys
 from typing import TYPE_CHECKING, Literal
 
+from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume_progress import progress_line
-from kohakuterrarium.cli.session_file import resolve_session, session_dir, shown_title
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.session_file import (
+    none_fits,
+    resolve_session,
+    session_dir,
+    shown_title,
+)
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -54,6 +60,8 @@ read_waiting_inputs = deferred(
     "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
 )
 record_key = deferred("kohakuterrarium.terrarium.creature.naming:record_key")
+damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
+is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
 resolve_resume_path = deferred(
     "kohakuterrarium.session.resume.target:resolve_resume_path"
 )
@@ -105,14 +113,17 @@ def resume_cli(
 
     if log_stderr == "on":
         enable_stderr_logging(log_level)
-    if io_mode == "ktui" and (reason := ktui_unavailable()):
-        print(reason, file=sys.stderr)
+    if io_mode == "ktui" and (missing := ktui_unavailable()):
+        print(missing, file=sys.stderr)
         return 1
 
     path = resolve_session(query, last=last)
     if path is None:
         if query:
-            print(say("No session chosen for: {query}", query=query))
+            none = "No session fits '{query}'. All of them: {command}"
+            left = "No session chosen for: {query}"
+            text = none if none_fits(query) else left
+            print(say(text, query=query, command="kt resume"))
         else:
             empty = "No session chosen. The saved ones are in {folder}"
             print(say(empty, folder=session_dir()))
@@ -120,8 +131,10 @@ def resume_cli(
 
     try:
         path = resolve_resume_path(path)
+        if is_empty_file(path):
+            raise damaged_error(path)
     except Exception as exc:
-        print(say("Error: {error}", error=exc))
+        print(say("Error: {error}", error=reason(exc)))
         return 1
     if io_mode is None and not _reads_lines(None):
         io_mode = "tui" if ktui_unavailable() else "ktui"
@@ -137,7 +150,7 @@ def resume_cli(
         print(say("\nInterrupted"))
         return 0
     except Exception as exc:
-        print(say("Error: {error}", error=exc))
+        print(say("Error: {error}", error=reason(exc)))
         return 1
     if result is None:
         return 0
@@ -245,7 +258,7 @@ async def _run(
                 print(say("Resume cancelled."))
                 return None
             confirmation = report.confirmation
-    async with engine:
+    async with Leaving() as leaving, engine:
         mark_startup("engine_entered", surface=surface)
         graph_id = next(iter(engine._topology.graphs.keys()), None)
         if graph_id is None:
@@ -270,6 +283,7 @@ async def _run(
             await run_engine_with_rich_cli(engine, focus, store)
         else:
             await run_engine_with_tui(engine, focus, store)
+        leaving.begin()
         return 0
 
 

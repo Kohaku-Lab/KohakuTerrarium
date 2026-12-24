@@ -6,6 +6,7 @@ primitives. Higher-level package management (:mod:`.install`,
 it, avoiding a cycle between those public modules.
 """
 
+import os
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
@@ -124,6 +125,18 @@ def remove_link(name: str) -> bool:
         link_file.unlink()
         return True
     return False
+
+
+def is_entry(name: str) -> bool:
+    """Whether ``name`` is something that lies in the packages folder, or a link there.
+
+    A path, ``.`` and ``..`` name no package.
+    """
+    folder = _packages_dir()
+    if not folder.is_dir():
+        return False
+    named = {os.path.normcase(name), os.path.normcase(f"{name}{LINK_SUFFIX}")}
+    return any(os.path.normcase(entry) in named for entry in os.listdir(folder))
 
 
 def get_package_root(name: str) -> Path | None:

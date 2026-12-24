@@ -51,7 +51,7 @@ class StoreResourceMixin:
     def _discard_failed_open(self) -> None:
         """Drop partial native handles and finish occupancy with proven release."""
         released = False
-        self._writes.close()
+        self._writes.end()
         self._hold.release()
         try:
             released = discard_partial_open(
@@ -77,7 +77,7 @@ class StoreResourceMixin:
         """Close tables, companions, and the writer lock, then finish occupancy."""
         unregister_open_store(self._path, self)
         released = False
-        self._writes.close()
+        self._writes.end()
         self._hold.release()
         try:
             tables = tuple(getattr(self, name) for name in TABLE_ATTRS)

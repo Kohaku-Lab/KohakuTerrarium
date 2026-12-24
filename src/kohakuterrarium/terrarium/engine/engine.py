@@ -600,6 +600,10 @@ class Terrarium:
             heir = graph.parent_links.get(cid) or parent_elsewhere(self, c)
             delta = _topo.remove_creature(self._topology, cid, split=split, heir=heir)
             self._creatures.pop(cid, None)
+            if (
+                old_env := self._environments.get(old_gid)
+            ) is not None and c.agent.session is not None:
+                old_env.remove_session(c.agent.session.key, c.agent.session)
             for child in map(self._creatures.get, orphans):
                 child.parent_creature_id = heir
             if is_guest(c) and not c.agent.left:

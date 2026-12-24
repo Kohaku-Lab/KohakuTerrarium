@@ -20,10 +20,12 @@ from kohakuterrarium import __version__
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
-from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+
+package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
 logger = get_logger(__name__)
 

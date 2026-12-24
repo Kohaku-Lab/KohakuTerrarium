@@ -108,15 +108,15 @@ class TestLoadPresets:
         )
         path = tmp_path / "llm_profiles.yaml"
         original = path.read_bytes()
-        read_text = type(path).read_text
+        open_file = type(path).open
 
         def deny_profile_read(file, *args, **kwargs):
             if file == path:
                 raise PermissionError("private-model-name")
-            return read_text(file, *args, **kwargs)
+            return open_file(file, *args, **kwargs)
 
         with monkeypatch.context() as patch:
-            patch.setattr(type(path), "read_text", deny_profile_read)
+            patch.setattr(type(path), "open", deny_profile_read)
             for action in (list_all, lambda: set_default_model("openai/manual")):
                 with pytest.raises(
                     ConfigError, match="Cannot read llm_profiles.yaml"

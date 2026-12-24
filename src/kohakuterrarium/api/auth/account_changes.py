@@ -69,11 +69,14 @@ class AccountChanges:
 
     def _apply(self, user_id: int, user: User | None) -> None:
         self._followed = True
+        scopes: Scopes | None = getattr(self._app.state, "scopes", None)
         if user is None:
             self._known.pop(user_id, None)
+            if scopes is not None:
+                # Nobody is left who could stop its creatures.
+                scopes.evict(user_id)
         else:
             self._known[user_id] = _rights(user)
-            scopes: Scopes | None = getattr(self._app.state, "scopes", None)
             if scopes is not None and scopes.peek(user_id) is not None:
                 scopes.get_or_create(
                     user_id, is_admin=user.role == "admin", limited=user.limited

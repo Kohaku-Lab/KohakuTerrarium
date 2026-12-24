@@ -50,10 +50,10 @@ Three providers, pick one that matches your environment:
 
 | Provider | What it needs | Notes |
 |---|---|---|
-| `model2vec` (default) | no torch, pure NumPy | Extremely fast, smallest install. Quality is good for keyword-adjacent retrieval, weaker for long-form semantic. |
+| `model2vec` | no torch, pure NumPy | Extremely fast, smallest install. Quality is good for keyword-adjacent retrieval, weaker for long-form semantic. |
 | `sentence-transformer` | `torch` | Slower but much stronger semantic quality. GPU-friendly. |
-| `api` | network + API key | Remote embedders (OpenAI, Jina, Gemini). Best quality, pay per call. |
-| `auto` | (none) | Prefers `jina-v5-nano` if API available, else falls back to `model2vec`. |
+| `api` | network + API key | A remote embedder with an OpenAI-compatible address. Best quality, pay per call. |
+| `auto` (default) | (none) | `model2vec`, which is installed with KT; without it `sentence-transformer`, and without both, keywords only. Never a paid service. |
 
 Preset model names (portable across providers):
 
@@ -253,7 +253,7 @@ store.close()
 
 - **`No vectors in index`.** You ran `--mode semantic` without first running `kt embedding`. Either build the index or use `--mode fts`.
 - **Slow `kt embedding`.** `sentence-transformer` is CPU-bound by default. Install torch with CUDA, or drop to `model2vec`.
-- **Provider install fails.** `kt embedding --provider model2vec` has no native deps and works everywhere. `sentence-transformer` needs `torch`; `api` needs the provider SDK (`openai`, `google-generativeai`, etc.).
+- **Provider install fails.** `kt embedding --provider model2vec` has no native deps and works everywhere. `sentence-transformer` needs `torch`; `api` needs nothing more than an OpenAI-compatible address and a key (`base_url`, `api_key_env`).
 - **Hybrid mode returns noise.** Lower `-k` and prefer `semantic` over `hybrid` for paraphrase-heavy queries; prefer `fts` for literal-phrase queries.
 - **Missing hits.** Look for a notice that indexing is unfinished, and check the selected branch: other branches are not searched. The first 50,000 characters of a tool result are searched.
 

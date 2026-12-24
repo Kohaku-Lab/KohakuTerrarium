@@ -1,6 +1,8 @@
 """The stored choices of the page: defaults below them, nothing lost, nothing left over."""
 
 import json
+import time
+from pathlib import Path
 
 import pytest
 
@@ -41,3 +43,17 @@ def test_null_takes_a_choice_away_and_everything_else_stays(stored):
     assert {key: on_disk[key] for key in kept} == kept
     assert "theme" not in on_disk and draft not in on_disk
     assert load_prefs()["theme"] == DEFAULTS["theme"]
+
+
+def test_a_file_that_cannot_be_opened_is_not_written_over(stored, monkeypatch):
+    save_prefs({"theme": "dark", "own": 1})
+
+    def refuse(self, *_args, **_kwargs):
+        raise PermissionError(str(self))
+
+    with monkeypatch.context() as closed:
+        closed.setattr(Path, "open", refuse)
+        closed.setattr(time, "sleep", lambda _seconds: None)
+        with pytest.raises(PermissionError):
+            save_prefs({"kt-desktop-zoom": 1.5})
+    assert (load_prefs()["theme"], load_prefs()["own"]) == ("dark", 1)

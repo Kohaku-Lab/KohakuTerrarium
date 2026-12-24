@@ -51,7 +51,8 @@ class HostNode:
 
     It works without a running loop until :meth:`open`; workers can join after that.
     Two of them share nothing: not a route, a channel, a name or a copy of a session.
-    ``on_join`` runs for each worker that joins, until it leaves. ``engine`` is None
+    ``on_join`` runs for each worker that joins, and after it ``while_there``, both
+    until it leaves. ``engine`` is None
     in :class:`~kohakuterrarium.laboratory.node.apart.node.ApartNode`, whose creatures
     run in another process.
     """
@@ -63,6 +64,7 @@ class HostNode:
         *,
         version: str = "",
         on_join: OnJoin | None = None,
+        while_there: OnJoin | None = None,
     ) -> None:
         self.engine = engine
         self.session_dir = Path(session_dir)
@@ -103,6 +105,7 @@ class HostNode:
         # What brings in the parts of sessions that machines recorded alone.
         self.parts: PartsProtocol | None = None
         self._on_join = on_join
+        self._while_there = while_there
         self._membership: asyncio.Task | None = None
         self._stopped = False
 
@@ -158,7 +161,7 @@ class HostNode:
         if self._membership is None:
             events = self.laboratory.membership.subscribe()
             self._membership = asyncio.create_task(
-                follow_workers(self.service, events, self._on_join)
+                follow_workers(self.service, events, self._on_join, self._while_there)
             )
             self._read_notes()
             await self.laboratory.start(listen=False)
@@ -213,6 +216,7 @@ async def follow_workers(
     service: MultiNodeTerrariumService,
     events: AsyncIterator[tuple[MembershipEvent, str]],
     on_join: OnJoin | None = None,
+    while_there: OnJoin | None = None,
 ) -> None:
     """Have ``service`` know the workers that join and leave, until cancelled."""
     joined: dict[str, asyncio.Task] = {}
@@ -223,7 +227,7 @@ async def follow_workers(
                 if on_join is not None:
                     service._record.joining.add(node_id)
                     joined[node_id] = asyncio.create_task(
-                        _greet(on_join, service, node_id)
+                        _greet(on_join, service, node_id, while_there)
                     )
             elif event in (MembershipEvent.LEFT, MembershipEvent.LOST):
                 service.drop_remote(node_id)
@@ -239,7 +243,10 @@ async def follow_workers(
 
 
 async def _greet(
-    on_join: OnJoin, service: MultiNodeTerrariumService, node_id: str
+    on_join: OnJoin,
+    service: MultiNodeTerrariumService,
+    node_id: str,
+    while_there: OnJoin | None,
 ) -> None:
     try:
         await on_join(service, node_id)
@@ -247,6 +254,11 @@ async def _greet(
         logger.exception("a worker that joined was not taken in", node_id=node_id)
     service._record.joining.discard(node_id)
     await _send_what_waits(service)
+    if while_there is not None:
+        try:
+            await while_there(service, node_id)
+        except Exception:
+            logger.exception("nothing is tried again for a worker", node_id=node_id)
 
 
 async def _send_what_waits(service: MultiNodeTerrariumService) -> None:

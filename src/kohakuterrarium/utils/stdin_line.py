@@ -1,6 +1,8 @@
-"""Wait for a line of standard input; the wait can end before the line comes."""
+"""Read standard input: a wait for a line that can end before the line comes, and the
+text of what was piped in."""
 
 import asyncio
+import locale
 import sys
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -12,6 +14,23 @@ T = TypeVar("T")
 
 # Reads that nobody waits for any more, with the stdin they read from.
 _left: list[tuple[Any, Future]] = []
+
+
+def decoded(data: bytes) -> str:
+    """The text of ``data``: UTF-8, else in the encoding of this system."""
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode(locale.getpreferredencoding(False), "replace")
+
+
+def piped_text(text: str) -> str:
+    """``text`` as standard input gave it, with the bytes that were not UTF-8 read in the
+    encoding of this system."""
+    try:
+        return decoded(text.encode("utf-8", "surrogateescape"))
+    except UnicodeEncodeError:
+        return text
 
 
 async def next_line(read: Callable[[], T], stopped: asyncio.Event) -> T | None:

@@ -225,13 +225,13 @@ def test_the_config_editor_writes_private_files(config, monkeypatch, existing):
         path.write_text("openai: old\n", encoding="utf-8")
         path.chmod(0o644)
     modes = []
-    replace = Path.replace
+    replace = os.replace
 
     def observed(source, target):
-        modes.append(_mode(source))
+        modes.append(_mode(Path(source)))
         return replace(source, target)
 
-    monkeypatch.setattr(Path, "replace", observed)
+    monkeypatch.setattr(os, "replace", observed)
     app = FastAPI()
     app.include_router(config_files.router)
     response = TestClient(app).put(

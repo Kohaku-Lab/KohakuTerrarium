@@ -11,7 +11,7 @@ import sys
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
-from kohakuterrarium.builtins.ktui.notices import LINK, tell_about
+from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
@@ -20,7 +20,9 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    keep_full_screen,
     ktui_unavailable,
+    take_full_screen,
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import RENDERER
@@ -98,7 +100,10 @@ async def _attach_once(
             next((c for c in creatures if c.creature_id == lead), creatures[0]),
         )
 
-    shell = KtuiShell(session.engine, focus.creature_id, config)
+    full_screen = take_full_screen() and config.renderer == "hybrid"
+    shell = KtuiShell(
+        session.engine, focus.creature_id, config, full_screen=full_screen
+    )
     shell.draft = draft
     shell.follows_another = jumped
     for c in [focus, *(c for c in creatures if c is not focus)]:
@@ -112,8 +117,10 @@ async def _attach_once(
         shell.chrome.release()
         link.cancel()
         await session.close()
-    if shell.next_attach and shell.mode != "fullscreen":
-        print()
+    if shell.next_attach:
+        keep_full_screen(shell.mode == "fullscreen")
+        if shell.mode != "fullscreen":
+            print()
     left = shell.stopped or attach_note(url, session.session_id)
     return 0, left, shell.next_attach
 
@@ -121,10 +128,16 @@ async def _attach_once(
 def show_in(shell: KtuiShell, session: RemoteSession) -> None:
     """What the server says of the session is drawn in ``shell``."""
     session.on_state = lambda level, text: shell.app.notify(text, level)
-    session.on_link = lambda level, text: tell_about(shell.app, LINK, text, level)
+    session.on_link = lambda level, text: tell_link(shell, level, text)
     session.on_refused = shell.give_back
     session.on_connect = lambda: draw(session, shell)
     session.on_join = lambda creature: draw_newcomer(session, shell, creature)
+
+
+def tell_link(shell: KtuiShell, level: str, text: str) -> None:
+    """A lost connection stays on screen until it is told that there is one again."""
+    ttl = 3.0 if level == "success" else UNTIL_REPLACED
+    tell_about(shell.app, LINK, text, level, ttl)
 
 
 async def draw(session: RemoteSession, shell: KtuiShell) -> None:

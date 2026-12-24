@@ -175,7 +175,9 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
                 if stops and not agent.is_processing:
                     break
                 await asyncio.sleep(0.01)
-            parts = {"code": "repeat_refused", "count": LIMIT, "tool": name}
+            why = stops[0]["stop_parts"]["why"]
+            assert why and observer.why == f"{line}; each was told: {why}"
+            parts = {"code": "repeat_refused", "count": LIMIT, "tool": name, "why": why}
             assert [(e["error"], e["stopped"], e["stop_parts"]) for e in stops] == [
                 (line, True, parts)
             ]
