@@ -20,6 +20,7 @@ SQLITE = {
     "api/auth/db.py": "only this library opens the file",
     "api/link/keys.py": "only this library opens the file",
     "laboratory/delivery/shelf.py": "only this library opens the file",
+    "session/drives/rows.py": "Drives, which only this library opens",
     "terrarium/drive/snapshot/saved.py": "Drives, which only this library opens",
     "terrarium/drive/store/migration.py": "Drives, which only this library opens",
     "terrarium/drive/store/store.py": "Drives, which only this library opens",

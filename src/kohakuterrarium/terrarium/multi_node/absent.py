@@ -112,6 +112,7 @@ def know_away(
         return
     record.left[node] = since
     record.processes[node] = process
+    record.unseen.add(node)
     for graph_id, creatures in sessions.items():
         left = not_removed(service, graph_id, creatures, node)
         _enter(service, node, graph_id, left)

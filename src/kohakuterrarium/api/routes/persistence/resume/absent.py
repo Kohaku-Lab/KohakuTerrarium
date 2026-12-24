@@ -1,7 +1,8 @@
 """The members of a saved team whose machine is away while the others resume.
 
 They stay in the team, and are resumed on their machine once it is back. So is a
-member that ended with the process of its machine while its team runs on.
+member that ended with the process of its machine while its team runs on, and every
+session that ran on a machine which went down together with this host.
 """
 
 import asyncio
@@ -16,6 +17,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.files import same_session
+from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -151,7 +153,7 @@ def know_folders(service: Any, folders: Callable[[], WorkFolders]) -> None:
 
 
 async def bring_back(service: Any, path: Path) -> None:
-    """Resume the session of a file with its team; one without a team stays as it is.
+    """Resume the session of a file with its team, or alone if it is to come back so.
 
     A failure is logged: the user can still resume it.
     """
@@ -186,6 +188,40 @@ async def bring_members_back(service: Any, node: str) -> None:
                 await bring_back(service, path)
 
 
+async def _comes_by_itself(service: Any, node: str, graph_id: str) -> bool:
+    """Whether a session is still to come back on ``node``, and not with this computer's."""
+    mirror = service.mirror
+    if graph_id in graph_homes(service) or mirror.owner_of(graph_id) != node:
+        return False
+    path = mirror.path_of(graph_id)
+    try:
+        meta = await asyncio.to_thread(read_session_meta, path, keys=(TEAM_KEY,))
+        if any(one.get("on_node") == HOST_NODE for one in meta.get(TEAM_KEY) or ()):
+            return False
+        return not await stays_away(service, path, node)
+    except Exception as exc:  # noqa: BLE001 - one file must not hold up the others
+        logger.warning("a session stays cut off", path=str(path), error=str(exc))
+        return False
+
+
+async def bring_sessions_back(service: Any, node: str) -> None:
+    """Resume on a machine what ended with its last process while this host was down.
+
+    A team with a session of this computer comes back with that one. What fails is
+    ``cut off`` and can be resumed by hand; what a new connection interrupts waits.
+    """
+    record = record_of(service)
+    for place in {one for one in record.cut_off if one[0] == node}:
+        if await _comes_by_itself(service, *place):
+            record.coming.add(place)
+    for place in sorted(one for one in record.coming if one[0] == node):
+        if await _comes_by_itself(service, *place):
+            await bring_back(service, service.mirror.path_of(place[1]))
+        if node in service.connected_nodes():
+            record.coming.discard(place)
+            record.cut_off.discard(place)
+
+
 async def expect_members(
     service: Any,
     session_id: str,
@@ -215,11 +251,13 @@ async def expect_members(
 __all__ = [
     "bring_back",
     "bring_members_back",
+    "bring_sessions_back",
     "by_presence",
     "expect_members",
     "know_folders",
     "one_team_at_a_time",
     "rejoins_teams",
+    "stays_away",
     "who_returns",
     "without_ended",
 ]

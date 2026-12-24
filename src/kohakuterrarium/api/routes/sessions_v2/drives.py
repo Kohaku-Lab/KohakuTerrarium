@@ -16,8 +16,12 @@ from starlette.requests import HTTPConnection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.sessions_v2._helpers import part_there
 from kohakuterrarium.studio.sessions.drives import drives as _drives
+from kohakuterrarium.studio.sessions.drives.kept import (
+    kept_drives,
+    parts_of,
+    reader_of,
+)
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -145,16 +149,31 @@ async def drive_rows(
     principal: tuple[ActorRef, bool, bool],
     **filters: Any,
 ) -> list[dict[str, Any]]:
-    """What ``principal`` may see of a graph's Drives; none without a Drive runtime."""
+    """What ``principal`` may see of the Drives of a session and its team.
+
+    Those of a machine that is away come from this server's copy and allow no action.
+    Without one ``404`` names the machine. None without a Drive runtime.
+    """
     actor, is_privileged, _ = principal
+    who = {"actor": actor, "is_privileged": is_privileged}
+    parts, rows = parts_of(service, session_id), []
+    if parts.there is None and not parts.copies:
+        raise HTTPException(404, f"machine {parts.machine!r} is not connected")
+    if parts.there is not None:
+        rows += await _live_rows(service, parts.there, **who, **filters)
+    if parts.copies:
+        async with kept_drives(parts.copies) as kept:
+            rows += await _drives.list_records(
+                kept, graph_id=session_id, **who, **filters
+            )
+    return rows
+
+
+async def _live_rows(
+    service: TerrariumService, graph_id: str, **asked: Any
+) -> list[dict[str, Any]]:
     try:
-        return await _drives.list_records(
-            service,
-            graph_id=session_id,
-            actor=actor,
-            is_privileged=is_privileged,
-            **filters,
-        )
+        return await _drives.list_records(service, graph_id=graph_id, **asked)
     except DriveError as exc:
         if "Drive runtime is not enabled" not in str(exc):
             raise
@@ -173,14 +192,10 @@ async def list_drives(
     service: TerrariumService = Depends(get_service),
     principal: tuple[ActorRef, bool, bool] = Depends(drive_principal),
 ):
-    """Return filtered, redacted Drive rows for a session graph.
-
-    Only the machine of a creature has its Drives: ``404`` names it while the whole
-    session is away with it, and those of the others are listed when a part is.
-    """
+    """Return filtered, redacted Drive rows for a session graph."""
     rows = await drive_rows(
         service,
-        part_there(service, session_id),
+        session_id,
         principal,
         statuses=status,
         kinds=kind,
@@ -201,13 +216,14 @@ async def get_drive(
 ):
     """Return full Drive detail or an ACL-redacted row."""
     actor, is_privileged, _ = principal
-    record = await _drives.get_record(
-        service,
-        drive_id,
-        actor=actor,
-        is_privileged=is_privileged,
-        graph_id=session_id,
-    )
+    async with reader_of(service, session_id, drive_id) as source:
+        record = await _drives.get_record(
+            source,
+            drive_id,
+            actor=actor,
+            is_privileged=is_privileged,
+            graph_id=session_id,
+        )
     if record is None:
         raise HTTPException(404, f"drive {drive_id!r} not found")
     return record
@@ -222,15 +238,15 @@ async def list_deliveries(
 ):
     """Return ACL-gated retry, recovery, and dead-letter history."""
     actor, is_privileged, _ = principal
-    return {
-        "deliveries": await _drives.list_deliveries_records(
-            service,
+    async with reader_of(service, session_id, drive_id) as source:
+        found = await _drives.list_deliveries_records(
+            source,
             drive_id,
             actor=actor,
             is_privileged=is_privileged,
             graph_id=session_id,
         )
-    }
+    return {"deliveries": found}
 
 
 @router.get("/{session_id}/drives/{drive_id}/progress")
@@ -242,15 +258,15 @@ async def list_progress(
 ):
     """Return ACL-gated, append-only progress observations."""
     actor, is_privileged, _ = principal
-    return {
-        "progress": await _drives.list_progress_records(
-            service,
+    async with reader_of(service, session_id, drive_id) as source:
+        found = await _drives.list_progress_records(
+            source,
             drive_id,
             actor=actor,
             is_privileged=is_privileged,
             graph_id=session_id,
         )
-    }
+    return {"progress": found}
 
 
 @router.get("/{session_id}/drives/{drive_id}/audit")
@@ -262,15 +278,15 @@ async def list_audit(
 ):
     """Return the ACL-gated canonical mutation history."""
     actor, is_privileged, _ = principal
-    return {
-        "audit": await _drives.list_audit_records(
-            service,
+    async with reader_of(service, session_id, drive_id) as source:
+        found = await _drives.list_audit_records(
+            source,
             drive_id,
             actor=actor,
             is_privileged=is_privileged,
             graph_id=session_id,
         )
-    }
+    return {"audit": found}
 
 
 @router.post("/{session_id}/drives")

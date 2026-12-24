@@ -21,7 +21,8 @@ agent/
 ├── observability.py       session-info + observer wiring helpers
 ├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
 ├── workspace.py           WorkspaceController   per-agent working directory
-├── mcp.py                 MCP init + prompt wiring
+├── mcp.py                 MCP connections + prompt wiring
+├── mcp_start.py           McpStart              servers connect beside the start; the first turn waits
 ├── helpers.py             attach_session_helpers
 ├── turn/                  driving turns
 │   ├── run.py             AgentTurnMixin        typed run / run_stream

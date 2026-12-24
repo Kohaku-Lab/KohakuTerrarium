@@ -3302,6 +3302,8 @@ const _chatStoreOptions = {
     _addTab(key) {
       if (!this.tabs.includes(key)) {
         this.tabs.push(key)
+        // A new tab starts empty and unread: showing it reads its history.
+        this._dropHistoryController(key)
         this._setMessages(key, [])
       }
       // When groups are active, also drop the tab into the focused
