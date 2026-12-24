@@ -263,7 +263,7 @@ class RecipeApplyTransaction:
                 if creature_id not in self.engine._creatures:
                     continue
                 try:
-                    await self.engine.remove_creature(creature_id)
+                    await self.engine.remove_creature(creature_id, split=False)
                 except BaseException:
                     logger.exception(
                         "recipe rollback failed to remove creature",

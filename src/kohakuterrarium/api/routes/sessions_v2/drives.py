@@ -16,6 +16,7 @@ from starlette.requests import HTTPConnection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.sessions_v2._helpers import part_there
 from kohakuterrarium.studio.sessions.drives import drives as _drives
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef
@@ -172,10 +173,14 @@ async def list_drives(
     service: TerrariumService = Depends(get_service),
     principal: tuple[ActorRef, bool, bool] = Depends(drive_principal),
 ):
-    """Return filtered, redacted Drive rows for a session graph."""
+    """Return filtered, redacted Drive rows for a session graph.
+
+    Only the machine of a creature has its Drives: ``404`` names it while the whole
+    session is away with it, and those of the others are listed when a part is.
+    """
     rows = await drive_rows(
         service,
-        session_id,
+        part_there(service, session_id),
         principal,
         statuses=status,
         kinds=kind,

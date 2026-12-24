@@ -49,6 +49,8 @@ from kohakuterrarium.terrarium.drive.requests import (
     DrivePatch,
     DriveQuery,
 )
+from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
+from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -934,14 +936,16 @@ class TestRuntimeTopologyResume:
             )
             await engine.remove_creature(cid)
             # Explicit deletion still applies permanent-removal policy.
+            saved = SqliteDriveRepository(drive_sidecar_family(path)[0])
             for original in records:
-                assignment = await manager.get_assignment(original.drive_id)
+                assignment = await saved.get_assignment(original.drive_id)
                 if original.scope_type == "creature":
-                    current = await manager.get_drive(original.drive_id)
+                    current = await saved.get(original.drive_id)
                     assert current.status is DriveStatus.BLOCKED
                     assert assignment.assignment_state == "orphaned"
                 else:
                     assert assignment.assignment_state == "unassigned"
+            await saved.close()
         finally:
             await engine.shutdown()
 

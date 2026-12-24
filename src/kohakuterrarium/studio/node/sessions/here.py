@@ -75,7 +75,9 @@ async def job_here(service: Any, name: str, /, **args: Any) -> Any:
         state = await hear_job(service, state)
     except NotFoundError as exc:
         # A process that started again does not know the job.
-        raise NodeLostError("The node stopped while it worked on this") from exc
+        raise NodeLostError(
+            "The node stopped while it worked on this", node=HOST_NODE
+        ) from exc
     return job_result(state)
 
 

@@ -540,6 +540,10 @@ def _resume_window_shadow(monkeypatch):
         "kohakuterrarium.core.agent.history.message_history._indexed_turn_content",
         resume_shadow.shadowed_turn_content,
     )
+    monkeypatch.setattr(
+        "kohakuterrarium.core.agent.history.messages.prepare_beside",
+        resume_shadow.shadowed_prepare_beside,
+    )
     # Small sessions must still cross a mark, or no test would resume a window.
     monkeypatch.setattr("kohakuterrarium.session.store.events.digest.MARK_EVERY", 2)
     resume_shadow.FAILURES.clear()

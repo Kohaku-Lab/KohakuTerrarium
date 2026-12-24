@@ -18,7 +18,8 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
 }))
 vi.mock("@/platform/api/api", async (original) => {
   const real = await original()
-  return { ...real, filesAPI: { ...real.filesAPI, saveNew: vi.fn() } }
+  const filesAPI = { ...real.filesAPI, saveNew: vi.fn() }
+  return { ...real, filesAPI, sessionAPI: { ...real.sessionAPI, getActive: vi.fn() } }
 })
 vi.mock("@/platform/clipboard/clipboardMedia", () => ({
   copyText: vi.fn(async () => {}),
@@ -29,7 +30,9 @@ vi.mock("@/platform/clipboard/clipboardMedia", () => ({
 import CanvasSide from "./CanvasSide.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { filesAPI } from "@/platform/api/api"
+import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { filesAPI, sessionAPI } from "@/platform/api/api"
 import { copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 
@@ -83,12 +86,14 @@ beforeEach(() => {
 })
 afterEach(() => wrapper?.unmount())
 
-async function open(pearls, instance = {}) {
+async function open(pearls, instance = {}, away = "") {
   pearlsAPI.list.mockResolvedValue({ recorded: true, pearls })
   pearlsAPI.session.mockResolvedValue({})
   chat = reactive({
     activeTab: "alice",
     secondTab: "",
+    away,
+    machineAwayAt: () => chat.away,
     openTab(tab) {
       this.activeTab = tab
     },
@@ -110,6 +115,7 @@ async function open(pearls, instance = {}) {
         }),
       )
       canvas = provideSessionCanvas(ctx, { phone: ref(false) })
+      useWaitingPearls()
       return () => h(CanvasSide)
     },
   })
@@ -309,6 +315,79 @@ describe("CanvasSide", () => {
         based_on: "v2",
         content: "# Kyoto\n\nMonday\n\nTuesday: museum",
         title: "Our plan",
+      })
+    })
+
+    describe("while the machine of its creature is away", () => {
+      const machine = async (name) => {
+        chat.away = name
+        const creatures = [{ name: "alice", creature_id: "c1", running: true }]
+        if (name) sessionAPI.getActive.mockRejectedValue(new Error("no answer"))
+        else sessionAPI.getActive.mockResolvedValue({ session_id: "g1", creatures })
+        useInstancesStore().list = name ? [] : [{ id: "g1", creatures }]
+        await vi.dynamicImportSettled()
+        await vi.advanceTimersByTimeAsync(400)
+        await flushPromises()
+      }
+      beforeEach(async () => {
+        vi.useFakeTimers()
+        await open([doc(v1)])
+        await machine("desk")
+        await click("canvas-edit")
+        await at("monaco").setValue("mine")
+        await click("pearl-edit-save")
+      })
+      afterEach(() => vi.useRealTimers())
+
+      it("waits, over a reload too, and is saved once that is back", async () => {
+        expect(at("pearl-edit-waits").text()).toContain("desk")
+        wrapper.unmount()
+        await open([doc(v1)], {}, "desk")
+        expect(at("monaco").element.value).toBe("mine")
+        expect(pearlsAPI.save).not.toHaveBeenCalled()
+
+        pearlsAPI.save.mockImplementation(async () => {
+          pearlsAPI.list.mockResolvedValue(pearlsNow(v1, v2))
+          return pearlsNow(v1, v2)
+        })
+        await machine("")
+        expect(pearlsAPI.save.mock.calls.map((call) => call[2])).toEqual([
+          { based_on: "v1", content: "mine", title: "Plan" },
+        ])
+        expect(at("pearl-doc").text()).toBe("text of v2")
+      })
+
+      it("is not saved over what the creature made there meanwhile", async () => {
+        const theirs = version(2, { kind: "edited", edits: 1 }, text)
+        pearlsAPI.list.mockResolvedValue(pearlsNow(v1, theirs))
+        pearlsAPI.save.mockRejectedValue({ response: { status: 409 } })
+        await machine("")
+        expect(at("pearl-edit-behind").text()).toContain("alice made version 2")
+        expect(at("monaco").element.value).toBe("mine")
+        await machine("desk")
+        await machine("")
+        expect(pearlsAPI.save).toHaveBeenCalledTimes(1)
+      })
+
+      it("waits no more when the user writes on, until they save again", async () => {
+        await at("monaco").setValue("mine, longer")
+        expect(at("pearl-edit-waits").exists()).toBe(false)
+        await machine("")
+        expect(pearlsAPI.save).not.toHaveBeenCalled()
+        expect(at("monaco").element.value).toBe("mine, longer")
+      })
+
+      it("keeps a text the user went back to in the same way", async () => {
+        await click("pearl-edit-cancel")
+        pearlsAPI.list.mockResolvedValue(pearlsNow(v1, v2))
+        chat.pearlRevisionByTab.alice = 9
+        await machine("desk")
+        await click("canvas-versions")
+        await wrapper.findAll("[data-test='canvas-version']")[1].trigger("click")
+        await flushPromises()
+        await click("pearl-restore")
+        expect(at("pearl-edit-waits").exists()).toBe(true)
+        expect(at("monaco").element.value).toBe("text of v1")
       })
     })
 

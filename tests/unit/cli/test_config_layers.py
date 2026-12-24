@@ -63,7 +63,7 @@ class TestDefaults:
         monkeypatch.setenv("KT_CONFIG_FILE", str(tmp_path / "host.yaml"))
         assert load_layered_config("host")["auto_resume"] is False
         monkeypatch.setenv("KT_AUTO_RESUME", "1")
-        assert load_layered_config("host")["auto_resume"] == "1"
+        assert load_layered_config("host")["auto_resume"] is True
 
 
 class TestYamlLayer:

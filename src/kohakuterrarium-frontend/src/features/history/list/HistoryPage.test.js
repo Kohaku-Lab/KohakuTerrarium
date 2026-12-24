@@ -249,16 +249,19 @@ describe("HistoryPage: a server that brings its sessions back", () => {
     const says = (name, status) => row(w, name).find(`[data-test="history-status-${status}"]`)
     expect(says("saved", "coming").exists() && says("other", "coming").exists()).toBe(true)
 
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(api.list).toHaveBeenCalledTimes(1)
     useConversationsStore().rows = [liveRow()]
     await flushPromises()
     expect(says("saved", "running").exists() && says("other", "coming").exists()).toBe(true)
+    expect(api.list).toHaveBeenCalledTimes(2)
 
     api.list.mockResolvedValue(listed(null, "crash"))
-    await vi.advanceTimersByTimeAsync(3000)
+    await vi.advanceTimersByTimeAsync(15000)
     expect(says("other", "crashed").exists()).toBe(true)
-    const asked = api.list.mock.calls.length
-    await vi.advanceTimersByTimeAsync(30000)
-    expect(api.list.mock.calls.length).toBe(asked)
+    expect(api.list).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(api.list).toHaveBeenCalledTimes(3)
   })
 })
 

@@ -125,6 +125,14 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   }
 
   useComingBack(rows, () => fetchSessions(false, true))
+  // An endless list is read again by its own page whenever a session starts or ends.
+  watch(
+    () => [...conversations.liveBySavedName.keys()].sort().join("\n"),
+    () => {
+      const waited = sessions.value.some((session) => session.stop_reason === "coming")
+      if (!endless && waited) fetchSessions(false, true)
+    },
+  )
 
   /** Read the next rows of an endless list. */
   async function more() {

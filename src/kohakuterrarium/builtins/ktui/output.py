@@ -24,13 +24,15 @@ from kohakuterrarium.builtins.ktui.format import (
     trigger_line,
     written_by,
 )
-from kohakuterrarium.builtins.ktui.replay import (
-    RESUME_TURNS,
-    replay,
-    shown_branches,
-)
+from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.turns import (
+    RESUME_TURNS,
+    Part,
+    part_of,
+    shown_branches,
+)
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
@@ -182,6 +184,12 @@ class KtuiOutput(BaseOutputModule):
         self._count_unshown()
         self.shell.refresh()
 
+    def on_saved(self, part: Part) -> None:
+        """Draws the last turns of a session that was resumed."""
+        draw(self.view, part, True, getattr(self.agent, "processing", False))
+        self._count_unshown()
+        self.shell.refresh()
+
     def _count_unshown(self) -> None:
         """The agent's own totals, which hold the versions of a turn that are not shown too."""
         totals = token_snapshot(self.agent)["token_usage"]
@@ -204,8 +212,12 @@ class KtuiOutput(BaseOutputModule):
             "context_limit": before.context_limit,
         }
         recorded = Recorded(Usage(**known))
-        branches = shown_branches(self.agent)
-        replay(recorded, events, branches, dividers=False, running=running)
+        store = getattr(self.agent, "session_store", None)
+        how = {
+            "branches": shown_branches(self.agent),
+            "unread": getattr(store, "unread", False),
+        }
+        draw(recorded, part_of(events, **how), running=running)
         new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
         for method, args in recorded.calls:
             if method == "user_message" and args[1]:
@@ -215,7 +227,7 @@ class KtuiOutput(BaseOutputModule):
             view.usage = Usage(**known)
             view.reset(self.shell.chrome.chatting)
             view.jobs.clear()
-            await self.on_resume(events)
+            self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             return True
         view.versions = recorded.versions

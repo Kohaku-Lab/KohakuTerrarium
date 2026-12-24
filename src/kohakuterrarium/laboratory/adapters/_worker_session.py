@@ -448,6 +448,7 @@ class WorkerSessionAttacher:
                 store, minted = minted.store, None
                 # Publication installs the tee, which snapshots the metadata.
                 self._engine._session_stores[graph_id] = store
+                self._engine._owned_sessions.add(graph_id)
             else:
                 self._ensure_store_meta(store, graph_id, creature)
             self._bind(creature, graph_id, store)

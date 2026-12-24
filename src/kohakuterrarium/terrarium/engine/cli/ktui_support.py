@@ -14,6 +14,7 @@ from types import ModuleType
 
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.switches import RENDERER
 
 Say = deferred("kohakuterrarium.builtins.command_words:Say")
 normalize_session_stem = deferred(
@@ -83,7 +84,7 @@ def resume_note(
 
 
 # ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
-RENDERER_ENV = "KT_KTUI_RENDERER"
+RENDERER_ENV = RENDERER.name
 
 # a session ktui's /resume chose: the launcher that started ktui resumes it once ktui left
 _next_session: str | None = None

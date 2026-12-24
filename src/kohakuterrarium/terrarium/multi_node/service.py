@@ -23,7 +23,6 @@ node owns the creature (chat) or fan out across all nodes
 
 import asyncio
 from collections.abc import AsyncIterator, Callable, Collection
-from contextlib import suppress
 from functools import partial
 from typing import Any
 
@@ -420,14 +419,17 @@ class MultiNodeTerrariumService(
         on_node: str = HOST_NODE,
         name: str | None = None,
         enroll: bool = False,
+        defaults: dict[str, Any] | None = None,
     ) -> CreatureInfo:
         """Spawn a creature, routed to ``on_node``.
 
         ``on_node`` is this computer or one of :meth:`connected_nodes`.
         ``name`` is the user's chosen display-name override, threaded to
-        the target node so the spawned creature carries it.
+        the target node so the spawned creature carries it. A worker gives it the
+        module ``defaults`` before it starts.
         """
         svc = self.service_for(on_node)
+        more = {"defaults": defaults} if defaults else {}
         info = await svc.add_creature(
             config,
             graph_id=graph_id,
@@ -439,6 +441,7 @@ class MultiNodeTerrariumService(
             llm=llm,
             name=name,
             enroll=enroll,
+            **more,
         )
         if on_node == HOST_NODE:
             return info
@@ -505,21 +508,6 @@ class MultiNodeTerrariumService(
             await self._route_per_creature(
                 creature_id, lambda svc: svc.start_creature(creature_id)
             )
-
-    async def undo_start(self, creature_id: str) -> None:
-        """Take back a creature just added on a worker, with the session made for it.
-
-        One that is away, or too old to do that, removes the creature alone.
-        """
-        try:
-            await self._route_per_creature(
-                creature_id, lambda svc: svc.undo_start(creature_id)
-            )
-        except Exception:
-            with suppress(KeyError):  # it is not there any more
-                await self.remove_creature(creature_id)
-                return
-        self.forget_creature(creature_id)
 
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         waiting = await self.group.stop(creature_id)

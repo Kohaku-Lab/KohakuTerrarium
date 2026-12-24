@@ -18,9 +18,11 @@ from kohakuterrarium.api.auth.host_paths import (
     require_unlimited,
 )
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.errors import KTError, WorkspaceMoveError
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     machine_of,
+    place_to_read,
     resolve_creature_id,
 )
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
@@ -53,7 +55,11 @@ async def get_scratchpad(
     creature_id: str,
     service: TerrariumService = Depends(get_service),
 ):
-    cid = await resolve_creature_id(service, creature_id, session_id)
+    """Its entries by name; while its machine is away, the notes this server has."""
+    cid, copy = await place_to_read(service, session_id, creature_id)
+    if copy is not None:
+        notes = (await copy.memory())["notes"]
+        return {n["name"]: n["text"] for n in notes if n["where"] == SESSION}
     try:
         return await service.get_scratchpad(cid)
     except KeyError:

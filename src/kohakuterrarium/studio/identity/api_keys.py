@@ -5,7 +5,9 @@ from typing import Any
 
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS
+from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.api_keys import (
+    _keys_path,
     backend_api_key,
     list_api_keys,
 )
@@ -51,6 +53,11 @@ def key_provider_names() -> list[str]:
         or (backend.backend_type == "codex" and not backend.base_url)
     }
     return sorted(set(_provider_credentials(backends)) - by_login)
+
+
+def keys_place() -> str:
+    """The file the keys are saved in; empty when that is the keychain of the system."""
+    return "" if secret_store.active() else str(_keys_path())
 
 
 def list_keys_payload() -> list[dict[str, Any]]:

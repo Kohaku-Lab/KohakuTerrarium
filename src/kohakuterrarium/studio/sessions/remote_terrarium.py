@@ -1,6 +1,7 @@
 """Start Studio terrarium sessions on a selected laboratory worker."""
 
 import asyncio
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
+from kohakuterrarium.studio.sessions.undone_start import cut_off_told, undone_on_failure
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim_ids
 from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
@@ -74,53 +75,67 @@ async def start_remote_terrarium(
     models = await asyncio.to_thread(recipe_models, recipe)
     choose = choose_for_recipe(recipe_names(recipe))
     with claim_ids(service) as claim:
-        graph, creatures = await remote_service.apply_recipe(
-            remote_recipe,
-            pwd=pwd,
-            llm=llm,
-            persist=True,
-            start=not defaults,
-            taken_ids=await claim.take(on_node, choose),
-            models=models,
-        )
+        taken_ids = await claim.take(on_node, choose)
+        with cut_off_told(service, on_node, asked=False):
+            graph, creatures = await remote_service.apply_recipe(
+                remote_recipe,
+                pwd=pwd,
+                llm=llm,
+                persist=True,
+                taken_ids=taken_ids,
+                models=models,
+                defaults=defaults,
+            )
+        # A worker too old to do so leaves the defaults and the start to the host.
+        staged = bool(defaults) and not all(one.prepared for one in creatures)
         registered_ids: list[str] = []
 
         async def undo() -> None:
+            try:
+                await remote_service.discard_recipe(graph.graph_id)
+            except Exception:
+                # One that is away removes them when it is back.
+                for creature_id in registered_ids:
+                    with suppress(KeyError):
+                        await service.remove_creature(creature_id)
+                raise
             for creature_id in registered_ids:
-                if service._home.get(creature_id) == on_node:
-                    service._home.pop(creature_id, None)
-            await remote_service.discard_recipe(graph.graph_id)
+                service.forget_creature(creature_id)
 
-        async with undone_on_failure(undo):
-            elsewhere = await ids_elsewhere(service, on_node)
-            collisions = [
-                c.creature_id for c in creatures if c.creature_id in elsewhere
-            ]
-            if collisions:
-                raise ValueError(
-                    f"remote recipe creature_id collision: {collisions[0]!r}"
-                )
-            for creature in creatures:
-                service._home[creature.creature_id] = on_node
-                registered_ids.append(creature.creature_id)
-            for creature in creatures:
-                await initialize_modules(service, creature.creature_id, defaults)
-            if defaults:
+        with cut_off_told(service, on_node):
+            async with undone_on_failure(undo):
+                elsewhere = await ids_elsewhere(service, on_node)
+                collisions = [
+                    c.creature_id for c in creatures if c.creature_id in elsewhere
+                ]
+                if collisions:
+                    raise ValueError(
+                        f"remote recipe creature_id collision: {collisions[0]!r}"
+                    )
                 for creature in creatures:
-                    await service.start_creature(creature.creature_id)
-            requested_name = name.strip() if name and name.strip() else None
-            base_name = requested_name or recipe.name
-            existing_names = {
-                entry.get("name")
-                for session_id, entry in meta_for(service).items()
-                if session_id != graph.graph_id
-            }
-            session_name = base_name
-            suffix = 2
-            while session_name in existing_names:
-                session_name = f"{base_name} #{suffix}"
-                suffix += 1
-            created_at = datetime.now(timezone.utc).isoformat()
+                    service.take_in(creature, on_node)
+                    registered_ids.append(creature.creature_id)
+                if staged:
+                    for creature in creatures:
+                        await initialize_modules(
+                            service, creature.creature_id, defaults
+                        )
+                    with cut_off_told(service, on_node):
+                        for creature in creatures:
+                            await service.start_creature(creature.creature_id)
+        requested_name = name.strip() if name and name.strip() else None
+        base_name = requested_name or recipe.name
+        existing_names = {
+            entry.get("name")
+            for session_id, entry in meta_for(service).items()
+            if session_id != graph.graph_id
+        }
+        session_name = base_name
+        suffix = 2
+        while session_name in existing_names:
+            session_name = f"{base_name} #{suffix}"
+            suffix += 1
+        created_at = datetime.now(timezone.utc).isoformat()
     await _tell_name(service, on_node, graph.graph_id, session_name)
     meta_for(service)[graph.graph_id] = {
         "session_id": graph.graph_id,

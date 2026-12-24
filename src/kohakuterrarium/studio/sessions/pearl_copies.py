@@ -13,7 +13,11 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.laboratory.delivery.shelf import host_line
 from kohakuterrarium.session.machines import HOST_NODE
-from kohakuterrarium.session.pearls.deletion import record_hidden, show_hidden
+from kohakuterrarium.session.pearls.deletion import (
+    follow_deletion,
+    record_hidden,
+    show_hidden,
+)
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.deleting import is_connected, mirror_of
@@ -126,6 +130,24 @@ async def writer_of(
         await asyncio.to_thread(store.close, update_status=False)
 
 
+async def delete_in_mirror(
+    mirror: Any, path: Path, ids: tuple[str, ...], what: dict[str, str], made: Any
+) -> None:
+    """Delete a pearl from the copy of a session that runs on another machine.
+
+    ``made`` is what that machine recorded of it, None when it did not say.
+    """
+    file = path.resolve()
+    for session_id in ids:
+        mirrored = mirror is not None and mirror.path_of(session_id).resolve() == file
+        if mirrored and file.exists():
+            store = mirror.store_for(session_id)
+            args = what["creature"], what["pearl_id"], what["version_id"], made
+            await store.run(follow_deletion, store, *args)
+            await reindex(store)
+            return
+
+
 def owner_of(path: Path) -> str:
     """The other machine that goes on with a saved session, if one does."""
     node = str(read_session_meta(path, keys=("on_node",)).get("on_node") or "")
@@ -154,6 +176,7 @@ def _done(session_dir: Path, number: int) -> None:
 
 __all__ = [
     "PearlCopy",
+    "delete_in_mirror",
     "delete_there",
     "delete_waiting_pearls",
     "note_copy",

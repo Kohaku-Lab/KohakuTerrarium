@@ -8,7 +8,8 @@ with one that was started anew. The user sees one conversation: their own part a
 one line about the other one, and that one whole on the branch the line names. A picture
 that the worker still had to send is "away" until then and there afterwards. If nothing
 was said on the host, the conversation goes on with the whole answer. Until something is
-said, a line tells who was answering.
+said, a line tells who was answering. All the time the user can read what is kept beside
+the talk, and delete it.
 """
 
 import socket
@@ -33,6 +34,11 @@ TOKEN = "for-this-test"
 PICTURE = b"drawn on the desk"
 STEPS = [f"step {n:02}, " for n in range(1, 31)]
 ASKED = ["Hi", "Hello.", "Do all the steps"]
+KEPT = {
+    "texts": {"Shopping": "flour", "Old list": "sugar"},
+    "notes": {"taste": "taste of bay", "budget": "budget of bay"},
+    "pad": {"taste": "taste of bay"},
+}
 
 
 class Cable:
@@ -152,8 +158,11 @@ class Machines:
         clients = self.server.get("/api/lab/status")["clients"]
         return name in [one["node_id"] for one in clients]
 
-    def begin(self, folder) -> None:
-        """Talk to a creature on the desk until its cable is pulled."""
+    def begin(self, folder, mate=None) -> None:
+        """Talk to a creature on the desk until its cable is pulled.
+
+        With ``mate`` a second creature, on the host, is in one team with it.
+        """
         wait_until_sync(self.connected, what="the desk", timeout=90)
         made = self.server.post(
             "/api/sessions/active/creature",
@@ -166,6 +175,11 @@ class Machines:
         chat = self.chat = Chat(self.server, made["session_id"])
         chat.say("Hi")
         wait_until_sync(lambda: chat.shown() == ["Hi", "Hello."], what="Hello")
+        self._keep()
+        (self.desk.work / "list.txt").write_text("on the desk", encoding="utf-8")
+        assert (self.kept(), self.file()) == (KEPT, "on the desk")
+        if mate:
+            self._join_team(made, mate)
         chat.say("Do all the steps")
         wait_until_sync(lambda: chat.shown() == ASKED, what="the question")
         self.cable.pull()
@@ -173,6 +187,63 @@ class Machines:
         [path] = self.desk.sessions(".kohakutr")
         artifacts_folder(path).mkdir(exist_ok=True)
         (artifacts_folder(path) / "cat.png").write_bytes(PICTURE)
+
+    def _join_team(self, made: dict, mate) -> None:
+        body = {"config_path": str(mate), "pwd": str(mate), "on_node": "_host"}
+        other = self.server.post("/api/sessions/active/creature", body)
+        ends = [one["creatures"][0]["creature_id"] for one in (made, other)]
+        self.team = {one["session_id"]: end for one, end in zip((made, other), ends)}
+        path = f"/api/sessions/topology/{made['session_id']}/connect"
+        wire = {"sender": ends[0], "receiver": ends[1], "channel": "team"}
+        self.server.post(path, wire)
+
+    def _keep(self) -> None:
+        """Have the user put two texts and two notes beside the talk."""
+        session = f"/api/sessions/{self.chat.session_id}"
+        for title, content in KEPT["texts"].items():
+            text = {"kind": "doc", "title": title, "content": content}
+            self.server.post(f"{session}/creatures/bay/pearls", text)
+        for name, where in (("taste", "session"), ("budget", "team")):
+            note = {"name": name, "text": f"{name} of bay", "where": where}
+            path = f"{session}/creatures/bay/memory"
+            self.server.http.put(path, json=note).raise_for_status()
+
+    def pearls(self) -> dict[str, tuple[str, str]]:
+        """The address and the newest version of each text, by its title."""
+        session = f"/api/sessions/{self.chat.session_id}"
+        lists = self.server.get(f"{session}/pearls")["creatures"].items()
+        [(creature, found)] = [one for one in lists if one[1]["pearls"]]
+        assert self.server.get(f"{session}/creatures/bay/pearls") == found
+        at = f"{session}/creatures/{creature}/pearls"
+        return {
+            one["title"]: (
+                f"{at}/{one['pearl_id']}",
+                one["versions"][-1]["version_id"],
+            )
+            for one in found["pearls"]
+        }
+
+    def kept(self) -> dict:
+        """The texts and the notes, as a page reads them."""
+        session = f"/api/sessions/{self.chat.session_id}"
+        texts = {}
+        for title, (path, version) in self.pearls().items():
+            one = f"{path}/versions/{version}"
+            texts[title] = self.server.get(one)["text"]
+            content = self.server.http.get(f"{one}/content").content
+            assert content.decode() == texts[title]
+        memory = self.server.get(f"{session}/creatures/bay/memory")["notes"]
+        pad = self.server.get(f"{session}/creatures/bay/scratchpad")
+        return {
+            "texts": texts,
+            "notes": {note["name"]: note["text"] for note in memory},
+            "pad": pad,
+        }
+
+    def drives(self) -> int:
+        """How the server answers for the drives, which only the machine has."""
+        path = f"/api/sessions/{self.chat.session_id}/drives"
+        return self.server.http.get(path).status_code
 
     def picture(self, name: str = "cat.png") -> bytes | str:
         """What the page gets for a picture: its bytes, or why there are none."""
@@ -182,30 +253,52 @@ class Machines:
             return answer.content
         return answer.json().get("code") or "missing"
 
+    def file(self) -> str:
+        """What the page gets for a file of the folder the creature works in."""
+        where = {"session": self.chat.session_id, "creature": "bay"}
+        params = {"path": "list.txt", **where}
+        answer = self.server.http.get("/api/files/read", params=params).json()
+        return answer.get("content") or answer["code"]
+
+    def as_known_last(self) -> list[tuple[str, str]]:
+        """The creatures of the session, and where they were, while it is away."""
+        path = f"/api/sessions/active/{self.chat.session_id}/away"
+        answer = self.server.http.get(path)
+        rows = answer.json().get("creatures", []) if answer.is_success else []
+        return [(one["name"], one["home_node"]) for one in rows]
+
     def resume_here(self, node: str = "_host") -> None:
         path = f"/api/sessions/{self.chat.session_id}/resume"
-        assert self.picture() == "away"
+        assert (self.picture(), self.kept(), self.drives()) == ("away", KEPT, 404)
+        assert (self.as_known_last(), self.file()) == ([("bay", "desk")], "away")
         self.server.post(path, {"on_node": node})
         assert (self.picture(), self.chat.shown()) == ("away", ASKED)
         assert self.chat.left_by() == [("desk", True)]
+        assert (self.kept(), self.drives()) == (KEPT, 200)
+        assert self.as_known_last() == []
 
-    def come_back(self, *, restarted: bool = False) -> dict:
-        """Plug the cable in once the desk ended the answer; the line about it."""
+    def plug_in(self, *, restarted: bool = False) -> None:
+        """Plug the cable in once the desk ended the answer."""
         wait_until_sync(lambda: _has_all(self.desk), what="all steps", timeout=60)
         if restarted:
             self.worker.kill()
             self.worker = self.desk.start(*self._join)
         self.cable.plugged = True
         wait_until_sync(self.connected, what="the desk", timeout=90)
+
+    def come_back(self, *, restarted: bool = False) -> dict:
+        """Have the desk back after the user resumed elsewhere; the line about it."""
+        self.plug_in(restarted=restarted)
         wait_until_sync(lambda: self.picture() == PICTURE, what="the picture")
         wait_until_sync(self.chat.lines, what="the line", timeout=90)
         [line] = self.chat.lines()
         assert (self.picture(), self.picture("dog.png")) == (PICTURE, "missing")
+        assert self.kept() == KEPT
         return line
 
 
 @contextmanager
-def _in_the_middle_of_an_answer(tmp_path, process="same"):
+def _in_the_middle_of_an_answer(tmp_path, process="same", *, team=False):
     host = Kt(tmp_path / "host", ["On the host now."] * 3)
     # Whether the creatures of the host have a process of their own.
     host.env["KT_NODE_PROCESS"] = process
@@ -216,6 +309,12 @@ def _in_the_middle_of_an_answer(tmp_path, process="same"):
     (folder / "config.yaml").write_text(
         "name: bay\nsystem_prompt: You help.\n", encoding="utf-8"
     )
+    mate = desk.home / "perch" if team else None
+    if mate:
+        mate.mkdir()
+        (mate / "config.yaml").write_text(
+            "name: perch\nsystem_prompt: You help.\n", encoding="utf-8"
+        )
     door = free_port()
     options = ("--dev", "--mode", "lab-host", "--lab-token", TOKEN)
     options += ("--lab-bind", f"127.0.0.1:{door}")
@@ -225,7 +324,7 @@ def _in_the_middle_of_an_answer(tmp_path, process="same"):
         both = Machines(server, desk, cable, join)
         both.door = f"ws://127.0.0.1:{door}"
         try:
-            both.begin(folder)
+            both.begin(folder, mate)
             yield both
         finally:
             both.worker.kill()
@@ -300,3 +399,29 @@ def test_it_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, again, n
             what="the next answer",
         )
         assert chat.shown()[:-2] == (here if again else whole)
+
+
+def test_what_is_kept_beside_the_talk_is_there_without_its_machine(tmp_path):
+    with _in_the_middle_of_an_answer(tmp_path, team=True) as both:
+        server = both.server
+        assert both.kept() == KEPT
+        for session_id in both.team:
+            found = server.get(f"/api/sessions/{session_id}/pearls")["creatures"]
+            assert set(found) == set(both.team.values())
+        listed = both.pearls()
+        path, version = listed["Shopping"]
+        mine = {"based_on": version, "content": "flour, eggs"}
+        refused = server.http.post(f"{path}/versions", json=mine)
+        assert (refused.status_code, "desk" in refused.text) == (404, True)
+        gone = server.http.delete(listed["Old list"][0]).json()
+        assert (gone["node"], gone["node_waits"]) == ("desk", True)
+        assert [one["title"] for one in gone["pearls"]] == ["Shopping"]
+        left = {**KEPT, "texts": {"Shopping": "flour"}}
+        assert both.kept() == left
+
+        both.plug_in()
+        whole = [*ASKED, "".join(STEPS)]
+        wait_until_sync(lambda: both.chat.shown() == whole, what="the answer")
+        wait_until_sync(lambda: both.kept() == left, what="the deletion")
+        server.post(f"{path}/versions", mine)
+        assert both.kept() == {**KEPT, "texts": {"Shopping": "flour, eggs"}}

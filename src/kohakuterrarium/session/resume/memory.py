@@ -9,7 +9,9 @@ from kohakuterrarium.core.memory.model import (
     NoteChange,
     Pair,
 )
+from kohakuterrarium.core.memory.team.board import saved_notes
 from kohakuterrarium.core.scratchpad import Scratchpad, split_saved
+from kohakuterrarium.session.machines import TEAM_KEY
 
 
 def _note_events(store: Any, agent: str) -> list[dict]:
@@ -59,3 +61,25 @@ def restore_scratchpad(
     pad.restore_code(code)
     pad.notes.load(changes, seen)
     return len(pad.notes)
+
+
+def saved_memory(
+    store: Any, agent: str, branch_view: dict[int, int] | None
+) -> dict[str, Any]:
+    """The notes of ``agent`` on a branch and those of its team, the newest first.
+
+    As a running creature answers, but for the notes kept for later sessions: those
+    are on its machine alone.
+    """
+    pad = Scratchpad()
+    restore_scratchpad(store, agent, pad)
+    digest = store.event_digest(agent)
+    with store.digest_lock:
+        path = set(digest.select(branch_view).items())
+    notes = [*reversed(pad.notes.at(path).values()), *reversed(saved_notes(store))]
+    meta = store.load_meta()
+    return {
+        "notes": [note.to_dict() for note in notes],
+        "kept": None,
+        "team": len(meta.get("agents") or ()) > 1 or bool(meta.get(TEAM_KEY)),
+    }

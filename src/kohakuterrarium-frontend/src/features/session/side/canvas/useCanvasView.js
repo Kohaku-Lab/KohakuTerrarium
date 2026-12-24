@@ -199,19 +199,27 @@ export function useCanvasView() {
     }
   }
 
+  /** Why something about `pearl` failed, for a sentence that says what did. */
+  function why(error, pearl) {
+    const machine = canvas.awayFrom(pearl)
+    if (machine) return t("machine.away", { machine })
+    return error?.response?.data?.detail || error?.message || String(error)
+  }
+
   /** Start to change the text of the open pearl. */
   async function edit() {
-    const { key, scope, pearl_id, latest, title } = active.value.pearl
+    const { key, scope, pearl_id, latest, kind, title } = active.value.pearl
     try {
       const { text, html } = await pearlsAPI.version(scope, pearl_id, latest.version_id)
       if (!canvas.pearls.drafts[key])
-        canvas.pearls.setDraft(key, { basedOn: latest.version_id, title, content: text ?? html })
+        canvas.pearls.setDraft(key, {
+          basedOn: latest.version_id,
+          kind,
+          title,
+          content: text ?? html,
+        })
     } catch (error) {
-      ElMessage.error(
-        t("pearl.loadFailed", {
-          error: error?.response?.data?.detail || error?.message || String(error),
-        }),
-      )
+      ElMessage.error(t("pearl.loadFailed", { error: why(error, active.value.pearl) }))
     }
   }
 
@@ -241,8 +249,7 @@ export function useCanvasView() {
       const { path } = await filesAPI.saveNew(pearl.scope, name, blob)
       ElMessage.success(t("pearl.savedAs", { path }))
     } catch (error) {
-      const text = error?.response?.data?.detail || error?.message || String(error)
-      ElMessage.error(t("pearl.saveFailed", { error: text }))
+      ElMessage.error(t("pearl.saveFailed", { error: why(error, pearl) }))
     }
   }
 
@@ -266,16 +273,24 @@ export function useCanvasView() {
     return copyText(local.content)
   }
 
+  /** Make the open version the newest one; a text waits as a draft while its machine is away. */
   async function restore() {
+    const { pearl } = active.value
+    const { version_id: id, title } = version.value
     restoring.value = true
     try {
-      await canvas.pearls.restore(active.value.pearl, version.value.version_id)
+      const machine = canvas.awayFrom(pearl)
+      if (machine && ["doc", "code"].includes(pearl.kind)) {
+        const { text } = await pearlsAPI.version(pearl.scope, pearl.pearl_id, id)
+        const basedOn = pearl.latest.version_id
+        const { kind } = pearl
+        canvas.pearls.setDraft(pearl.key, { basedOn, kind, title, content: text, waits: true })
+        // A phone has no editor that says it.
+        if (ctx.phone.value) ElMessage.info(t("pearl.waits", { machine }))
+        canvas.select(pearl.key)
+      } else await canvas.pearls.restore(pearl, id)
     } catch (error) {
-      ElMessage.error(
-        t("pearl.restoreFailed", {
-          error: error?.response?.data?.detail || error?.message || String(error),
-        }),
-      )
+      ElMessage.error(t("pearl.restoreFailed", { error: why(error, pearl) }))
     } finally {
       restoring.value = false
     }

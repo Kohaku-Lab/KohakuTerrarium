@@ -27,7 +27,7 @@ A goal is something a creature keeps working on over many turns until it is reac
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Allow goals on this KT | Settings → **Creature runtime** → **Registrations** → `goal` | | `kt config drive set registration:goal on` |
+| Allow goals on this KT | Settings → **Creature runtime** → **Kinds of Drives** → `goal` | | `kt config drive set registration:goal on` |
 | Give a creature `/goal` | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
 | Set a goal | `/goal <objective>` in the chat, or **Drives** → **Create Goal** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
 | Pause, change or end it | **Drives** | Work | `kt drive` |

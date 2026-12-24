@@ -295,6 +295,12 @@ class TestApiSettingsJourney:
         providers = {p["provider"]: p for p in resp.json()["providers"]}
         assert providers["acme"]["has_key"] is True
         assert providers["acme"]["masked_key"] == "acme...1234"
+        # The files the page names are those that hold what was just saved.
+        assert "acme-secret-key-1234" in Path(resp.json()["stored_in"]).read_text(
+            encoding="utf-8"
+        )
+        presets = client.get("/api/settings/backends").json()["stored_in"]
+        assert "acme" in Path(presets).read_text(encoding="utf-8")
 
         resp = client.get("/api/settings/backends")
         backends = {b["name"]: b for b in resp.json()["backends"]}

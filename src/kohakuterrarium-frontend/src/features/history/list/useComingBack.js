@@ -1,11 +1,12 @@
 /**
- * Reads a list of saved sessions again every few seconds as long as one of its `rows`
- * is a session that the server is still bringing back after a restart.
+ * Reads a list of saved sessions again now and then as long as one of its `rows` is a
+ * session that the server is still bringing back after a restart. One that is back is in
+ * the open list at once; this finds those that did not come back.
  */
 
 import { computed, onBeforeUnmount, watch } from "vue"
 
-const AGAIN_MS = 2500
+const AGAIN_MS = 15000
 
 export function useComingBack(rows, read) {
   const waits = computed(() => rows.value.some((row) => row.status === "coming"))

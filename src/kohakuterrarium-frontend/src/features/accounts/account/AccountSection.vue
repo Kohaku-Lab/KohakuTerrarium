@@ -4,7 +4,7 @@
     <div class="kt-v2-card p-4 flex items-center gap-3">
       <span class="i-carbon-user-avatar text-iolite text-2xl shrink-0" aria-hidden="true" />
       <div class="flex-1 min-w-0">
-        <div class="font-medium text-warm-700 dark:text-warm-200 truncate">
+        <div class="font-medium text-warm-700 dark:text-warm-200 break-words">
           {{ t("auth.account.signedInAs", { username: user?.username || "" }) }}
         </div>
         <div class="kt-text-caption text-warm-400 flex items-center gap-2 flex-wrap">

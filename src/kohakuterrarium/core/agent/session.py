@@ -75,6 +75,11 @@ class AgentSessionMixin:
         self._resume_events_loader = None
         self._resume_events = events
 
+    @property
+    def _resume_events_wait(self) -> bool:
+        """Whether there is saved history to replay, without reading it."""
+        return self._resume_events_loader is not None or bool(self._resume_events)
+
     def _defer_resume_events(self, loader: Callable[[], list[dict]]) -> None:
         """Have ``loader`` supply the replayable history when it is first wanted."""
         self._resume_events = None

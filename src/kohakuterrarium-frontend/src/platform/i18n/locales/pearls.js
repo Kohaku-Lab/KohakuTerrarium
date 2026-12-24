@@ -44,6 +44,14 @@ export default {
     "pearl.noText": "A pearl cannot be empty.",
     "pearl.newer": "{name} made version {n} while you were editing.",
     "pearl.newerYours": "Version {n} was made while you were editing.",
+    "pearl.waits": "{machine} is not connected. Your text is kept here and saved once it is back.",
+    "pearl.keptAnew": "The pearl was deleted meanwhile, so your text is kept as a new one.",
+    "pearl.waitsStopped": "This session was stopped. Your text is saved when it runs again.",
+    "pearl.nowhere":
+      "Its session or creature no longer exists, so your text cannot be saved. Download it to keep it.",
+    "pearl.waitsTitled":
+      "Your text in {titles} is kept here and saved when the session runs again.",
+    "pearl.discard": "Discard",
     "pearl.compareMine": "Compare",
     "pearl.takeNewer": "Use the new one",
     "pearl.keepMine": "Keep mine",
@@ -124,6 +132,12 @@ export default {
     "pearl.noText": "珍珠不能是空的。",
     "pearl.newer": "你編輯的時候，{name} 做了第 {n} 版。",
     "pearl.newerYours": "你編輯的時候，多了第 {n} 版。",
+    "pearl.waits": "{machine} 不在線。你寫的內容留在這裡，它回來後就會儲存。",
+    "pearl.keptAnew": "這顆珍珠已被刪除，所以你寫的內容存成了一顆新的。",
+    "pearl.waitsStopped": "這個工作階段已停止。它再次執行時就會儲存你寫的內容。",
+    "pearl.nowhere": "它的工作階段或生物已經不存在，你寫的內容無法儲存。想保留的話請下載。",
+    "pearl.waitsTitled": "你在 {titles} 寫的內容留在這裡，工作階段再次執行時就會儲存。",
+    "pearl.discard": "捨棄",
     "pearl.compareMine": "比較",
     "pearl.takeNewer": "用新的那版",
     "pearl.keepMine": "保留我的",
@@ -204,6 +218,12 @@ export default {
     "pearl.noText": "珍珠不能是空的。",
     "pearl.newer": "你编辑的时候，{name} 做了第 {n} 版。",
     "pearl.newerYours": "你编辑的时候，多了第 {n} 版。",
+    "pearl.waits": "{machine} 不在线。你写的内容留在这里，它回来后就会保存。",
+    "pearl.keptAnew": "这颗珍珠已被删除，所以你写的内容存成了一颗新的。",
+    "pearl.waitsStopped": "这个会话已停止。它再次运行时就会保存你写的内容。",
+    "pearl.nowhere": "它的会话或生物已经不存在，你写的内容无法保存。想保留的话请下载。",
+    "pearl.waitsTitled": "你在 {titles} 写的内容留在这里，会话再次运行时就会保存。",
+    "pearl.discard": "舍弃",
     "pearl.compareMine": "比较",
     "pearl.takeNewer": "用新的那版",
     "pearl.keepMine": "保留我的",
@@ -285,6 +305,15 @@ export default {
     "pearl.noText": "パールを空にはできません。",
     "pearl.newer": "編集中に {name} が第 {n} 版を作りました。",
     "pearl.newerYours": "編集中に第 {n} 版が作られました。",
+    "pearl.waits": "{machine} は接続されていません。書いた内容はここに残り、戻ると保存されます。",
+    "pearl.keptAnew": "このパールは削除されていたため、書いた内容は新しいパールとして残しました。",
+    "pearl.waitsStopped":
+      "このセッションは停止しています。次に動いたときに、書いた内容が保存されます。",
+    "pearl.nowhere":
+      "セッションまたはクリーチャーがもうないため、書いた内容を保存できません。残すにはダウンロードしてください。",
+    "pearl.waitsTitled":
+      "{titles} に書いた内容はここに残っていて、セッションが次に動いたときに保存されます。",
+    "pearl.discard": "破棄",
     "pearl.compareMine": "比べる",
     "pearl.takeNewer": "新しい版を使う",
     "pearl.keepMine": "自分の版を残す",
@@ -366,6 +395,15 @@ export default {
     "pearl.noText": "진주는 비워 둘 수 없습니다.",
     "pearl.newer": "편집하는 동안 {name}이(가) 버전 {n}을 만들었습니다.",
     "pearl.newerYours": "편집하는 동안 버전 {n}이 만들어졌습니다.",
+    "pearl.waits":
+      "{machine}이(가) 연결되어 있지 않습니다. 작성한 내용은 여기에 남아 있으며, 돌아오면 저장됩니다.",
+    "pearl.keptAnew": "그사이 진주가 삭제되어 작성한 내용을 새 진주로 남겼습니다.",
+    "pearl.waitsStopped": "이 세션은 중지되었습니다. 다시 실행되면 작성한 내용이 저장됩니다.",
+    "pearl.nowhere":
+      "세션이나 크리처가 더 이상 없어 작성한 내용을 저장할 수 없습니다. 남기려면 다운로드하세요.",
+    "pearl.waitsTitled":
+      "{titles}에 작성한 내용은 여기에 남아 있으며, 세션이 다시 실행되면 저장됩니다.",
+    "pearl.discard": "버리기",
     "pearl.compareMine": "비교",
     "pearl.takeNewer": "새 버전 사용",
     "pearl.keepMine": "내 것 유지",
@@ -447,6 +485,17 @@ export default {
     "pearl.noText": "Eine Perle darf nicht leer sein.",
     "pearl.newer": "{name} hat Version {n} gemacht, während du geschrieben hast.",
     "pearl.newerYours": "Version {n} ist entstanden, während du geschrieben hast.",
+    "pearl.waits":
+      "{machine} ist nicht verbunden. Dein Text bleibt hier und wird gespeichert, sobald {machine} zurück ist.",
+    "pearl.keptAnew":
+      "Die Perle wurde inzwischen gelöscht, dein Text ist als neue Perle gespeichert.",
+    "pearl.waitsStopped":
+      "Diese Sitzung wurde gestoppt. Dein Text wird gespeichert, sobald sie wieder läuft.",
+    "pearl.nowhere":
+      "Die Sitzung oder die Kreatur gibt es nicht mehr, dein Text kann nicht gespeichert werden. Lade ihn herunter, um ihn zu behalten.",
+    "pearl.waitsTitled":
+      "Dein Text in {titles} bleibt hier und wird gespeichert, sobald die Sitzung wieder läuft.",
+    "pearl.discard": "Verwerfen",
     "pearl.compareMine": "Vergleichen",
     "pearl.takeNewer": "Die neue nehmen",
     "pearl.keepMine": "Meine behalten",
@@ -471,7 +520,7 @@ export default {
     "pearl.change.changed": "Geändert",
     "pearl.change.edited": "{n} Änderungen",
     "pearl.change.editedOne": "1 Änderung",
-    "pearl.change.replaced": "Neu gemacht",
+    "pearl.change.replaced": "Ersetzt",
     "pearl.change.updated": "Aktualisiert",
     "pearl.change.data": "Neue Daten",
     "pearl.change.renamed": "Umbenannt",

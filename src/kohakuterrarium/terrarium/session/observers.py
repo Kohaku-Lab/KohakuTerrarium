@@ -5,7 +5,8 @@ which calls each listener ``(graph_id, store)`` whenever a graph gets a store
 it did not hold before or a different store than it held (graph merges and
 splits re-key stores this way). ``saved`` listeners are called the same way
 after each graph checkpoint, ``gone`` listeners when a graph gives up its
-store. Higher tiers (the Lab worker, Studio's
+store, ``emptied`` ones when the last creature of a graph was removed, before
+the store closes. Higher tiers (the Lab worker, Studio's
 live-session list) subscribe without the engine knowing about them.
 """
 
@@ -26,6 +27,7 @@ class ObservingSessionStores(dict):
         self._listeners: list[StoreListener] = []
         self._save_listeners: list[StoreListener] = []
         self._gone_listeners: list[StoreListener] = []
+        self._emptied_listeners: list[StoreListener] = []
 
     def __setitem__(self, key, value) -> None:
         changed = self.get(key) is not value
@@ -45,6 +47,11 @@ class ObservingSessionStores(dict):
         if key in self:
             self._call(self._save_listeners, key, self[key])
 
+    def announce_emptied(self, key: str) -> None:
+        """Tell the ``emptied`` listeners that no creature of the graph is left."""
+        if key in self:
+            self._call(self._emptied_listeners, key, self[key])
+
     @staticmethod
     def _call(listeners: list[StoreListener], key: str, value: Any) -> None:
         for listener in list(listeners):
@@ -60,6 +67,7 @@ def observe_session_stores(
     *,
     saved: StoreListener | None = None,
     gone: StoreListener | None = None,
+    emptied: StoreListener | None = None,
 ) -> ObservingSessionStores:
     """Subscribe the listeners to ``engine``'s stores; idempotent per listener."""
     existing = getattr(engine, "_session_stores", None)
@@ -74,4 +82,6 @@ def observe_session_stores(
         observing._save_listeners.append(saved)
     if gone is not None and gone not in observing._gone_listeners:
         observing._gone_listeners.append(gone)
+    if emptied is not None and emptied not in observing._emptied_listeners:
+        observing._emptied_listeners.append(emptied)
     return observing

@@ -157,6 +157,7 @@ async def start_terrarium(
         except BaseException:
             store.close(update_status=False)
             raise
+        engine._owned_sessions.add(sid)
         created = str(store.path) if is_new else None
         stores_for(service)[sid] = store
         _index_hooks.attach(sid, store, sess_dir)

@@ -16,14 +16,19 @@
       <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
     </div>
     <div v-else-if="repliedValues?.text" class="text-sm text-warm-500 italic px-1 whitespace-pre-wrap break-words" data-test="ui-event-answer">→ {{ repliedValues.text }}</div>
+    <div v-else-if="unsent" class="text-sm px-1" data-test="ui-event-unsent">
+      <div class="text-xs text-warm-500 dark:text-warm-400">{{ t("chat.widget.unsent") }}</div>
+      <div class="whitespace-pre-wrap break-words select-text">{{ unsent }}</div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { ElButton, ElInput } from "element-plus"
 
 import { useResolution } from "./legacyShared.js"
+import { keepTypedAnswer, typedAnswer } from "./typedAnswers.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -33,8 +38,11 @@ const props = defineProps({
 
 const { t } = useI18n()
 const spec = computed(() => props.widget.spec || {})
-const { isResolved, resolvedLabel, repliedValues } = useResolution(props)
-const textValue = ref(spec.value.default || "")
+const { isResolved, resolvedLabel, repliedActionId, repliedValues } = useResolution(props)
+const textValue = ref(typedAnswer(props.widget.id) || spec.value.default || "")
+watch(textValue, (text) => keepTypedAnswer(props.widget.id, text))
+// What was typed when the question ended without this answer; pressing Cancel gave it up.
+const unsent = computed(() => (repliedActionId.value ? "" : typedAnswer(props.widget.id)))
 
 function onSubmit() {
   if (!textValue.value.trim()) return

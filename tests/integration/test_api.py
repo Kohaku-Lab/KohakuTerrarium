@@ -59,7 +59,6 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
-from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
@@ -421,11 +420,11 @@ class TestApiIntegration:
         (ext_src / "creatures" / "shorty-plus").mkdir(parents=True)
         (ext_src / "kohaku.yaml").write_text(
             "name: shorthand-pkg-extended\nversion: 1.0.0\n"
-            "creatures:\n  - name: shorty-plus\n",
+            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n",
             encoding="utf-8",
         )
         (ext_src / "creatures" / "shorty-plus" / "config.yaml").write_text(
-            "name: shorty-plus\ndescription: sibling creature\nsystem_prompt: probe\n",
+            "name: shorty-plus\nsystem_prompt: probe\n",
             encoding="utf-8",
         )
         resp = client.post(
@@ -437,6 +436,11 @@ class TestApiIntegration:
         resp = client.get("/api/configs/creatures")
         assert resp.status_code == 200
         sibling_refs = {e["name"]: e["path"] for e in resp.json()}
+        # What a creature is for is said in its config or in the manifest.
+        for listed in (resp.json(), client.get("/api/registry").json()):
+            purposes = {e["name"]: e["description"] for e in listed}
+            assert purposes["shorty"] == "shorthand creature"
+            assert purposes["shorty-plus"] == "sibling creature"
         assert sibling_refs["shorty"] == "@shorthand-pkg/creatures/shorty"
         assert (
             sibling_refs["shorty-plus"]
@@ -1035,6 +1039,7 @@ class TestApiIntegration:
         assert resp.json() == []
         # Unknown id on the unified + legacy getters → 404.
         assert client.get("/api/sessions/active/ghost-id").status_code == 404
+        assert client.get("/api/sessions/active/ghost-id/away").status_code == 404
         assert client.get("/api/sessions/active/agents/ghost-id").status_code == 404
 
         # Metrics now reports one running solo creature.
@@ -3777,8 +3782,7 @@ terrarium:
                 asked.setattr("builtins.input", lambda _: "0")
                 with redirect_stdout(said):
                     resolve_session(None)
-                rows = re.findall(r"^  \d+\. (\S+)", said.getvalue(), re.M)
-            return {normalize_session_stem(Path(row)) for row in rows}
+                return set(re.findall(r"(\S+)  \d{4}-\d\d-\d\d ", said.getvalue()))
 
         apart = listed()
         [dave_file] = listed(search="walrus")

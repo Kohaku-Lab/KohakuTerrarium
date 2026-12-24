@@ -239,6 +239,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "a",
+        "add a creature",
+        GRAPH,
+        (("a", "graph_add"),),
+        _can("add", "add creature"),
+        page="graph",
+    ),
+    Key(
         "n",
         "a new channel",
         GRAPH,
@@ -252,14 +260,6 @@ KEYS = (
         GRAPH,
         (("u", "graph_undo"),),
         _can("undo", "undo"),
-        page="graph",
-    ),
-    Key(
-        "a",
-        "add a creature",
-        GRAPH,
-        (("a", "graph_add"),),
-        _can("add", "add creature"),
         page="graph",
     ),
     Key(

@@ -291,11 +291,8 @@ class TestStartTerrarium:
         try:
             sess = await lifecycle.start_terrarium(svc, config=cfg)
             sid = sess.session_id
-            # One store file, owned by Studio — the engine minted (and
-            # therefore owns) nothing.
             files = list(session_dir.glob("*.kohakutr"))
             assert [f.name for f in files] == [f"{sid}.kohakutr"]
-            assert engine._owned_sessions == set()
             store = lifecycle.get_session_store(svc, sid)
             assert store is not None
             assert engine._session_stores[sid] is store

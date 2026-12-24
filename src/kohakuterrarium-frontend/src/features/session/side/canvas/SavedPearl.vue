@@ -3,7 +3,7 @@
     <header class="kt-v2-line shrink-0 flex items-center gap-1 min-h-11 px-2 border-b">
       <button v-if="!isCompact" type="button" class="shrink-0 w-9 h-9 grid place-items-center rounded-lg text-warm-500 hover:bg-warm-500/10" :title="t('common.back')" :aria-label="t('common.back')" data-test="saved-pearl-back" @click="$emit('back')"><span class="i-carbon-arrow-left" /></button>
       <span v-if="shown" class="min-w-0 flex-1 text-left" :class="isCompact ? 'pl-2' : ''">
-        <b class="block truncate text-[13px] leading-[18px] font-medium text-warm-800 dark:text-warm-100">{{ shown.title || t("pearl.name") }}</b>
+        <b class="block truncate text-[13px] leading-[18px] font-medium text-warm-800 dark:text-warm-100" :title="shown.title">{{ shown.title || t("pearl.name") }}</b>
         <small class="block truncate text-xs leading-4 text-warm-500">{{ [t(`pearl.kind.${shown.kind}`), t("pearl.version", { n: shown.number }), t("pearl.savedCopy")].join(" · ") }}</small>
       </span>
       <span v-else class="flex-1" />

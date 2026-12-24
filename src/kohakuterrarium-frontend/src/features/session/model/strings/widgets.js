@@ -21,6 +21,8 @@ export default {
     "widget.channels.members": "{n} members",
     "widget.channels.peek": "Peek beside chat",
     "widget.channels.last": "{sender}: {text}",
+    "widget.drives.away":
+      "{machine} is not connected. Its drives may be missing here or have changed since.",
     "widget.drives.empty": "No drives in this session.",
     "widget.jobs.empty": "Nothing running.",
     "widget.jobs.subagent": "sub-agent",
@@ -65,6 +67,7 @@ export default {
     "widget.channels.members": "{n} 位成員",
     "widget.channels.peek": "在聊天旁檢視",
     "widget.channels.last": "{sender}：{text}",
+    "widget.drives.away": "{machine} 不在線。它的驅動可能沒有列出，或已經有變化。",
     "widget.drives.empty": "此工作階段沒有驅動。",
     "widget.jobs.empty": "目前沒有執行中的工作。",
     "widget.jobs.subagent": "子代理",
@@ -109,6 +112,7 @@ export default {
     "widget.channels.members": "{n} 位成员",
     "widget.channels.peek": "在聊天旁查看",
     "widget.channels.last": "{sender}：{text}",
+    "widget.drives.away": "{machine} 不在线。它的驱动可能没有列出，或已经有变化。",
     "widget.drives.empty": "此会话没有驱动。",
     "widget.jobs.empty": "当前没有运行中的任务。",
     "widget.jobs.subagent": "子智能体",
@@ -153,6 +157,8 @@ export default {
     "widget.channels.members": "メンバー {n}",
     "widget.channels.peek": "チャットの横に表示",
     "widget.channels.last": "{sender}：{text}",
+    "widget.drives.away":
+      "{machine} は接続されていません。そのドライブは表示されていないか、変わっている可能性があります。",
     "widget.drives.empty": "このセッションにドライブはありません。",
     "widget.jobs.empty": "実行中のものはありません。",
     "widget.jobs.subagent": "サブエージェント",
@@ -197,6 +203,8 @@ export default {
     "widget.channels.members": "구성원 {n}",
     "widget.channels.peek": "채팅 옆에서 보기",
     "widget.channels.last": "{sender}: {text}",
+    "widget.drives.away":
+      "{machine}이(가) 연결되어 있지 않습니다. 해당 드라이브가 표시되지 않거나 그 사이 바뀌었을 수 있습니다.",
     "widget.drives.empty": "이 세션에는 드라이브가 없습니다.",
     "widget.jobs.empty": "실행 중인 것이 없습니다.",
     "widget.jobs.subagent": "하위 에이전트",
@@ -241,6 +249,8 @@ export default {
     "widget.channels.members": "{n} Mitglieder",
     "widget.channels.peek": "Neben dem Chat ansehen",
     "widget.channels.last": "{sender}: {text}",
+    "widget.drives.away":
+      "{machine} ist nicht verbunden. Drives von dort fehlen hier vielleicht oder haben sich geändert.",
     "widget.drives.empty": "Keine Drives in dieser Sitzung.",
     "widget.jobs.empty": "Es läuft nichts.",
     "widget.jobs.subagent": "Sub-Agent",

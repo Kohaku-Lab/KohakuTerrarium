@@ -503,7 +503,7 @@ describe("LabPage on a desktop", () => {
       total: 1,
       sessions: [{ name: "s_1", stop_reason: "crash" }],
     })
-    await vi.advanceTimersByTimeAsync(3000)
+    await vi.advanceTimersByTimeAsync(15000)
     vi.useRealTimers()
     expect(w.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
   })

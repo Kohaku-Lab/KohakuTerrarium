@@ -179,7 +179,7 @@ def _went_on_in(path: str) -> list[str]:
     return found
 
 
-def _drop_merged(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+def drop_merged(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     """``rows`` without sessions that went on in one with a row, and what became of those.
 
     Requires blocking. A file that cannot be read keeps its row.
@@ -222,7 +222,7 @@ async def restore_live_sessions(
         if run_state.BOOT_ID not in (row.get("claimed_by"), row.get("boot_id"))
         and not _hosted_by_another_server(row)
     ]
-    left, outcomes = await asyncio.to_thread(_drop_merged, left)
+    left, outcomes = await asyncio.to_thread(drop_merged, left)
     for row in left:
         if _held_elsewhere(row["path"]):
             continue

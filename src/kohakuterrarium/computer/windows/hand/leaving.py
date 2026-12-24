@@ -17,7 +17,7 @@ def close_programs(api, desk) -> list[str]:
     if not left:
         return []
     api.unbind_children()
-    stay = _with_what_they_started(api, {api.process_of(window) for window in left})
+    stay = with_what_they_started(api, {api.process_of(window) for window in left})
     for process in api.children() - stay:
         api.end(process)
     for window in left:
@@ -29,7 +29,8 @@ def _own_windows(api, desk) -> list[int]:
     return [w for w in api.windows() if desk.is_own(w) and api.title(w)]
 
 
-def _with_what_they_started(api, processes: set[int]) -> set[int]:
+def with_what_they_started(api, processes: set[int]) -> set[int]:
+    """``processes`` and all that was started below them and still runs."""
     parents, found = api.parents(), set(processes)
     while more := {child for child, by in parents.items() if by in found} - found:
         found |= more

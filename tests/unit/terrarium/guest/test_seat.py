@@ -176,13 +176,12 @@ class TestLeave:
         await until(lambda: seat_of(engine, "guest_1") is None)
         assert engine._dismissed_guests == set()
 
-    async def test_guest_goes_when_the_last_creature_goes(self, graph, monkeypatch):
+    async def test_guest_goes_when_the_last_creature_goes(self, graph):
         engine, ada, bob = graph
-        monkeypatch.setattr(seat_mod, "_LOOKS_EVERY", 0.01)
         await seat(engine, ada)
         await engine.remove_creature(bob)
+        assert seat_of(engine, "guest_1") is not None
         await engine.remove_creature(ada)
-        await until(lambda: len(engine._creatures) == 0)
         assert engine.list_graphs() == []
 
 

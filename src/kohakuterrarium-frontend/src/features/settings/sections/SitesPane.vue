@@ -34,8 +34,8 @@
         <thead>
           <tr class="kt-text-caption uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
             <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
-            <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.status") }}</th>
-            <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.creatures") }}</th>
+            <th class="text-left py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.status") }}</th>
+            <th class="text-right py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.creatures") }}</th>
             <th class="text-left py-2 px-3">{{ t("cluster.login.header") }}</th>
             <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.actions") }}</th>
           </tr>
@@ -43,12 +43,12 @@
         <tbody>
           <template v-for="site in cluster.sites" :key="site.nodeId">
             <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
-              <td class="py-2 px-3 flex items-center gap-2">
+              <td class="py-2 px-3">
                 <SiteChip :node-id="site.nodeId" always-show />
-                <span class="text-warm-700 dark:text-warm-200 font-mono kt-text-caption">{{ site.nodeId }}</span>
+                <span v-if="site.isHost" class="ml-2 text-warm-700 dark:text-warm-200 font-mono kt-text-caption">{{ site.nodeId }}</span>
               </td>
               <td class="py-2 px-3">
-                <span class="inline-flex items-center gap-1">
+                <span class="inline-flex items-center gap-1 whitespace-nowrap">
                   <span class="w-1.5 h-1.5 rounded-full" :class="machineStatus(site).dot" />
                   <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
                 </span>

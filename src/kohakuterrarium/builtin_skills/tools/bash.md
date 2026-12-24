@@ -40,6 +40,12 @@ Runs a command and returns its combined output and exit status.
 2. `KT_SHELL_PATH`
 3. Platform discovery
 
+### What a command leaves running
+
+A program that is still running when its command has finished goes on, such as a
+server started with `&`. A stop or a `timeout` ends the command and everything
+it started.
+
 ### Missing shells
 
 If the requested shell is missing, the error names the shells that are

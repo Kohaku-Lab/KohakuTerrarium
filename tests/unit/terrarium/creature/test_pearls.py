@@ -12,6 +12,7 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundE
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.artifact_use import session_files_in
 from kohakuterrarium.terrarium.creature.pearls import (
     creature_pearls,
     delete_pearl,
@@ -308,8 +309,7 @@ async def test_a_deleted_pearl_leaves_only_files_that_something_else_shows(
     left = await delete_pearl(creature, store, wid)
     assert [(one["title"], one["in_chat"]) for one in left["pearls"]] == [("cat", True)]
     await delete_pearl(creature, store, "i_1")
-    files = [file for file in store.artifacts_dir.rglob("*") if file.stat().st_size]
-    kept = {file for file in files if file.is_file()}
+    kept = set(session_files_in(store.artifacts_dir))
     assert kept == {store.artifacts_dir / shared, store.artifacts_dir / picture}
 
     # The deletion is told instead of the change before it, on any branch.
