@@ -3,8 +3,9 @@
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.given.files import own_copy
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.llm.media.reference import session_media_path
+from kohakuterrarium.llm.media.sounds import sound_types
 from kohakuterrarium.llm.message import ImagePart, TextPart, content_part_from_dict
 from kohakuterrarium.llm.model_registry import sees_pictures
 from kohakuterrarium.llm.profiles.types import model_identity_for
@@ -25,13 +26,18 @@ def agent_sees(agent: Any) -> bool:
     return llm_sees(getattr(agent, "llm", None))
 
 
+def llm_hears(llm: Any) -> dict[str, str]:
+    """The kinds of sound a model gets, with their names in a request."""
+    return sound_types(llm, model_identity_for(llm).model or "")
+
+
 def picture_place(part: ImagePart, store: Any) -> str:
-    """The file of a picture on this machine; empty without one (blocking)."""
+    """The file of a picture that a creature may open; empty without one (blocking)."""
     session = getattr(store, "path", None)
     if session is None:
         return ""
     try:
-        return str(session_media_path(part.url, session_path=Path(session)) or "")
+        return str(own_copy(part.url, Path(session)) or "")
     except (KTError, OSError, ValueError):
         return ""
 
@@ -72,6 +78,7 @@ def without_pictures(messages: list[dict[str, Any]], store: Any) -> list[dict]:
 
 __all__ = [
     "agent_sees",
+    "llm_hears",
     "llm_sees",
     "picture_place",
     "picture_text",

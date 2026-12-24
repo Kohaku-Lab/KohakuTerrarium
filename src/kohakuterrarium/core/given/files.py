@@ -15,15 +15,25 @@ from kohakuterrarium.core.tools.output import (
     artifact_served_url,
     materialize_image_part,
 )
-from kohakuterrarium.llm.media.reference import artifact_reference
+from kohakuterrarium.llm.media.reference import (
+    artifact_reference,
+    session_media_path,
+)
 from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
-from kohakuterrarium.session.store.records.artifacts import DELETED_SUFFIX
+from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    artifacts_folder,
+    write_artifact_bytes,
+)
 from kohakuterrarium.session.store.records.mentions import mentioned
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 PICTURES, FILES = FOLDERS = ("given_images", "given_files")
+# The copies a creature opens and may change; the given ones stay what they were.
+COPIES = "given_copies"
+_COPY_DIGITS = 16
 # What every client shows and every provider takes; anything else stays inline.
 _INLINE = re.compile(r"^data:image/(png|jpe?g|gif|webp);base64,", re.IGNORECASE)
 _STEM_CHARS, _SUFFIX_CHARS = 60, 20
@@ -49,6 +59,43 @@ def inline_bytes(part: FilePart) -> bytes | None:
     return None if part.content is None else part.content.encode("utf-8")
 
 
+def _numbered(name: str, number: int) -> str:
+    suffix = Path(name).suffix
+    return name if number == 1 else f"{Path(name).stem} ({number}){suffix}"
+
+
+def _given_as(address: str) -> tuple[str, str, str] | None:
+    """The folder, digest and name of the given file at ``address``; None for others."""
+    reference = artifact_reference(address or "")
+    place = PurePosixPath(reference[1]).parts if reference else ()
+    return place if len(place) == 3 and place[0] in FOLDERS else None
+
+
+def own_copy(address: str, session_path: Path, *, unchanged: bool = False) -> Path:
+    """The creature's own copy of the given file at ``address`` (blocking).
+
+    With ``unchanged`` it is one that nobody has changed. A file that was not kept
+    here as a given one is its own copy. Raises as :func:`session_media_path` does.
+    """
+    path = session_media_path(address, session_path=session_path)
+    if path is None or (given := _given_as(address)) is None:
+        return path
+    _, digest, name = given
+    folder = f"{COPIES}/{digest[:_COPY_DIGITS]}"
+    artifacts = artifacts_folder(session_path)
+    raw = None
+    for number in count(1):
+        called = f"{folder}/{_numbered(name, number)}"
+        copy = artifacts / called
+        if copy.exists() and not unchanged:
+            return copy
+        raw = path.read_bytes() if raw is None else raw
+        if not copy.exists():
+            return write_artifact_bytes(artifacts, called, raw)
+        if copy.is_file() and copy.read_bytes() == raw:
+            return copy
+
+
 def keep_file(raw: bytes, name: str, shelf: Any) -> tuple[str, Path]:
     """Write a given file into ``shelf`` once; its name there and its path (blocking).
 
@@ -57,8 +104,7 @@ def keep_file(raw: bytes, name: str, shelf: Any) -> tuple[str, Path]:
     name = file_name(name)
     folder = f"{FILES}/{hashlib.sha256(raw).hexdigest()}"
     for number in count(1):
-        suffix = Path(name).suffix
-        called = name if number == 1 else f"{Path(name).stem} ({number}){suffix}"
+        called = _numbered(name, number)
         path = shelf.artifacts_dir / folder / called
         if not path.exists():
             return f"{folder}/{called}", shelf.write_artifact(f"{folder}/{called}", raw)
@@ -123,10 +169,8 @@ def _digests(content: Any) -> set[tuple[str, str]]:
     found = set()
     for part in map(_typed, content if isinstance(content, list) else ()):
         address = part.url if isinstance(part, ImagePart) else getattr(part, "path", "")
-        reference = artifact_reference(address or "")
-        place = PurePosixPath(reference[1]).parts if reference else ()
-        if len(place) == 3 and place[0] in FOLDERS:
-            found.add((place[0], place[1]))
+        if given := _given_as(address):
+            found.add(given[:2])
     return found
 
 

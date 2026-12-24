@@ -18,6 +18,8 @@ from PIL import Image
 
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.given import unseen
+from kohakuterrarium.llm.media import sounds
+from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.node.attach import chat
@@ -29,6 +31,8 @@ from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import drop_unsent
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm_seam import real_llm_providers
+from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -146,9 +150,82 @@ async def test_the_model_gets_the_same_of_a_file_in_every_turn(tmp_path):
         await creature.agent.run("Still?")
     first, *later = (_asked(llm, call) for call in range(3))
     assert "a list of birds" in first and "as it was then" in first
-    [picture] = (tmp_path / "sessions").rglob("plan.png")
+    [picture] = (tmp_path / "sessions").rglob("given_copies/*/plan.png")
     assert json.dumps(str(picture))[1:-1] in first, "it may work on the picture"
     assert later == [first, first]
+
+
+async def test_what_a_creature_changes_is_its_own_copy(tmp_path):
+    """The chat, a repeated turn and a second giving have what the user gave."""
+    llm, picture = ScriptedLLM(["Yes."] * 3), _picture(1)
+
+    def places(call: int) -> list[Path]:
+        said = [one for one in llm.call_log[call] if one["role"] == "user"][-1]
+        told = (part.get("text", "") for part in said["content"])
+        return [Path(one.split("\nPath: ")[1]) for one in told if "\nPath: " in one]
+
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        one = await engine.add_creature(_config("asked"), llm=llm)
+        given = [*_given("Work on these.", picture), _file("a list of birds")]
+        await one.agent.run(given)
+        for place in places(0):
+            place.write_bytes(b"changed by the creature")
+        await one.agent.run([_file("a list of birds")])
+        [again] = places(1)
+        assert again.read_text() == "a list of birds"
+        assert "a list of birds" in json.dumps(llm.call_log[1][-1])
+        await one.agent.regenerate_last_response()
+        await one.agent.wait_until_settled()
+        events = one.agent.session_store.get_events("asked")
+        content = next(e for e in events if e["type"] == "user_input")["content"]
+        kept = Path(one.agent.session_store.artifacts_dir)
+    addresses = content[1]["image_url"]["url"], content[2]["file"]["path"]
+    files = [kept / one.split("/artifacts/")[1] for one in addresses]
+    assert files[0].read_bytes() == base64.b64decode(picture)
+    assert files[1].read_text() == "a list of birds"
+    assert places(2) == [again], "a repeated turn says the same"
+
+
+async def test_a_model_that_hears_gets_a_sound_until_its_service_refuses(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(sounds, "hears_sounds", lambda model: model == "hears")
+    song = {"name": "song.mp3", "data_base64": base64.b64encode(b"la la").decode()}
+    refusal = {"message": "This model does not support audio input.", "code": 400}
+    with real_llm_providers(), fake_model_server() as server:
+
+        def model(name: str) -> OpenAIProvider:
+            return OpenAIProvider(api_key="k", base_url=server.base_url, model=name)
+
+        async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+            one = await engine.add_creature(_config("asked"), llm=model("hears"))
+            await one.agent.run([{"type": "file", "file": song}])
+            hearing = one.agent.llm
+            one.agent.llm = one.agent.controller.llm = model("deaf")
+            await one.agent.run("And now?")
+            one.agent.llm = one.agent.controller.llm = hearing
+            server.script += [Answer(status=400, error=refusal), Answer("Silence.")]
+            await one.agent.run("Listen again.")
+            await one.agent.run("Go on.")
+            notes = [
+                event
+                for event in one.agent.session_store.get_events("asked")
+                if event["type"] == "file_note"
+            ]
+    said = [
+        next(m for m in chat["messages"] if m["role"] == "user")["content"]
+        for chat in server.chats
+        if "You title chat sessions" not in json.dumps(chat)
+    ]
+    heard = {"data": song["data_base64"], "format": "mp3"}
+    [sound] = [part for part in said[0] if part["type"] == "input_audio"]
+    assert sound == {"type": "input_audio", "input_audio": heard}
+    assert "input_audio" not in json.dumps(said[1])
+    assert "not played to you" in json.dumps(said[1])
+    refused, after, later = said[2:]
+    assert sound in refused and sound not in after and sound not in later
+    assert "song.mp3" in json.dumps(later), "its place is still there"
+    assert [note["sound"] for note in notes] == [True]
 
 
 async def test_a_model_that_sees_no_pictures_is_told_where_they_are(
@@ -168,7 +245,7 @@ async def test_a_model_that_sees_no_pictures_is_told_where_they_are(
     asked = [m for m in blind.last_messages if m["role"] == "user"][0]["content"]
     assert {part["type"] for part in asked} == {"text"}
     told = json.dumps(asked)
-    [place] = (tmp_path / "sessions").rglob("plan.png")
+    [place] = (tmp_path / "sessions").rglob("given_copies/*/plan.png")
     assert json.dumps(str(place))[1:-1] in told and "a list" in told
     assert picture in _asked(seeing, 1), "a model that sees gets it again"
 

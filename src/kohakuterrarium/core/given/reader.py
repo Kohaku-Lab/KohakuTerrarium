@@ -14,12 +14,13 @@ from kohakuterrarium.core.given.files import (
     inline_bytes,
     keep_file,
     keep_given,
+    own_copy,
 )
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.errors import ArtifactDeletedError
-from kohakuterrarium.llm.media.reference import session_media_path
+from kohakuterrarium.llm.media.sounds import ALL_SOUNDS, sound_part
 from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
@@ -27,6 +28,7 @@ from kohakuterrarium.llm.message import (
     content_part_from_dict,
     content_parts_to_dicts,
 )
+from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
@@ -140,7 +142,7 @@ class GivenFiles:
         if not part.path or part.path.startswith(_LOCAL_ADDRESSES):
             self._allow(path)
         if known is None:
-            part.shown = {"path": path, "parts": await self._read(path)}
+            part.shown = {"path": path, "parts": await self._read(path, label)}
         elif known["path"] != path:
             part.shown = {**known, "path": path}
         head = _text(f"Attached file: {label}\nPath: {path}")
@@ -196,16 +198,28 @@ class GivenFiles:
         """The path of a file on this machine (blocking)."""
         store = self._controller.session_store
         if part.path and store is not None and part.path.startswith(_LOCAL_ADDRESSES):
-            return str(session_media_path(part.path, session_path=Path(store.path)))
+            return str(own_copy(part.path, Path(store.path), unchanged=True))
         if part.path:
             return part.path
         if (raw := inline_bytes(part)) is None:
             return None
-        if store is None and self._shelf is None:
-            self._shelf = _Shelf()
-        return str(keep_file(raw, part.name or "", store or self._shelf)[1])
+        return str(keep_file(raw, part.name or "", store or self._own_shelf())[1])
 
-    async def _read(self, path: str) -> Parts:
+    def _sound(self, where: Path, name: str, instead: str) -> Parts:
+        """A sound as a file that stays what it is, or what stands for it (blocking)."""
+        form = ALL_SOUNDS.get(media_type(where)) if where.is_file() else None
+        if form is None or not 0 < where.stat().st_size <= READ_BYTES:
+            return [_text(instead)]
+        shelf = self._controller.session_store or self._own_shelf()
+        kept, place = keep_file(where.read_bytes(), name, shelf)
+        return [sound_part(artifact_served_url(shelf, kept, place), form, instead)]
+
+    def _own_shelf(self) -> _Shelf:
+        if self._shelf is None:
+            self._shelf = _Shelf()
+        return self._shelf
+
+    async def _read(self, path: str, name: str) -> Parts:
         """The content of a file as the ``read`` tool gives it, or why it is not here."""
         controller = self._controller
         executor = controller.executor
@@ -213,8 +227,10 @@ class GivenFiles:
         guard = getattr(context, "path_guard", None)
         try:
             where = resolve_tool_path(path, context)
-            said = guard.check(str(where)) if guard is not None else None
-            said = said or await asyncio.to_thread(_only_named, where)
+            guarded = guard.check(str(where)) if guard is not None else None
+            said = guarded or await asyncio.to_thread(_only_named, where)
+            if said and guarded is None:
+                return await asyncio.to_thread(self._sound, where, name, said)
             smaller = None if said else await asyncio.to_thread(smaller_picture, where)
         except OSError as exc:
             said, smaller = f"Not shown here: {fault_text(exc)}", None
