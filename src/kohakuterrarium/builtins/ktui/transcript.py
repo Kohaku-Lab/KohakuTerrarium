@@ -34,10 +34,12 @@ class Transcript(Node):
         node.update(tab_order="newest")
         return cls(app, node.id, node.kind)
 
-    def add(self, spec: Component, **where) -> Node:
-        """As :meth:`Node.add`; a user message counts as one turn."""
+    def add(self, spec: Component, turns: int | None = None, **where) -> Node:
+        """As :meth:`Node.add`; without ``turns`` a user message counts as one turn."""
         node = super().add(spec, **where)
-        self._record(node, int(isinstance(spec, Cell) and spec.role == "user"))
+        if turns is None:
+            turns = int(isinstance(spec, Cell) and spec.role == "user")
+        self._record(node, turns)
         return node
 
     def add_mark(self, spec: Component, turns: int, index: int | None = None) -> Node:

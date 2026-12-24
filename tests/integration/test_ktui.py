@@ -36,6 +36,7 @@ from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.builtins.ktui import channels as ktui_channels
 from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
@@ -48,6 +49,7 @@ from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.builtins.tools.subprocess import terminal
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex.sign_in import flow as codex_flow
@@ -1930,6 +1932,12 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "please look" in "\n".join(app.screen()), "it in the chat"
             )
+            asked = channel.history[-1].message_id
+            await channel.send(ChannelMessage("kimi", "I do", reply_to=asked))
+            await _until(
+                lambda: "↳ human: please look" in "\n".join(app.screen()),
+                "whom the answer in the channel answers",
+            )
 
             # every tab on a page or a form shows the control that has the keys now
             async def tab_shows(what: str, times: int) -> None:
@@ -2810,12 +2818,47 @@ async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
     await _until(lambda: again in "\n".join(app.screen()), again)
 
 
+async def _fill_channel(engine: Terrarium, graph_id: str) -> None:
+    await engine.add_channel(graph_id, "news")
+    for n in range(30):
+        said = ChannelMessage("kimi", f"Question {n}.")
+        await engine.channel(graph_id, "news").send(said)
+
+
+async def _read_channel_back(app: App, shell: KtuiShell) -> None:
+    """A channel of a session that was resumed: its end, and in steps all before it."""
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    shell.chrome.show_channel("news")
+    await _until(lambda: "Question 29." in screen(), "the end of the channel")
+    mark = "older messages not shown"
+    assert await _up_to(app, mark) == list(range(18, 30))
+    await _type(app, "/older")
+    await _until(lambda: mark not in screen(), "the mark further up")
+    assert (await _up_to(app, mark))[0] == 6
+    rows = app.screen()
+    y = next(i for i, row in enumerate(rows) if mark in row)
+    app.inject({"click": (rows[y].index(mark), y)}, {"key": "l"})
+    await _until(lambda: mark not in screen(), "the last of them")
+    assert (await _up_to(app, "Question 0."))[0] == 0
+    app.inject({"key": "ctrl+end"})
+    await _until(lambda: "Question 29." in screen(), "the end again")
+    assert await _up_to(app, "Question 0.") == list(range(30))
+    assert mark not in screen()
+    app.inject({"key": "ctrl+end"})
+    await _type(app, "Now I know.")
+    await _until(lambda: "Now I know." in screen(), "a message sent there")
+
+
 async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
     monkeypatch, tmp_path
 ):
     """A session of 130 turns, resumed in full screen: its end is there, older turns come
     above it in steps, also while a turn runs, and nothing on the screen is lost by it. An
-    old message is edited, and the session goes on from there."""
+    old message is edited, and the session goes on from there. A channel is read back too.
+    """
     script: list[ScriptEntry] = []
     monkeypatch.setattr(
         _bootstrap_llm_mod, "create_llm_provider", lambda *a, **k: ScriptedLLM(script)
@@ -2833,7 +2876,9 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         solo = await engine.add_creature(str(folder), session=str(path))
         for n in range(130):
             await solo.agent.run(f"Question {n}.")
+        await _fill_channel(engine, solo.graph_id)
 
+    monkeypatch.setattr(ktui_channels, "PAGE", 12)
     script[:] = [
         ScriptEntry("[/gate]\n[gate/]", match="Wait"),
         ScriptEntry("Through the gate."),
@@ -2900,6 +2945,23 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
         assert await _up_to(app, "20 older turns not shown") == list(range(20, 61))
         assert not whole, "the whole history was read"
+        await _read_channel_back(app, shell)
+
+        # Inline the scrollback gets the last messages, and on /older all of them.
+        def written() -> list[int]:
+            told = "\n".join(app.history()).rpartition("── #news ──")[2]
+            return [int(n) for n in re.findall(r"Question (\d+)\.", told)]
+
+        shell.set_mode("inline")
+        await _until(
+            lambda: "older messages not shown" in "\n".join(app.history())
+            and written()[-1:] == [29],
+            "the end in the scrollback",
+        )
+        assert written() == list(range(30 - len(written()), 30))
+        assert len(written()) < 30
+        await _type(app, "/older")
+        await _until(lambda: written() == list(range(30)), "all of it")
     finally:
         for shell in shells:
             shell.exit()
@@ -2912,7 +2974,8 @@ def test_a_long_session_in_a_server_is_read_back_to_its_beginning(
 ):
     """The same through ``kt attach``: the history comes in pages, past the turns an edit
     left behind. Older turns load up to the first one, a lost connection draws nothing
-    twice, and an edit goes on from an old message."""
+    twice, and an edit goes on from an old message. So does a channel, with what was said
+    in it while the connection was away."""
     script = [ScriptEntry(f"Answer {n}.") for n in range(130)]
     script += [
         ScriptEntry("Another way."),
@@ -2924,6 +2987,7 @@ def test_a_long_session_in_a_server_is_read_back_to_its_beginning(
     monkeypatch.setattr(_bootstrap_llm_mod, "create_llm_provider", lambda *a, **k: llm)
     monkeypatch.setattr(_agent_init_mod, "create_llm_provider", lambda *a, **k: llm)
     monkeypatch.setattr(ktui_remote, "HISTORY_LIMIT", 50)
+    monkeypatch.setattr(ktui_channels, "PAGE", 12)
     folder, sessions = tmp_path / "solo", tmp_path / "sessions"
     folder.mkdir()
     sessions.mkdir()
@@ -2940,6 +3004,7 @@ def test_a_long_session_in_a_server_is_read_back_to_its_beginning(
             for n in range(130):
                 await solo.agent.run(f"Question {n}.")
             await solo.agent.edit_and_rerun(0, "Question 60. Or not?", turn_index=61)
+            await _fill_channel(engine, solo.graph_id)
             path = str(sessions / "brief.kohakutr")
             brief = await engine.add_creature(str(folder), session=path)
             await brief.agent.run("Is this brief?")
@@ -3076,6 +3141,18 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         app.inject({"key": "ctrl+end"})
         await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
         assert await _up_to(app, "Question 0.") == list(range(31))
+
+        await _read_channel_back(app, shell)
+        send = f"/api/sessions/topology/{session_id}/channels/news/send"
+        links = len(drawn)
+        await session.drop()
+        await session.post(send, {"content": "Said while away.", "sender": "human"})
+        await _until(lambda: len(drawn) > links, "the link after that")
+        await session.post(send, {"content": "And back.", "sender": "human"})
+        await _until(lambda: "And back." in screen(), "what is said after it")
+        said = ("Now I know.", "Said while away.", "And back.")
+        found = re.findall("|".join(map(re.escape, said)), screen())
+        assert tuple(found) == said
     finally:
         shell.exit()
         await asyncio.wait_for(run, 10)

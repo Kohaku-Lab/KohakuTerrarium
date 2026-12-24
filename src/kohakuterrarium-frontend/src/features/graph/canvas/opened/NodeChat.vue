@@ -46,6 +46,11 @@ const tab = computed(() => (props.channel ? `ch:${props.channel.name}` : tabKeyF
 
 const ctx = createSessionV2({ instance, instanceId: toRef(props, "sessionId"), chat, focused, refresh: () => load() })
 const openSession = () => tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: tab.value })
+ctx.showConversation = (key) => {
+  if (chat.landing?.tab !== key) chat.landing = { tab: key }
+  chat.openTab(key)
+  void tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: key })
+}
 for (const way of ["setTab", "openSettings", "openWidget", "openSide", "openSheet", "openAdd"]) ctx[way] = openSession
 provideSessionV2(ctx)
 

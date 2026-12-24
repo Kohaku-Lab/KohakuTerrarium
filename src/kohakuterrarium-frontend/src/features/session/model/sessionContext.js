@@ -13,6 +13,7 @@
  *   the widget itself unpins it.
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
  *   Phones have no Workspace tab: picking it there is ignored.
+ * - `showConversation(tabKey)`: opens a conversation of the session in its chat.
  * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
  * - `openSettings(section)`: the Settings tab on one of its sections, for the
  *   creature of the active conversation (`settingsRequest` counts these).
@@ -251,6 +252,7 @@ export function createSessionV2({
     settingsSection,
     settingsRequest,
     setTab,
+    showConversation: (tabKey) => chat.openTab(tabKey),
     stop,
     openSettings(section) {
       settingsSection.value = section
