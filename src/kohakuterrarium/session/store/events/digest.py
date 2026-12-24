@@ -82,6 +82,9 @@ class EventDigest(LineageTree):
         self.questions: dict[str, int] = {}
         self.dirty_pairs: set[int] = set()
         self._pair_order: dict[tuple[int, int], int] = {}
+        # The recorded path met last, and its node.
+        self._path: Any = []
+        self._path_node = ROOT
 
     def _shared_path(self, node: int, known: dict[int, list]) -> list[list[int]]:
         """``path_of(node)`` as lists, extending the ancestors' paths in ``known``."""
@@ -95,9 +98,16 @@ class EventDigest(LineageTree):
         return path
 
     def _lineage(self, event: dict, turn: int) -> int:
-        explicit = _pairs(event.get("parent_branch_path"))
-        if explicit:
-            return self.node_for(explicit)
+        raw = event.get("parent_branch_path")
+        if isinstance(raw, (list, tuple)):
+            # A path is nearly always the one before it with a new end.
+            known = len(self._path)
+            goes_on = known > 0 and raw[:known] == self._path
+            explicit = _pairs(raw[known:] if goes_on else raw)
+            if goes_on or explicit:
+                start = self._path_node if goes_on else ROOT
+                self._path, self._path_node = raw[:], self.node_for(explicit, start)
+                return self._path_node
         return self.node_for(sorted(p for p in self.maxima.items() if p[0] < turn))
 
     def fold(self, seq: int, event: Any) -> None:
