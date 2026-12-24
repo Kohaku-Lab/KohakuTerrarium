@@ -804,8 +804,11 @@ on the first problem; `kt doctor` is the CLI wrapper.
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`:
   full dry-run build (`strict=True`, headless IO, never started).
   `ValidationReport`: `name`, `config_path`, `model_identifier`,
-  `tools`, `plugins`, `subagents`, `warnings` (sub-agent settings that mean
-  nothing).
+  `tools`, `plugins`, `subagents`, `warnings` (what the config says and KT
+  does not use).
+- `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`: the same
+  for the whole team of a recipe, wired as it would run. `TeamReport`: `name`,
+  `config_path`, `creatures` (a `ValidationReport` each), `channels`, `warnings`.
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`:
   the only validator that touches the network. It makes one minimal
   LLM round-trip and returns the reply text.

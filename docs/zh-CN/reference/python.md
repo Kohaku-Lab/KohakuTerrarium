@@ -732,7 +732,10 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
   完整的干跑构建（`strict=True`、headless IO、从不启动）。
   `ValidationReport`：`name`、`config_path`、`model_identifier`、
-  `tools`、`plugins`、`subagents`、`warnings`（没有意义的子代理字段）。
+  `tools`、`plugins`、`subagents`、`warnings`（配置里写了但 KT 不会用到的内容）。
+- `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
+  对配方的整个团队做同样的检查，接线与实际运行时相同。`TeamReport`：`name`、
+  `config_path`、`creatures`（每个成员一份 `ValidationReport`）、`channels`、`warnings`。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   唯一会触网的验证器：一次最小的 LLM 往返；返回回复文本。
 

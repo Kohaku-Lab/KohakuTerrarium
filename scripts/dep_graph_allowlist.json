@@ -338,12 +338,6 @@
   {
     "file": "src/kohakuterrarium/cli/run.py",
     "function": "_run",
-    "target": "kohakuterrarium.terrarium.config",
-    "reason": "Recipe parsing is loaded only when terminal runtime startup begins."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/run.py",
-    "function": "_run",
     "target": "kohakuterrarium.terrarium.engine.engine",
     "reason": "The engine graph is deferred until after CLI dispatch and runnable resolution."
   },

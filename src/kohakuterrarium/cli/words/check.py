@@ -57,6 +57,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처를 만들 수 있음({name})",
         "Kreatur lässt sich bauen ({name})",
     ),
+    "recipe builds ({name})": (
+        "建得起配方的團隊（{name}）",
+        "建得起配方的团队（{name}）",
+        "レシピのチームを組み立てられる（{name}）",
+        "레시피의 팀을 만들 수 있음({name})",
+        "Team des Rezepts lässt sich bauen ({name})",
+    ),
+    "{name} [creatures: {creatures}, channels: {channels}]": (
+        "{name}［生物：{creatures}，頻道：{channels}］",
+        "{name}［生物：{creatures}，频道：{channels}］",
+        "{name} [クリーチャー: {creatures}、チャンネル: {channels}]",
+        "{name} [크리처: {creatures}, 채널: {channels}]",
+        "{name} [Kreaturen: {creatures}, Kanäle: {channels}]",
+    ),
     "llm ping ({name})": (
         "模型有回答（{name}）",
         "模型有回答（{name}）",

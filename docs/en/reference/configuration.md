@@ -1003,6 +1003,12 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_log_size` | int | `100` | How many entries the log keeps; the oldest drops out. An entry is a text or an activity, such as a tool call. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
 
+A recipe also runs when it names something its team does not have: a channel in
+`listen` or `can_send` that is neither declared nor the name of a member, or an
+`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
+and for a `name` under `root:`, which is always called `root`.
+
 Channel entry fields:
 
 | Field | Type | Default | Description |

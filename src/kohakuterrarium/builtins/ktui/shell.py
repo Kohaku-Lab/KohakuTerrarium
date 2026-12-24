@@ -374,7 +374,7 @@ class KtuiShell(ShellInput):
             if saved is not None:
                 self.focused.output.on_saved(saved)
             for entry in self.entries.values():
-                for note in getattr(entry.agent, "config_notes", ()):
+                for note in getattr(entry.creature, "config_notes", ()):
                     entry.view.render(
                         "notice", f"! {said_reason(note)}", "attention", None
                     )

@@ -298,7 +298,7 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         (team / name / "config.yaml").write_text(config, encoding="utf-8")
     (team / "terrarium.yaml").write_text(
         "terrarium:\n  name: pair\n  root:\n    base_config: ./lead\n"
-        "  creatures:\n    - {name: hand, base_config: ./hand}\n",
+        "  creatures:\n    - {name: hand, base_config: ./hand, output_wiring: [rooot]}\n",
         encoding="utf-8",
     )
     with pytest.MonkeyPatch.context() as patch, _terminals() as apps:
@@ -315,6 +315,7 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         await _until(lambda: shows(0, "▦ pair"), "what there is to start")
         await _type(apps[0], "pair")
         await _until(lambda: shows(1, "message root"), "the team's chat", 30)
+        await _until(lambda: shows(1, "'rooot'"), "what the recipe says in vain")
         assert shows(1, "hand")
         await _type(apps[1], "/exit")
         assert await asyncio.wait_for(run, 10) == 0

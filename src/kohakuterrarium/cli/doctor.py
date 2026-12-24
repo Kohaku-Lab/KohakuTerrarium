@@ -29,7 +29,9 @@ from kohakuterrarium.llm.profiles.resolve import (
     resolve_controller_llm,
 )
 from kohakuterrarium.packages.locations import shown_name
+from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.logging import get_logger
@@ -84,6 +86,13 @@ def _package_backend_type(selector: str | None) -> str:
     return profile.backend_type
 
 
+def _names_recipe(target: str) -> bool:
+    try:
+        return is_recipe(resolve_any_path(target))
+    except (KTError, ValueError, OSError):
+        return False  # What is wrong with it is told when it is built.
+
+
 def doctor_cli(
     target: str | None = None,
     *,
@@ -93,8 +102,8 @@ def doctor_cli(
     """Run the doctor report.
 
     Args:
-        target: Optional creature config folder / ``@pkg`` ref to
-            dry-run build with full strictness.
+        target: Optional folder / ``@pkg`` ref of a creature, or a recipe,
+            to dry-run build with full strictness.
         llm: Optional model selector to validate (defaults to the
             configured default model).
         ping: Also make one real LLM round-trip (network).
@@ -161,7 +170,21 @@ def doctor_cli(
                 plugins=len(report.plugins),
             )
 
-        run(say("creature builds ({name})", name=target), _build)
+        def _build_team():
+            """Validate and summarize the requested recipe."""
+            report = asyncio.run(validate.terrarium(target))
+            warnings.extend(report.warnings)
+            return say(
+                "{name} [creatures: {creatures}, channels: {channels}]",
+                name=report.name,
+                creatures=len(report.creatures),
+                channels=len(report.channels),
+            )
+
+        if _names_recipe(target):
+            run(say("recipe builds ({name})", name=target), _build_team)
+        else:
+            run(say("creature builds ({name})", name=target), _build)
 
     if ping:
         run(
