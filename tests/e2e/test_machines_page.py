@@ -3,7 +3,7 @@
 A Gems leads them to the switch on the page Machines and frames it; it does not press it.
 The person chooses "Only on this computer", turns it on, reads that a program has the port
 and takes another one. They copy the command, and a second, real ``kt`` runs it as it is.
-Its creature shows in the list. Switched off, the machine is away; switched on, it is back.
+Its creature shows in the list. Switched off, the machine is away; switched on again on a phone, it is back in both.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -147,14 +147,18 @@ def test_a_person_lets_another_machine_join(tmp_path, browser):
         page.locator(f"[data-test='site-away-{name}']").wait_for(timeout=SHOWN)
         assert page.locator("[data-control='machine.add']").count() == 0
         _looks(page, "left")
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.goto(f"{server.url}/?open=settings/sites/machines-join")
-        toggle.click(timeout=SHOWN)
-        page.locator(f"[data-test='site-{name}']").wait_for(timeout=90_000)
-        _looks(page, "phone")
-        page.locator(f"[data-test='site-{name}']").scroll_into_view_if_needed()
-        _looks(page, "phone-list")
-        page.locator("[data-control='machine.name']").click()
-        page.locator("[data-control='machine.command']").wait_for(timeout=SHOWN)
-        _looks(page, "phone-command")
+        small = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-US")
+        small.on("pageerror", lambda error: errors.append(str(error)))
+        small.goto(f"{server.url}/?open=settings/sites/machines-join")
+        small.locator("[data-control='machine.switch']:visible").click(timeout=SHOWN)
+        there = small.locator(f"[data-test='site-{name}']")
+        there.wait_for(timeout=90_000)
+        _looks(small, "phone")
+        there.scroll_into_view_if_needed()
+        _looks(small, "phone-list")
+        small.locator("[data-control='machine.name']").click()
+        small.locator("[data-control='machine.command']").wait_for(timeout=SHOWN)
+        _looks(small, "phone-command")
+        # The other window hears of it.
+        row.get_by_text("connected", exact=True).wait_for(timeout=SHOWN)
     assert errors == []
