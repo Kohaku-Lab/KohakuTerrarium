@@ -27,7 +27,7 @@
         </el-button>
       </template>
     </div>
-    <div v-else-if="hasActions && repliedActionId" class="kt-text-body text-warm-500 italic px-1 mt-2" data-test="ui-event-answer">→ {{ optionLabel(spec.actions, repliedActionId) }}</div>
+    <div v-else-if="hasActions && repliedActionId" class="kt-text-body text-warm-500 italic mt-2" data-test="ui-event-answer">→ {{ optionLabel(spec.actions, repliedActionId) }}</div>
   </div>
 </template>
 
