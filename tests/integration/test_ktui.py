@@ -62,6 +62,8 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
+from kohakuterrarium.terrarium.engine.cli.ktui import run_engine_with_ktui
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -2495,3 +2497,131 @@ async def test_a_message_typed_during_a_turn_outlives_a_killed_ktui(tmp_path):
     session = tmp_path / "alone.kohakutr"
     left = await asyncio.to_thread(read_waiting_inputs, session)
     assert "And the pears?" in [one["content"] for one in left.get("alone", [])]
+
+
+async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
+    monkeypatch, tmp_path
+):
+    """A session of 130 turns, resumed in full screen: its end is there, older turns come
+    above it in steps, also while a turn runs, and nothing on the screen is lost by it. An
+    old message is edited, and the session goes on from there."""
+    script: list[ScriptEntry] = []
+    monkeypatch.setattr(
+        _bootstrap_llm_mod, "create_llm_provider", lambda *a, **k: ScriptedLLM(script)
+    )
+    monkeypatch.setattr(
+        _agent_init_mod, "create_llm_provider", lambda *a, **k: ScriptedLLM(script)
+    )
+    folder, path = tmp_path / "solo", tmp_path / "long.kohakutr"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        "name: solo\nsystem_prompt: test\ntool_format: bracket\n", encoding="utf-8"
+    )
+    script[:] = [ScriptEntry(f"Answer {n}.") for n in range(130)]
+    async with Terrarium() as engine:
+        solo = await engine.add_creature(str(folder), session=str(path))
+        for n in range(130):
+            await solo.agent.run(f"Question {n}.")
+
+    script[:] = [
+        ScriptEntry("[/gate]\n[gate/]", match="Wait"),
+        ScriptEntry("Through the gate."),
+        ScriptEntry("Another way."),
+    ]
+    engine = await Terrarium.resume(path)
+    (solo,) = engine.list_creatures()
+    gate = _GateTool()
+    solo.agent.add_tool(gate)
+    whole: list[str] = []
+    read = solo.agent.session_store.get_events
+    monkeypatch.setattr(
+        solo.agent.session_store,
+        "get_events",
+        lambda name, **k: whole.append(name) or read(name, **k),
+    )
+    app = App(
+        backend="test",
+        size=(100, 30),
+        interrupt="event",
+        report_keys=True,
+        mode="fullscreen",
+    )
+    shells: list[KtuiShell] = []
+
+    class Shell(KtuiShell):
+        def __init__(self, engine, focus, config):
+            super().__init__(engine, focus, config, app=app)
+            shells.append(self)
+
+    monkeypatch.setattr(ktui_launch, "KtuiShell", Shell)
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    async def up_to(mark: str) -> list[int]:
+        """Pages up until ``mark`` is there; the questions seen on the way, oldest first."""
+        seen: set[int] = set()
+        for _ in range(200):
+            seen |= {int(n) for n in re.findall(r"Question (\d+)\.", screen())}
+            if mark in screen():
+                return sorted(seen)
+            before = screen()
+            app.inject({"key": "pageup"})
+            await _until(lambda: screen() != before, f"a page above, to {mark}")
+        raise AssertionError(mark)
+
+    async def older() -> None:
+        """Loads older turns from the mark on the screen; the reader stays in place."""
+        shown = shell.focused.view.turns_shown
+        first = re.findall(r"Question (\d+)\.", screen())[0]
+        shell.messages.handle("msg:older", _mark(shell))
+        await _until(lambda: shell.focused.view.turns_shown > shown, "older turns")
+        await _until(lambda: f"Question {first}." in screen(), "the same place")
+
+    run = asyncio.create_task(
+        run_engine_with_ktui(engine, solo.creature_id, None, "fullscreen")
+    )
+    try:
+        await _until(lambda: "Answer 129." in screen(), "the end of the session")
+        shell = shells[0]
+        await _type(app, "/channels")
+        await _until(lambda: "no channels" in screen(), "what a command says")
+        await _type(app, "Wait here")
+        await _until(lambda: shell.is_busy(shell.focused), "a turn that runs")
+
+        for _ in range(2):
+            first = (await up_to("older turns not shown"))[0]
+            assert f"{first} older turns not shown" in screen()
+            await older()
+        assert (await up_to("Question 0."))[0] == 0
+        assert "older turns" not in screen()
+        assert not whole, "the whole history was read"
+
+        gate.gate.set()
+        app.inject({"key": "ctrl+end"})
+        await _until(lambda: "Through the gate." in screen(), "the turn's end")
+        assert "no channels" in screen(), "it was loaded away"
+        assert await up_to("Question 0.") == list(range(130))
+
+        node = next(
+            i
+            for i, m in shell.focused.view.messages.items()
+            if m.text == "Question 60."
+        )
+        shell.messages.handle("msg:edit", node)
+        await _type(app, " Or not?")
+        await _until(lambda: "Another way." in screen(), "the new answer")
+        await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
+        assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
+        assert await up_to("21 older turns not shown") == list(range(21, 61))
+        assert not whole, "the whole history was read"
+    finally:
+        for shell in shells:
+            shell.exit()
+        await asyncio.wait_for(run, 20)
+        await engine.shutdown()
+
+
+def _mark(shell: KtuiShell) -> int:
+    messages = shell.focused.view.messages
+    return next(i for i, m in messages.items() if m.kind == "older")

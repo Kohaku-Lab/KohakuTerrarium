@@ -23,13 +23,14 @@ from kohakuterrarium.builtins.ktui.format import (
     trigger_line,
     written_by,
 )
-from kohakuterrarium.builtins.ktui.replay import (
-    RESUME_TURNS,
-    replay,
-    shown_branches,
-)
+from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.turns import (
+    RESUME_TURNS,
+    Part,
+    shown_branches,
+)
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
@@ -178,6 +179,12 @@ class KtuiOutput(BaseOutputModule):
             last_turns=RESUME_TURNS,
             running=getattr(self.agent, "processing", False),
         )
+        self._count_unshown()
+        self.shell.refresh()
+
+    def on_saved(self, part: Part) -> None:
+        """Draws the last turns of a session that was resumed."""
+        draw(self.view, part, True, getattr(self.agent, "processing", False))
         self._count_unshown()
         self.shell.refresh()
 

@@ -36,6 +36,7 @@ _TABLES = (
     "children",
     "loose",
     "rewinds",
+    "joined",
 )
 _FOLDED_FIELDS = (
     "event_id",
@@ -268,6 +269,7 @@ class EventDigestMixin:
                 "children": digest.children,
                 "loose": digest.loose,
                 "rewinds": digest.rewinds,
+                "joined": digest.joined,
             }
             writes: list[tuple[str, Any]] = []
             for table, rows in tables.items():

@@ -133,7 +133,7 @@ def read_prefix_window(
         standing, standing_jobs = digest.unreplaced_jobs(floor, replaced)
         late, late_jobs = digest.late_results(stop)
         calls, _ = digest.job_seqs((jobs | standing_jobs | late_jobs) - {""}, set())
-        apart = [seq for (seq,) in (*digest.loose, *digest.rewinds) if seq < stop]
+        apart = [seq for seq, *_ in (*digest.loose, *digest.rewinds) if seq < stop]
     wanted = {*standing, *late, *calls, *apart, *summary_seqs} - read.keys()
     kept = store.get_events_at_seqs(name, sorted(wanted))
     found = {**stand_ins, **kept, **read, **{seq: stand_ins[seq] for seq in cut}}

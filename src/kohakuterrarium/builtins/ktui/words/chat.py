@@ -214,12 +214,19 @@ WORDS = {
         "이전 턴 {turns}개는 표시하지 않음",
         "{turns} ältere Durchgänge nicht gezeigt",
     ),
-    "/older (or a click, or ctrl+↑ then l) loads them · /export saves all": (
-        "/older（或點一下，或 ctrl+↑ 再按 l）載入 · /export 儲存全部",
-        "/older（或点一下，或 ctrl+↑ 再按 l）加载 · /export 保存全部",
-        "/older（クリック、または ctrl+↑ のあと l）で読み込み · /export で全部を保存",
-        "/older(또는 클릭, 또는 ctrl+↑ 후 l)로 불러오기 · /export로 전체 저장",
-        "/older (oder ein Klick, oder ctrl+↑, dann l) lädt sie · /export speichert alles",
+    "/older (or a click, or ctrl+↑ then l) loads more · /export saves all": (
+        "/older（或點一下，或 ctrl+↑ 再按 l）載入更多 · /export 儲存全部",
+        "/older（或点一下，或 ctrl+↑ 再按 l）加载更多 · /export 保存全部",
+        "/older（クリック、または ctrl+↑ のあと l）でさらに読み込み · /export で全部を保存",
+        "/older(또는 클릭, 또는 ctrl+↑ 후 l)로 더 불러오기 · /export로 전체 저장",
+        "/older (oder ein Klick, oder ctrl+↑, dann l) lädt mehr · /export speichert alles",
+    ),
+    "no older turns than these": (
+        "沒有更早的回合了",
+        "没有更早的回合了",
+        "これより前のターンはありません",
+        "이보다 이전 턴은 없습니다",
+        "keine älteren Durchgänge als diese",
     ),
     "older messages not shown · the channel's history keeps them": (
         "更早的訊息沒有顯示 · 頻道的記錄裡都有",

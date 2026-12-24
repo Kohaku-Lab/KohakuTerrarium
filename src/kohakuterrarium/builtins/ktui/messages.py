@@ -13,14 +13,16 @@ Switching versions redraws the whole transcript on the chosen branch.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.absence import absence_of
-from kohakuterrarium.builtins.ktui.replay import (
-    RESUME_TURNS,
-    replay,
-    shown_branches,
-)
+from kohakuterrarium.builtins.ktui.replay import draw, draw_above
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.turns import (
+    RESUME_TURNS,
+    current_part,
+    part_beside,
+    shown_branches,
+    versions_at,
+)
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.session.history.replay import collect_branch_metadata
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -37,6 +39,8 @@ class MessageActions:
         self.shell = shell
         # the message being edited in the composer: (creature id, turn)
         self.editing: tuple[str, int] | None = None
+        # creatures whose older turns are being loaded
+        self._loading: set[str] = set()
 
     def find(self, node_id: Any) -> "tuple[Entry, Message] | None":
         for entry in self.shell.entries.values():
@@ -79,9 +83,27 @@ class MessageActions:
         return True
 
     async def load_older(self, entry: "Entry") -> None:
-        """The whole history, not only its last turns."""
-        await _fresh(entry.agent)
-        self._redraw(entry, everything=True)
+        """As many turns again as are shown: above them, or inline all of them anew."""
+        view, cid = entry.view, entry.creature.creature_id
+        if not any(m.kind == "older" for m in view.messages.values()):
+            self.shell.app.notify(say("no older turns than these"), "info")
+            return
+        if cid in self._loading:
+            return
+        self._loading.add(cid)
+        try:
+            more = max(RESUME_TURNS, view.turns_shown)
+            if view.begins is not None and view.above() is not None:
+                part = await part_beside(entry.agent, turns=more, before=view.begins)
+                if part.events:
+                    await draw_above(view, part)
+                    self.shell.refresh()
+                    return
+            await _fresh(entry.agent)
+            running = getattr(entry.agent, "processing", False)
+            self._redraw(entry, turns=2 * more, running=running)
+        finally:
+            self._loading.discard(cid)
 
     def _there(self, entry: "Entry") -> bool:
         """Whether the creature's machine can be asked; says so when it is away."""
@@ -152,13 +174,9 @@ class MessageActions:
 
     async def switch(self, entry: "Entry", turn: int, step: int) -> None:
         agent = entry.agent
-        events = _events(agent)
-        shown = shown_branches(agent)
-        info = collect_branch_metadata(events, branch_view=shown).get(turn)
-        branches = sorted((info or {}).get("branches") or [])
+        branches, current = versions_at(agent, turn)
         if len(branches) < 2:
             return
-        current = shown.get(turn, info.get("latest_branch"))
         at = branches.index(current) if current in branches else len(branches) - 1
         target = branches[max(0, min(len(branches) - 1, at + step))]
         if target == current:
@@ -178,21 +196,16 @@ class MessageActions:
         self,
         entry: "Entry",
         until: tuple[int, bool] | None = None,
-        everything: bool = False,
+        turns: int = RESUME_TURNS,
+        running: bool = False,
     ) -> None:
         """The creature's transcript again from history, on the branch now selected: its
-        last turns, those before a re-run message, or ``everything``."""
+        last ``turns``, or those before a re-run message."""
         view = entry.view
         used, view.usage = view.usage, Usage(model=view.usage.model)
+        part = current_part(entry.agent, turns=turns, until=until)
         view.reset(self.shell.chrome.chatting)
-        replay(
-            view,
-            _events(entry.agent),
-            branch_view=shown_branches(entry.agent),
-            until=until,
-            dividers=False,
-            last_turns=None if everything else RESUME_TURNS,
-        )
+        draw(view, part, running=running)
         # What was used stays; what fills the context is that of the branch.
         if used.tokens_in or used.tokens_out:
             used.last_prompt = view.usage.last_prompt
@@ -228,14 +241,3 @@ async def _fresh(agent: Any) -> None:
     refresh = getattr(agent, "refresh_events", None)
     if refresh is not None:
         await refresh()
-
-
-def _events(agent: Any) -> list[dict]:
-    store = getattr(agent, "session_store", None)
-    if store is None:
-        return []
-    try:
-        return list(store.get_events(agent.config.name))
-    except Exception as exc:
-        logger.warning("ktui could not read the history", error=str(exc))
-        return []

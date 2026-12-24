@@ -69,6 +69,12 @@ class Drawn:
         elif (other := _other(method, args)) is not None:
             self._others[other] += 1
 
+    def precede(self, other: "Drawn", older: int) -> None:
+        """``other`` was drawn above it, with ``older`` turns not shown before that."""
+        self.said = other.said + self.said
+        self._others += other._others
+        self.older = older
+
     def missing(self, calls: list[Call], running: bool = False) -> list[Call] | None:
         """What of a whole recorded history is not drawn yet; None when the transcript
         shows something else than that history. ``running``: a turn is not all recorded.

@@ -87,7 +87,9 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view_state.py` | The plain state beside a creature's document: jobs, messages |
 | `spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |
 | `drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
-| `replay.py` | Session resume through the view (live branch only) |
+| `turns.py` | Which turns of a history are drawn: the last ones, those up to a message, or those before the ones shown; read through the session's index, so a long session opens at once |
+| `replay.py` | Draws them through the view: a resumed session, a redraw, older turns above those shown |
+| `above.py` | The place above the turns shown, where older ones are drawn a little at a time |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
 | `config.py` | `KtuiConfig`: renderer, theme, language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
 | `format.py` | Short display strings: tool arguments, results, durations, token counts |

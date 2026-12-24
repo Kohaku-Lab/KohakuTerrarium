@@ -19,6 +19,9 @@ STUB_FLAG = "_digest_stub"
 # Id of the last event a stand-in for a whole turn and branch stands for.
 STUB_LAST = "_digest_last"
 USER_TYPES = ("user_message", "user_input")
+JOINED_TYPE = "user_input_injected"
+# Diagnostics that no view of the conversation reads.
+TIMING_TYPE = "plugin_hook_timing"
 CALL_TYPES = ("tool_call", "subagent_call")
 RESULT_TYPES = ("tool_result", "subagent_result", "background_result")
 COMPACT_TYPES = ("compact_replace", "compact_complete")
@@ -83,8 +86,11 @@ class EventDigest(LineageTree):
         self.answers: list[list[Any]] = []
         # [seq] of every event that says what a sub-agent used.
         self.children: list[list[int]] = []
-        # [seq] of every event outside the numbered turns.
-        self.loose: list[list[int]] = []
+        # [seq, type] of every event outside the numbered turns, diagnostics left out.
+        self.loose: list[list[Any]] = []
+        # [seq, event id, turn, branch, lineage node] of what the user said into a
+        # running turn.
+        self.joined: list[list[int]] = []
         # [seq] of every event that took messages out of the conversation.
         self.rewinds: list[list[int]] = []
         # App widget id -> sequence of its newest recorded state, 0 without one.
@@ -151,8 +157,8 @@ class EventDigest(LineageTree):
         self._fold_question(seq, kind, event)
         turn, branch = event.get("turn_index"), event.get("branch_id")
         paired = isinstance(turn, int) and isinstance(branch, int)
-        if not paired or turn <= 0 or branch <= 0:
-            self.loose.append([seq])
+        if (not paired or turn <= 0 or branch <= 0) and kind != TIMING_TYPE:
+            self.loose.append([seq, str(kind)])
         if kind == ANSWER_TYPE:
             where = [turn, branch] if paired else [None, None]
             ids = event.get("answered") or ()
@@ -185,6 +191,9 @@ class EventDigest(LineageTree):
             self.users.append(
                 [seq, eid if type(eid) is int else 0, kind, turn, branch, node]
             )
+        if kind == JOINED_TYPE and type(eid) is int:
+            node = self._lineage(event, turn) if node is None else node
+            self.joined.append([seq, eid, turn, branch, node])
         if branch > self.maxima.get(turn, 0):
             self.maxima[turn] = branch
 
@@ -456,6 +465,7 @@ class EventDigest(LineageTree):
             "children": len(self.children),
             "loose": len(self.loose),
             "rewinds": len(self.rewinds),
+            "joined": len(self.joined),
             "apps": dict(self.apps),
             "questions": dict(self.questions),
         }
@@ -480,6 +490,7 @@ class EventDigest(LineageTree):
         children: list,
         loose: list,
         rewinds: list,
+        joined: list,
     ) -> "EventDigest":
         """Rebuild a digest from its persisted head record and row tables."""
         digest = cls()
@@ -508,6 +519,7 @@ class EventDigest(LineageTree):
         digest.children = [list(row) for row in children]
         digest.loose = [list(row) for row in loose]
         digest.rewinds = [list(row) for row in rewinds]
+        digest.joined = [list(row) for row in joined]
         digest.apps = dict(header["apps"])
         digest.questions = dict(header["questions"])
         return digest

@@ -26,6 +26,7 @@ from kohakutui.ui import (
 )
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
+from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
@@ -96,6 +97,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         ui: UiContext | None = None,
         focused: bool = True,
         row: LiveRow | None = None,
+        doc: "Transcript | PlaceAbove | None" = None,
     ):
         self.app = app
         self.creature_id = creature_id
@@ -118,7 +120,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         # its history can be read again (it has a session): old cells may leave the document
         self.saved = False
         # this creature's transcript; shown while it has the focus
-        self.doc = Transcript.create(app)
+        self.doc = Transcript.create(app) if doc is None else doc
         if focused:
             app.show_document(self.doc)
             self.doc.set_printing(self._inline())
@@ -154,6 +156,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._turn: int | None = None
         # turn → (version shown, versions) when a turn has several (edits, retries)
         self.versions: dict[int, tuple[int, int]] = {}
+        # the event its history begins with here, when older turns are not shown
+        self.begins: int | None = None
         # what stands in the document, to be compared with the history
         self.drawn = Drawn()
 
@@ -244,7 +248,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             unfinished.add(self._assistant.id)
         if self._taken is not None:
             unfinished.add(self._taken.cell.id)
-        for gone in self.doc.trim(unfinished, self._older):
+        for gone in self.doc.trim(unfinished, self.mark_older):
             self.messages.pop(gone, None)
 
     def freeze_blocks(self) -> None:
@@ -302,10 +306,43 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.messages.clear()
         self.artifacts.clear()
         self.drawn = Drawn()
+        self.begins = None
         self._turn = None
         headed, self.headed = self.headed, False
         if headed and self._inline():
             self.render("divider", self.name)
+
+    def above(self) -> Above | None:
+        """Where older turns are drawn before those shown. None while the document is shown
+        inline or was: what scrollback has cannot be preceded."""
+        mark = next((i for i, m in self.messages.items() if m.kind == "older"), None)
+        index = None if mark is None else self.doc.place_of(mark)
+        if index is None:
+            return None
+        place = PlaceAbove(self.doc, mark, index)
+        view = CreatureView(
+            self.app,
+            self.creature_id,
+            self.name,
+            collapse_tools=self.collapse_tools,
+            batch_size=self.batch_size,
+            ui=self.ui,
+            focused=False,
+            row=self._row,
+            doc=place,
+        )
+        view.media = self.media
+        return Above(self, view, place)
+
+    def take_open(self, other: "CreatureView") -> None:
+        """Take over the ``<ui>`` blocks and lines of ``other`` that can still be used."""
+        self._lingering = other._lingering + self._lingering
+        self._lines = other._lines + self._lines
+
+    @property
+    def turns_shown(self) -> int:
+        """How many messages of the user the document holds."""
+        return sum(m.kind == "user" for m in self.messages.values())
 
     def _leave(self) -> None:
         # the document keeps everything, open cells included; only the live rows go

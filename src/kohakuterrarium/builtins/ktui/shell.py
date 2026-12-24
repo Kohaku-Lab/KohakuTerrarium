@@ -50,6 +50,7 @@ from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
+from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -335,8 +336,11 @@ class KtuiShell(ShellInput):
 
     # -- lifecycle ------------------------------------------------------
 
-    async def run(self, resume_events: list[dict] | None = None) -> None:
-        """Takes the terminal, replays ``resume_events`` into the focus view, serves events."""
+    async def run(
+        self, resume_events: list[dict] | None = None, saved: Part | None = None
+    ) -> None:
+        """Takes the terminal, replays ``resume_events`` or draws the ``saved`` turns into
+        the focus view, serves events."""
         self.app.start()
         tell(self.app)
         paint(self.app, self.config.theme)
@@ -347,6 +351,8 @@ class KtuiShell(ShellInput):
             self.mounted.set()
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
+            if saved is not None:
+                self.focused.output.on_saved(saved)
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
