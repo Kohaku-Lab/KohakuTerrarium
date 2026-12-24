@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.multi_node.deleted_channels import (
     DeletedChannels,
 )
 from kohakuterrarium.terrarium.multi_node.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.removed_creatures import (
     RemovedCreature,
     RemovedCreatures,
@@ -277,6 +278,7 @@ class HostRecord:
             left = {held for held in self.away.values() if held[0] == node}
             ended = {held for held in left if held[1] not in runs}
             self.returns.cut_off |= ended
+            self.returns.settling.add(node)
             self._keep_creatures(ended)
             if not unseen:
                 self.returns.asking |= ended
@@ -363,6 +365,17 @@ class HostRecord:
                 }
             )
         return found
+
+    def returning(
+        self, service: "MultiNodeTerrariumService", node_id: str
+    ) -> list[str]:
+        """The graphs of a connected worker that ran there and are not back yet."""
+        held = set()
+        if node_id in self.left:
+            held = {graph for node, graph in self.away.values() if node == node_id}
+        homes = graph_homes(service)
+        due = held | self.returns.still_coming(node_id)
+        return sorted(graph for graph in due if homes.get(graph) != node_id)
 
     def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
         """Whether an absent worker runs a creature called ``name`` in those graphs."""

@@ -84,6 +84,22 @@ describe("cluster store: machines that are not there", () => {
     expect(cluster.awayOf("g1", "desk")).toBeNull()
   })
 
+  it("keeps a session with its machine that is back until it runs there again", async () => {
+    const cluster = await lab(["lab-pc"], [DESK])
+    const before = cluster.awayKey
+    nodesAPI.labStatus.mockResolvedValue({
+      ...status(["desk", "lab-pc"], []),
+      returning: [{ node_id: "desk", sessions: ["g1"] }],
+    })
+    await cluster.refreshAway()
+    expect(cluster.awayOf("g1", "desk")).toMatchObject({ nodeId: "desk", returning: true })
+    expect(cluster.away).toEqual([])
+    expect(cluster.awayKey).not.toBe(before)
+    nodesAPI.labStatus.mockResolvedValue(status(["desk", "lab-pc"], []))
+    await cluster.refreshAway()
+    expect(cluster.awayOf("g1", "desk")).toBeNull()
+  })
+
   it("asks again when the running sessions change, and tells by its key", async () => {
     const cluster = await lab(["desk"], [])
     const before = cluster.awayKey

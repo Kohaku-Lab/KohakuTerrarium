@@ -304,10 +304,13 @@ async def bring_sessions_back(service: Any, node: str) -> None:
     waits.
     """
     returns = record_of(service).returns
-    for place in {o for o in returns.cut_off - returns.given_up if o[0] == node}:
-        by_team = _is_missed_by_team(service, place)
-        if not by_team and await _comes_by_itself(service, place):
-            returns.coming.add(place)
+    try:
+        for place in {o for o in returns.cut_off - returns.given_up if o[0] == node}:
+            by_team = _is_missed_by_team(service, place)
+            if not by_team and await _comes_by_itself(service, place):
+                returns.coming.add(place)
+    finally:
+        returns.settling.discard(node)
     for place in sorted(one for one in returns.coming if one[0] == node):
         if await _comes_by_itself(service, place):
             await _bring_one_back(service, place)

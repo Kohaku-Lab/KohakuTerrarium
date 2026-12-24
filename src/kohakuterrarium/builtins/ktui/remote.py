@@ -231,11 +231,12 @@ class RemoteSession(FrameDispatch):
             raise NotRunning(await self._where_it_is()) from exc
 
     async def _where_it_is(self) -> Absence | None:
-        """The machine the session is on, while that is away."""
+        """The machine the session is on, while that is away or starts it again."""
         try:
-            machines = (await self.get("/api/lab/status") or {}).get("away") or []
+            status = await self.get("/api/lab/status") or {}
         except RemoteError:
             return None
+        machines = [*(status.get("away") or ()), *(status.get("returning") or ())]
         return session_away(machines, self.session_id)
 
     async def refresh_creatures(self, announce: bool = True) -> None:

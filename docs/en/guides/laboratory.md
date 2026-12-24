@@ -626,7 +626,9 @@ again by itself. Until then the host remembers what it runs:
   wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
   worker is back they are running again, also when its process was started again
-  meanwhile. A creature whose turn was cut off then waits for **Continue**. If the
+  meanwhile. Until each one runs, the page says that it is being resumed, and `returning`
+  in `GET /api/lab/status` names it. A creature whose turn was cut off then waits for
+  **Continue**, with what it had answered so far. If the
   host was down too, as after a power cut, such a creature goes on by itself like
   those of the host. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
 - A session that does not come back says why: on the first page, in History, and for a

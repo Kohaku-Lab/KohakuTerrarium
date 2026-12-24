@@ -58,6 +58,8 @@ class Returns:
         self.asking: set[Place] = set()
         # Those of them that are being brought back now.
         self.coming: set[Place] = set()
+        # Workers started again of which it is not settled yet what comes back.
+        self.settling: set[str] = set()
         # Members of running teams that are being brought back now.
         self.rejoining: set[Place] = set()
         self.failed: dict[Place, FailedReturn] = {}
@@ -124,6 +126,13 @@ class Returns:
             if any(info.creature_id == creature_id for info in creatures):
                 return graph_id
         return ""
+
+    def still_coming(self, node: str) -> set[str]:
+        """The graphs of a worker that come back by themselves and did not fail to."""
+        due = set(self.coming)
+        if node in self.settling:
+            due |= self.cut_off - self.given_up
+        return {graph_id for at, graph_id in due - self.failed.keys() if at == node}
 
     def settle(self, places: Iterable[Place]) -> None:
         """Forget all of graphs that run again."""

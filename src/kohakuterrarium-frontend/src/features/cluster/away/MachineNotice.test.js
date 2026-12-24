@@ -41,6 +41,12 @@ beforeEach(() => {
 })
 
 describe("MachineNotice", () => {
+  it("offers no other machine for a session that its own starts again", () => {
+    const w = notice(["lab-pc"], { machine: { nodeId: "desk", since: null, returning: true } })
+    expect(at(w, "sentence").text()).toContain("desk")
+    expect(at(w, "resume").exists()).toBe(false)
+  })
+
   it("names the machine and since when, and resumes on the other one with one click", async () => {
     const w = notice(["lab-pc"])
     expect(at(w, "sentence").text()).toBe(`desk is away since ${momentLabel(DESK.since, "en")}.`)

@@ -5,7 +5,7 @@
       <span v-else class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
       <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body text-warm-700 dark:text-warm-300" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
       <span v-if="conversation?.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
-      <span v-if="away" class="shrink-0 kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="project-session-away">{{ sessionLine(useClusterStore().stoppingOf(session.name)) }}</span>
+      <span v-if="away" class="shrink-0 kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="project-session-away">{{ sessionLine(useClusterStore().stoppingOf(session.name), away) }}</span>
       <span v-else class="shrink-0 kt-text-micro text-warm-500 tabular-nums">{{ whenLabel(row.lastActive, t) }}</span>
     </button>
 

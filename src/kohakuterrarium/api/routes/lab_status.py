@@ -34,6 +34,9 @@ async def lab_status(
     since the epoch), its sessions, as ``removed`` those whose creatures it removes once it is back, and its other
     ``creatures`` with what it does to each then (``stop``, ``kill``, ``pause`` or "").
 
+    ``returning`` lists the connected workers with sessions that ran there and are still
+    being brought back.
+
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
     """
@@ -46,6 +49,7 @@ async def lab_status(
         "kt_version": __version__,
         "clients": [],
         "away": [],
+        "returning": [],
     }
     if not has_workers(state, service):
         return out
@@ -66,6 +70,11 @@ async def lab_status(
         one
         for one in record_of(service).absent_workers()
         if one["node_id"] not in connected
+    ]
+    out["returning"] = [
+        {"node_id": node_id, "sessions": sessions}
+        for node_id in sorted(connected)
+        if (sessions := record_of(service).returning(service, node_id))
     ]
     out["client_count"] = len(connected)
     return out

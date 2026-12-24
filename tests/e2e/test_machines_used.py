@@ -4,9 +4,9 @@ Both ends are real ``kt`` processes with homes of their own; the only seam is th
 (``KT_TEST_LLM_SCRIPT``). Nothing of the other computer is known here: its folders are
 looked at there, a package is installed there and one of its creatures starts there. It
 comes into a session of this computer by a channel, and is known to the others by its
-name. The worker ends with a creature in the middle of an answer and is started again:
-the session is there again with what was answered so far, and the rest waits for the
-person.
+name; while its computer is off the session stays one in the list. The worker ends with a creature in the middle of an answer and is started again:
+the session is there again with what was answered so far, never missing in between, and
+the rest waits for the person.
 """
 
 import json
@@ -22,6 +22,7 @@ from tests.e2e.test_multinode_comes_back import (
     Chat,
     _two_machines,
 )
+from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -114,17 +115,27 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
         server.post("/api/registry/uninstall", gone)
         assert "shorebirds" not in packages("desk")
 
+        # Without its machine the team is still the one session it was.
+        both.worker.kill()
+        wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        rows = server.get("/api/sessions/open")
+        assert {row["runtime_id"]: row.get("part_of") for row in rows} == {
+            sid: None,
+            None: sid,
+        }
+
 
 def test_a_machine_started_again_has_its_session_and_repeats_nothing(tmp_path):
     slow = {"response": "".join(STEPS), "delay_per_chunk": 0.25}
     host, desk = Kt(tmp_path / "host", []), Kt(tmp_path / "desk", ["Hello.", slow])
-    folder = _config(desk.home / "bay", "bay")
+    bay = SlowCreature(desk.home / "bay", "bay")
+    bay.let_go()
     with _two_machines(host, desk) as both:
         server = both.server
         wait_until_sync(both.connected, what="the desk", timeout=90)
         made = server.post(
             "/api/sessions/active/creature",
-            {"config_path": folder, "pwd": str(desk.work), "on_node": "desk"},
+            {"config_path": str(bay.folder), "pwd": str(desk.work), "on_node": "desk"},
         )
         chat = both.chat = Chat(server, made["session_id"])
         chat.say(ASKED[0])
@@ -138,13 +149,26 @@ def test_a_machine_started_again_has_its_session_and_repeats_nothing(tmp_path):
 
         both.worker.kill()
         wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        bay.hold()
         both.worker = desk.start(*both._join)
 
         def runs() -> bool:
             rows = server.get("/api/sessions/open", running="true")
             return chat.session_id in [row["runtime_id"] for row in rows]
 
-        wait_until_sync(lambda: both.connected() and runs(), what="it", timeout=90)
+        def returning() -> list[str]:
+            told = server.get("/api/lab/status").get("returning") or [{}]
+            return told[0].get("sessions", [])
+
+        # Until it runs again its machine is told to bring it back.
+        wait_until_sync(bay.is_halfway, what="it to start", timeout=90)
+        assert returning() == [chat.session_id]
+        bay.let_go()
+        wait_until_sync(
+            lambda: both.connected() and runs() and not returning(),
+            what="it",
+            timeout=90,
+        )
         # A new process says "Hello." to the first it is asked: nobody asked it yet.
         wait_until_sync(chat.shown, what="the talk")
         *asked, begun = chat.shown()
