@@ -50,6 +50,13 @@ WORDS = {
         "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
         "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
     ),
+    "This turn was cut off before it was done.": (
+        "這個回合還沒完成就中斷了。",
+        "这个回合还没完成就中断了。",
+        "このターンは終わる前に途切れました。",
+        "이 턴은 끝나기 전에 끊겼습니다.",
+        "Dieser Zug brach ab, bevor er fertig war.",
+    ),
     "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are lost.": (
         "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
         "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",

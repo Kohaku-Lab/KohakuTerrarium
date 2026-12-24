@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
+from kohakuterrarium.session.file_note import CUT_OFF, FILE_NOTE
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.output.activity import (
     SessionActivityMixin,
@@ -28,7 +29,7 @@ from kohakuterrarium.session.output.hook_times import HookTimes
 from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.saving import SavingWatchMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
-from kohakuterrarium.session.run_state import RunTracker
+from kohakuterrarium.session.run_state import RunTracker, note_cut_off
 from kohakuterrarium.session.store.records.resume_point import stage_point
 from kohakuterrarium.session.store.records.snapshot import compact_state
 from kohakuterrarium.session.output.text_buffer import (
@@ -117,6 +118,7 @@ class SessionOutput(
         self._init_saving_watch()
         # Recover immediately so read-only resumes expose interrupted text.
         self._recover_open_text()
+        self._mark_cut_off_turn()
         self._close_questions_left_open()
 
     def _current_turn_branch(
@@ -340,6 +342,15 @@ class SessionOutput(
         )
         self._chunk_seq += 1
         self._open_text.clear(after=recorded)
+
+    def _mark_cut_off_turn(self) -> None:
+        """Say once, under a turn that an ended process left open, that it broke off."""
+        if getattr(self._store, "_readonly", False):
+            return
+        if not note_cut_off(self._store, self._event_key_prefix):
+            return
+        place = last_persisted_turn_branch(self._store, self._event_key_prefix)
+        self._append_event_at(FILE_NOTE, {"kind": CUT_OFF}, *place)
 
     def _flush_text_segment(self, *, finalize: str | None = None) -> None:
         """Write the open segment as one ``text_chunk`` event and clear it."""

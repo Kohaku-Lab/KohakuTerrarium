@@ -1,4 +1,4 @@
-"""Lines in a session about its file, and about what another machine did alone.
+"""Lines in a session about its file, a turn that broke off, or a machine that was away.
 
 A note is an event of type ``file_note`` in the log of one creature. Every view of
 the history shows it as a line; the model never reads it.
@@ -18,6 +18,8 @@ WENT_ON = "went_on"
 DAMAGED = "damaged"
 # Writing to the file failed with ``error`` while the session ran.
 NOT_SAVED = "not_saved"
+# The process ended in the middle of the turn above.
+CUT_OFF = "cut_off"
 # The machine ``machine`` went on alone from ``since`` to ``until``: ``messages``. Theirs is
 # the branch ``there`` of the turn ``turn`` up to ``last``, a turn and its branch. ``here`` is
 # the branch of ``turn`` that went on here, None when nothing did.
@@ -84,6 +86,8 @@ def file_note_text(note: dict) -> str:
                 "The file of this session was damaged. What could be read in it"
                 f"{older} is here. The damaged file: {file}"
             )
+        case "cut_off":
+            return "This turn was cut off before it was done."
         case "not_saved":
             return (
                 f"This session could not be saved: {note.get('error') or ''}. KT keeps "
