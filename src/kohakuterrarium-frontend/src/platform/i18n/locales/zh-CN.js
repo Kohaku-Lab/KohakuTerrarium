@@ -1097,6 +1097,8 @@ export default {
   "shell.stats.storage": "存储",
   "shell.stats.savedSessions": "已保存会话",
   "shell.stats.sessionData": "会话数据",
+  "shell.stats.oldFiles": "旧的会话文件",
+  "shell.stats.searchIndexes": "搜索索引",
   "shell.stats.generatedMedia": "生成媒体",
   "shell.stats.totalOnDisk": "磁盘总量",
   "shell.stats.oldest": "最旧",

@@ -1386,6 +1386,8 @@ export default {
   "shell.stats.storage": "ストレージ",
   "shell.stats.savedSessions": "保存済みセッション",
   "shell.stats.sessionData": "セッションのデータ",
+  "shell.stats.oldFiles": "古い形式のセッションファイル",
+  "shell.stats.searchIndexes": "検索インデックス",
   "shell.stats.generatedMedia": "生成したメディア",
   "shell.stats.totalOnDisk": "ディスク使用量の合計",
   "shell.stats.oldest": "最も古い",

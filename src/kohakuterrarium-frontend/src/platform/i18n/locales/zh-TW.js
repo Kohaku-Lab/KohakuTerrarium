@@ -1099,6 +1099,8 @@ export default {
   "shell.stats.storage": "儲存",
   "shell.stats.savedSessions": "已儲存的工作階段",
   "shell.stats.sessionData": "工作階段資料",
+  "shell.stats.oldFiles": "舊的工作階段檔",
+  "shell.stats.searchIndexes": "搜尋索引",
   "shell.stats.generatedMedia": "生成媒體",
   "shell.stats.totalOnDisk": "磁碟總量",
   "shell.stats.oldest": "最舊",

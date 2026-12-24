@@ -1171,6 +1171,8 @@ export default {
   "shell.stats.storage": "Storage",
   "shell.stats.savedSessions": "Saved sessions",
   "shell.stats.sessionData": "Session data",
+  "shell.stats.oldFiles": "Old session files",
+  "shell.stats.searchIndexes": "Search indexes",
   "shell.stats.generatedMedia": "Generated media",
   "shell.stats.totalOnDisk": "Total on disk",
   "shell.stats.oldest": "Oldest",
