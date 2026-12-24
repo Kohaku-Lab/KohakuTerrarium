@@ -722,6 +722,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         line.opens = True
         unsent = page.locator("[data-test=queue-unsent]")
         unsent.wait_for(timeout=SHOWN)
+        # The end of a conversation is drawn first, the rows above it a moment later.
+        shows(WORDS[0])
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, KEPT[0]]
         page.locator("[data-test=queue-send-unsent]").click()
         shows(KEPT[1])

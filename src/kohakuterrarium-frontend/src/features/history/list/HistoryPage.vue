@@ -100,7 +100,7 @@
               </button>
               <button v-if="r.damage !== 'unreadable'" type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <button v-if="r.damage" type="button" :class="GHOST" data-test="history-delete" @click="act('delete', r)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</button>
-              <el-dropdown v-else trigger="click" @command="(command) => act(command, r)">
+              <el-dropdown v-else trigger="click" :persistent="false" @command="(command) => act(command, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
                   <el-dropdown-menu>
