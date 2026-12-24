@@ -133,7 +133,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     () => [...conversations.liveBySavedName.keys()].sort().join("\n"),
     () => {
       const waited = sessions.value.some((session) => session.stop_reason === "coming")
-      if (!endless && waited) fetchSessions(false, true)
+      const ended = rows.value.some((row) => row.status === "running" && !row.live)
+      if (!endless && (waited || ended)) fetchSessions(ended, true)
     },
   )
 

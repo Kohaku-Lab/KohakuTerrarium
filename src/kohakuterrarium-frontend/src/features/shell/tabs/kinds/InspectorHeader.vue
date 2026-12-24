@@ -28,6 +28,7 @@ import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { percentOf } from "@/features/session/model/status/statusModel"
+import { relativeTime } from "@/platform/time/relativeTime"
 import { useNow } from "@/platform/time/useNow"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -48,7 +49,7 @@ const props = defineProps({
   sessionName: { type: String, default: "" },
 })
 
-const { t, statusLabel: statusWord } = useI18n()
+const { t, locale, statusLabel: statusWord } = useI18n()
 const status = useStatusStore()
 const chat = useChatStore()
 // Prefer the backend graph total (all creatures + their sub-agents) from
@@ -108,14 +109,5 @@ const costTitle = computed(() => costWords.value.notes.map((note) => note.text).
 const jobCount = computed(() => status.runningJobs.length)
 
 const now = useNow(5000)
-const age = computed(() => {
-  const start = props.instance?.created_at ? new Date(props.instance.created_at).getTime() : null
-  if (!start) return ""
-  const sec = Math.floor((now.value - start) / 1000)
-  if (sec < 60) return `${sec}s ago`
-  const m = Math.floor(sec / 60)
-  if (m < 60) return `${m}m ago`
-  const h = Math.floor(m / 60)
-  return `${h}h ${m % 60}m ago`
-})
+const age = computed(() => relativeTime(props.instance?.created_at, locale.value, now.value))
 </script>

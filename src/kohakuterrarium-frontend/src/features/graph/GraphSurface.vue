@@ -15,7 +15,6 @@
       <span class="shrink-0">{{ t("graph.summary.counts", view.projection.stats) }}</span>
       <button v-if="view.projection.stats.asks" type="button" class="shrink-0 flex items-center gap-1 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-medium hover:bg-amber/30" :title="t('graph.asks.next')" data-test="graph-asks-next" @click="showAsking"><span class="i-carbon-warning-alt text-amber kt-text-body" />{{ t("graph.asks.count", { n: view.projection.stats.asks }) }}</button>
       <span v-if="view.projection.stats.hosts > 1" class="shrink-0">{{ t("lab.count.machines", { n: view.projection.stats.hosts }) }}</span>
-      <span v-if="view.layoutInfo && view.view !== 'bus'" class="min-w-0 truncate" :title="layoutTitle">{{ t("graph.summary.layout", { name: view.layoutInfo.chosen, crossings: view.layoutInfo.metrics.crossings, hits: view.layoutInfo.metrics.nodeHits, labels: view.layoutInfo.metrics.labelHits ?? 0 }) }}</span>
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
       <span class="flex-1" />
@@ -90,7 +89,6 @@ const wsDot = computed(() => {
   if (live.wsStatus === "closed") return "bg-warm-400"
   return "bg-amber"
 })
-const layoutTitle = computed(() => (view.layoutInfo?.tried || []).map((c) => (c.metrics ? `${c.name}: cost ${c.metrics.cost}, ${c.metrics.crossings} crossings, ${c.metrics.merged}px shared by unrelated edges, ${c.metrics.nodeHits} through nodes, length ${c.metrics.length} (ink ${c.metrics.ink}), ${c.metrics.width}×${c.metrics.height} (aspect ${c.metrics.aspect} vs view ${view.viewportAspect})` : `${c.name}: ${c.error}`)).join("\n"))
 const wsLabel = computed(() => (view.isSample ? t("graph.summary.sampleData") : t(`graph.ws.${live.wsStatus}`)))
 
 // Said for a moment when a button has nothing to do.

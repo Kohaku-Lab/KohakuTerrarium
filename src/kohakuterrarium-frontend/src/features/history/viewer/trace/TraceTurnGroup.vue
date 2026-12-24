@@ -76,18 +76,8 @@ function isOutsideFocus(ev) {
 }
 
 const durationS = computed(() => {
-  const turn = props.turn
-  if (!turn.started_at || !turn.ended_at) return null
-  try {
-    const start = new Date(turn.started_at).getTime()
-    const end = new Date(turn.ended_at).getTime()
-    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
-      return Math.round((end - start) / 1000)
-    }
-  } catch {
-    /* ignore */
-  }
-  return null
+  const { started_at: start, ended_at: end } = props.turn
+  return start && end > start ? Math.round(end - start) : null
 })
 
 const tokenStr = computed(() => {

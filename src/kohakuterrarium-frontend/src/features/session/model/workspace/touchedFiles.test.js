@@ -47,6 +47,12 @@ describe("collectTouched", () => {
     expect(g.errored.map((e) => [e.command, e.path])).toEqual([["rm -rf build", ""]])
   })
 
+  it("leaves out what the user refused: it never ran", () => {
+    const refused = { status: "error", result: "permgate: tool write blocked by user (deny)." }
+    const g = collectTouched({ root: [{ parts: [tool("write", { path: "/a" }, refused)] }] })
+    expect(Object.values(g).flat()).toEqual([])
+  })
+
   it("reads the change of every form of an edit call", () => {
     expect(toolDiff({ args: { path: "x", old: "a", new: "" } })).toEqual({ old: "a", new: "" })
     const edits = [

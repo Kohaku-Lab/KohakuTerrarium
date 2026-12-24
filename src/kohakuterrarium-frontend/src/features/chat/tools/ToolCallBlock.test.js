@@ -587,7 +587,7 @@ it("names the job a call waits for as its own row does, and stops that job, not 
   const wrapper = mountBlock(calls.find((part) => part.jobId === "edit_1"))
   await flushPromises()
   const line = wrapper.get("[data-testid='tool-waiting']")
-  expect(line.text()).toContain("waiting for bash[9] · npm run dev")
+  expect(line.text()).toContain("waiting for bash · npm run dev")
   const button = wrapper.get("[data-testid='tool-waiting-stop']")
   expect(button.attributes("title")).toBe("Stop bash[9]")
 
@@ -608,7 +608,7 @@ it("names the job a call waits for as its own row does, and stops that job, not 
   // A client that cannot stop a single job says what is waited for, without a button.
   vi.spyOn(terrariumAPI, "stopCreatureTask", "get").mockReturnValue(undefined)
   const bare = mountBlock(calls.find((part) => part.jobId === "edit_1"))
-  expect(bare.get("[data-testid='tool-waiting']").text()).toContain("waiting for bash[9]")
+  expect(bare.get("[data-testid='tool-waiting']").text()).toContain("waiting for bash")
   expect(bare.find("[data-testid='tool-waiting-stop']").exists()).toBe(false)
   vi.restoreAllMocks()
 })

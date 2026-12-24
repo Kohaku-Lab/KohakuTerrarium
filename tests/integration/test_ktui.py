@@ -1373,9 +1373,9 @@ class TestKtuiWorkflow:
             app.inject({"text": "x"}, {"key": "backspace"}, {"key": "esc"})
             await asyncio.sleep(0.2)
             assert "esc again stops solo" in "\n".join(app.screen())
-            assert shell.is_busy(shell.focused) and "○ interrupted" not in _seen(app)
+            assert shell.is_busy(shell.focused) and "○ Stopped by you" not in _seen(app)
             app.inject({"key": "esc"})
-            await _until(lambda: "○ interrupted" in _seen(app), "the interrupt")
+            await _until(lambda: "○ Stopped by you" in _seen(app), "the interrupt")
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
 
             # an approval is only announced: what is typed, pasted or repeated stays in the
@@ -2477,6 +2477,7 @@ class TestKtuiWorkflow:
         (creature / "config.yaml").write_text(
             "name: alice\nsystem_prompt: test\ntool_format: bracket\n"
             "input:\n  type: none\noutput:\n  type: stdout\n"
+            "compact:\n  keep_recent_turn: 8\n"
             "tools:\n  - name: ask_user\n    type: builtin\n"
             "  - name: bash\n    type: builtin\n",
             encoding="utf-8",
@@ -2544,6 +2545,7 @@ class TestKtuiWorkflow:
         screen = lambda: "\n".join(app.screen())  # noqa: E731
         await _until(lambda: shell.composer is not None and bool(redrawn), "the link")
         redrawn.clear()
+        await _until(lambda: "keep_recent_turns" in screen(), "the slip in its config")
 
         await _type(app, "hello")
         await _until(lambda: "served answer" in screen(), "the served reply")

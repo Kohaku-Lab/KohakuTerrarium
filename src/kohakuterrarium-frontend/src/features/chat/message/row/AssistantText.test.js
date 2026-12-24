@@ -131,7 +131,7 @@ describe("MessageRow inline UI", () => {
     const { w, send } = mountAssistant(`Choose:\n${BLOCK}`)
     await w.get('[data-test="ktui-button"]').trigger("click")
     await flushPromises()
-    expect(send).toHaveBeenCalledWith("Pick 2")
+    expect(send.mock.lastCall[0]).toBe("Pick 2")
   })
 
   it("refuses a message that would run a slash command", async () => {

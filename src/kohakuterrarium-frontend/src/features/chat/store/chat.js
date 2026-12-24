@@ -700,6 +700,7 @@ const LOGGED_ACTIVITIES = new Set([
   "page_message",
   "drive_turn",
   "context_cleared",
+  "interrupt",
   "processing_error",
   "assistant_reasoning",
   "token_usage",
@@ -1978,6 +1979,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:interrupt" && evt.stopped_by) {
+      cur = null
+      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -3248,9 +3252,10 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none.
+     * creature which file is open beside the chat, empty for none. `beside`: it is not
+     * the draft of the conversation.
      */
-    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null, beside = false } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3281,7 +3286,7 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
-      const place = placeIn(this, tab)
+      const place = placeIn(this, tab, beside)
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
         const said = [contentParts, replyTo]
@@ -4618,6 +4623,9 @@ const _chatStoreOptions = {
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
+        const rows = this.messagesByTab[source]
+        if (data.stopped_by && rows && !onScreen && this._frameMatchesViewedBranch(source, data))
+          rows.push({ id: "stop_" + Date.now(), role: "stopped", timestamp: "" })
         this._promoteQueuedMessages(source)
         return
       }

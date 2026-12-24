@@ -154,7 +154,7 @@ async def draw(session: RemoteSession, shell: KtuiShell) -> None:
     await shell.mounted.wait()
     again = False
     for entry in list(shell.entries.values()):
-        anew = await _draw_one(session, entry)
+        anew = await _draw_one(session, shell, entry)
         again |= anew and entry is shell.focused
     for tab in list(shell.chrome.channels.values()):
         await tab.read()
@@ -170,13 +170,15 @@ async def draw_newcomer(
     await shell.mounted.wait()
     shell.sync_creatures()
     if (entry := shell.entries.get(creature.creature_id)) is not None:
-        await _draw_one(session, entry)
+        await _draw_one(session, shell, entry)
         shell.refresh()
 
 
-async def _draw_one(session: RemoteSession, entry: Entry) -> bool:
+async def _draw_one(session: RemoteSession, shell: KtuiShell, entry: Entry) -> bool:
     """Whether the whole transcript was drawn anew."""
     anew = await entry.output.on_rejoin(await session.history(entry.creature))
+    if anew:
+        shell.tell_config_notes(entry)
     if entry.agent.processing and not entry.view.processing:
         await entry.output.on_processing_start()
     elif entry.view.processing and not entry.agent.processing:

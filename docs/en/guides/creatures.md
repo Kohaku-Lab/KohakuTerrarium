@@ -180,12 +180,9 @@ include the total count and a next-page call, and `offset` (default 0) /
 Pass `name` with optional `arguments` to invoke a skill. When the prompt skill
 index omits entries, its overflow notice points to browse and search.
 
-Skills with matching `paths` filters also add a short working-directory hint.
-That hint stays identical through the user's tool calls and background
-completions, preserving the history prefix for incremental Responses requests.
-The next user input refreshes it; changed or disabled matches can then require
-one full-history request. The hint is request context, not a saved conversation
-message.
+Skills with matching `paths` filters also add a short hint about the working folder
+beside the user's message. The model gets it once: nothing is added while its context
+still has the same hint.
 
 ### Localized skill descriptions
 
@@ -403,7 +400,7 @@ mcp_servers:
     url: https://mcp.example.com/mcp
 ```
 
-MCP tools are surfaced to the controller through meta-tools (`mcp_list`, `mcp_call`). Full walkthrough: [MCP](mcp.md).
+The creature also gets the servers of your settings (`kt config mcp`); an entry here with the same `name` goes before. The controller uses MCP tools through meta-tools (`mcp_list`, `mcp_call`). Full walkthrough: [MCP](mcp.md).
 
 ## Compaction
 

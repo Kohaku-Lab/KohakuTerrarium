@@ -5,7 +5,7 @@
   <CommandResultMessage v-else-if="message.role === 'command_result'" :message="message" />
 
   <!-- Context cleared banner -->
-  <ConversationMessage v-else-if="message.role === 'clear'" :message="message" />
+  <ConversationMessage v-else-if="message.role === 'clear' || message.role === 'stopped'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
   <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null" />

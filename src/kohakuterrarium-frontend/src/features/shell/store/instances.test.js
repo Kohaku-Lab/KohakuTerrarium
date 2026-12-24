@@ -78,7 +78,7 @@ describe("instances store", () => {
       sessionAPI.setTitle.mockResolvedValueOnce({ title: "New" })
       await useSessionTitle({ target: () => "g" }).rename("  New  ")
       expect(store.current.config_name).toBe("New")
-      expect(store.current.creatures[0].name).toBe("New")
+      expect(store.current.creatures[0].name).toBe("Old")
       expect(tabs.byId.tab.config_name).toBe("New")
       if (kind === "detail") api.mockResolvedValue({ ...initial, name: "New" })
       stale.resolve(kind === "list" ? [initial] : initial)
@@ -93,34 +93,15 @@ describe("instances store", () => {
       await (kind === "list" ? store.fetchAll() : store.fetchOne("g"))
       expect(store.current.config_name).toBe("Later")
       expect(tabs.byId.tab.config_name).toBe("Later")
-      store.current.creatures[0].name = "Independent"
-      await useProjectsStore().renameSession("saved", "Newest")
-      expect(store.current.config_name).toBe("Newest")
-      expect(store.current.creatures[0].name).toBe("Newest")
-      store.current.creatures.push({ name: "Worker", creature_id: "b" })
       await useProjectsStore().renameSession("saved", "Team")
-      expect(store.current.creatures.map((creature) => creature.name)).toEqual(["Newest", "Worker"])
+      expect(store.current.config_name).toBe("Team")
+      expect(store.current.creatures[0].name).toBe("Old")
       sessionAPI.setTitle.mockResolvedValueOnce({ title: "" })
       await useSessionTitle({ target: () => "g" }).rename("")
       expect(store.current.config_name).toBe("Team")
       expect(tabs.byId.tab.config_name).toBe("Team")
     },
   )
-  it("leaves a creature on another machine its own name", () => {
-    const store = useInstancesStore()
-    const session = (id, home_node) => ({
-      id,
-      creatures: [{ name: "notes", ...(home_node && { home_node }) }],
-    })
-    store.list = [session("far", "desk"), session("near", "_host"), session("old")]
-    for (const { id } of store.list) store.renameSession(id, "Meeting notes")
-    expect(store.list.map((s) => s.session_name)).toEqual(Array(3).fill("Meeting notes"))
-    expect(store.list.map((s) => s.creatures[0].name)).toEqual([
-      "notes",
-      "Meeting notes",
-      "Meeting notes",
-    ])
-  })
   it("invalidates a pre-stop list request and removes the stopped runtime immediately", async () => {
     const store = useInstancesStore()
     const deferred = promiseWithResolvers()

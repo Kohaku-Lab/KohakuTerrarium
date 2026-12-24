@@ -230,8 +230,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "MCP-Server verwalten",
     ),
     "Inspect + administer Drive records in a saved session": (
-        "查看並管理已儲存工作階段裡的驅動",
-        "查看并管理已保存会话里的驱动",
+        "查看並管理已儲存工作階段裡的驅力",
+        "查看并管理已保存会话里的驱力",
         "保存済みセッションのドライブを確認・管理",
         "저장된 세션의 드라이브 확인 및 관리",
         "Drives einer gespeicherten Sitzung ansehen und verwalten",

@@ -43,6 +43,43 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A card that waits for an answer fits the free height (`--kt-card-room`): what it shows
+   gets smaller and scrolls, its heading and its buttons stay whole. */
+.ui-event-open {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--kt-card-room, none);
+  overflow: auto;
+}
+.ui-event-open > * {
+  flex: none;
+}
+/* Its parts shrink one by one: first what is asked about, then the words. */
+.ui-event-open > .ui-event-shrinks {
+  display: contents;
+}
+.ui-event-open :is(.ui-event-detail, .ui-event-options) {
+  flex: 0 1000 auto;
+  min-height: 2.5rem;
+}
+.ui-event-open .ui-event-detail {
+  margin-bottom: 0.5rem;
+}
+.ui-event-open .ui-event-detail + * {
+  margin: -0.25rem 0 0.5rem;
+}
+.ui-event-open .ui-event-options {
+  display: block;
+  overflow: auto;
+}
+.ui-event-open > :is(.ui-event-prompt, .ui-event-words) {
+  flex: 0 1 auto;
+  min-height: 2.25rem;
+  overflow: auto;
+}
+.ui-event-open textarea {
+  max-height: max(3.5rem, calc(var(--kt-card-room, 100rem) - 10rem));
+}
 .ui-event-card.accent-warning {
   border-color: rgba(212, 146, 10, 0.4);
   background: rgba(212, 146, 10, 0.06);
