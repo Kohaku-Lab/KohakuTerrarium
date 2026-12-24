@@ -871,7 +871,7 @@ export default {
   "studio.module.guard.hint": "此模块声明在工作区之外——Studio 只编辑 <root>/modules/ 下的文件。",
 
   "studio.module.notFound.title": ({ kind, name }) => `找不到 ${kind}/${name} 的工作区文件。`,
-  "studio.module.notFound.hint": "可以在仪表盘创建，或检查名称有没有写错。",
+  "studio.module.notFound.hint": "可以在 Studio 创建，或检查名称有没有写错。",
 
   "studio.module.preview.schemaTitle": "生物可以设置的选项",
   "studio.module.preview.usedInTitle": "使用此模块的生物",
@@ -1084,7 +1084,7 @@ export default {
   "shell.tab.closeOthers": "关闭其他标签页",
   "shell.tab.closeLeft": "关闭左侧标签页",
   "shell.tab.closeRight": "关闭右侧标签页",
-  "shell.tab.dashboardLocked": "仪表盘标签页无法关闭",
+  "shell.tab.dashboardLocked": "实验室标签页无法关闭",
   "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "检查器",
   "shell.tab.suffix.creature": "生物",

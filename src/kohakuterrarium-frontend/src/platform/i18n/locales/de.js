@@ -681,7 +681,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `Keine Arbeitsbereichsdatei für ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Erstelle es über das Dashboard oder prüfe den Namen.",
+  "studio.module.notFound.hint": "Erstelle es im Studio oder prüfe den Namen.",
 
   "studio.module.preview.schemaTitle": "Optionen, die eine Kreatur setzen kann",
   "studio.module.preview.usedInTitle": "Genutzt von Kreaturen",
@@ -1164,7 +1164,7 @@ export default {
   "shell.tab.closeLeft": "Tabs links davon schließen",
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
-  "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.dashboardLocked": "Der Labor-Tab lässt sich nicht schließen",
   "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",

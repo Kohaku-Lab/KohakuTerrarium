@@ -1,6 +1,6 @@
 ---
 title: UI 扩展
-summary: 让包、插件、工具或触发器在仪表板里有自己的 UI。
+summary: 让包、插件、工具或触发器在网页界面里有自己的 UI。
 tags:
   - guides
   - extending
@@ -9,7 +9,7 @@ tags:
 
 # UI 扩展
 
-任何模块都能有自己的 dashboard 界面：**包**、**插件**、**工具**或**触发器**。界面插入固定的挂载点，每个组件都用同一个 SDK 调用 `useOwner()` 和**自己的所有者**沟通。不论所有者是哪一种，组件的代码都一样。
+任何模块都能有自己的网页界面：**包**、**插件**、**工具**或**触发器**。界面插入固定的挂载点，每个组件都用同一个 SDK 调用 `useOwner()` 和**自己的所有者**沟通。不论所有者是哪一种，组件的代码都一样。
 
 本指南包括：
 
@@ -90,7 +90,7 @@ ui:
 
 - `root` 解析符号链接之后必须在包里面；`entry`、`styles` 与 `i18n` 的路径必须在 `root` 里面。发送的文件会对两者都检查。
 - 只要有 `inline` 的贡献就必须有 `entry`；只要有 `isolation: frame` 的贡献就必须有 `frame`（而且在 `root` 里面）。
-- `plugin:` / `tool:` / `trigger:` 所有者必须是这个包自己的 manifest 在 `plugins:` / `tools:` / `triggers:` 字段声明的模块。（随 dashboard 附带的内置贡献例外。）
+- `plugin:` / `tool:` / `trigger:` 所有者必须是这个包自己的 manifest 在 `plugins:` / `tools:` / `triggers:` 字段声明的模块。（随网页界面附带的内置贡献例外。）
 - `sdk` 是以逗号分隔的 `>= <= > < = ^ ~` 比较式列表。
 - 无效的块只让那个包标为损坏；错误显示在资源库，那个包的界面不会加载。
 
@@ -98,7 +98,7 @@ ui:
 
 ## 撰写前端部分
 
-入口模块是普通的 ESM。`vue`、`element-plus` 与 `@kohakuterrarium/ui-sdk` 的裸导入会通过页面的 import map 指到 dashboard 自己的 Vue 实例与 SDK，所以不需要打包工具，`template:` 字符串也能用（模板编译器在第一次使用时加载）。
+入口模块是普通的 ESM。`vue`、`element-plus` 与 `@kohakuterrarium/ui-sdk` 的裸导入会通过页面的 import map 指到网页界面自己的 Vue 实例与 SDK，所以不需要打包工具，`template:` 字符串也能用（模板编译器在第一次使用时加载）。
 
 ```js
 import { defineExtension, useOwner } from "@kohakuterrarium/ui-sdk"
@@ -149,19 +149,19 @@ SDK 1.1 有 `NewSessionDialog` 与 `openChat`；使用它们的包必须声明 `
 
 `NewSessionDialog` 是主机平常的创建对话框。只在用户操作之后挂上它，最好放在 Vue 的 `Teleport`、目标为 `body`。选用的 props `initialConfig`、`initialName`、`initialPwd` 与 `initialAttachMode`（默认 `chat`，或 `both`、`none`）预先填好表单；它们自己不会启动会话。处理 `close` 来卸下它。`started` 在成功启动后带着 `{id, opened}`。
 
-`await openChat({sessionId, creatureId?}, {signal?})` 打开运行中的会话，并聚焦指定的生物（ID、来源名称或 `root`）。它通过主机验证目标、重用聊天标签页，绝不创建生物或发送消息。目标无法使用时 reject；导航被取消，或查询期间主机／账户改变时返回 `false`。
+`await openChat({sessionId, creatureId?}, {signal?})` 打开运行中的会话，并聚焦指定的生物（ID、来源名称或 `root`）。它通过主机验证目标、重用聊天标签页，绝不创建生物或发送消息。目标无法使用时 reject；导航被取消，或查询期间主机／账号改变时返回 `false`。
 
-`SDK_VERSION`、`satisfiesRange`、`defineExtension`、`useExtension`、`useOwner`、`useOverlay`、`useWidget`、`useMessageBlock`、`useMessage`、`useFileView`、`useGraphNode`、`OwnerCallError`、`notifyDesktop`、`openExternal`、`hostInfo`、`useHost`、`useSession`、`useCreature`、`useSessionEvents`、`useWorkContext`、`useLocale`、`useTheme`、`THEME_TOKENS`、`notify`、`ActionButton`、`SettingsGroup`、`SettingsRow`、`confirm`、`openTab`、`FRAME_PROTOCOL`、`FRAME_MESSAGES`、`FRAME_SUPPORTED`、`FrameIsolationUnsupportedError`、`createFrameBridge`（框架协议在 dashboard 这一侧的部分；框架页面改用 `window.kt`）。
+`SDK_VERSION`、`satisfiesRange`、`defineExtension`、`useExtension`、`useOwner`、`useOverlay`、`useWidget`、`useMessageBlock`、`useMessage`、`useFileView`、`useGraphNode`、`OwnerCallError`、`notifyDesktop`、`openExternal`、`hostInfo`、`useHost`、`useSession`、`useCreature`、`useSessionEvents`、`useWorkContext`、`useLocale`、`useTheme`、`THEME_TOKENS`、`notify`、`ActionButton`、`SettingsGroup`、`SettingsRow`、`confirm`、`openTab`、`FRAME_PROTOCOL`、`FRAME_MESSAGES`、`FRAME_SUPPORTED`、`FrameIsolationUnsupportedError`、`createFrameBridge`（框架协议在网页界面这一侧的部分；框架页面改用 `window.kt`）。
 
 ### 观察会话的工作
 
-`useWorkContext()` 返回只读的 Vue computed ref，反映 **dashboard 当前会话标签页**的整体活动。
+`useWorkContext()` 返回只读的 Vue computed ref，反映 **网页界面当前会话标签页**的整体活动。
 
-`useSession()` 取得调用它的组件所在的会话；`useWorkContext()` 则跟随聚焦的标签页，那个标签页不是运行中会话的视图时（例如设置、资源库或离线的已保存会话）返回 `null`。它汇整那个会话里被观察的生物已有的聊天与注意事项（不含频道标签页），不会另开一个监控。切换 dashboard 主机后，在聚焦的会话绑定到所选主机之前返回 `null`；旧绑定的事件不会被当成新主机的工作。
+`useSession()` 取得调用它的组件所在的会话；`useWorkContext()` 则跟随聚焦的标签页，那个标签页不是运行中会话的视图时（例如设置、资源库或离线的已保存会话）返回 `null`。它汇整那个会话里被观察的生物已有的聊天与注意事项（不含频道标签页），不会另开一个监控。切换网页界面主机后，在聚焦的会话绑定到所选主机之前返回 `null`；旧绑定的事件不会被当成新主机的工作。
 
 陪伴类的组件可以用 `useWorkContext({ retainLast: true })`，在用户看预览或设置时继续观察上一个聚焦的运行中会话标签页。追踪从扩展主机启动时就开始，早于组件挂上。聚焦另一个运行中的会话会改变绑定；关闭它的标签页或切换主机会清除。这观察的是已有的聊天连接，不会打开后台监控。
 
-明确的 `target` ref／getter 包含 `{sessionId, creatureId?, label?}`。观察者保有一条有范围的聊天连接，不打开也不聚焦标签页；可见的聊天选了另一个代理时，它选定的发话者不变。`enabled` 可以是布尔值、ref 或 getter。停用或释放 effect scope 会放开连接。这能在标签页关闭时读取对话，但绝不启动生物或模型的一轮。目标是否有效由调用端负责，图改变后必须更新会话 ID。无法解析时返回 null。
+明确的 `target` ref／getter 包含 `{sessionId, creatureId?, label?}`。观察者保有一条有范围的聊天连接，不打开也不聚焦标签页；可见的聊天选了另一个 Agent 时，它选定的发话者不变。`enabled` 可以是布尔值、ref 或 getter。停用或释放 effect scope 会放开连接。这能在标签页关闭时读取对话，但绝不启动生物或模型的一轮。目标是否有效由调用端负责，图改变后必须更新会话 ID。无法解析时返回 null。
 
 在支持的桌面外壳上，保留的观察也接受从聚焦的聊天弹出窗口明确选择。后台事件与设置／悬浮窗的聚焦不会改变所选对话。从悬浮窗调用的 `openTab` 与 `openChat` 会导航主窗口。
 
@@ -169,7 +169,7 @@ SDK 1.1 有 `NewSessionDialog` 与 `openChat`；使用它们的包必须声明 `
 
 | 字段 | 意义 |
 |---|---|
-| `hostId` | 会话绑定的主机 ID（与所选 dashboard 主机相同），同源主机为 `null`。 |
+| `hostId` | 会话绑定的主机 ID（与所选网页界面主机相同），同源主机为 `null`。 |
 | `sessionId` | 当前标签页的目标会话或图 ID。 |
 | `label` | 标签页显示的名称，没有时用目标 ID。 |
 | `creatureId` | 那个会话里所选的生物；频道标签页为空。 |
@@ -183,7 +183,7 @@ SDK 1.1 有 `NewSessionDialog` 与 `openChat`；使用它们的包必须声明 `
 
 1. **`waiting`**：有输入提示在等用户回答。只要需要输入就优先，可以与 `busy: true` 或 `busy: false` 并存。
 2. **`running`**：被观察的生物正在工作，或后台工作进行中（`busy: true`）。
-3. **`ready` / `failed`**：最近结束的工作的结果。`ready` 表示观察到的工作已结束，不是注意事项的完成计数，也不保证最后的回答已经说完（例如后台工作可能在自动唤醒的报告回合开始之前就完成）。
+3. **`ready` / `failed`**：最近结束的工作的结果。`ready` 表示观察到的工作已结束，不是注意事项的完成计数，也不保证最后的回答已经说完（例如后台工作可能在自动唤醒的报告轮次开始之前就完成）。
 4. **`idle`**：没有进行中的工作，也没有待回答的输入。
 
 工作结束后，结果（`ready`/`failed`）留在快照里；要显示多久由组件决定。
@@ -263,15 +263,15 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 `registerOverlay` 选项里可以有一个 `controller` 组件，包加载期间在主窗口挂上一次，悬浮窗隐藏或在自己的窗口里时也一样。它取得 `useExtension()`，但没有 `useOverlay()` 的 context。用它做轻量的工作／命令转送与清理，不要用来做第二个渲染器。
 
 - 默认由主机画标题栏与隐藏按钮，`resizable` 时加上缩放手柄。`clickThrough: true` 时主机不画任何外框，悬浮窗也不拦截鼠标；只有带 `kt-overlay-hit` 类的元素会拦截。在这种元素的 `pointerdown` 处理函数里调用 `startDrag(event)`，用户就能移动它。
-- 悬浮窗在第一次显示时加载。位置、大小与是否显示依主机记在浏览器里；设置 → 悬浮窗列出每一个，附开关与「重设位置」。
+- 悬浮窗在第一次显示时加载。位置、大小与是否显示依主机记在浏览器里；设置 → 悬浮窗列出每一个，附开关与“重设位置”。
 - 同一个包恰好声明一项设置贡献时，设置 → 悬浮窗还会有可展开的设置区段。它在展开时才加载，悬浮窗还没显示过也可以。包有多个设置区段时，在注册时用 `kt.registerOverlay("pet", Pet, { settingsSection: "preferences" })` 选一个自己的 ID。入口加载后这个链接才可用；别的包的 ID 会被拒绝。
-- `startupGroup: pet` 加入主机的单一宠物选择。**设置 → 悬浮窗 → 宠物**决定所选类型，另有显示开关。显示另一只宠物会取代当前的；隐藏时改类型仍保持隐藏。关闭宠物的选择在重新加载与重启之后仍有效。各包自己的设置决定外观与行为，可以用 `openTab({ kind: "settings", id: "settings", section: "overlays" })` 连到主机的设置。取代时会等前一个原生窗口关闭，包括把同一只宠物换响应用内；关闭失败时显示「重试」，不会同时出现两只宠物。
+- `startupGroup: pet` 加入主机的单一宠物选择。**设置 → 悬浮窗 → 宠物**决定所选类型，另有显示开关。显示另一只宠物会取代当前的；隐藏时改类型仍保持隐藏。关闭宠物的选择在重新加载与重启之后仍有效。各包自己的设置决定外观与行为，可以用 `openTab({ kind: "settings", id: "settings", section: "overlays" })` 连到主机的设置。取代时会等前一个原生窗口关闭，包括把同一只宠物换响应用内；关闭失败时显示“重试”，不会同时出现两只宠物。
 - 较早的偏好先选明确显示的宠物，再选没有明确隐藏、默认就显示的宠物；所以只隐藏 Live2D 时，仍显示中的 sprite 宠物会保留。没有任何宠物显示时，明确的隐藏保持隐藏；只有全新的偏好才使用 `startupFallback: true`。多只显示中的宠物会以固定的规则变成一只。选择与是否显示依主机／用户分开，存在延迟写入的 UI 偏好里。后端的偏好在转换与默认值之前还原，只启用了经主机验证的虚拟宠物时也一样：它有效的 `pet` 分组来自主机共享的贡献规则。停用的包不会画出来；所选包不见时，不会默默改选另一只。inline 入口可以用 `kt.consumeStartupFallback(id)` 使用一次性的后备来初始化外观。其他启动分组每次运行各使用一次后备。
-- 悬浮窗在 dashboard 的来源里 inline 运行，信任程度与其他贡献相同。
+- 悬浮窗在网页界面的来源里 inline 运行，信任程度与其他贡献相同。
 
 #### 桌面窗口
 
-`surface: window` 的悬浮窗，在由已安装的应用（Tauri 外壳）承载 dashboard 时，画在自己的无边框透明桌面窗口里。其他地方（浏览器、`kt app`）则和 `surface: app` 一样画在应用层，所以同一个组件在每种主机上都能用。
+`surface: window` 的悬浮窗，在由已安装的应用（Tauri 外壳）承载网页界面时，画在自己的无边框透明桌面窗口里。其他地方（浏览器、`kt app`）则和 `surface: app` 一样画在应用层，所以同一个组件在每种主机上都能用。
 
 - 第三方包需要同意：用户必须在**设置 → 悬浮窗 → 在桌面显示**打开那一个。在那之前它留在应用层。经主机审查的内置虚拟宠物可以默认在桌面显示；主机会检查它完整的 manifest 与 UI 摘要。下面两个选项都不会给予这项许可。
 - `windowReady: true` 保留应用内的渲染器，直到它调用 `ready()`；接着创建隐藏的原生渲染器，等它也调用 `ready()` 才显示。应用内容无法使用时调用 `ready(false)`。失败与超时会保留应用内的显示，并提供明确的重试。
@@ -280,7 +280,7 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 - `clickThrough: true` 时，窗口只在带 `kt-overlay-hit` 类的元素上拦截鼠标，其余部分让点击穿到底下的东西。在这种元素的 `pointerdown` 处理函数里调用 `startDrag(event)` 来移动窗口。没有可靠全局指标座标的外壳（包括 Wayland）会把这种悬浮窗留在应用层。
 - 没有 `clickThrough` 时，主机画一个可以拖动窗口并隐藏悬浮窗的标题栏。
 - 在桌面窗口里，`move(left, top)` 与 `resize(width, height)` 使用逻辑像素，`hide()` 关闭窗口。缩放时保持原生的底部中央锚点；位置使用外壳的几何，不用 WebView 的 `screenX/Y`。重设位置会把依内容决定大小的悬浮窗移到中央，其他的回到声明的大小与锚点；待处理的重设在下次以原生方式打开时应用。
-- 窗口加载与主窗口相同的 dashboard 来源与会话 cookie。外壳只让悬浮窗移动、缩放与关闭自己；它不能打开其他窗口，也不能用应用的其他原生命令。
+- 窗口加载与主窗口相同的网页界面来源与会话 cookie。外壳只让悬浮窗移动、缩放与关闭自己；它不能打开其他窗口，也不能用应用的其他原生命令。
 
 ### 命令与快捷键
 
@@ -368,7 +368,7 @@ kt.registerAction("translate", async (ctx) => {
 | `file` | 工作区文件树右键菜单的一项 | `path`、`name`、`isDirectory`、`node`（文件所在的机器，`_host` 是这台服务器） |
 | `graph-node` / `graph-edge` | 图右键菜单的一项 | `kind`、`id`、`name`、`sessionId` |
 
-输入框的 context 只填入用户正在写的草稿；用户发送之前什么都不会发送。必须到达代理或存下的会话的内容，改走后端的插件 hook。
+输入框的 context 只填入用户正在写的草稿；用户发送之前什么都不会发送。必须到达 Agent 或存下的会话的内容，改走后端的插件 hook。
 
 ### 消息渲染器
 
@@ -403,7 +403,7 @@ kt.registerMessageRenderer("poll", {
 - **只有已结束的围栏。** 还在流式传输的围栏保持原文，直到结尾行到达，所以组件不会看到一半的内容。
 - **后备。** 渲染器没有注册时，围栏显示成普通的代码块。组件无法解析 `source` 时，应画出原文。
 - **不可信任的内容。** `source` 是模型写的文字。把它当数据解析，绝不要当 HTML 插入。需要后端的事都通过 `useOwner()`。
-- **回复。** `say(text)` 把 `text` 当成一般用户消息发送，所以代理与存下的会话都看得到。以 `/` 开头的文字会被拒绝。
+- **回复。** `say(text)` 把 `text` 当成一般用户消息发送，所以 Agent 与存下的会话都看得到。以 `/` 开头的文字会被拒绝。
 - **配对。** renderer id 在 `client_hello` 里通知。插件把它列在 `prompt_renderers`，并且只在 id 连着时从 `presentation_contribution` 返回提示词，所以只有画得出来时模型才知道这种格式。`examples/ui-extensions/poll-block` 是完整的包。
 
 ### 消息装饰
@@ -458,7 +458,7 @@ kt.registerFileView("table", {
 })
 ```
 
-编辑器工具栏为每个符合的视图显示一个按钮；再按一次正在显示的视图就回到代码编辑器。内容跟随缓冲区，所以代理的修改或用户的输入会更新视图。
+编辑器工具栏为每个符合的视图显示一个按钮；再按一次正在显示的视图就回到代码编辑器。内容跟随缓冲区，所以 Agent 的修改或用户的输入会更新视图。
 
 ### 图的标记与面板
 
@@ -507,7 +507,7 @@ kt.registerTrayItem("pause", async () => {
 
 ### 通知管道
 
-dashboard 发出需要注意的事件时，会调用 `notification-channel` 的处理函数：生物在等用户，或一轮已完成。用它把事件转到聊天应用或 webhook。它遵守用户「等待时通知／完成时通知」的设置，并在打开的 dashboard 页面里运行，所以只有页面开着时才看得到事件。不能依赖浏览器的传送应放在后端插件（`on_event`）。
+网页界面发出需要注意的事件时，会调用 `notification-channel` 的处理函数：生物在等用户，或一轮已完成。用它把事件转到聊天应用或 webhook。它遵守用户“等待时通知／完成时通知”的设置，并在打开的网页界面里运行，所以只有页面开着时才看得到事件。不能依赖浏览器的传送应放在后端插件（`on_event`）。
 
 ```yaml
 - kind: notification-channel
@@ -525,7 +525,7 @@ kt.registerNotificationChannel("webhook", async (event) => {
 
 ### 框架隔离
 
-`isolation: frame` 的贡献是一个网页（`ui:` 块的 `frame:`），在 `sandbox="allow-scripts"` 的 iframe 里运行。页面的来源是不透明的：它不能读取 dashboard 的 DOM、cookie、本机保存或令牌，不能导航或打开窗口，也不能自己发出网络请求。它只通过 `window.kt` 与 dashboard 沟通，主机在页面自己的脚本之前注入它。不完全信任的代码用这种方式，例如市场上的包。
+`isolation: frame` 的贡献是一个网页（`ui:` 块的 `frame:`），在 `sandbox="allow-scripts"` 的 iframe 里运行。页面的来源是不透明的：它不能读取网页界面的 DOM、cookie、本机保存或令牌，不能导航或打开窗口，也不能自己发出网络请求。它只通过 `window.kt` 与网页界面沟通，主机在页面自己的脚本之前注入它。不完全信任的代码用这种方式，例如市场上的包。
 
 ```yaml
 ui:
@@ -679,13 +679,13 @@ class PackageUI:
 
 - 函数的第一个参数是引擎，其余是关键字参数。参数与返回值都是 JSON 数据。只能调用这个模块自己定义的公开函数；没有的名字是 `NotFoundError`。
 - 30 秒没有回答就会抛出错误。`kohakuterrarium.errors` 的错误会原样到达（在路由里 `NotFoundError` 是 404、`InvalidRequestError` 是 400、`ConflictError` 是 409）。
-- `node.call(...)` 问的是调用者的生物。在有用户账户的主机上，`node.call_all(...)` 问每个账户的生物并返回列表，有一个没有回答就抛出错误。请放在 `require_admin` 之后。
+- `node.call(...)` 问的是调用者的生物。在有用户账号的主机上，`node.call_all(...)` 问每个账号的生物并返回列表，有一个没有回答就抛出错误。请放在 `require_admin` 之后。
 - 删除生物可能在用的文件之前先问，得到回答而且回答说没有生物在用时才删除。
 - `examples/packages/live2d_pet` 是完整的包。
 
 ### 整个主机的资源
 
-有些包资源属于整个主机，不属于某个用户（绑在主机上的聊天机器人、硬体设备）。生物里的代码这样询问能不能使用：
+有些包资源属于整个主机，不属于某个用户（绑在主机上的聊天机器人、硬件设备）。生物里的代码这样询问能不能使用：
 
 ```python
 from kohakuterrarium.terrarium import host_resources_allowed
@@ -694,7 +694,7 @@ if not host_resources_allowed(context):  # ToolContext / PluginContext /
     raise PermissionError("...")          # bound trigger / Agent
 ```
 
-答案来自引擎的 `host_resources` 标志（`Terrarium(host_resources=...)`，默认 `True`）。独立的代理，或不在任何引擎里的来源，视为允许。在多用户主机上，API 层为每个用户的引擎设置它：管理员是 `True`，其他人与匿名者是 `False`；每次请求都会更新，所以改变角色会应用到运行中的引擎。单一用户的主机、`kt run` 与 CLI 保持 `True`。
+答案来自引擎的 `host_resources` 标志（`Terrarium(host_resources=...)`，默认 `True`）。独立的 Agent，或不在任何引擎里的来源，视为允许。在多用户主机上，API 层为每个用户的引擎设置它：管理员是 `True`，其他人与匿名者是 `False`；每次请求都会更新，所以改变角色会应用到运行中的引擎。单一用户的主机、`kt run` 与 CLI 保持 `True`。
 
 内置的 `budget` 插件是可以运行的例子（`ui_state()`，加上每轮与每次工具调用之后的 `"state"` 推送）。
 
@@ -740,21 +740,21 @@ server → {"type": "overflow", "dropped": 12}
 
 使用专用的 socket 而不用会话的聊天 socket，是因为包所有者没有会话，而且一条 socket 就能以自己的小协议承载页面上所有的所有者。客户端重新连接后会重新订阅。
 
-每条 socket 最多排 256 个待送的 frame。慢的客户端落后时，丢掉**最旧**的 frame，下一个 frame 是 `overflow`；dashboard 接着重新读取那条 socket 上每个所有者的状态。服务器完全无法发送时，socket 结束，它的订阅会移除。
+每条 socket 最多排 256 个待送的 frame。慢的客户端落后时，丢掉**最旧**的 frame，下一个 frame 是 `overflow`；网页界面接着重新读取那条 socket 上每个所有者的状态。服务器完全无法发送时，socket 结束，它的订阅会移除。
 
 ## 加载、资源与安全
 
 - `GET /api/extensions/ui` 列出每个有界面的包与它的贡献、`enabled`、`choice`、`error` 与 `dev_url`。
 - 列表一到达就注册贡献，所以入口立刻出现；贡献第一次画出时才加载入口模块、样式与语言文件。
-- 资源由 `/api/ext/<pkg>/ui/<token>/<path>` 发送。令牌是短期的（6 小时），每个进程**为一个包**签发，由 `POST /api/extensions/ui/asset-token` `{"package": "<pkg>"}` 取得，只能对那个包的资源路径做 GET/HEAD（一个包的令牌用在另一个包会以 403 `asset_token_invalid` 拒绝）。它放在路径里，所以相对导入会保留它。dashboard 在令牌过期前更新它；加载失败时以新的令牌重新导入入口一次。
+- 资源由 `/api/ext/<pkg>/ui/<token>/<path>` 发送。令牌是短期的（6 小时），每个进程**为一个包**签发，由 `POST /api/extensions/ui/asset-token` `{"package": "<pkg>"}` 取得，只能对那个包的资源路径做 GET/HEAD（一个包的令牌用在另一个包会以 403 `asset_token_invalid` 拒绝）。它放在路径里，所以相对导入会保留它。网页界面在令牌过期前更新它；加载失败时以新的令牌重新导入入口一次。
 - 已安装包的扫描与启用的选择缓存约 2 秒；安装、卸载与启用开关立刻生效，manifest 的其他修改在这段时间内生效。
-- 每项贡献都画在错误边界里：崩溃时显示带「重试」的错误卡片，绝不弄坏 dashboard。
-- 扩展的 JS 在 dashboard 的来源里运行，有完整的访问权，信任程度和包的 Python 代码相同。
-- **启用／停用**：资源库 → 已安装 会显示包有界面，并附开关（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理权限）。已安装的包在关掉之前都是启用的，有没有用户账户都一样。
+- 每项贡献都画在错误边界里：崩溃时显示带“重试”的错误卡片，绝不弄坏网页界面。
+- 扩展的 JS 在网页界面的来源里运行，有完整的访问权，信任程度和包的 Python 代码相同。
+- **启用／停用**：资源库 → 已安装 会显示包有界面，并附开关（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理权限）。已安装的包在关掉之前都是启用的，有没有用户账号都一样。
 - 切换到另一个主机（或用户）会放下那个主机的扩展，加载新主机的。
-- 原始的 `ui.api` router 是所有者 RPC 表达不了时的**备用**（文件下载、流式传输）。它在 `/api/ext/<pkg>/` 下提供，使用主机的认证与状态；主机要求用户账户时，匿名请求在到达包之前就得到 401。请用 `kohakuterrarium.api.ext` 的辅助函数（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要导入 `api.auth`。
-- 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。router 里有路由使用 `current_engine` 也可以：生物有自己的进程时，整个 router 都在那个进程里运行，WebSocket 与流式传输也一样。这时它与 `ui.handler` 和服务器（`request.app.state`）不共享内存，也看不到已连接机器上的生物和其他账户的生物（主机有账户时，`call_all` 在那里回答 501）。
-- 给扩展的 Element Plus 在构建时去掉了 `:root`／深色模式的主题变量，所以以 dashboard 的主题为准。
+- 原始的 `ui.api` router 是所有者 RPC 表达不了时的**备用**（文件下载、流式传输）。它在 `/api/ext/<pkg>/` 下提供，使用主机的认证与状态；主机要求用户账号时，匿名请求在到达包之前就得到 401。请用 `kohakuterrarium.api.ext` 的辅助函数（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要导入 `api.auth`。
+- 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。router 里有路由使用 `current_engine` 也可以：生物有自己的进程时，整个 router 都在那个进程里运行，WebSocket 与流式传输也一样。这时它与 `ui.handler` 和服务器（`request.app.state`）不共享内存，也看不到已连接机器上的生物和其他账号的生物（主机有账号时，`call_all` 在那里回答 501）。
+- 给扩展的 Element Plus 在构建时去掉了 `:root`／深色模式的主题变量，所以以网页界面的主题为准。
 
 ## 开发流程
 
@@ -765,7 +765,7 @@ kt serve
 ```
 
 - 修改 `ui/index.js` 后重新加载页面。Python 的修改在 `kohaku.yaml` 改变（或重启）时生效。
-- 用打包工具时：在包里运行 `npx vite`，并以 `KT_UI_DEV=my-ext=http://localhost:5174/ui/index.js` 运行 dashboard。生成的 `vite.config.js` 把共享模块留在外部。
+- 用打包工具时：在包里运行 `npx vite`，并以 `KT_UI_DEV=my-ext=http://localhost:5174/ui/index.js` 运行网页界面。生成的 `vite.config.js` 把共享模块留在外部。
 - 测试：`npm install && npm test`。`ui/test/kt-sdk/sdk-mock.js` 是 SDK 的测试替身（`createMockHost({ owner: { state, actions } })`、`host.emit(event, data)`、`host.registered`、`host.ownerCalls`）。
 
 ## 示例：会看会话状态的虚拟宠物
@@ -780,4 +780,4 @@ API 与设计细节见[观察会话的工作](#观察会话的工作)与[设置�
 
 ## 内置的贡献
 
-核心模块用同样的记录与 `register(kt)` 入口提供界面；它们的入口是 dashboard 自己延迟加载的一块（`src/ext/builtin/`）。内置的 **Budget** 面板（`plugin:budget`）显示 budget 插件的回合／工具调用／时间用量。
+核心模块用同样的记录与 `register(kt)` 入口提供界面；它们的入口是网页界面自己延迟加载的一块（`src/ext/builtin/`）。内置的 **Budget** 面板（`plugin:budget`）显示 budget 插件的轮次／工具调用／时间用量。

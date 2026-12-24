@@ -7,7 +7,7 @@ tags:
   - runtime
 ---
 
-# 組合一個 agent
+# 組合 agent
 
 [什麼是 agent](what-is-an-agent.md) 介紹了六個模組。本頁要說明它們實際上如何拼成一隻正在運作的生物。
 
@@ -45,7 +45,7 @@ tags:
 
 不可堆疊的事件（錯誤、優先訊號）會打斷這個批次。它們會在自己的輪次裡單獨處理。
 
-事件一產生就進入佇列，回合進行中也一樣。執行中的回合會在每個工具輪次的邊界（工具返回之後、下一次 LLM 呼叫之前）取走等待中的事件。在那之前，用戶端會把它列為等待中；它在對話裡出現的位置，就是回合取走它的位置，不會插進還在書寫的回覆中間。
+事件一產生就進入佇列，一輪進行中也一樣。執行中的輪次會在每個工具輪次的邊界（工具返回之後、下一次 LLM 呼叫之前）取走等待中的事件。在那之前，用戶端會把它列為等待中；它在對話裡出現的位置，就是輪次取走它的位置，不會插進還在書寫的回覆中間。
 
 ## 一輪的流程，逐步拆開
 
@@ -72,9 +72,9 @@ tags:
 
 有幾個值得注意的不變條件：
 
-1. **工具會立刻開始。** 工具區塊一解析完成（遠在 LLM 還沒說完之前），我們就會把它派發成一個新 task。同一輪裡的多個工具會平行執行。詳見 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
+1. **工具會立刻開始。** 工具區塊一解析完成（遠在 LLM 還沒說完之前），我們就會把它派發成一個新 task。同一輪裡的多個工具會平行執行。詳見 [串流剖析器](../impl-notes/stream-parser.md)。
 2. **同一時間只會有一輪 LLM。** 每隻生物各自有一把 lock，保證控制器不會被重入。觸發器可以自由觸發，但它們只會進佇列。
-3. **direct / background / stateful** 是派發模式，不是三套分離系統。參見 [modules/tool](../modules/tool.md)。
+3. **direct / background / stateful** 是派發模式，不是三套分離系統。參見 [工具](../modules/tool.md)。
 
 ## 其他模組放在哪裡
 
@@ -87,20 +87,20 @@ tags:
 
 本頁是架構總覽。每個模組更深入的故事，都在各自的模組文件裡：
 
-- [Controller](../modules/controller.md)：迴圈本身
-- [Input](../modules/input.md)：第一個觸發器
-- [Trigger](../modules/trigger.md)：從世界到 agent 的喚醒
-- [Output](../modules/output.md)：從 agent 到世界
-- [Tool](../modules/tool.md)：agent 的手
-- [Sub-agent](../modules/sub-agent.md)：受上下文範圍限制的委派者
+- [控制器](../modules/controller.md)：迴圈本身
+- [輸入](../modules/input.md)：第一個觸發器
+- [觸發器](../modules/trigger.md)：從世界到 agent 的喚醒
+- [輸出](../modules/output.md)：從 agent 到世界
+- [工具](../modules/tool.md)：agent 的手
+- [子代理](../modules/sub-agent.md)：受上下文範圍限制的委派者
 
 另外有兩個橫切性的部分，適合放在獨立章節，而不是壓在某一個模組上：
 
-- [Channel](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
-- [Session and environment](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
+- [頻道](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
+- [工作階段與環境](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
 
 ## 延伸閱讀
 
-- [Agent as a Python object](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
-- [impl-notes/stream-parser](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止之前就開始執行。
-- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的 system prompt 是怎麼建出來的。
+- [Agent 作為 Python 物件](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
+- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止之前就開始執行。
+- [提示詞聚合](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼建出來的。
