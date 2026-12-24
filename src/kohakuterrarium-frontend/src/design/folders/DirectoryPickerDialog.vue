@@ -29,7 +29,7 @@
 
     <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
-      <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', showLoading && 'opacity-50']">
+      <div v-if="!current" :class="['flex flex-col gap-2 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>

@@ -10,7 +10,7 @@
       >
       <span class="text-warm-600 dark:text-warm-400" data-test="watch-status">{{ statusLabel }}</span>
     </div>
-    <div class="flex items-center gap-3 kt-text-caption text-warm-500 mt-1">
+    <div class="flex flex-wrap items-center gap-x-3 kt-text-caption text-warm-500 mt-1">
       <span v-if="model" :title="model">{{ nameOfModel(model) }}</span>
       <span v-if="contextPercent > 0">{{ t("shell.watch.context", { n: contextPercent }) }}</span>
       <span v-if="tokenCount > 0">{{ t("shell.watch.tokens", { n: tokenCount.toLocaleString() }) }}</span>
@@ -36,6 +36,7 @@ import { useStatusStore } from "@/features/session/store/status"
 import { costIn } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
+import { relativeTime } from "@/platform/time/relativeTime"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -48,7 +49,7 @@ const props = defineProps({
   sessionName: { type: String, default: "" },
 })
 
-const { t, statusLabel: statusWord } = useI18n()
+const { t, locale, statusLabel: statusWord } = useI18n()
 const status = useStatusStore()
 const chat = useChatStore()
 // Prefer the backend graph total (all creatures + their sub-agents) from
@@ -110,12 +111,6 @@ const jobCount = computed(() => status.runningJobs.length)
 const now = useNow(5000)
 const age = computed(() => {
   const start = props.instance?.created_at ? new Date(props.instance.created_at).getTime() : null
-  if (!start) return ""
-  const sec = Math.floor((now.value - start) / 1000)
-  if (sec < 60) return `${sec}s ago`
-  const m = Math.floor(sec / 60)
-  if (m < 60) return `${m}m ago`
-  const h = Math.floor(m / 60)
-  return `${h}h ${m % 60}m ago`
+  return start ? relativeTime(start, locale.value, now.value) : ""
 })
 </script>

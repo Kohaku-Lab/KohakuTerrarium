@@ -1,6 +1,6 @@
 <template>
   <div class="max-w-[30rem] flex flex-col items-center gap-1.5 text-center" data-test="room-empty">
-    <h2 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100"><span class="text-aquamarine-shadow dark:text-aquamarine-light">#</span> {{ room.channel.value }}</h2>
+    <h2 class="max-w-full [overflow-wrap:anywhere] kt-text-h2 font-semibold text-warm-800 dark:text-warm-100"><span class="text-aquamarine-shadow dark:text-aquamarine-light">#</span> {{ room.channel.value }}</h2>
     <p v-if="room.about.value" class="kt-text-body text-warm-600 dark:text-warm-400">{{ room.about.value }}</p>
     <p v-if="members.length" class="kt-text-body text-warm-500">{{ t("room.ready", { names: members.map((m) => m.name).join(t("room.and")) }) }}</p>
     <template v-else>

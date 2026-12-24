@@ -78,7 +78,7 @@
             {{ t("common.refresh") }}
           </el-button>
         </div>
-        <ul v-if="usage.length" class="mt-2 space-y-1 kt-text-caption font-mono">
+        <ul v-if="usage.length" class="list-none mt-2 space-y-1 kt-text-caption font-mono">
           <li v-for="u in usage" :key="u.path" class="text-warm-500 truncate">
             <span v-if="u.kind === 'creature'" class="i-carbon-bot mr-1 align-middle" />
             <span v-else class="i-carbon-network-4 mr-1 align-middle" />
