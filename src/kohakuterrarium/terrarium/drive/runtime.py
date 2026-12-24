@@ -33,6 +33,7 @@ from kohakuterrarium.terrarium.drive.config import (
     validate_runtime_selection,
 )
 from kohakuterrarium.terrarium.drive.policy import UNFINISHED_STATUSES
+from kohakuterrarium.terrarium.drive.delivery.pacing import work_of
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.injection import (
     install_drive_runtime,
@@ -98,7 +99,7 @@ def build_drive_runtime(
 def _result_to_settlement(result: Any) -> Settlement:
     """Map a turn result to the corresponding Drive settlement."""
     status = getattr(result, "status", "ok")
-    detail: dict[str, Any] = {}
+    detail: dict[str, Any] = work_of(result)
     correlation = getattr(result, "correlation_id", None)
     if correlation:
         detail["correlation_id"] = correlation
@@ -500,6 +501,12 @@ class DriveRuntime:
             await manager.resume_user_interrupted(creature_id)
         except DriveRepositoryClosedError:
             return
+
+    def on_other_turn(self, creature_id: str) -> None:
+        """Hear that the creature has a turn that no drive opened."""
+        manager = self._manager_for_creature(creature_id)
+        if manager is not None:
+            manager.rouse(creature_id)
 
     async def on_creature_removed(
         self,

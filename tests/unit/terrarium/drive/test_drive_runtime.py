@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.drive.runtime import (
     _result_to_settlement,
     build_drive_runtime,
 )
-from kohakuterrarium.terrarium.drive.sink import Settlement, SettlementStatus
+from kohakuterrarium.terrarium.drive.sink import SettlementStatus
 from kohakuterrarium.terrarium.events import EventKind
 
 WORKER = ActorRef("creature", "worker")
@@ -166,7 +166,7 @@ class TestEngineSink:
         sink = _EngineDriveSink(engine)
         out = await sink.deliver("worker", object(), delivery_id="d1")
         assert out.admitted is True
-        assert await out.settlement() == Settlement(SettlementStatus.OK)
+        assert (await out.settlement()).status is SettlementStatus.OK
         assert creature.start_count == 1
         assert len(creature.injected) == 1
 

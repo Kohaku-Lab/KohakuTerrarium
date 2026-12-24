@@ -50,6 +50,8 @@ export default {
     "drive.why.deadLetter": "A delivery was dead-lettered; inspect the delivery history below.",
     "drive.proposed": "A terminal completion is proposed and awaiting verification.",
     "drive.proposedAct": "Approve or reject below.",
+    "drive.goesOn":
+      "Its last turns got nothing done, so it rests. It goes on {when}, or earlier when something else happens or you change it.",
     "drive.section.identity": "Identity & readiness",
     "drive.section.presentation": "Presentation",
     "drive.section.spec": "Spec",
@@ -238,6 +240,8 @@ export default {
     "drive.why.deadLetter": "有一次遞送一直送不出去，請看下方的遞送紀錄。",
     "drive.proposed": "它說已經完成了，等待確認。",
     "drive.proposedAct": "請在下方接受或退回。",
+    "drive.goesOn":
+      "最近幾個回合沒有進展，所以先休息。{when}繼續；有別的事發生或你改了它，就會提早。",
     "drive.section.identity": "身分與就緒狀態",
     "drive.section.presentation": "呈現",
     "drive.section.spec": "規格",
@@ -424,6 +428,8 @@ export default {
     "drive.why.deadLetter": "有一次投递一直送不出去，请看下方的投递记录。",
     "drive.proposed": "它说已经完成了，等待确认。",
     "drive.proposedAct": "请在下方接受或退回。",
+    "drive.goesOn":
+      "最近几个回合没有进展，所以先休息。{when}继续；有别的事发生或你改了它，就会提早。",
     "drive.section.identity": "身份与就绪状态",
     "drive.section.presentation": "呈现",
     "drive.section.spec": "规格",
@@ -610,6 +616,8 @@ export default {
     "drive.why.deadLetter": "届けられなかった配信があります。下の配信履歴を確認してください。",
     "drive.proposed": "完了したと報告され、確認を待っています。",
     "drive.proposedAct": "下で承認または差し戻してください。",
+    "drive.goesOn":
+      "直近のターンで進展がなかったため休んでいます。{when}に再開します。ほかの出来事や変更があれば早まります。",
     "drive.section.identity": "概要と準備状況",
     "drive.section.presentation": "表示内容",
     "drive.section.spec": "仕様",
@@ -798,6 +806,8 @@ export default {
     "drive.why.deadLetter": "끝내 전달하지 못한 것이 있습니다. 아래 전달 기록을 확인하세요.",
     "drive.proposed": "끝났다고 하며 확인을 기다립니다.",
     "drive.proposedAct": "아래에서 받아들이거나 돌려보내세요.",
+    "drive.goesOn":
+      "최근 턴에서 진전이 없어 쉬고 있습니다. {when} 계속합니다. 다른 일이 생기거나 내용을 바꾸면 더 일찍 계속합니다.",
     "drive.section.identity": "개요와 준비 상태",
     "drive.section.presentation": "표시 내용",
     "drive.section.spec": "명세",
@@ -988,6 +998,8 @@ export default {
       "Eine Zustellung ist endgültig gescheitert; siehe die Zustellungen unten.",
     "drive.proposed": "Er gilt als fertig und wartet auf eine Prüfung.",
     "drive.proposedAct": "Unten annehmen oder zurückgeben.",
+    "drive.goesOn":
+      "In den letzten Runden kam nichts voran, daher ruht er. Es geht {when} weiter, oder früher, wenn etwas anderes geschieht oder du ihn änderst.",
     "drive.section.identity": "Angaben und Bereitschaft",
     "drive.section.presentation": "Darstellung",
     "drive.section.spec": "Spezifikation",

@@ -385,19 +385,17 @@ class DriveManagerOps:
             case "none":
                 return await self._finalize_proposal(proposal, actor)
             case "extension":
-                await self._run_extension_verifier(current, proposal, actor)
-                return await self._finalize_proposal(proposal, actor)
-            case _:  # Actor-based modes require later authorized approval.
-                await self._persist_proposal(proposal)
-                self._emit(
-                    "drive_proposal_pending",
-                    drive_id,
-                    {
-                        "proposal_id": proposal.proposal_id,
-                        "target": target_status.value,
-                    },
-                )
-                return proposal
+                if await self._run_extension_verifier(current, proposal, actor):
+                    return await self._finalize_proposal(proposal, actor)
+        # What another actor has to approve waits for that.
+        await self._persist_proposal(proposal)
+        await self._dispatcher.withdraw(drive_id)
+        self._emit(
+            "drive_proposal_pending",
+            drive_id,
+            {"proposal_id": proposal.proposal_id, "target": target_status.value},
+        )
+        return proposal
 
     async def _persist_proposal(self, proposal: DriveTransitionProposal) -> None:
         """Persist an actor-approved proposal and update the runtime index."""
@@ -454,6 +452,10 @@ class DriveManagerOps:
             raise DrivePermissionError(
                 "two_party completion requires a distinct approver"
             )
+        if self._verifier_mode(current.kind) == "extension":
+            approved = replace(proposal, proposed_by=actor)
+            if not await self._run_extension_verifier(current, approved, actor):
+                raise DrivePermissionError("only the user approves this proposal")
         # Revision and epoch pinning prevents a stale proposal from finalizing
         # state changed by update, ownership transfer, or reassignment.
         self._require_proposal_current(proposal, current)
@@ -523,7 +525,11 @@ class DriveManagerOps:
         current: DriveRecord,
         proposal: DriveTransitionProposal,
         actor: ActorRef,
-    ) -> None:
+    ) -> bool:
+        """Ask the registration: true when it approves, false when the user has to.
+
+        Raises when it refuses.
+        """
         entry = self._snapshot.for_kind(current.kind) if self._snapshot else None
         verify = getattr(entry.registration, "verify_terminal", None) if entry else None
         if not callable(verify):
@@ -554,20 +560,23 @@ class DriveManagerOps:
                 from_status=current.status.value,
                 to_status=proposal.target_status.value,
             ) from exc
-        if result is None or not getattr(result, "approved", False):
-            reason = getattr(result, "reason", None) if result is not None else None
-            await self._write_audit(
-                current,
-                actor,
-                "verify_rejected",
-                summary=reason or "",
-                details={"proposal_id": proposal.proposal_id},
-            )
-            raise DriveTransitionError(
-                "terminal verifier rejected the proposal",
-                from_status=current.status.value,
-                to_status=proposal.target_status.value,
-            )
+        if getattr(result, "approved", False):
+            return True
+        if getattr(result, "awaits_user", False):
+            return False
+        reason = getattr(result, "reason", None) or ""
+        await self._write_audit(
+            current,
+            actor,
+            "verify_rejected",
+            summary=reason,
+            details={"proposal_id": proposal.proposal_id},
+        )
+        raise DriveTransitionError(
+            "terminal verifier rejected the proposal" + (reason and f": {reason}"),
+            from_status=current.status.value,
+            to_status=proposal.target_status.value,
+        )
 
     def _verifier_mode(self, kind: str) -> str:
         entry = self._snapshot.for_kind(kind) if self._snapshot else None

@@ -39,6 +39,9 @@ from kohakuterrarium.terrarium.drive.repository.repository import (
 )
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 
+# What a settlement tells about the work of its turn, kept with the delivery.
+_WORK = ("tool_calls", "took_s", "idle")
+
 
 class DeliveryOpsMixin:
     """Provide delivery, read, and row-transfer operations over repository plumbing."""
@@ -165,6 +168,9 @@ class DeliveryOpsMixin:
                     fields["acknowledged_at"] = moment
                     if reason is not None:
                         fields["ack_reason"] = reason
+                    fields |= {
+                        key: detail[key] for key in _WORK if key in (detail or {})
+                    }
                 case "retry_wait":
                     fields["available_at"] = available_at or moment
                     fields["last_error"] = error

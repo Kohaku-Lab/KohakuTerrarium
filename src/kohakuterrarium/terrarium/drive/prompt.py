@@ -51,14 +51,18 @@ class DriveRuntimePromptPlugin(BasePlugin):
         super().__init__()
         self._snapshot = snapshot
         self._on_user_turn: Callable[[], Awaitable[None]] | None = None
+        self._on_other_turn: Callable[[], None] | None = None
 
-    def set_user_turn_callback(
-        self, callback: Callable[[], Awaitable[None]] | None
+    def set_turn_callbacks(
+        self, on_user: Callable[[], Awaitable[None]], on_other: Callable[[], None]
     ) -> None:
-        """Set what runs when a turn opens on the user's own input."""
-        self._on_user_turn = callback
+        """Set what runs when a turn opens on the user's own input, and what runs
+        when one opens on anything but a drive."""
+        self._on_user_turn, self._on_other_turn = on_user, on_other
 
     async def on_event(self, event: Any) -> None:
+        if self._on_other_turn is not None and not event.type.startswith("drive_"):
+            self._on_other_turn()
         if self._on_user_turn is not None and event.type == "user_input":
             await self._on_user_turn()
 

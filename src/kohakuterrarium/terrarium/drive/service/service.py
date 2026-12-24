@@ -128,6 +128,7 @@ class DriveServiceMixin(DriveHistoryReadMixin):
             actor, record, assignment, is_privileged=is_privileged
         )
         availability = runtime.snapshot.availability_for(record)
+        goes_on = await manager.goes_on_at(record)
         return DriveView(
             record=record,
             assignee_creature_id=(
@@ -140,6 +141,7 @@ class DriveServiceMixin(DriveHistoryReadMixin):
             durability=manager.repository.durability,
             allowed_actions=tuple(actions),
             pending_proposal_id=manager.pending_proposal_id(record),
+            goes_on_at=goes_on.isoformat() if goes_on else None,
         )
 
     async def get_drive(

@@ -37,7 +37,7 @@ async def install_drive_runtime(
 
     ``privileged`` adds the tools that manage the drives of the whole graph.
     With ``creature_id`` the agent's user turns also resume the drives a user
-    interrupt paused for that creature.
+    interrupt paused for that creature, and its other turns end the pause of idle ones.
     """
     add_tool = getattr(agent, "add_tool", None)
     if not callable(add_tool):
@@ -52,8 +52,11 @@ async def install_drive_runtime(
         await _install_prompt_plugin(agent, snapshot)
     plugins = getattr(agent, "plugins", None)
     plugin = plugins.get_plugin(_PROMPT_PLUGIN_NAME) if plugins is not None else None
-    if creature_id is not None and hasattr(plugin, "set_user_turn_callback"):
-        plugin.set_user_turn_callback(partial(runtime.on_user_turn, creature_id))
+    if creature_id is not None and hasattr(plugin, "set_turn_callbacks"):
+        plugin.set_turn_callbacks(
+            partial(runtime.on_user_turn, creature_id),
+            partial(runtime.on_other_turn, creature_id),
+        )
 
 
 async def _install_prompt_plugin(

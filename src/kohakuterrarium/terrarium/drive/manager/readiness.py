@@ -15,6 +15,7 @@ from typing import Any
 
 from kohakuterrarium.terrarium.drive.acl import DriveOperation
 from kohakuterrarium.terrarium.drive.delivery.failure import BLOCKABLE_STATUSES
+from kohakuterrarium.terrarium.drive.delivery.pacing import idle_pause
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,
     DriveError,
@@ -61,14 +62,15 @@ class ReadinessOutcome(Enum):
     REARMED = "rearmed"
 
 
-def _accepts_turns_used(fn: Any) -> bool:
+def _taken_by(fn: Any, known: dict[str, Any]) -> dict[str, Any]:
+    """What of ``known`` the callback ``fn`` has parameters for."""
     try:
         params = inspect.signature(fn).parameters
     except (TypeError, ValueError):
-        return False
-    if "turns_used" in params:
-        return True
-    return any(p.kind is p.VAR_KEYWORD for p in params.values())
+        return {}
+    if any(p.kind is p.VAR_KEYWORD for p in params.values()):
+        return known
+    return {name: value for name, value in known.items() if name in params}
 
 
 def settled_by_turn(delivery: DriveDelivery) -> bool:
@@ -88,13 +90,17 @@ def _call_readiness(
     record: DriveRecord,
     deps: dict[str, DriveStatus],
     now: datetime,
-    turns_used: int,
+    deliveries: list[DriveDelivery] | tuple[DriveDelivery, ...],
 ) -> Any:
-    """Call readiness while preserving compatibility with three-argument roles."""
+    """Call readiness with what the finished turns used, as far as it asks for it."""
+    ended = [each for each in deliveries if each.state == "acknowledged"]
+    used = {
+        "turns_used": len(ended),
+        "tool_calls_used": sum(each.tool_calls for each in ended),
+        "walltime_s": sum(each.took_s for each in ended),
+    }
     fn = registration.readiness
-    if _accepts_turns_used(fn):
-        return fn(record, deps, now, turns_used=turns_used)
-    return fn(record, deps, now)
+    return fn(record, deps, now, **_taken_by(fn, used))
 
 
 class ManagerReadinessMixin:
@@ -335,14 +341,13 @@ class ManagerReadinessMixin:
             else deliveries
         )
         considered = [d for d in source if d.delivery_id not in superseding]
-        turns_used = sum(1 for d in considered if d.state == "acknowledged")
         try:
             verdict = _call_readiness(
                 registration,
                 record,
                 deps,
                 evaluated_at if evaluated_at is not None else self._clock(),
-                turns_used,
+                considered,
             )
         except Exception as exc:  # Registration failures must not admit work.
             await self._block_on_readiness_error(record, str(exc))
@@ -541,21 +546,23 @@ class ManagerReadinessMixin:
             return ReadinessOutcome.DEFERRED
         deliveries = await self._repo.list_deliveries(record.drive_id)
         gen = self._current_readiness_generation(record.drive_id)
-        settled = [
+        # What was taken back before its turn neither settles nor uses a generation.
+        given = [
             d
             for d in deliveries
-            if d.readiness_generation == gen
-            and d.lifecycle_epoch == record.lifecycle_epoch
-            and settled_by_turn(d)
+            if d.lifecycle_epoch == record.lifecycle_epoch and d.state != "superseded"
+        ]
+        last = max((d.readiness_generation for d in given), default=gen)
+        settled = [
+            d for d in given if d.readiness_generation == last and settled_by_turn(d)
         ]
         if not settled:
             # Re-arm requires a settled generation.
             return ReadinessOutcome.NOT_APPLICABLE
         now = self._clock()
         deps = await self._dependency_statuses(record)
-        turns_used = sum(1 for d in deliveries if d.state == "acknowledged")
         try:
-            verdict = _call_readiness(registration, record, deps, now, turns_used)
+            verdict = _call_readiness(registration, record, deps, now, deliveries)
         except Exception as exc:  # Registration failures must not admit work.
             await self._block_on_readiness_error(record, str(exc))
             # Blocking forbids resume fallback.
@@ -565,11 +572,13 @@ class ManagerReadinessMixin:
             return ReadinessOutcome.NOT_APPLICABLE
         # Once continuation is requested, every remaining gate is temporary;
         # ordinary resume would create stale work that dispatch must supersede.
+        if self.pending_proposal_id(record) is not None:
+            return ReadinessOutcome.DEFERRED
         last_ack = max(
             (d.acknowledged_at for d in settled if d.acknowledged_at is not None),
             default=None,
         )
-        cooldown = self._config.readiness_cooldown_s
+        cooldown = self._pause_of(record, assignment, deliveries)
         if (
             last_ack is not None
             and cooldown > 0
@@ -592,6 +601,50 @@ class ManagerReadinessMixin:
         self._readiness_gen[record.drive_id] = gen + 1
         await self._enqueue_reason(record, assignment, reason)
         return ReadinessOutcome.REARMED
+
+    def rouse(self, creature_id: str) -> None:
+        """End the pause of the creature's idle drives: it has something new."""
+        self._roused[creature_id] = self._clock()
+        self._dispatcher.notify()
+
+    def _pause_of(
+        self,
+        record: DriveRecord,
+        assignment: DriveAssignment,
+        deliveries: list[DriveDelivery] | tuple[DriveDelivery, ...],
+    ) -> float:
+        """Seconds between the end of the last turn of a drive and its next one."""
+        since = self._roused.get(assignment.assignee_creature_id, self._began)
+        if record.updated_by.kind == "user":
+            since = max(since, record.updated_at)
+        return max(self._config.readiness_cooldown_s, idle_pause(deliveries, since))
+
+    async def goes_on_at(self, record: DriveRecord) -> datetime | None:
+        """When a drive that waits after turns with nothing done has its next one."""
+        assignment = await self._repo.get_assignment(record.drive_id)
+        entry = self._snapshot.for_kind(record.kind) if self._snapshot else None
+        if (
+            record.status is not DriveStatus.ACTIVE
+            or assignment is None
+            or not callable(getattr(entry and entry.registration, "readiness", None))
+            or self.pending_proposal_id(record) is not None
+        ):
+            return None
+        deliveries = await self._repo.list_deliveries(record.drive_id)
+        ended = [d.acknowledged_at for d in deliveries if d.acknowledged_at]
+        if not ended or any(d.state in _LIVE_DELIVERY_STATES for d in deliveries):
+            return None
+        now = self._clock()
+        pause = self._pause_of(record, assignment, deliveries)
+        when = max(ended) + timedelta(seconds=pause)
+        if when <= now:
+            return None
+        deps = await self._dependency_statuses(record)
+        try:
+            verdict = _call_readiness(entry.registration, record, deps, now, deliveries)
+        except Exception:  # The next round blocks the drive for it.
+            return None
+        return when if getattr(verdict, "re_arm", False) else None
 
     async def _block_on_readiness_error(self, record: DriveRecord, error: str) -> None:
         """Block a drive after a readiness failure and emit the condition.

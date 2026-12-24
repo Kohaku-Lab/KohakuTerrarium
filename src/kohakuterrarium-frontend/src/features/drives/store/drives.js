@@ -649,6 +649,8 @@ const _drivesOptions = {
         retrying: kind === "drive_delivery_retrying",
       }
       if (this.selectedId === id) this.loadDeliveries(id)
+      // The record says when it goes on.
+      if (kind === "drive_delivery_acknowledged") this._refetch(id)
     },
 
     _scheduleReconcile() {

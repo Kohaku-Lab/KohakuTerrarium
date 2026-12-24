@@ -6,6 +6,7 @@
       <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ words.status(record.status) }}</p>
       <p v-if="change" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-change">{{ change }}</p>
       <p v-if="record.status_reason && record.status_change?.what !== 'interrupted'" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ record.status_reason }}</p>
+      <p v-if="goesOn" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-goes-on">{{ goesOn }}</p>
       <p v-for="key in troubles" :key="key" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-amber/12 flex items-center gap-2 text-sm text-warm-800 dark:text-warm-100"><span class="i-carbon-warning-alt text-amber shrink-0" />{{ t(key) }}</p>
       <p v-if="proposal" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-iolite/10 text-sm text-warm-800 dark:text-warm-100" data-test="drive-proposal">{{ t("touch.drive.proposed") }}</p>
 
@@ -85,6 +86,7 @@ const proposal = computed(() => store.pendingProposals[driveId.value] || null)
 const creatures = computed(() => ctx.instance.value?.creatures || [])
 const names = computed(() => new Map(creatures.value.map((c) => [c.creature_id, c.name])))
 const change = computed(() => words.change(record.value, names.value, now.value))
+const goesOn = computed(() => words.goesOn(record.value, now.value))
 const look = computed(() => statusLook(record.value.status))
 const troubles = computed(() => driveTroubles(record.value, store.deliveryFlags[driveId.value]))
 const progress = computed(() => detail.value?.progress || [])
