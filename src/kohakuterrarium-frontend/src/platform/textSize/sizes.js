@@ -1,0 +1,57 @@
+/** The text size of each place of `places.js`, kept on this device. */
+
+import { reactive } from "vue"
+
+import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
+import { TEXT_PLACES } from "@/platform/textSize/places"
+
+const KEY = "kt.textSizes"
+const STEP = 0.1
+
+const chosen = reactive({})
+
+const rounded = (value) => Math.round(value * 100) / 100
+
+function within(place, value) {
+  const { min, max } = TEXT_PLACES[place]
+  return rounded(Math.max(min, Math.min(max, value)))
+}
+
+function readAgain() {
+  const kept = readLocalJsonPref(KEY, null) || {}
+  for (const place of Object.keys(TEXT_PLACES)) {
+    if (Number.isFinite(kept[place])) chosen[place] = within(place, kept[place])
+    else delete chosen[place]
+  }
+}
+readAgain()
+
+if (typeof window !== "undefined") {
+  // Another window of this browser changed a size, or cleared everything.
+  window.addEventListener("storage", ({ key }) => (key === KEY || key === null) && readAgain())
+}
+
+/** The factor by which `place` is larger than the page around it. */
+export const textSize = (place) => chosen[place] ?? TEXT_PLACES[place].usual
+
+export const isUsualSize = (place) => textSize(place) === TEXT_PLACES[place].usual
+
+/** Whether `place` can still get larger (`by` = 1) or smaller (`by` = -1). */
+export const canResize = (place, by) =>
+  within(place, textSize(place) + by * STEP) !== textSize(place)
+
+/** Make `place` `by` steps larger, or smaller for a negative number. */
+export function resizeText(place, by) {
+  chosen[place] = within(place, textSize(place) + by * STEP)
+  keep()
+}
+
+/** Give `place` its usual size again. */
+export function resetTextSize(place) {
+  delete chosen[place]
+  keep()
+}
+
+function keep() {
+  writeLocalJsonPref(KEY, Object.keys(chosen).length ? { ...chosen } : null)
+}
