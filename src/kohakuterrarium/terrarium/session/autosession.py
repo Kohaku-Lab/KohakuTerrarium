@@ -16,6 +16,7 @@ there that snapshots ``load_meta()`` synchronously on assignment.
 """
 
 import asyncio
+import contextlib
 import os
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -100,7 +101,13 @@ def mint_store(
         path.parent.mkdir(parents=True, exist_ok=True)
 
     sweep_session_dir(engine)
-    store = SessionStore(path, writer_lock=True)
+    is_new = not path.exists()
+    try:
+        store = SessionStore(path, writer_lock=True)
+    except BaseException:
+        if is_new:
+            _remove_if_empty(path)
+        raise
     try:
         existing = store.load_meta()
         if not existing.get("session_id"):
@@ -124,6 +131,13 @@ def mint_store(
         fresh=not existing.get("session_id"),
     )
     return store
+
+
+def _remove_if_empty(path: Path) -> None:
+    """Remove the file of a session that did not begin, when nothing was written to it."""
+    with contextlib.suppress(OSError):
+        if path.stat().st_size == 0:
+            path.unlink()
 
 
 def sweep_session_dir(engine: "Terrarium") -> None:
