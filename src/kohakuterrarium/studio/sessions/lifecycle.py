@@ -535,16 +535,21 @@ def away_session(service: "TerrariumService", session_id: str) -> Session:
 
 
 def _reachable_part(service: "TerrariumService", session_id: str) -> str:
-    """``session_id``, or a part of its team that runs while its machine is away."""
+    """``session_id``, or a part of its team that runs while its machine is away or has
+    not brought it back."""
     record = record_of(service)
-    if record.holder(session_id) is None:
+    missed = {graph_id for _node, graph_id in record.awaited}
+
+    def runs(one: str) -> bool:
+        return record.holder(one) is None and one not in missed
+
+    if runs(session_id):
         return session_id
     known = meta_for(service)
     there = (
         one
         for one in sorted(record.team_of(service, session_id))
-        if record.holder(one) is None
-        and (one in known or is_session_here(service, one))
+        if runs(one) and (one in known or is_session_here(service, one))
     )
     return next(there, session_id)
 
