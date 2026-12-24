@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-tap kt-touch-page kt-v2-chrome z-[1800] flex flex-col" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
+  <div ref="pageEl" role="region" :aria-label="title || null" class="kt-v2 kt-tap kt-touch-page kt-v2-chrome z-[1800] flex flex-col" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
     <TouchHeader v-if="header" :title="title" :sub="sub" @back="$emit('back')">
       <template v-if="$slots.title" #title><slot name="title" /></template>
       <template v-if="$slots.actions" #actions><slot name="actions" /></template>
@@ -9,8 +9,9 @@
 </template>
 
 <script setup>
-import { inject } from "vue"
+import { inject, ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import { LAYER_Z } from "@/design/sheet/layerZ"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import { useBackClose } from "@/platform/navigation/useBackClose"
@@ -28,4 +29,6 @@ const emit = defineEmits(["back"])
 const z = inject(LAYER_Z, null)
 const onClick = useOpeningTap()
 useBackClose(() => emit("back"))
+const pageEl = ref(null)
+useLayer(pageEl, { page: true, beside: "[data-beside-pages]" })
 </script>

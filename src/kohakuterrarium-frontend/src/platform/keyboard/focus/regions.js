@@ -6,7 +6,15 @@
  */
 
 import { layerOpen } from "@/platform/keyboard/focus/layers"
-import { byKeys, isShown, lastKey, tabStops } from "@/platform/keyboard/focus/stops"
+import {
+  byKeys,
+  focusWhole,
+  isShown,
+  isTextField,
+  lastKey,
+  lastPressed,
+  tabStops,
+} from "@/platform/keyboard/focus/stops"
 
 const START = "[data-region-start]"
 /** What has a use of its own for F6; Ctrl and Alt lead out of it (`keys/letGo.js`). */
@@ -19,16 +27,13 @@ const last = new WeakMap()
 
 /** The parts in view; one that holds others is none itself. */
 function regions(root = document) {
-  const shown = [...root.querySelectorAll("[data-region]")].filter(isShown)
+  const shown = [...root.querySelectorAll("[data-region]")].filter(
+    (one) => isShown(one) && !one.closest("[inert]"),
+  )
   return shown.filter((one) => !shown.some((other) => other !== one && one.contains(other)))
 }
 
 const startOf = (root) => [...root.querySelectorAll(START)].find(isShown)
-
-function focusWhole(el) {
-  if (!el.hasAttribute("tabindex")) el.tabIndex = -1
-  el.focus({ preventScroll: true })
-}
 
 function enterRegion(region) {
   const before = last.get(region)
@@ -122,4 +127,11 @@ export function enterOpened(el) {
     else if (performance.now() < until) requestAnimationFrame(look)
   }
   look()
+}
+
+/** Put the focus on the page `el` that a tap opened, unless what was tapped is still there or a text field has the focus. */
+export function enterTapped(el) {
+  if (!el || byKeys() || isTextField(document.activeElement)) return
+  const tapped = lastPressed()
+  if (tapped && !(tapped.isConnected && isShown(tapped))) focusWhole(el)
 }
