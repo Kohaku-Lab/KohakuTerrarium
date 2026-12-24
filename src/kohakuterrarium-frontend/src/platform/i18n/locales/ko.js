@@ -23,6 +23,7 @@ export default {
   "settings.providers.customHint": "프록시나 직접 운영하는 모델 서비스를 설정합니다.",
   "settings.providers.connectionDetails": "연결 정보",
   "settings.providers.unconfigured": "설정 안 됨",
+  "settings.providers.noKeyNeeded": "키 필요 없음",
   "settings.providers.changeKey": "키 변경",
   "settings.providers.more": "추가 작업",
   "settings.providers.removeProvider": "제공자 제거",

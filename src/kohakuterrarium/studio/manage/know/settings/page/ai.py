@@ -41,7 +41,7 @@ def _keys(here: Here) -> str:
     have = [
         name
         for name in key_provider_names()
-        if name in known and known[name]["has_token"]
+        if name in known and (known[name]["has_token"] or known[name]["available"])
     ]
     missing = [name for name in key_provider_names() if name not in have]
     return f"{is_set(True)} for {counted(have) or 'none'}; {is_set(False)} for " + (
@@ -60,7 +60,8 @@ def _own_providers(here: Here) -> str:
 
 
 def _provider(row: dict[str, Any]) -> str:
-    key = is_set(row["has_token"])
+    unneeded = row["available"] and not row["has_token"]
+    key = "not needed" if unneeded else is_set(row["has_token"])
     return f"{row['name']} at {address_of(row['base_url'])}, key {key}"
 
 
@@ -171,6 +172,7 @@ ENTRIES = (
         words=("default model", "preset", "add a model", "reasoning effort"),
         matters_in=("cost", "creatures"),
         write=running.MODELS,
+        cards=("default-model", "gone-models", "locked-models"),
     ),
     setting(
         "models",

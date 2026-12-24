@@ -26,18 +26,20 @@ NEW = {
 }
 
 
-def _acme(name: str = "acme", key: str = "k") -> None:
-    save_backend(LLMBackend(name=name, backend_type="openai", base_url="http://x/v1"))
+def _acme(name: str = "acme", key: str = "k", host: str = "x") -> None:
+    url = f"http://{host}/v1"
+    save_backend(LLMBackend(name=name, backend_type="openai", base_url=url))
     if key:
         save_api_key(name, key)
 
 
 class TestLocal:
-    async def test_only_providers_with_a_key_are_asked(self):
+    async def test_only_providers_that_can_be_used_are_asked(self):
         _acme()
-        _acme("keyless", key="")
+        _acme("near", key="", host="localhost:11434")
+        _acme("keyless", key="", host="models.example.com")
         names = [b["name"] for b in await LocalModels().providers()]
-        assert "acme" in names and "keyless" not in names
+        assert {"acme", "near"} <= set(names) and "keyless" not in names
 
     async def test_saving_twice_asks_for_a_new_choice(self):
         _acme()

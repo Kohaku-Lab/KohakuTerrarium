@@ -46,7 +46,7 @@
               <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
               <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
-                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
+                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @no-key="saveKey(backend.name, NO_KEY)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
@@ -375,11 +375,14 @@ function startEditKey(provider) {
   keyInput.value = ""
 }
 
-async function saveKey(provider) {
-  if (!keyInput.value) return
+// What the server keeps for a provider that asks for no key.
+const NO_KEY = "not-needed"
+
+async function saveKey(provider, key = keyInput.value) {
+  if (!key) return
   try {
-    await settingsAPI.saveKey(provider, keyInput.value, providerNode.value)
-    ElMessage.success(t("settings.keys.saved", { provider }))
+    await settingsAPI.saveKey(provider, key, providerNode.value)
+    ElMessage.success(key === NO_KEY ? `${provider} · ${t("settings.providers.noKeyNeeded")}` : t("settings.keys.saved", { provider }))
     keyInput.value = ""
     // Close the editor only after both reloads so a newly keyed row never folds away in between.
     await loadKeys()

@@ -135,6 +135,7 @@ import { ArrowDown } from "@element-plus/icons-vue"
 
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
 import { modelName } from "@/features/models/inventory/modelName"
+import { byFamily } from "@/features/models/inventory/modelOrder"
 import { providerName } from "@/features/models/inventory/providerName"
 import { useDensity } from "@/platform/device/useDensity"
 import { formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
@@ -255,16 +256,16 @@ function providerTabIndex(name, index) {
 
 const filteredPresets = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return selectableModels.value
+  const found = selectableModels.value
     .filter((m) => (m.provider || m.login_provider) === draftProvider.value)
     .filter((m) => {
       if (!query) return true
       return `${m.name} ${m.model} ${draftProvider.value}`.toLowerCase().includes(query)
     })
-    .sort((a, b) => {
-      if (a.available !== b.available) return a.available ? -1 : 1
-      return Number(b.source === "user") - Number(a.source === "user")
-    })
+  return byFamily(found).sort((a, b) => {
+    if (a.available !== b.available) return a.available ? -1 : 1
+    return Number(b.source === "user") - Number(a.source === "user")
+  })
 })
 
 // Look up the draft preset's full record so the variation panel can

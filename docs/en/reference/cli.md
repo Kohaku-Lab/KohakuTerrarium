@@ -477,7 +477,7 @@ settings, for example the default model or a Gem, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 
-Manage LLM presets.
+Manage models: your own and changed ones, and those KT ships.
 
 #### `kt config llm list`
 
@@ -487,7 +487,7 @@ user-defined presets.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--all` | flag | (none) | Also include every built-in preset. Rows are grouped (User presets / Built-in presets); the Legend marks which entries have API key / OAuth configured. |
+| `--all` | flag | (none) | Also include every built-in preset. Rows are grouped (Your models / Built-in models); the Legend marks which entries have API key / OAuth configured. |
 
 #### `kt config llm show`
 

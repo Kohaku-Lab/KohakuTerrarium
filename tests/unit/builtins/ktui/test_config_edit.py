@@ -213,7 +213,7 @@ async def test_deleting_a_provider_offers_its_presets_too(answer, there, kept):
     shell = SimpleNamespace(panel=AsyncMock(side_effect=["delete", answer]), app=Mock())
     await ConfigEdit(shell).act("provider:relay")
     asked = shell.panel.await_args_list[1].args[0]
-    assert "Its presets: fast" in asked.title
+    assert "Its models: fast" in asked.title
     assert ("relay" in load_backends()) is there
     assert (("relay", "fast") in load_presets()) is kept
     gone = [row["detail"] for row in model_rows() if row["label"] == "relay/fast"]

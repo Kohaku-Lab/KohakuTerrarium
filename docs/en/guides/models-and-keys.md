@@ -21,8 +21,8 @@ is already there.
 | Enter a key | Settings → **Providers** | `ctrl+k` → **API keys** | `kt config key set <provider>` |
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
-| Delete a provider; each place asks whether its presets go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
-| Save a model as a preset | Settings → **Models** → **Add a model** | `ctrl+k` → **Your models** | `kt config llm add` |
+| Delete a provider; each place asks whether its models go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
+| Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Your models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
 | Start with another model once | | | `--llm <name>` with `kt-ui`, `kt run` or `kt resume` |

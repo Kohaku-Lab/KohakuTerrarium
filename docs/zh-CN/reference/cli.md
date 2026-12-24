@@ -419,7 +419,7 @@ kt config provider delete <name> [--presets | --no-presets]
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--all` | flag | （无） | 也包含所有内置 preset。会分组显示 (User presets / Built-in presets)；Legend 会标示哪些条目已配置 API key / OAuth。 |
+| `--all` | flag | （无） | 也包含所有内置 preset。会分组显示 (Your models / Built-in models)；Legend 会标示哪些条目已配置 API key / OAuth。 |
 
 #### `kt config llm show`
 

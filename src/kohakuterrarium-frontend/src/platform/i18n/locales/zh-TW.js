@@ -23,6 +23,7 @@ export default {
   "settings.providers.customHint": "設定代理伺服器或自架的模型服務。",
   "settings.providers.connectionDetails": "連線詳情",
   "settings.providers.unconfigured": "未設定",
+  "settings.providers.noKeyNeeded": "不需要金鑰",
   "settings.providers.changeKey": "更換金鑰",
   "settings.providers.more": "更多操作",
   "settings.providers.removeProvider": "移除供應商",

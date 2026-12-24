@@ -289,12 +289,14 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Modellauswahl der Rich CLI (öffnet mit `/model` ohne Argumente):"
     ),
-    "Move through preset list": "Durch die Presets blättern",
+    "Move through the models": "Durch die Modelle blättern",
     "Cycle variation option on the hovered row": (
         "Variante der markierten Zeile wechseln"
     ),
     "Switch which variation group is being cycled": "Andere Variantengruppe wählen",
-    "Apply selected preset + variations": ("Gewähltes Preset mit Varianten übernehmen"),
+    "Apply the selected model + variations": (
+        "Gewähltes Modell mit Varianten übernehmen"
+    ),
     "Cancel": "Abbrechen",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "Modellauswahl der TUI (öffnet mit `/model` ohne Argumente oder F3):"

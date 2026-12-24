@@ -11,7 +11,11 @@ from kohakuterrarium.llm.base import LLMConfig, LLMProvider
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.llm.demo.profile import demo_language
 from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
-from kohakuterrarium.llm.profiles.api_keys import backend_api_key, PROVIDER_KEY_MAP
+from kohakuterrarium.llm.profiles.api_keys import (
+    PROVIDER_KEY_MAP,
+    backend_api_key,
+    usable_key,
+)
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     INTERNAL_BACKEND_TYPES,
@@ -232,7 +236,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         codex_base_url = _resolved_base_url(profile)
         codex_key: str | None = None
         if codex_base_url:
-            codex_key = backend_api_key(profile.provider, key_env) or None
+            codex_key = usable_key(profile.provider, key_env, codex_base_url) or None
             if not codex_key:
                 raise LLMNotConfiguredError(
                     f"API key required for the custom OpenAI Responses "
@@ -267,7 +271,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         _apply_backend_native_identity(provider, profile)
         return provider
 
-    api_key = backend_api_key(profile.provider, key_env)
+    api_key = usable_key(profile.provider, key_env, profile.base_url)
     if not api_key:
         # Workers use the controller's identity store as the canonical key source.
         if _api_keys._resolver is not None:

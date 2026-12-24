@@ -11,7 +11,7 @@
       <ReadyProvider v-for="group in groups.ready" :key="group.name" :group="group" :uses-of="usesOf" :open-key="openKey" :all="searching" :narrow="narrow" @open="(model) => emit('open', model)" @use="(kind, model) => emit('use', kind, model)" @duplicate="(model) => emit('duplicate', model)" @remove="(model) => emit('remove', model)" @add="(name) => emit('add', name)" />
     </div>
 
-    <SettingsGroup v-if="groups.gone.length" :title="t('settings.models.gone')" :description="t('settings.models.goneHint')" data-gone-models>
+    <SettingsGroup v-if="groups.gone.length" :title="t('settings.models.gone')" :description="t('settings.models.goneHint')" data-gone-models data-place="gone-models">
       <div v-for="model in groups.gone" :key="presetKey(model)" class="px-4 py-1.5 min-h-11 flex items-center gap-3" :data-gone-model="presetKey(model)">
         <button type="button" class="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 text-left" @click="emit('open', model)">
           <span class="kt-text-body text-warm-700 dark:text-warm-200 [overflow-wrap:anywhere]">{{ model.name }}</span>
@@ -21,7 +21,7 @@
       </div>
     </SettingsGroup>
 
-    <SettingsGroup v-if="groups.locked.length" :title="t('settings.models.locked')" data-locked-providers>
+    <SettingsGroup v-if="groups.locked.length" :title="t('settings.models.locked')" data-locked-providers data-place="locked-models">
       <LockedProvider v-for="group in groups.locked" :key="group.name" :group="group" :uses-of="usesOf" :open-key="openKey" :all="searching" @open="(model) => emit('open', model)" @configure="(name) => emit('configure', name)" />
     </SettingsGroup>
 

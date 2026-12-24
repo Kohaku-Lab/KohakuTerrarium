@@ -4,12 +4,11 @@ The choice never leaves the creature's provider, so nothing it said goes to
 someone who has not seen it already.
 """
 
-import ipaddress
 from collections.abc import Iterable
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.groups import REASONING_ORDER
 from kohakuterrarium.llm.presets.store import load_presets, preset_from_data
@@ -18,7 +17,6 @@ from kohakuterrarium.llm.profiles.types import LLMPreset, ModelIdentity
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 
 _REASONING_GROUPS = ("reasoning", "thinking")
-_NEAR_SUFFIXES = (".local", ".lan", ".internal", ".localhost")
 
 
 @dataclass(frozen=True)
@@ -80,7 +78,7 @@ def runs_in_parallel(provider: str | None) -> bool:
         return False
     if backend.parallel is not None:
         return backend.parallel
-    return not _is_near(backend.base_url)
+    return not is_near(interpolate_env_vars(backend.base_url or ""))
 
 
 def _vendor(model: str) -> str:
@@ -90,19 +88,6 @@ def _vendor(model: str) -> str:
 
 def _of_vendor(presets: Iterable[LLMPreset], vendor: str) -> LLMPreset | None:
     return next((p for p in presets if _vendor(p.model) == vendor), None)
-
-
-def _is_near(base_url: str) -> bool:
-    """Whether ``base_url`` points to this machine or a private network."""
-    url = interpolate_env_vars(base_url or "").strip()
-    host = (urlsplit(url if "://" in url else f"//{url}").hostname or "").lower()
-    if not host:
-        return False
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return "." not in host or host.endswith(_NEAR_SUFFIXES)
-    return address.is_private or address.is_loopback or address.is_link_local
 
 
 __all__ = ["BackgroundModel", "least_reasoning", "runs_in_parallel", "small_preset"]

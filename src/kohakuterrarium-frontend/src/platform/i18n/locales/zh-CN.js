@@ -36,6 +36,7 @@ export default {
 
   "settings.providers.connectionDetails": "连接详情",
   "settings.providers.unconfigured": "未配置",
+  "settings.providers.noKeyNeeded": "不需要密钥",
   "settings.providers.changeKey": "更换密钥",
   "settings.providers.more": "更多操作",
   "settings.providers.removeProvider": "移除供应商",

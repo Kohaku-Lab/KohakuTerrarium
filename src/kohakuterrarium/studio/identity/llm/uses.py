@@ -82,11 +82,11 @@ def told(deleted: DeletedProvider, say: Callable[..., str] = english) -> list[st
     lines = []
     if deleted.presets:
         names = ", ".join(deleted.presets)
-        lines.append(say("Deleted presets: {names}", names=names))
+        lines.append(say("Deleted models: {names}", names=names))
     if deleted.kept_presets:
         lines.append(
             say(
-                "Presets without a provider now: {names}. "
+                "Models without a provider now: {names}. "
                 "They work again when a provider named {provider} is added.",
                 names=", ".join(deleted.kept_presets),
                 provider=deleted.name,

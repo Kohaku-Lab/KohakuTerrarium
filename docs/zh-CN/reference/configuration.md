@@ -888,6 +888,21 @@ presets:
           <dotted.path>: value
 ```
 
+用户改过的内置模型只存差异：`changes` 是不同的值，嵌套方式和 preset 相同；`removed` 是用户拿掉的项目的路径。其余都是所安装的 KT 版本内置的样子。自己有 `model` 的项目则整个取代内置模型。
+
+```yaml
+presets:
+  openai:
+    gpt-5.5:
+      changes:
+        max_context: 200000
+        extra_body: {reasoning: {effort: low}}
+      removed:
+        - [temperature]
+```
+
+`base_url` 在这台电脑或它的网络里、又没有写 `api_key_env` 的后端，没有密钥也算可用。
+
 标准的 `backend_type` 值是：
 
 - `openai`：OpenAI-compatible `/chat/completions` endpoint。

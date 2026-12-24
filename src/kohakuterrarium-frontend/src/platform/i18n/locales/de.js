@@ -28,6 +28,7 @@ export default {
     "Richte einen Proxy oder einen selbst betriebenen Modelldienst ein.",
   "settings.providers.connectionDetails": "Verbindungsdetails",
   "settings.providers.unconfigured": "Nicht eingerichtet",
+  "settings.providers.noKeyNeeded": "Braucht keinen Schlüssel",
   "settings.providers.changeKey": "Schlüssel ändern",
   "settings.providers.more": "Weitere Aktionen",
   "settings.providers.removeProvider": "Anbieter entfernen",

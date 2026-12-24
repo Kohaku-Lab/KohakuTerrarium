@@ -54,7 +54,7 @@ def test_what_is_told_says_what_still_has_to_be_chosen():
     uses = (default, helper, gem)
     gone = told(DeletedProvider("acme", presets=("acme/fast",), without_model=uses))
     assert gone == [
-        "Deleted presets: acme/fast",
+        "Deleted models: acme/fast",
         "The default model was acme/fast: choose another one.",
         "The model of the sub-agent explore was acme/fast: "
         "it follows the creature's again.",

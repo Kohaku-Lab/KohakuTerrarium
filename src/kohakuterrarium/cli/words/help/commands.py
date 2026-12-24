@@ -243,7 +243,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Gem: KT 전체를 돌보고 스스로 깨어나는 크리처",
         "Gems: Kreaturen, die sich um dein ganzes KT kümmern und von selbst aufwachen",
     ),
-    "Manage KohakuTerrarium configuration (providers, presets, keys, MCP)": (
+    "Manage KohakuTerrarium configuration (providers, models, keys, MCP)": (
         "管理 KohakuTerrarium 的設定（供應商、模型、金鑰、MCP）",
         "管理 KohakuTerrarium 的设置（供应商、模型、密钥、MCP）",
         "KohakuTerrarium の設定を管理（プロバイダー、モデル、キー、MCP）",

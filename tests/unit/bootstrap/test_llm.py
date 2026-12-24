@@ -211,7 +211,7 @@ class TestCoerceLLMProvider:
         profile = LLMProfile(
             name="p", model="gpt-4", provider="openai", backend_type="openai"
         )
-        monkeypatch.setattr(llm_mod, "backend_api_key", lambda *args: "fake-key")
+        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "fake-key")
         provider = llm_mod.coerce_llm_provider(profile, AgentConfig(name="a"))
         assert isinstance(provider, OpenAIProvider)
 
@@ -240,7 +240,7 @@ class TestCreateLLMFromProfileName:
             name="p", model="gpt-4", provider="openai", backend_type="openai"
         )
         monkeypatch.setattr(llm_mod, "resolve_controller_llm", lambda *a, **kw: profile)
-        monkeypatch.setattr(llm_mod, "backend_api_key", lambda *args: "fake-key")
+        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "fake-key")
         provider = create_llm_from_profile_name("p")
         assert isinstance(provider, OpenAIProvider)
         assert provider.config.model == "gpt-4"
@@ -258,7 +258,7 @@ class TestCreateFromProfile:
         def _no_key(*args):
             raise AssertionError("a package backend must not look up an API key")
 
-        monkeypatch.setattr(llm_mod, "backend_api_key", _no_key)
+        monkeypatch.setattr(llm_mod, "usable_key", _no_key)
         profile = LLMProfile(
             name="echo-1",
             model="echo-model",
@@ -315,7 +315,7 @@ class TestCreateFromProfile:
         assert provider._profile_max_context == 256000
 
     def test_openai_backend_builds_openai_provider(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "backend_api_key", lambda *args: "k")
+        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "k")
         profile = LLMProfile(
             name="p",
             model="gpt-4o",
@@ -332,7 +332,7 @@ class TestCreateFromProfile:
         assert provider.config.model == "gpt-4o"
 
     def test_anthropic_backend_builds_anthropic_provider(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "backend_api_key", lambda *args: "k")
+        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "k")
         profile = LLMProfile(
             name="p",
             model="claude-x",
@@ -344,7 +344,7 @@ class TestCreateFromProfile:
         assert provider.config.model == "claude-x"
 
     def test_litellm_backend_imports_provider_lazily(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "backend_api_key", lambda *args: "k")
+        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "k")
 
         class _StubLiteLLMProvider:
             def __init__(self, **kwargs):
@@ -390,7 +390,7 @@ class TestCreateFromProfile:
         assert provider._api_key == "env-key"
 
     def test_missing_api_key_raises_with_login_hint(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "backend_api_key", lambda *args: "")
+        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "")
         monkeypatch.setattr(llm_mod._api_keys, "_resolver", None)
         profile = LLMProfile(
             name="needy", model="gpt-4", provider="openai", backend_type="openai"
@@ -401,7 +401,7 @@ class TestCreateFromProfile:
     def test_missing_api_key_worker_mode_raises_identity_hint(self, monkeypatch):
         # When a resolver is installed (worker mode), the error names the
         # host identity store, NOT the generic kt-login hint.
-        monkeypatch.setattr(llm_mod, "backend_api_key", lambda *args: "")
+        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "")
         monkeypatch.setattr(llm_mod._api_keys, "_resolver", lambda *a: None)
         profile = LLMProfile(
             name="worker", model="gpt-4", provider="openai", backend_type="openai"

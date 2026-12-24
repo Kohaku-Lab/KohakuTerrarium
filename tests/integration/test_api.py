@@ -58,6 +58,7 @@ from kohakuterrarium import tool
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
+from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -847,27 +848,35 @@ class TestApiIntegration:
             ("acme", "acme-fast")
         ]
 
-        # A default with an option of the model is still that model. A built-in model
-        # the user changed keeps its name, and is itself again once that is deleted.
+        # A default with an option of the model is still that model. Of a built-in model
+        # the user changed only what differs is kept: what a KT update changes
+        # elsewhere still arrives, and without the differences it is itself again.
         def opus():
             rows = client.get("/api/configs/models").json()
             [row] = [r for r in rows if r["is_default"]]
-            named = (row["provider"], row["name"]) == ("anthropic", "claude-opus-4.8")
-            return named, row["source"], row["built_in"], row["max_context"]
+            assert (row["provider"], row["name"]) == ("anthropic", "claude-opus-4.8")
+            return row
 
         chosen = {"name": "anthropic/claude-opus-4.8@reasoning=high"}
         client.post("/api/settings/default-model", json=chosen)
         shipped = opus()
-        assert shipped[:3] == (True, "preset", True)
-        changed = {
-            "name": "claude-opus-4.8",
-            "provider": "anthropic",
-            "model": "claude-opus-4-8",
-            "max_context": 123_456,
+        assert (shipped["source"], shipped["built_in"]) == ("preset", True)
+        client.post("/api/settings/profiles", json={**shipped, "max_context": 123_456})
+        assert opus() == {**shipped, "source": "user", "max_context": 123_456}
+        update = {
+            **get_all_presets()[("anthropic", "claude-opus-4.8")],
+            "model": "claude-opus-4-8-new",
+            "max_context": 777_777,
         }
-        client.post("/api/settings/profiles", json=changed)
-        assert opus() == (True, "user", True, 123_456)
-        client.delete("/api/settings/profiles/anthropic/claude-opus-4.8")
+        with pytest.MonkeyPatch.context() as newer:
+            newer.setitem(get_all_presets(), ("anthropic", "claude-opus-4.8"), update)
+            now = opus()
+            assert (now["model"], now["max_context"]) == (
+                "claude-opus-4-8-new",
+                123_456,
+            )
+            client.delete("/api/settings/profiles/anthropic/claude-opus-4.8")
+            assert (opus()["source"], opus()["max_context"]) == ("preset", 777_777)
         assert opus() == shipped
         chosen = {"name": "acme/acme-fast"}
         client.post("/api/settings/default-model", json=chosen)

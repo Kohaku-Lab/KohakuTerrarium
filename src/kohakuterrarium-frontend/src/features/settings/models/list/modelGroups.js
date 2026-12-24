@@ -1,4 +1,5 @@
 import { presetKey, providerOf } from "@/features/settings/models/presetModel"
+import { byFamily } from "@/features/models/inventory/modelOrder"
 import { providerName, signsIn } from "@/features/models/inventory/providerName"
 
 const bare = (text) =>
@@ -11,10 +12,10 @@ const bare = (text) =>
 /** Whether the provider's id of a model says more than its name. */
 export const idDiffers = (model) => bare(model.model) !== bare(model.name)
 
-/** The models of one provider: those in use, then the user's own, then the others as they are listed. */
+/** The models of one provider: those in use, then the user's own, then the others, newest first. */
 function ordered(models, inUse) {
   const rank = (model) => (inUse.has(presetKey(model)) ? 0 : model.source === "user" ? 1 : 2)
-  return [...models].sort((a, b) => rank(a) - rank(b))
+  return byFamily(models).sort((a, b) => rank(a) - rank(b))
 }
 
 /**

@@ -25,6 +25,7 @@ export default {
   "settings.providers.customHint": "プロキシや自分で運用するモデルサービスを設定します。",
   "settings.providers.connectionDetails": "接続の詳細",
   "settings.providers.unconfigured": "未設定",
+  "settings.providers.noKeyNeeded": "キー不要",
   "settings.providers.changeKey": "キーを変更",
   "settings.providers.more": "その他の操作",
   "settings.providers.removeProvider": "プロバイダーを削除",

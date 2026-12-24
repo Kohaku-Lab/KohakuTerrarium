@@ -47,15 +47,15 @@ _TERMINAL_KEYS = (
     None,
     ("", "Rich CLI model picker (opens on `/model` with no args):"),
     None,
-    ("Up / Down", "Move through preset list"),
+    ("Up / Down", "Move through the models"),
     ("Left / Right", "Cycle variation option on the hovered row"),
     ("Tab / Shift+Tab", "Switch which variation group is being cycled"),
-    ("Enter", "Apply selected preset + variations"),
+    ("Enter", "Apply the selected model + variations"),
     ("Esc", "Cancel"),
     None,
     ("", "TUI model picker (opens on `/model` with no args or F3):"),
     None,
-    ("Ctrl+S", "Apply selected preset + variations"),
+    ("Ctrl+S", "Apply the selected model + variations"),
     ("Esc", "Cancel"),
 )
 

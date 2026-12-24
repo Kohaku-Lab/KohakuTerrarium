@@ -24,6 +24,7 @@ export default {
   "settings.providers.customHint": "Configure a proxy or a self-hosted model service.",
   "settings.providers.connectionDetails": "Connection details",
   "settings.providers.unconfigured": "Not configured",
+  "settings.providers.noKeyNeeded": "Needs no key",
   "settings.providers.changeKey": "Change key",
   "settings.providers.more": "More actions",
   "settings.providers.removeProvider": "Remove provider",

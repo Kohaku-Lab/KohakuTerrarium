@@ -65,12 +65,12 @@ def list_cli(include_builtins: bool = False) -> int:
         user_entries = [e for e in entries if e.get("source") == "user"]
         builtin_entries = [e for e in entries if e.get("source") != "user"]
         if user_entries:
-            print("# User presets")
+            print("# Your models")
             for entry in sorted(user_entries, key=lambda e: e["name"]):
                 _print_row(entry)
             print()
         if builtin_entries:
-            print("# Built-in presets")
+            print("# Built-in models")
             for entry in sorted(
                 builtin_entries, key=lambda e: (e["provider"], e["name"])
             ):
@@ -81,10 +81,10 @@ def list_cli(include_builtins: bool = False) -> int:
 
     profiles = load_profiles()
     if not profiles:
-        print("No user-defined LLM presets.")
+        print("No models of your own.")
         print(f"Profiles file: {config_paths()['llm_profiles']}")
         print()
-        print("Tip: `kt config llm list --all` to include built-in presets.")
+        print("Tip: `kt config llm list --all` to include the built-in models.")
         return 0
     print(f"Profiles file: {config_paths()['llm_profiles']}")
     print()
@@ -104,7 +104,7 @@ def list_cli(include_builtins: bool = False) -> int:
             f"{'' if profile.backend_type else ' (its provider is gone)'}"
         )
     print()
-    print("Tip: `kt config llm list --all` to include built-in presets.")
+    print("Tip: `kt config llm list --all` to include the built-in models.")
     print("Tip: Reference models as 'provider/name' (e.g. 'codex/gpt-6-sol').")
     return 0
 
@@ -132,9 +132,9 @@ def add_or_update_cli(name: str | None = None) -> int:
             existing = get_profile_for_identifier(name or "")
         except ValueError:
             existing = None
-    profile_name = arg_name or _prompt("Preset name")
+    profile_name = arg_name or _prompt("Name")
     if not profile_name:
-        print("Preset name is required.")
+        print("A name is required.")
         return 1
 
     providers = sorted(load_backends().keys())
@@ -177,7 +177,7 @@ def add_or_update_cli(name: str | None = None) -> int:
         ),
     )
     identifier = f"{profile.provider}/{profile.name}"
-    print(f"Saved preset: {identifier}")
+    print(f"Saved model: {identifier}")
     if _confirm("Set as default model?", default=False):
         set_default(identifier)
         print(f"Default model set to: {identifier}")
@@ -192,17 +192,17 @@ def delete_cli(name: str) -> int:
         print(str(e))
         return 1
     if not profile:
-        print(f"Preset not found: {name}")
+        print(f"Model not found: {name}")
         return 1
     if not _confirm(
-        f"Delete preset '{profile.provider}/{profile.name}'?", default=False
+        f"Delete model '{profile.provider}/{profile.name}'?", default=False
     ):
         print("Cancelled.")
         return 0
     if remove_profile(profile.name, profile.provider):
-        print(f"Deleted preset: {profile.provider}/{profile.name}")
+        print(f"Deleted model: {profile.provider}/{profile.name}")
         return 0
-    print(f"Preset not found: {name}")
+    print(f"Model not found: {name}")
     return 1
 
 
