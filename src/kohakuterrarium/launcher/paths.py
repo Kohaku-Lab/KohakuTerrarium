@@ -48,6 +48,12 @@ def version_dir(name: str) -> Path:
     return versions_dir() / name
 
 
+def package_releases_dir() -> Path:
+    """Where a system package that brings its release packed unpacks it, apart from the
+    releases the launcher installs and updates."""
+    return runtime_dir() / "package"
+
+
 def active_pointer_path() -> Path:
     """Pointer file resolved by the bootloader on every launch."""
     return runtime_dir() / "active"
@@ -164,6 +170,7 @@ __all__ = [
     "runtime_dir",
     "versions_dir",
     "version_dir",
+    "package_releases_dir",
     "active_pointer_path",
     "manifest_cache_dir",
     "settings_path",

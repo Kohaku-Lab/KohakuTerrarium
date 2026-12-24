@@ -70,7 +70,11 @@ export function useGem(id) {
 
   async function loadOlder() {
     const page = await gemsAPI.diary(id, { limit: PAGE, before: entries.value.at(-1)?.seq })
-    entries.value = [...entries.value, ...page.entries]
+    // What a second press brought is there already.
+    const oldest = entries.value.at(-1)?.seq ?? Infinity
+    const older = page.entries.filter((entry) => entry.seq < oldest)
+    if (page.entries.length && !older.length) return
+    entries.value = [...entries.value, ...older]
     more.value = page.more
   }
 

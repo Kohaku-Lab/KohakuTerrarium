@@ -33,7 +33,7 @@ from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.names import is_here, places
+from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     is_being_resumed,
@@ -128,14 +128,6 @@ def bind_home(service: object, creature_id: str, node_id: str) -> bool:
         return False
     home[creature_id] = node_id
     return True
-
-
-def graph_homes(service: object) -> dict[str, str]:
-    """The connected node that holds each graph, as the nodes reported last."""
-    remotes = getattr(service, "_remotes", {})
-    return {
-        graph: node for graph, node, _creature in places(service) if node in remotes
-    }
 
 
 def _note_disputed(service: object, node_id: str, holder: str, what: str) -> bool:

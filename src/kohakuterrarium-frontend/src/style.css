@@ -373,10 +373,16 @@ body {
 
 /* A finger needs 44 px: every button inside `.kt-tap` is at least that big
  * on a touch screen, whatever its width. A button that is itself an icon, or
- * is small on purpose (`.kt-tap-around`, and those under a message), keeps
- * its size and takes taps from around it. */
+ * is small on purpose (`.kt-tap-around`, `.kt-choice` and those under a message),
+ * keeps its size and takes taps from around it. */
 @media (pointer: coarse) {
-  .kt-tap :is(button, select, [role="tab"]):not([class*="i-carbon-"], .kt-tap-around) {
+  .kt-tap
+    :is(button, select, [role="tab"]):not(
+      [class*="i-carbon-"],
+      .kt-tap-around,
+      .kt-choice,
+      .kt-choice > *
+    ) {
     min-width: 44px;
     min-height: 44px;
   }
@@ -396,10 +402,17 @@ body {
     background-clip: content-box;
     mask-origin: content-box;
   }
-  :is(.msg-action-btn, .code-copy-btn, .code-pin-btn, .kt-tap-around) {
+  :is(.msg-action-btn, .code-copy-btn, .code-pin-btn, .kt-tap-around, .kt-choice) {
     position: relative;
   }
-  :is(.msg-action-btn, .code-copy-btn, .code-pin-btn, .kt-tap-around)::after {
+  :is(
+    .msg-action-btn,
+    .code-copy-btn,
+    .code-pin-btn,
+    .kt-tap-around,
+    button.kt-choice,
+    .kt-choice > button
+  )::after {
     content: "";
     position: absolute;
     inset: min(0px, (100% - 44px) / 2);
@@ -421,12 +434,61 @@ body {
   }
 }
 
+/* A button that chooses from an open list, pressed when it is chosen: low, with
+ * small corners. A round pill is a label that nobody presses. */
+.kt-choice {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--kt-color-warm-300);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--kt-color-warm-700);
+  font-size: var(--kt-fs-body);
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.dark .kt-choice {
+  border-color: var(--kt-color-warm-700);
+  color: var(--kt-color-warm-200);
+}
+.kt-choice:hover {
+  border-color: var(--kg-mark-iolite);
+}
+.kt-choice:is([aria-pressed="true"], [aria-checked="true"], :has(> [aria-pressed="true"])) {
+  border-color: transparent;
+  background: var(--kt-color-iolite);
+  color: #fff;
+}
+.kt-choice:disabled {
+  opacity: 0.5;
+}
+@media (pointer: coarse) {
+  .kt-choice {
+    height: 32px;
+    padding: 0 12px;
+  }
+}
+
 /* A field, a choice and a button of one size are of one height. */
 .el-button:not(.is-link, .el-button--small, .el-button--large) {
   height: var(--el-component-size);
 }
 .el-button.el-button--small {
   --el-button-size: var(--el-component-size-small);
+}
+/* Its corners are those of the page's own buttons. */
+.el-button:not(.is-round, .is-circle) {
+  border-radius: 0.5rem;
 }
 /* Parts that Element Plus writes in fixed pixels grow with the reading size too. */
 .el-segmented,
@@ -617,23 +679,27 @@ pre,
   font-family: var(--font-mono);
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+/* A styled bar takes its width from the page: a touch screen keeps the bar of the system,
+ * which lies over the content. */
+@media not all and (pointer: coarse) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 
-::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 3px;
-}
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 3px;
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-text-muted);
+  }
 }
 
 /* Element Plus — warm theme overrides for both modes */

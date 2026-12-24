@@ -156,6 +156,7 @@ def create_tool(
                 return None
             tool = CallableTriggerTool(trigger_cls)
             tool.config.request_replay = replay_override
+            tool.config.doc_mode = tool_config.doc_mode
             return tool
 
         case "custom" | "package":
@@ -191,6 +192,8 @@ def create_tool(
                         tool.config.request_replay = replay_override
                     else:
                         tool.request_replay = replay_override
+                if tool_config.doc_mode and isinstance(tool, BaseTool):
+                    tool.config.doc_mode = tool_config.doc_mode
                 return tool
             except CodeLeftOutError:
                 raise

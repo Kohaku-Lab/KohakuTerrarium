@@ -326,14 +326,23 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.move", **move, pwd=str(root / "not there"))
     await ask("sessions.clear_move_error", name=sid)
     here = script.service
-    copies = {"session_ids": [sid], "version_id": "v_deleted"}
-    for operation, which in (
-        ("sessions.delete_pearl", {"name": sid}),
-        ("sessions.delete_pearl_copies", copies),
+    copies = {"session_ids": [sid]}
+    for change, delete, which, noted in (
+        ("sessions.change_pearl", "sessions.delete_pearl", {"name": sid}, {}),
+        (
+            "sessions.change_saved_pearl",
+            "sessions.delete_pearl_copies",
+            copies,
+            {"version_id": "v_deleted"},
+        ),
     ):
         made = await here.make_pearl(alice, kind="doc", title="Plan", content="# Plan")
         pearl = {"creature": "alice", "pearl_id": made["pearl_id"]}
-        await ask(operation, **which, **pearl)
+        first = made["pearls"][0]["versions"][0]["version_id"]
+        own = {"based_on": first, "content": "# Mine"}
+        changed = await ask(change, **which, **pearl, do="save", what=own)
+        assert len(changed["pearls"][0]["versions"]) == 2
+        await ask(delete, **which, **noted, **pearl)
         assert (await here.list_pearls(alice))["pearls"] == []
     chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
@@ -461,7 +470,8 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
 
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
-    return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+    own = ("gems.", "manage.", "node.", "symbionts.", "tutorial.")
+    return name.startswith(own) or name in {
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",

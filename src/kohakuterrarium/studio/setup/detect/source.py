@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.connect.request import APIS
 from kohakuterrarium.studio.setup.texts import message, text
 
@@ -75,6 +75,7 @@ class Source:
         if self.kind == "program":
             button = "button" if self.installs else "button_ready"
             shown["button"] = text(f"source.program.{button}", lang, **values)
+            shown["installs"] = self.installs
             shown["usable"] = self.detail in PROGRAM_READY
             shown["terms"] = text("source.program.terms", lang, **values)
             shown |= {

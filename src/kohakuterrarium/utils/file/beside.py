@@ -14,6 +14,7 @@ from pathlib import Path
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
 _CLOSING_DROPS_LOCKS = os.name != "nt"
+_PIECE_BYTES = 1024 * 1024
 
 _lock = threading.Lock()
 # How many users in this process have a database open, by its file.
@@ -107,6 +108,16 @@ def read_start(path: str | Path, size: int) -> bytes:
     handle = open_beside(path)
     try:
         return os.read(handle, size)
+    finally:
+        close_beside(path, handle)
+
+
+def read_beside(path: str | Path) -> Iterator[bytes]:
+    """All bytes of a database file, piece by piece."""
+    handle = open_beside(path)
+    try:
+        while piece := os.read(handle, _PIECE_BYTES):
+            yield piece
     finally:
         close_beside(path, handle)
 

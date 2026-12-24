@@ -1,11 +1,13 @@
 """What would print over the UI goes to the Logs tab for as long as ktui runs."""
 
 import logging
+import subprocess
 import sys
 import threading
 import weakref
 
-from kohakuterrarium.builtins.ktui.logtail import LogTail
+from kohakuterrarium.builtins.ktui.logtail import LOG_LINES, LogTail
+from kohakuterrarium.cli import leaving
 
 
 def _in_a_thread(act) -> bool:
@@ -28,6 +30,9 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
             assert _in_a_thread(lambda: log.warning("from the %s thread", name))
             assert _in_a_thread(lambda: logging.shutdown([weakref.ref(tail)]))
         print("a stray print")
+        # a program that a plugin starts writes to the error output it inherits
+        said = "import os; os.write(2, '中文 from a child\\n'.encode())"
+        subprocess.run([sys.executable, "-c", said], stdout=subprocess.PIPE, check=True)
     finally:
         # a lock left behind would also stop the end of the test run
         tail.createLock()
@@ -40,5 +45,20 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
         "W probe: from the first thread",
         "W probe: from the second thread",
         "a stray print",
+        "中文 from a child",
     ]
     assert (sys.stdout, sys.stderr) == before
+
+
+async def test_what_programs_say_while_kt_ends_is_in_its_log(monkeypatch):
+    kept = []
+    monkeypatch.setattr(
+        leaving.logger, "info", lambda _text, **found: kept.append(found["line"])
+    )
+    count = 3000
+    said = f"import os\nfor i in range({count}): os.write(2, b'last %d\\n' % i)"
+    async with leaving.Leaving() as end:
+        end.begin()
+        logging.getLogger("kohakuterrarium.probe").warning("in the log file already")
+        subprocess.run([sys.executable, "-c", said], stdout=subprocess.PIPE, check=True)
+    assert kept == [f"[err] last {i}" for i in range(count - LOG_LINES, count)]

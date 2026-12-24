@@ -370,6 +370,9 @@ export default {
   "settings.mcp.usageNone": "Wird von keiner installierten Kreatur oder Terrarium referenziert.",
   "settings.mcp.saved": ({ name }) => `MCP-Server "${name}" gespeichert`,
   "settings.mcp.saveFailed": "Speichern des MCP-Servers fehlgeschlagen",
+  "settings.mcp.newer":
+    "Dieser Server wurde anderswo geändert, seit du ihn geöffnet hast. Speichern überschreibt diese Änderung.",
+  "settings.mcp.loadNewer": "Neuere Einstellungen laden",
   "settings.mcp.removeFailed": "Entfernen fehlgeschlagen",
   "settings.mcp.transportStdio": "stdio (Subprozess)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP (empfohlen für Remote)",
@@ -628,6 +631,7 @@ export default {
   "studio.frame.discard": "Verwerfen",
   "studio.frame.back": "Zurück",
   "studio.frame.unsaved": "ungespeichert",
+  "studio.frame.notSaved": "Nicht gespeichert, die Änderungen sind noch da: {reason}",
 
   "studio.common.loading": "Wird geladen…",
   "studio.common.error": "Fehler",
@@ -881,7 +885,6 @@ export default {
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden — klicken für Details`,
   "cluster.popover.title": "Verbundene Maschinen",
   "cluster.popover.close": "Schließen",
-  "cluster.site.host": "Host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "Kreatur" : "Kreaturen"}`,
   "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteBadge": "maschinenübergreifend",
@@ -1106,7 +1109,8 @@ export default {
   "settings.desc.desktop": "Fenster, Start, Tastenkürzel und Terminal-Anbindung der Desktop-App.",
   "settings.desc.providers": "API-Schlüssel, Anmeldung mit einem Abo und eigene Anbieter.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
-  "settings.desc.mcp": "MCP-Server, die Kreaturen aufrufen können.",
+  "settings.desc.mcp":
+    "MCP-Server, die Kreaturen aufrufen können. Laufende Kreaturen behalten die Server, mit denen sie gestartet sind.",
   "settings.desc.runtime":
     "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",
@@ -1137,6 +1141,10 @@ export default {
   "software.status.available": "Version {version} ist verfügbar",
   "software.status.unmanaged":
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
+  "software.package.updates":
+    "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
+  "software.package.noSource": "{manager} kennt unsere Paketquelle noch nicht.",
+  "software.package.addSource": "So fügst du sie hinzu",
   "software.status.unknown": "Noch nicht geprüft",
   "software.status.checked": "Geprüft {time}",
   "software.action.check": "Nach Updates suchen",
@@ -1300,6 +1308,7 @@ export default {
   "settings.desktop.backendState.restarting": "startet neu",
   "settings.desktop.backendState.failed": "gestoppt",
   "settings.desktop.runtimeTitle": "Laufzeit",
+  "settings.desktop.runtimePackage": "{version}, installiert mit {manager}",
   "settings.desktop.runtimeSummary": "Aktiv {active}, mit dieser App geliefert {shipped}",
   "settings.desktop.runtimeNewer":
     "Diese App bringt {version} mit; sie ersetzt die aktive Laufzeit beim nächsten Neustart des Backends.",
@@ -1819,8 +1828,8 @@ export default {
       : `${n} Sitzungen werden nach dem Neustart wiederhergestellt…`,
   "lab.restore.failed": ({ n }) =>
     n === 1
-      ? "1 Sitzung konnte nach dem Neustart nicht wiederhergestellt werden"
-      : `${n} Sitzungen konnten nach dem Neustart nicht wiederhergestellt werden`,
+      ? "1 Sitzung konnte nicht wiederhergestellt werden"
+      : `${n} Sitzungen konnten nicht wiederhergestellt werden`,
   "lab.restore.killed": ({ n }) =>
     n === 1
       ? "1 Hintergrundjob wurde durch den Neustart beendet; die Kreatur weiß Bescheid"

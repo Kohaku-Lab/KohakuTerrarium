@@ -10,7 +10,10 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_subagent_error,
+)
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
@@ -63,6 +66,7 @@ def draw(
     view.versions, view.begins = part.versions, part.begins
     view.goes_back = part.unread
     state = _Replay(view)
+    unread = view.unread
     if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
     for event in part.counted:
@@ -77,6 +81,8 @@ def draw(
     state.finish(running)
     if dividers and not running:
         view.render("divider", say("resume complete"))
+    # what was said before is not new
+    view.unread = unread
 
 
 async def draw_above(view: "CreatureView", part: Part) -> None:
@@ -233,7 +239,7 @@ class _Replay:
                     self.subagents.pop(job_id, ""),
                     False,
                 )
-                error = str(data.get("error") or "")
+                error = said_subagent_error(str(data.get("error") or ""))
                 view.render(
                     "subagent_end",
                     job_id,
@@ -252,8 +258,7 @@ class _Replay:
                 view.render("inbound", inbound_of(data))
             case "trigger_fired":
                 self.flush_text()
-                line = trigger_line(data, str(data.get("trigger_id") or ""))
-                view.render("notice", line, "attention", None)
+                view.render("notice", trigger_line(data), "attention", None)
             case "activity:page_message":
                 self.flush_text()
                 view.render("notice", page_line(data), "attention", None)
@@ -273,7 +278,13 @@ class _Replay:
             case "processing_error":
                 self.flush_text()
                 kind = data.get("error_type") or say("Error")
-                said = said_error(kind, str(data.get("error", "")), "/setup")
+                said = said_error(
+                    kind,
+                    str(data.get("error", "")),
+                    "/setup",
+                    data.get("returns_at"),
+                    data.get("refusal"),
+                )
                 view.render("error", ": ".join(said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)

@@ -44,6 +44,7 @@ const EXTENSIONS = {
   "text/markdown": "md",
   "text/plain": "txt",
   "image/jpeg": "jpg",
+  "image/svg+xml": "svg",
 }
 
 /** A download name: the title made safe, with the extension of its media type. */

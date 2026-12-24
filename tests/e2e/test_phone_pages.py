@@ -1,0 +1,216 @@
+"""The pages of the phone: each keeps its width, and the first one shows a few of everything.
+
+A scroll bar that takes its place from a page, or a line that sticks out of it, gives the
+page a second bar at the bottom. Rows that are meant to go sideways, code and a diff with
+long lines are left out.
+"""
+
+import json
+
+import pytest
+
+from tests.e2e._kt import Kt
+from tests.helpers.browser_site import FixtureSite
+
+pytestmark = pytest.mark.timeout(300)
+
+SHOWN = 30_000
+# A new sheet drops what still belongs to the double tap that opened it.
+DOUBLE_TAP = 600
+
+LINE = "a line of the plan that is longer than any phone is wide " * 3
+PLAN = "\n".join(f"{number}. {LINE}" for number in range(60))
+TAGS = "creatures plugins tools skills chat-bot llm-backend external-creature".split()
+SAVED = [f"Letter {number}" for number in range(7)]
+
+SCREENS = {
+    "finger": {"has_touch": True, "is_mobile": True},
+    "narrow window": {},
+}
+
+# What takes width from a page, or gives it a bar at the bottom that nobody asked for.
+STICKS_OUT = """(finger) => {
+  const found = []
+  const scrolls = (how) => how === "auto" || how === "scroll"
+  if (document.scrollingElement.scrollWidth > innerWidth) found.push("the whole page")
+  for (const one of document.querySelectorAll("*")) {
+    if (!one.clientWidth || !one.checkVisibility()) continue
+    const style = getComputedStyle(one)
+    if (!scrolls(style.overflowX) && !scrolls(style.overflowY)) continue
+    const name = `${one.closest("[data-test]")?.dataset.test} ${one.className}`
+    const lines = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)
+    if (finger && one.offsetWidth - one.clientWidth - lines >= 1) found.push(`bar: ${name}`)
+    // The area around a small button may reach over an edge that hides it.
+    const spare = scrolls(style.overflowX) ? 0 : 14
+    const meant = one.matches("pre, .scrollbar-none, .kt-diff-page--long")
+    if (!meant && one.scrollWidth > one.clientWidth + spare) found.push(`sideways: ${name}`)
+  }
+  return found
+}"""
+
+# Whether a low conversation shows its end, with at most half of the height empty below it.
+SHOWS_END = """(low) => {
+  const list = document.querySelector("[data-test=touch-main] .kt-conversation-list")
+  const rows = [...list.children].map((row) => row.getBoundingClientRect())
+  const end = Math.max(...rows.filter((row) => row.height).map((row) => row.bottom))
+  const shown = list.closest(".kt-transcript-viewport").getBoundingClientRect()
+  return shown.bottom < low && end <= shown.bottom && shown.bottom - end < shown.height / 2
+}"""
+
+# Each page of the app: the place that a link names, and what shows that it stands.
+PLACES = {
+    "history": "history-headline",
+    "pearls": "pearl-kind-code",
+    "library": "library-tag-plugins",
+    "settings": "settings-host",
+    "settings/appearance": "text-size-steps-canvas",
+    "settings/models": "model-list",
+    "settings/modules": "module-settings",
+    "settings/remote": "remote-pages",
+}
+# Inside a conversation: what is tapped on the sheet of all that is in it, and the same.
+INSIDE = {
+    "the sheet": ([], "inside-stop"),
+    "files": (["inside-tool-files"], "file-plan.md"),
+    "a diff": (["inside-tool-files", "file-plan.md"], "unified-diff"),
+    "search": (["inside-tool-search"], "search-mode-fts"),
+    "plugins": (["inside-tool-plugins"], "v2-widget-plugins"),
+    "usage": (["inside-tool-usage"], "v2-widget-usage"),
+    "a new drive": (["inside-tile-drives", "drive-new"], "drive-kind-goal"),
+    "a new channel": (["inside-add-channel"], "add-submit"),
+}
+
+
+def test_the_pages_of_the_phone(tmp_path, browser):
+    script = [
+        {
+            "match": "Write the plan",
+            "response": f"[/write]\n@@path=plan.md\n{PLAN}\n[write/]",
+        },
+        {"response": "It is done."},
+    ]
+    kt = Kt(tmp_path / "home", script)
+    creature = tmp_path / "writer"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: writer\nsystem_prompt: You write.\ntool_format: bracket\n"
+        "tools: [{name: write, type: builtin}]\n"
+    )
+    package = {"name": "many-tags", "tags": TAGS, "versions": [{"tag": "v1.0.0"}]}
+    market = FixtureSite(tmp_path)
+    market.file("/market", json.dumps({"packages": [package]}).encode(), "text/yaml")
+    kt.env["KT_MARKETPLACE_SOURCES"] = market.url("/market")
+
+    with kt.serve() as server:
+        server.post("/api/setup/approvals", {"choice": "free"})
+
+        def talk(title: str, words: str) -> str:
+            folder = tmp_path / "projects" / title
+            folder.mkdir(parents=True)
+            made = server.post(
+                "/api/sessions/active/creature",
+                {"config_path": str(creature), "pwd": str(folder), "name": title},
+            )
+            session, one = made["session_id"], made["creatures"][0]["creature_id"]
+            server.post(
+                f"/api/sessions/{session}/creatures/{one}/input",
+                {"content": words, "event_id": f"{one}-1"},
+            )
+            return session
+
+        for title in SAVED:
+            server.post(f"/api/sessions/active/{talk(title, title)}/end", {})
+        talk("Plan", "Write the plan")
+
+        for screen, kind in SCREENS.items():
+            context = browser.new_context(
+                viewport={"width": 360, "height": 740}, locale="de-DE", **kind
+            )
+            page = context.new_page()
+            page.clock.install()
+            errors, wrong = [], {}
+            page.on("pageerror", lambda error, errors=errors: errors.append(str(error)))
+
+            def part(name: str, page=page):
+                return page.locator(f'[data-test="{name}"]:visible').first
+
+            def tap(name: str, page=page, part=part):
+                part(name).wait_for(timeout=SHOWN)
+                page.clock.fast_forward(DOUBLE_TAP)
+                part(name).click()
+
+            def look(name: str, mark: str, page=page, part=part, wrong=wrong):
+                part(mark).wait_for(timeout=SHOWN)
+                if found := page.evaluate(STICKS_OUT, screen == "finger"):
+                    wrong[name] = found
+
+            # The first page: a few projects, then a few conversations, each with the way to all.
+            page.goto(server.url)
+            look("the first page", "lab-all")
+            rows = page.locator("div[data-test^=lab-saved-]:visible")
+            assert rows.count() == 5
+            projects = page.locator("[data-test=lab-project-name]:visible")
+            assert projects.all_inner_texts() == ["Plan", *SAVED[:-4:-1]]
+            order = [
+                *[part("lab-graph"), projects.first, projects.last],
+                *[part("lab-projects"), rows.first, rows.last],
+            ]
+            tops = [one.bounding_box()["y"] for one in [*order, part("lab-all")]]
+            assert tops == sorted(tops)
+            tap("lab-new")
+            look("a new session", "new-who-writer")
+            page.go_back()
+            part("new-session-sheet").wait_for(state="detached", timeout=SHOWN)
+            # A project leads to its own conversations, and its button to a new one in its folder.
+            page.get_by_text(SAVED[-1], exact=True).first.click()
+            headlines = page.locator("[data-test=history-headline]:visible")
+            headlines.first.wait_for(timeout=SHOWN)
+            assert headlines.all_inner_texts() == [SAVED[-1]]
+            page.go_back()
+            tap("lab-project-new")
+            chosen = page.locator("[data-test^=new-where][aria-pressed=true]:visible")
+            chosen.first.wait_for(timeout=SHOWN)
+            assert chosen.all_inner_texts() == ["Plan"]
+            page.goto(server.url)
+            tap("lab-all")
+            page.get_by_text(SAVED[0]).first.wait_for(timeout=SHOWN)
+
+            for place, mark in PLACES.items():
+                page.goto(f"{server.url}/?open={place}")
+                look(place, mark)
+
+            for name, (steps, mark) in INSIDE.items():
+                page.goto(f"{server.url}/?open=history")
+                for step in [
+                    "touch-nav-dashboard",
+                    "lab-headline",
+                    "strip-jar",
+                    *steps,
+                ]:
+                    tap(step)
+                look(name, mark)
+
+            assert (screen, wrong, errors) == (screen, {}, [])
+            context.close()
+
+        # A tablet on its side: the end of the conversation stays in view above the keyboard.
+        context = browser.new_context(
+            viewport={"width": 1270, "height": 627}, has_touch=True, is_mobile=True
+        )
+        page = context.new_page()
+        page.goto(server.url)
+        page.locator("[data-test=lab-headline]:visible").first.click()
+        page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
+        page.locator("[data-test=touch-main] textarea").tap()
+        page.set_viewport_size({"width": 1270, "height": 307})
+        page.wait_for_function(SHOWS_END, arg=307, timeout=SHOWN)
+        page.set_viewport_size({"width": 1270, "height": 627})
+        page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
+        # The conversations of a project come beside the one that is open.
+        page.get_by_text(SAVED[-1], exact=True).first.click()
+        headlines = page.locator("[data-test=touch-list] [data-test=history-headline]")
+        headlines.first.wait_for(timeout=SHOWN)
+        assert headlines.all_inner_texts() == [SAVED[-1]]
+        assert page.locator("[data-test=touch-main] textarea").is_visible()
+        context.close()
+    market.close()

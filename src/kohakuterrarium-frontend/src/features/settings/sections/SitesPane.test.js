@@ -209,9 +209,9 @@ it("writes the command with the pass code, and forgets that when nobody may join
   joining.read.mockResolvedValue(OPEN)
   await show()
   const store = useJoiningStore()
-  expect(store.command()).toBe("kt client --host ws://192.168.1.20:8100 --token code")
+  expect(store.command()).toBe("kt client --host ws://192.168.1.20:8100 --token=code")
   expect(store.command({ name: "attic", atLogin: true })).toBe(
-    "kt service install --client --name attic --host-url ws://192.168.1.20:8100 --host-token code",
+    "kt service install --client --name attic --host-url ws://192.168.1.20:8100 --host-token=code",
   )
   joining.change.mockResolvedValue(SWITCH)
   await store.change({ on: false })

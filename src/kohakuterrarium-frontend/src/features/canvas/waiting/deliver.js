@@ -1,9 +1,9 @@
 /** Brings waiting texts to their pearls, and says what became of those that cannot be saved. */
 
 import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { pearlTab } from "@/features/canvas/alone/pearlTab"
 import { pearlFileName } from "@/features/canvas/cards/pearlText"
 import { parsePearlKey, usePearlStore } from "@/features/canvas/store/pearls"
-import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { claim, release } from "@/features/canvas/waiting/claim"
 import { waitingIn } from "@/features/canvas/waiting/waitingTexts"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -18,22 +18,21 @@ const MEDIA = { page: "text/html", doc: "text/markdown" }
 const REFUSED = [400, 403, 413, 422]
 const statusOf = (error) => error?.response?.status
 
-/** Since when a session, or the creature of a text, was found stopped or gone. */
+/** Since when a session, or the creature of a text, was found gone. */
 const missing = new Map()
 /** The texts without a place that this page has told about. */
 const told = new Set()
 
-/** Save the texts of `waiting`, `{session: [pearl key]}`, whose creatures are there. */
+/** Save the texts of `waiting`, `{session: [pearl key]}`, whose creatures or saved sessions are there. */
 export async function deliverTexts(waiting) {
   for (const [session, keys] of Object.entries(waiting)) {
     const found = await whereIs(session)
-    if (found.creatures) for (const key of keys) await deliver(session, key, found)
-    else if (found.state && isSure(session, found.state))
-      for (const key of keys) tellMissing(session, key, found.state)
+    if (found.id) for (const key of keys) await deliver(session, key, found)
+    else if (found.gone && isSure(session)) for (const key of keys) tellMissing(session, key)
   }
 }
 
-/** `{id, creatures}` of a running session, `{state}` of a "stopped" or "gone" one, else nothing. */
+/** `{id, creatures}` of a running session, `{id}` of a stopped one, `{gone}` or, while it is away, nothing. */
 async function whereIs(session) {
   try {
     const { id, creatures } = await useInstancesStore().peek(session)
@@ -48,27 +47,29 @@ async function whereIs(session) {
   }
   try {
     await sessionAPI.describeDeletion(session)
-    return { state: "stopped" }
+    missing.delete(session)
+    return { id: session }
   } catch (error) {
-    return statusOf(error) === 404 ? { state: "gone" } : {}
+    return { gone: statusOf(error) === 404 }
   }
 }
 
-function isSure(session, state) {
-  const before = missing.get(session)
-  if (before?.state !== state) missing.set(session, { state, since: Date.now() })
-  return before?.state === state && Date.now() - before.since >= SURE_MS
+function isSure(name) {
+  if (!missing.has(name)) missing.set(name, Date.now())
+  return Date.now() - missing.get(name) >= SURE_MS
 }
 
 async function deliver(session, key, { id, creatures }) {
   const { creature, pearlId } = parsePearlKey(key)
-  const there = creatures.find((one) => one.name === creature)
+  const there = creatures?.find((one) => one.name === creature)
   if (there?.status === "away") return
   const name = `${session} ${key}`
   if (!(await claim(name))) return
   try {
     if (!waitingIn(session).includes(key)) return
-    const scope = { session: id, creature: there?.creature_id || creature }
+    const scope = creatures
+      ? { session: id, creature: there?.creature_id || creature }
+      : { session: id, creature, pearl: pearlId }
     await save(session, { key, creature, pearl_id: pearlId, scope })
   } finally {
     release(name)
@@ -100,9 +101,9 @@ async function save(session, pearl) {
     if (isNew) say("info", t("pearl.keptAnew"))
   } catch (error) {
     if (REFUSED.includes(statusOf(error))) return refused(error)
-    // Its creature has left the session.
+    // Its creature has left the session, or the saved session has the pearl no more.
     const name = `${session} ${pearl.key}`
-    if (statusOf(error) === 404 && isSure(name, "gone")) tellMissing(session, pearl.key, "gone")
+    if (statusOf(error) === 404 && isSure(name)) tellMissing(session, pearl.key)
   }
 
   function refused(error) {
@@ -114,25 +115,18 @@ async function save(session, pearl) {
 /** Say `body` until the user closes it; `Open` leads to the pearl. */
 function tell(session, { creature, pearl_id: pearlId }, { level, title, body, actions }) {
   const { t } = useI18n()
-  const open = () => {
-    void useTabsStore().openSurface(session, "chat")
-    if (pearlId) useWantedPearl().want(session, { pearlId, creature })
-  }
+  const open = () =>
+    pearlId && useTabsStore().openTab(pearlTab({ session, creature, pearl: pearlId, title }))
   const buttons = actions || [{ label: t("pearl.open"), run: open }]
   useNotificationsStore().push({ level, title, body, actions: buttons, timeoutMs: 0 })
 }
 
-function tellMissing(session, key, state) {
+function tellMissing(session, key) {
   const { t } = useI18n()
   const pearls = usePearlStore(session)
   const draft = pearls.keptDraft(key)
   if (!draft) return
   const { title, content } = draft
-  if (state === "stopped") {
-    if (draft.told) return
-    pearls.setDraft(key, { told: true })
-    return tell(session, {}, { level: "info", title, body: t("pearl.waitsStopped") })
-  }
   const name = `${session} ${key}`
   if (told.has(name)) return
   told.add(name)

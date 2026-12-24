@@ -12,6 +12,7 @@ from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.switches import RENDERER
@@ -59,16 +60,21 @@ _TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)
 _ONE_WORD = re.compile(r"[\w./\\:@~-]+")
 
 
+def typed_session(path: Path, root: Path, title: str = "") -> str:
+    """How the saved session at ``path`` is typed in a command: its title when it is in the
+    session folder ``root``, else its path."""
+    session = str(path)
+    if path.parent.resolve() in (root.resolve(), (root / MIRROR_FOLDER).resolve()):
+        typed = _TYPED_AS_IT_IS.fullmatch(title)
+        session = title if typed else normalize_session_stem(path)
+    return session if _ONE_WORD.fullmatch(session) else f'"{session}"'
+
+
 def resume_note(path: Path, root: Path, title: str = "", shown: str = "") -> str:
     """What is said about a saved session on the way out: what it is called and the
     command that resumes it, by title when it is in the session folder ``root``, else by
     path. ``shown`` is what the lists call a session without a title."""
-    session = str(path)
-    if path.parent.resolve() == root.resolve():
-        typed = _TYPED_AS_IT_IS.fullmatch(title)
-        session = title if typed else normalize_session_stem(path)
-    if not _ONE_WORD.fullmatch(session):
-        session = f'"{session}"'
+    session = typed_session(path, root, title)
     say = Say(system_language())
     kept = 'Session "{title}" saved. To resume:'
     called = title or (shown if len(shown) <= 60 else f"{shown[:59]}…")
@@ -105,6 +111,22 @@ def request_creature(ref: str, draft: str = "", folder: str = "") -> None:
     _next_creature, _next_draft, _next_folder = ref, draft, folder
 
 
+# the session that starts next is shown as the one before was
+_full_screen = False
+
+
+def keep_full_screen(shown: bool) -> None:
+    """Whether the session that starts next opens in full screen, as this one was left."""
+    global _full_screen
+    _full_screen = shown
+
+
+def take_full_screen() -> bool:
+    global _full_screen
+    shown, _full_screen = _full_screen, False
+    return shown
+
+
 def take_next_folder() -> str:
     """The folder of the creature that starts now (once); empty for this one."""
     global _next_folder
@@ -136,10 +158,13 @@ def take_next_session() -> str | None:
 __all__ = [
     "RENDERER_ENV",
     "resume_note",
+    "typed_session",
+    "keep_full_screen",
     "ktui_unavailable",
     "request_creature",
     "request_session",
     "take_next_creature",
+    "take_full_screen",
     "take_next_draft",
     "take_next_folder",
     "take_next_session",

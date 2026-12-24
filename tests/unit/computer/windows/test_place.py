@@ -66,6 +66,7 @@ def place(tmp_path, monkeypatch, started, broken):
     here = SimpleNamespace(platform="win32", version_info=(3, 13))
     monkeypatch.setattr(reader_package, "sys", here)
 
+    monkeypatch.setattr(module, "runtime_there", lambda python: True)
     serve_wheels(monkeypatch, broken)
 
     async def start(folder: Path, environment):
@@ -97,6 +98,21 @@ async def test_without_the_reader_it_works_and_can_get_it(place, broken, missing
     assert "could not get" in state.detail and not place.features.words
     broken.clear()
     await place.set_up(lambda said: None)
+    assert await place.state() == PlaceState(READY) and place.features.words
+
+
+async def test_without_the_runtime_of_microsoft_it_works_and_says_where_it_is(
+    place, monkeypatch
+):
+    monkeypatch.setattr(module, "runtime_there", lambda python: False)
+    # the reader is what is missing first; the runtime alone would not help
+    assert (await place.state()).status == CAN_SET_UP
+    await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "runtime_missing")
+    assert state.detail.startswith("https://aka.ms/")
+    assert not place.features.words and state.detail in place.features.about
+    monkeypatch.setattr(module, "runtime_there", lambda python: True)
     assert await place.state() == PlaceState(READY) and place.features.words
 
 

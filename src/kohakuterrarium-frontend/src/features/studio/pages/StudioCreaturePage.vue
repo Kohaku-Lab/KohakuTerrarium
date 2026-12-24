@@ -22,13 +22,16 @@
             {{ t("common.retry") }}
           </KButton>
         </div>
-        <CreatureMain v-else :config="creature.config" :prompts="creature.prompts" :effective="creature.effective" :validation-errors="creature.validationErrors" :validation-warnings="creature.validationWarnings" @patch="onPatch" @remove="onRemove" @patch-entry="onPatchEntry" @prompt="(file, text) => creature.setPromptFile(file, text)" @override="(kind, name) => creature.addModule(kind, name)">
-          <template #note>
-            <PackageNote v-if="creature.saved" :pkg="ws.summary?.package">
-              <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || creature.saving" data-test="creature-copy" @click="onCopy">{{ t(copyTexts(ws.summary?.package).button) }}</KButton>
-            </PackageNote>
-          </template>
-        </CreatureMain>
+        <div v-else class="h-full flex flex-col">
+          <RefusalLine v-if="creature.refusal" :refusal="creature.refusal" unsaved />
+          <CreatureMain class="flex-1 min-h-0" :config="creature.config" :prompts="creature.prompts" :effective="creature.effective" :validation-errors="creature.validationErrors" :validation-warnings="creature.validationWarnings" @patch="onPatch" @remove="onRemove" @patch-entry="onPatchEntry" @prompt="(file, text) => creature.setPromptFile(file, text)" @override="(kind, name) => creature.addModule(kind, name)">
+            <template #note>
+              <PackageNote v-if="creature.saved" :pkg="ws.summary?.package">
+                <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || creature.saving" data-test="creature-copy" @click="onCopy">{{ t(copyTexts(ws.summary?.package).button) }}</KButton>
+              </PackageNote>
+            </template>
+          </CreatureMain>
+        </div>
       </template>
 
       <template #right>
@@ -60,6 +63,7 @@ import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { creatureAPI } from "@/features/studio/api/api"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import KButton from "@/features/studio/common/KButton.vue"
+import RefusalLine from "@/features/studio/common/RefusalLine.vue"
 import PackageNote from "@/features/catalog/PackageNote.vue"
 import { copyTexts } from "@/features/catalog/packageCopy"
 import CreatureDetail from "@/features/studio/creature/CreatureDetail.vue"

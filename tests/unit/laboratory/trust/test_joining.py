@@ -134,7 +134,7 @@ async def test_a_host_makes_a_token_shows_it_and_keeps_it():
             with pytest.raises(AuthFailedError):
                 await join(host, "worker", wrong)
         [command, *_] = web.worker_join_lines(app)
-        token = command.rsplit("--token ", 1)[1]
+        token = command.rsplit("--token=", 1)[1]
         worker = await join(host, "worker", token)
         await worker.stop()
     assert len(token) >= 24

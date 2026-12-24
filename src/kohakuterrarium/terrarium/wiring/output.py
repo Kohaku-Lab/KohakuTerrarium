@@ -217,8 +217,11 @@ class TerrariumOutputWiringResolver:
         turn_index: int,
         entries: list[OutputWiringEntry],
         note: str = "",
+        failed: list[str] | None = None,
     ) -> None:
         """Dispatch one event per entry into the resolved target's queue.
+
+        ``failed`` names the creatures whose turns failed on the way to this one.
 
         A local target has the event when this returns; a remote one gets it
         from a task of its own. No turn of a target is awaited.
@@ -260,6 +263,7 @@ class TerrariumOutputWiringResolver:
                                         "source_event_type": source_event_type,
                                         "turn_index": turn_index,
                                         **({"note": note} if note else {}),
+                                        **({"failed": failed} if failed else {}),
                                     },
                                     "prompt_override": prompt_text,
                                 },
@@ -309,6 +313,7 @@ class TerrariumOutputWiringResolver:
                 turn_index=turn_index,
                 prompt_override=prompt_text,
                 note=note,
+                failed=failed,
             )
             event.notice = inbound_notice(
                 source=source,

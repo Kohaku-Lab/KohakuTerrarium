@@ -6,7 +6,11 @@ Provide model switching and canonical LLM identifiers for agents.
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.bootstrap.llm import (
+    create_llm_from_profile_name,
+    picked_model,
+    stated_knobs,
+)
 from kohakuterrarium.core.agent.model_name import find_model_name, known_nameless
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import (
@@ -44,6 +48,12 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
+def _place_of(llm: Any) -> tuple:
+    """Where and in which format a provider asks."""
+    where = getattr(llm, "base_url", None) or getattr(llm, "_base_url", None)
+    return type(llm), where, getattr(llm, "api_dialect", None)
+
+
 class AgentModelMixin:
     """Switch an agent's model and report its canonical identifier."""
 
@@ -68,6 +78,7 @@ class AgentModelMixin:
         self._llm_selector = llm if isinstance(llm, str) else None
         # The caller gave the model itself, not a name of one.
         self._llm_is_given = llm is not None and not isinstance(llm, str)
+        self._retired_llms: list[Any] = []
         # A provider that another creature also uses, which closes it.
         self._shared_llm: Any = None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
@@ -110,9 +121,11 @@ class AgentModelMixin:
             ModelSelectionRestrictedError: A backend flag forbids this selection.
             ExternalBackendBindingError: The profile's backend runs its own creature.
         """
-        profile = resolve_controller_llm({}, llm=profile_name)
-        if profile is None:
+        picked = resolve_controller_llm({}, llm=profile_name)
+        if picked is None:
             raise unresolved_model(profile_name)
+        stated = stated_knobs(self.config)
+        profile = resolve_controller_llm(stated, llm=profile_name)
         check_model_selection(self, profile)
         if host_resources_allowed(self):
             login_consent.choose(profile.provider)
@@ -124,16 +137,16 @@ class AgentModelMixin:
                 "administrator can switch it on in Settings or with "
                 f"{to_run('kt setup', '`')}."
             )
-        new_llm = create_llm_from_profile_name(profile_name)
+        new_llm = create_llm_from_profile_name(profile_name, **stated)
         identifier = profile_to_identifier(profile)
         self._llm_selector = profile_name
         self._adopt_llm(new_llm, identifier)
-        # Persist the canonical identifier (not the raw user input) so a
+        # Persist the canonical name of the pick (not the raw user input) so a
         # resume can restore it — a bare alias the user typed may become
         # ambiguous later, while ``provider/name[@variations]`` round-trips
         # safely. Best-effort: persist_model_selection swallows failures
         # (a detached agent has no store and simply skips).
-        persist_model_selection(self, identifier)
+        persist_model_selection(self, profile_to_identifier(picked))
         self._announce_llm(identifier)
         return identifier
 
@@ -167,6 +180,26 @@ class AgentModelMixin:
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
 
+    async def _renew_refused_model(self) -> None:
+        """Take over a key or an address that was corrected since the service failed."""
+        no_model = isinstance(self.llm, DeferredLLMProvider)
+        if no_model or self.controller.model_fault is None:
+            return
+        try:
+            # Only a provider that was made from a profile has such settings.
+            if hasattr(self.llm, "_profile_max_context"):
+                name = self.llm_identifier()
+                new_llm = create_llm_from_profile_name(
+                    name, **stated_knobs(self.config)
+                )
+                if _place_of(new_llm) != _place_of(self.llm):
+                    self._adopt_llm(new_llm, name)
+                    return
+                await new_llm.close()
+            self.llm.reload_credentials()
+        except Exception as exc:
+            logger.debug("Model stays as it is", error=str(exc))
+
     def wait_for_model(self, selector: str, reason: str) -> None:
         """Keep ``selector`` as the model although it cannot be used now.
 
@@ -179,19 +212,16 @@ class AgentModelMixin:
     def _adopt_llm(self, new_llm: Any, identifier: str) -> None:
         """Make ``new_llm`` the provider of the agent and everything it runs."""
         self._bind_model_session(new_llm)
-        retired = getattr(self, "_retired_llms", None)
-        if retired is None:
-            retired = self._retired_llms = []
-        retired.append(self.llm)
+        self._retired_llms.append(self.llm)
         if self.compact_manager:
-            retired.append(self.compact_manager._llm)
+            self._retired_llms.append(self.compact_manager._llm)
 
         self._llm_identifier = identifier
         self._llm_is_given = False
         self.llm = new_llm
         self.controller.llm = new_llm
         if (outage := getattr(self, "outage", None)) is not None:
-            outage.user_spoke()
+            outage.model_changed()
         sync_provider_tools(self)
         # A fresh provider needs the boot provider's recovery sync, or a drop or
         # repair after the switch leaves the controller holding refused content.
@@ -319,12 +349,14 @@ class AgentModelMixin:
         if self._llm_identifier or self._llm_is_given:
             return None
         controller_data: dict[str, Any] = {
-            "llm": self._llm_selector or self.config.llm_profile or None,
+            "picked": self._llm_selector or picked_model(self.config),
+            "llm": self.config.llm_profile,
             "model": self.config.model,
             "provider": self.config.provider,
             "variation_selections": dict(self.config.variation_selections or {}),
+            **stated_knobs(self.config),
         }
-        return {k: v for k, v in controller_data.items() if v}
+        return {k: v for k, v in controller_data.items() if v not in (None, "", {})}
 
     def name_model(self, found: str) -> str:
         """Keep the name that was looked up, else the raw id of the bound model."""

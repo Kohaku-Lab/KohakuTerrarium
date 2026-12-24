@@ -130,7 +130,7 @@ class ColoredFormatter(logging.Formatter):
         level = record.levelname
 
         # Base message
-        message = record.getMessage()
+        message = _mask_tokens(record.getMessage())
 
         # Add any extra fields (passed via logger.info("msg", extra_field=value))
         extras = []
@@ -159,22 +159,21 @@ class ColoredFormatter(logging.Formatter):
                 "taskName",
                 "message",
             ):
-                extras.append(f"{key}={value}")
+                extras.append(_mask_tokens(f"{key}={value}"))
 
         if extras:
             message = f"{message} [{', '.join(extras)}]"
 
-        # Format with colors
+        line = f"[{time_str}] [{module}] [{level}] {message}"
         if self.use_color:
-            color = COLORS.get(level, "")
-            reset = COLORS["RESET"]
-            return f"{color}[{time_str}] [{module}] [{level}] {message}{reset}"
-        else:
-            return f"[{time_str}] [{module}] [{level}] {message}"
+            line = f"{COLORS.get(level, '')}{line}{COLORS['RESET']}"
+        if record.exc_info and record.exc_info[0]:
+            line = f"{line}\n{self.formatException(record.exc_info)}"
+        return line
 
     def formatException(self, ei: Any) -> str:
         """Format exception with color if enabled."""
-        result = super().formatException(ei)
+        result = _mask_tokens(super().formatException(ei))
         if self.use_color:
             return f"{COLORS['ERROR']}{result}{COLORS['RESET']}"
         return result
@@ -242,8 +241,7 @@ class _TokenMaskingFilter(logging.Filter):
                     }
         except Exception:  # pragma: no cover - defensive
             # Never crash logging — better a leaked token than a crash
-            # loop. The pre-formatted ``record.message`` (set after
-            # format()) is also masked via the formatter path below.
+            # loop. The formatter masks the parts of a line as well.
             pass
         return True
 
@@ -254,10 +252,11 @@ def log_dir() -> Path:
 
 
 def configure_utf8_stdio(*, log: bool = False) -> None:
-    """Best-effort UTF-8 configuration for stdout/stderr.
+    """Best-effort UTF-8 configuration for the standard streams.
 
     Reconfigures text streams when possible so streamed model output does not
-    inherit a legacy Windows console encoding like cp950/cp1252.
+    inherit a legacy Windows console encoding like cp950/cp1252. Piped input keeps
+    bytes that are not UTF-8 for ``utils.stdin_line.piped_text`` to read.
     """
     for stream_name in ("stdout", "stderr"):
         stream = getattr(sys, stream_name, None)
@@ -270,6 +269,11 @@ def configure_utf8_stdio(*, log: bool = False) -> None:
             reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+    try:
+        if not sys.stdin.isatty():
+            sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
+    except (AttributeError, OSError, ValueError):  # no stdin, or not a plain one
+        pass
 
     if log:
         logger = cast(KTLogger, logging.getLogger("kohakuterrarium.startup"))
@@ -461,11 +465,7 @@ def get_logger(name: str, level: int | str = logging.INFO) -> KTLogger:
 
         # Optional: stderr handler if KT_LOG_STDERR=1
         if LOG_STDERR.read(False):
-            stderr_handler = FlushingStreamHandler(sys.stderr)
-            stderr_handler.setFormatter(ColoredFormatter(use_color=True))
-            stderr_handler.setLevel(logging.DEBUG)
-            stderr_handler.addFilter(_TokenMaskingFilter())
-            root_logger.addHandler(stderr_handler)
+            enable_stderr_logging()
 
         root_logger.setLevel(logging.INFO)
         root_logger.propagate = False

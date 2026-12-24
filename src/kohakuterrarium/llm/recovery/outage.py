@@ -11,10 +11,13 @@ import sys
 import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timezone
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError, ResponseStreamError
 from kohakuterrarium.llm.recovery.errors import (
+    NO_CREDIT,
+    SPENT,
     ErrorClass,
     classify_openai_error,
     error_payload,
@@ -27,6 +30,8 @@ from kohakuterrarium.llm.recovery.errors import (
 _GROWTH = (1, 2, 4, 10, 20)
 # A time that a service tells and that is further away is not believed.
 _LONGEST_TOLD_S = 31 * 24 * 3600.0
+# A turn is not held open longer than this for a time that a service tells.
+LONGEST_WAIT_S = 6 * 3600.0
 _LIMITS = {"tries": (0, 10_000), "first_wait": (0.0, 24 * 3600.0)}
 
 # By module, so that nothing is imported that has not raised an error yet.
@@ -34,19 +39,8 @@ _TRANSPORT_ERRORS = {
     "httpx": "TransportError",
     "websockets.exceptions": "WebSocketException",
 }
-# The account has nothing left to spend, whatever time the answer names.
-_NO_CREDIT = (
-    "insufficient_quota",
-    "insufficient_credit",
-    "insufficient credit",
-    "insufficient_balance",
-    "insufficient balance",
-    "billing_hard_limit",
-    "credit balance",
-    "payment required",
-)
 # A quota is used up; it comes back at the time the answer names, if it names one.
-_QUOTA = ("quota", "usage_limit", "usage limit")
+_QUOTA = ("quota", *SPENT)
 # What a failed response calls a request that fails again however often it is sent.
 _REFUSED = (
     "invalid",
@@ -63,6 +57,9 @@ _TOLD = re.compile(
     r"(?:try|retry|reset)[a-z]*(?: again)?(?: after| in)\s+"
     r"((?:\d+(?:\.\d+)?\s*(?:ms|h|m|s)[a-z]*\s*)+)",
     re.IGNORECASE,
+)
+_DATE = re.compile(
+    r"(\d{4}-\d\d-\d\d)(?:T| at | )(\d\d:\d\d(?::\d\d)?)(?:\.\d+)?\s*(?:Z|UTC|\+00:00)"
 )
 _PART = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|h|m|s)", re.IGNORECASE)
 _UNIT_S = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
@@ -143,13 +140,12 @@ def passing_fault(exc: BaseException, now: float | None = None) -> PassingFault 
             return PassingFault()
         exc = exc.__cause__
     said = _said(exc)
-    if any(word in said for word in _NO_CREDIT):
+    if any(word in said for word in NO_CREDIT):
         return None
     kind = classify_openai_error(exc)
     until = told_time(exc, now)
     if any(word in said for word in _QUOTA) and kind is not ErrorClass.SERVER:
-        limited = kind in (ErrorClass.RATE_LIMIT, ErrorClass.TRANSIENT)
-        return PassingFault(until) if limited and until is not None else None
+        return PassingFault(until) if until is not None else None
     if kind in (ErrorClass.RATE_LIMIT, ErrorClass.SERVER):
         return PassingFault(until)
     if kind is not ErrorClass.TRANSIENT:
@@ -194,11 +190,16 @@ def told_time(exc: BaseException, now: float) -> float | None:
         # OpenRouter tells the reset of its free models in milliseconds.
         reset = _seconds(_get(headers, "X-RateLimit-Reset"))
         waits.append(reset / 1000 - now if reset else None)
+        waits.append(_date(_get(payload, "resets_at"), now))
+        waits.append(_date(_get(_get(payload, "metadata"), "resets_at"), now))
         details = _get(payload, "details")
         for detail in details if isinstance(details, list) else ():
             waits.append(_duration(str(_get(detail, "retryDelay") or "")))
-    if told := _TOLD.search(provider_error_text(exc)):
+    said = provider_error_text(exc)
+    if told := _TOLD.search(said):
         waits.append(_duration(told[1]))
+    if any(word in said.lower() for word in _QUOTA):
+        waits.append(_date(said, now))
     for wait in waits:
         if wait is not None and 0 < wait <= _LONGEST_TOLD_S:
             return now + wait
@@ -214,6 +215,16 @@ def _seconds(value: Any, since: float = 0.0) -> float | None:
         return float(value) - since
     except (TypeError, ValueError):
         return None
+
+
+def _date(text: Any, now: float) -> float | None:
+    """Seconds until the first date with a time in ``text``, which is in UTC."""
+    found = _DATE.search(text) if isinstance(text, str) else None
+    try:
+        at = datetime.fromisoformat(f"{found[1]}T{found[2]}") if found else None
+    except ValueError:
+        return None
+    return at.replace(tzinfo=timezone.utc).timestamp() - now if at else None
 
 
 def _duration(text: str) -> float | None:
@@ -241,6 +252,7 @@ class Turns:
 
 
 __all__ = [
+    "LONGEST_WAIT_S",
     "OutagePolicy",
     "PassingFault",
     "Turns",

@@ -6,7 +6,7 @@
 
     <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-sm p-0.5">
       <template v-if="expanded">
-        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item.id) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || titleOf(item)" :data-test="`v2-dock-${item.id}`" @click="pick(item)">
+        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || titleOf(item)" :data-test="`v2-dock-${item.id}`" :data-control="{ screen: 'session.screen' }[item.id]" @click="pick(item)">
           <span :class="item.icon" /><span v-if="item.target === 'side'">{{ titleOf(item) }}</span
           ><span v-else class="font-mono">{{ item.label ?? item.count }}</span>
         </button>
@@ -83,14 +83,16 @@ const builtinItems = computed(() =>
 const more = computed(() => [...moreItems({ drives: driveCount.value, screens: screens.value }).filter((item) => access.isOpen(item.id)), ...panels.value.filter((panel) => !panel.button)])
 const total = computed(() => builtinItems.value.reduce((sum, i) => sum + (i.count || 0), 0))
 
-function isActive(id) {
+function isActive({ id, target }) {
   const side = ctx.side.value
-  return ctx.widget.value === id || side?.kind === id || (side?.kind === "widget" && side.payload?.id === id)
+  if (target === "side") return side?.kind === id
+  return ctx.widget.value === id || (side?.kind === "widget" && side.payload?.id === id)
 }
 
 // The button of what stands beside the chat closes it, like the one of an open window.
-function pick({ id, target }) {
-  if (ctx.widget.value !== id && isActive(id)) ctx.closeSide()
+function pick(item) {
+  const { id, target } = item
+  if (ctx.widget.value !== id && isActive(item)) ctx.closeSide()
   else if (target === "side") ctx.openSide(id)
   else ctx.openWidget(id)
 }

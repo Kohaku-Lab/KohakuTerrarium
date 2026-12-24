@@ -4,7 +4,7 @@
       <template v-if="$slots.title" #title><slot name="title" /></template>
       <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     </TouchHeader>
-    <div class="kt-v2-canvas flex-1 min-h-0" :class="scroll ? 'overflow-y-auto overscroll-contain' : 'flex flex-col overflow-hidden'"><slot /></div>
+    <div class="kt-v2-canvas flex-1 min-h-0" :class="scroll ? 'overflow-x-hidden overflow-y-auto overscroll-contain' : 'flex flex-col overflow-hidden'"><slot /></div>
   </div>
 </template>
 

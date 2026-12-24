@@ -10,8 +10,8 @@ const BOXES = new Map(
   [...NODES.keys()].map((id, i) => [id, { x: 0, y: i * 200, width: 208, height: 76 }]),
 )
 
-let scope, made
-beforeEach(() => (made = []))
+let scope, made, lines
+beforeEach(() => ([made, lines] = [[], []]))
 afterEach(() => scope.stop())
 
 function canvas() {
@@ -28,6 +28,7 @@ function canvas() {
         allowed: () => true,
         waits: ({ id }) => (id === "away" ? "once it is back" : ""),
         join: ({ intent, source, target }) => made.push([intent, source.id, target.id]),
+        line: ({ clientY }) => lines.includes(clientY) && made.push(["line"]),
         empty: ({ node }) => made.push(["new", node.id]),
       },
     }),
@@ -68,4 +69,31 @@ it("a finger between two nodes takes the port it is closest to, whichever area i
   onPress(at("pointerdown", finger), "here", "give")
   window.dispatchEvent(at("pointerup", finger))
   expect([state.from.node.id, state.from.port]).toEqual(["near", "take"])
+})
+
+const TAKE = portPoint(BOXES.get("near"), { kind: "creature", port: "take" }, "down")
+const HEAR = portPoint(BOXES.get("near"), { kind: "creature", port: "hear" }, "down")
+const above = ({ x, y }, by) => ({ x, y: y - by })
+
+it.each([
+  ["beside a port, on a line: the line", "touch", null, above(TAKE, 20), [["line"]], undefined],
+  ["on the port itself: the port", "touch", null, above(TAKE, 4), [], "take"],
+  ["of a mouse beside a port: the port", "mouse", null, above(TAKE, 20), [], "take"],
+  ["after a first port: the end", "touch", "give", above(TAKE, 20), [["wire", "here", "near"]]],
+  [
+    "on the port that does not fit: the one that does",
+    "touch",
+    "give",
+    HEAR,
+    [["wire", "here", "near"]],
+  ],
+])("a tap %s", (_, pointerType, first, point, result, picked) => {
+  const { state, onPress, pick } = canvas()
+  lines = [TAKE.y - 20, TAKE.y - 4]
+  if (first) pick("here", first)
+  const by = (type) => Object.assign(at(type, point), { pointerType })
+  onPress(by("pointerdown"), "near", "take")
+  window.dispatchEvent(by("pointerup"))
+  expect(made).toEqual(result)
+  expect(state.from?.port).toBe(picked)
 })

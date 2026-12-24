@@ -67,6 +67,8 @@ class ManifestCreature:
     unsettled: dict[str, Any] | None = None
     # The id of its picture.
     look: str | None = None
+    # How many entries its output log keeps; None without one.
+    output_log_size: int | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -211,6 +213,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         ),
         unsettled=unsettled,
         look=_optional_string(data.get("look"), f"{prefix}.look"),
+        output_log_size=_optional_count(
+            data.get("output_log_size"), f"{prefix}.output_log_size"
+        ),
     )
 
 
@@ -308,6 +313,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["unsettled"] = creature.unsettled
     if creature.look is not None:
         out["look"] = creature.look
+    if creature.output_log_size is not None:
+        out["output_log_size"] = creature.output_log_size
     return out
 
 
@@ -495,6 +502,7 @@ def _capture_config(creature: Any) -> dict[str, Any]:
         selector = getattr(agent, "_llm_spec", None)
         if isinstance(selector, str) and selector.strip():
             snapshot["llm_profile"] = selector.strip()
+            snapshot["llm_is_picked"] = True
         stable_name = getattr(creature, "config_name", "")
         if stable_name:
             snapshot["name"] = stable_name
@@ -570,6 +578,9 @@ def capture_manifest(
                 "injected_runtime": list(getattr(creature, "injected_runtime", ())),
                 "unsettled": getattr(creature, "unsettled", None),
                 "look": getattr(creature, "look", "") or None,
+                "output_log_size": getattr(
+                    getattr(creature, "output_log", None), "max_entries", None
+                ),
             }
         )
 

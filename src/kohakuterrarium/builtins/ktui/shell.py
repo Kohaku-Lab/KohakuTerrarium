@@ -11,14 +11,16 @@ context for ``needs_engine`` commands.
 
 import asyncio
 import shutil
-from collections.abc import Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
 from kohakutui import App, Event
-from kohakutui.ui import Button, Component, Composer, Node
+from kohakutui.ui import Button, Card, Component, Composer, Node
 
+from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
@@ -87,11 +89,17 @@ class KtuiShell(ShellInput):
     """Runs until ``/exit``, a second ctrl+c with nothing to stop, or the app stopping."""
 
     def __init__(
-        self, engine: Any, focus_id: str, config: KtuiConfig, app: App | None = None
+        self,
+        engine: Any,
+        focus_id: str,
+        config: KtuiConfig,
+        app: App | None = None,
+        full_screen: bool = False,
     ):
         self.engine = engine
         self.config = config
-        mode = "fullscreen" if config.renderer == "fullscreen" else "inline"
+        full_screen = full_screen or config.renderer == "fullscreen"
+        mode = "fullscreen" if full_screen else "inline"
         self.app = app or App(
             mode=mode, interrupt="event", links=config.links, report_keys=True
         )
@@ -175,6 +183,7 @@ class KtuiShell(ShellInput):
             ui=self._ui_context(creature),
             focused=cid == self.focus_id,
             row=self.chrome.live,
+            columns=self.chat_columns,
         )
         view.headed = self.follows_another and view.focused
         view.usage.model = model_id(creature.agent)
@@ -190,6 +199,13 @@ class KtuiShell(ShellInput):
         router.default_output = entry.output
         self.entries[cid] = entry
         return entry
+
+    def chat_columns(self) -> int:
+        """How wide the conversation is drawn."""
+        columns = self.size[0]
+        if self.mode != "fullscreen":
+            return columns
+        return columns - self.chrome.beside_chat(columns)
 
     def _ui_context(self, creature: Any) -> UiContext:
         cid, agent = creature.creature_id, creature.agent
@@ -355,6 +371,11 @@ class KtuiShell(ShellInput):
                 await self.focused.output.on_resume(resume_events)
             if saved is not None:
                 self.focused.output.on_saved(saved)
+            for entry in self.entries.values():
+                for note in getattr(entry.agent, "config_notes", ()):
+                    entry.view.render(
+                        "notice", f"! {said_reason(note)}", "attention", None
+                    )
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
@@ -566,6 +587,24 @@ class KtuiShell(ShellInput):
         finally:
             self._picker_open = False
 
+    @asynccontextmanager
+    async def keys_held(self, title: str) -> AsyncIterator[None]:
+        """Keeps what is typed between two panels of one way out of the message below."""
+        released = False
+
+        async def hold() -> None:
+            while self.app.running and not released:
+                await self.app.run_dialog_async(Card(title=title, dock="input"))
+
+        holding = asyncio.create_task(hold())
+        await asyncio.sleep(0)
+        try:
+            yield
+        finally:
+            released = True
+            holding.cancel()
+            await asyncio.gather(holding, return_exceptions=True)
+
     async def dialog(
         self, spec: Component, on_open: Callable[[Node], Any] | None = None
     ) -> Any:
@@ -589,6 +628,11 @@ class KtuiShell(ShellInput):
     def dialogs(self) -> int:
         """How many are open."""
         return len(self._dialogs)
+
+    def close_dialog(self) -> None:
+        """Closes the topmost dialog as esc would."""
+        if self._dialogs:
+            self._dialogs.pop().cancel()
 
     async def close_dialogs(self) -> None:
         """Closes what is open as esc would; one that opens another in answer is closed too."""

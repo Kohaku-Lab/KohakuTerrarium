@@ -36,13 +36,13 @@ creature has them.
 
 | Place | What it is | Needs |
 | --- | --- | --- |
+| Windows programs in the background | programs of your Windows, in windows behind yours; recommended on Windows | Windows; about 0.2 GB |
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 3 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
-| Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.2 GB |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
-All but the last are set up by a button on the page. On the Linux desktops the creature
+All but the second screen are set up by a button on the page. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
@@ -85,15 +85,39 @@ the programs are downloaded after you accept it.
 
 ### Windows programs in the background
 
-The creature opens programs of your Windows with a script. Their windows open behind
-yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
+The creature opens programs of your Windows. Their windows open behind yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
 keys directly. Your mouse, your keyboard and the window you are in stay yours.
 
 | Works | Mostly does not work |
 | --- | --- |
-| Clicks, straight drags, typing, single keys | Shortcuts with Ctrl or Alt, the mouse wheel, menus |
+| Clicks, straight drags, typing, single keys | Shortcuts that no menu names |
+| In programs with an ordinary Windows menu bar: its menus and the shortcuts written in them | Menus a program draws itself, except by clicks |
+| Scrolling in ordinary lists and text fields | The mouse wheel in other programs |
 | Dialogs, buttons, tool bars | Curved drags in one stroke |
 | Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
+
+VS Code, Obsidian and other programs that are a browser underneath have an entrance for
+developers. When the creature starts such a program, KohakuTerrarium opens that entrance
+for itself alone, and everything in the program then works. What was tried:
+
+| Program | What works |
+| --- | --- |
+| VS Code, Obsidian, started by the creature | clicks, typing, shortcuts, wheel, menus |
+| The same, already running | clicks and menus; typing and shortcuts do not |
+| Notepad, Notepad++ | clicks, typing, menus and their shortcuts, wheel |
+| Paint, Calculator, File Explorer | clicks; in Paint also drawing and menus |
+| LibreOffice | clicks, typing, wheel; saving by its button; no menus and no shortcuts |
+| Chrome, Edge | clicks only; for websites use the [browser](browser.md) |
+| Windows Terminal | no typing; a creature runs commands with its own tools |
+| Discord, Slack, Microsoft Office | not tested |
+
+If VS Code or Obsidian is already running, a file the creature opens lands there. It then
+asks you to close the program, or changes the file with a script. When the session stops,
+VS Code closes and shows unsaved text again at its next start. When KohakuTerrarium is cut
+off in the middle of its work, the program goes on with everything in it.
+
+Reading words needs Microsoft's Visual C++ runtime, which most computers have. Where it is
+missing, the row in the settings links to Microsoft's installer; all else works without it.
 
 When something does not get through, the creature is told so and what to use instead.
 
@@ -137,6 +161,9 @@ bottom right, and a phone has it at the end of the strip above the composer. It 
 the screen beside the chat and starts the desktop if it does not run. The button with a
 screen on a `computer_do` or `computer_look` card leads there too. Several screens are
 tabs.
+
+The picture follows what changes on the screen. On a slow line you see fewer pictures, but
+always the present one.
 
 Click or type in the picture and it goes to the desktop at once. Until five seconds
 after your last input the creature leaves the screen to you, and it is told that you

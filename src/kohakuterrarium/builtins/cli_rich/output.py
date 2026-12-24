@@ -9,6 +9,8 @@ The agent's output router calls into this module:
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words.turn_error import said_subagent_error
+
 from kohakuterrarium.builtins.kt_ui.terminal import TEXT_PROFILE, TerminalUiRenderer
 from kohakuterrarium.builtins.terminal_attention import set_attention
 from kohakuterrarium.core.compact.shown import writer_words
@@ -397,8 +399,10 @@ class RichCLIOutput(BaseOutputModule):
             return
 
         if activity_type in ("tool_error", "subagent_error"):
-            error_text = metadata.get("error") or detail
-            self.app.on_tool_error(job_id=job_id, error=str(error_text))
+            error_text = str(metadata.get("error") or detail)
+            if activity_type == "subagent_error":
+                error_text = said_subagent_error(error_text)
+            self.app.on_tool_error(job_id=job_id, error=error_text)
             return
 
         if activity_type == "token_usage":
@@ -426,12 +430,16 @@ class RichCLIOutput(BaseOutputModule):
         if activity_type == "processing_error":
             error_type = metadata.get("error_type", "Error")
             error_msg = metadata.get("error", detail)
-            self.app.on_processing_error(error_type=error_type, error=str(error_msg))
+            self.app.on_processing_error(
+                error_type=error_type,
+                error=str(error_msg),
+                returns_at=metadata.get("returns_at"),
+                refusal=metadata.get("refusal"),
+            )
             return
 
         if activity_type == "service_outage":
-            if metadata["outage"]:
-                self.app.on_service_outage(metadata["outage"])
+            self.app.on_service_outage(metadata["outage"])
             return
 
         if activity_type == "interrupt":

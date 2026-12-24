@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -242,7 +243,7 @@ def _delete_output(job: JobStatus) -> None:
     if job.output_file is None:
         return
     try:
-        job.output_file.unlink(missing_ok=True)
+        remove_file(job.output_file)
         job.output_file = None
     except OSError as e:
         logger.warning(

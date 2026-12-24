@@ -41,6 +41,7 @@ def on_computer(step):
                 "modifiers": ["Control", "Shift"],
             },
         ),
+        ({"do": "open", "text": "http://a"}, {"kind": "open", "url": "http://a"}),
         ({"do": "wait", "ms": 1500}, {"kind": "wait", "seconds": 1.5}),
         (
             {"do": "check", "that": {"text": "Saved"}},

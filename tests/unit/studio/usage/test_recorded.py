@@ -118,6 +118,8 @@ def test_what_a_split_copied_counts_once(tmp_path):
 def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
     _busy(tmp_path, "good").close()
     bad = _busy(tmp_path, "bad").close()
+    # Nothing is known of what a damaged one used, so nothing is said of it.
+    (tmp_path / "lost.kohakutr").write_bytes(b"\0" * 9000)
     read = reading.recorded_in
 
     def one_fails(path):

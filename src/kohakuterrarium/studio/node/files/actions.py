@@ -61,6 +61,14 @@ async def write(
     return await files.write_file(path, content)
 
 
+async def _check_whole(path: str, private_closed: bool) -> None:
+    """Whether all of ``path`` may go, and the entry itself when it is a link."""
+    await access.check(path, "whole", private_closed=private_closed)
+    folder = await asyncio.to_thread(files.folder_of_link, path)
+    if folder is not None:
+        await access.check(folder, "write", private_closed=private_closed)
+
+
 @node_op("files.rename")
 async def rename(
     service: LocalTerrariumService,
@@ -69,7 +77,7 @@ async def rename(
     new_path: str,
     private_closed: bool,
 ) -> dict[str, Any]:
-    await access.check(old_path, "whole", private_closed=private_closed)
+    await _check_whole(old_path, private_closed)
     await access.check(new_path, "write", private_closed=private_closed)
     return await files.rename_file(old_path, new_path)
 
@@ -78,7 +86,7 @@ async def rename(
 async def delete(
     service: LocalTerrariumService, *, path: str, private_closed: bool, progress: Any
 ) -> dict[str, Any]:
-    await access.check(path, "whole", private_closed=private_closed)
+    await _check_whole(path, private_closed)
     return await files.delete_file(path)
 
 

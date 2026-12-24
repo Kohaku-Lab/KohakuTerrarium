@@ -34,6 +34,7 @@ import { watchAway } from "@/platform/desktop/vscode/away"
 import { listenToEditor } from "@/platform/desktop/vscode/inbox"
 import { watchVersions } from "@/platform/desktop/vscode/versions"
 import { installDefaultContextMenuGuard } from "@/platform/desktop/defaultContextMenu"
+import { installPictureMenu } from "@/features/pictures/pictureMenu"
 import { installCutWords } from "@/design/dom/cutWords"
 import { installElementLocale } from "@/platform/i18n/elementLocale"
 import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
@@ -108,6 +109,7 @@ async function bootstrap() {
     useLocaleStore().init()
     installExternalLinkGuard()
   }
+  installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()
   closeQuestionsOnBack(ElMessageBox)

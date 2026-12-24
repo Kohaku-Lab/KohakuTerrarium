@@ -12,14 +12,21 @@ from kohakuterrarium.cli.words import (
     check,
     errors,
     link,
+    notes,
     packages,
+    run,
     serve,
     session,
     tunnel,
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
+from kohakuterrarium.session import machine_words
+from kohakuterrarium.session.repair import words as damage
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
+
+said_reason = deferred("kohakuterrarium.builtins.command_words.turn_error:said_reason")
 
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
@@ -51,13 +58,27 @@ WORDS: Table = (
     HELP
     | audit.WORDS
     | check.WORDS
+    | damage.WORDS
     | errors.WORDS
     | link.WORDS
+    | machine_words.WORDS
+    | notes.WORDS
     | packages.WORDS
+    | run.WORDS
     | serve.WORDS
     | session.WORDS
     | tunnel.WORDS
 )
 say = speaker(WORDS)
+_REASONS: Table = (
+    damage.WORDS | errors.WORDS | packages.WORDS | run.WORDS | session.WORDS
+)
 
-__all__ = ["HELP", "LANGUAGES", "WORDS", "say", "speaker", "told"]
+
+def reason(error: object) -> str:
+    """Why a command did not work, in the language of the user where a table has it."""
+    said = told(str(error), _REASONS, say)
+    return said_reason(said) if said == str(error) else said
+
+
+__all__ = ["HELP", "LANGUAGES", "WORDS", "reason", "say", "speaker", "told"]

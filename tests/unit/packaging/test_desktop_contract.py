@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS
+from kohakuterrarium.launcher import package_install
 from kohakuterrarium.serving import ending
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart
@@ -230,6 +232,15 @@ def test_the_installer_knows_what_starts_at_login_from_the_app(kind):
     assert re.search(removes, f"{kind.PREFIX}0123456789ab")
 
 
+def test_the_words_of_the_installer_are_those_of_the_bundler_in_use():
+    """A newer bundler may ask for words that this copy of its file does not have."""
+    config = json.loads(_text(TAURI / "tauri.conf.json"))
+    words = config["bundle"]["windows"]["nsis"]["customLanguageFiles"]["English"]
+    tools = json.loads(_text(ROOT / "src/kohakuterrarium-frontend/package.json"))
+    bundler = tools["devDependencies"]["@tauri-apps/cli"]
+    assert f"@tauri-apps/cli {bundler}," in _text(TAURI / words)
+
+
 def test_file_drop_event_name_matches_the_frontend():
     files_rs = _text(TAURI / "src" / "files.rs")
     event = _rust_const(files_rs, "DROP_EVENT")
@@ -367,3 +378,25 @@ def test_commands_the_frontend_calls_exist_in_the_shell():
     for module in (TAURI / "src").rglob("*.rs"):
         shell |= set(re.findall(r"pub (?:async )?fn ([a-z_]+)\(", _text(module)))
     assert called and called <= shell
+
+
+def test_every_package_names_a_manager_the_launcher_knows():
+    """A mark the launcher does not read makes it update a package behind its back."""
+    marks = [
+        (ROOT / "packaging" / "linux" / "build_packages.py", 2),
+        (ROOT / "packaging" / "terminal" / "build_portable.py", 2),
+    ]
+    for path, count in marks:
+        named = re.findall(r'"manager": "([a-z]+)"', _text(path))
+        assert len(named) == count and set(named) <= set(package_install.UPDATE), path
+
+
+def test_every_package_brings_the_commands_kt_shims_writes():
+    portable = _text(ROOT / "packaging" / "terminal" / "build_portable.py")
+    formula = _text(ROOT / "packaging/homebrew/templates/Formula/kt.rb")
+    manifests = _text(ROOT / "packaging" / "winget" / "write_manifests.py")
+    wanted = {name: command or "" for name, command in SHIM_SUBCOMMANDS.items()}
+    assert dict(re.findall(r'"(kt[a-z-]*)": "([a-z]*)"', portable)) == wanted
+    assert dict(re.findall(r'"(kt[a-z-]*)" => "([a-z]*)"', formula)) == wanted
+    listed = re.search(r"for name in \((.*?)\)", manifests)[1]
+    assert re.findall(r'"([^"]+)"', listed) == list(wanted)

@@ -20,7 +20,7 @@ from kohakuterrarium.core.config.check.wording import (
     wrong_kind,
     wrong_list,
 )
-from kohakuterrarium.core.config.load import parsed
+from kohakuterrarium.core.config.load import expanded, parsed
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.utils.limits import require_open
@@ -28,6 +28,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# What the recipe itself reads of a creature entry.
+_MEMBER_KEYS = ("name", "channels", "output_log", "output_log_size", "privileged")
 _MEMBER = "{name: reviewer, base_config: ./creatures/reviewer}"
 
 
@@ -71,6 +73,8 @@ class RootConfig:
 
     config_data: dict  # Raw agent config dict (supports base_config inheritance)
     base_dir: Path  # Directory for resolving relative paths
+    output_log: bool = False
+    output_log_size: int = 100
     place: str = ""  # The file and entry it was read from, for messages
 
 
@@ -112,6 +116,13 @@ def _find_terrarium_config(path: Path) -> Path:
     )
 
 
+def _flag(value: Any) -> Any:
+    """``value``, where the text of a filled in variable says true or false."""
+    if isinstance(value, str):
+        return {"true": True, "false": False, "": False}.get(value.lower(), value)
+    return value
+
+
 def _whole(key: str, value: Any, default: int) -> int:
     """The whole number under ``key``; an empty key is ``default``."""
     if value is None:
@@ -142,6 +153,16 @@ def _as_mapping(key: str, value: Any, example: str) -> dict:
         raise ConfigError(wrong_kind(key, value, A_MAPPING, example)) from None
 
 
+def _output_log(data: dict) -> dict[str, Any]:
+    """Take what a creature entry says about its output log out of ``data``."""
+    kept = data.pop("output_log", False)
+    size = data.pop("output_log_size", 100)
+    return {
+        "output_log": bool(_flag(kept)),
+        "output_log_size": _whole("output_log_size", size, 100),
+    }
+
+
 def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConfig:
     """Parse a single creature entry from raw YAML data.
 
@@ -149,7 +170,8 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
     terrarium wiring fields (channels, output_log). Everything else
     is passed through as agent config for build_agent_config().
     """
-    data = dict(data)  # Don't mutate the original
+    own = {key: data[key] for key in _MEMBER_KEYS if key in data}
+    data = {**data, **expanded(own, base_dir)}
     name = data.get("name", "")
     if not name:
         raise ConfigError(f"Creature entry missing 'name'; write for example {_MEMBER}")
@@ -163,9 +185,8 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
     if not isinstance(channels, dict):
         example = "channels: {listen: [tasks], can_send: [results]}"
         raise ConfigError(wrong_kind("channels", channels, A_MAPPING, example))
-    output_log = data.pop("output_log", False)
-    output_log_size = data.pop("output_log_size", 100)
-    privileged = data.pop("privileged", False)
+    log = _output_log(data)
+    privileged = _flag(data.pop("privileged", False))
     if not isinstance(privileged, bool):
         raise ConfigError("privileged must be true or false")
 
@@ -180,8 +201,7 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
         base_dir=base_dir,
         listen_channels=_channel_names("listen", channels.get("listen")),
         send_channels=_channel_names("can_send", channels.get("can_send")),
-        output_log=bool(output_log),
-        output_log_size=_whole("output_log_size", output_log_size, 100),
+        **log,
         is_privileged=privileged,
         place=place,
     )
@@ -205,8 +225,9 @@ def _parse_channels(raw: dict) -> list[ChannelConfig]:
                 )
             )
         else:
-            # Bare channel name with no extra config
-            result.append(ChannelConfig(name=ch_name))
+            # A text alone is the description.
+            text = ch_data if isinstance(ch_data, str) else ""
+            result.append(ChannelConfig(name=ch_name, description=text))
     return result
 
 
@@ -219,6 +240,9 @@ def _parse_recipe(raw: Any, base_dir: Path, place: str) -> TerrariumConfig:
         recipe = {}
     if not isinstance(recipe, dict):
         raise ConfigError(wrong_kind("terrarium", recipe, A_MAPPING))
+    # The configs of the creatures are filled in when they are built.
+    own = {k: v for k, v in recipe.items() if k not in ("creatures", "root")}
+    recipe = {**recipe, **expanded(own, base_dir)}
 
     listed = recipe.get("creatures")
     if listed is not None and not isinstance(listed, list) and listed not in ("", {}):
@@ -237,10 +261,13 @@ def _parse_recipe(raw: Any, base_dir: Path, place: str) -> TerrariumConfig:
     root: RootConfig | None = None
     if root_data := recipe.get("root"):
         example = "root: {base_config: ./creatures/lead}"
+        data = _as_mapping("root", root_data, example)
+        own = {k: data[k] for k in ("output_log", "output_log_size") if k in data}
+        with told_with(f"{place}: root"):
+            data |= expanded(own, base_dir)
+            log = _output_log(data)
         root = RootConfig(
-            config_data=_as_mapping("root", root_data, example),
-            base_dir=base_dir,
-            place=f"{place}: root",
+            config_data=data, base_dir=base_dir, place=f"{place}: root", **log
         )
     return TerrariumConfig(
         name=recipe.get("name", "terrarium"),

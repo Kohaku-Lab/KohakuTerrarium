@@ -213,7 +213,8 @@ export default {
     "Window, startup, shortcuts and terminal integration of the desktop app.",
   "settings.desc.providers": "API keys, sign-in with a subscription, and custom providers.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
-  "settings.desc.mcp": "MCP servers that creatures can call.",
+  "settings.desc.mcp":
+    "MCP servers that creatures can call. Creatures that run now keep the servers they started with.",
   "settings.desc.runtime": "How sessions are summarised and which Drives creatures may hold.",
   "settings.desc.account": "Your account and provider usage.",
   "settings.desc.sites": "Other computers whose creatures work together with the ones here.",
@@ -243,6 +244,9 @@ export default {
   "software.status.available": "Version {version} is available",
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
+  "software.package.updates": "KT was installed by {manager}, which also updates it:",
+  "software.package.noSource": "{manager} does not know our source yet.",
+  "software.package.addSource": "How to add it",
   "software.status.unknown": "Not checked yet",
   "software.status.checked": "Checked {time}",
   "software.action.check": "Check for updates",
@@ -450,6 +454,9 @@ export default {
   "settings.mcp.usageNone": "Not referenced by any installed creature or terrarium.",
   "settings.mcp.saved": ({ name }) => `MCP server "${name}" saved`,
   "settings.mcp.saveFailed": "Failed to save MCP server",
+  "settings.mcp.newer":
+    "This server was changed elsewhere since you opened it. Saving overwrites that change.",
+  "settings.mcp.loadNewer": "Load the newer settings",
   "settings.mcp.removeFailed": "Failed to remove",
   "settings.mcp.transportStdio": "stdio (subprocess)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP (recommended for remote)",
@@ -832,6 +839,7 @@ export default {
   "studio.frame.discard": "Discard",
   "studio.frame.back": "Back",
   "studio.frame.unsaved": "unsaved",
+  "studio.frame.notSaved": "Not saved, your changes are still here: {reason}",
 
   "studio.common.loading": "Loading…",
   "studio.common.error": "Error",
@@ -1169,6 +1177,7 @@ export default {
   "settings.desktop.backendState.restarting": "restarting",
   "settings.desktop.backendState.failed": "stopped",
   "settings.desktop.runtimeTitle": "Runtime",
+  "settings.desktop.runtimePackage": "{version}, installed by {manager}",
   "settings.desktop.runtimeSummary": "Active {active}, shipped with this app {shipped}",
   "settings.desktop.runtimeNewer":
     "This app ships {version}, which replaces the active runtime when the backend restarts.",
@@ -1249,7 +1258,6 @@ export default {
     `${n} machine${n === 1 ? "" : "s"} connected to this lab — click for details`,
   "cluster.popover.title": "Connected machines",
   "cluster.popover.close": "Close",
-  "cluster.site.host": "host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "creature" : "creatures"}`,
   "cluster.chat.crossSiteBadge": "cross-machine",
   "cluster.spawn.label": "Run on",

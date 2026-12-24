@@ -70,14 +70,17 @@ def escape(state: KeyState, arm: Arm, now: float) -> str:
 
 
 def ctrl_c(state: KeyState, arm: Arm, now: float, count: int = 1) -> str:
-    """What ctrl+c does: ``clear``, ``stop``, ``close`` (the palette), ``arm`` or ``leave``.
-    ``count``: presses in quick succession."""
+    """What ctrl+c does: ``clear``, ``stop``, ``unanswered`` (the dialog closes),
+    ``close`` (the palette), ``arm`` or ``leave``. ``count``: presses in quick succession.
+    """
     if count >= CTRL_C_LEAVES:
         return "leave"
     if state.typing and state.draft:
         action = "clear"
     elif state.stops:
         action = "stop"
+    elif state.dialog:
+        action = "unanswered"
     elif state.picking:
         action = "close"
     else:

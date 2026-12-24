@@ -38,32 +38,34 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabCap v-if="saved.length || !recent.rows.value.length" :title="t('lab.recent')" :count="saved.length ? recent.total.value - shownAbove : null">
-        <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
-      </LabCap>
-      <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : t("sessions.noSaved") }}</p>
-      <div v-for="r in saved" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
+      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })" />
+
+      <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
+      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t("sessions.noSaved") }}</p>
+      <div v-for="r in settled ? saved : []" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
-          <span v-if="r.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="lab-saved-asked">{{ r.asked }}</span>
+          <span v-if="r.damage" class="block text-[13px] leading-[18px]" :class="r.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="lab-saved-damage">{{ t(`history.damage.${r.damage}`) }}</span>
+          <span v-else-if="r.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="lab-saved-asked">{{ r.asked }}</span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
           <span v-if="recent.resuming.value === r.key && resumeNote(t, r.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="lab-resume-note">{{ resumeNote(t, r.key) }}</span>
         </button>
-        <button type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
+        <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
-
-      <LabCap :title="t('touch.lab.more')" />
-      <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-projects" @click="projectsOpen = true">
-        <span class="i-carbon-folder text-[17px] text-warm-500 shrink-0" />
-        <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("touch.lab.projects") }}</span>
+      <button v-if="settled && recent.rows.value.length" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
+        <span class="i-carbon-recently-viewed text-[17px] text-warm-500 shrink-0" />
+        <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("lab.history.openAll") }}</span>
+        <span class="font-mono text-[13px] text-warm-500">{{ recent.total.value }}</span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
+
+      <LabCap v-if="extensionGroups.length" :title="t('touch.lab.more')" />
       <component :is="group.component" v-for="group in extensionGroups" :key="group.id" :data-rail-group="group.id" />
       <div class="h-3" />
     </div>
 
     <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-3 py-2">
-      <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" @click="$emit('new', null)">
+      <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" data-control="session.new" @click="$emit('new', null)">
         <span class="flex-1 min-w-0 leading-snug line-clamp-2">{{ t("touch.lab.start") }}</span>
         <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>
       </button>
@@ -71,21 +73,20 @@
 
     <PromptSheet v-if="reading" :key="reading.key" :item="reading" :session="waiting.sessionName(reading.sessionId)" @close="readingKey = ''" @back="readingKey = ''" @answer="(id, values) => waiting.answer(reading, id, values) && (readingKey = '')" />
     <SessionSheet v-if="more" :session="more" :digest="digests[more.id] || null" @close="moreId = null" @open="actions.openChat(more)" @stop="actions.stop(more)" />
-    <AppSheet v-if="projectsOpen" full :title="t('touch.lab.projects')" test-id="lab-projects-sheet" @close="projectsOpen = false"><RailProjects class="kt-lab-projects pt-2" /></AppSheet>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, inject, ref } from "vue"
 
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
 import SitePopover from "@/features/cluster/SitePopover.vue"
-import AppSheet from "@/design/sheet/AppSheet.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import AwayRows from "@/features/lab/touch/AwayRows.vue"
 import LabCap from "@/features/lab/touch/LabCap.vue"
+import LabProjects from "@/features/lab/touch/LabProjects.vue"
 import SessionRow from "@/features/lab/touch/SessionRow.vue"
 import SessionSheet from "@/features/lab/touch/SessionSheet.vue"
 import { asksOf } from "@/features/shell/waiting/asks"
@@ -94,8 +95,9 @@ import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { whenLabel } from "@/features/history/list/historyRows"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
-import RailProjects from "@/features/shell/rail/RailProjects.vue"
+import { useProjectsStore } from "@/features/shell/store/projects"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
+import { GO } from "@/features/shell/touch/inList"
 import PromptSheet from "@/features/shell/waiting/PromptSheet.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
@@ -113,8 +115,9 @@ import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 
 /**
  * The Lab on a phone, one column in the order things need the user: what waits
- * for a decision, what runs, the machines that are away, what was saved lately, then projects and package
- * groups. A running row opens its conversation and, held, its details; the bar
+ * for a decision, what runs, the machines that are away, the projects used last, a few sessions
+ * saved lately, each with the way to all of them, then package groups. A running row opens its conversation and,
+ * held, its details; the bar
  * at the bottom starts a session. The name in the title bar shows whole or not at all.
  */
 const props = defineProps({
@@ -126,20 +129,25 @@ defineEmits(["new"])
 
 const LINK = "ml-auto shrink-0 h-11 px-2 rounded-lg flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-iolite dark:text-iolite-light"
 
+const SAVED_SHOWN = 5
+
 const { t } = useI18n()
 const { columns } = useShellKind()
 const tabs = useTabsStore()
 const palette = usePaletteStore()
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
+const projects = useProjectsStore()
 const waiting = useWaiting()
+const go = inject(GO, tabs.openTab)
 
 const items = waiting.items
 // Who waits stands above the sessions: shown later, it would move them under a finger.
 const ready = computed(() => conversations.runningKnown || conversations.rows.length > 0)
-const { line } = useIndexReading(() => !ready.value || props.recent.loading.value)
+// The same for the sessions below the projects.
+const settled = computed(() => projects.loaded || !!projects.error)
+const { line } = useIndexReading(() => !ready.value || !settled.value || props.recent.loading.value)
 const sitesOpen = ref(false)
-const projectsOpen = ref(false)
 const moreId = ref(null)
 const readingKey = ref("")
 const reading = computed(() => items.value.find((item) => item.key === readingKey.value) || null)
@@ -147,11 +155,13 @@ const sessions = computed(() => props.bench.sessions.value)
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
-const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)))
-const shownAbove = computed(() => props.recent.rows.value.length - saved.value.length)
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)).slice(0, SAVED_SHOWN))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
 
 const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
+
+/** Every saved session, or those of one project. */
+const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-sessions", project })
 
 /** Under a saved session: its title, where it stands or comes from, and when it was last active. */
 function savedLine(r) {

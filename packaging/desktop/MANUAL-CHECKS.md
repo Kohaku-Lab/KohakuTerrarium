@@ -72,7 +72,8 @@ macOS (Apple silicon):
 
 - Right-click a session in the left rail: the operating system's menu opens (open or close chat, open or close inspector, open in new window, detach all tabs, end session, then extension actions); Detach is greyed while nothing is open for the session.
 - Right-click a saved session's row under its project in the left rail: the menu offers Delete; confirming removes the session data (generated artifacts retained) and the row disappears at once without a manual refresh. On a remote node's project no menu opens. In a browser the in-page menu appears.
-- Right-click empty page areas, chat messages and images: the WebView's stock Back / Refresh / Save as / Print menu does not open; right-click a text field or selected text and the native menu with Copy / Paste still does.
+- Right-click a picture in the chat, on the canvas and in the picture viewer: Copy image pastes into another application, Save image as… asks for a place and writes the file there, Open in a new window shows the picture alone; closing the app closes that window. The same with `kt app`.
+- Right-click empty page areas and chat messages: the WebView's stock Back / Refresh / Save as / Print menu does not open; right-click a text field or selected text and the native menu with Copy / Paste still does.
 - Settings -> Desktop app -> Window material (Windows 11 22H2 or later): choose Mica, restart the app: the left sidebar shows a faint translucent tint of the wallpaper, every other surface stays solid, and dark mode follows the theme. "Off" restores the solid sidebar after a restart. Before Windows 11 22H2 nothing changes.
 
 ## Notifications and the creatures window (M8, M10)

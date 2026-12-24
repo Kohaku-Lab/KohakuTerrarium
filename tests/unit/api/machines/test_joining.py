@@ -112,6 +112,7 @@ async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):
         ("studio-pc.local", "home", "ws://studio-pc.local:{port}", OLD),
         ("wss://kt.example/lab", "home", "wss://kt.example/lab", OLD),
         ("wss://kt.example/lab", "here", "wss://kt.example/lab", OLD),
+        ("wss://kt.example:1/~me/a%20b", "here", "wss://kt.example:1/~me/a%20b", OLD),
         ("host.docker.internal", "here", "ws://host.docker.internal:{port}", OLD),
         ("203.0.113.9", "here", "ws://203.0.113.9:{port}", OLD),
     ],
@@ -142,6 +143,11 @@ async def test_an_ip_address_of_another_computer_is_told(tmp_path):
         "kt.example:8100",
         "kt.example; rm -rf /",
         "a b",
+        "a(b)",
+        "ws://kt.example/$(id)",
+        "ws://kt.example/lab?a=1&b=2",
+        "wss://kt.example/a;b",
+        "wss://kt.example/a'b",
     ],
 )
 async def test_what_is_no_address_changes_nothing(tmp_path, address):

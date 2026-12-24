@@ -99,6 +99,9 @@ _HISTORY_BATCH = 256
 # Waiting events the mirror writes at once.
 _WRITE_BATCH = 256
 
+#: What ``SessionMirrorWriter.on_event`` hears when a session has closed on its machine.
+SESSION_ENDED = "session_ended"
+
 # How long the controller has to say what its mirror holds.
 _ANSWER_SECONDS = 30.0
 
@@ -181,6 +184,8 @@ class SessionEventTee:
         self.rest_sent = True
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
+        # The file the session ran in before its last program ended, if that is known.
+        self.ran_in: Path | None = None
 
     @property
     def held(self) -> dict[str, int]:
@@ -961,6 +966,8 @@ class SessionMirrorWriter:
         self._saved_paths = PathList(self._mirror_dir / SAVED_PATHS_FILE)
         # Sessions deleted here, which nothing brings back but a new resume.
         self._deleted: set[str] = set()
+        #: Hears the type of every event that a machine recorded in a session.
+        self.on_event: Callable[[str, str], None] = _not_heard
         # Sessions being resumed, whose metadata does not name their worker yet.
         self._handed_to: dict[str, tuple[str, object]] = {}
         # The teams of sessions that have sent nothing yet.
@@ -1432,7 +1439,10 @@ class SessionMirrorWriter:
         ):
             return {"ends": None, "ok": msg.type == "part_done"}
         if msg.type == "meta":
-            return self._apply_meta(session_id, body, msg.sender_node)
+            self._apply_meta(session_id, body, msg.sender_node)
+            if body.get("last"):
+                self.on_event(session_id, SESSION_ENDED)
+            return None
         if msg.type == "withdraw":
             return self._withdraw(session_id, body, msg.sender_node)
         if artifacts:
@@ -1475,11 +1485,16 @@ class SessionMirrorWriter:
             # Stamp origin only after persistence; the first stamp wins.
             if msg.sender_node:
                 store.meta.setdefault("on_node", msg.sender_node)
+            self.on_event(session_id, event_type)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
                 "session-sync mirror: append failed for %s/%s", session_id, key
             )
         return None
+
+
+def _not_heard(_session_id: str, _event_type: str) -> None:
+    """Nobody listens to the sessions of other machines."""
 
 
 def _write_waiting(store: SessionStore, waiting: deque) -> None:
@@ -1521,6 +1536,7 @@ def _agent_from_key(key: str) -> str:
 
 __all__ = [
     "NAMESPACE",
+    "SESSION_ENDED",
     "SessionEventTee",
     "SessionMirrorWriter",
     "announce_copy",

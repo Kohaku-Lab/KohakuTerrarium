@@ -352,6 +352,9 @@ export default {
   "settings.mcp.usageNone": "설치된 크리처나 테라리움에서 참조되지 않습니다.",
   "settings.mcp.saved": ({ name }) => `MCP 서버 "${name}"이(가) 저장되었습니다`,
   "settings.mcp.saveFailed": "MCP 서버 저장 실패",
+  "settings.mcp.newer":
+    "이 서버를 연 뒤에 다른 곳에서 설정이 바뀌었습니다. 저장하면 그 변경을 덮어씁니다.",
+  "settings.mcp.loadNewer": "새 설정 불러오기",
   "settings.mcp.removeFailed": "제거 실패",
   "settings.mcp.transportStdio": "stdio(하위 프로세스)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP(원격에 권장)",
@@ -1054,6 +1057,7 @@ export default {
   "studio.frame.discard": "버리기",
   "studio.frame.back": "뒤로",
   "studio.frame.unsaved": "저장되지 않음",
+  "studio.frame.notSaved": "저장하지 못했습니다. 변경 내용은 그대로 있습니다: {reason}",
 
   "studio.common.loading": "로드 중…",
   "studio.common.error": "오류",
@@ -1300,7 +1304,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
   "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",
-  "cluster.site.host": "호스트",
   "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
   "cluster.chat.crossSiteBadge": "컴퓨터 간",
   "cluster.spawn.label": "실행 위치",
@@ -1382,7 +1385,8 @@ export default {
   "settings.desc.desktop": "데스크톱 앱의 창, 시작, 단축키, 터미널 연동.",
   "settings.desc.providers": "API 키, 구독 로그인, 사용자 지정 제공자.",
   "settings.desc.models": "크리처가 사용하는 모델과 선택할 수 있는 다른 모델.",
-  "settings.desc.mcp": "크리처가 호출할 수 있는 MCP 서버.",
+  "settings.desc.mcp":
+    "크리처가 호출할 수 있는 MCP 서버. 실행 중인 크리처는 시작할 때의 서버를 그대로 씁니다.",
   "settings.desc.runtime": "세션 요약 방식과 크리처가 가질 수 있는 드라이브.",
   "settings.desc.account": "계정과 제공자 사용량.",
   "settings.desc.sites": "이곳의 크리처와 함께 일하는 크리처가 있는 다른 컴퓨터.",
@@ -1412,6 +1416,9 @@ export default {
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
   "software.status.unmanaged":
     "KT가 이 설치를 스스로 업데이트하지 않습니다. 설치했던 방법으로 업데이트하세요. 예: pip install -U kohakuterrarium",
+  "software.package.updates": "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",
+  "software.package.noSource": "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다.",
+  "software.package.addSource": "등록 방법",
   "software.status.unknown": "아직 확인하지 않음",
   "software.status.checked": "{time}에 확인",
   "software.action.check": "업데이트 확인",
@@ -1575,6 +1582,7 @@ export default {
   "settings.desktop.backendState.restarting": "다시 시작 중",
   "settings.desktop.backendState.failed": "중지됨",
   "settings.desktop.runtimeTitle": "런타임",
+  "settings.desktop.runtimePackage": "{version}, {manager}(으)로 설치됨",
   "settings.desktop.runtimeSummary": "사용 중 {active}, 앱에 포함된 버전 {shipped}",
   "settings.desktop.runtimeNewer":
     "이 앱에는 {version}이(가) 포함되어 있으며, 백엔드가 다시 시작될 때 사용 중인 런타임을 대체합니다.",
@@ -1747,7 +1755,7 @@ export default {
   "lab.history.projectEmpty": "이 프로젝트에 저장된 세션이 없습니다.",
   "lab.history.openAll": "전체 기록",
   "lab.restore.restoring": "서버를 다시 시작한 뒤 세션 {n}개를 복원하는 중…",
-  "lab.restore.failed": "서버를 다시 시작한 뒤 세션 {n}개를 되살리지 못했습니다",
+  "lab.restore.failed": "세션 {n}개를 되살리지 못했습니다",
   "lab.restore.killed":
     "다시 시작하면서 백그라운드 작업 {n}개가 종료되었습니다. 해당 크리처에게 알렸습니다",
   "lab.restore.retry": "다시 시도",

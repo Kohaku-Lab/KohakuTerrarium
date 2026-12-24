@@ -14,6 +14,8 @@ ended meanwhile stays ended, whichever machine starts first, until it is resumed
 
 A machine is off while its host starts again: what ran there, alone or in a team, is
 away as before, and there again with its machine, each creature at what it was doing.
+Two of them miss their folder: each says so where the user looks for it, also after one
+more start of the host, and goes on with what it was doing once the user tries it again.
 
 A session is still starting on a machine when that machine, or the host, is ended. It is
 in the list under its name, and its creatures ask and are set up as before.
@@ -429,7 +431,9 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
 
     def add(server: Server, name: str, node: str) -> tuple[str, str]:
         kt = kts[node]
-        body = {"config_path": _creature(kt, name), "pwd": str(kt.work)}
+        folder = kt.home / f"of-{name}"
+        folder.mkdir()
+        body = {"config_path": _creature(kt, name), "pwd": str(folder)}
         made = server.post("/api/sessions/active/creature", {**body, "on_node": node})
         return made["session_id"], made["creatures"][0]["creature_id"]
 
@@ -440,7 +444,41 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
 
     def is_here(server: Server, name: str) -> bool:
         row = team_of(server, tom).get(name)
-        return row is not None and "away_since" not in row
+        return row is not None and not row.keys() & {"away_since", "return_failed"}
+
+    def failed(server: Server) -> dict[str, dict]:
+        """The sessions that did not come back, by the names of their creatures."""
+        rows = server.get("/api/sessions/restore-state")["rows"]
+        return {" ".join(one["names"]): one for one in rows if one["failed"]}
+
+    def says_why(server: Server) -> None:
+        """Both say that their folder is missing, wherever a page shows them."""
+        wait_until_sync(
+            lambda: failed(server).keys() == {"solo", "lea"},
+            what="the reasons",
+            timeout=60,
+        )
+        rows = {one["name"]: one for one in server.get("/api/sessions")["sessions"]}
+        (tom_row,) = [r for r in rows.values() if tom[0] in str(r.get("parts"))]
+        parts = {one["name"]: one for one in tom_row["parts"]}
+        graphs = server.get("/api/runtime/graph")["graphs"]
+        drawn = {one["name"]: one for g in graphs for one in g["creatures"]}
+        assert "solo" not in drawn
+        told = {
+            "solo": [rows[solo[0]]],
+            "lea": [parts[lea[0]], drawn["lea"], team_of(server, tom)["lea"]],
+        }
+        for name, places in told.items():
+            why = failed(server)[name]
+            assert why["node_id"] == "desk" and why["again_at"] is None
+            assert f"of-{name}" in why["failed"]
+            for place in places:
+                assert (
+                    place.get("return_failed", {}).get("error") == why["failed"]
+                ), place
+        assert rows[solo[0]]["stop_reason"] == "crash"
+        chat = f"/api/sessions/{tom[0]}/creatures/{lea[1]}/history"
+        assert "To lea" in str(server.get(chat))
 
     def told(server: Server) -> dict:
         """What a page is told of the machine that is away and of its creatures."""
@@ -488,6 +526,8 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             type_to(server, still, "Wait here")
             wait_until_sync(lambda: "Noted." in said(server, still), what="still")
             server.post(f"/api/sessions/{still[0]}/creatures/{still[1]}/stop", {})
+            type_to(server, lea, "To lea")
+            wait_until_sync(lambda: "Noted." in said(server, lea), what="lea to answer")
             type_to(server, solo, "Tell me all")
             at = f"/api/sessions/{solo[0]}/creatures/{solo[1]}/history"
             wait_until_sync(
@@ -516,9 +556,33 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             assert opened["already_running"]
             assert [one["name"] for one in opened["absent"]] == ["lea"]
 
+            for name in ("solo", "lea"):
+                folder = kts["desk"].home / f"of-{name}"
+                folder.rename(folder.with_name(f"was-{name}"))
             with join("desk"):
                 here(server, "bay", "desk")
+                says_why(server)
+                type_to(server, (tom[0], lea[1]), "While you were away")
+        with host.serve(*OPTIONS, door, port=port) as server:
+            with join("desk"):
+                here(server, "bay", "desk")
+                says_why(server)
+                type_to(server, (tom[0], lea[1]), "While you were gone")
+                for name in ("solo", "lea"):
+                    folder = kts["desk"].home / f"of-{name}"
+                    folder.with_name(f"was-{name}").rename(folder)
+                    again = {"path": failed(server)[name]["path"]}
+                    done = server.post("/api/sessions/restore-state/retry", again)
+                    assert done["status"] == "restored", done
+                assert failed(server) == {}
                 wait_until_sync(lambda: is_here(server, "lea"), what="lea", timeout=60)
+                wait_until_sync(
+                    lambda: all(
+                        str(said(server, lea)).count(f"While you were {how}") == 1
+                        for how in ("away", "gone")
+                    ),
+                    what="what was typed to it",
+                )
                 assert team_of(server, tom).keys() == {"tom", "lea"}
                 wait_until_sync(
                     lambda: said(server, solo)[-1:] == ["Here is the rest."],

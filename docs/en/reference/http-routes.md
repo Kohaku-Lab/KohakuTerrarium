@@ -62,7 +62,7 @@ server shows the types.
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel in a local live session. | `{name*}` |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to}` |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Add a creature's listen or send edge on an existing channel. | `{channel*, direction*, enabled}` |
@@ -102,12 +102,13 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/modules` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options` |  | `{values}` |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle` | Turn a module on or off: to `enabled`, or to the other state without it. | `{enabled}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  | `{tool*, values}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/outage` | End the wait of a creature for the service of its model. | `{stop}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls` | The creature's pearls with their versions, on the given or selected branch. | `?branch_view` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls` | Keep text or a picture as a pearl; returns the pearls and its `pearl_id`. | `{kind*, title, content, artifact}` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/saved-as` | The `session` and `creature` its pearls have in `/api/pearls`. |  |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}` | Delete a pearl with every version; returns the pearls left. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions` | Append the user's own version; `409` when a newer one exists than theirs. | `{based_on*, content, title}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
@@ -186,6 +187,7 @@ server shows the types.
 | `GET /api/sessions/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/sessions/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
 | `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
+| `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. |  |
 | `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id` into a new `.kohakutr` store. | `{at_event_id*, mutate, name}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
@@ -349,7 +351,6 @@ server shows the types.
 | `PUT /api/catalog/packages/{name}/files/{path}` |  | `{content*, sha256_expected}` |
 | `GET /api/catalog/packages/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
 | `POST /api/catalog/packages/{name}/update` | Update one installed package and surface updater failures. |  |
-| `GET /api/catalog/registry` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/catalog/schema` |  | `{kind*, name, type, module, class_name}` |
 | `GET /api/catalog/server-info` | Return server environment info (cwd, platform, etc.). | `?on_node` |
 | `GET /api/catalog/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
@@ -430,7 +431,7 @@ server shows the types.
 | `GET /api/settings/mcp` | Return all registered MCP server configurations. |  |
 | `POST /api/settings/mcp` | Validate and persist a complete MCP server registration. | `{name*, transport, command, args, env, url, headers, connect_timeout}` |
 | `DELETE /api/settings/mcp/{name}` | Delete a registered MCP server by immutable name. |  |
-| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `{transport, command, args, env, url, headers, connect_timeout}` |
+| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `{transport, command, args, env, url, headers, connect_timeout, based_on}` |
 | `POST /api/settings/mcp/{name}/test` | Connect, list advertised tools, and disconnect. |  |
 | `GET /api/settings/mcp/{name}/usage` | List installed creatures and terrariums that reference this server. |  |
 | `GET /api/settings/models` | Return the combined model catalog across configured backends. |  |
@@ -650,13 +651,13 @@ server shows the types.
 | `GET /api/persistence/viewer/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/persistence/viewer/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
+| `GET /api/persistence/viewer/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. |  |
 | `GET /api/persistence/viewer/{session_name}/summary` | Totals and hot turns; `only=subagents` gives just what those used, at once. | `?agent, only` |
 | `GET /api/persistence/viewer/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/persistence/viewer/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/registry/install` | Install a package from a git URL. | `{url*, name}` |
-| `GET /api/registry/remote` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/registry/uninstall` | Uninstall a package by name. | `{name*}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
@@ -716,4 +717,10 @@ server shows the types.
 |---|---|---|
 | `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, title_only, kind, project, limit, offset, refresh` |
 | `DELETE /api/pearls/{session_name}/{creature}/{pearl_id}` | Delete a pearl with every version, by the names its row in the list has. |  |
-| `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | The newest version as this computer has it saved, by the names of its row. |  |
+| `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | One pearl with its versions, by the names of its row; nothing is started for it. |  |
+| `POST /api/pearls/{session_name}/{creature}/{pearl_id}/messages` | Send a page's message to its creature, which has to run; returns the `status`. | `{name*, data, origin}` |
+| `POST /api/pearls/{session_name}/{creature}/{pearl_id}/state` | Merge `state` into what a page keeps, whether the session runs or not. | `{state*}` |
+| `POST /api/pearls/{session_name}/{creature}/{pearl_id}/versions` | Append the user's own version, whether the session runs or not. | `{based_on*, content, title}` |
+| `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
+| `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
+| `POST /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |

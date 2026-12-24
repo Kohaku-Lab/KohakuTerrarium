@@ -14,11 +14,11 @@ from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.endpoint import is_local_endpoint
-from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles import companies as providers, login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
-from kohakuterrarium.studio.setup import approvals, providers, state
+from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.programs import (

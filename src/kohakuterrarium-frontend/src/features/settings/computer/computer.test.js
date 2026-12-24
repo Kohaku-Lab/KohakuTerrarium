@@ -140,6 +140,16 @@ describe("ComputerSection", () => {
     expect(row("windows.background").text()).toContain("Being set up")
   })
 
+  it("where a program of Microsoft is missing it links to it, and offers nothing that would not help", async () => {
+    const detail = "https://aka.ms/vc14/vc_redist.x64.exe"
+    serve([place("windows.background", "ready", { reason: "runtime_missing", detail })])
+    const { row } = await open()
+    const shown = row("windows.background")
+    expect(shown.find("a").attributes("href")).toBe(detail)
+    expect(shown.find("[data-action='set-up-again']").exists()).toBe(false)
+    expect(shown.find("input").exists()).toBe(true)
+  })
+
   it("shows a licence first, and does nothing until the user accepts it", async () => {
     serve([
       place("linux.docker", "ready"),
@@ -220,9 +230,6 @@ describe("ComputerSection", () => {
     expect(row("windows.background").text()).toMatch(/One creature at a time.*can reach your files/)
     // its programs can be deleted, and the user's files are not what is asked about
     expect(row("windows.background").find("[data-action='clear']").exists()).toBe(true)
-    expect(row("windows.background").text()).toMatch(
-      /shortcuts with ctrl or alt.*mouse wheel.*menus/i,
-    )
   })
 
   it("tells the stage in the language of the page, and an unknown one as it came", async () => {

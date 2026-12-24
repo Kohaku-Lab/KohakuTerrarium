@@ -88,6 +88,6 @@ def after_compact(controller: Any, agent: Any) -> None:
     elide_after_compact(controller)
     conversation = getattr(controller, "conversation", None)
     compact_tool_arguments(conversation, getattr(agent, "registry", None))
-    follow = getattr(agent, "follow_working_folder", None)
-    if callable(follow):
-        follow()
+    renew = getattr(agent, "renew_system_prompt", None)
+    if callable(renew):
+        renew()

@@ -177,6 +177,15 @@ class ModuleLoader:
                 f"Failed to load {object_name} from {module_path}: {e}"
             ) from e
 
+    def module_file(self, module_path: str, module_type: str = "custom") -> Path | None:
+        """The file of a module that was loaded; ``None`` when it has none."""
+        if module_type == "custom":
+            module = self._load_module_from_file(module_path)
+        else:
+            module = sys.modules.get(module_path)
+        file = getattr(module, "__file__", None)
+        return Path(file) if file else None
+
     def _require_known(self, module_path: str, module_type: str) -> None:
         """Under limits, refuse a module no administrator installed before it is run."""
         if not self._limited or module_type not in ("custom", "package"):
@@ -236,11 +245,15 @@ class ModuleLoader:
         self._module_counter += 1
         module_name = f"kohaku_custom_{self._module_counter}_{full_path.stem}"
 
-        # Agent-local modules may import siblings by name; package references and
-        # absolute files do not inherit this temporary search path.
+        # A module may import by name what lies beside it or in the agent's
+        # ``custom`` folder.
         agent_custom_path = (
             str(self.agent_path / "custom") if self.agent_path is not None else None
         )
+        own_folder = str(full_path.parent)
+        folder_added = own_folder not in sys.path
+        if folder_added:
+            sys.path.append(own_folder)
         path_added = False
         if agent_custom_path is not None and agent_custom_path not in sys.path:
             sys.path.insert(0, agent_custom_path)
@@ -263,6 +276,8 @@ class ModuleLoader:
         finally:
             if path_added and agent_custom_path in sys.path:
                 sys.path.remove(agent_custom_path)
+            if folder_added and own_folder in sys.path:
+                sys.path.remove(own_folder)
 
     def _load_from_package(self, module_path: str, class_name: str) -> type:
         """Load class from installed package."""

@@ -24,7 +24,7 @@ async def follow_news(session: "RemoteSession") -> None:
     while True:
         try:
             async with ws_connect(
-                session.socket_url("/ws/changes"), subprotocols=session.protocols()
+                session.socket_url("/ws/changes"), **session.socket_options()
             ) as ws:
                 watched = ""
                 while True:

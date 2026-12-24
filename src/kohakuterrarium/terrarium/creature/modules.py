@@ -252,13 +252,14 @@ def agent_set_module_options(
 
 
 async def agent_toggle_module(
-    agent: Any, module_type: str, name: str
+    agent: Any, module_type: str, name: str, enabled: bool | None = None
 ) -> dict[str, Any]:
+    """Turn a module on or off, or flip it (``enabled=None``)."""
     if module_type == "plugin":
-        return await agent_toggle_plugin(agent, name)
+        return await agent_toggle_plugin(agent, name, enabled)
     if module_type in {"native_tool", "tool"}:
         return switch_tool(
-            agent, name, None, provider_native=module_type == "native_tool"
+            agent, name, enabled, provider_native=module_type == "native_tool"
         )
     raise ValueError(f"Unknown module type: {module_type!r}")
 

@@ -11,6 +11,7 @@ from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     bring_members_back,
     bring_sessions_back,
+    keep_trying,
     know_folders,
 )
 from kohakuterrarium.api.work_folders import WorkFolders, every_folder
@@ -19,6 +20,7 @@ from kohakuterrarium.laboratory.node.apart.order import NodeOrder, Rights
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.studio.manage.afar.host import ManagedAfar
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.known import keep_facts
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
@@ -36,6 +38,9 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_level_name
 
+open_saved = deferred(
+    "kohakuterrarium.api.routes.persistence.resume.managers:open_saved"
+)
 was_doing = deferred("kohakuterrarium.studio.node.ended:was_doing")
 
 operations.load()
@@ -47,9 +52,11 @@ async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
     """
     await learn_sessions(service, node_id)
     if not auto_resume_enabled():
-        record_of(service).cut_off.clear()
+        record_of(service).returns.cut_off.clear()
     await bring_members_back(service, node_id)
     await bring_sessions_back(service, node_id)
+    if (managers := service.group.managers) is not None:
+        managers.is_back(node_id)
 
 
 def make_node(
@@ -83,6 +90,7 @@ def make_node(
             was_doing=partial(was_doing, session_dir),
             version=__version__,
             on_join=take_in,
+            while_there=keep_trying,
         )
         keep_facts(node.service)
     else:
@@ -99,6 +107,7 @@ def make_node(
             session_dir,
             version=__version__,
             on_join=take_in,
+            while_there=keep_trying,
         )
     refuse_deleted(node.service)
     machines = KnownMachines(node.service, Path(session_dir))
@@ -109,6 +118,9 @@ def make_node(
     node.parts = PartKeeper(node.service, node.mirror)
     node.service.group.learn = partial(learn_sessions, node.service)
     node.service.group.stop_session = partial(stop_returned, node.service)
+    managed = ManagedAfar(node.service, open_saved)
+    node.service.group.managers = managed
+    node.managers.answer, node.mirror.on_event = managed.answer, managed.happened
     # The metadata is found through the service, which the Terrarium cannot import.
     node.service.set_runtime_graph_meta_lookup(partial(get_session_meta, node.service))
     return node

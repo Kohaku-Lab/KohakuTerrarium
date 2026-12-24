@@ -13,7 +13,7 @@ tags:
 
 **完成狀態：** 你已經執行過一個現成生物、恢復過工作階段、把生物 fork 到自己的資料夾、修改了 system prompt、加入兩個工具，然後再次執行它。
 
-**先決條件：**`PATH` 中已有 `kt`（從 repo 執行 `uv pip install -e .`，或使用已發佈版本安裝），以及一台可呼叫 API 的機器。
+**先決條件：**`PATH` 中已有 `kt`（從 repo 執行 `uv pip install -e .`，或使用已發佈版本安裝），以及一台可呼叫 API 的機器。用 `pip` 安裝時，`kt ui` 需要額外的 `ktui`：`pip install "kohakuterrarium[ktui]"`。
 
 生物是一個獨立代理：controller + input + output + tools（+ 可選的 triggers、sub-agents、plugins）。本教學會走最短路徑，帶你碰到所有相關的核心組件。
 
@@ -63,7 +63,7 @@ kt model default codex/gpt-6-sol
 目標：在修改任何東西之前，先看看一個完整生物如何運作。
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt ui @kt-biome/creatures/swe
 ```
 
 問它一個簡單問題：
@@ -72,7 +72,7 @@ kt run @kt-biome/creatures/swe --mode cli
 > 列出這個目錄中的 python 檔案
 ```
 
-你應該會看到它串流輸出答案、呼叫工具（`glob`、`read`），並顯示結果。用 `/exit`、Ctrl+D，或在閒置時按兩次 Ctrl+C 離開。離開時，`kt` 會印出類似 `kt resume <session-name>` 的恢復提示；工作階段會自動儲存到 `~/.kohakuterrarium/sessions/*.kohakutr`。
+你應該會看到它串流輸出答案、呼叫工具（`glob`、`read`），並顯示結果。用 `/exit`，或在閒置時按兩次 Ctrl+C 離開。離開時，`kt` 會印出類似 `kt resume <session-name>` 的恢復提示；工作階段會自動儲存到 `~/.kohakuterrarium/sessions/*.kohakutr`。
 
 ## 步驟 4：恢復工作階段
 
@@ -140,7 +140,7 @@ tools:
 ## 步驟 7：執行你的生物
 
 ```bash
-kt run creatures/my-swe --mode cli
+kt ui creatures/my-swe
 ```
 
 請它做一件需要新工具的事：
@@ -154,7 +154,7 @@ kt run creatures/my-swe --mode cli
 ## 你學到了什麼
 
 - 生物是**一個帶有設定的資料夾**，而不是單純一段 prompt。
-- `kt install` + `kt login` + `kt run` 就是完整的 OOTB 流程。
+- `kt install` + `kt login` + `kt ui` 就是完整的 OOTB 流程。`kt run` 在腳本裡啟動同一隻生物：`kt run creatures/my-swe --task "..."` 做完一件任務就結束。
 - `kt resume` 會從磁碟恢復完整工作階段。
 - `base_config: "@pkg/creatures/<name>"` 會繼承所有內容；純量欄位覆寫，`tools:` / `subagents:` 則是延伸。
 - `system_prompt_file` 會沿著繼承鏈串接。

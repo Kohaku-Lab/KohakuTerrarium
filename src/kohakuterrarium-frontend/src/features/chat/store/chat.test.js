@@ -31,13 +31,12 @@ afterEach(() => {
 })
 
 describe("chat store — rename", () => {
-  it("retargets groups, drafts, root alias and rejects stale history", async () => {
+  it("retargets tabs, drafts, root alias and rejects stale history", async () => {
     const chat = useChatStore()
     chat._instanceId = "g"
     chat._instanceGraphId = "g"
     chat.tabs = ["alice", "root", "new"]
     chat.activeTab = "alice"
-    chat.groups = { panel: { tabs: ["alice", "root", "new"], activeTab: "alice", draftText: "" } }
     chat.messagesByTab.alice = [{ id: "m", role: "assistant", content: "Current" }]
     chat._rootSourceName = "leader"
     chat.messagesByTab.root = []
@@ -57,24 +56,20 @@ describe("chat store — rename", () => {
     const stale = chat._resyncHistory("alice", { full: true })
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"))
     localStorage.setItem("kt.chat.draft.g.alice", "draft")
-    localStorage.setItem("kt.chat.draft.g.alice.panel", "group draft")
     chat.processingByTab.new = true
     chat.branchViewByTab.new = { 9: "obsolete" }
     localStorage.setItem("kt.chat.draft.g.new", "obsolete draft")
-    localStorage.removeItem("kt.chat.draft.g.alice")
     chat.retarget("alice", "new")
     expect(chat.processingByTab.new).toBeUndefined()
     expect(chat.branchViewByTab.new).toBeUndefined()
-    expect(localStorage.getItem("kt.chat.draft.g.new")).toBeNull()
+    expect(localStorage.getItem("kt.chat.draft.g.new")).toBe("draft")
+    expect(localStorage.getItem("kt.chat.draft.g.alice")).toBeNull()
     finish({ events: [{ type: "user_message", content: "Obsolete" }] })
     await stale
     expect(chat.messagesByTab.new[0].content).toBe("Current")
     expect(chat.messagesByTab.alice).toBeUndefined()
     expect(chat.activeTab).toBe("new")
     expect(chat.tabs).toEqual(["new", "root"])
-    expect(chat.groups.panel.tabs).toEqual(["new", "root"])
-    expect(chat.groups.panel.activeTab).toBe("new")
-    expect(localStorage.getItem("kt.chat.draft.g.new.panel")).toBe("group draft")
     expect(connect).toHaveBeenCalledWith("g", chat._instanceGeneration, { allTabs: true })
     chat.messagesByTab.chief = [{ content: "obsolete" }]
     finish = null
@@ -1483,6 +1478,8 @@ describe("chat store — slash commands", () => {
         "team",
         [{ type: "text", text: "hello team" }],
         "human",
+        null,
+        expect.any(String),
       )
       expect(wsSend).not.toHaveBeenCalled()
       // The channel's broadcast is the only row; no local user bubble is added.
@@ -1522,6 +1519,8 @@ describe("chat store — slash commands", () => {
       "team",
       [{ type: "text", text: "/goal set X" }],
       "human",
+      null,
+      expect.any(String),
     )
     expect(commandSpy).not.toHaveBeenCalled()
     commandSpy.mockRestore()
@@ -1637,30 +1636,6 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     })
     expect(await pending).toBe(false)
     expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-  })
-
-  it("cancelQueuedMessage without a live socket removes an unconfirmed entry and resolves true", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "offline" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(true)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
-  })
-
-  it("cancelQueuedMessage without a live socket removes a backend-queued entry and resolves false", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "buffered" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    chat._onMessage({ type: "input_queued", source: "kohaku", event_id: eid })
-    expect(chat.queuedMessagesByTab.kohaku[0].backendQueued).toBe(true)
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(false)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
   })
 
   it("cancelQueuedMessage resolves false for an unknown event id", async () => {
@@ -2160,6 +2135,7 @@ describe("chat store — interrupted task handling", () => {
       [{ type: "text", text: "me" }],
       "human",
       "m1",
+      expect.any(String),
     )
     post.mockRestore()
 

@@ -225,7 +225,7 @@ it("keeps edits made during a save dirty", async () => {
   filesAPI.writeFile.mockImplementation(() => new Promise((resolve) => (done = resolve)))
   native.edit("first")
   save()
-  await Promise.resolve()
+  await flushPromises()
   native.edit("second")
   done()
   await flushPromises()

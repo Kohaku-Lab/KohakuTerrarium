@@ -36,6 +36,7 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
 )
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.log_files import keep_log_folder_small
@@ -122,6 +123,7 @@ def _resume(ns: argparse.Namespace, query: str | None) -> int:
             llm=llm,
             log_stderr=log_stderr,
             missing_images=getattr(ns, "missing_images", None),
+            here=bool(getattr(ns, "here", False)),
         )
 
     return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)
@@ -197,7 +199,7 @@ def main(
         return daemon_cli(ns, ns.agent_path)
     if ns.agent_path:
         return _run(ns, ns.agent_path)
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    if not (is_terminal(sys.stdin) and is_terminal(sys.stdout)):
         print("kt-ui needs an interactive terminal for its launcher; pass a creature.")
         return 2
     if creature := first_session(SetupFlow()):

@@ -4,8 +4,11 @@ import argparse
 import os
 from pathlib import Path
 
+import pytest
+
 from kohakuterrarium.cli import self_uninstall
 from kohakuterrarium.cli.shims import build_plan
+from kohakuterrarium.launcher.package_install import PackageInstall
 from kohakuterrarium.utils import user_path
 
 
@@ -66,15 +69,19 @@ def test_a_path_that_cannot_be_changed_does_not_stop_the_rest(
     assert "pip uninstall kohakuterrarium" in out
 
 
+@pytest.mark.parametrize("package", [None, "apt"])
 def test_all_data_stays_while_the_server_that_uses_it_does_not_end(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, package
 ):
     """Deleted under a running server, the folder would come back half empty."""
     _here(monkeypatch, tmp_path)
     home = tmp_path / "home"
     home.mkdir()
     (home / "web.json").write_text('{"python": "/usr/bin/python3"}', encoding="utf-8")
-    monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [home])
+    if package:
+        package = PackageInstall(package, "kt", tmp_path / "lib")
+    monkeypatch.setattr(self_uninstall, "package_install", lambda: package)
+    monkeypatch.setattr(self_uninstall, "config_home", lambda: home)
     monkeypatch.setattr(self_uninstall, "state_path", lambda: home / "web.json")
     monkeypatch.setattr(self_uninstall, "serve_stop_cli", lambda _args: 1)
     order = argparse.Namespace(purge=True, yes=True)

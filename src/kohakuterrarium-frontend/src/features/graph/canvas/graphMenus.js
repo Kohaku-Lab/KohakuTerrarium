@@ -33,14 +33,14 @@ function creatureItems(c, t) {
     { id: "new-channel-from", label: t("graph.menu.newChannelFrom"), icon: "i-carbon-flow-stream" },
     { id: "new-creature-wired", label: t("graph.menu.newCreatureWired"), icon: "i-carbon-bot" },
     { id: "focus", label: t("graph.menu.focus"), icon: "i-carbon-center-circle" },
-    divider("d3"),
-    {
+  )
+  if (!c.notBack)
+    items.push(divider("d3"), {
       id: "remove",
       label: t("graph.action.removeCreature"),
       icon: "i-carbon-trash-can",
       danger: true,
-    },
-  )
+    })
   return items
 }
 

@@ -493,7 +493,7 @@ class TestModuleCatalogOps:
             creature.agent = SimpleNamespace(is_running=False)
             import kohakuterrarium.terrarium.service.service as mod
 
-            async def _toggle(ag, mt, mn):
+            async def _toggle(ag, mt, mn, enabled=None):
                 return {"enabled": False, "module": mn}
 
             orig = mod._agent_toggle_module

@@ -6,6 +6,9 @@ Windows in the registry, elsewhere in the shell's start file), and the launcher 
 release trees). Config, sessions and packages stay unless ``--purge`` removes the whole
 ``~/.kohakuterrarium``. A desktop app, if any, reinstalls its bundled release on its next start.
 
+A KT that a package manager installed keeps its files: this ends its server and what it
+starts at login, removes its wrappers, and names the command that removes the package.
+
 A background KT server running from the runtime is stopped first. The running interpreter is
 part of what goes: on Windows, where a running program (and the ``.cmd`` wrapper cmd.exe is
 still reading) cannot be deleted, the removal finishes in a detached PowerShell once this
@@ -24,7 +27,13 @@ from kohakuterrarium.cli.shell_path import remove_from_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
 from kohakuterrarium.cli.shims import shims_uninstall
 from kohakuterrarium.launcher.migration import is_launcher_install
-from kohakuterrarium.launcher.paths import config_home, runtime_dir, terminal_dir
+from kohakuterrarium.launcher.package_install import PackageInstall, package_install
+from kohakuterrarium.launcher.paths import (
+    config_home,
+    package_releases_dir,
+    runtime_dir,
+    terminal_dir,
+)
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart, installed_from
 from kohakuterrarium.utils.user_path import is_on_user_path, remove_from_user_path
@@ -128,6 +137,46 @@ def _remove_later(paths: list[Path]) -> None:
             continue
 
 
+def _stop_server(targets: list[Path]) -> bool:
+    """End the background server that runs from ``targets``; False when it stays."""
+    if not _server_from(targets):
+        return True
+    print("Stopping the background KT server running from this install...")
+    if serve_stop_cli(argparse.Namespace(timeout=30)) == 0:
+        return True
+    print("Nothing was removed. Run this command again once the server is gone.")
+    return False
+
+
+def _leave_package(package: PackageInstall, args: argparse.Namespace) -> int:
+    """All but the package itself, which only its manager may remove."""
+    owned = [package.root, package_releases_dir()]
+    data = [config_home()] if args.purge else [package_releases_dir()]
+    data = [path for path in data if path.exists()]
+    if not args.yes:
+        starts = [f"the start at login of {s.title}" for s in _at_login(owned)]
+        what = ", ".join([*map(str, data), *starts]) or "nothing else"
+        if not _confirm(f"This removes its kt commands and {what}. Continue? [y/N] "):
+            print("Cancelled (pass -y to skip the question).")
+            return 1
+    if not _stop_server([*owned, *data]):
+        return 1
+    _leave_login(owned)
+    plan = build_plan()
+    for item in plan.items:
+        if item.content and is_ours(item.dest):
+            if item.dest.read_text(encoding="utf-8") == item.content:
+                item.dest.unlink()
+                print(f"removed {item.dest}")
+    for path in data:
+        shutil.rmtree(path, ignore_errors=True)
+        print(f"removed {path}")
+    if not args.purge:
+        print(f"Your config and sessions are kept in {config_home()}.")
+    print(f"Now remove the package:  {package.remove_command()}")
+    return 0
+
+
 def _confirm(question: str) -> bool:
     try:
         return input(question).strip().lower() in ("y", "yes")
@@ -137,6 +186,8 @@ def _confirm(question: str) -> bool:
 
 def self_uninstall_cli(args: argparse.Namespace) -> int:
     """Remove the wrappers and the runtime (``--purge``: all KohakuTerrarium data)."""
+    if package := package_install():
+        return _leave_package(package, args)
     targets = [p for p in _targets(args.purge) if p.exists()]
     whole = is_launcher_install()
     if not args.yes:
@@ -145,13 +196,8 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
         if not _confirm(f"This removes the kt commands and {what}. Continue? [y/N] "):
             print("Cancelled (pass -y to skip the question).")
             return 1
-    if _server_from(targets):
-        print("Stopping the background KT server running from this install...")
-        if serve_stop_cli(argparse.Namespace(timeout=30)) != 0:
-            print(
-                "Nothing was removed. Run this command again once the server is gone."
-            )
-            return 1
+    if not _stop_server(targets):
+        return 1
     _leave_user_path()
     _leave_login(targets)
     if os.name == "nt":

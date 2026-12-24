@@ -250,7 +250,8 @@ it.each([
     expect(row("goal").text()).toContain("Goal guidance")
     await row("goal").find("button").trigger("click")
     await flushPromises()
-    if (props.sessionId) expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "plugin", "goal")
+    if (props.sessionId)
+      expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "plugin", "goal", true)
     else expect(moduleDefaultsAPI.patch).toHaveBeenCalledWith("plugin", "goal", { enabled: true })
     await open("configurable")
     await row("configurable").find("input").setValue("20")
@@ -494,15 +495,13 @@ it("labels each live tool with a colour-coded origin badge and a kind tooltip", 
   expect(row("image_gen").find("[aria-expanded]").exists()).toBe(true)
 })
 
-it("groups tools by type, dims a tool that is off and switches every live tool", async () => {
+it("groups tools by type, names a tool that is off and switches every live tool", async () => {
   await mountLive()
   expect(wrapper.findAll("section").map((s) => s.attributes("data-section"))).toEqual([
     "tool",
     "native_tool",
   ])
-  expect(row("info").classes()).toContain("opacity-60")
   expect(row("info").find("[data-test='off-label']").text()).toBe("settings.modules.off")
-  expect(row("read").classes()).not.toContain("opacity-60")
   expect(row("read").find("[data-test='off-label']").exists()).toBe(false)
   for (const name of ["read", "lab_query", "info", "show_app", "image_gen"]) {
     expect(
@@ -525,9 +524,9 @@ it("turns a tool off, then refreshes the list so a changed origin shows", async 
     .find((b) => b.text() === "on")
     .trigger("click")
   await flushPromises()
-  expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "tool", "lab_query")
+  expect(moduleAPI.toggle).toHaveBeenCalledWith("s", "a", "tool", "lab_query", false)
   expect(moduleAPI.list).toHaveBeenCalledTimes(2)
-  expect(row("lab_query").classes()).toContain("opacity-60")
+  expect(row("lab_query").find("[data-test='off-label']").exists()).toBe(true)
   expect(row("read").find("[data-test='origin-badge']").text()).toBe("plugin:fs")
   expect(wrapper.find("[data-test='toggle-warning']").exists()).toBe(false)
   expect(wrapper.find("[role='alert']").exists()).toBe(false)
@@ -583,7 +582,6 @@ it("shows the server detail for other toggle errors", async () => {
     .trigger("click")
   await flushPromises()
   expect(wrapper.find("[role='alert']").text()).toContain("boom")
-  expect(row("read").classes()).not.toContain("opacity-60")
 })
 
 it("filters by origin label and groups by origin across tool types", async () => {

@@ -52,6 +52,7 @@ export function fileNoteText(t, note) {
     const cut = t("chat.fileNote.answering", { machine: note.machine })
     return note.waits ? `${cut} ${t("chat.fileNote.answerWaits")}` : cut
   }
+  if (note.kind === "goes_on_here") return t("chat.fileNote.goesOnHere", { machine: note.machine })
   if (note.kind === "went_on") return t("chat.fileNote.wentOn", { session: note.session || "" })
   if (note.kind === "damaged") {
     return t(note.from_old ? "chat.fileNote.damagedWithOld" : "chat.fileNote.damaged")

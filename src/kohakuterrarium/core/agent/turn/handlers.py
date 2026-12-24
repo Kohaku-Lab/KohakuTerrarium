@@ -22,7 +22,6 @@ from kohakuterrarium.core.tools.dispatch import (
     tool_background_handle,
 )
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
-from kohakuterrarium.core.budget import BudgetExhausted
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import (
     EventEnvelope,
@@ -264,6 +263,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if self._mcp_start is not None:
             await self._mcp_start.wait()
         tries = self.outage.tries()
+        # The text of an answer that broke off, while the next one goes on from it.
+        begun: list[str] = []
+        controller.round_begun_at = None
         while True:
             if self._interrupt_requested:
                 self.output_router.notify_activity(
@@ -274,18 +276,24 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if await self._stopped_by_plugin(controller):
                 break
 
+            if self._tokens_used_up():
+                await controller.take_pending_events()
+                break
+
             self._reset_output_state()
 
             round_result = await self._run_single_turn(controller)
             if round_result.fault is not None:
-                await self._wait_for_service(controller, round_result, tries)
+                goes_on = await self._wait_for_service(controller, round_result, tries)
                 all_round_text.extend(round_result.text_output)
+                begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
             all_round_text.extend(round_result.text_output)
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
-            self._last_turn_text = list(round_result.text_output)
+            self._last_turn_text = [*begun, *round_result.text_output]
+            begun = []
 
             # Emit token usage after each LLM turn (real-time update)
             self._emit_token_usage(controller)
@@ -302,7 +310,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 break
 
             # Termination check
-            if self._check_termination(round_result.text_output):
+            if self._check_termination(
+                round_result.text_output, unfinished=bool(round_result.handles)
+            ):
                 break
 
             # Flush before collecting results (TUI renders text first)
@@ -327,18 +337,19 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
     async def _wait_for_service(
         self, controller: Controller, broken: "_TurnResult", tries: Tries
-    ) -> None:
+    ) -> bool:
         """Wait after a request that failed, and leave the next one prepared.
 
-        Raises the fault when waiting does not help or is over.
+        Returns whether that goes on from the text of ``broken``. Raises the fault
+        when waiting does not help or is over.
         """
         woken = await tries.again(broken.fault, controller.llm)
         if woken is None:
             raise broken.fault
-        if controller.answer_broke_off and woken is not Woken.USER:
-            told = [EventEnvelope(service_back_event())]
-            self._join_claimed(told)
-            await self._fold_claimed(controller, told, working=True)
+        by_user = woken is Woken.USER
+        told = controller.answer_broke_off and not by_user
+        if told:
+            await self._tell_service_back(controller)
         if broken.handles and await self._collect_and_push_feedback(
             controller,
             broken.handles,
@@ -346,9 +357,20 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             broken.native_tool_call_ids,
             broken.native_mode,
         ):
-            return
-        await self._drain_mid_turn_pending_inputs(controller)
+            return told
+        if not broken.text_output:
+            controller.round_begun_at = len(controller.conversation)
+        said = await self._drain_mid_turn_pending_inputs(controller)
+        if controller.answer_broke_off and not told and not said:
+            await self._tell_service_back(controller)
         await controller.push_event(TriggerEvent(type="tool_complete", content=""))
+        return not (by_user and said)
+
+    async def _tell_service_back(self, controller: Controller) -> None:
+        """Have the model read that its answer broke off and that it may go on."""
+        told = [EventEnvelope(service_back_event())]
+        self._join_claimed(told)
+        await self._fold_claimed(controller, told, working=True)
 
     async def _run_single_turn(self, controller: Controller) -> "_TurnResult":
         """Run one LLM turn, dispatching tools and sub-agents as they appear.
@@ -642,55 +664,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             },
         )
 
-    def _check_termination(self, round_text: list[str]) -> bool:
-        """Check if termination conditions are met. Returns True to stop.
-
-        Consumes one slot from the shared :class:`IterationBudget` per
-        parent turn. When the counter hits zero the
-        ``BudgetExhausted`` raised by ``budget.consume`` is translated
-        into a termination with reason ``"Iteration budget exhausted"``
-        so the outer run-loop exits cleanly.
-        """
-        if not self._termination_checker:
-            budget = getattr(self, "iteration_budget", None)
-            if budget is None:
-                return False
-        else:
-            self._termination_checker.record_turn()
-            budget = getattr(self, "iteration_budget", None)
-
-        budget_exhausted = False
-        if budget is not None:
-            try:
-                budget.consume(1)
-            except BudgetExhausted as exc:
-                logger.info(
-                    "Agent terminated: iteration budget exhausted",
-                    budget_total=budget.total,
-                    agent_name=self.config.name,
-                )
-                if self._termination_checker is not None:
-                    self._termination_checker.force_terminate(
-                        f"Iteration budget exhausted ({exc})"
-                    )
-                budget_exhausted = True
-                self._running = False
-                return True
-
-        if self._termination_checker is None:
-            return budget_exhausted
-
-        last_output = "".join(round_text)
-        if self._termination_checker.should_terminate(last_output=last_output):
-            logger.info(
-                "Agent terminated",
-                reason=self._termination_checker.reason,
-                turns=self._termination_checker.turn_count,
-            )
-            self._running = False
-            return True
-        return False
-
     async def _collect_and_push_feedback(
         self,
         controller: Controller,
@@ -843,8 +816,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         all_round_text: list[str],
         *,
         publish_content: bool = True,
+        failure: str = "",
     ) -> None:
-        """Finalize: flush output, notify processing end."""
+        """Finalize: flush output, notify processing end; ``failure`` is why it failed."""
         await self._flush_output()
 
         # Channel-triggered event notification
@@ -916,7 +890,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # resolver is responsible for never raising back into this path;
         # we still wrap defensively so a buggy resolver can't break the
         # creature's main loop.
-        await self._emit_output_wiring(event, publish_content=publish_content)
+        await self._emit_output_wiring(
+            event, publish_content=publish_content, failure=failure
+        )
 
     def _maybe_trigger_compact(self, controller: Controller) -> None:
         """Fire auto-compact if the last LLM call hit the threshold.

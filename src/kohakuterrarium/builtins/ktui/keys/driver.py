@@ -114,12 +114,10 @@ class Keys:
         """The cells of the last line: the column of the chat or of a page's detail."""
         shell = self.shell
         columns = shell.size[0]
-        if shell.mode != "fullscreen":
-            return columns
         chrome = shell.chrome
-        if chrome.page != CHAT:
+        if shell.mode == "fullscreen" and chrome.page != CHAT:
             return columns - chrome.pages.beside(columns)
-        return columns - chrome.beside_chat(columns)
+        return shell.chat_columns()
 
     async def help(self) -> None:
         """The whole table in a list; choosing a key bound to one thing does that thing."""
@@ -166,6 +164,8 @@ class Keys:
         match action:
             case "close":
                 shell.palette.dismiss()
+            case "unanswered":
+                shell.close_dialog()
             case "out":
                 self.to_input()
             case "back":

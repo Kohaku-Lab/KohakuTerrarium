@@ -175,15 +175,25 @@ class AppOutputMixin:
             self.live_region.footer._max_context = max_ctx
         self._invalidate()
 
-    def on_processing_error(self, error_type: str, error: str) -> None:
+    def on_processing_error(
+        self,
+        error_type: str,
+        error: str,
+        returns_at: str | None = None,
+        refusal: dict[str, Any] | None = None,
+    ) -> None:
         """Surface a processing error as a red notice in scrollback."""
         self._flush_assistant_message()
-        kind, text = map(escape, said_error(error_type, error))
+        said = said_error(error_type, error, returns_at=returns_at, refusal=refusal)
+        kind, text = map(escape, said)
         self.committer.text(f"[red]✗ {kind}:[/red] {text}")
         self._invalidate()
 
-    def on_service_outage(self, told: dict[str, Any]) -> None:
-        """Commit when the silent service of a model is asked again."""
+    def on_service_outage(self, told: dict[str, Any] | None) -> None:
+        """Commit when the silent service of a model is asked again; None: it was."""
+        self.live_region.hold_clock(told is not None)
+        if told is None:
+            return
         self._flush_assistant_message()
         self.committer.text(f"[yellow]◷ {escape(outage_line(told))}[/yellow]")
         self._invalidate()
@@ -256,7 +266,7 @@ class AppOutputMixin:
                 body_lines.append(line)
         body_lines.append("")
         body_lines.append("[dim](respond via TUI or web frontend)[/dim]")
-        self.committer.commit(
+        self.committer.renderable(
             Panel(
                 "\n".join(body_lines),
                 title=escape(str(title)),
@@ -360,7 +370,7 @@ class AppOutputMixin:
         footer = payload.get("footer", "")
         if footer:
             body_parts.append(f"[dim]{escape(str(footer))}[/dim]")
-        self.committer.commit(
+        self.committer.renderable(
             Panel("\n\n".join(body_parts), title=header, border_style=border)
         )
         self._invalidate()

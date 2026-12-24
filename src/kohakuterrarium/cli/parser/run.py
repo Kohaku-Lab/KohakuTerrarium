@@ -5,7 +5,11 @@ import math
 from typing import Any
 
 from kohakuterrarium.cli.parser.base import help_with
-from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
+from kohakuterrarium.cli.select.args import (
+    add_attach_args,
+    add_here_arg,
+    add_missing_images_arg,
+)
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
 # Seconds ``kt run --task`` waits while only background jobs are running.
@@ -88,7 +92,9 @@ def add_run(subparsers: Any) -> None:
             "Run the creature on this input and exit once its background jobs "
             "have reported back. The reply is printed to stdout, logs and "
             "notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed "
-            "out, 130 interrupted."
+            "out, 130 interrupted. When the model's service does not answer the "
+            "run fails; to have it wait instead: kt config provider outage "
+            "NAME on."
         ),
     )
     task_group.add_argument(
@@ -168,6 +174,7 @@ def add_resume(subparsers: Any) -> None:
         help="Title, name or path of the session; without it the recent ones are listed",
     )
     parser.add_argument("--pwd", help="Work in this folder instead of the one it had")
+    add_here_arg(parser)
     add_missing_images_arg(parser)
     parser.add_argument(
         "--last",

@@ -651,3 +651,46 @@ def test_memory_is_a_block_or_switched_off(tmp_path, written, memory):
     path = tmp_path / "config.yaml"
     path.write_text(f"name: a\nmemory: {written}\n", encoding="utf-8")
     assert load_agent_config(tmp_path).memory == memory
+
+
+def test_files_of_an_inherited_config_are_found_where_they_are(tmp_path):
+    """The folder of the creature wins, then each folder it builds on."""
+    texts = {
+        "old/config.yaml": (
+            "tools: [{name: t, type: custom, module: ./custom/t.py, class: T}]\n"
+            "subagents: [{name: s, type: custom, prompt_file: prompts/s.md}]\n"
+            "prompt_context_files: {rules: rules.md, style: style.md}\n"
+            "system_prompt: '{{ rules }} {{ style }}'\n"
+        ),
+        "old/custom/t.py": "",
+        "old/prompts/s.md": "old",
+        "old/rules.md": "old rules",
+        "old/style.md": "old style",
+        "mid/config.yaml": "base_config: ../old\n",
+        "mid/prompts/s.md": "mid",
+        "own/config.yaml": "base_config: ../mid\n",
+        "own/style.md": "own style",
+    }
+    for name, text in texts.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    own = tmp_path / "own"
+    config = load_agent_config(own)
+    assert "old rules own style" in config.system_prompt
+    assert (own / config.tools[0].module).samefile(tmp_path / "old/custom/t.py")
+    prompt = config.subagents[0].options["prompt_file"]
+    assert (own / prompt).samefile(tmp_path / "mid/prompts/s.md")
+
+
+@pytest.mark.parametrize(
+    ("older", "kept"),
+    [(False, (0.7, "medium")), (True, (None, None))],
+    ids=["written by the creature", "a default of an earlier KT"],
+)
+def test_a_saved_config_tells_a_written_value_from_an_earlier_default(older, kept):
+    config = AgentConfig(name="x", temperature=0.7, reasoning_effort="medium")
+    saved = pack_agent_config(config)
+    if older:
+        del saved["knobs_stated_only"]
+    opened = unpack_agent_config(saved)
+    assert (opened.temperature, opened.reasoning_effort) == kept

@@ -2,7 +2,8 @@
  * The chat of a session whose machine is away: nothing in it is shown as
  * running, and what the user types waits at the server until the machine is
  * back, however long that takes. The same holds for single creatures of a
- * session that goes on without their machine: `awayByTab` names it for each.
+ * session that goes on without their machine: `awayByTab` names it for each,
+ * or the creature itself when only that did not come back.
  * A waiting message is a row of the queue with `waitsFor`, the machine, and
  * `waitsSince`; `undelivered` says that the machine is back and did not take it.
  *
@@ -14,14 +15,14 @@ import { terrariumAPI } from "@/platform/api/api"
 // How often the server is asked for the messages a machine that is back has yet to get.
 const ASK_AGAIN_MS = 10_000
 
-/** Take in what the server says of a message that waits. */
-function noteWaiting(row, waiting) {
-  row.waitsFor = waiting.machine
+/** Take in what the server says of a message that waits, for `whom` when that is known. */
+function noteWaiting(row, waiting, whom) {
+  row.waitsFor = whom || waiting.machine
   row.waitsSince = waiting.typed_at * 1000
 }
 
 export const awayActions = {
-  /** The machine the creature of `tab` waits for, or "". */
+  /** Whom the chat of `tab` waits for: a machine, a creature that did not come back, or "". */
   machineAwayAt(tab) {
     return this.awayMachine || this.awayByTab[tab] || ""
   },
@@ -32,7 +33,7 @@ export const awayActions = {
     const present = {}
     for (const c of instance.creatures || []) {
       const tab = c.name === this._rootSourceName ? "root" : c.name
-      if (c.status === "away") away[tab] = c.home_node
+      if (c.status === "away") away[tab] = c.notBack ? c.name : c.home_node
       else present[tab] = c.home_node || "_host"
     }
     const before = this.awayByTab
@@ -46,7 +47,7 @@ export const awayActions = {
     const there = Object.values(present)
     if (this._machinesOnSocket)
       this._machinesOnSocket = this._machinesOnSocket.filter((one) => there.includes(one))
-    const left = Object.keys(away).filter((tab) => !before[tab])
+    const left = Object.keys(away).filter((tab) => before[tab] !== away[tab])
     if (left.length) this._restTabs(left)
     const back = Object.keys(before).filter((tab) => !away[tab])
     if (left.length || back.length) void this._reviewWaiting()
@@ -129,11 +130,13 @@ export const awayActions = {
       event_id: message.eventId,
       ...(frame.branch_view ? { branch_view: frame.branch_view } : {}),
     })
+    // The page may have learned of it from the server meanwhile.
+    if (this._isShown(tab, message.eventId)) return
     if (!waiting) {
       this._addMsg(tab, message)
       return
     }
-    noteWaiting(message, waiting)
+    noteWaiting(message, waiting, this.machineAwayAt(tab))
     this.queuedMessagesByTab[tab] = [
       ...(this.queuedMessagesByTab[tab] || []),
       { ...message, queued: true, queuedTab: tab },
@@ -188,14 +191,14 @@ export const awayActions = {
       const gone = []
       const rows = this.queuedMessagesByTab[tab] || []
       for (const row of rows) {
-        if (held.has(row.eventId)) noteWaiting(row, held.get(row.eventId))
+        if (held.has(row.eventId)) noteWaiting(row, held.get(row.eventId), this.machineAwayAt(tab))
         else if (row.waitsFor && !row.undelivered) gone.push(row.eventId)
       }
       const known = new Set([...rows, ...(this.messagesByTab[tab] || [])].map((m) => m.eventId))
       const others = inputs.filter((one) => !known.has(one.event_id))
       if (others.length) {
         const added = others.map((one) => this._waitingRow(tab, one))
-        added.forEach((row, i) => noteWaiting(row, others[i]))
+        added.forEach((row, i) => noteWaiting(row, others[i], this.machineAwayAt(tab)))
         this.queuedMessagesByTab[tab] = [...rows, ...added]
       }
       if (gone.length) await this._settleGone(tab, gone, generation)

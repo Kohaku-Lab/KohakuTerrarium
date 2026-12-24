@@ -16,6 +16,7 @@ from pathlib import Path
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.paths import (
     active_pointer_path,
+    manifest_path,
     python_for,
     site_packages_dir,
     version_dir,
@@ -146,15 +147,18 @@ def list_installed_versions() -> list[ActivePointer]:
     return out
 
 
-def _read_version_manifest(version_root: Path) -> ActivePointer | None:
-    manifest = version_root / "manifest.json"
-    if not manifest.is_file():
-        return None
+def read_manifest(version_root: Path) -> dict:
+    """What a release tree says about itself; empty when it says nothing readable."""
     try:
-        raw = json.loads(manifest.read_text(encoding="utf-8"))
+        raw = json.loads(manifest_path(version_root).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
-    if not isinstance(raw, dict):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _read_version_manifest(version_root: Path) -> ActivePointer | None:
+    raw = read_manifest(version_root)
+    if not raw:
         return None
     version = raw.get("version") or version_root.name
     return ActivePointer(
@@ -265,6 +269,7 @@ __all__ = [
     "TreeOpError",
     "ActivePointer",
     "read_active_pointer",
+    "read_manifest",
     "write_active_pointer",
     "clear_active_pointer",
     "partial_dir_for",

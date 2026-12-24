@@ -174,13 +174,7 @@ describe("node and registry request deadlines", () => {
     const requests = captureRequests()
     await registryAPI.uninstall("pack")
     await registryAPI.listLocal()
-    await registryAPI.listRemote()
     await registryAPI.listExtensions()
-    expect(requests.map((r) => r.timeout)).toEqual([
-      SLOW_READ_TIMEOUT_MS,
-      DEFAULT,
-      DEFAULT,
-      DEFAULT,
-    ])
+    expect(requests.map((r) => r.timeout)).toEqual([SLOW_READ_TIMEOUT_MS, DEFAULT, DEFAULT])
   })
 })

@@ -65,7 +65,7 @@ Flags:
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
-| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
+| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
 | `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
@@ -93,6 +93,8 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
   ends it at once after its turn.
 - A creature that a trigger still wakes, or a team with another input of its own, goes on
   until you stop it, unless `/exit` was among the lines.
+- When the model's service does not answer, the turn fails, unless a setting says to
+  [wait](configuration.md#while-a-service-does-not-answer).
 - The answers go to stdout; errors and the session hint go to stderr. A question from
   `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
@@ -116,6 +118,10 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   not start, including a model with no credentials), `124` `--task-timeout`
   or `--task-background-wait` expired, `130` interrupted, `2` unusable
   arguments.
+- When the model's service does not answer, the run fails with `1`. To have it
+  [wait](configuration.md#while-a-service-does-not-answer) instead, run
+  `kt config provider outage NAME on`, or write `outage: true` under `controller:` in the
+  creature's config.
 - Runs a single creature: not combinable with a recipe or with
   `--mode cli|tui|ktui`.
 - Background jobs still running when a limit expires, or when the run
@@ -145,6 +151,7 @@ Flags:
 | `--log-level` | as `kt run` | | |
 | `--log-stderr` | as `kt run` | `auto` | `on` shows the log in the terminal too. |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` opens the front end of `kt ui`, `cli` and `plain` the rich CLI, `tui` the full-screen TUI. Without a terminal, `plain` or no flag reads the lines of standard input, as `kt run` does. |
+| `--here` | flag | (none) | Go on on this computer with a session that a worker has. Without it the session goes on on that worker. |
 | `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. |
 | `--llm` | str | | Override LLM profile for the resumed session. Supports the variation-selector shorthand. |
 
@@ -152,6 +159,11 @@ Behaviour:
 
 - `.kohakutr` and legacy `.kt` extensions are accepted and stripped.
 - Several sessions that fit, two of the same title for example, are listed to choose from.
+- A session that a worker has is in the list with its machine (`on bay`). It is resumed on
+  that worker by the KT that runs on this computer, `kt serve` or the app, and ktui shows it
+  as `kt attach` does: leaving ktui leaves it running. `cli` and `plain` open ktui inline, `tui`
+  in full screen; lines of standard input are not read. `--pwd` is a folder of the worker.
+  When the worker is away or no KT runs, a sentence says so with exit code 1.
 
 ### `kt list`
 
@@ -197,14 +209,14 @@ Without a creature, the launcher opens.
 | `--session`, `--no-session`, `--add`, `--channel` | start | As `kt run`. |
 | `--daemon` | start | Run the session in the background KT server. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. |
 | `--url` | start, `attach` | The KT server to use. Default: the one `kt serve` runs. |
-| `--pwd`, `--last`, `--missing-images` | `resume` | As `kt resume`. |
+| `--pwd`, `--last`, `--here`, `--missing-images` | `resume` | As `kt resume`. |
 | `--creature` | `attach` | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--inline`, `--hybrid`, `--fullscreen` | all | Layout for this run. |
 
 ### `kt attach`
 
-Open a session that runs in a KT server (`kt serve` / `kt web`) in ktui.
-Leaving detaches; the session goes on.
+Open a session that runs in a KT server (`kt serve`, `kt web`, the app) in ktui.
+Leaving detaches; the session goes on. `session` is its title or id.
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
@@ -212,7 +224,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--url` | str | `kt serve`'s server | KT server to connect to. |
+| `--url` | str | the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
 
@@ -479,7 +491,8 @@ kt config provider outage [name] [on | off | default] [--tries N] [--first-wait 
 What a creature does [while the service of a provider does not
 answer](configuration.md#while-a-service-does-not-answer). Without a name it lists the
 providers you can use, with a name alone that provider. `--tries 0` has no end, `default` brings
-the defaults back. A change holds from the next fault on, for running creatures too.
+the defaults back. `on` also has `kt run --task` and piped input wait, which they do only for a
+provider or creature with a setting. A change holds from the next fault on, for running creatures too.
 
 #### `kt config provider delete`
 
@@ -638,8 +651,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
   `max_active_per_creature 8`) or `registration:<name> on|off` (e.g.
   `registration:generic on`).
 - `apply`: validate that the saved settings resolve; reports
-  `applied_live` / `restart_required` / `rejected` (a running server
-  picks up a valid file on restart).
+  `restart_required` / `rejected` (a running server picks up a valid file
+  on restart, or with **Apply** in Settings).
 
 ---
 
@@ -650,7 +663,7 @@ kt config drive {show | registrations | set <field> <value> | apply}
 Authenticate with a provider.
 
 ```
-kt login <provider> [--device-auth] [--home-dir PATH]
+kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - For `codex` backend with no `base_url`: signs in with ChatGPT in the
@@ -697,7 +710,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | Auto prefers jina-v5-nano. |
+| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | `auto` is `model2vec`, or `sentence-transformer` where that is missing. |
 | `--model` | str | provider-dependent | Provider-specific model, including aliases like `@tiny`, `@best`, `@multilingual-best`. |
 | `--dimensions` | int | (none) | Matryoshka truncation (shorter vectors). |
 
@@ -819,7 +832,7 @@ kt web [flags]
 
 ### `kt app`
 
-Run the native desktop build (requires pywebview).
+Open KT in a desktop window (needs pywebview: `pip install "kohakuterrarium[desktop]"`).
 
 ```
 kt app [--port 8001] [--log-level ...]
@@ -1048,7 +1061,9 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 ### `kt self-update`
 
 Update an install that the launcher manages (the install script or the desktop
-app). Update a pip install with pip. See [App update](../guides/app-update.md).
+app). Update a pip install with pip. For a KT from a
+[package manager](../guides/package-managers.md) it names the command to run and
+exits with `2`. See [App update](../guides/app-update.md).
 
 ```
 kt self-update [flags]

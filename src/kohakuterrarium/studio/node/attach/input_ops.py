@@ -5,6 +5,7 @@ import time
 from typing import Any, Awaitable, Callable
 
 from kohakuterrarium.errors import WorkspaceMoveError
+from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
@@ -65,6 +66,28 @@ def addressed_name(target: Any, name: Any, default: str = "") -> str:
     return name.strip() if known else default or target.name
 
 
+def _with_pictures(content: Any, session_path: str) -> Any:
+    """``content`` with its pictures in it instead of their files (blocking)."""
+    if not isinstance(content, list):
+        return content
+    parts = content_parts_to_dicts(normalize_content_parts(content) or [])
+    for part in parts:
+        if picture := part.get("image_url"):
+            url = resolve_artifact_url(picture["url"], session_path=session_path)
+            part["image_url"] = {**picture, "url": url}
+    return parts
+
+
+async def _give_back(
+    kept: KeptInput, content: Any, store: Any, ack: dict[str, Any], queue: asyncio.Queue
+) -> None:
+    """Answer with what the withdrawn input said, then forget it and its pictures."""
+    path = getattr(store, "path", "")
+    given = await asyncio.to_thread(_with_pictures, content, path)
+    queue.put_nowait({**ack, "content": given})
+    await kept.withdraw()
+
+
 def _handle_pending_op(
     data: dict[str, Any],
     msg_type: str,
@@ -78,6 +101,7 @@ def _handle_pending_op(
     The operation succeeds only while ``event_id`` remains in the pending buffer;
     otherwise the acknowledgement reports ``status="already_sent"``. Echoing the
     event ID lets the client reconcile the corresponding queued-message indicator.
+    A cancellation with ``give_back`` is answered with what the message said.
     """
     event_id = data.get("event_id")
     if not isinstance(event_id, str) or not event_id:
@@ -102,20 +126,27 @@ def _handle_pending_op(
         if committed:
             run_detached(KeptInput(target, event_id).change(content))
     else:
+        content = None
+        if data.get("give_back"):
+            content = target.agent.pending_content(event_id)
         committed = target.agent.cancel_pending(event_id)
         ack_type = "input_cancel_ack"
         status = "cancelled" if committed else "already_sent"
-        if committed:
-            run_detached(KeptInput(target, event_id).withdraw())
-    queue.put_nowait(
-        {
-            "type": ack_type,
-            "event_id": event_id,
-            "status": status,
-            "source": addressed_name(target, data.get("target")),
-            "ts": time.time(),
-        }
-    )
+    ack = {
+        "type": ack_type,
+        "event_id": event_id,
+        "status": status,
+        "source": addressed_name(target, data.get("target")),
+        "ts": time.time(),
+    }
+    if msg_type == "input_cancel" and committed:
+        kept = KeptInput(target, event_id)
+        if content is not None:
+            store = getattr(target.agent, "session_store", None)
+            run_detached(_give_back(kept, content, store, ack, queue))
+            return
+        run_detached(kept.withdraw())
+    queue.put_nowait(ack)
 
 
 async def _process_input(

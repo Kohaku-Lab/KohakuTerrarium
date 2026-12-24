@@ -65,6 +65,7 @@ import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { useDensity } from "@/platform/device/useDensity"
 import { dateText } from "@/platform/time/dateText"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -98,7 +99,7 @@ const detail = useSessionDetailStore(sessionName.value)
 /** The session as History lists it. */
 const row = computed(() => {
   const meta = detail.meta || {}
-  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, terrarium_name: meta.terrarium_name || meta.config_name })
+  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, preview: detail.firstSaid, terrarium_name: meta.terrarium_name || meta.config_name })
 })
 const displayName = useSavedSessionTitle(
   () => sessionName.value,
@@ -123,7 +124,7 @@ const missing = computed(() =>
   detail.parts
     .filter((part) => part.state)
     .map(({ name, node_id: node, agents, state }) => {
-      const machine = node === "_host" ? t("cluster.site.host") : node
+      const machine = machineName(node, t)
       return { name, text: t(state === "gone" ? "machine.partGone" : "machine.partAway", { machine, names: agents.join(", ") }) }
     }),
 )

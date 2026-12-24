@@ -191,6 +191,8 @@ async def _resume_reserved_manifest(
             creature.former_ids = item.former_ids
             creature.unsettled = item.unsettled
             creature.look = item.look or creature.look
+            if item.output_log_size is not None:
+                creature.keep_output_log(item.output_log_size)
             created.append(creature)
 
         graph = engine._topology.graphs[manifest.graph_id]

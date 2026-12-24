@@ -38,6 +38,8 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config logs show/set` | 设置 → **软件** → 日志文件 | ✅ |
 | `kt config show / path` | 设置 → **存储** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 存储 → 行 **编辑** | ✅ |
+| `kt setup` | 设置 → **设置与导览** | ✅ |
+| `kt config drive` | 设置 → 生物运行 → **驱动种类** | ✅ |
 
 ## 会话（Sessions）
 
@@ -47,6 +49,11 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt resume <session>` | 历史 → 行 → **恢复** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | 会话检视 → **搜索** 标签 | ✅ |
 | `kt embedding <session> --provider --model --dimensions` | 历史 → 行的菜单 → **构建嵌入向量**（或搜索标签里的提示） | ✅ |
+| `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
+| `kt history rebuild` | 没有：会话必须在各处都关闭 | 🔧 |
+| `kt drive ...` | 打开的会话的 **驱动**；已保存的在 历史 → **查看** → **驱动** | ✅ |
+| `kt link invite/list/remove` | agent 列表旁的 **+** → **外面的 Agent**，见[共生者](symbionts.md) | ✅ |
+| `kt gems ...` | 侧边栏的 **Gems**，见 [Gems](gems.md) | ✅ |
 
 ## 包管理（Packages）
 
@@ -61,6 +68,9 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt extension list` | 资源库 → **模块** | ✅ |
 | `kt extension info <name>` | 资源库 → 模块 → 该模块 | ✅ |
 | `kt mcp list --agent <path>` | 设置 → MCP 服务器 → 行 **编辑** → 使用中的生物 | ✅ |
+| `kt marketplace search/info/refresh` | 资源库 → **浏览** | ✅ |
+| `kt marketplace list/add/remove/reset` | 资源库 → **市场来源** | ✅ |
+| `kt mcp logout <name>` | 没有 | 🔧 |
 
 ## 更新 / 自更新
 
@@ -69,6 +79,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt self-update` | 设置 → **软件** | ✅ |
 | `kt self-update --channel/--feed-url/--pin` | 设置 → 软件 → 发布来源 | ✅ |
 | `kt self-update --check-only / --dry-run` | 设置 → 软件 → **检查更新** | ⚠️（无 dry-run UI；罕见到保持 CLI-only） |
+| `kt self-uninstall` | 没有：用于一行命令的安装 | 🔧 |
 
 ## 关于 / 诊断
 
@@ -78,6 +89,11 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt serve logs --follow --lines` | 设置 → 软件 → **查看服务器日志** | ✅ |
 | `kt serve status` | 设置 → 软件 → 详细信息 | ✅ |
 | `kt serve start/stop/restart` | 应用 **本身就是** 守护进程；隐式运行 | ✅ |
+| `kt doctor` | 设置 → **检查** 列出对外开放和不问就运行的事；模型与文件夹的检查只在 CLI | ⚠️ |
+| `kt serve at-login` | 设置 → **启动** | ✅ |
+| `kt serve tunnel` | 设置 → **在外面使用** | ✅ |
+| `kt mcp-serve` | 设置 → 在外面使用 → **agent** | ✅ |
+| `kt shims` | 设置 → 桌面应用 → **终端命令** | ✅ |
 
 ## Lab / 多节点
 
@@ -94,6 +110,9 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
+| `kt admin users/invitations` | **管理** → **用户**、**邀请** | ✅ |
+| `kt admin set-host-token/set-admin-token` | 管理 → **安全** | ✅ |
+| `kt admin migrate` | 没有：期间 KT 不能运行 | 🔧 |
 | `kt service install/uninstall/status/edit` | 设置 → **机器**，worker 的开关 | 🔧 其余故意为之：systemd 单元安装需要在服务器上以 root 运行。运维使用 CLI 或 Ansible / Docker。 |
 
 ## 另见

@@ -17,6 +17,7 @@ from pathlib import Path
 from kohakuterrarium.launcher import migration as _migration
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
     bundled_release_dir,
     package_deps_prefix,
@@ -28,7 +29,11 @@ from kohakuterrarium.launcher.paths import (
 )
 from kohakuterrarium.launcher.splash_server import SplashServer
 from kohakuterrarium.launcher.splash_window import run_with_splash
-from kohakuterrarium.launcher.tree_ops import read_active_pointer
+from kohakuterrarium.launcher.tree_ops import (
+    TreeOpError,
+    read_active_pointer,
+    read_manifest,
+)
 from kohakuterrarium.launcher.trust import trust_as_windows_does
 from kohakuterrarium.launcher.update_runner import (
     ProgressCallback,
@@ -36,6 +41,7 @@ from kohakuterrarium.launcher.update_runner import (
     adopt_newer_bundle,
     first_install,
     maybe_update,
+    package_release,
     reset as runner_reset,
     run_update,
 )
@@ -131,6 +137,9 @@ def prepare(
         log.info("launcher: reset settings (wrote defaults to %s)", settings_path())
         return PrepareResult(exit_code=0, done=True)
 
+    if (package := package_install()) is not None and not args.splash_demo:
+        return _prepare_package(package, args, progress, log)
+
     if args.reset_runtime:
         log.info("launcher: --reset-runtime running first_install fresh")
         result = runner_reset()
@@ -222,6 +231,33 @@ def prepare(
         version_root=target,
         site_packages=site,
         version=pointer.version,
+    )
+
+
+def _prepare_package(
+    package: PackageInstall,
+    args: argparse.Namespace,
+    progress: ProgressCallback | None,
+    log,
+) -> PrepareResult:
+    """The release a system package brings: no feed, no active pointer, no update."""
+    if args.install or (args.reset_runtime and package.in_place):
+        command = package.update_command() if args.install else package.repair_command()
+        error = f"KohakuTerrarium was installed by {package.manager}: {command}"
+        print(error, file=sys.stderr)
+        return PrepareResult(exit_code=2, error=error, done=True)
+    if progress is None and in_terminal():
+        progress = TerminalProgress()
+    try:
+        tree = package_release(package, progress, fresh=args.reset_runtime)
+    except TreeOpError as e:
+        log.error("launcher: the package's release is not usable: %s", e)
+        return PrepareResult(exit_code=5, error=str(e))
+    return PrepareResult(
+        done=args.reset_runtime or args.no_exec,
+        version_root=tree,
+        site_packages=site_packages_dir(tree),
+        version=str(read_manifest(tree).get("version") or tree.name),
     )
 
 

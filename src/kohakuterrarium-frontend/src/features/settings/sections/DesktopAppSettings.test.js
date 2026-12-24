@@ -412,6 +412,30 @@ describe("DesktopAppSettings", () => {
     expect(api.install_shell_update).not.toHaveBeenCalled()
   })
 
+  it("leaves updates and repairs of a KT from a package manager to that manager", async () => {
+    shimsApi.status.mockResolvedValue(status())
+    const repair = "sudo apt install --reinstall kohakuterrarium"
+    runtimeApi.getRuntime.mockResolvedValue({
+      active: { version: "3.0.0" },
+      package: { manager: "apt", repair },
+    })
+    const answers = {
+      get_desktop_capabilities: { surface: "desktop", protocol: 1, sourceDevelopment: false },
+      get_backend_status: { state: "running", restarts: 0 },
+    }
+    window.__TAURI_INTERNALS__ = { invoke: vi.fn(async (name) => answers[name] ?? false) }
+    const wrapper = mountSettings()
+    try {
+      await flushPromises()
+      expect(wrapper.find("[data-setting='shell-update']").exists()).toBe(false)
+      expect(wrapper.find("[data-runtime-repair]").exists()).toBe(false)
+      expect(wrapper.find("[data-runtime-repair-command]").text()).toBe(repair)
+    } finally {
+      wrapper.unmount()
+      delete window.__TAURI_INTERNALS__
+    }
+  })
+
   it("says the app is current, and reports a failed check or install", async () => {
     shimsApi.status.mockResolvedValue(status({ supported: false }))
     const api = {

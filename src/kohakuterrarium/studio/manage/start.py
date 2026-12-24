@@ -12,22 +12,16 @@ from kohakuterrarium.studio.manage.catalog import (
     find_folder,
     find_startable,
 )
-from kohakuterrarium.studio.manage.targets import (
-    Targets,
-    main_creature,
-    running,
-    saved_file,
-    session_name,
-    session_path,
-)
+from kohakuterrarium.studio.manage.send import speak, waits_for
+from kohakuterrarium.studio.manage.targets import Targets, saved_file, session_name
 from kohakuterrarium.studio.manage.unattended import (
     mark_started,
     started_by,
     ungate,
 )
+from kohakuterrarium.studio.manage.views import SessionView, meant, sessions
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.owner import record_owner
-from kohakuterrarium.terrarium.service.direct import send_direct
 
 
 async def start(
@@ -49,26 +43,25 @@ async def start(
         return Outcome(f"This call has already started {known}.")
     kind = str(args.get("with") or "").strip()
     if kind and await _is_saved_session(service, reach, kind):
-        session_id = await targets.bring_back(kind)
+        view = await targets.bring_back(kind)
         deed = "continued"
     else:
-        session_id = await _new_session(
+        view = await _new_session(
             service, reach, caller, args, title, kind or worker, call_id
         )
         deed = "started"
-    creature = main_creature(service, session_id)
-    word = session_name(service, session_id)
-    book.follow(session_path(service, session_id), always=deed == "started")
-    send_direct(creature, task, sender=caller.name, kind="kt_start")
-    return Outcome(
-        f'{word} "{title}" {deed} with {creature.name}. You are woken when it '
-        "ends its turn, fails or asks something.",
-        did={"do": deed, "session": word, "title": title},
-    )
+    lead = view.lead
+    book.follow(view, always=deed == "started")
+    said = await speak(service, caller, view, lead, task, kind="kt_start")
+    text = f'{view.word} "{title}" {deed} with {lead.name}. '
+    if said.held_for:
+        text += f"{lead.name} {waits_for(said.held_for)} "
+    text += "You are woken when it ends its turn, fails or asks something."
+    return Outcome(text, did={"do": deed, "session": view.word, "title": title})
 
 
 async def _is_saved_session(service: Any, reach: Reach, name: str) -> bool:
-    if name in running(service):
+    if any(view.is_called(name) for view in await sessions(service)):
         return True
     return await saved_file(reach, name) is not None
 
@@ -81,7 +74,7 @@ async def _new_session(
     title: str,
     kind: str,
     call_id: str,
-) -> str:
+) -> SessionView:
     wanted = Startable("worker", str(OWN_KIND), False)
     if kind:
         wanted = await asyncio.to_thread(find_startable, kind, reach)
@@ -103,7 +96,8 @@ async def _new_session(
         await mark_started(store, caller.kind, caller.id, call_id, name=caller.name)
         await ungate(service, session.session_id)
     await record_owner(service, session, reach.owner)
-    return session.session_id
+    views = await sessions(service, only=[session.session_id])
+    return meant(views, session.session_id)
 
 
 def _started_with(service: Any, call_id: str) -> str:

@@ -89,7 +89,7 @@ def mend_if_broken(path: Path, *, thorough: bool = False) -> bool:
             broken = live_store_for(path) is None and is_damaged(path)
         else:
             broken = looks_broken(path)
-        if not broken or (not is_database(path) and _older_file(path) is None):
+        if not broken or (not is_database(path) and sound_older_file(path) is None):
             return False
         lock = _lock_to_mend(path, mark)
         if lock is None:
@@ -162,7 +162,7 @@ def _from_older_file(path: Path, building: Path, left: Path) -> bool:
     ``left`` has the rows of ``path``. What an older KT added to the older file since
     the conversion stays out: that becomes a session of its own.
     """
-    older = _older_file(path)
+    older = sound_older_file(path)
     if older is None:
         return False
     source, version = older
@@ -210,7 +210,7 @@ def _leave_out_later(copy: Path, taken: Mapping[str, int] | None) -> None:
         store.close(update_status=False)
 
 
-def _older_file(path: Path) -> tuple[Path, int] | None:
+def sound_older_file(path: Path) -> tuple[Path, int] | None:
     """The sound file of the newest older format of this session, and its format."""
     found = []
     for suffix, file in archive_family(path):

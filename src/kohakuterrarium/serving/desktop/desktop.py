@@ -16,6 +16,7 @@ from kohakuterrarium.serving.desktop.attention import expose_desktop_attention
 from kohakuterrarium.serving.desktop.chrome import configure_desktop_chrome
 from kohakuterrarium.serving.desktop.links import AppLinks
 from kohakuterrarium.serving.desktop.palette import BACKGROUND, FOREGROUND
+from kohakuterrarium.serving.desktop.pictures import Pictures
 from kohakuterrarium.serving.desktop.stay.closing import Closing
 from kohakuterrarium.serving.desktop.stay.record import new_record
 from kohakuterrarium.serving.desktop.stay.window import (
@@ -423,6 +424,7 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     expose_desktop_attention(window)
     links = AppLinks(window)
     links.attach()
+    Pictures(window, webview).attach()
     closing = Closing(window)
     if not _is_briefcase_runtime():
         closing.attach()

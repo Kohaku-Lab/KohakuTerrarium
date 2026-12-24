@@ -2,9 +2,11 @@
 
 The controller holds the pins outside the conversation history, adds them
 to every provider request, and persists them in session state under
-``<agent>:pinned_context``.
+``<agent>:pinned_context``. Requests that go on from one another carry the pins of
+the first of them (``hold``); what changed since is told beside a message.
 """
 
+import json
 from typing import Any
 
 from kohakuterrarium.llm.message import (
@@ -14,6 +16,7 @@ from kohakuterrarium.llm.message import (
     create_message,
     normalize_content_parts,
 )
+from kohakuterrarium.prompt.sections import digest
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -26,11 +29,77 @@ def state_key(agent_name: str) -> str:
     return f"{agent_name}:pinned_context"
 
 
+def has_picture(message: Message) -> bool:
+    """Whether a pinned message holds a picture."""
+    content = message.content
+    return isinstance(content, list) and any(isinstance(p, ImagePart) for p in content)
+
+
+def _mark(message: Message) -> str:
+    return digest(json.dumps(message.to_dict(), default=str))
+
+
+def _pictures(pins: dict[str, Message]) -> dict[str, str]:
+    """The digest of each pin with a picture."""
+    return {key: _mark(one) for key, one in pins.items() if has_picture(one)}
+
+
 class PinnedContext:
     """Ordered, keyed messages placed after the leading system messages."""
 
     def __init__(self) -> None:
         self._pins: dict[str, Message] = {}
+        # What requests carry; None while that is simply what is pinned.
+        self._sent: dict[str, Message] | None = None
+
+    def hold(self, sent: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+        """Let requests carry the present pins, or those an earlier call returned.
+
+        One with a picture is returned as its digest and found again only while the
+        same is still pinned.
+        """
+        if sent is None:
+            self._sent = dict(self._pins)
+        else:
+            held = PinnedContext()
+            held.load_state([entry for entry in sent if "message" in entry])
+            now = _pictures(self._pins)
+            self._sent = {
+                key: self._pins[key] if "digest" in entry else held._pins[key]
+                for entry in sent
+                if (key := entry["key"]) in held._pins
+                or ("digest" in entry and now.get(key) == entry["digest"])
+            }
+        pictures = _pictures(self._sent)
+        return [
+            (
+                {"key": key, "digest": pictures[key]}
+                if key in pictures
+                else {"key": key, "message": message.to_dict()}
+            )
+            for key, message in self._sent.items()
+        ]
+
+    def other_pictures(self) -> bool:
+        """Whether the pins with a picture are others than those that requests carry."""
+        now, sent = (
+            [(key, one) for key, one in pins.items() if has_picture(one)]
+            for pins in (self._pins, self._carried())
+        )
+        if [key for key, _ in now] != [key for key, _ in sent]:
+            return True
+        return any(
+            one is not other and _mark(one) != _mark(other)
+            for (_, one), (_, other) in zip(now, sent)
+        )
+
+    @property
+    def holds(self) -> bool:
+        """Whether requests carry the pins of an earlier one."""
+        return self._sent is not None
+
+    def _carried(self) -> dict[str, Message]:
+        return self._pins if self._sent is None else self._sent
 
     def pin(self, key: str, role: str, content: MessageContent) -> Message:
         """Insert or replace the pin ``key``; a replaced pin keeps its position."""
@@ -59,31 +128,23 @@ class PinnedContext:
 
     def apply(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Return provider messages with the pins inserted after the system block."""
-        if not self._pins:
+        carried = self._carried()
+        if not carried:
             return messages
         start = _system_end(messages)
-        pins = [message.to_dict() for message in self._pins.values()]
+        pins = [message.to_dict() for message in carried.values()]
         return list(messages[:start]) + pins + list(messages[start:])
-
-    def context_end(self, messages: list[dict[str, Any]]) -> int:
-        """Index just past the system block and the pins in applied messages."""
-        leading_system_pins = 0
-        for message in self._pins.values():
-            if message.role != "system":
-                break
-            leading_system_pins += 1
-        start = _system_end(messages) - leading_system_pins
-        return min(start + len(self._pins), len(messages))
 
     def text_length(self) -> int:
         """Characters of text across all pins."""
-        return sum(len(message.get_text_content()) for message in self._pins.values())
+        carried = self._carried().values()
+        return sum(len(message.get_text_content()) for message in carried)
 
     def image_count(self) -> int:
         """Number of image parts across all pins."""
         return sum(
             sum(1 for part in message.content if isinstance(part, ImagePart))
-            for message in self._pins.values()
+            for message in self._carried().values()
             if isinstance(message.content, list)
         )
 

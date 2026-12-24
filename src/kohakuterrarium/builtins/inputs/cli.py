@@ -5,38 +5,60 @@ import queue
 import select
 import sys
 import threading
-from typing import TextIO
+from typing import Any, TextIO
 
+from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import UserCommandResult
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.stdin_line import next_line
+from kohakuterrarium.utils.stdin_line import next_line, piped_text
 
 logger = get_logger(__name__)
+
+# What ends the input where no user commands are.
+_EXIT_WORDS = frozenset({"/exit", "/quit", "exit", "quit"})
+
+
+def _words(given: list[str] | str | None) -> frozenset[str]:
+    listed = [given] if isinstance(given, str) else given or ()
+    return frozenset(str(word).strip().lower() for word in listed)
+
+
+def _prompt_of(given: str | None, context: Any) -> str:
+    """``given``, else the name of the creature that is talked to."""
+    if given is not None:
+        return given
+    agent = getattr(context, "agent", None)
+    name = getattr(getattr(agent, "config", None), "name", "")
+    return f"{name}> "
 
 
 class CLIInput(BaseInputModule):
     """Read terminal lines asynchronously and dispatch slash commands."""
 
+    surface = "plain"
     supports_busy_commands = True
 
     def __init__(
         self,
-        prompt: str = "> ",
+        prompt: str | None = None,
         *,
         exit_commands: list[str] | None = None,
     ):
-        """Configure the prompt and fallback exit commands."""
+        """``prompt`` stands before the line, by default the name of the creature;
+        ``exit_commands`` are the lines that end the input, beside ``/exit``."""
         super().__init__()
         self.prompt = prompt
-        self.exit_commands = exit_commands or ["/exit", "/quit", "exit", "quit"]
+        self._exit_words = _words(exit_commands)
         self._exit_requested = False
         self._input_closed = False
         # Why reading ended before the end of the input.
         self.read_error = ""
         self._command_answer: asyncio.Future[str] | None = None
         self._stopped = asyncio.Event()
+        self._asking: asyncio.Task[None] | None = None
 
     def _is_filler(self, line: str | None) -> bool:
         """Whether it is a blank line between piped requests, not an answer."""
@@ -46,16 +68,46 @@ class CLIInput(BaseInputModule):
 
     def _write_prompt(self, prompt: str) -> None:
         """Show ``prompt`` to a person; the output of a script stays free of it."""
+        if not self.serial_turns:
+            prompt_line.show(prompt)
+
+    def _ask(self) -> None:
+        """Show the prompt, after what the agent still has to do."""
         if self.serial_turns:
             return
-        sys.stdout.write(prompt)
-        sys.stdout.flush()
+        prompt = _prompt_of(self.prompt, self._user_command_context)
+        idle = self.command_idle_waiter
+        if idle is None:
+            self._write_prompt(prompt)
+            return
+
+        async def once_idle() -> None:
+            await idle()
+            if not self.exit_requested:
+                self._write_prompt(prompt)
+
+        self._asking = asyncio.create_task(once_idle())
+
+    def _asked(self) -> None:
+        """The prompt is not needed any more."""
+        if self._asking is not None:
+            self._asking.cancel()
+            self._asking = None
+
+    async def _next_line(self) -> str | None:
+        """The next line, or None at the end of the input and once stopped."""
+        try:
+            line = await next_line(self._read_line, self._stopped)
+        finally:
+            self._asked()
+        if line is not None:
+            prompt_line.was_read()
+        return line
 
     @property
     def serial_turns(self) -> bool:
         """Lines piped in are separate requests; typed ones join the running turn."""
-        stdin = sys.stdin
-        return stdin is None or not stdin.isatty()
+        return not is_terminal(sys.stdin)
 
     @property
     def exit_requested(self) -> bool:
@@ -72,6 +124,7 @@ class CLIInput(BaseInputModule):
         self._stopped.set()
         if self._command_answer is not None and not self._command_answer.done():
             self._command_answer.cancel()
+        prompt_line.leave()
         logger.debug("CLI input stopped")
 
     async def get_input(self) -> TriggerEvent | None:
@@ -80,10 +133,10 @@ class CLIInput(BaseInputModule):
             return None
 
         try:
-            self._write_prompt(self.prompt)
-            line = await next_line(self._read_line, self._stopped)
+            self._ask()
+            line = await self._next_line()
             while self._is_filler(line):
-                line = await next_line(self._read_line, self._stopped)
+                line = await self._next_line()
             if line is None and self._stopped.is_set():
                 return None
 
@@ -99,8 +152,10 @@ class CLIInput(BaseInputModule):
                 answer.set_result(line)
                 return await self.get_input()
 
-            # Raw exit words remain available when user commands are not installed.
-            if not self._user_commands and line.lower() in self.exit_commands:
+            exits = self._exit_words
+            if not exits and not self._user_commands:
+                exits = _EXIT_WORDS
+            if line.lower() in exits:
                 self._exit_requested = True
                 return None
 
@@ -154,7 +209,7 @@ class CLIInput(BaseInputModule):
             line = stdin.readline()
             if not line:
                 return None
-            return line
+            return piped_text(line)
         except (KeyboardInterrupt, EOFError):
             return None
 
@@ -226,14 +281,20 @@ class CLIInput(BaseInputModule):
 class NonBlockingCLIInput(BaseInputModule):
     """Poll terminal input without holding the agent loop."""
 
+    surface = "plain"
+
     def __init__(
         self,
-        prompt: str = "> ",
+        prompt: str | None = None,
         timeout: float = 0.1,
+        *,
+        exit_commands: list[str] | None = None,
     ):
-        """Configure the prompt and polling interval."""
+        """``prompt`` stands before the line, by default the name of the creature;
+        ``exit_commands`` are the lines that end the input."""
         super().__init__()
         self.prompt = prompt
+        self._exit_words = _words(exit_commands)
         self.timeout = timeout
         self._buffer = ""
         self._prompt_shown = False
@@ -245,6 +306,7 @@ class NonBlockingCLIInput(BaseInputModule):
 
     async def _on_stop(self) -> None:
         """Leave any Windows blocking read to finish in its daemon thread."""
+        prompt_line.leave()
 
     @property
     def exit_requested(self) -> bool:
@@ -262,8 +324,7 @@ class NonBlockingCLIInput(BaseInputModule):
 
         try:
             if not self._prompt_shown:
-                sys.stdout.write(self.prompt)
-                sys.stdout.flush()
+                prompt_line.show(_prompt_of(self.prompt, self._user_command_context))
                 self._prompt_shown = True
 
             if sys.platform == "win32":
@@ -272,6 +333,10 @@ class NonBlockingCLIInput(BaseInputModule):
                 line = await asyncio.to_thread(self._try_read)
             if line is not None:
                 self._prompt_shown = False
+                prompt_line.was_read()
+                if line.strip().lower() in self._exit_words:
+                    self._exit_requested = True
+                    return None
                 return create_user_input_event(line.strip())
         except (KeyboardInterrupt, EOFError):
             self._exit_requested = True
@@ -322,7 +387,7 @@ class NonBlockingCLIInput(BaseInputModule):
         except BaseException as error:
             self._read_results.put((False, error))
         else:
-            self._read_results.put((True, line))
+            self._read_results.put((True, piped_text(line)))
 
     def _try_read(self) -> str | None:
         """Read one POSIX line if select reports stdin readiness."""
@@ -337,4 +402,4 @@ class NonBlockingCLIInput(BaseInputModule):
         line = stdin.readline()
         if not line:
             raise EOFError
-        return line
+        return piped_text(line)

@@ -151,7 +151,7 @@ def fold_session_creatures(
 
 
 def absent_members(service: "TerrariumService", session_id: str) -> list[dict]:
-    """The creatures of a session, or of its team, whose machine is away."""
+    """The creatures that a session, or its team, misses."""
     if not isinstance(service, MultiNodeTerrariumService):
         return []
     team = record_of(service).team_of(service, session_id)

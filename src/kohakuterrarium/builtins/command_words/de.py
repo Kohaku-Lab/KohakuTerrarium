@@ -62,8 +62,10 @@ WORDS = {
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "Gedächtnis anzeigen oder ändern: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear"
     ),
+    "<name>": "<Name>",
+    "<text>": "<Text>",
     "List models or switch: /model [name]": (
         "Modelle auflisten oder wechseln: /model [name]"
     ),
@@ -243,6 +245,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "System-Prompt nicht lesbar: {error}",
     "(system prompt is empty)": "(der System-Prompt ist leer)",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "Das Modell hat von diesen Teilen neben seinen Nachrichten erfahren. Mit der nächsten Verdichtung werden sie Teil des gesendeten Prompts: {parts}"
+    ),
     # /help
     "Available commands:": "Verfügbare Befehle:",
     "Commands": "Befehle",
@@ -470,6 +476,10 @@ WORDS = {
     "Failed to list triggers: {error}": "Trigger nicht lesbar: {error}",
     "No active triggers.": "Keine aktiven Trigger.",
     "Active triggers ({n}):": "Aktive Trigger ({n}):",
+    "timer": "Timer",
+    "schedule": "Zeitplan",
+    "channel": "Kanal",
+    "context change": "Kontextänderung",
     # /unsent
     "{n} message was not sent: {first}": "{n} Nachricht wurde nicht gesendet: {first}",
     "{n} messages were not sent: {first}, …": "{n} Nachrichten wurden nicht gesendet: {first}, …",
@@ -643,6 +653,15 @@ WORDS = {
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
     "No model is connected": "Kein Modell ist verbunden",
+    "Model profile not found: {name}": "Kein Modell heißt „{name}“.",
+    "Unknown built-in tool: '{name}'": ("Kein eingebautes Werkzeug heißt „{name}“"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}: {path} aus `system_prompt_file` gibt es nicht"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}: `{key}` kennt KT nicht; ist `{meant}` gemeint?"
+    ),
+    "The service of the model cannot be reached": "Der Dienst des Modells ist nicht erreichbar",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
     ),
@@ -651,4 +670,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
     "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
     "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
+    "The service answers again at {time}.": "Der Dienst antwortet wieder ab {time}.",
 }

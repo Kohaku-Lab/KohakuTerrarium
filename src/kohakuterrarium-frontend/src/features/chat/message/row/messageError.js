@@ -1,5 +1,8 @@
 /** What the box of a failed or stopped turn says, in the language of `t`. */
 
+import { momentLabel } from "@/features/cluster/away/useMachineTexts"
+import { inSettings, knowsRefusal, refusalTitle } from "./refusal.js"
+
 // How the server begins these errors (llm/deferred_provider.py).
 const NO_USABLE_MODEL = "This creature has no usable model yet"
 const NO_MODEL_CHOSEN = "No LLM model configured and no default model set"
@@ -23,8 +26,41 @@ export function noModelText(t, mayConnect) {
 export function errorTitle(t, message) {
   if (message.stopped) return t("chat.row.stopped")
   if (noModelReason(message.content) !== null) return t("chat.noModel.title")
+  if (knowsRefusal(message.refusal)) return refusalTitle(t, message.refusal)
   const type = message.errorType
   return !type || type === "Error" ? t("chat.row.error") : type
+}
+
+const HELP_OF = { region: "model", refused: "content", away: "busy" }
+// Going on as it is would only be refused again.
+const CHANGES = ["content", "picture", "size", "refused"]
+
+/** What helps after a refusal, when the service answers again, and that the message is kept where `goesOn`. */
+export function refusalText(t, message, locale, { mayChange = true, goesOn = false } = {}) {
+  const { kind, own } = message.refusal
+  const settings = inSettings(message.refusal)
+  const help = kind === "away" && own ? "own" : HELP_OF[kind] || kind
+  return [
+    message.returnsAt && t("outage.returns", { time: returnTime(message, locale) }),
+    settings && !mayChange ? t("chat.refused.askHost") : t(`chat.refused.help.${help}`),
+    goesOn && !CHANGES.includes(kind) && t("chat.refused.kept"),
+  ]
+    .filter(Boolean)
+    .reduce((said, more) => said + (/[。？！]$/.test(said) ? "" : " ") + more)
+}
+
+const returnTime = (message, locale) => momentLabel(Date.parse(message.returnsAt), locale)
+
+/** The text of the box, `content` unless there is a better one; when the service answers again stands first, as only that line shows. */
+export function errorText(t, message, content, locale) {
+  if (noModelReason(content) === null && knowsRefusal(message.refusal)) {
+    const { service, said } = message.refusal
+    const help = refusalText(t, message, locale)
+    return said ? `${help}\n${t("chat.refused.said", { service, said })}` : help
+  }
+  const text = stopReason(t, message) || content
+  if (!message.returnsAt) return text.trim()
+  return `${t("outage.returns", { time: returnTime(message, locale) })}\n${text}`.trim()
 }
 
 /** Why a turn was stopped, or "" when only the server's own sentence says it. */

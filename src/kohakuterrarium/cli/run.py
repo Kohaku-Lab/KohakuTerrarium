@@ -18,6 +18,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 from uuid import uuid4
 
+from kohakuterrarium.builtins.prompt_line import prompt_line
+from kohakuterrarium.cli.leaving import Leaving
+from kohakuterrarium.cli.nearby import tell_meant
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
@@ -34,13 +37,14 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.words import say, session as sentences, told
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
@@ -57,6 +61,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     replace_input,
 )
 
+wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 
 logger = get_logger(__name__)
@@ -146,25 +151,27 @@ def run_agent_cli(
     if show_log:
         enable_stderr_logging("ERROR" if only_errors else log_level or "INFO")
 
-    if io_mode == "ktui" and (reason := ktui_unavailable()):
-        print(reason, file=sys.stderr)
+    if io_mode == "ktui" and (missing := ktui_unavailable()):
+        print(missing, file=sys.stderr)
         return 1
 
     try:
         path = resolve_any_path(agent_path)
     except (FileNotFoundError, ValueError) as exc:
         _print_error(exc)
+        tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if not path.exists():
         print(say("There is nothing at {path}.", path=agent_path))
+        tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if task is not None:
         refusal = _task_refusal(task, str(path), io_mode)
         if refusal:
-            print(f"Error: {refusal}", file=sys.stderr)
+            _print_error(refusal, sys.stderr)
             return 2
     elif task_foreground:
-        print("Error: --task-foreground needs --task or --task-file", file=sys.stderr)
+        _print_error("--task-foreground needs --task or --task-file", sys.stderr)
         return 2
 
     try:
@@ -185,7 +192,7 @@ def run_agent_cli(
         )
     except KeyboardInterrupt:
         if task is not None:
-            print("Interrupted", file=sys.stderr)
+            print(say("Interrupted"), file=sys.stderr)
             return TASK_INTERRUPTED
         print(say("\nInterrupted"))
         return 0
@@ -198,9 +205,13 @@ def run_agent_cli(
         return 1
 
 
-def _print_error(reason: object, to: TextIO | None = None) -> None:
-    said = told(str(reason), sentences.WORDS, say)
-    print(say("Error: {error}", error=said), file=to)
+def _print_error(error: object, to: TextIO | None = None) -> None:
+    print(say("Error: {error}", error=reason(error)), file=to)
+
+
+def _warn(text: str) -> None:
+    prompt_line.leave()
+    print(say("Warning: {text}", text=text), file=sys.stderr)
 
 
 def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
@@ -226,13 +237,15 @@ async def _run_task(
     started = time.monotonic()
 
     def tell_wait(jobs: list[str]) -> None:
-        limit = "" if unlimited else f" for up to {background_wait:g} s"
         hours = int((time.monotonic() - started) // 3600)
-        print(
-            f"{f'After {hours} h: waiting' if hours else 'Waiting'}{limit} for background work (--task-background-wait): "
-            + ", ".join(jobs),
-            file=sys.stderr,
-        )
+        if hours:
+            text = "Still waiting after {hours} h for background work: {jobs}"
+        elif unlimited:
+            text = "Waiting for background work: {jobs}"
+        else:
+            text = "Waiting up to {seconds} s for background work (--task-background-wait): {jobs}"
+        values = {"hours": hours, "seconds": f"{background_wait:g}"}
+        print(say(text, jobs=", ".join(jobs), **values), file=sys.stderr)
 
     if background_wait == 0:
         result = await agent.run(
@@ -252,9 +265,18 @@ async def _run_task(
         print(result.text)
     if result.ok:
         return 0
-    kind, text = said_error("", str(result.error or result.status))
-    _print_error(f"{kind}. {text}" if kind else text, sys.stderr)
-    return TASK_TIMED_OUT if result.status == "timeout" else TASK_FAILED
+    if result.status == "timeout":
+        limit = "No answer within {seconds} s (--task-timeout)."
+        _print_error(say(limit, seconds=f"{timeout or 0:g}"), sys.stderr)
+        return TASK_TIMED_OUT
+    kind, text = said_error(
+        "",
+        str(result.error or result.status),
+        refusal=result.error_details.get("refusal"),
+        script=True,
+    )
+    _print_error(f"{kind}\n{text}" if kind else text, sys.stderr)
+    return TASK_FAILED
 
 
 def resolve_then_run(
@@ -278,7 +300,7 @@ def resolve_then_run(
     hanging on a picker nobody can drive.
     """
     if agent_path is None:
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        if not (is_terminal(sys.stdin) and is_terminal(sys.stdout)):
             print(
                 say(
                     "Choosing from a list needs a terminal. Name the creature: {command}",
@@ -324,6 +346,8 @@ async def _run(
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
     register_group_hooks()
+    if task is not None:
+        wait_only_if_set()
     pwd = str(Path.cwd())
     is_recipe = _looks_like_recipe(agent_path)
     on_screen = io_mode in ("cli", "tui", "ktui")
@@ -342,6 +366,7 @@ async def _run(
     notes = sys.stderr if task is not None or piped else sys.stdout
     async with (
         RunEnd(notes) as run_end,
+        Leaving() as leaving,
         Terrarium(pwd=pwd, **drive_kwargs) as engine,
     ):
         mark_startup("engine_entered", surface=surface)
@@ -370,7 +395,7 @@ async def _run(
                 if plain:
                     talk_plainly(focus.agent)
                 else:
-                    let_person_talk(members, focus, piped=piped)
+                    let_person_talk(members, focus, agent_path, piped=piped)
                 open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(
@@ -446,6 +471,11 @@ async def _run(
         )
         if store is not None:
             run_end.ready(engine, graph_id)
+        if io_mode != "ktui":
+            for member in engine.list_creatures():
+                for note in getattr(member.agent, "config_notes", ()):
+                    _warn(reason(note))
+            prompt_line.again()
         if only_errors and (
             task is not None
             or reads_terminal(engine.get_creature(focus_creature_id).agent.input)
@@ -457,6 +487,7 @@ async def _run(
             if reads_terminal(focus.agent.input):
                 read_lines(focus.agent)
                 open_engine_commands(engine, focus)
+                wait_only_if_set(c.agent.outage for c in engine.list_creatures())
                 piped_run = PipedRun(engine, focus)
             for member in waiting_members:
                 await engine.start(member)
@@ -517,6 +548,8 @@ async def _run(
             if store is not None:
                 removable = session == "__auto__"
                 await run_end.leave(engine, graph_id, store, removable)
+            if on_screen:
+                leaving.begin()
         return 0
 
 
@@ -564,7 +597,7 @@ async def _apply_cli_topology(
             logger.warning(
                 "kt run --add failed", config=cfg_path, error=str(exc), exc_info=True
             )
-            print(f"Warning: --add {cfg_path} failed: {exc}", file=sys.stderr)
+            _warn(say("--add {name}: {error}", name=cfg_path, error=reason(exc)))
     for ch_name in extra_channels:
         try:
             await engine.add_channel(graph_id, ch_name)
@@ -575,7 +608,7 @@ async def _apply_cli_topology(
                 error=str(exc),
                 exc_info=True,
             )
-            print(f"Warning: --channel {ch_name} failed: {exc}", file=sys.stderr)
+            _warn(say("--channel {name}: {error}", name=ch_name, error=reason(exc)))
             continue
         graph = engine.get_graph(graph_id)
         for cid in graph.creature_ids:

@@ -7,19 +7,20 @@ import { creatureOfTab } from "@/features/session/model/phone/phoneModel"
 import { openSettingsPage } from "@/features/settings/store/settingsNav"
 import { fireModelConfigOpen } from "@/features/shell/palette/layoutEvents"
 
+/** Opens the choice of a model for the creature of the conversation `tab`. */
+export function openModel(ctx, tab) {
+  if (!ctx.phone.value) return fireModelConfigOpen({ instanceId: ctx.instanceId.value, tab })
+  ctx.openSheet("model", {
+    agent: creatureOfTab(ctx.instance.value, tab, ctx.chat._rootSourceName),
+  })
+}
+
 export function commandPages(ctx, tabKey) {
   const { chat } = ctx
 
   function widget(id) {
     ctx.setTab("chat")
     if (ctx.widget.value !== id) ctx.openWidget(id)
-  }
-
-  function model() {
-    if (!ctx.phone.value) return fireModelConfigOpen({ instanceId: ctx.instanceId.value })
-    ctx.openSheet("model", {
-      agent: creatureOfTab(ctx.instance.value, chat.activeTab, chat._rootSourceName),
-    })
   }
 
   function systemPrompt() {
@@ -40,7 +41,7 @@ export function commandPages(ctx, tabKey) {
     env: () => ctx.openSettings("env"),
     triggers: () => ctx.openSettings("triggers"),
     system_prompt: systemPrompt,
-    model,
+    model: () => openModel(ctx, chat.activeTab),
     spawn: () => ctx.openAdd("creature"),
     settings: openSettingsPage,
     exit: () => ctx.stop(),

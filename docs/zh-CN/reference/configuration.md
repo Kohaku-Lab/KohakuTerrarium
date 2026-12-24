@@ -8,7 +8,7 @@ tags:
 
 # 设置
 
-生物、生态瓶、LLM profile、MCP server、包 manifest 的所有字段。文件格式：YAML (建议)、JSON、TOML。所有文件都支持加载时的 `${VAR}` / `${VAR:default}` 环境变量插值。
+生物、生态瓶、LLM profile、MCP server、包 manifest 的所有字段。文件格式：YAML (建议)、JSON、TOML；生态瓶的配方只用 YAML。所有文件都支持加载时的 `${VAR}` / `${VAR:default}` 环境变量插值。
 
 生物跟生态瓶怎么搭的心智模型请看 [concepts/boundaries](../concepts/boundaries.md)。实际操作的例子请看 [guides/configuration](../guides/configuration.md) 与 [guides/creatures](../guides/creatures.md)。
 
@@ -82,13 +82,13 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `variation_selections` | dict[str,str] | `{}` | 每个 group 的 variation 覆盖：`{group_name: option_name}`。见 [Variation selector](#variation-selector)。 |
 | `variation` | str | `""` | 单一 option 选择的简写；会对 preset 的 group 做解析。 |
 | `auth_mode` | str | `""` | 空 (自动)、`codex-oauth` 等。 |
-| `api_key_env` | str | `""` | 装 key 的环境变量。 |
-| `base_url` | str | `""` | 覆盖 endpoint URL。 |
-| `temperature` | float | `0.7` | Sampling temperature。 |
+| `api_key_env` | str | `""` | 装 key 的环境变量，用于没有任何 preset 描述的 inline `model`。Profile 用自己的。 |
+| `base_url` | str | `""` | Endpoint URL，用于没有任何 preset 描述的 inline `model`。Profile 用自己的。 |
+| `temperature` | float | 模型的值 | Sampling temperature。写在这里的值一定算数，`0` 也是。 |
 | `outage` | bool \| dict | 供应商的 | [服务没有响应时](#服务没有响应时)怎么做：`enabled`、`tries`、`first_wait`，或只写 `false`。 |
 | `max_tokens` | int \| null | `null` | 对映到解析后 profile 的 `max_output` (每次响应的输出上限)，不是 `max_context` (整体 window)。 |
-| `reasoning_effort` | str | `"medium"` | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接读取；其他 provider 请用 `extra_body` (见 [Provider 专属 `extra_body` 说明](#provider-专属-extra_body-说明))。 |
-| `service_tier` | str | `null` | `priority`、`flex`。 |
+| `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接读取；其他 provider 请用 `@reasoning=` 选项或 `extra_body` (见 [Provider 专属 `extra_body` 说明](#provider-专属-extra_body-说明))。 |
+| `service_tier` | str | 模型的值 | `priority`、`flex`。会发给 Codex、Anthropic 与 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深层合并到解析后 preset 的 `extra_body` 上 (后者可能已经带有 variation patch)。 |
 | `tool_doc_mode`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format` | | | 对映顶层同名字段。 |
 
@@ -100,7 +100,7 @@ Config 里指到其他文件或包的字段，解析顺序：
 2. 否则用 `controller.llm` (preset 名称 + 可选的 `@group=option` selector)。
 3. 否则用 `controller.model`：依 model id 对内置与用户 preset registry 做比对。`controller.provider` 用来消除跨 backend 的碰撞；`name@group=option` 形式的 selector 也会被拆出来。
 4. 如果 `llm` 跟 `model` 都没设，fallback 到 `llm_profiles.yaml` 的 `default_model`。
-5. Profile 解析完成后，控制器的 `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 与 `extra_body` 会叠加上去。`extra_body` 是深层合并，其他覆盖是纯量取代。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 与 `extra_body` 由较特定的一方决定：先是用户为这只生物或这个会话选的选项 (`--llm`、`/model`、模型菜单)，然后是 controller 区块写的值，然后是 config 自己的 selector 或已保存的默认模型带来的值，最后是模型自己的默认。选模型时没选某个值，就按 config 的；生物运行中切换模型时，只有 `temperature` 与 `reasoning_effort` 如此，其他值留给原来的模型。`extra_body` 是深层合并，其他都是取代。
 
 ### Variation selector
 
@@ -177,6 +177,8 @@ Anthropic-via-OpenRouter (`claude-*-or`) preset 出厂已带有 `extra_body.cach
 Responses 传输（`codex` 用 HTTP 或 WebSocket，`openai` 设了 `websocket_mode: true`）接受框架设置 `extra_body.responses_reasoning_replay`。只有在目标接受纯文字的 `reasoning_text` 输入时才设为 `true`，包括以别名提供的兼容模型。它在转换完整历史时送回存下的 `reasoning_content`，重新连接或恢复会话之后也一样。`false` 停用纯文字送回。不写或 `null` 时，只对名称以 `deepseek-` 或 `deepseek/` 开头（不分大小写）的模型送回。其他类型的值会被拒绝。
 
 这项设置不会打开模型的思考、不会补回缺少的推理，也不会把推理摘要或加密状态变成纯文字。它在发送请求前删除，不影响 Chat Completions 的推理处理，包括退回 HTTP 时。把它设在目标 preset 上；换到不接受纯文字推理的目标时用 `false`。程序中的 `with_model()` 会保留 `extra_body`，所以新模型的能力不同时要更新这项设置。
+
+从 GPT-6.2 起，OpenAI 不缓存 Responses 请求顶层的 `instructions`。对这些模型，KT 把 system prompt 作为 input 的第一条 `developer` 消息发送，它在那里和其余内容一样会被缓存。使用 ChatGPT 订阅（没有 API key 的 `codex`）时，它仍在 `instructions` 里。
 
 ### Responses WebSocket 传输
 
@@ -262,8 +264,8 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `module` | str |（无）| 给 `custom` (例如 `./custom/input.py`) 或 `package` (例如 `pkg.mod`) 用。 |
 | `class` | str |（无）| 要 instantiate 的类。YAML key 是 `class`；loader 会存到 dataclass 属性 `class_name`。 |
 | `options` | dict | `{}` | 模块专属选项。 |
-| `prompt` | str | `"> "` | CLI prompt (只对 plain `cli` input 有效；Rich CLI 跟 TUI 会忽略)。 |
-| `exit_commands` | list[str] | `[]` | 触发离开的字符串。 |
+| `prompt` | str | creature 的名字加上 `> ` | CLI prompt (只对 plain `cli` input 有效；Rich CLI 跟 TUI 会忽略)。 |
+| `exit_commands` | list[str] | `[]` | 除了 `/exit` 之外，结束输入的整行文字，不分大小写（`cli` 与 `cli_nonblocking`；Rich CLI 与 TUI 会忽略）。 |
 
 ### Output
 
@@ -288,8 +290,9 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `type` | str | `"builtin"` | `builtin`、`trigger`、`custom`、`package`。 |
 | `module` | str |（无）| 给 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str |（无）| `custom`/`package` 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
-| `doc` | str |（无）| 覆盖 skill 文档文件。 |
-| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；其余的 key 留在 `config.extra`。 |
+| `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用于这个工具。 |
+| `doc` | str | — | 没有作用。旧 config 写了它会加载并给出警告。要给工具写自己的文档，放在生物文件夹的 `prompts/tools/<name>.md`。 |
+| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`working_dir` 是 `bash` 与 `python` 命令运行的文件夹：相对路径以生物的工作目录为准，`~` 与变量会展开，指到的不是文件夹时生物不会加载，并说明原因；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；其余的 key 留在 `config.extra`。 |
 
 工具类型：
 
@@ -333,7 +336,7 @@ subagents:
   - critic
 ```
 
-对内置名称，以及带 `module` 与 `config` 的条目，写出的每个字段会取代 preset 或模块里的同一字段，其余保持不变。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它后面；`tools`、`plugins` 这类列表会取代整个列表。留空的字段不改变任何东西；`model:` 留空表示使用父代理的模型。
+对内置名称，以及带 `module` 与 `config` 的条目，写出的每个字段会取代 preset 或模块里的同一字段，其余保持不变。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它后面；`tools`、`plugins` 这类列表会取代整个列表。留空的字段不改变任何东西；`model:` 留空表示使用父代理的模型。模块里的对象自己写的相对 prompt 文件，先在生物的文件夹找，再到模块旁边与它上层的文件夹找，直到有 config 的那一层。
 
 没有意义的字段会在生物加载时的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 里写明，包括未知的名称，以及没有任何地方读取的 `temperature`、`stateless: false`、`modifying_tools` 与 `context_mode`。
 
@@ -426,7 +429,7 @@ subagents:
 
 模板变量 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
-来源的回合被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行。
+来源的回合失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
 
 简写：裸字符串等同于 `{to: <str>, with_content: true}`：
 
@@ -449,14 +452,14 @@ output_wiring:
 
 ### 终止
 
-任何非零门槛都会生效。输出含有关键字时，关键字比对会停下代理。
+任何非零门槛都会生效，从生物启动时算起。达到其中一个时，生物结束并说明是哪一个；重新启动后从零算起。输出含有关键字时，关键字比对会停下代理。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `max_turns` | int | `0` | |
-| `max_tokens` | int | `0` | |
+| `max_turns` | int | `0` | 总共几个回合。 |
+| `max_tokens` | int | `0` | 启动以来所有模型调用的输入与输出 token，含子代理与压缩。每次模型调用之前检查，所以最后一次可能超过。 |
 | `max_duration` | float | `0` | 秒，不含等待人回答的时间。 |
-| `idle_timeout` | float | `0` | 无事件秒数。 |
+| `idle_timeout` | float | `0` | 只在等待的秒数：没有回合、没有后台工作或子代理在运行、没有等你回答的问题、没有在等服务恢复，也没有暂停。 |
 | `keywords` | list[str] | `[]` | 区分大小写的 substring 比对。 |
 
 ### 生物 config 里的 MCP server
@@ -477,13 +480,13 @@ output_wiring:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `name` | str |（无）| 插件识别字。 |
-| `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
+| `type` | str | `"package"` | `custom` 是文件，`package` 是 Python 模块。没有 `module` 的条目不看它。 |
 | `module` | str |（无）| 给 `custom` (例如 `./custom/plugins/my.py`) 或 `package` 用。 |
 | `class` 或 `class_name` | str |（无）| 要 instantiate 的类。插件两个 key 都接受（见 `bootstrap/plugins.py`）；其他模块一律用 `class`。 |
 | `description` | str |（无）| 自由格式 metadata。 |
 | `options` | dict | `{}` | 插件专属选项。 |
 
-简写：裸字符串会被当成包解析的插件名。
+没有 `module` 的条目，或裸字符串，指的是内置插件，没有的话才是已安装包里的插件。
 
 插件也可以在运行中加入控制器命令与终止投票；那些是 Python 层的扩展点，不是生物 YAML 的字段。
 
@@ -560,7 +563,7 @@ creatures/<name>/
   subagents/            # 自定义子代理 config (惯例)
 ```
 
-这些子文件夹名称只是惯例。Loader 通过 `ModuleLoader` 依每个 `module:` 路径相对于代理文件夹解析，并不会自动扫 `tools/` 或 `subagents/`，所以每个自定义模块都必须在 `config.yaml` 里声明。
+这些子文件夹名称只是惯例。Loader 通过 `ModuleLoader` 依每个 `module:` 路径相对于代理文件夹解析（只有 base config 的文件夹才有该文件时，则相对于那里），并不会自动扫 `tools/` 或 `subagents/`，所以每个自定义模块都必须在 `config.yaml` 里声明。
 
 ### 生成上限
 
@@ -675,7 +678,7 @@ terrarium:
 |---|---|---|---|
 | `name` | str |（无）| 生态瓶名称。 |
 | `max_creatures` | int | `0` | 图里最多有多少只生物，超过就拒绝生成。`0`：不限。 |
-| `root` | object | `null` | 选用的 inline agent 设置，被提升为图中面向用户的特权节点，带标准的 `report_to_root` 接线。 |
+| `root` | object | `null` | 选用的 inline agent 设置，被提升为图中面向用户的特权节点，带标准的 `report_to_root` 接线。也接受 `output_log` 与 `output_log_size`，和一般生物一样。 |
 | `creatures` | list | `[]` | 跑在生态瓶里的生物。 |
 | `channels` | dict | `{}` | 共享频道声明。 |
 
@@ -688,8 +691,8 @@ terrarium:
 | `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己生成的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发布的频道。特权生物能发布到每一条频道。 |
-| `output_log` | bool | `false` | 为每只生物捕获 stdout。 |
-| `output_log_size` | int | `100` | 每只生物的 log buffer 最大行数。 |
+| `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，resume 之后从空的开始。 |
+| `output_log_size` | int | `100` | 记录保留几条，超过时最旧的先丢掉。一条是一段文字或一个活动，例如一次工具调用。 |
 | `output_wiring` | list | `[]` | 框架层级把这只生物回合结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
 频道条目字段：
@@ -975,11 +978,11 @@ child_models:
 | 问题 | 会怎么做 |
 |---|---|
 | 连不上、超时、`408`、`429`、`5xx`、过载、流中断 | 等待。 |
-| `Retry-After`，或说明配额何时恢复的 `429` | 等到那个时间。从第二次尝试起，比一般等待更短的时间不算。 |
+| `Retry-After`，或说明配额何时恢复的 `429` | 等到那个时间，最多 6 小时；更久的话，回合以错误结束并说明那个时间。从第二次尝试起，比一般等待更短的时间不算。 |
 | 额度或配额用完，没有说时间 | 回合以错误结束。 |
 | 密钥被拒绝、模型不存在、请求被拒绝、上下文过长 | 回合以错误结束，或由它自己的修复处理。 |
 
-等待时间是 30 秒、1、2、5 分钟，之后每 10 分钟一次；20 次之后，回合以错误结束。等同一个服务的生物会一个接一个地问。用户的消息或停止会立刻结束等待。在 [`compose`](../guides/composition.md) 流程里，只有设置写了 `outage` 的生物才会等待，因为流程有自己的重试与备援。传给 `agent.run()` 的 `timeout` 在等待时照常计时。
+等待时间是 30 秒、1、2、5 分钟，之后每 10 分钟一次；20 次之后，回合以错误结束。等同一个服务的生物会一个接一个地问。用户的消息或停止会立刻结束等待；换了模型就立刻问新的模型。等待不计入 `termination` 的 `max_duration` 与 `idle_timeout`。在 [`compose`](../guides/composition.md) 流程里，只有设置写了 `outage` 的生物才会等待，因为流程有自己的重试与备援。没有人在场时，也就是 `kt run --task` 或从管道读输入，只有生物的设置写了 `outage`，或供应商有设置时才会等待，否则回合以错误结束。传给 `agent.run()` 的 `timeout` 在等待时照常计时。
 
 供应商的设置在 `~/.kohakuterrarium/llm_profiles.yaml`，由「设置 → **供应商**」与 [`kt config provider outage`](cli.md#kt-config-provider-outage) 写入。worker 机器上的生物在启动或换模型时取得这项设置。没写的字段用默认值：
 

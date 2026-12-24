@@ -31,10 +31,7 @@ import { pearlLanguage } from "@/features/canvas/cards/pearlText"
 import { linesPlace, readPlace } from "@/features/canvas/pointing/pointing"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { placePointer } from "@/features/chat/widgets/app/placePointer"
-import { findWidgetMessage, makeWidgetHost } from "@/features/chat/widgets/widgetHost.js"
-import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
-import { useSessionV2 } from "@/features/session/model/sessionContext"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -52,15 +49,12 @@ import { textSize, textZoom } from "@/platform/textSize/sizes"
 const props = defineProps({
   pearl: { type: Object, required: true },
   version: { type: Object, required: true },
-  // The chat tab of the creature that made it.
-  tab: { type: String, default: "" },
   source: { type: Boolean, default: false },
   compare: { type: Boolean, default: false },
   pointing: { type: Boolean, default: false },
 })
 const emit = defineEmits(["pointed"])
 
-const ctx = useSessionV2()
 const canvas = useSessionCanvas()
 const { t } = useI18n()
 const frame = ref(null)
@@ -68,7 +62,7 @@ const failed = ref("")
 const away = computed(() => canvas.awayFrom(props.pearl))
 const error = computed(() => failed.value && (away.value ? t("machine.away", { machine: away.value }) : failed.value))
 // The links and pictures of a document lead to the files its creature sees.
-provideConversationFiles(ctx, () => props.tab, { inSide: true })
+canvas.provideFiles(() => props.pearl)
 const textOf = (detail) => detail.text ?? detail.html
 // {version, detail, other}: what is on screen, kept until its successor is loaded.
 const shown = shallowRef(null)
@@ -76,12 +70,12 @@ let request = 0
 
 const live = computed(() => shown.value.version.version_id === props.pearl.latest.version_id)
 const pageErrors = canvas.errorsOf(props.pearl, () => (live.value ? shown.value.version.version_id : ""))
-const host = makeWidgetHost({ store: ctx.chat, tab: () => props.tab, eventId: props.pearl.pearl_id, extra: { pageErrors } })
+const host = canvas.pageHost(props.pearl, { pageErrors })
 const widgetOf = ({ title, data, allowed_hosts, state }) => ({ id: props.pearl.pearl_id, title, surface: "canvas", spec: { data, allowed_hosts }, state: state || {}, awaiting: false })
 const widget = computed(() => {
-  const message = live.value ? findWidgetMessage(ctx.chat, props.pearl.pearl_id, props.tab)?.message : null
+  const now = live.value ? canvas.pageState(props.pearl) : null
   const own = widgetOf(shown.value.detail)
-  return { ...own, state: message?.state || own.state, awaiting: message?.awaiting === true && !message.closed }
+  return { ...own, state: now?.state || own.state, awaiting: !!now?.awaiting }
 })
 function load(version) {
   const { scope, pearl_id, kind } = props.pearl

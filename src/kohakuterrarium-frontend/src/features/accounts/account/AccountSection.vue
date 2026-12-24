@@ -104,6 +104,7 @@ import { copyText } from "@/platform/clipboard/clipboard"
 import { authApi } from "@/features/accounts/store/authApi"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { reloadPage } from "@/platform/pageVersion/reloadPage"
 import "@/platform/i18n/accountsTexts"
 import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
@@ -199,6 +200,8 @@ async function onRevoke(tok) {
 
 async function onLogout() {
   await auth.logout()
+  // Where the server goes on without a login, nothing of the account stays on the page.
+  if (!auth.gate) reloadPage()
 }
 
 // ── helpers ────────────────────────────────────────────────────────

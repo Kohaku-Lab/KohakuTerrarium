@@ -24,6 +24,7 @@ from kohakutui.ui import (
     Stack,
     Text,
 )
+from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
@@ -68,14 +69,9 @@ logger = get_logger(__name__)
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
 WORTH_LISTING = 1.0
-UNREAD_KINDS = {
-    "user_message",
-    "assistant_end",
-    "tool_start",
-    "subagent_start",
-    "notice",
-    "inbound",
-}
+# the marks before and after the text of a call's line, and the least that is left for it
+LINE_MARKS = 7
+LINE_MIN = 40
 # rows in the shared live region: only the focused creature shows them
 LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 # a new transcript entry (or turn) freezes the live <ui> blocks above it, inline (D26)
@@ -101,6 +97,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         focused: bool = True,
         row: LiveRow | None = None,
         doc: "Transcript | PlaceAbove | None" = None,
+        columns: Callable[[], int] = lambda: 80,
     ):
         self.app = app
         self.creature_id = creature_id
@@ -108,6 +105,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self.on_change = on_change
         self.collapse_tools = collapse_tools
         self.batch_size = batch_size
+        # how wide the conversation is drawn now
+        self.columns = columns
         self.usage = Usage()
         self.jobs: dict[str, Job] = {}
         # tool calls that took a while, newest last
@@ -195,13 +194,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
     # -- dispatch -------------------------------------------------------
 
     def render(self, method: str, *args: Any) -> None:
-        """Draws into this creature's document, shown or not; counts unread while not."""
+        """Draws into this creature's document, shown or not."""
         if not self.focused:
             if method in LIVE_ONLY:
                 return
-            if method in UNREAD_KINDS:
-                self.unread += 1
-                self.on_change()
+            if method == "inbound":
+                self._new_message()
         if method in FREEZE_ON and self._lingering and self._inline():
             self.freeze_blocks()
         if method in FREEZE_ON and self._inline():
@@ -210,6 +208,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             self._question_passed(method, args, self._inline())
         self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
+
+    def _new_message(self) -> None:
+        """An answer or a message to the creature begins: unread while it is not shown."""
+        if not self.focused:
+            self.unread += 1
+            self.on_change()
 
     def set_focused(self, focused: bool, note: str | None = None) -> None:
         """Shows this creature's document (``note``: inline, the divider written before it) or
@@ -349,9 +353,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             focused=False,
             row=self._row,
             doc=place,
+            columns=self.columns,
         )
         view.media = self.media
         return Above(self, view, place)
+
+    def room(self, beside: str = "") -> int:
+        """The cells one line of a call has for its text, with ``beside`` in the same line."""
+        return max(LINE_MIN, self.columns() - LINE_MARKS - cell_len(beside))
 
     def take_open(self, other: "CreatureView") -> None:
         """Take over the ``<ui>`` blocks and lines of ``other`` that can still be used."""
@@ -386,9 +395,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         # closes an open run first, so later calls never join a batch above the divider
         self._assistant_end()
         self._seal(
-            Cell(
-                role="system", icon="─", children=[Text(f"── {label} ──", tone="muted")]
-            )
+            Cell(role="system", icon="─", children=[Text(f"{label} ─", tone="muted")])
         )
 
     def _user_message(
@@ -460,6 +467,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             self._inbound_end()
             self._runs.end()
             self._assistant = self.doc.add(Cell(role="assistant", stream_flush=True))
+            self._new_message()
             self._reply = ReplyStream(
                 self.app, self._assistant, self.ui, self._next_turn
             )
@@ -618,6 +626,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
             cell.update(summary=note)
 
+    def _tool_asks(self, job_id: str, asks: bool) -> None:
+        """The call waits for the user, or goes on."""
+        cell = self._cells.get(job_id)
+        if cell is not None:
+            cell.update(summary=say("waiting for your answer") if asks else "")
+
     def _tool_end(
         self,
         job_id: str,
@@ -640,10 +654,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
+        room = self.room(name if cell is None else "")
         summary = (
-            one_line(error, 70)
+            one_line(error, room)
             if error
-            else tool_summary(name, args, output, self.media)
+            else tool_summary(name, args, output, self.media, room)
         )
         if cell is None:
             self._runs.done(job_id)

@@ -65,7 +65,7 @@ export default {
   "settings.moduleInfo.plugin.sandbox": "控制文件、网络和子进程的访问权限。",
   "settings.moduleInfo.plugin.budget": "设置轮次、运行时长和工具调用次数的上限。",
   "settings.moduleInfo.plugin.compact.auto":
-    "令牌用量较高时启动后台压缩；关闭后，生物仍在轮次边界检查压缩，子智能体不再自动触发。",
+    "Token 用量较高时启动后台压缩；关闭后，生物仍在轮次边界检查压缩，子智能体不再自动触发。",
   "settings.moduleInfo.plugin.goal": "提供可选的 /goal 命令和基于驱动的目标提示。",
   "settings.moduleInfo.plugin.ui.apps": "让生物把页面、文档、代码和图片放到聊天旁边的画布上。",
   "settings.moduleInfo.plugin.ui.declarative": "在回复中展示表格、图表、示意图和控件。",
@@ -102,9 +102,9 @@ export default {
   "settings.moduleField.syscall.label": "子进程能力",
   "settings.moduleField.syscall.doc": "子进程操作的能力范围标记。",
   "settings.moduleField.env.label": "环境变量",
-  "settings.moduleField.env.doc": "子进程使用环境变量的方式。",
+  "settings.moduleField.env.doc": "目前只会记录：无论这里怎么选，命令都会得到全部环境变量。",
   "settings.moduleField.tmp.label": "临时目录",
-  "settings.moduleField.tmp.doc": "子进程临时目录的处理方式。",
+  "settings.moduleField.tmp.doc": "目前只会记录：命令使用系统的临时目录。",
   "settings.moduleField.fs_deny.label": "禁止访问的路径",
   "settings.moduleField.fs_deny.doc": "即使允许更广的文件访问，仍禁止访问这些路径。",
   "settings.moduleField.network_allowlist.label": "允许访问的主机",
@@ -121,9 +121,9 @@ export default {
   "settings.moduleField.blocked_tools.doc": "在执行前拦截这些工具名。",
   "settings.moduleField.turn_budget.label": "轮次预算",
   "settings.moduleField.turn_budget.doc":
-    "填写 {soft, hard}，hard > 0 时启用。YAML 也支持 [soft, hard]，此编辑器使用对象格式。",
+    "以 {soft, hard} 设置模型调用次数：soft 只提醒，到 hard 就不能再用工具。没有 hard 时只提醒。",
   "settings.moduleField.walltime_budget.label": "时长预算（秒）",
-  "settings.moduleField.walltime_budget.doc": "以 {soft, hard} 设置运行时长上限；留空禁用。",
+  "settings.moduleField.walltime_budget.doc": "以 {soft, hard} 设置模型调用所花的秒数；留空禁用。",
   "settings.moduleField.tool_call_budget.label": "工具调用预算",
   "settings.moduleField.tool_call_budget.doc":
     "以 {soft, hard} 设置累计工具调用次数上限；留空禁用。",
@@ -136,6 +136,9 @@ export default {
   "settings.moduleField.surface.label": "确认显示位置",
   "settings.moduleField.surface.doc": "确认请求出现的位置。",
   "settings.moduleField.size.placeholder": "auto 或 宽x高",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "回答时间（秒）",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "提议等待你回答的时间，5 到 600 秒。留空为 120 秒。",
   "settings.moduleInfo.plugin.sandbox.backend.label": "执行模式",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "自动：阻止违规操作；审计：仅记录；关闭：完全禁用。",

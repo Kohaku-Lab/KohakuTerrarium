@@ -119,6 +119,8 @@ function askToStop(session, at) {
 }
 
 function requestDelete(at = null) {
+  // One that did not come back is dismissed instead, in its details.
+  if (view.selected?.item?.notBack) return void canvasEl.value?.openNode(view.selection.id, "details")
   const request = deleteRequestForSelection(view, actions, t)
   if (!request) return
   const { id } = view.selection

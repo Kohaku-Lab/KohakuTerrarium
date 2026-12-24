@@ -737,6 +737,10 @@ class TestApiTerrariumJourney:
             assert resp.status_code == 200
             late = _drain_until(chat_ws, lambda f: f.get("channel") == "late")
             assert (late["type"], late["content"]) == ("channel_message", "hello")
+        client.put(
+            f"/api/sessions/{session_id}/creatures/{carol_id}/memory",
+            json={"name": "project", "text": "old note"},
+        ).raise_for_status()
 
         with SessionReader(tmp_path / "sessions" / f"{session_id}.kohakutr") as reader:
             carol_events = reader.events("carol")
@@ -809,6 +813,36 @@ class TestApiTerrariumJourney:
         # The merged graph pools the channels from both recipes.
         merged_channels = {c["name"] for c in graphs[survivor]["channels"]}
         assert {"relay", "relay2"} <= merged_channels
+
+        recreated = client.post(
+            f"/api/sessions/active/{survivor}/creatures",
+            json={"name": "carol", "config_path": str(creature_dir)},
+        ).json()["creature_id"]
+        assert recreated != carol_id
+        for address in (recreated, "carol"):
+            base = f"/api/sessions/{survivor}/creatures/{address}"
+            assert not any(
+                e["type"] == "user_input"
+                for e in client.get(f"{base}/history").json()["events"]
+            )
+            assert client.get(f"{base}/memory").json()["notes"] == []
+        with client.websocket_connect(
+            f"/ws/sessions/{survivor}/creatures/carol/chat"
+        ) as chat_ws:
+            _drain_until(chat_ws, lambda f: f.get("activity_type") == "session_info")
+            assert _stream_turn(chat_ws, "new request", target=recreated)
+        hits = client.get(
+            f"/api/sessions/{survivor}/search",
+            params={"mode": "fts", "agent": "carol", "q": "request"},
+        ).json()["results"]
+        assert {hit["agent"] for hit in hits} == {recreated}
+        saved_carol = client.get(f"/api/sessions/{survivor}/history/carol").json()
+        assert [
+            e["content"] for e in saved_carol["events"] if e["type"] == "user_input"
+        ] == ["keep Carol's history"]
+        client.delete(
+            f"/api/sessions/active/{survivor}/creatures/{recreated}"
+        ).raise_for_status()
 
         # 8c. Drive record surface — the web Drives panel's own calls against
         #     the live survivor graph (design §12.3): create -> redacted list ->

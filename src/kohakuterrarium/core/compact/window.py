@@ -77,6 +77,10 @@ async def rescue_overflow(manager: Any, host: Any) -> list[dict[str, Any]] | Non
     await manager.wait_for_current()
     if host is None:
         return None
+    before_send = getattr(host, "before_send", None)
+    if callable(before_send):
+        before_send()
+        host.renew_request_tools()
     messages = host.conversation.to_messages(slips=True)
     pins = getattr(host, "pinned", None)
     return pins.apply(messages) if pins is not None else messages

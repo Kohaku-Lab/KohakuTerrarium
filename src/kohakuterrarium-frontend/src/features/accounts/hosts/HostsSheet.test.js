@@ -64,6 +64,7 @@ describe("the list", () => {
     expect(at(`host-${id}`).textContent).toContain("Connected · ann")
     expect(at(`host-${gone}`).textContent).toContain("No answer")
     at(`host-${id}`).querySelector("[data-test=host-use]").click()
+    await flushPromises()
     expect(hosts.activeHostId).toBe(id)
     expect(page.emitted("close")).toHaveLength(1)
   })

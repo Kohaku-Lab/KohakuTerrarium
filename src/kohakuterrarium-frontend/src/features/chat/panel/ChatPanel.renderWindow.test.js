@@ -32,13 +32,11 @@ afterEach(() => {
 })
 
 describe("ChatPanel long-session performance", () => {
-  function mountPanel(chat, { groupId = null } = {}) {
+  function mountPanel(chat) {
     chat._instanceId = "graph_1"
     chat._instanceGraphId = "graph_1"
     if (!chat.activeTab) chat.activeTab = "kohaku"
     if (!chat.tabs.length) chat.tabs = ["kohaku"]
-    chat.commandInventoryByTab = { kohaku: { commands: [], skills: [] } }
-    chat._commandInventoryFetchedAtByTab = { kohaku: Date.now() }
     return mountChatPanel({
       props: {
         instance: {
@@ -46,7 +44,6 @@ describe("ChatPanel long-session performance", () => {
           graph_id: "graph_1",
           creatures: [{ name: "kohaku", status: "idle" }],
         },
-        groupId,
       },
       global: {
         provide: { chatStore: chat },
@@ -55,7 +52,6 @@ describe("ChatPanel long-session performance", () => {
             props: ["message", "prevMessage", "messageIdx", "tabId"],
             template: '<div class="chat-message-stub">{{ message?.id }}</div>',
           },
-          ModelSwitcher: true,
           SiteChip: true,
           StatusDot: true,
         },
@@ -459,55 +455,20 @@ describe("ChatPanel long-session performance", () => {
       role: index % 2 ? "assistant" : "user",
       content: `review ${index}`,
     }))
-    chat.commandInventoryByTab.reviewer = { commands: [], skills: [] }
-    chat._commandInventoryFetchedAtByTab.reviewer = Date.now()
-    const groupId = chat.enableGroups()
-    const wrapper = mountPanel(chat, { groupId })
+    const wrapper = mountPanel(chat)
     await flushPromises()
 
     await wrapper.find("button.kt-transcript-earlier").trigger("click")
     await flushPromises()
     expect(renderedIds(wrapper)[0]).toBe("m_50")
 
-    chat.setGroupActiveTab(groupId, "reviewer")
+    chat.setActiveTab("reviewer")
     await flushPromises()
     expect(renderedIds(wrapper)[0]).toBe("r_0")
 
-    chat.setGroupActiveTab(groupId, "kohaku")
+    chat.setActiveTab("kohaku")
     await flushPromises()
     expect(renderedIds(wrapper)[0]).toBe("m_50")
-    wrapper.unmount()
-  })
-
-  it("restores history and scroll state independently when a panel changes groups", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 450)
-    const firstGroupId = chat.enableGroups()
-    const secondGroupId = chat.addGroup(["kohaku"], "kohaku")
-    chat.groups[firstGroupId].tabs = ["kohaku"]
-    chat.groups[firstGroupId].activeTab = "kohaku"
-    const wrapper = mountPanel(chat, { groupId: firstGroupId })
-    await flushPromises()
-
-    await wrapper.find("button.kt-transcript-earlier").trigger("click")
-    await flushPromises()
-    expect(renderedIds(wrapper)[0]).toBe("m_50")
-
-    const viewport = wrapper.find(".chat-messages-viewport").element
-    Object.defineProperty(viewport, "scrollHeight", { configurable: true, value: 1000 })
-    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 200 })
-    viewport.scrollTop = 300
-
-    await wrapper.setProps({ groupId: secondGroupId })
-    await flushPromises()
-    expect(renderedIds(wrapper)[0]).toBe("m_250")
-
-    viewport.scrollTop = 700
-    await wrapper.setProps({ groupId: firstGroupId })
-    await flushPromises()
-
-    expect(renderedIds(wrapper)[0]).toBe("m_50")
-    expect(viewport.scrollTop).toBe(300)
     wrapper.unmount()
   })
 })

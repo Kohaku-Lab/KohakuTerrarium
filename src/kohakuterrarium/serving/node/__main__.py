@@ -71,7 +71,6 @@ async def _run(order: NodeOrder, pipe: int) -> None:
         except RuntimeError:
             pass
 
-    signal.signal(signal.SIGTERM, end)
     threading.Thread(target=_watch_host, args=(pipe, end), daemon=True).start()
     await run_node(order, ends)
 
@@ -79,8 +78,11 @@ async def _run(order: NodeOrder, pipe: int) -> None:
 def main() -> int:
     # It would send programs that creatures start to the environment of this one.
     os.environ.pop(VENV_LAUNCHER, None)
-    # Ctrl+C reaches every process of a terminal, and the host decides what it means.
-    signal.signal(signal.SIGINT, lambda *_: None)
+    # Ctrl+C, a closed terminal and a stopped service reach every process of the server.
+    # The host decides what they mean, and its end of the pipe tells.
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: None)
     if (taken := _take_order()) is None:
         return 0
     order, pipe = taken

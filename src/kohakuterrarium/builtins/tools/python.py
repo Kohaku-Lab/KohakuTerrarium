@@ -10,6 +10,7 @@ import io
 import os
 import sys
 import traceback
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.bash.bash import (
@@ -23,6 +24,7 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     terminate_process_tree,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.tool.folder import command_place
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
 from kohakuterrarium.utils.logging import get_logger
@@ -82,10 +84,10 @@ class PythonTool(BaseTool):
 
         logger.debug("Executing Python code", code_length=len(code))
 
-        if context and getattr(context, "working_dir", None):
-            cwd = str(context.working_dir)
-        else:
-            cwd = self.config.working_dir or os.getcwd()
+        cwd, place = command_place(self, context)
+        if not Path(cwd).is_dir():
+            return ToolResult(error=f"The folder to run in is not there: {cwd}")
+        env = {**os.environ, **self.config.env} if self.config.env else None
 
         # Embedded Android runtimes cannot spawn ``sys.executable`` without ART
         # permission failures, so isolation is traded for tool availability.
@@ -100,8 +102,10 @@ class PythonTool(BaseTool):
                 result = await runner.run_subprocess_exec(
                     python_cmd,
                     cwd=cwd,
+                    env=env,
                     timeout=_wait_timeout(timeout),
                     max_output_bytes=self.config.max_output or None,
+                    **place,
                 )
                 output = (result.get("stdout", b"") + result.get("stderr", b"")).decode(
                     "utf-8", errors="replace"
@@ -122,6 +126,7 @@ class PythonTool(BaseTool):
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.STDOUT,
                     cwd=cwd,
+                    env=env,
                 )
 
                 try:
