@@ -1,7 +1,7 @@
-"""The files a conversation names: a creature's working directory and its artifacts.
+"""The files a conversation names: on the machine of a creature, and its artifacts.
 
-Paths come from chat text and inline UI blocks, so they are untrusted. A path
-that names anything outside those two places is refused.
+Paths come from chat text and inline UI blocks, so they are untrusted: what the caller
+may not read is refused, and so is a share that is not part of the working directory.
 """
 
 import asyncio
@@ -32,28 +32,38 @@ _UNSAFE_NAME_RE = re.compile(r'[<>:"|?*\x00-\x1f]')
 _ACTIVE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 
 
-def resolve_in_root(root: Path, raw: str) -> Path:
-    """Resolve ``raw`` against ``root``; anything not inside ``root`` is refused."""
+def resolve_from(root: Path, raw: str) -> Path:
+    """The path ``raw`` names, starting at ``root``; it may lead out of it.
+
+    A share outside ``root`` is refused before anything connects to its server.
+    """
     text = raw.strip()
     if not text or "\0" in text:
         raise WorkspaceFileError("invalid", "The file path is not valid.")
-    outside = WorkspaceFileError(
-        "outside", f"{text} is outside this creature's working directory."
-    )
     on_share = text.replace("\\", "/").startswith("//")
     if on_share and not _lexically_inside(root, text):
-        raise outside
+        raise _outside(text)
     if _SCHEME_RE.match(text) or _names_a_stream(root, text):
         raise WorkspaceFileError("invalid", f"{text} is not a file path.")
     try:
         path = Path(text).expanduser() if text[:2] in ("~/", "~\\") else Path(text)
-        resolved = real_path(root / path)
-        resolved.relative_to(real_path(root))
-    except ValueError:
-        raise outside from None
-    except (OSError, RuntimeError):
+        return real_path(root / path)
+    except (OSError, RuntimeError, ValueError):
         raise WorkspaceFileError("invalid", "The file path is not valid.") from None
-    return resolved
+
+
+def resolve_in_root(root: Path, raw: str) -> Path:
+    """:func:`resolve_from`; anything not inside ``root`` is refused."""
+    path = resolve_from(root, raw)
+    if not path.is_relative_to(real_path(root)):
+        raise _outside(raw.strip())
+    return path
+
+
+def _outside(text: str) -> WorkspaceFileError:
+    return WorkspaceFileError(
+        "outside", f"{text} is outside this creature's working directory."
+    )
 
 
 def _lexically_inside(root: Path, text: str) -> bool:
@@ -110,7 +120,7 @@ def _resolve(creature: Any, raw: str, check: PathCheck) -> Path:
             raise WorkspaceFileError(
                 "missing", "The artifact is not part of this session."
             ) from None
-    path = resolve_in_root(_working_dir(agent), raw)
+    path = resolve_from(_working_dir(agent), raw)
     check(path)
     if path.is_dir():
         raise WorkspaceFileError("directory", f"{raw} is a folder.")

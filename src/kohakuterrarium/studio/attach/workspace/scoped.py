@@ -1,8 +1,8 @@
-"""Files of one creature: its working directory and its session's artifacts.
+"""Files named in the conversation of one creature, and its session's artifacts.
 
 Paths come from chat text and inline UI blocks, so they are untrusted. The machine
-that runs the creature resolves them, refuses all that lies outside those two places
-and judges the rest for the caller: ``private_closed`` keeps the own data of
+that runs the creature resolves them, relative ones in its working directory, and
+judges them for the caller: ``private_closed`` keeps the own data of
 KohakuTerrarium closed, except for the caller's places ``here`` on this computer.
 """
 
