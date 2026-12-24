@@ -57,7 +57,7 @@ class LocalHistoryServiceMixin:
             "session_id": creature.graph_id,
             "branch_view": encode_branch_view(selected_branch_view(creature.agent)),
         }
-        envelope["saving"] = not getattr(store, "waits_for_file", False)
+        envelope["saving"] = getattr(store, "unsaved_since", None) is None
         # Taken in the same step that queues the read, so both describe one moment.
         if kwargs.get("before") is None and (tail := _live_tail(creature.agent)):
             envelope["live"] = tail

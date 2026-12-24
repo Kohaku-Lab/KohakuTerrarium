@@ -176,9 +176,14 @@ async def test_a_second_time_is_told_again(tmp_path):
         page = StreamOutput("alice", frames, [], agent=creature.agent)
         creature.agent.output_router.add_secondary(page)
         path = engine._session_stores[creature.graph_id].path
+        service = LocalTerrariumService(engine)
         for words in ("the first time", "the second time"):
             with _full(path):
                 await _say(creature, words)
+                history = await service.chat_history(creature.creature_id)
+                page_now = await service.chat_history_page(creature.creature_id)
+                for events in (history["events"], page_now["events"]):
+                    assert len(_unsaved(events)) == 1
             await wait_until(partial(_is_on_disk, path, words), what=words)
             await _notes(frames)
 

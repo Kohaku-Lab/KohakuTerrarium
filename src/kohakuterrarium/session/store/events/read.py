@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from kohakuterrarium.session.file_note import is_saving_note
+from kohakuterrarium.session.file_note import is_over
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
 from kohakuterrarium.session.store.events.paths import (
     freeze_path,
@@ -31,7 +31,7 @@ class EventReadMixin:
     written_namespaces: Callable[[], list[str] | None]
     events: Any
     # Owned by the store handle.
-    waits_for_file: bool
+    unsaved_since: float | None
 
     def get_events(self, agent: str, since_event_id: int | None = None) -> list[dict]:
         """Get events for an agent, ordered by sequence.
@@ -130,8 +130,8 @@ class EventReadMixin:
         events = dedupe_adjacent_duplicate_events(
             self.get_events(agent, since_event_id=since_event_id)
         )
-        if not self.waits_for_file:
-            events = [event for event in events if not is_saving_note(event)]
+        since = self.unsaved_since
+        events = [event for event in events if not is_over(event, since)]
         return normalize_resumable_events(events, live_job_ids=live_job_ids)
 
     def get_all_events(self) -> list[tuple[str, dict]]:

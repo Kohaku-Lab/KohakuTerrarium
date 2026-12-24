@@ -19,10 +19,12 @@ NOT_SAVED = "not_saved"
 SAVED_AGAIN = "session_saved"
 
 
-def is_saving_note(event: dict) -> bool:
-    """Whether an event tells of a failed write. In the file it is saved with the rest,
-    so it holds only while rows wait for the file."""
-    return event.get("type") == FILE_NOTE and event.get("kind") == NOT_SAVED
+def is_over(event: dict, unsaved_since: float | None) -> bool:
+    """Whether an event tells of a write that failed and was made up for. Rows wait for
+    the file since ``unsaved_since``; None when all are in it."""
+    if event.get("type") != FILE_NOTE or event.get("kind") != NOT_SAVED:
+        return False
+    return unsaved_since is None or event.get("ts", 0) < unsaved_since
 
 
 def file_note_text(note: dict) -> str:

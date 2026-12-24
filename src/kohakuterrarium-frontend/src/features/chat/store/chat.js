@@ -6715,7 +6715,8 @@ const _chatStoreOptions = {
      * per-tab lookup indexes.
      */
     _setMessages(tab, next) {
-      if (!this.unsavedByTab[tab]) next = next?.filter((row) => !isSavingNote(row))
+      const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
+      next = next?.filter((row) => row === holds || !isSavingNote(row))
       const prev = this.messagesByTab[tab]
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()

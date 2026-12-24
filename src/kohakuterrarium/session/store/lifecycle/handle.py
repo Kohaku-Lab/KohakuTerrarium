@@ -83,9 +83,9 @@ class StoreHandleMixin:
         return self._readonly
 
     @property
-    def waits_for_file(self) -> bool:
-        """Whether rows wait in memory because the file cannot be written."""
-        return self._writes.failure is not None
+    def unsaved_since(self) -> float | None:
+        """Since when rows wait in memory because the file cannot be written, or None."""
+        return self._writes.since
 
     @property
     def is_ready(self) -> bool:
