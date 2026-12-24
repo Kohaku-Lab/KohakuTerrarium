@@ -74,4 +74,33 @@ def class_of_module(source: str, kind: str, *named: str | None) -> str | None:
     return found[0] if found else None
 
 
-__all__ = ["class_of_module", "classes_of", "loadable_names", "tool_functions"]
+def class_description(source: str, name: str) -> str:
+    """What the class or tool function ``name`` says of itself as plain text, else ""."""
+    for node in _body(source):
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == name
+        ):
+            return (ast.get_docstring(node) or "").split("\n\n")[0].replace("\n", " ")
+    klass = next((one for one in classes_of(source) if one.name == name), None)
+    for node in klass.body if klass else []:
+        match node:
+            case (
+                ast.Assign(targets=[ast.Name(id="description")], value=value)
+                | ast.AnnAssign(target=ast.Name(id="description"), value=value)
+                | ast.FunctionDef(
+                    name="description", body=[*_, ast.Return(value=value)]
+                )
+            ):
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    return value.value
+    return ""
+
+
+__all__ = [
+    "class_description",
+    "class_of_module",
+    "classes_of",
+    "loadable_names",
+    "tool_functions",
+]

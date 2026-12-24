@@ -35,6 +35,7 @@ from kohakuterrarium.studio.persistence.projects.store import (
     update_document,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from kohakuterrarium.studio.raising.record import studio_folder
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
@@ -82,13 +83,17 @@ def _viewer(
 ) -> Callable[[dict[str, Any]], ProjectView]:
     """Makes the view of a projects document over the sessions as they are now.
 
-    The folders in which Gems live are no projects.
+    The folders in which Gems live and creatures are tried are no projects.
     """
     made = partial(
         ProjectView,
         groups=index.location_counts(),
         live=tuple(live),
-        no_projects=[str(gems_folder(folder)) for folder in index.folders],
+        no_projects=[
+            str(kept(folder))
+            for folder in index.folders
+            for kept in (gems_folder, studio_folder)
+        ],
     )
 
     def view_of(document: dict[str, Any]) -> ProjectView:

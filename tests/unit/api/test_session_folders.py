@@ -57,6 +57,8 @@ ROUTES: dict[tuple[str, str], dict] = {
         "path": "/history/alice/detail",
         "params": {"stream": "nope", "ref": "x", "history_id": "x"},
     },
+    ("GET", "/questions/since"): {},
+    ("POST", "/questions/{question}/decline"): {"path": "/questions/q1/decline"},
     ("GET", "/tree"): {},
     ("GET", "/summary"): {},
     ("GET", "/exchanges"): {},

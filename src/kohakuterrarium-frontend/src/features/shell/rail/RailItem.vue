@@ -29,7 +29,7 @@
     <button type="button" class="w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" :marks="marked" @end="endConversation" @mark="mark" />
+      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" :marks="marked" @end="endConversation" @leave="keepOf" @mark="mark" />
     </Teleport>
   </div>
 </template>
@@ -53,6 +53,7 @@ import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { runActionMenuId } from "@/ext/kinds/actions"
 import { useRailTurn } from "@/features/shell/rail/useRailTurn"
+import { useLeaving } from "@/features/shell/leaving/useLeaving"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { asksOf } from "@/features/shell/waiting/asks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -131,9 +132,19 @@ function runMenuChoice(id) {
       return onDetach()
     case "end":
       return void endConversation()
+    case "make-creature":
+    case "save-team":
+      return void keepOf(id)
     default:
       return void runActionMenuId(id, { id: props.instance.id ?? "", name: props.instance.config_name || "" })
   }
+}
+
+const { saveTeam, makeCreature } = useLeaving()
+
+function keepOf(id) {
+  const { runtime_id: session, creatures } = props.instance
+  return id === "save-team" ? saveTeam(session) : makeCreature(session, creatures[0].creature_id)
 }
 
 async function openMenu(position) {

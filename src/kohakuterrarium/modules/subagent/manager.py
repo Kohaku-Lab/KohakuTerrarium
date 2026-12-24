@@ -316,6 +316,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             strict=self._strict,
             init_plugins=self._init_plugins,
         )
+        if plugins is not None and self._parent_plugins is not None:
+            plugins.set_failure_callback(self._parent_plugins.note_failure)
         llm = self._model_for(config, models)
         if snapshot is not None and llm is self.llm:
             raise ValueError(

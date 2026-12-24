@@ -202,7 +202,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     read.value = Math.max(0, read.value - held)
   })
   useComingBack(rows, () => fetchSessions(false, true))
-  useServerChanged(["returns"], () => fetchSessions(false, true))
+  useServerChanged(["returns", "saved_sessions", "projects"], () => fetchSessions(false, true))
   watch(
     () => marks.version,
     () => fetchKnown(true),

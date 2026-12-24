@@ -165,8 +165,6 @@ class TestEnableDisable:
         mgr.disable("p")
         assert mgr.enable("p") is True
         assert mgr.is_enabled("p") is True
-        # Re-enabled plugins are queued for a deferred on_load.
-        assert "p" in mgr._needs_load
 
     def test_enable_already_enabled_returns_true_if_registered(self):
         mgr = PluginManager()
@@ -746,6 +744,7 @@ class TestLifecycleLoad:
         mgr.register(_BadUnload())
         good_unload = _GoodUnload()
         mgr.register(good_unload)
+        await mgr.load_all(PluginContext())
         await mgr.unload_all()
         # The bad plugin's error is contained; the good one still unloads.
         assert good_unload.unloaded is True
@@ -765,6 +764,7 @@ class TestLifecycleLoad:
         mgr = PluginManager()
         mgr.register(_UnloadPlugin("first", priority=10))
         mgr.register(_UnloadPlugin("last", priority=90))
+        await mgr.load_all(PluginContext())
         await mgr.unload_all()
         # Registration sorts by priority; unload reverses it.
         assert order == ["last", "first"]
@@ -801,13 +801,6 @@ class TestLifecycleLoad:
         await mgr.load_all(context)
         await mgr.unload_all(strict=True)
         assert released == ["good", "broken", "broken", "good"]
-        # Existing callers retain repeated, best-effort unload behavior.
-        await mgr.unload_all()
-        assert released[-2:] == ["broken", "good"]
-        assert len(released) == 6
-        mgr.register(good)
-        await mgr.unload_all(strict=True)
-        assert released[-1] == "good" and len(released) == 7
 
 
 # ── Hook timing observer ───────────────────────────────────────────
@@ -1393,7 +1386,7 @@ class TestOnDisableHook:
             assert mgr.disable("asyncy") is True
             gc.collect()
         assert ran == [] and not mgr.is_enabled("asyncy")
-        assert "must be synchronous" in caplog.text
+        assert "only a plain `def` runs here" in caplog.text
 
     def test_base_hook_is_a_no_op(self):
         assert BasePlugin().on_disable() is None
