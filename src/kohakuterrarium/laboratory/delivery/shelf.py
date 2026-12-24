@@ -7,7 +7,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from kohakuterrarium.utils.file.computer import is_cut_off
 from kohakuterrarium.utils.file.hold import FileHold
@@ -33,6 +33,13 @@ class Shelved:
 
     number: int
     message: dict[str, Any]
+
+
+class _Done(NamedTuple):
+    """What one statement gave."""
+
+    rows: list[tuple[Any, ...]]
+    number: int | None
 
 
 class MessageShelf:
@@ -61,7 +68,7 @@ class MessageShelf:
             return None
         order = "INSERT INTO waiting (line, message) VALUES (?, ?)"
         done = self._run(order, line, text, make=True)
-        return done.lastrowid if done is not None else None
+        return done.number if done is not None else None
 
     def change(self, number: int, message: Mapping[str, Any]) -> None:
         """Replace the content of a message; it keeps its place."""
@@ -74,15 +81,15 @@ class MessageShelf:
 
     def is_gone(self, number: int) -> bool:
         """Whether another process on the same file took a message off."""
-        row = self._run("SELECT count(*) FROM waiting WHERE number = ?", number)
-        return row is not None and row.fetchone()[0] == 0
+        done = self._run("SELECT 1 FROM waiting WHERE number = ?", number)
+        return done is not None and not done.rows
 
     def everything(self, line: str) -> list[Shelved]:
         """The messages of a line in order; one that cannot be read is left out."""
         order = "SELECT number, message FROM waiting WHERE line = ? ORDER BY number"
-        rows = self._run(order, line)
+        done = self._run(order, line)
         found = []
-        for number, text in rows.fetchall() if rows is not None else ():
+        for number, text in done.rows if done is not None else ():
             try:
                 found.append(Shelved(number, json.loads(text)))
             except ValueError:
@@ -106,8 +113,11 @@ class MessageShelf:
 
     def _run(
         self, order: str, *values: Any, make: bool = False, again: bool = True
-    ) -> Any:
-        """Run one statement; ``None`` without a file, unless ``make`` makes it."""
+    ) -> _Done | None:
+        """Run one statement; ``None`` without a file, unless ``make`` makes it.
+
+        Its rows are read under the lock: the same statement of another thread ends it.
+        """
         with self._lock:
             if self._closed or not (self._db or make or self.path.exists()):
                 return None
@@ -116,7 +126,8 @@ class MessageShelf:
                     hold = FileHold(self.path)
                     self._db, self._hold = self._opened(), hold
                     hold.take()
-                return self._db.execute(order, values)
+                cursor = self._db.execute(order, values)
+                return _Done(cursor.fetchall(), cursor.lastrowid)
             except (OSError, sqlite3.Error) as exc:
                 if self._db is not None and is_cut_off(exc, self.path):
                     # Its file had gone away, and may be back.
