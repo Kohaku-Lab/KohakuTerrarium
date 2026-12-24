@@ -40,8 +40,9 @@ class _Counts:
             self.last_active = last_active
 
     def public_counts(self) -> dict[str, Any]:
+        """The numbers of a list; a running session counts before it is saved."""
         return {
-            "session_count": self.session_count,
+            "session_count": max(self.session_count, self.running_count),
             "running_count": self.running_count,
             "last_active": self.last_active or None,
         }
