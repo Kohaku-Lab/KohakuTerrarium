@@ -10,8 +10,8 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.events.tally import event_failed, event_turn
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.session.store.events.tally import event_failed, event_turn
 
 #: Fields copied onto each span. Everything else (content, output, …) is
 #: dropped so the payload stays proportional to event count, not bytes.
