@@ -1,7 +1,7 @@
 <template>
   <span ref="root" class="acting" :style="{ width: `${size}px`, height: `${size}px` }" :data-playing="playing" aria-hidden="true">
     <span ref="box" class="acting__box">
-      <img ref="still" :src="look.files.still" alt="" draggable="false" />
+      <img ref="still" :src="look.files.still || undefined" alt="" draggable="false" />
       <canvas ref="sheet" class="acting__sheet" />
     </span>
   </span>
@@ -40,9 +40,11 @@ const here = new Map()
 /** Whether the picture of a loop is here; asking for it fetches it. */
 function ready(name) {
   if (!here.has(name)) {
+    const address = props.look.files[name]
+    if (!address) return false
     here.set(name, false)
     const image = new Image()
-    image.src = props.look.files[name]
+    image.src = address
     image.decode().then(
       () => here.set(name, image),
       () => here.delete(name),

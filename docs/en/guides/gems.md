@@ -124,6 +124,35 @@ there it gives you the link. Saved sessions are deleted on the page only.
 
 An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
 
+## A picture of your own
+
+KT draws a Gems as one of its small dragon girls. To use your own drawing, open its row →
+**Settings** → **Picture** → **Your own** (the first step when you set one up). Choose a
+zip file with all pictures, or one picture after the other; on a phone that is easier.
+You see it act before you take it. **Download an example** on that page gives you a zip
+file that works, to replace the pictures in.
+
+| Picture | Name in the zip file | |
+|---|---|---|
+| Still | `still.png` | needed: stands there when nothing moves |
+| Working | `working.webp` | needed: moves while it works |
+| Waiting | `waiting.webp` | calls you when it has a question |
+| Idle | `idle.webp` | moves now and then |
+| Sleeping | `sleeping.webp` | after three minutes without anything |
+| Face | `face.png` | for small places; KT cuts one out of the still picture otherwise |
+
+- PNG, WebP or GIF; the moving ones are animated WebP, GIF or APNG. The endings may differ
+  from those in the table.
+- Leave the ground transparent and draw all of them on a canvas of the same size: then
+  the figure keeps its place and size from one to the next. What reaches beyond the still
+  picture may do so, up to a third above it.
+- Each up to 20 MB, 4096 pixels wide and high and 300 frames; a zip file up to 60 MB.
+
+KT keeps no file as you gave it: it draws the frames anew, smaller. The pictures belong to
+your account and lie in `looks` beside its sessions. In a terminal the id of a picture is
+its name with `own-` before it: `kt gems set Ruby look=own-kitty`. When you delete one,
+each Gems that had it gets one of KT's pictures. Live2D models cannot be used yet.
+
 ## How it tells you
 
 What a Gems found out always stands in its diary. While KT is open or in the tray, a

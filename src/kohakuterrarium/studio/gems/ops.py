@@ -62,6 +62,12 @@ async def remove(host: GemHost, *, gem_id: str) -> None:
     await host.remove(gem_id)
 
 
+@hosts.op("remove_look")
+async def remove_look(host: GemHost, *, look: str) -> dict[str, str]:
+    """Remove a look the user made; the new looks of the Gems that had it."""
+    return await host.remove_look(look)
+
+
 # One of them
 
 

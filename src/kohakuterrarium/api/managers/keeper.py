@@ -45,6 +45,10 @@ class AccountManagers:
         """Run the operation ``name`` of their :class:`studio.manage.hosts.Hosts`."""
         return await self._keeper.ask(self._user, name, **args)
 
+    def session_dirs(self) -> list[Path]:
+        """Where the sessions of the account are, the present place first."""
+        return self._keeper.session_dirs(self._user)
+
 
 class Keeper:
     """The managers of one kind in a server, by account.
@@ -193,9 +197,13 @@ class Keeper:
     def _folder(self, user: User | None) -> Path:
         return Path(_session_dir()) if user is None else _user_session_dir(user.id)
 
-    def _needed_by(self, user: User | None) -> bool:
+    def session_dirs(self, user: User | None) -> list[Path]:
+        """Where the sessions of an account are, the present place first."""
         earlier = [] if user is None else earlier_session_dirs(user)
-        return any(map(self._has_saved, [self._folder(user), *earlier]))
+        return [self._folder(user), *earlier]
+
+    def _needed_by(self, user: User | None) -> bool:
+        return any(map(self._has_saved, self.session_dirs(user)))
 
     def _account(self, user: User | None, service: Any) -> dict[str, Any]:
         """What the operations have to know of an account."""
