@@ -2654,6 +2654,8 @@ const _chatStoreOptions = {
     _reconnectDelay: RECONNECT_MS,
     /** @type {(() => void) | null} Ends the wait for the session's machine. */
     _machineWatchStop: null,
+    /** @type {boolean} No connection was open yet since the session was opened here. */
+    awaitsFirstConnection: false,
     /** Whether the creature's machine spoke over the present connection. */
     _chatHeard: false,
     /** @type {number | null} Timer that asks again for the messages that wait. */
@@ -3037,6 +3039,7 @@ const _chatStoreOptions = {
       }
       if (this._instanceId !== instance.id) this._forgetSentInputs()
       this._cleanup()
+      this.awaitsFirstConnection = true
       const generation = ++this._instanceGeneration
       this._instanceId = instance.id
       this._instanceHostId = hostId
@@ -3467,7 +3470,8 @@ const _chatStoreOptions = {
       }
       const connected = this._ws?.readyState === WebSocket.OPEN
       const away = !!this.awayByTab[tab] || this._isOffSocket(tab)
-      if (!tab.startsWith("ch:") && !connected && !away && !this.machineMissing) {
+      const held = !connected && !away && !this.machineMissing && this.awaitsFirstConnection
+      if (!tab.startsWith("ch:") && !connected && !held && !away && !this.machineMissing) {
         throw Error("Chat is not connected")
       }
 
@@ -3499,7 +3503,7 @@ const _chatStoreOptions = {
       if (viewing) payload.viewing = viewing
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if (!connected || away) return this._sendWithoutChat(tab, msg, payload)
+      if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {
         // Don't put in main chat — hold in this tab's queue, shown
@@ -3662,6 +3666,7 @@ const _chatStoreOptions = {
       ws.onopen = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
+        this.awaitsFirstConnection = false
         openedAt = Date.now()
         this._noteSocketOpen()
         this._sendClientHello()
@@ -7528,6 +7533,7 @@ const _chatStoreOptions = {
       clearTimeout(this._reviewTimer)
       this._reviewTimer = null
       this._chatHeard = false
+      this.awaitsFirstConnection = false
       this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null

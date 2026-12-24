@@ -67,6 +67,27 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it("holds what is said before the first connection and sends it once, in order", async () => {
+  chat.initForInstance({
+    id: "graph_2",
+    graph_id: "graph_2",
+    type: "terrarium",
+    creatures: [{ name: "alice" }],
+  })
+  await chat.send("one", { tab: "alice" })
+  await chat.send("two", { tab: "alice" })
+  expect(chat.messagesByTab.alice).toMatchObject([{ content: "one" }])
+  expect(carried(last())).toEqual([])
+  // The first try does not get through; what is said meanwhile waits too.
+  lose()
+  await chat.send("three", { tab: "alice" })
+  open()
+  await vi.waitFor(() => expect(carried(last())).toEqual(["one", "two", "three"]))
+  // From here on a lost connection is told.
+  lose()
+  await expect(chat.send("four", { tab: "alice" })).rejects.toThrow("not connected")
+})
+
 describe("a message whose connection ends before the server answers it", () => {
   it("goes over the next connection, before what is typed later, until it is answered", async () => {
     await chat.send("one")

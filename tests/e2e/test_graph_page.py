@@ -119,7 +119,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             {"response": "Blue it is."},
         ],
     )
-    errors = []
+    errors, chats = [], []
     beats = {"heard": True}
 
     def changes(ws):
@@ -159,16 +159,15 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         return words
 
     def say(name, text):
-        """Send it in the opened node; the box keeps the words until the chat is there."""
-        box = node(name).locator("textarea")
-        box.fill(text)
+        node(name).locator("textarea").fill(text)
+        node(name).locator("textarea").press("Enter")
 
-        def sent():
-            box.press("Enter")
-            page.wait_for_timeout(200)
-            return box.input_value() == ""
-
-        wait_until_sync(sent, what=f"{text!r} is sent", timeout=20)
+    def late_chat(ws):
+        """The first connection of a chat takes a while to open."""
+        if not chats:
+            page.wait_for_timeout(2000)
+        chats.append(ws)
+        ws.connect_to_server()
 
     def drawn():
         """The lines on the page, every one between the middles of two ports that fit."""
@@ -208,6 +207,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page = browser.new_page(viewport={"width": 1500, "height": 900}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.route_web_socket(re.compile(r"/ws/changes"), changes)
+        page.route_web_socket(re.compile(r"/ws/sessions/.*/chat"), late_chat)
         page.goto(server.url)
         page.locator("[data-test=lab-graph-all]").click(timeout=SHOWN)
         node("Mika").wait_for(timeout=SHOWN)
@@ -262,6 +262,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         # A creature opens where it is, is talked to there, and shows its details.
         node("Otto").locator(".kt-graph-head").click()
         say("Otto", "How long should it be?")
+        assert not chats, "said after the chat was connected"
         node("Otto").get_by_text("One page is enough.").wait_for(timeout=SHOWN)
         shows(now, "opened a creature")
         assert node("Otto").bounding_box()["height"] > places["Otto"]["height"] * 2

@@ -3,6 +3,7 @@
  * answered yet. A connection that ends may take them along, so they are sent
  * again over the next one; the server takes a message in once, by its
  * `event_id`. One that never gets through stands in the queue as not sent.
+ * What is said before a session's first connection is open waits here for it.
  *
  * These actions are mixed into the chat store.
  */
@@ -23,7 +24,7 @@ export const unansweredActions = {
       (one) => !one.unsent && one.socket !== this._ws,
     )
     this._unanswered.set(payload.event_id, entry)
-    if (!waits) this._try(entry)
+    if (!waits && this._ws?.readyState === WebSocket.OPEN) this._try(entry)
   },
 
   _try(entry) {

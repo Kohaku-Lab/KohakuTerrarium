@@ -204,11 +204,14 @@ export function useComposerSend({
   const said = (tab) =>
     viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
 
+  // Before the first connection is open, a message waits for it.
+  const connects = () => chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection
+
   /** Send `text` with `files` at once; the draft stays as it is. */
   async function sendBeside(text, files) {
     const tab = tabKey.value
     if (!tab || movePending.value) return
-    if (chat._ws?.readyState !== WebSocket.OPEN && !chat.machineMissing) {
+    if (!connects() && !chat.machineMissing) {
       ElMessage.error(v2t("composer.notConnected"))
       return
     }
@@ -316,12 +319,7 @@ export function useComposerSend({
         resultContext,
       }
       const viaHttp = isChannel || inline || isBtw
-      if (
-        !viaHttp &&
-        chat._ws?.readyState !== WebSocket.OPEN &&
-        !chat.machineMissing &&
-        !chat.machineAwayAt(sendTab)
-      ) {
+      if (!viaHttp && !connects() && !chat.machineMissing && !chat.machineAwayAt(sendTab)) {
         if (inline) chat.releaseCommandResultContext(sendTab, resultContext)
         clearOwnedSlashTarget()
         ElMessage.error(v2t("composer.notConnected"))
