@@ -1,9 +1,9 @@
 <template>
   <section class="kt-v2-card p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-    <KField :label="t('studio.creature.identity.name')">
+    <KField v-if="!plain" :label="t('studio.creature.identity.name')">
       <KInput :model-value="config.name || ''" @update:model-value="$emit('patch', 'name', $event)" />
     </KField>
-    <KField :label="t('studioApp.create.model')">
+    <KField v-if="!plain" :label="t('studioApp.create.model')">
       <ModelField :config="config" @patch="(path, value) => $emit('patch', path, value)" />
     </KField>
     <KField :label="t('studio.creature.identity.description')" class="sm:col-span-2">
@@ -24,6 +24,8 @@ const { t } = useI18n()
 
 defineProps({
   config: { type: Object, default: () => ({}) },
+  /** Without the name and the model, which stand elsewhere on the page. */
+  plain: Boolean,
 })
 defineEmits(["patch"])
 </script>

@@ -58,6 +58,20 @@ def _unread(why: Exception) -> dict[str, Any]:
     return {"error": error, "said": in_all_languages(error)}
 
 
+def _members(recipe: dict) -> list[dict[str, str]]:
+    """Name and ``base_config`` of every creature a recipe names, its root first."""
+    creatures = recipe.get("creatures")
+    listed = [recipe.get("root"), *(creatures if isinstance(creatures, list) else [])]
+    return [
+        {
+            "name": str(one.get("name") or ("root" if at == 0 else "")),
+            "base": str(one.get("base_config") or ""),
+        }
+        for at, one in enumerate(listed)
+        if isinstance(one, dict)
+    ]
+
+
 @dataclass
 class LocalWorkspace:
     """Provide filesystem-backed creature and module editing.
@@ -189,6 +203,7 @@ class LocalWorkspace:
                     "description": body.get("description")
                     or listed.get("description", ""),
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
+                    "members": _members(body),
                     **{key: data[key] for key in ("error", "said") if key in data},
                 }
             )

@@ -1,7 +1,7 @@
 <template>
   <FoldOut :title="t('studio.creature.advanced.mcp')" icon="i-carbon-network-4" :count="servers.length">
     <div class="flex flex-col gap-2">
-      <div v-for="(s, i) in servers" :key="i" class="rounded border border-warm-200 dark:border-warm-800 bg-warm-50 dark:bg-warm-950 p-3 flex flex-col gap-2">
+      <div v-for="(s, i) in servers" :key="i" class="rounded-lg border kt-v2-line p-3 flex flex-col gap-2">
         <div class="flex items-start gap-2">
           <KField :label="t('studio.mcp.name')" class="flex-1">
             <KInput :model-value="s.name || ''" :placeholder="t('studio.mcp.namePlaceholder')" @update:model-value="patchServer(i, 'name', $event)" />
@@ -27,7 +27,7 @@
         </KField>
       </div>
 
-      <button class="px-3 py-2 rounded border border-dashed border-warm-300 dark:border-warm-700 kt-text-body text-warm-500 hover:border-iolite hover:text-iolite transition-colors flex items-center justify-center gap-1" @click="addServer">
+      <button class="px-1 h-9 w-fit rounded-lg kt-text-body text-iolite dark:text-iolite-light hover:underline flex items-center gap-1.5" @click="addServer">
         <div class="i-carbon-add kt-text-body" />
         {{ t("studio.mcp.add") }}
       </button>

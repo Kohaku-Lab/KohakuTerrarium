@@ -1,0 +1,60 @@
+<template>
+  <div class="h-full overflow-y-auto" data-test="studio-overview">
+    <div class="max-w-4xl mx-auto px-4 sm:px-8 pt-[clamp(1.5rem,9vh,6rem)] pb-12 flex flex-col gap-10">
+      <section>
+        <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100 mb-4">{{ t("raise.start.title") }}</h1>
+        <slot name="note" />
+        <SentenceBox v-model="sentence" :busy="busy" @begin="$emit('begin', $event)" @empty="$emit('empty')" @copy="goStudio({ view: 'new', kind: 'creatures', mode: 'fork' })" />
+        <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
+      </section>
+
+      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: $event.name })" @team="$emit('team', $event)" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
+
+      <div class="flex flex-col gap-6">
+        <MakePart />
+        <ElsewhereSection />
+        <div class="flex items-center gap-1 min-w-0 kt-text-caption text-warm-500">
+          <button type="button" class="h-8 px-1.5 -ml-1.5 min-w-0 rounded-lg flex items-center gap-1.5 font-mono hover:bg-iolite/10" :title="`${ws.root}\n${t('studioApp.away.copyPath')}`" data-test="studio-root" @click="copyRoot"><span class="i-carbon-folder shrink-0" /><PathText :path="ws.root" /></button>
+          <button type="button" class="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center hover:bg-iolite/10" :title="t('studioApp.overview.refresh')" :aria-label="t('studioApp.overview.refresh')" data-test="studio-refresh" @click="ws.refresh()"><span class="i-carbon-renew" /></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed } from "vue"
+import { ElMessage } from "element-plus"
+
+import PathText from "@/design/PathText.vue"
+import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
+import { workspaceModules } from "@/features/studio/app/studioKinds"
+import { goStudio } from "@/features/studio/app/useStudioRoute"
+import MakePart from "@/features/studio/start/MakePart.vue"
+import OwnThings from "@/features/studio/start/OwnThings.vue"
+import SentenceBox from "@/features/studio/start/SentenceBox.vue"
+import { sentence } from "@/features/studio/start/sentence"
+import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
+import { useCopy } from "@/platform/clipboard/useCopy"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/** The first page of Studio: one sentence that begins a creature, and what is there already. */
+defineProps({
+  /** A creature is being made of the sentence. */
+  busy: { type: Boolean, default: false },
+  /** Why none could be made. */
+  refusal: { type: String, default: "" },
+})
+defineEmits(["begin", "empty", "team"])
+
+const { t } = useI18n()
+const { copy } = useCopy()
+const ws = useStudioWorkspaceStore()
+
+const teams = computed(() => ws.summary?.terrariums || [])
+const parts = computed(() => workspaceModules(ws.summary))
+
+async function copyRoot() {
+  if (await copy(ws.root)) ElMessage.success(t("studioApp.overview.copied", { ref: ws.root }))
+}
+</script>

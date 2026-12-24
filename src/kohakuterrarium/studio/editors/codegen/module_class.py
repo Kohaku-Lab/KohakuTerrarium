@@ -45,4 +45,21 @@ def class_of_module(source: str, kind: str, *named: str | None) -> str | None:
     return next((klass.name for klass in [*own, *open_, *classes]), None)
 
 
-__all__ = ["class_of_module", "classes_of"]
+def class_description(source: str, name: str) -> str:
+    """The ``description`` that the class ``name`` states as plain text, else ""."""
+    klass = next((one for one in classes_of(source) if one.name == name), None)
+    for node in klass.body if klass else []:
+        match node:
+            case (
+                ast.Assign(targets=[ast.Name(id="description")], value=value)
+                | ast.AnnAssign(target=ast.Name(id="description"), value=value)
+                | ast.FunctionDef(
+                    name="description", body=[*_, ast.Return(value=value)]
+                )
+            ):
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    return value.value
+    return ""
+
+
+__all__ = ["class_description", "class_of_module", "classes_of"]
