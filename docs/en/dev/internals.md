@@ -77,7 +77,7 @@ for the conceptual picture.
 Everything flows through `TriggerEvent` (`core/events.py`). Fields:
 `type, content, context, timestamp, job_id?, prompt_override?, stackable`.
 Types include `user_input`, `idle`, `timer`, `context_update`,
-`tool_complete`, `subagent_output`, `channel_message`, `monitor`,
+`tool_complete`, `channel_message`, `monitor`,
 `error`, `startup`, `shutdown`.
 
 Every producer hands its event to `agent.post_event(event)`, which puts it

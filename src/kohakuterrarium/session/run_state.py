@@ -1,7 +1,7 @@
 """Crash-tolerant run records: what each creature was doing, per process boot.
 
 ``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at,
-boot_id, left_to_user?, stands?, failed?, service_failed?}; ``state`` is ``started`` /
+boot_id, boot_at, left_to_user?, stands?, failed?, service_failed?}; ``state`` is ``started`` /
 ``active`` (beat every :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. The
 ``state`` table writes straight to SQLite (WAL, no cache), so the last record
 survives a killed process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id, updated_at,
@@ -21,6 +21,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 BOOT_ID = uuid.uuid4().hex[:16]
+# When this process began.
+BOOT_AT = time.time()
 # The boots of the node processes that this process started.
 _node_boots: set[str] = set()
 # Those of them whose process has not ended.
@@ -49,8 +51,8 @@ _frozen: set[str] = set()
 
 def begin_boot() -> None:
     """Begin anew in a process whose last server has ended (the Android app)."""
-    global BOOT_ID
-    BOOT_ID = uuid.uuid4().hex[:16]
+    global BOOT_ID, BOOT_AT
+    BOOT_ID, BOOT_AT = uuid.uuid4().hex[:16], time.time()
     _frozen.clear()
 
 
@@ -135,6 +137,7 @@ def write_run(
         "last_beat": now,
         "ended_at": now if state in (IDLE, STOPPED) else None,
         "boot_id": BOOT_ID,
+        "boot_at": BOOT_AT,
     }
     known = {"failed": failed, "service_failed": failed and service_failed}
     if failed is None:

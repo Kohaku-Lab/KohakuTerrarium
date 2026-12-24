@@ -39,6 +39,7 @@ def test_write_run_records_each_state_and_keeps_the_turn(store):
         "last_beat": 100.0,
         "ended_at": None,
         "boot_id": rs.BOOT_ID,
+        "boot_at": rs.BOOT_AT,
     }
     rs.write_run(store, "alice", rs.ACTIVE, now=105.0)
     idle = rs.write_run(store, "alice", rs.IDLE, now=110.0)
