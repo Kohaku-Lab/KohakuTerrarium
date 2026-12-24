@@ -228,6 +228,9 @@ async def test_stopped_ineligible_workspaces_are_unchanged(env, code):
         )
     before = store.meta.get(MANIFEST_KEY)
     store.close(update_status=False)
+    if code == "machine_away":
+        there = {"path": "/srv/app", "node": "remote"}
+        p2 = (await client.post("/api/projects", json=there)).json()["id"]
     response = await client.put("/api/sessions/saved/project", json={"project_id": p2})
     assert response.status_code == 409, response.text
     assert response.json()["code"] == code

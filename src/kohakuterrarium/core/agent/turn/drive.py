@@ -170,7 +170,8 @@ class AgentDriveMixin:
             return True
         questions = self.output_router.widgets.questions
         if not (pending_id or "").startswith(ANSWER_PREFIX):
-            if capture is None and not view and questions.hear(content):
+            heard = capture is None and not view
+            if heard and questions.hear(content, pending_id or ""):
                 return True
             questions.note_message()
         event = create_user_input_event(content, source=source)
