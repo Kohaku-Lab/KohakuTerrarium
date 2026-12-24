@@ -26,7 +26,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 const CIRC = 2 * Math.PI * 6
 // On the content: buttons inside the composer take over its text colour.
 const TONE = {
-  ok: "text-warm-500 dark:text-warm-400 group-hover:text-warm-600 dark:group-hover:text-warm-200",
+  ok: "text-warm-500 group-hover:text-warm-600 dark:group-hover:text-warm-200",
   warn: "text-amber",
   bad: "text-coral",
 }

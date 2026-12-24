@@ -1,6 +1,6 @@
 <template>
   <header class="kt-v2-panel kt-v2-line h-9 shrink-0 flex items-center gap-2 pl-4 pr-2 border-b text-xs font-medium text-warm-700 dark:text-warm-200" data-test="v2-column-head">
-    <span v-if="option?.kind === 'channel'" class="text-aquamarine">#</span>
+    <span v-if="option?.kind === 'channel'" class="text-aquamarine-shadow dark:text-aquamarine-light">#</span>
     <CreatureMark v-else-if="option" :state="creatureState(option.status, isCreatureBusy(ctx.chat, tabKey))" />
     <span class="truncate flex-1">{{ option?.name || "" }}</span>
     <button v-if="option?.kind === 'channel' && membersShown !== null" type="button" class="h-7 px-2 rounded-md flex items-center gap-1.5 hover:bg-warm-100 dark:hover:bg-warm-800" :class="membersShown ? 'text-iolite dark:text-iolite-light' : 'text-warm-500'" :aria-pressed="membersShown" :title="t('members.show')" data-test="v2-column-members" @click="$emit('members')"><span class="i-carbon-user-multiple" />{{ memberCount }}</button>

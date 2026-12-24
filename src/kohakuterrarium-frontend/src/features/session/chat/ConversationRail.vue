@@ -25,7 +25,7 @@
               </span>
             </template>
             <template v-else>
-              <span v-if="o.kind === 'channel'" class="w-3 text-center text-aquamarine">#</span>
+              <span v-if="o.kind === 'channel'" class="w-3 text-center text-aquamarine-shadow dark:text-aquamarine-light">#</span>
               <span v-else class="w-3 shrink-0 flex justify-center"><CreatureMark :state="stateOf(o)" /></span>
               <span v-if="o.kind === 'creature'" class="min-w-0 flex-1 flex flex-col text-left leading-tight">
                 <InlineName class="truncate" :value="labelOf(o)" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
