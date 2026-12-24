@@ -867,6 +867,21 @@ kt serve restart [--timeout 30] [flags of start]
 Print `running` / `stopped` / `stale` / `unknown`, PID, URL, started_at,
 version, git commit.
 
+#### `kt serve at-login`
+
+Start the server whenever this user logs in, without a window. Off by default.
+
+```
+kt serve at-login [on | off | status] [flags of start]
+```
+
+It takes the flags of `start` except `--dev`, `--foreground` and `--lab-token`. `on`
+keeps them, and the `KT_*` variables that say where KT's files are and who may
+reach it. Without a word it tells how it stands. It works for the user, without
+administrator rights: a startup app on Windows, a launch agent on macOS, a systemd unit
+of the user on Linux. After a crash the server starts again; after `kt serve stop` it
+stays stopped until the next login.
+
 #### `kt serve logs`
 
 Read `~/.kohakuterrarium/run/web.log`.
