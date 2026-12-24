@@ -77,7 +77,8 @@ def _desktop(here: Here) -> str:
 def _desktop_values(here: Here) -> list[str]:
     return [
         "Where API keys are kept is set by the user on the page. For `kt` in a terminal: "
-        "`kt shims install`, `kt shims uninstall`."
+        "`kt shims install`, `kt shims uninstall`. Updates of the window, a restart of "
+        "the server and the diagnostics are buttons there."
     ]
 
 
@@ -155,7 +156,8 @@ ENTRIES = (
         "appearance",
         "look",
         "Light or dark theme, and the language of the page. Each browser keeps its own; "
-        "this is the last choice.",
+        "this is the last choice. The layout for a computer or a phone is there too, "
+        "chosen by the user on each device.",
         _look,
         "settings",
         host=False,
@@ -191,8 +193,9 @@ ENTRIES = (
     setting(
         "appearance",
         "pictures",
-        "The figures that show in the chat and in the graph what a creature is doing, "
-        "and how large the one in the chat is.",
+        "The small dragon girls that show in the chat and in the graph what a creature "
+        "is doing, and how large the one in the chat is. A creature gets one at random; "
+        "for a Gems the user chooses one, or gives files they drew.",
         _pictures,
         "settings",
         host=False,
