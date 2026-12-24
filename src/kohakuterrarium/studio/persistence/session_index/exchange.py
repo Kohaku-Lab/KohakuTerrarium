@@ -13,7 +13,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.conversation.snapshot import is_summary
+from kohakuterrarium.core.conversation.locator import is_summary
 from kohakuterrarium.modules.output.questions.model import without_address
 from kohakuterrarium.session.history.speaker import (
     DIRECT,
