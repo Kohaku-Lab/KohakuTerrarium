@@ -22,7 +22,7 @@ def set_mark(store: SessionStore, mark: Mark) -> None:
     is_open, status = mark
     store.set_conversation_open(is_open)
     store.update_status(status)
-    store.checkpoint()
+    store.checkpoint(hold=True)
 
 
 def stopped_mark(*, end_conversation: bool) -> Mark:

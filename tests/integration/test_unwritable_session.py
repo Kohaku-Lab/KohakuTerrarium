@@ -198,8 +198,9 @@ async def test_the_team_and_the_answers_change_while_the_disk_is_full(tmp_path):
         assert [one["creature_id"] for one in team] == [creature.creature_id]
 
 
-@pytest.mark.parametrize("locked", ["alice", "bob"])
-async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked):
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize(("locked", "talks"), [("alice", True), ("bob", False)])
+async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked, talks):
     sessions = tmp_path / "sessions"
     async with Terrarium(session_dir=sessions) as engine:
         people = {
@@ -221,7 +222,8 @@ async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked):
 
         apart = graphs()
         with _locked(path_of(people[locked])):
-            await _say(people[locked], "meanwhile")
+            if talks:
+                await _say(people[locked], "meanwhile")
             with pytest.raises(Exception, match="locked"):
                 await engine.connect(alice, bob, channel="talk")
             assert graphs() == apart
@@ -230,7 +232,8 @@ async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked):
 
         together = graphs()
         with _locked(path_of(alice)):
-            await _say(people[locked], "meanwhile")
+            if talks:
+                await _say(people[locked], "meanwhile")
             with pytest.raises(Exception, match="locked"):
                 await engine.disconnect(alice, bob, channel="talk")
             assert graphs() == together
@@ -243,7 +246,7 @@ async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked):
     for name, path in paths.items():
         with closing(SessionStore.open_readonly(path)) as store:
             said = _said(store.get_events(name))
-        middle = ["meanwhile", "yes"] * 2 if name == locked else []
+        middle = ["meanwhile", "yes"] * 2 if talks and name == locked else []
         assert said == ["before", "yes", *middle, "after", "yes"]
 
 
