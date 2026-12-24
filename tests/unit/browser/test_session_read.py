@@ -1,8 +1,8 @@
-"""Unit tests for ``BrowserSession.read_page``, ``async with`` and the one-shot ``read_page``.
+"""``BrowserSession.read_page`` and the one-shot ``read_page``, over the scripted driver.
 
-Against the scripted driver and the session's real filtering proxy: a read
-returns plain data, goes through the same URL check, proxy and policy as
-``navigate``, raises typed errors, and leaves no trace an agent could see.
+A read returns plain data, goes through the same URL check, proxy and policy
+as ``navigate``, raises typed errors, and leaves no trace an agent could see.
+What of a bad URL or argument never starts a browser is in ``test_session.py``.
 """
 
 import asyncio
@@ -10,7 +10,6 @@ import asyncio
 import pytest
 
 from kohakuterrarium.browser.errors import (
-    ActionSpecError,
     BrowserClosedError,
     BrowserStateLostError,
     BrowserTimeoutError,
@@ -23,340 +22,214 @@ from kohakuterrarium.browser.errors import (
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.protocol import NavResponse, PageContent
 from kohakuterrarium.browser.read import read_page
-from kohakuterrarium.browser.session import BrowserSession
-from kohakuterrarium.browser.session.reading import READ_MAX_CHARS, PageRead
-from kohakuterrarium.browser.session.types import CALL_MARGIN_S
+from kohakuterrarium.browser.session.reading import PageRead
 from tests.helpers.browser_driver import (
     ScriptedDialog,
     ScriptedDownload,
     ScriptedDriver,
 )
-from tests.unit.browser.test_session import make, shop
+from tests.helpers.browser_session import proxied_get, shop, show, slices
+from tests.helpers.waiting import wait_until
 
 NEWS = "http://news.test/a"
 NEWS_HTML = (
     "<!DOCTYPE html><html><head><title>News</title></head>"
     "<body><h1>Headline</h1><p>Body text</p></body></html>"
 )
-SITE = {
-    NEWS: {
-        "title_text": "News",
-        "html_text": NEWS_HTML,
-        "body_text": "Headline\nBody text",
-        "snapshot_text": '- heading "Headline" [level=1] [ref=e1]',
-    },
+NEWS_PAGE = {
+    "title_text": "News",
+    "html_text": NEWS_HTML,
+    "body_text": "Headline\nBody text",
+    "snapshot_text": '- heading "Headline" [level=1] [ref=e1]',
 }
 SECRET = "Sx9f2kq-hunter-77"
 
 
 def site(browser) -> None:
     shop(browser)
-    browser.site.update(SITE)
+    browser.site[NEWS] = dict(NEWS_PAGE)
 
 
-def reader(tmp_path, page_setup=None, **options):
-    """A session whose browser serves ``SITE``; ``page_setup`` prepares read pages."""
+@pytest.fixture
+async def reader(new):
+    """Starts a session on the shop: ``await reader(goto, **options)`` gives session and browser.
 
-    def setup(browser):
-        site(browser)
-        browser.page_setup = page_setup
+    ``goto(page, url)`` runs when the page of a read is loaded; what it returns
+    answers the load.
+    """
 
-    return make(tmp_path, setup=setup, **options)
+    async def start(goto=None, **options):
+        session, page = await show(new, site, **options)
 
+        def setup(read):
+            async def load(url, timeout):
+                answer = await goto(read, url)
+                return answer or NavResponse(url, 200)
 
-def page_content(page, max_chars: int) -> PageContent:
-    """What the scripted page's ``content`` returns when no handler steps in."""
-    html, text = page.html_text, page.body_text
-    return PageContent(html[:max_chars], text[:max_chars], len(html), len(text))
+            if goto is not None:
+                read.handlers["goto"] = load
 
+        page.browser.page_setup = setup
+        return session, page.browser
 
-def read_pages(driver) -> list:
-    """Every page the session opened with ``new_page``, oldest first."""
-    return [p for b in driver.browsers for p in b.page_list[1:]]
-
-
-def assert_no_read_left(session, driver) -> None:
-    assert all(page.closed for page in read_pages(driver))
-    assert [t.id for t in session._tabs] in ([], ["t1"])
-    assert not session._read_owned
+    return start
 
 
-async def proxied_get(session, host: str) -> None:
-    proxy = session._stack.proxy
-    reader_, writer = await asyncio.open_connection("127.0.0.1", proxy.port)
-    writer.write(f"GET http://{host}/ HTTP/1.1\r\nHost: {host}\r\n\r\n".encode())
-    await writer.drain()
-    await reader_.read()
-    writer.close()
-
-
-def slices(value: str, size: int = 6) -> list[str]:
-    return [value[i : i + size] for i in range(len(value) - size + 1)]
+def assert_no_read_left(session, browser) -> None:
+    """Only the agent's tab is open, and no page of a read is still known."""
+    assert [page.closed for page in browser.page_list[1:]].count(False) == 0
+    assert [tab.page for tab in session._tabs] == browser.page_list[:1]
+    assert session._windows_due == 0 and session._windows_early == 0
+    assert session._expect_page == 0 and session._arrived == []
+    assert session._read_undecided == {} and not session._read_owned
 
 
 class TestRead:
-    async def test_returns_status_title_final_url_html_and_text(self, tmp_path):
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(NEWS)
-                return NavResponse(NEWS, 203)
+    async def test_it_returns_what_the_final_page_says(self, reader):
+        async def redirected(page, url):
+            page.load(NEWS)
+            return NavResponse(NEWS, 203)
 
-            page.handlers["goto"] = goto
-
-        session, driver = reader(tmp_path, setup)
-        async with session:
-            got = await session.read_page("http://short.test/x")
-        assert got == PageRead(
+        session, _ = await reader(redirected)
+        assert await session.read_page("http://short.test/x") == PageRead(
             url=NEWS,
             status=203,
             title="News",
             html=NEWS_HTML,
             text="Headline\nBody text",
+            html_truncated=False,
+            text_truncated=False,
         )
-        assert not got.html_truncated and not got.text_truncated
-        assert driver.alive() == []
 
-    async def test_the_read_tab_is_invisible_to_the_agent(self, tmp_path):
-        session, driver = reader(tmp_path)
-        first = await session.navigate("http://shop.test/")
-        refs = repr(vars(session._refs))
-        last = session._last["t1"]
-        before = [(t.id, t.page) for t in session._tabs]
-        got = await session.read_page(NEWS)
-        assert got.title == "News"
-        assert [(t.id, t.page) for t in session._tabs] == before
-        assert session._tabs.active.id == "t1"
-        assert repr(vars(session._refs)) == refs
-        assert session._last == {"t1": last}
-        assert_no_read_left(session, driver)
+    async def test_the_agent_sees_nothing_of_a_read(self, reader):
+        session, browser = await reader()
+        before = await session.snapshot()
+        refs, last = repr(vars(session._refs)), session._last["t1"]
+        assert (await session.read_page(NEWS)).title == "News"
+        assert_no_read_left(session, browser)
+        assert repr(vars(session._refs)) == refs and session._last == {"t1": last}
         listing = await session.tabs_list()
         assert listing.meta["tabs"] == [{"tab": "t1", "url": "http://shop.test/"}]
-        again = await session.snapshot()
-        assert "news.test" not in again.text and "Headline" not in again.text
-        assert again.meta == first.meta
-        opened = await session.tab_new()
-        assert opened.meta["active"] == "t2"
-        await session.close()
+        assert (await session.snapshot()).text == before.text
+        assert (await session.tab_new()).meta["active"] == "t2"
 
-    async def test_reading_needs_no_agent_tab_and_leaves_the_launch_tab(self, tmp_path):
-        session, driver = reader(tmp_path)
-        got = await session.read_page(NEWS)
-        assert got.url == NEWS and len(driver.plans) == 1
-        assert [t.id for t in session._tabs] == ["t1"]
-        assert session._tabs.active.page.url == "http://shop.test/"
-        await session.close()
-
-    @pytest.mark.parametrize(
-        "url",
-        [
-            "file:///etc/passwd",
-            "javascript:alert(1)",
-            "http://user:pw@news.test/",
-            "http://evil.test/",
-            "http://10.0.0.5/",
-            "http://127.0.0.1:8000/",
-        ],
-    )
-    async def test_a_refused_url_raises_before_anything_runs(self, tmp_path, url):
-        session, driver = reader(
-            tmp_path,
-            block_hosts=["evil.test"],
-            allow_loopback=False,
-            allow_private=False,
-        )
-        with pytest.raises(NavigationBlockedError):
-            await session.read_page(url)
-        assert driver.plans == [] and session.state == "new"
-        await session.close()
-
-    async def test_a_refused_url_on_a_running_browser_opens_no_page(self, tmp_path):
-        session, driver = reader(tmp_path, block_hosts=["evil.test"])
-        await session.snapshot()
-        with pytest.raises(NavigationBlockedError, match="evil.test is in block_hosts"):
-            await session.read_page("http://evil.test/")
-        assert read_pages(driver) == []
-        await session.close()
-
-    @pytest.mark.parametrize("bad", [None, "", "   ", 7])
-    async def test_a_missing_url_is_an_argument_error(self, tmp_path, bad):
-        session, driver = reader(tmp_path)
-        with pytest.raises(ActionSpecError):
-            await session.read_page(bad)
-        assert driver.plans == []
-        await session.close()
-
-    async def test_the_external_check_is_consulted(self, tmp_path):
-        asked = []
-
-        def check(host, port):
-            asked.append((host, port))
-            return "sandbox says no" if host == "news.test" else None
-
-        session = BrowserSession(
-            BrowserOptions(),
-            downloads_dir=tmp_path,
-            driver=ScriptedDriver(site),
-            external_check=check,
-        )
-        with pytest.raises(NavigationBlockedError, match="sandbox says no"):
-            await session.read_page(NEWS)
-        assert asked == [("news.test", 80)]
-        await session.close()
-
-    async def test_a_redirect_the_proxy_blocked_raises_and_closes_the_tab(
-        self, tmp_path
-    ):
-        session, driver = make(tmp_path, block_hosts=["b.test"])
-        await session.snapshot()
-
-        def setup(page):
-            async def goto(url, timeout):
-                driver.browser.sink.navigation_started(page, "http://b.test/landing")
-                await proxied_get(session, "b.test")
-                return NavResponse("http://b.test/landing", 403, "block_hosts")
-
-            page.handlers["goto"] = goto
-
-        driver.browser.page_setup = setup
-        with pytest.raises(NavigationBlockedError) as info:
-            await session.read_page("http://a.test/")
-        assert "(it led to b.test)" in str(info.value)
-        assert_no_read_left(session, driver)
-        later = await session.snapshot()
-        assert "b.test" not in later.text
-        await session.close()
-
-    async def test_a_script_navigation_to_a_blocked_host_is_caught(self, tmp_path):
-        session, driver = make(tmp_path, block_hosts=["b.test"])
-        await session.snapshot()
-
-        def setup(page):
-            async def content(max_chars, timeout):
-                driver.browser.sink.navigation_started(page, "http://b.test/")
-                await proxied_get(session, "b.test")
-                page._url = "http://b.test/"
-                return page_content(page, max_chars)
-
-            page.handlers["content"] = content
-
-        driver.browser.page_setup = setup
-        with pytest.raises(NavigationBlockedError, match="it led to b.test"):
-            await session.read_page("http://a.test/")
-        assert_no_read_left(session, driver)
-        await session.close()
-
-    async def test_an_unreachable_host_is_a_navigation_error(self, tmp_path):
-        session, driver = reader(tmp_path)
-        await session.snapshot()
-
-        def setup(page):
-            async def goto(url, timeout):
-                await proxied_get(session, "nowhere.invalid")
-                page.load(url)
-                return NavResponse(url, 502, "resolve_failed")
-
-            page.handlers["goto"] = goto
-
-        driver.browser.page_setup = setup
-        with pytest.raises(NavigationError, match="could not resolve nowhere.invalid"):
-            await session.read_page("http://nowhere.invalid/")
-        assert_no_read_left(session, driver)
-        await session.close()
-
-    async def test_a_failed_load_is_a_navigation_error(self, tmp_path):
-        def setup(page):
-            page.raises["goto"] = DriverError(
-                "net::ERR_CONNECTION_RESET", detail="reset by the page"
-            )
-
-        session, driver = reader(tmp_path, setup)
-        with pytest.raises(NavigationError) as info:
-            await session.read_page(NEWS)
-        assert "net::ERR_CONNECTION_RESET" in str(info.value)
-        assert info.value.detail == "reset by the page"
-        assert_no_read_left(session, driver)
-        await session.close()
-
-    @pytest.mark.parametrize("step", ["settle", "content"])
-    async def test_a_page_closed_mid_read_is_a_navigation_error(self, tmp_path, step):
-        session, _ = reader(
-            tmp_path,
-            lambda page: page.raises.__setitem__(
-                step, PageClosedError("the tab was closed")
-            ),
-        )
-        await session.snapshot()
-        with pytest.raises(NavigationError, match="closed during the read"):
-            await session.read_page(NEWS)
-        assert [t.id for t in session._tabs] == ["t1"]
-        await session.close()
-
-    async def test_a_load_that_hangs_times_out(self, tmp_path):
-        session, driver = reader(tmp_path, lambda page: page.hang.add("goto"))
-        with pytest.raises(BrowserTimeoutError, match="did not finish within 0.5 s"):
-            await session.read_page(NEWS)
-        assert_no_read_left(session, driver)
-        await session.close()
-
-    async def test_a_cancelled_read_closes_its_tab_and_frees_the_session(
-        self, tmp_path
-    ):
-        session, driver = reader(tmp_path, lambda page: page.hang.add("goto"))
-        await session.snapshot()
-        task = asyncio.create_task(session.read_page(NEWS))
-        for _ in range(50):
-            if read_pages(driver):
-                break
-            await asyncio.sleep(0.01)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        await asyncio.sleep(0.05)
-        assert_no_read_left(session, driver)
-        assert (await session.snapshot()).meta["tab"] == "t1"
-        await session.close()
-
-    async def test_a_page_that_navigates_while_read_is_retried_once(self, tmp_path):
-        def setup(page):
-            outcomes = [ContextDestroyedError("navigated"), None]
-
-            async def content(max_chars, timeout):
-                outcome = outcomes.pop(0)
-                if outcome is not None:
-                    raise outcome
-                return page_content(page, max_chars)
-
-            page.handlers["content"] = content
-
-        session, _ = reader(tmp_path, setup)
-        got = await session.read_page(NEWS)
-        assert got.text == "Headline\nBody text"
-        await session.close()
-
-    async def test_the_html_and_text_bounds_hold(self, tmp_path):
-        def setup(browser):
-            site(browser)
-            browser.site[NEWS] = {
-                "html_text": "<p>" + "x" * 500,
-                "body_text": "y" * 500,
-                "title_text": "t" * 500,
-            }
-
-        session, _ = make(tmp_path, setup=setup)
+    async def test_the_bounds_hold_for_every_field(self, reader):
+        session, browser = await reader()
+        browser.site[NEWS] = {
+            "html_text": "<p>" + "x" * 500,
+            "body_text": "y" * 500,
+            "title_text": "t" * 500,
+        }
         got = await session.read_page(NEWS, max_chars=100)
         assert len(got.html) == 100 and got.html_truncated
         assert len(got.text) == 100 and got.text_truncated
         assert got.title == "t" * 100
-        assert READ_MAX_CHARS >= 1_000_000
-        await session.close()
 
-    @pytest.mark.parametrize("bad", [0, -1, True, 1.5, "100", 10**9])
-    async def test_an_invalid_bound_is_an_argument_error(self, tmp_path, bad):
-        session, driver = reader(tmp_path)
-        with pytest.raises(ActionSpecError, match="max_chars"):
-            await session.read_page(NEWS, max_chars=bad)
-        assert driver.plans == []
-        await session.close()
+    @pytest.mark.parametrize("by", ["redirect", "script"])
+    async def test_a_blocked_hop_raises_and_stays_out_of_the_agents_view(
+        self, reader, by
+    ):
+        async def leave(page):
+            page.browser.sink.navigation_started(page, "http://b.test/landing")
+            await proxied_get(session, "b.test")
+            page._url = "http://b.test/landing"
+
+        async def goto(page, url):
+            if by == "redirect":
+                await leave(page)
+                return NavResponse(page.url, 403, "block_hosts")
+
+            async def content(max_chars, timeout):
+                await leave(page)
+                return PageContent("", "", 0, 0)
+
+            page.load(url)
+            page.handlers["content"] = content
+
+        session, browser = await reader(goto, block_hosts=["b.test"])
+        with pytest.raises(NavigationBlockedError, match=r"\(it led to b.test\)"):
+            await session.read_page("http://a.test/")
+        assert_no_read_left(session, browser)
+        assert "b.test" not in (await session.snapshot()).text
+
+    async def test_an_unreachable_host_is_a_navigation_error(self, reader):
+        async def goto(page, url):
+            await proxied_get(session, "nowhere.invalid")
+            return NavResponse(url, 502, "resolve_failed")
+
+        session, browser = await reader(goto)
+        with pytest.raises(NavigationError, match="could not resolve nowhere.invalid"):
+            await session.read_page("http://nowhere.invalid/")
+        assert_no_read_left(session, browser)
+
+    @pytest.mark.parametrize(
+        "step,error,says",
+        [
+            ("goto", DriverError("net::ERR_RESET", detail="by the page"), "ERR_RESET"),
+            ("settle", PageClosedError("closed"), "closed during the read"),
+            ("content", PageClosedError("closed"), "closed during the read"),
+        ],
+        ids=["load", "settle", "content"],
+    )
+    async def test_a_step_that_fails_is_a_navigation_error(
+        self, reader, step, error, says
+    ):
+        session, browser = await reader()
+        browser.page_setup = lambda page: page.raises.update({step: error})
+        with pytest.raises(NavigationError, match=says) as info:
+            await session.read_page(NEWS)
+        assert info.value.detail == error.detail
+        assert_no_read_left(session, browser)
+
+    @pytest.mark.parametrize(
+        "end,error",
+        [
+            ("timeout", BrowserTimeoutError),
+            ("cancel", asyncio.CancelledError),
+            ("close", BrowserClosedError),
+        ],
+    )
+    async def test_a_load_that_hangs_can_end_in_three_ways(self, reader, end, error):
+        session, browser = await reader()
+        browser.page_setup = lambda page: page.hang.add("goto")
+        task = asyncio.create_task(session.read_page(NEWS))
+        await wait_until(
+            lambda: any("goto" in p.names() for p in browser.page_list), timeout=5
+        )
+        if end == "cancel":
+            task.cancel()
+        elif end == "close":
+            await session.close()
+        with pytest.raises(error):
+            await task
+        if end == "close":
+            assert not browser.alive
+            return
+        await wait_until(lambda: browser.page_list[1].closed, timeout=5)
+        assert_no_read_left(session, browser)
+        assert (await session.snapshot()).meta["tab"] == "t1"
+
+    async def test_a_page_that_navigates_while_read_is_read_again(self, reader):
+        async def goto(page, url):
+            page.load(url)
+            page.raises["content"] = ContextDestroyedError("navigated")
+
+            async def loaded(timeout):
+                page.raises.pop("content")
+
+            page.handlers["wait_for_load"] = loaded
+
+        session, _ = await reader(goto)
+        assert (await session.read_page(NEWS)).text == "Headline\nBody text"
+
+    async def test_a_lost_browser_is_still_reported_to_the_agent_after_a_read(
+        self, reader
+    ):
+        session, browser = await reader()
+        browser.crash()
+        await session.read_page(NEWS)
+        assert "Browser state was lost" in (await session.snapshot()).text
+        assert "Browser state was lost" not in (await session.snapshot()).text
 
 
 class TestSecrets:
@@ -367,488 +240,238 @@ class TestSecrets:
             "secrets": {"pw": {"env": "KT_T_READ_PW", "origins": ["http://news.test"]}}
         }
 
-    async def test_secrets_are_redacted_from_every_field(self, tmp_path, secret_env):
+    async def test_a_secret_is_redacted_from_every_field_and_error(
+        self, reader, secret_env
+    ):
+        session, browser = await reader(block_hosts=["evil.test"], **secret_env)
         url = f"http://news.test/?token={SECRET}"
-
-        def setup(browser):
-            site(browser)
-            browser.site[url] = {
-                "title_text": f"Hi {SECRET}",
-                "html_text": f"<p data-k='{SECRET}'>{SECRET}</p>",
-                "body_text": f"your key {SECRET}",
-            }
-
-        session, _ = make(tmp_path, setup=setup, **secret_env)
+        browser.site[url] = {
+            "title_text": f"Hi {SECRET}",
+            "html_text": f"<p data-k='{SECRET}'>{SECRET}</p>",
+            "body_text": f"your key {SECRET}",
+        }
         got = await session.read_page(url)
-        blob = repr(got)
-        assert not [s for s in slices(SECRET) if s in blob], blob
-        assert "[secret:pw]" in got.url and "[secret:pw]" in got.html
-        await session.close()
-
-    @pytest.mark.parametrize("cut", range(1, len(SECRET)))
-    async def test_a_cut_never_leaves_part_of_a_secret(self, tmp_path, secret_env, cut):
-        limit = 40
-        html = "a" * (limit - cut) + SECRET + "tail"
-
-        def setup(browser):
-            site(browser)
-            browser.site[NEWS] = {"html_text": html, "body_text": html}
-
-        session, _ = make(tmp_path, setup=setup, **secret_env)
-        got = await session.read_page(NEWS, max_chars=limit)
-        for field in (got.html, got.text):
-            assert got.html_truncated and len(field) <= limit
-            assert not any(field.endswith(SECRET[:k]) for k in range(1, cut + 1))
-            assert field.startswith("a" * (limit - cut))
-        await session.close()
-
-    @pytest.mark.parametrize("limit", [200, 33])
-    async def test_password_field_values_are_redacted(self, tmp_path, limit):
-        password = "pw-from-a-field-42"
-        html = "a" * 25 + f'<input type=password value="{password}">'
-
-        def setup(page):
-            page.password_values = [password, "abc"]
-
-        def site_with_field(browser):
-            site(browser)
-            browser.site[NEWS] = {
-                "html_text": html,
-                "body_text": f"echo {password}",
-                "title_text": password,
-            }
-            browser.page_setup = setup
-
-        session, _ = make(tmp_path, setup=site_with_field)
-        got = await session.read_page(NEWS, max_chars=limit)
-        blob = repr(got)
-        assert not [s for s in slices(password) if s in blob], blob
-        if limit == 200:
-            assert '<input type=password value="[redacted]">' in got.html
-            assert got.title == "[redacted]" and got.text == "echo [redacted]"
-        await session.close()
-
-    async def test_an_error_message_never_carries_a_secret(self, tmp_path, secret_env):
-        session, _ = reader(tmp_path, block_hosts=["evil.test"], **secret_env)
+        assert not [s for s in slices(SECRET, 6) if s in repr(got)], got
+        for field in (got.url, got.title, got.html, got.text):
+            assert "[secret:pw]" in field
         with pytest.raises(NavigationBlockedError) as info:
             await session.read_page(f"http://evil.test/?k={SECRET}")
         assert SECRET not in str(info.value) and "[secret:pw]" in str(info.value)
-        await session.close()
+
+    @pytest.mark.parametrize("cut", range(1, len(SECRET)))
+    async def test_a_cut_never_leaves_part_of_a_secret(self, reader, secret_env, cut):
+        session, browser = await reader(**secret_env)
+        before = "a" * (40 - cut)
+        text = before + SECRET + "tail"
+        browser.site[NEWS] = {"html_text": text, "body_text": text}
+        got = await session.read_page(NEWS, max_chars=40)
+        assert got.html_truncated and got.text_truncated
+        for field in (got.html, got.text):
+            assert field.startswith(before) and len(field) <= 40
+            assert not any(field.endswith(SECRET[:k]) for k in range(1, cut + 1))
+
+    @pytest.mark.parametrize("limit", [200, 33])
+    async def test_the_values_of_password_fields_are_redacted(self, reader, limit):
+        password = "pw-from-a-field-42"
+        session, browser = await reader()
+        browser.page_setup = lambda page: page.password_values.extend([password, "abc"])
+        browser.site[NEWS] = {
+            "html_text": "a" * 25 + f'<input type=password value="{password}">',
+            "body_text": f"echo {password}",
+            "title_text": password,
+        }
+        got = await session.read_page(NEWS, max_chars=limit)
+        assert not [s for s in slices(password, 6) if s in repr(got)], got
+        if limit == 200:
+            assert '<input type=password value="[redacted]">' in got.html
+            assert got.title == "[redacted]" and got.text == "echo [redacted]"
 
 
 class TestNoTrace:
-    async def test_dialogs_of_the_read_page_are_dismissed_and_never_pending(
-        self, tmp_path
-    ):
+    async def test_dialogs_of_a_read_are_dismissed_and_never_pending(self, reader):
         dialogs = []
 
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(url)
-                for kind in ("confirm", "alert", "prompt", "beforeunload"):
-                    dialogs.append(page.open_dialog(ScriptedDialog(kind, "Sure?")))
-                return NavResponse(url, 200)
+        async def goto(page, url):
+            page.load(url)
+            for kind in ("confirm", "alert", "prompt", "beforeunload"):
+                dialogs.append(page.open_dialog(ScriptedDialog(kind, "Sure?")))
 
-            page.handlers["goto"] = goto
-
-        session, _ = reader(tmp_path, setup)
-        await session.snapshot()
-        got = await session.read_page(NEWS)
-        await asyncio.sleep(0.05)
-        assert got.title == "News"
+        session, _ = await reader(goto)
+        assert (await session.read_page(NEWS)).title == "News"
+        await wait_until(lambda: all(d.answer for d in dialogs), timeout=5)
         assert [d.answer for d in dialogs] == [("dismiss", None)] * 4
-        assert session._dialogs.pending is None
         after = await session.snapshot()
-        assert "Sure?" not in after.text and "dialog" not in after.text.lower()
-        await session.close()
+        assert after.meta["dialog"] is None and "Sure?" not in after.text
 
-    async def test_downloads_of_the_read_page_are_cancelled_never_saved(self, tmp_path):
-        downloads = []
-
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(url)
-                download = ScriptedDownload("report.csv")
-                downloads.append(download)
-                page.browser.sink.download_started(page, download)
-                return NavResponse(url, 200)
-
-            page.handlers["goto"] = goto
-
-        session, _ = reader(tmp_path, setup)
-        await session.snapshot()
-        got = await session.read_page(NEWS)
-        await asyncio.sleep(0.05)
-        assert got.title == "News"
-        assert downloads[0].cancelled and downloads[0].saved_to is None
-        assert not (tmp_path / "downloads").exists() or not any(
-            (tmp_path / "downloads").iterdir()
-        )
-        assert session._downloads.started == 0
-        after = await session.snapshot()
-        assert "report.csv" not in after.text
-        await session.close()
-
-    @pytest.mark.parametrize("announced", ["by the driver", "by the event"])
-    async def test_a_url_that_only_downloads_is_a_navigation_error(
-        self, tmp_path, announced
+    async def test_downloads_of_a_read_are_cancelled_never_saved(
+        self, reader, tmp_path
     ):
-        download = ScriptedDownload("a.zip")
-
-        def setup(page):
-            async def goto(url, timeout):
-                if announced == "by the driver":
-                    return NavResponse("about:blank", download=True)
-                page.browser.sink.download_started(page, download)
-                return NavResponse("about:blank")
-
-            page.handlers["goto"] = goto
-
-        session, driver = reader(tmp_path, setup)
-        with pytest.raises(NavigationError, match="started a download"):
-            await session.read_page("http://news.test/a.zip")
-        assert_no_read_left(session, driver)
-        if announced == "by the event":
-            await asyncio.sleep(0.01)
-            assert download.cancelled
-        await session.close()
-
-    async def test_windows_the_read_page_opens_are_closed_never_tabs(self, tmp_path):
-        popups = []
-
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(url)
-                browser = page.browser
-                popups.append(browser.open_popup("http://pop.test/now"))
-                browser.sink.window_opening(page)
-                browser.sink.window_opening(page)
-
-                def later():
-                    popup = browser.open_popup("http://pop.test/later")
-                    popups.append(popup)
-                    popup.open_dialog(ScriptedDialog("confirm", "Stay?"))
-
-                asyncio.get_running_loop().call_later(0.1, later)
-                return NavResponse(url, 200)
-
-            page.handlers["goto"] = goto
-
-        session, driver = reader(tmp_path, setup)
-        await session.snapshot()
-        await session.read_page(NEWS)
-        await asyncio.sleep(0.2)
-        assert len(popups) == 2 and all(p.closed for p in popups)
-        assert [t.id for t in session._tabs] == ["t1"]
-        assert session._dialogs.pending is None
-        after = await session.snapshot()
-        assert "pop.test" not in after.text and "t2" not in after.text
-        await session.close()
-
-    async def test_blocked_requests_during_a_read_stay_with_the_agent(self, tmp_path):
-        session, driver = make(
-            tmp_path, block_hosts=["ads.test", "old.test", "tick.test"]
-        )
-        await session.snapshot()
-        await proxied_get(session, "old.test")
-
-        def setup(page):
-            async def goto(url, timeout):
-                await proxied_get(session, "tick.test")
-                driver.browser.sink.navigation_started(page, "http://ads.test/landing")
-                await proxied_get(session, "ads.test")
-                return NavResponse("http://ads.test/landing", 403, "block_hosts")
-
-            page.handlers["goto"] = goto
-
-        driver.browser.page_setup = setup
-        with pytest.raises(NavigationBlockedError, match="it led to ads.test"):
-            await session.read_page("http://a.test/")
-        after = await session.snapshot()
-        assert "old.test" in after.text
-        assert "tick.test" in after.text, "an agent tab's blocked request was lost"
-        assert "ads.test" not in after.text, "the read's own hop went to the agent"
-        await session.close()
-
-    async def test_blocked_records_are_attributed_to_a_read_by_endpoint_and_time(
-        self, tmp_path
-    ):
-        session, driver = make(tmp_path, block_hosts=["ads.test", "tick.test"])
-        await session.snapshot()
-        await proxied_get(session, "ads.test")
-        proxy = session._stack.proxy
-        [before_read] = list(proxy._blocked)
-
-        def setup(page):
-            async def goto(url, timeout):
-                await proxied_get(session, "ads.test")
-                await proxied_get(session, "tick.test")
-                driver.browser.sink.navigation_started(page, "http://ads.test/landing")
-                await proxied_get(session, "ads.test")
-                return NavResponse("http://ads.test/landing", 403, "block_hosts")
-
-            page.handlers["goto"] = goto
-
-        driver.browser.page_setup = setup
-        with pytest.raises(NavigationBlockedError, match="it led to ads.test"):
-            await session.read_page("http://a.test/")
-        kept = list(proxy._blocked)
-        after = await session.snapshot()
-        await session.close()
-        assert [(r.host, r.port) for r in kept] == [
-            ("ads.test", 80),
-            ("tick.test", 80),
-        ], "both in-window records on the read's endpoint go with the read"
-        assert kept[0] is before_read, "a record from before the read was taken"
-        assert "Blocked 2 requests:" in after.text
-        assert after.text.count("ads.test:80 (") == 1, after.text
-        assert "tick.test:80 (" in after.text
-
-    async def test_reads_and_agent_calls_never_interleave(self, tmp_path):
-        log = []
-        release = asyncio.Event()
-
-        def setup(page):
-            async def goto(url, timeout):
-                log.append("read starts")
-                await release.wait()
-                page.load(url)
-                log.append("read loaded")
-                return NavResponse(url, 200)
-
-            page.handlers["goto"] = goto
-
-        session, driver = reader(tmp_path, setup)
-        await session.snapshot()
-        agent = driver.browser.page
-        agent.handlers["snapshot"] = lambda **_: log.append("agent reads") or (
-            agent.snapshot_text
-        )
-        read = asyncio.create_task(session.read_page(NEWS))
-        while "read starts" not in log:
-            await asyncio.sleep(0.01)
-        snap = asyncio.create_task(session.snapshot())
-        second = asyncio.create_task(session.read_page(NEWS))
-        await asyncio.sleep(0.1)
-        assert log == ["read starts"] and not snap.done()
-        release.set()
-        await asyncio.gather(read, snap, second)
-        assert log[:3] == ["read starts", "read loaded", "agent reads"]
-        assert log[3:] == ["read starts", "read loaded"]
-        await session.close()
-
-    async def test_a_lost_browser_is_still_reported_to_the_agent_after_a_read(
-        self, tmp_path
-    ):
-        session, driver = reader(tmp_path)
-        await session.navigate("http://shop.test/")
-        driver.browser.crash()
-        await asyncio.sleep(0)
-        await session.read_page(NEWS)
-        result = await session.snapshot()
-        assert "Browser state was lost" in result.text
-        later = await session.snapshot()
-        assert "Browser state was lost" not in later.text
-        await session.close()
-
-
-class TestLifecycle:
-    async def test_reading_a_closed_session_raises_the_closed_error(self, tmp_path):
-        session, driver = reader(tmp_path)
-        await session.close()
-        with pytest.raises(BrowserClosedError):
-            await session.read_page(NEWS)
-        assert driver.plans == []
-
-    async def test_closing_during_a_read_raises_the_closed_error(self, tmp_path):
-        session, driver = reader(tmp_path, lambda page: page.hang.add("goto"))
-        await session.snapshot()
-        task = asyncio.create_task(session.read_page(NEWS))
-        while not read_pages(driver):
-            await asyncio.sleep(0.01)
-        await session.close()
-        with pytest.raises(BrowserClosedError):
-            await task
-        assert driver.alive() == []
-
-    async def test_a_read_launches_lazily_and_the_idle_close_follows(self, tmp_path):
-        session, driver = reader(tmp_path, idle_close_s=0.2)
-        await session.read_page(NEWS)
-        assert len(driver.plans) == 1 and session.state == "ready"
-        for _ in range(100):
-            if session.state == "new" and driver.alive() == []:
-                break
-            await asyncio.sleep(0.02)
-        assert session.state == "new" and driver.alive() == []
-        await session.close()
-
-    async def test_async_with_closes_on_exit_and_on_error(self, tmp_path):
-        session, driver = reader(tmp_path)
-        with pytest.raises(RuntimeError, match="boom"):
-            async with session as entered:
-                assert entered is session
-                await session.read_page(NEWS)
-                raise RuntimeError("boom")
-        assert session.state == "closed" and driver.alive() == []
-
-
-class TestNoDownloadsDirectory:
-    async def test_downloads_are_refused_and_nothing_is_written(
-        self, tmp_path, monkeypatch
-    ):
-        monkeypatch.chdir(tmp_path)
-        driver = ScriptedDriver(shop)
-        session = BrowserSession(
-            BrowserOptions(action_timeout_s=0.3, nav_timeout_s=0.5),
-            driver=driver,
-            settle_grace=0.001,
-        )
-        await session.snapshot()
-        page = driver.browser.page
         download = ScriptedDownload("report.csv")
 
-        async def click(**_):
+        async def goto(page, url):
+            page.load(url)
             page.browser.sink.download_started(page, download)
 
-        page.handlers["click"] = click
-        result = await session.act([{"kind": "click", "ref": "e2"}])
-        await asyncio.sleep(0.05)
-        assert download.cancelled and download.saved_to is None
-        assert "Download failed" in result.text
-        assert "keeps no downloads" in result.text
-        assert list(tmp_path.iterdir()) == []
-        await session.close()
+        session, _ = await reader(goto)
+        assert (await session.read_page(NEWS)).title == "News"
+        await wait_until(lambda: download.cancelled, timeout=5)
+        assert download.saved_to is None and not (tmp_path / "downloads").exists()
+        assert "report.csv" not in (await session.snapshot()).text
 
-
-class TestOneShot:
-    async def test_launches_once_reads_and_leaves_nothing_running(self, tmp_path):
-        driver = ScriptedDriver(site)
-        got = await read_page(NEWS, driver=driver)
-        assert got.title == "News" and got.status == 200
-        assert len(driver.plans) == 1 and driver.alive() == []
-
-    async def test_a_refusal_raises_and_launches_nothing(self):
-        driver = ScriptedDriver(site)
-        with pytest.raises(NavigationBlockedError, match="not today"):
-            await read_page(
-                NEWS, driver=driver, external_check=lambda host, port: "not today"
-            )
-        assert driver.plans == []
-
-    async def test_a_failure_after_launch_leaves_nothing_running(self):
-        def setup(browser):
-            site(browser)
-            browser.page_setup = lambda page: page.raises.__setitem__(
-                "goto", DriverError("net::ERR_FAILED")
-            )
-
-        driver = ScriptedDriver(setup)
-        with pytest.raises(NavigationError):
-            await read_page(
-                NEWS,
-                BrowserOptions(action_timeout_s=0.3, nav_timeout_s=0.5),
-                driver=driver,
-            )
-        assert len(driver.plans) == 1 and driver.alive() == []
-
-    async def test_options_reach_the_session(self):
-        driver = ScriptedDriver(site)
-        with pytest.raises(NavigationBlockedError, match="loopback"):
-            await read_page(
-                "http://127.0.0.1:9/",
-                BrowserOptions(allow_loopback=False),
-                driver=driver,
-            )
-        got = await read_page(
-            NEWS,
-            BrowserOptions(allow_hosts=("news.test",)),
-            driver=driver,
-            max_chars=5,
-        )
-        assert got.html == NEWS_HTML[:5] and got.html_truncated
-
-
-def browser_keeps_opening(browser, release, asked=None) -> list:
-    """Make ``new_page`` slow the way Chromium is: the page is created after ``release``
-    even when the caller gave up (timed out or was cancelled) before that."""
-    real, made = browser.new_page, []
-
-    async def create(timeout):
-        await release.wait()
-        made.append(await real(timeout))
-        return made[-1]
-
-    async def slow(timeout):
-        if asked is not None:
-            asked.set()
-        return await asyncio.shield(asyncio.ensure_future(create(timeout)))
-
-    browser.new_page = slow
-    return made
-
-
-class TestOpenSeams:
-    """The read's own page versus late tab opens, cancellation and agent popups."""
-
-    async def test_a_read_cancelled_while_its_page_opens_never_lists_that_page(
-        self, tmp_path
+    @pytest.mark.parametrize("announced", ["by_the_driver", "by_the_event"])
+    async def test_a_url_that_only_downloads_is_a_navigation_error(
+        self, reader, announced
     ):
-        session, driver = reader(tmp_path)
-        await session.snapshot()
-        browser = driver.browser
-        release, asked = asyncio.Event(), asyncio.Event()
-        made = browser_keeps_opening(browser, release, asked)
+        async def goto(page, url):
+            if announced == "by_the_driver":
+                return NavResponse("about:blank", download=True)
+            page.browser.sink.download_started(page, ScriptedDownload("a.zip"))
+            return NavResponse("about:blank")
+
+        session, browser = await reader(goto)
+        with pytest.raises(NavigationError, match="started a download"):
+            await session.read_page("http://news.test/a.zip")
+        assert_no_read_left(session, browser)
+
+    async def test_only_the_reads_own_blocked_hops_are_dropped(self, reader):
+        async def goto(page, url):
+            for host in ("ads.test", "tick.test"):
+                await proxied_get(session, host)
+            page.browser.sink.navigation_started(page, "http://ads.test/landing")
+            await proxied_get(session, "ads.test")
+            return NavResponse("http://ads.test/landing", 403, "block_hosts")
+
+        session, _ = await reader(goto, block_hosts=["ads.test", "tick.test"])
+        await proxied_get(session, "ads.test")
+        with pytest.raises(NavigationBlockedError, match="it led to ads.test"):
+            await session.read_page("http://a.test/")
+        text = (await session.snapshot()).text
+        assert "Blocked 2 requests:" in text
+        assert "tick.test:80 (" in text, "a blocked request of an agent tab was lost"
+        assert text.count("ads.test:80 (") == 1, "that from before the read is kept"
+
+    async def test_reads_and_agent_calls_never_interleave(self, reader):
+        log, release = [], asyncio.Event()
+
+        async def goto(page, url):
+            log.append("read starts")
+            await release.wait()
+            page.load(url)
+            log.append("read ends")
+
+        session, browser = await reader(goto)
+        browser.page.handlers["snapshot"] = lambda **_: log.append("agent") or ""
+        calls = [asyncio.create_task(session.read_page(NEWS))]
+        await wait_until(lambda: log, timeout=5)
+        calls.append(asyncio.create_task(session.snapshot()))
+        calls.append(asyncio.create_task(session.read_page(NEWS)))
+        await asyncio.sleep(0.02)
+        assert log == ["read starts"]
+        release.set()
+        await asyncio.gather(*calls)
+        read = ["read starts", "read ends"]
+        assert log == [*read, "agent", *read]
+
+
+class TestWindows:
+    """Windows that open during a read: the read's are closed, the agent's become tabs."""
+
+    async def test_windows_of_the_read_page_are_closed_with_their_dialogs(self, reader):
+        popups, dialogs = [], []
+
+        def open_window(browser, **more):
+            popups.append(browser.open_popup("http://pop.test/", **more))
+            dialog = ScriptedDialog("confirm", "Stay?")
+            dialogs.append(popups[-1].open_dialog(dialog))
+
+        async def goto(page, url):
+            page.load(url)
+            open_window(page.browser, opener=page)
+            open_window(page.browser)
+            for _ in range(3):
+                page.browser.sink.window_opening(page)
+            asyncio.get_running_loop().call_later(0.05, open_window, page.browser)
+
+        session, browser = await reader(goto)
+        await session.read_page(NEWS)
+        await wait_until(lambda: all(p.closed for p in popups), timeout=5)
+        assert len(popups) == 3, "the read did not wait for its announced window"
+        assert [d.answer for d in dialogs] == [("dismiss", None)] * 3
+        assert_no_read_left(session, browser)
+        after = await session.snapshot()
+        assert "pop.test" not in after.text and after.meta["dialog"] is None
+
+    async def test_a_window_of_an_agent_tab_becomes_its_tab(self, reader):
+        async def goto(page, url):
+            page.load(url)
+            browser, agent = page.browser, page.browser.page
+            browser.sink.window_opening(agent)
+            browser.open_popup("http://agent-pop.test/", opener=agent)
+            browser.open_popup("http://read-pop.test/", opener=page)
+
+        session, browser = await reader(goto)
+        await session.read_page(NEWS)
+        result = await session.snapshot()
+        assert "Tab opened: t2 http://agent-pop.test/" in result.text
+        assert "read-pop.test" not in result.text
+        urls = [page.url for page in browser.pages()]
+        assert urls == ["http://shop.test/", "http://agent-pop.test/"]
+        assert session._windows_due == 0 and session._windows_early == 0
+
+    async def test_a_window_still_undecided_when_the_browser_is_lost_is_no_tab(
+        self, reader
+    ):
+        async def goto(page, url):
+            page.load(url)
+            page.browser.open_popup("http://pop.test/", opener=page.browser.page)
+            page.browser.crash()
+
+        session, _ = await reader(goto)
+        with pytest.raises(BrowserStateLostError):
+            await session.read_page(NEWS)
+        await asyncio.sleep(0.01)
+        assert len(session._tabs) == 0 and session._read_undecided == {}
+
+    @pytest.mark.parametrize("end", ["cancel", "timeout"])
+    async def test_a_page_that_opens_after_the_read_gave_up_is_closed(
+        self, reader, end
+    ):
+        session, browser = await reader()
+        real, release = browser.new_page, asyncio.Event()
+        asked, made = asyncio.Event(), []
+
+        async def create(timeout):
+            await release.wait()
+            made.append(await real(timeout))
+            return made[-1]
+
+        async def slow(timeout):
+            asked.set()
+            return await asyncio.shield(asyncio.ensure_future(create(timeout)))
+
+        browser.new_page = slow
         task = asyncio.create_task(session.read_page(NEWS))
         await asked.wait()
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
+        if end == "cancel":
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        else:
+            with pytest.raises(BrowserTimeoutError, match="opening a tab to read in"):
+                await task
         release.set()
-        for _ in range(50):
-            if made and made[0].closed:
-                break
-            await asyncio.sleep(0.01)
-        assert made and made[0].closed
-        assert [t.id for t in session._tabs] == ["t1"]
-        assert session._windows_early == 0 and session._windows_due == 0
-        assert session._expect_page == 0 and session._arrived == []
-        listing = await session.tabs_list()
-        assert [t["tab"] for t in listing.meta["tabs"]] == ["t1"]
-        await session.close()
+        await wait_until(lambda: made and made[0].closed, timeout=5)
+        assert_no_read_left(session, browser)
+        assert (await session.read_page(NEWS)).title == "News"
 
-    async def test_a_read_whose_page_opens_too_late_times_out_and_closes_it(
-        self, tmp_path
-    ):
-        session, driver = reader(tmp_path)
-        await session.snapshot()
-        browser = driver.browser
-        release = asyncio.Event()
-        made = browser_keeps_opening(browser, release)
-        browser.sink.window_opening(browser.page)
-        loop = asyncio.get_running_loop()
-        started = loop.time()
-        with pytest.raises(BrowserTimeoutError, match="opening a tab to read in"):
-            await session.read_page(NEWS)
-        assert loop.time() - started < 0.3 + CALL_MARGIN_S + 1.0
-        assert made == []
-        release.set()
-        await asyncio.sleep(0.05)
-        assert made[0].closed and session._tabs.find(made[0]) is None
-        assert session._windows_due == 1 and session._windows_early == 0
-        assert session._expect_page == 0 and session._arrived == []
-        got = await session.read_page(NEWS)
-        assert got.title == "News" and made[1].closed
-        assert_no_read_left(session, driver)
-        await session.close()
+    async def test_a_late_tab_of_a_tool_never_takes_a_window_of_the_read(self, reader):
+        async def goto(page, url):
+            page.load(url)
+            page.browser.open_popup("http://pop.test/", opener=page)
+            page.browser.open_popup("http://pop.test/noopener")
 
-    async def test_a_pending_late_tab_open_never_takes_a_window_of_the_read(
-        self, tmp_path
-    ):
-        session, driver = reader(tmp_path)
-        await session.snapshot()
-        browser = driver.browser
-        real, release = browser.new_page, asyncio.Event()
-        late = []
+        session, browser = await reader(goto)
+        real, release, late = browser.new_page, asyncio.Event(), []
 
         async def slow_once(timeout):
             page = await real(timeout)
@@ -860,105 +483,69 @@ class TestOpenSeams:
         browser.new_page = slow_once
         with pytest.raises(BrowserTimeoutError):
             await session.tab_new()
-        popups = []
-
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(url)
-                popups.append(browser.open_popup("http://pop.test/", opener=page))
-                popups.append(browser.open_popup("http://pop.test/noopener"))
-                return NavResponse(url, 200)
-
-            page.handlers["goto"] = goto
-
-        browser.page_setup = setup
         await session.read_page(NEWS)
         release.set()
-        await asyncio.sleep(0.05)
-        assert all(p.closed for p in popups) and late[0].closed
-        assert [t.id for t in session._tabs] == ["t1"]
-        assert session._expect_page == 0 and session._arrived == []
-        await session.close()
+        await wait_until(lambda: len(browser.pages()) == 1, timeout=5)
+        await wait_until(lambda: session._expect_page == 0, timeout=5)
+        assert_no_read_left(session, browser)
 
-    async def test_a_window_an_agent_tab_opens_during_a_read_becomes_its_tab(
-        self, tmp_path
-    ):
-        session, driver = reader(tmp_path)
-        await session.snapshot()
-        browser = driver.browser
-        agent = browser.page
-        popups = []
 
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(url)
-                browser.sink.window_opening(agent)
-                popups.append(
-                    browser.open_popup("http://agent-pop.test/", opener=agent)
-                )
-                popups.append(browser.open_popup("http://read-pop.test/", opener=page))
-                return NavResponse(url, 200)
+class TestOneShot:
+    async def test_it_launches_once_reads_and_leaves_nothing_running(self):
+        driver = ScriptedDriver(site)
+        got = await read_page(
+            NEWS, BrowserOptions(allow_hosts=("news.test",)), driver=driver, max_chars=5
+        )
+        assert got.html == NEWS_HTML[:5] and got.status == 200
+        assert len(driver.plans) == 1 and driver.alive() == []
 
-            page.handlers["goto"] = goto
+    @pytest.mark.parametrize(
+        "url,options,check,says",
+        [
+            (NEWS, {}, lambda host, port: "not today", "not today"),
+            ("http://127.0.0.1:9/", {"allow_loopback": False}, None, "loopback"),
+        ],
+        ids=["external_check", "options"],
+    )
+    async def test_a_refusal_launches_nothing(self, url, options, check, says):
+        driver = ScriptedDriver(site)
+        with pytest.raises(NavigationBlockedError, match=says):
+            await read_page(
+                url, BrowserOptions(**options), driver=driver, external_check=check
+            )
+        assert driver.plans == []
 
-        browser.page_setup = setup
-        await session.read_page(NEWS)
-        await asyncio.sleep(0.05)
-        agent_popup, read_popup = popups
-        assert read_popup.closed and session._tabs.find(read_popup) is None
-        assert not agent_popup.closed
-        tab = session._tabs.find(agent_popup)
-        assert tab is not None and tab.opened_by_page
-        assert session._windows_due == 0 and session._windows_early == 0
-        result = await session.snapshot()
-        assert "agent-pop.test" in result.text and "read-pop.test" not in result.text
-        await session.close()
+    async def test_a_failed_load_leaves_nothing_running(self):
+        def setup(browser):
+            browser.page_setup = lambda page: page.raises.update(
+                goto=DriverError("net::ERR_FAILED")
+            )
 
-    async def test_a_dialog_of_an_undecided_window_follows_its_opener(self, tmp_path):
-        session, driver = reader(tmp_path)
-        await session.snapshot()
-        browser = driver.browser
-        opened = []
+        driver = ScriptedDriver(setup)
+        with pytest.raises(NavigationError):
+            await read_page(NEWS, driver=driver)
+        assert len(driver.plans) == 1 and driver.alive() == []
 
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(url)
-                popup = browser.open_popup("http://read-pop.test/", opener=page)
-                opened.append(popup.open_dialog(ScriptedDialog("confirm", "Leave?")))
-                return NavResponse(url, 200)
 
-            page.handlers["goto"] = goto
+async def test_a_session_is_closed_when_its_block_fails(new):
+    session, driver = new(site)
+    with pytest.raises(RuntimeError, match="boom"):
+        async with session as entered:
+            await entered.read_page(NEWS)
+            raise RuntimeError("boom")
+    assert session.state == "closed" and driver.alive() == []
 
-        browser.page_setup = setup
-        await session.read_page(NEWS)
-        await asyncio.sleep(0.05)
-        assert opened[0].answer == ("dismiss", None)
-        assert session._dialogs.pending is None
-        assert [t.id for t in session._tabs] == ["t1"]
-        await session.close()
 
-    async def test_a_window_undecided_when_the_browser_is_lost_is_never_a_tab(
-        self, tmp_path
-    ):
-        session, driver = reader(tmp_path)
-        await session.snapshot()
-        browser = driver.browser
-        agent = browser.page
-        popups = []
-
-        def setup(page):
-            async def goto(url, timeout):
-                page.load(url)
-                popups.append(browser.open_popup("http://pop.test/", opener=agent))
-                browser.crash()
-                return NavResponse(url, 200)
-
-            page.handlers["goto"] = goto
-
-        browser.page_setup = setup
-        with pytest.raises(BrowserStateLostError):
-            await session.read_page(NEWS)
-        await asyncio.sleep(0.05)
-        assert session._tabs.find(popups[0]) is None and len(session._tabs) == 0
-        assert session._read_undecided == {}
-        await session.close()
+async def test_a_session_without_a_downloads_directory_keeps_none(
+    new, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    session, page = await show(new, given={"downloads_dir": None})
+    download = ScriptedDownload("report.csv")
+    page.handlers["click"] = lambda **_: page.browser.sink.download_started(
+        page, download
+    )
+    result = await session.act([{"kind": "click", "ref": "e2"}])
+    assert "Download failed" in result.text and "keeps no downloads" in result.text
+    await wait_until(lambda: download.cancelled, timeout=5)
+    assert download.saved_to is None and list(tmp_path.iterdir()) == []
