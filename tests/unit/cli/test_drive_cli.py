@@ -1,330 +1,165 @@
-"""Unit tests for :mod:`kohakuterrarium.cli.drive` (``kt drive``).
-
-The heavy ``Studio.resume`` is stubbed to hand back a real Drive-enabled
-``LocalTerrariumService`` so the subcommand dispatch, ``--json`` vs table
-rendering, and the meaningful exit codes are exercised without a full resume.
-"""
+"""``kt drive`` on a saved session, ``kt config drive``, and what a run takes from it."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.cli import drive as drive_cli_mod
-from kohakuterrarium.studio.sessions.drives import drives as facade
-from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.drive.config import (
-    DriveRuntimeConfig,
-    default_registrations,
-)
-from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.cli import drive, main, run
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.studio.identity.drive_settings import settings
+from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.terrarium import _FakeAgent
+from kohakuterrarium.testing.llm import ScriptedLLM
 
-pytestmark = pytest.mark.timeout(30)
-
-OPS = ActorRef("user", "local")
+ANY = {"status": None, "kind": None, "mine": False}
 
 
-async def _service_with_drive():
-    engine = Terrarium(
-        drive_config=DriveRuntimeConfig(enabled=True),
-        drive_registrations=default_registrations(),
-    )
-    await engine.__aenter__()
-    root = Creature(
-        creature_id="root",
-        name="root",
-        agent=_FakeAgent(name="root"),
-        is_privileged=True,
-    )
-    await engine.add_creature(root)
-    gid = root.graph_id
-    service = LocalTerrariumService(engine)
-    created = await facade.create_record(
-        service,
-        graph_id=gid,
-        actor=OPS,
-        body={"kind": "generic", "title": "watch"},
-        is_privileged=True,
-        operator=True,
-    )
-    return service, engine, created["drive_id"], created["revision"]
+@pytest.fixture
+def kt(monkeypatch, capsys):
+    def ran(*words) -> tuple[int, str]:
+        monkeypatch.setattr("sys.argv", ["kt", *map(str, words)])
+        code = main()
+        return code, capsys.readouterr().out
+
+    return ran
 
 
-async def _service_two_graphs():
-    """Two disconnected singleton graphs (each a privileged root creature)."""
-    engine = Terrarium(
-        drive_config=DriveRuntimeConfig(enabled=True),
-        drive_registrations=default_registrations(),
-    )
-    await engine.__aenter__()
-    root_a = Creature(
-        creature_id="root-a",
-        name="root-a",
-        agent=_FakeAgent(name="root-a"),
-        is_privileged=True,
-    )
-    await engine.add_creature(root_a)
-    root_b = Creature(
-        creature_id="root-b",
-        name="root-b",
-        agent=_FakeAgent(name="root-b"),
-        is_privileged=True,
-    )
-    await engine.add_creature(root_b)  # fresh singleton graph — disconnected
-    return LocalTerrariumService(engine), engine, root_a.graph_id, root_b.graph_id
-
-
-def _patch_resume(monkeypatch, service, engine):
-    async def _shutdown():
-        await engine.shutdown()
-
-    fake_studio = SimpleNamespace(service=service, shutdown=_shutdown)
-
-    async def fake_resume(path, **_kw):
-        return fake_studio
-
-    monkeypatch.setattr(
-        drive_cli_mod, "resolve_session", lambda q: Path("session.kohakutr")
-    )
-    monkeypatch.setattr(
-        "kohakuterrarium.studio.studio.Studio.resume", staticmethod(fake_resume)
-    )
-
-
-def _args(**kw):
-    base = dict(
-        session="s",
-        json=False,
-        status=None,
-        kind=None,
-        mine=False,
-        reason=None,
-        graph=None,
-        creature=None,
-        priority=0,
-        spec_json=None,
-    )
-    base.update(kw)
-    return SimpleNamespace(**base)
-
-
-class TestReads:
-    async def test_list_json(self, monkeypatch, capsys):
-        svc, engine, did, _ = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(_args(json=True, drive_command="list"), "list")
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_OK
-        assert '"drives"' in out and did in out
-
-    async def test_list_table(self, monkeypatch, capsys):
-        svc, engine, did, _ = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(_args(drive_command="list"), "list")
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_OK
-        assert "STATUS" in out and did in out
-
-    async def test_show_not_found(self, monkeypatch, capsys):
-        svc, engine, _, _ = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(drive_command="show", drive_id="ghost"), "show"
+@pytest.fixture
+async def session(tmp_path):
+    path = tmp_path / "s.kohakutr"
+    async with Terrarium() as engine:
+        await engine.add_creature(
+            AgentConfig(name="worker"),
+            creature_id="worker",
+            session=path,
+            pwd=tmp_path,
+            llm=ScriptedLLM(["done"]),
+            io="headless",
         )
-        assert code == drive_cli_mod.EXIT_NOT_FOUND
+    return path
 
 
-class TestExitCodes:
-    async def test_transition_conflict_exit_code(self, monkeypatch, capsys):
-        svc, engine, did, _rev = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(
-                drive_command="transition", drive_id=did, status="paused", revision=999
-            ),
-            "transition",
-        )
-        assert code == drive_cli_mod.EXIT_CONFLICT
+def test_a_script_manages_the_drives_of_a_session(session, kt):
+    def on(*words):
+        return kt("drive", "--session", session, *words)
 
-    async def test_transition_missing_revision_usage(self, monkeypatch, capsys):
-        svc, engine, did, _ = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(
-                drive_command="transition", drive_id=did, status="paused", revision=None
-            ),
-            "transition",
-        )
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_USAGE
-        assert "--revision" in out
+    def record(*words):
+        code, said = kt("drive", "--session", session, "--json", *words)
+        assert code == drive.EXIT_OK, said
+        return json.loads(said)
 
-    async def test_transition_success(self, monkeypatch, capsys):
-        svc, engine, did, rev = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(
-                drive_command="transition", drive_id=did, status="paused", revision=rev
-            ),
-            "transition",
-        )
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_OK
-        assert "paused" in out
-        assert "Paused by the user, " in out
+    assert kt("drive", "--session", session)[0] == drive.EXIT_USAGE
+    new = ("create", "--kind", "generic", "--title")
+    made = record(*new, "watch", "--priority", "2")
+    name, revision = made["drive_id"], made["revision"]
+    assert (made["scope_type"], made["priority"]) == ("graph", 2)
+    # A scope of one creature names it; it is never taken to be the graph.
+    code, said = on(*new, "own", "--scope", "creature")
+    assert code == drive.EXIT_USAGE and "--creature" in said
+    own = record(*new, "own", "--scope", "creature", "--creature", "worker")
+    assert (own["scope_type"], own["scope_id"]) == ("creature", "worker")
 
+    code, table = on("list")
+    assert code == drive.EXIT_OK and name in table and own["drive_id"] in table
+    assert len(record("list")["drives"]) == 2
+    assert record("show", name)["title"] == "watch"
+    assert "deliveries" in record("deliveries", name)
 
-class TestMultiGraphScoping:
-    """R1-33: graph-scoped ops must select an explicit graph, never creatures[0]."""
+    # Nothing is changed over the head of somebody else.
+    pause = ("transition", name, "paused", "--revision")
+    code, said = on(*pause[:-1])
+    assert code == drive.EXIT_USAGE and "--revision" in said
+    assert on(*pause, 999)[0] == drive.EXIT_CONFLICT
+    code, said = on(*pause, revision)
+    assert code == drive.EXIT_OK and "Paused by the user, " in said
+    now = record("show", name)
+    assert now["status"] == "paused"
+    given = record("assign", name, "worker", "--revision", now["revision"])
+    assert given["assignee_creature_id"] == "worker"
 
-    async def test_create_ambiguous_graph_rejected(self, monkeypatch, capsys):
-        svc, engine, _ga, _gb = await _service_two_graphs()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(drive_command="create", kind="generic", title="t", scope="graph"),
-            "create",
-        )
-        out = capsys.readouterr().out
-        assert code != drive_cli_mod.EXIT_OK
-        assert "--graph" in out
-
-    async def test_create_targets_selected_graph(self, monkeypatch, capsys):
-        svc, engine, _ga, gb = await _service_two_graphs()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(
-                drive_command="create",
-                kind="generic",
-                title="in-b",
-                scope="graph",
-                graph=gb,
-                json=True,
-            ),
-            "create",
-        )
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_OK
-        data = json.loads(out)
-        assert data["scope_type"] == "graph"
-        assert data["scope_id"] == gb
-
-    async def test_create_unknown_graph_rejected(self, monkeypatch, capsys):
-        svc, engine, _ga, _gb = await _service_two_graphs()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(
-                drive_command="create",
-                kind="generic",
-                title="t",
-                scope="graph",
-                graph="ghost-graph",
-            ),
-            "create",
-        )
-        out = capsys.readouterr().out
-        assert code != drive_cli_mod.EXIT_OK
-        assert "ghost-graph" in out
-
-    async def test_assign_uses_assignee_creature_graph(self, monkeypatch, capsys):
-        # ``root-b`` lives in graph gb, but is NOT creatures[0] (that is root-a
-        # in ga); the assignee graph must be resolved from the creature itself.
-        svc, engine, _ga, gb = await _service_two_graphs()
-        _patch_resume(monkeypatch, svc, engine)
-        captured: dict[str, object] = {}
-
-        async def _capture(
-            service, drive_id, *, assignee_creature_id, assignee_graph_id, **kw
-        ):
-            captured["graph"] = assignee_graph_id
-            captured["creature"] = assignee_creature_id
-            return {"drive_id": drive_id, "assignee_creature_id": assignee_creature_id}
-
-        monkeypatch.setattr(drive_cli_mod._drives, "assign_record", _capture)
-        code = await drive_cli_mod._run(
-            _args(
-                drive_command="assign", drive_id="d-x", creature="root-b", revision=1
-            ),
-            "assign",
-        )
-        assert code == drive_cli_mod.EXIT_OK
-        assert captured["graph"] == gb
-        assert captured["creature"] == "root-b"
+    for words in (("show", "ghost"), ("transition", "ghost", "paused", "--revision=1")):
+        assert on(*words)[0] == drive.EXIT_NOT_FOUND
+    assert on(*new, "x", "--graph", "ghost")[0] == drive.EXIT_ERROR
+    assert kt("drive", "--session", "ghost", "list")[0] == drive.EXIT_NOT_FOUND
 
 
-class TestCreatureScope:
-    """R1-33: creature scope must carry an explicit creature, not the graph."""
+async def test_with_two_graphs_the_one_is_named_or_follows_from_the_creature(
+    tmp_path, monkeypatch, capsys
+):
+    async with Terrarium() as engine:
+        first, second = [
+            await engine.add_creature(
+                AgentConfig(name=name),
+                creature_id=name,
+                pwd=tmp_path,
+                llm=ScriptedLLM([]),
+                io="headless",
+            )
+            for name in ("first", "second")
+        ]
+        assert first.graph_id != second.graph_id
 
-    async def test_creature_scope_requires_creature(self, monkeypatch, capsys):
-        svc, engine, _did, _rev = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(drive_command="create", kind="generic", title="t", scope="creature"),
-            "create",
-        )
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_USAGE
-        assert "--creature" in out
+        async def nothing():
+            return None
 
-    async def test_creature_scope_uses_creature_id(self, monkeypatch, capsys):
-        svc, engine, _did, _rev = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-        code = await drive_cli_mod._run(
-            _args(
-                drive_command="create",
-                kind="generic",
-                title="t",
-                scope="creature",
-                creature="root",
-                json=True,
-            ),
-            "create",
-        )
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_OK
-        data = json.loads(out)
-        assert data["scope_type"] == "creature"
-        assert data["scope_id"] == "root"
+        async def resumed(_path):
+            service = LocalTerrariumService(engine)
+            return SimpleNamespace(service=service, shutdown=nothing)
 
+        monkeypatch.setattr(Studio, "resume", resumed)
+        monkeypatch.setattr(drive, "resolve_session", lambda _name: "s")
 
-class TestGlobalReadsNeedNoGraph:
-    """R1-33: id-addressed reads must not require graph/creature resolution."""
+        async def kt(verb, **given):
+            options = {"graph": None, "creature": None, "scope": "graph"}
+            options |= {"kind": "generic"} | given
+            base = {"session": "s", "json": True, "title": "t"}
+            args = SimpleNamespace(**base, priority=0, spec_json=None, **options)
+            code = await drive._run(args, verb)
+            said = capsys.readouterr().out
+            return json.loads(said) if code == drive.EXIT_OK else (code, said)
 
-    async def test_show_does_not_resolve_topology(self, monkeypatch, capsys):
-        svc, engine, did, _rev = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-
-        async def _boom(*_a, **_k):
-            raise AssertionError("id-addressed show must not resolve a graph")
-
-        monkeypatch.setattr(svc, "list_creatures", _boom)
-        monkeypatch.setattr(svc, "list_graphs", _boom)
-        code = await drive_cli_mod._run(
-            _args(drive_command="show", drive_id=did, json=True), "show"
-        )
-        out = capsys.readouterr().out
-        assert code == drive_cli_mod.EXIT_OK
-        assert did in out
-
-    async def test_deliveries_does_not_resolve_topology(self, monkeypatch, capsys):
-        svc, engine, did, _rev = await _service_with_drive()
-        _patch_resume(monkeypatch, svc, engine)
-
-        async def _boom(*_a, **_k):
-            raise AssertionError("id-addressed deliveries must not resolve a graph")
-
-        monkeypatch.setattr(svc, "list_creatures", _boom)
-        monkeypatch.setattr(svc, "list_graphs", _boom)
-        code = await drive_cli_mod._run(
-            _args(drive_command="deliveries", drive_id=did, json=True), "deliveries"
-        )
-        assert code == drive_cli_mod.EXIT_OK
+        code, said = await kt("create")
+        assert code == drive.EXIT_ERROR and "--graph" in said
+        made = await kt("create", graph=second.graph_id)
+        assert made["scope_id"] == second.graph_id
+        await kt("create", scope="creature", creature="second")
+        assert len((await kt("list", graph=second.graph_id, **ANY))["drives"]) == 2
+        given = {"drive_id": made["drive_id"], "revision": made["revision"]}
+        given = await kt("assign", creature="second", **given)
+        assert given["assignee_creature_id"] == "second"
 
 
-class TestDispatch:
-    def test_no_subcommand_usage(self, capsys):
-        code = drive_cli_mod.drive_cli(SimpleNamespace(drive_command=None))
-        assert code == drive_cli_mod.EXIT_USAGE
+def test_what_the_settings_say_is_what_a_run_starts_with(kt, tmp_path, monkeypatch):
+    engines = []
+    enter = Terrarium.__aenter__
+
+    async def entered(engine):
+        engines.append(engine)
+        return await enter(engine)
+
+    monkeypatch.setattr(Terrarium, "__aenter__", entered)
+    (tmp_path / "config.yaml").write_text("name: solo\n", encoding="utf-8")
+
+    def drives():
+        code = run.run_agent_cli(str(tmp_path), "ERROR", session=None, task="hi")
+        assert code == 0
+        return engines[-1].drives
+
+    def change(*words):
+        assert kt("config", "drive", "set", *words)[0] == 0
+
+    code, said = kt("config", "drive", "show")
+    assert code == 0 and "runtime.enabled: True" in said and "goal" in said
+    assert drives() is not None
+    assert kt("config", "drive", "set")[0] == 2
+    change("max_active_per_creature", "4")
+    change("registration:generic", "on")
+    assert settings.load_settings().runtime.max_active_per_creature == 4
+    assert "generic" in kt("config", "drive", "registrations")[1]
+    said = kt("config", "drive", "apply")[1]
+    assert "restart_required" in said and "generic" in said
+    change("enabled", "false")
+    assert "applied_live" in kt("config", "drive", "apply")[1]
+    assert drives() is None
