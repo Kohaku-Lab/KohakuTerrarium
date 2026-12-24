@@ -6,20 +6,18 @@ store (Windows Credential Manager, macOS Keychain, a Secret Service on Linux).
 
 import importlib
 import json
-import os
 from pathlib import Path
 from types import ModuleType
 
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.switches import SECRET_STORE
 
 logger = get_logger(__name__)
 
-MODE_FILE = "file"
-MODE_KEYCHAIN = "keychain"
-MODES = (MODE_FILE, MODE_KEYCHAIN)
-MODE_ENV = "KT_SECRET_STORE"
+MODES = (MODE_FILE, MODE_KEYCHAIN) = SECRET_STORE.choices
+MODE_ENV = SECRET_STORE.name
 SERVICE = "KohakuTerrarium"
 
 
@@ -67,7 +65,7 @@ _settings_file = ParsedFile(json.loads)
 
 def configured_mode() -> str:
     """The chosen store: the environment override, else the saved choice, else the file."""
-    chosen = os.environ.get(MODE_ENV, "")
+    chosen = SECRET_STORE.read("")
     if not chosen:
         try:
             chosen = _settings_file.read(_settings_path()).get("mode", "")

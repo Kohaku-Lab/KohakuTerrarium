@@ -34,6 +34,8 @@ from typing import Any
 
 import yaml
 
+from kohakuterrarium.utils.switches import AUTO_RESUME
+
 _BUILTIN_DEFAULTS: dict[str, dict[str, Any]] = {
     "host": {
         "http": {"host": "127.0.0.1", "port": 8001},
@@ -174,6 +176,10 @@ def _env_overlay(role: str) -> dict[str, Any]:
         value = os.environ.get(env_name)
         if value is None or value == "":
             continue
+        if path == ("auto_resume",):
+            value = AUTO_RESUME.read()
+            if value is None:
+                continue
         _set_nested(out, path, _coerce(path, value))
     return out
 

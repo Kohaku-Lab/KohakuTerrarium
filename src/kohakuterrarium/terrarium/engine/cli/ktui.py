@@ -7,14 +7,11 @@ reads the terminal, and stays replaced: the creature stops it with itself. Other
 the session store is flushed on the way out.
 """
 
-import os
-
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.input import KtuiInput
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
-    RENDERER_ENV,
     request_creature,
     request_session,
     take_next_draft,
@@ -26,6 +23,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.switches import RENDERER
 
 logger = get_logger(__name__)
 
@@ -39,7 +37,7 @@ async def run_engine_with_ktui(
     """Runs ktui on the engine until the user leaves; ``renderer`` overrides the saved one."""
     config = KtuiConfig.load()
     config.speak()
-    renderer = renderer or os.environ.get(RENDERER_ENV)
+    renderer = renderer or RENDERER.read()
     if renderer:
         config.renderer = renderer
         config.normalized()

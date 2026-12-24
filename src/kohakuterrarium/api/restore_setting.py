@@ -3,13 +3,11 @@
 ``KT_AUTO_RESUME=0`` (``kt serve --no-resume``) turns it off; on by default.
 """
 
-import os
-
-_OFF = {"0", "false", "off", "no"}
+from kohakuterrarium.utils.switches import AUTO_RESUME
 
 
 def auto_resume_enabled() -> bool:
-    return os.environ.get("KT_AUTO_RESUME", "1").strip().lower() not in _OFF
+    return AUTO_RESUME.read(True)
 
 
 __all__ = ["auto_resume_enabled"]
