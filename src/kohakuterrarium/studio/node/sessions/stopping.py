@@ -4,7 +4,6 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions import live as _live
@@ -46,14 +45,9 @@ async def stop_session(
             ),
             mark,
         )
-        # Unloading stops every creature; that must not read as the user
-        # stopping them.
-        if store is not None:
-            run_state.freeze(store)
         await unload_session_graph(engine, session_id)
     except (Exception, asyncio.CancelledError):
         if store is not None:
-            run_state.thaw(store)
             marks.set_mark(store, before)
         marks.restore_copies(copies)
         raise

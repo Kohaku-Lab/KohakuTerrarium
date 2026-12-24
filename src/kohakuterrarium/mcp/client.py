@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium import mcp
@@ -119,7 +119,8 @@ class MCPServerInfo:
 
     config: MCPServerConfig
     tools: list[dict[str, Any]] = field(default_factory=list)
-    status: str = "disconnected"  # "connected", "disconnected", "error"
+    # "connecting", "connected", "restarting", "disconnected" or "error"
+    status: str = "disconnected"
     error: str = ""
     instructions: str = ""  # Server instructions from the initialize result
     has_resources: bool = False  # Server declares the resources capability
@@ -308,6 +309,10 @@ class _MCPConnection:
             )
 
 
+class ConnectReplaced(MCPError):
+    """Another connect or disconnect of the server ended this attempt."""
+
+
 class MCPClientManager:
     """Manages connections to multiple MCP servers.
 
@@ -355,6 +360,8 @@ class MCPClientManager:
         if config.name in self._sessions:
             logger.warning("MCP server already connected", server=config.name)
             return self._servers[config.name]
+        # An attempt of that name that is still open gives way to this one.
+        await self._cleanup_connection(config.name, remove_server=False)
 
         observer = _observe(_observer_kind(config.transport))
         connect_task = asyncio.create_task(self._connect_impl(config, observer))
@@ -372,6 +379,11 @@ class MCPClientManager:
             failed_task.cancel()
 
         if connect_task in done:
+            if connect_task.cancelled():
+                raise ConnectReplaced(
+                    f"MCP server {config.name}: another connect or disconnect took "
+                    "the place of this one"
+                )
             try:
                 info = connect_task.result()
             except Exception as e:
@@ -379,6 +391,7 @@ class MCPClientManager:
                 cause: BaseException = e
             else:
                 observer.disarm()
+                self._ended.discard(config.name)
                 return info
         else:
             await _cancel_and_wait(connect_task)
@@ -423,6 +436,9 @@ class MCPClientManager:
 
         name = config.name
         info = MCPServerInfo(config=config, status="connecting")
+        if name in self._ended and (before := self._servers.get(name)) is not None:
+            # What it offers stays known while it starts again.
+            info = replace(before, config=config, status="restarting", error="")
         self._servers[name] = info
 
         try:
@@ -495,7 +511,8 @@ class MCPClientManager:
             return info
         except BaseException:
             info.status = "error"
-            await self._cleanup_connection(name, remove_server=False)
+            if self._servers.get(name) is info:
+                await self._cleanup_connection(name, remove_server=False)
             raise
 
     async def _open_transport_session(
@@ -508,7 +525,8 @@ class MCPClientManager:
         try:
             await conn.open(name, ctx, client_session_cls)
         except BaseException:
-            self._connections.pop(name, None)
+            if self._connections.get(name) is conn:
+                del self._connections[name]
             await conn.aclose()
             raise
 
@@ -552,11 +570,10 @@ class MCPClientManager:
         A request that the server took with it when it ended is not repeated.
         Raises ValueError when the server is not connected.
         """
+        self._require(server_name)
         session = self._sessions.get(server_name)
-        if session is None and server_name in self._ended:
-            session = await self._start_again(server_name, None)
         if session is None:
-            raise ValueError(f"MCP server not connected: {server_name}")
+            session = await self._start_again(server_name, None)
         try:
             return await request(session)
         except Exception as e:
@@ -574,11 +591,12 @@ class MCPClientManager:
         async with self._lock:
             session = self._sessions.get(name)
             if session is None or session is dead:
+                if (info := self._servers.get(name)) is None:
+                    raise ValueError(f"MCP server not connected: {name}")
                 logger.info("MCP server ended, connecting again", server=name)
                 self._ended.add(name)
                 await self._cleanup_connection(name, remove_server=False)
-                await self.connect(self._servers[name].config)
-                self._ended.discard(name)
+                await self.connect(info.config)
             return self._sessions[name]
 
     async def call_tool_result(
@@ -589,8 +607,9 @@ class MCPClientManager:
         Raises ValueError when the server is not connected or does not list
         the tool.
         """
+        self._require(server_name)
         info = self._servers.get(server_name)
-        if info and server_name in self._sessions:
+        if info:
             tool_names = [t["name"] for t in info.tools]
             if tool_name not in tool_names:
                 raise ValueError(
@@ -627,9 +646,16 @@ class MCPClientManager:
 
         return output
 
-    def _require_resources(self, server_name: str) -> None:
+    def _require(self, server_name: str) -> None:
+        """Raise ValueError unless the server runs or can be started again."""
+        info = self._servers.get(server_name)
+        if info is not None and info.status == "connecting":
+            raise ValueError(f"MCP server is still connecting: {server_name}")
         if server_name not in self._sessions and server_name not in self._ended:
             raise ValueError(f"MCP server not connected: {server_name}")
+
+    def _require_resources(self, server_name: str) -> None:
+        self._require(server_name)
         if not self._servers[server_name].has_resources:
             raise ValueError(f"MCP server '{server_name}' does not provide resources")
 

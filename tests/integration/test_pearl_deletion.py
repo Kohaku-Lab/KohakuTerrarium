@@ -137,7 +137,7 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     text = "# Garden\n\nTrim the hedge\n"
     note = {"kind": "doc", "title": "Plan", "content": text}
     note = client.post(f"{base}/pearls", json=note).json()
-    page = {"kind": "page", "title": "Clock", "content": "<p>hedge</p>"}
+    page = {"kind": "page", "title": "Clock", "content": "<p class=hedge>12:05</p>"}
     client.post(f"{base}/pearls", json=page)
     everything = [("Clock", 1), ("Plan", 1), ("chart.png", 1)]
     assert cards(refresh=True) == everything
@@ -191,6 +191,26 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     gone = client.delete(f"/api/pearls/{first}/alice/{chart['pearl_id']}")
     assert gone.status_code == 200, gone.text
     assert cards(refresh=True, kind="image") == [("chart.png", 1)]
+
+    # A sentence from the middle is found and shown, of a page what its reader sees.
+    novel = "It rained.\n" * 3000 + "Then a wren sang in the ivy.\n" + "Rain.\n" * 99
+    board = (
+        "<style>.wren{}</style><script>let zebra</script><p>One w<b>ren</b> flew</p>"
+    )
+    for kind, title, content in (("doc", "Novel", novel), ("page", "Board", board)):
+        asked = {"kind": kind, "title": title, "content": content}
+        assert client.post(f"{base}/pearls", json=asked).status_code == 200
+    assert cards(refresh=True, search="wren sang") == [("Novel", 1)]
+    assert listed["pearls"][0]["excerpt"].startswith("Then a wren sang in the ivy.")
+    assert cards(search="wren") == [("Board", 1), ("Novel", 1)]
+    assert listed["pearls"][0]["excerpt"] == "One wren flew"
+    assert (cards(search="zebra"), listed["cut"]) == ([], 0)
+    # What stands behind the bound is not found, and the answer says that it may be there.
+    log = {"kind": "code", "title": "Log", "content": "tick " * 50_000 + "magpie"}
+    assert client.post(f"{base}/pearls", json=log).status_code == 200
+    assert (cards(refresh=True, search="magpie"), listed["cut"]) == ([], 1)
+    assert (cards(search="magpie", kind="doc"), listed["cut"]) == ([], 0)
+    assert (cards(search="tick"), listed["cut"]) == ([("Log", 1)], 0)
 
 
 def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(

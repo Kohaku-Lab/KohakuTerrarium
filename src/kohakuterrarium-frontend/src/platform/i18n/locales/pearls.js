@@ -92,6 +92,8 @@ export default {
     "pearl.list.gone": "The session it was made in is not there any more.",
     "pearl.list.unread": ({ n }) => `Reading ${n} more ${n === 1 ? "session" : "sessions"}…`,
     "pearl.list.more": "Show {n} more",
+    "pearl.list.cut": ({ n }) =>
+      `Only the beginning of ${n} very long ${n === 1 ? "pearl" : "pearls"} was searched.`,
     "pearl.list.noMatch": "No pearls match.",
   },
   "zh-TW": {
@@ -183,6 +185,7 @@ export default {
     "pearl.list.gone": "做出它的工作階段已經不在了。",
     "pearl.list.unread": "還在讀 {n} 個工作階段…",
     "pearl.list.more": "再顯示 {n} 個",
+    "pearl.list.cut": "有 {n} 顆很長的珍珠，只搜尋了開頭的部分。",
     "pearl.list.noMatch": "沒有符合的珍珠。",
   },
   "zh-CN": {
@@ -274,6 +277,7 @@ export default {
     "pearl.list.gone": "制作它的会话已经不在了。",
     "pearl.list.unread": "还在读取 {n} 个会话…",
     "pearl.list.more": "再显示 {n} 个",
+    "pearl.list.cut": "有 {n} 颗很长的珍珠，只搜索了开头的部分。",
     "pearl.list.noMatch": "没有符合的珍珠。",
   },
   ja: {
@@ -369,6 +373,7 @@ export default {
     "pearl.list.gone": "これが作られたセッションはもうありません。",
     "pearl.list.unread": "残り {n} 件のセッションを読み込み中…",
     "pearl.list.more": "さらに {n} 件を表示",
+    "pearl.list.cut": "とても長いパール {n} 件は、最初の部分だけを検索しました。",
     "pearl.list.noMatch": "一致するパールはありません。",
   },
   ko: {
@@ -464,6 +469,7 @@ export default {
     "pearl.list.gone": "이것을 만든 세션이 더 이상 없습니다.",
     "pearl.list.unread": "세션 {n}개를 더 읽는 중…",
     "pearl.list.more": "{n}개 더 보기",
+    "pearl.list.cut": "아주 긴 진주 {n}개는 앞부분만 검색했습니다.",
     "pearl.list.noMatch": "일치하는 진주가 없습니다.",
   },
   de: {
@@ -562,6 +568,8 @@ export default {
     "pearl.list.unread": ({ n }) =>
       `Noch ${n} ${n === 1 ? "Sitzung wird" : "Sitzungen werden"} gelesen…`,
     "pearl.list.more": "{n} weitere anzeigen",
+    "pearl.list.cut": ({ n }) =>
+      `Von ${n} sehr ${n === 1 ? "langen Perle" : "langen Perlen"} wurde nur der Anfang durchsucht.`,
     "pearl.list.noMatch": "Keine passenden Perlen.",
   },
 }

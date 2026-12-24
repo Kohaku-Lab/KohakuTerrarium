@@ -27,12 +27,14 @@ class Shelf:
     """Pearl rows, the listing row of each session by name, and what is left to read.
 
     Of two copies of a pearl, that of the newest session comes first. ``unread``
-    counts the sessions that did not fit into the time of this call.
+    counts the sessions that did not fit into the time of this call. ``places`` has the
+    index and the file name of each session.
     """
 
     pearls: list[dict[str, Any]]
     sessions: dict[str, dict[str, Any]]
     unread: int
+    places: dict[str, tuple[SessionIndex, str]]
 
 
 def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
@@ -49,8 +51,8 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
     due: list[tuple[int, SessionIndex, Path, list[Any]]] = []
     for at, (index, row) in enumerate(placed):
         path = index.path_of(row["filename"])
-        known[at] = index.known_pearls(row["filename"])
         stamp = _stamp(path)
+        known[at] = _of_this_version(index.known_pearls(row["filename"]))
         if not _is_current(known[at], stamp):
             due.append((at, index, path, stamp))
     due.sort(key=lambda one: known[one[0]] is not None)
@@ -62,12 +64,14 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
         known[at] = _read(index, path, stamp, known[at]) or known[at]
     pearls: list[dict[str, Any]] = []
     sessions: dict[str, dict[str, Any]] = {}
-    for at, (_, row) in enumerate(placed):
+    places: dict[str, tuple[SessionIndex, str]] = {}
+    for at, (index, row) in enumerate(placed):
         if found := (known[at] or {}).get("pearls"):
             sessions[row["name"]] = row
+            places[row["name"]] = (index, row["filename"])
             pearls += [{**pearl, "session": row["name"]} for pearl in found]
     pearls.sort(key=lambda pearl: pearl.get("made_at") or 0, reverse=True)
-    return Shelf(pearls, sessions, len(due) - read)
+    return Shelf(pearls, sessions, len(due) - read, places)
 
 
 def _stamp(path: Path) -> list[Any]:
@@ -76,6 +80,11 @@ def _stamp(path: Path) -> list[Any]:
     except OSError:
         size = -1
     return [ROWS_VERSION, _max_mtime_with_wal(path), size]
+
+
+def _of_this_version(known: dict[str, Any] | None) -> dict[str, Any] | None:
+    """``known`` unless another KT version kept it, whose rows may lack fields."""
+    return known if known and known["stamp"][0] == ROWS_VERSION else None
 
 
 def _is_current(known: dict[str, Any] | None, stamp: list[Any]) -> bool:

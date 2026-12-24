@@ -103,6 +103,12 @@ class HostRecord:
     unended: dict[Subscription, str | None] = field(default_factory=dict)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
+    # Workers from before this host started that did not say yet what they run.
+    unseen: set[str] = field(default_factory=set)
+    # Graphs that ended with their worker's process while this host was down too.
+    cut_off: set[tuple[str, str]] = field(default_factory=set)
+    # Those of them that are being brought back now.
+    coming: set[tuple[str, str]] = field(default_factory=set)
     # What graphs that did not run have to delete when they are back.
     deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
     # What machines that could not be reached have to remove when they are back.
@@ -247,7 +253,9 @@ class HostRecord:
         service: "MultiNodeTerrariumService",
         reports: Mapping[str, Collection[str]],
     ) -> None:
-        """Note which graphs of teams ended with the process of their worker."""
+        """Note which graphs ended with the process of their worker: those of teams, and
+        all of them when this host started after that.
+        """
         self.awaited -= {
             (n, graph) for n, graph in self.awaited if graph in reports.get(n, ())
         }
@@ -255,8 +263,13 @@ class HostRecord:
         for node, runs in reports.items():
             before, now = self.processes.get(node), process_of(node) or ""
             self.processes[node] = now
+            unseen = node in self.unseen
+            self.unseen.discard(node)
             if before == now or node == HOST_NODE:
                 continue
+            if unseen:
+                left = {held for held in self.away.values() if held[0] == node}
+                self.cut_off |= {held for held in left if held[1] not in runs}
             for link in self.links:
                 ended = {end for end in link if end[0] == node and end[1] not in runs}
                 if ended:
@@ -387,6 +400,7 @@ class HostRecord:
             if key[2] not in gone
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
+        self.cut_off = {end for end in self.cut_off if end[1] not in gone}
         self.deleted_channels.forget(gone)
         self.removed_creatures.forget(gone)
         self.unheard = {
@@ -425,6 +439,12 @@ def awaited_graphs(service: object) -> set[str]:
     """Graphs whose worker is away, or that ended with its process and can be resumed."""
     record = record_of(service)
     return {graph for _node, graph in {*record.awaited, *record.away.values()}}
+
+
+def cut_off_on(service: object, graph_id: str) -> str | None:
+    """The machine whose process ended with a graph while this host was down too."""
+    held = record_of(service).cut_off
+    return next((node for node, graph in held if graph == graph_id), None)
 
 
 def is_being_resumed(service: object, graph_id: str) -> bool:
@@ -496,6 +516,13 @@ def put_back(service: object, held: GraphHeld) -> None:
         record.resumed[held.graph_id] = held.resumed
 
 
+def resumed_at(service: Any, node_id: str) -> list[str]:
+    """The graphs the user resumed last on ``node_id``."""
+    record = getattr(service, "_record", None)
+    resumed = {} if record is None else record.resumed
+    return [graph for graph, one in resumed.items() if one.node == node_id]
+
+
 def resumed_on(
     service: Any, graph_id: str, node_id: str, known: Mapping[str, int] | None = None
 ) -> None:
@@ -510,6 +537,7 @@ def resumed_on(
     process = record.processes.get(node_id, "")
     record.removed_creatures.resumed(graph_id, node_id, process)
     record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}
+    record.cut_off = {place for place in record.cut_off if place[1] != graph_id}
     record.links = {
         link: refs
         for link, refs in record.links.items()
@@ -534,6 +562,7 @@ __all__ = [
     "Resumed",
     "TeamKeeper",
     "awaited_graphs",
+    "cut_off_on",
     "held_before",
     "is_being_resumed",
     "put_back",

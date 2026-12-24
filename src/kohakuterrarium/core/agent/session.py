@@ -299,6 +299,8 @@ class AgentSessionMixin:
             self._system_prompt_override = content
             self._managed_prompt_sections = {}
             self._system_prompt_appends = []
+            if self._mcp_start is not None:
+                self._mcp_start.lists_servers = False
             sys_msg.content = content
         elif isinstance(sys_msg.content, str):
             self._system_prompt_appends = [

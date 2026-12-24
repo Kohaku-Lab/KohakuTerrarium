@@ -181,13 +181,15 @@ describe("PearlsPage", () => {
     w.unmount()
   })
 
-  it("shows where a word was found that only the text has", async () => {
-    const excerpt = "# Garden\n\nIn spring, before the leaves are out, *trim* the hedge."
-    const code = "import os\n\n\ndef prune(hedge):\n    return hedge"
+  it("marks the words that only the text has", async () => {
+    const excerpt = "…leaves are out, *trim* the hedge."
+    const link = "See [the plan](https://a.example/hedge)"
+    const code = "def prune(hedge):\n    return hedge"
     const pearls = [
       made("d1", "s1", { excerpt, in_text: ["hedge", "trim"] }),
       made("c1", "s1", { kind: "code", excerpt: code, in_text: ["hedge"] }),
-      made("d2", "s1", { excerpt, in_text: [] }),
+      made("d2", "s1", { excerpt: "# Garden\n\nIn spring", in_text: [] }),
+      made("d3", "s1", { excerpt: link, in_text: ["hedge"] }),
     ]
     pearlsAPI.everywhere.mockResolvedValue(answer(pearls))
     const w = mount(PearlsPage)
@@ -203,6 +205,7 @@ describe("PearlsPage", () => {
     expect(marked("c1")).toEqual(["hedge", "hedge"])
     expect(text("d2")).toMatch(/^Garden In spring/)
     expect(marked("d2")).toEqual([])
+    expect(marked("d3")).toEqual(["hedge"])
   })
 
   it("keeps to the project whose name on a card was clicked", async () => {
