@@ -88,8 +88,8 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 ### Web
 
-**`web_fetch`**：将 URL 抓取为 Markdown。默认 `backend: auto` 保持
-`crawl4ai` → `trafilatura` → Jina → `httpx + html2text` 链；
+**`web_fetch`**：将 URL 抓取为 Markdown。默认 `backend: auto` 依次尝试
+页面本身 → 空的浏览器（页面不用浏览器时文字太少，而且有浏览器可用）→ Jina → 整页内容（含菜单）；
 `backend: deepseek` 使用直连 Fetch，`fallback: auto` 明确允许临时故障后回退。
 
 - 参数：`url`、`max_length`（1–100000，默认 100000）。

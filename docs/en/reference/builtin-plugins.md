@@ -124,7 +124,7 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   | `image_gen` | `chatgpt.com`, or the host of the Codex backend's own `base_url` |
   | `grok_image_gen`, `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
 
-  `web_fetch` judges every redirect as well, and its browser (`crawl4ai`)
+  `web_fetch` judges every redirect as well, and its browser
   runs behind a filtering proxy, so scripts and embedded files follow the
   policy too. DuckDuckGo search asks further engines only when their hosts
   are listed.
@@ -678,7 +678,7 @@ plugins:
 
 A desktop for each creature, with `computer_look` and `computer_do`. The plugin is on
 for every creature and shows nothing until a place is turned on in **Settings >
-Computer use**.
+Computer and browser**.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -695,7 +695,8 @@ An interactive Chromium per creature, driven by six tools (`browser_navigate`,
 `browser_eval`; see [built-ins](builtins.md#browser)). The plugin contributes
 the tools, owns the browser session (shared with the creature's sub-agents),
 and closes it when the creature stops, the plugin unloads, or it is disabled
-at runtime. Needs the `browser-use` extra and `playwright install chromium`.
+at runtime. On for every creature, and visible once the browser is opened under
+**Settings > Computer and browser**; see [Browser](../guides/browser.md#open-it).
 Implementation: `src/kohakuterrarium/builtins/plugins/browser/plugin.py`;
 the runtime is `src/kohakuterrarium/browser/`.
 
@@ -703,11 +704,13 @@ the runtime is `src/kohakuterrarium/browser/`.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
+| `use` | enum | `settings` | `settings`, `on` or `off`: whether this creature has the browser. |
+| `fresh` | bool | false | A browser of its own, empty at every start, without the kept logins. |
 | `headless` | bool | true | Run without a window. |
 | `channel` | str | null | Installed browser channel, e.g. `chrome` or `msedge`. |
 | `executable_path` | str | null | Path of a Chromium-based browser. |
 | `viewport` | `"WxH"` / `[w, h]` | `1280x800` | Page size in CSS pixels (width 320–7680, height 200–4320). |
-| `profile_dir` | str | null | Persistent profile directory; null = throwaway profile per launch. |
+| `profile_dir` | str | null | Profile directory for this creature alone; null = the shared, kept one. |
 | `allow_hosts` | list[str] | `[]` | If not empty, the only hosts pages may reach. Patterns: `host`, `*.host`, `host:port`, `[v6]:port`. |
 | `block_hosts` | list[str] | `[]` | Hosts pages may never reach; checked first. An IP address here also blocks names that resolve to it. |
 | `allow_loopback` | bool | true | Allow loopback addresses (local dev servers). |

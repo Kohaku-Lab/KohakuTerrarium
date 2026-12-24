@@ -20,17 +20,17 @@ and the window you are in are not used.
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Choose where creatures work | Settings → **Computer use** | | |
-| Internet and project folder of new desktops | Settings → **Computer use** → **New desktops** | | |
+| Choose where creatures work | Settings → **Computer and browser** | | |
+| Internet and project folder of new desktops | Settings → **Computer and browser** → **New desktops** | | |
 | Give one creature its own place | **Studio** → the creature | | `computer` under `plugins:` in its config |
 | Watch the screen, take over | The screen button on a card, or **More** → **Screen** | | |
-| See the desktops that are kept | Settings → **Computer use** | `/computer list` | |
-| Delete a desktop | Settings → **Computer use** | `/computer delete <id>` | |
+| See the desktops that are kept | Settings → **Computer and browser** | `/computer list` | |
+| Delete a desktop | Settings → **Computer and browser** | `/computer delete <id>` | |
 | Start a creature's desktop over | `/computer reset` in the chat | `/computer reset` | |
 
 ## Choose a place
 
-Open **Settings > Computer use** and turn a place on. That is all: every creature
+Open **Settings > Computer and browser** and turn a place on. That is all: every creature
 then has the tools `computer_look` and `computer_do`. With no place on, no
 creature has them.
 
@@ -163,7 +163,7 @@ new, empty desktop.
 - `/computer reset` in the chat starts the desktop of a creature over.
 - Deleting a session offers to delete its desktops together with its pictures and
   other files. The box is not ticked.
-- **Settings > Computer use** lists the desktops that are left, with their size and
+- **Settings > Computer and browser** lists the desktops that are left, with their size and
   a button to delete each one. **Delete everything** on a place removes all of its
   desktops and what was set up for it.
 

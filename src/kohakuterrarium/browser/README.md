@@ -211,6 +211,43 @@ Where it cannot be held (no pidfd on that POSIX Python, or the handle could not
 be opened) it is killed through asyncio's `Process.kill()`, on the loop after
 the thread ends: that object belongs to the loop and its child watcher.
 
+## The program
+
+`program/` finds the browser and fetches what is missing into
+`<config>/browser/program/`; `PROGRAM` is the one for the process.
+
+- What drives a browser is Playwright's wheel and greenlet's, about 40 MB (Windows)
+  to 55 MB. Their addresses and SHA-256 are in `program/wheels.py`, written by
+  `scripts/browser_wheels.py <playwright> <greenlet>`. An installed Playwright is
+  used before the fetched one, so an environment with the `browser-use` extra
+  fetches nothing.
+- Chromium is the build that this Playwright names (`install --dry-run`), fetched by
+  `utils/fetching`, which goes on after a break. It is taken in this order: the
+  fetched one, Playwright's own, an installed Chrome, an installed Edge.
+- The window for signing in runs Chromium outside Playwright. On Windows its sandbox
+  must be allowed to read its folder, which Chromium's own `setup.exe` does
+  (`--configure-browser-in-directory`); without that the window never loads a page.
+
+## The kept browser
+
+`kept/` holds the logins of one account in `<account or config>/browser/kept/<program>`
+and runs at most one browser on them.
+
+- Sessions do not know about it: `KeptDriver.launch` gives a session a `Lease`, which
+  has the methods of a browser and shows only the session's own tabs. `Routing`
+  gives each event of the browser to the session it concerns; a window belongs to
+  who opened it, also one without an opener.
+- The browser ends when its last session leaves. Cookies that last only until a
+  browser closes are kept in memory for the next start and never written.
+- `sign_in` opens the same browser on the same folder as a plain window that nobody
+  drives; sessions are refused meanwhile. `empty` closes everything and deletes the
+  folder.
+- A file lock holds the folder. Another KohakuTerrarium that finds it held gives its
+  sessions a browser of their own without the logins, and says so in the next result.
+- One browser has one network policy, the default one. A session with rules of its
+  own (`BrowserOptions.shareable()`, a sandbox that limits hosts) is given a browser
+  of its own; one whose rules begin while it shares is put out within seconds.
+
 ## Layers
 
 The **runtime layer** knows browsers, networks and pages; it never formats
@@ -223,6 +260,8 @@ anything for a model:
 | `proxy`, `dial`, `egress` | the filtering proxy every connection goes through; connecting to a host's addresses, again when this computer had no usable port; navigation endpoints and refusal reasons |
 | `launch`, `protocol`, `driver` | the launch plan, the driver protocol, its Playwright implementation |
 | `processes` | ending a browser's whole process tree when it no longer answers, and seeing that it ended |
+| `program/` | finding and fetching what a browser needs |
+| `kept/` | the one browser with the logins of an account, shared by its sessions |
 | `profiles` | one browser per persistent profile: a launch waits for the last browser on it to be known gone, or refuses |
 | `settle`, `tabs`, `tasks` | settling after a load or action, the tab registry, background futures |
 | `downloads`, `dialogs` | download saving and caps; dialog bookkeeping |

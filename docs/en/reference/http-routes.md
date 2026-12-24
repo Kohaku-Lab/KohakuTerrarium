@@ -393,6 +393,13 @@ server shows the types.
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
+| `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
+| `PUT /api/settings/browser` | Open the browser for every creature, or close it. | `?node` `{open*}` |
+| `DELETE /api/settings/browser/logins` | Forget every login that is kept. | `?node` |
+| `DELETE /api/settings/browser/program` | Delete the Chromium that was fetched. | `?node` |
+| `POST /api/settings/browser/set-up` | Begin to fetch what is missing; `GET` tells the stage and how it ended. | `?node` `{chromium}` |
+| `DELETE /api/settings/browser/sign-in` | Close that window. | `?node` |
+| `POST /api/settings/browser/sign-in` | Open a window with the kept logins on the screen of that machine. | `?node` |
 | `POST /api/settings/codex-login` | Run the Codex OAuth flow on the targeted node. | `?node` |
 | `POST /api/settings/codex-login-stream` | Run a Codex sign-in as a line-delimited JSON event stream. | `?node, way` |
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
