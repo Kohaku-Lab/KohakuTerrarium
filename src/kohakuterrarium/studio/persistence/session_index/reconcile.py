@@ -16,7 +16,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from functools import cache, partial
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
@@ -79,6 +79,13 @@ def _worker_budget() -> int:
     return max(1, min(cap, (soft - _FD_HEADROOM) // _FDS_PER_STORE))
 
 
+class Scan(NamedTuple):
+    """The files of a session folder, and which changes of the index came before."""
+
+    revision: int
+    groups: list[list[FoundFile]]
+
+
 @dataclass
 class ReconcileReport:
     """What :func:`reconcile` actually did, surfaced to the API.
@@ -94,6 +101,8 @@ class ReconcileReport:
     aborted: bool = False
     # Converted sessions whose old file an older KT wrote to since.
     went_on: list[Path] = field(default_factory=list)
+    # What the pass saw, for another one that wants nothing newer.
+    scan: Scan | None = None
 
 
 def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dict:
@@ -230,6 +239,7 @@ def reconcile(
     workers: int | None = None,
     running: Collection[str] = (),
     on_read: Callable[[int, int], None] | None = None,
+    scan: Scan | None = None,
 ) -> ReconcileReport:
     """Synchronize the sidecar with canonical files in ``session_dir``.
 
@@ -240,6 +250,7 @@ def reconcile(
     ``running`` has the ``session_key`` of files whose sessions keep their entry up
     to date themselves; those are not opened. ``on_read`` hears how many files of how
     many are read. A pass whose index is being closed ends early, as an aborted one.
+    ``scan`` is what another pass saw, to go by instead of looking at the folder.
     """
     with index._reconcile_lock:
         if index._closed:
@@ -251,6 +262,7 @@ def reconcile(
             workers=workers,
             running=running,
             on_read=on_read,
+            scan=scan,
         )
 
 
@@ -310,14 +322,16 @@ def _reconcile(
     workers: int | None,
     running: Collection[str],
     on_read: Callable[[int, int], None] | None,
+    scan: Scan | None,
 ) -> ReconcileReport:
     started = time.monotonic()
-    revision = index._scan_revision()
     if not session_dir.exists():
         return ReconcileReport(read=0, deleted=0, total=0, elapsed_ms=0.0)
 
     try:
-        groups = session_file_groups(session_dir)
+        if scan is None:
+            scan = Scan(index._scan_revision(), session_file_groups(session_dir))
+        revision, groups = scan
     except OSError as exc:
         logger.error(
             "session directory scan failed; index left untouched",
@@ -396,6 +410,7 @@ def _reconcile(
         elapsed_ms=elapsed,
         aborted=ended,
         went_on=[group[0].path for group in groups if _source_changed(index, group)],
+        scan=scan,
     )
     if report.read or report.deleted:
         logger.info(

@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from collections.abc import Collection
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,7 @@ from kohakuterrarium.studio.persistence.session_index import (
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.teams import parts_of
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -284,6 +286,16 @@ def build_open_session_rows(
         return _open_rows(service, Path(session_dir), facts)
 
 
+def rows_that_run(
+    service: TerrariumService, session_dir: Path, facts: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The running part of :func:`build_open_session_rows`; the index is as fresh."""
+    with one_look():
+        rows, paths, _ids = _live_rows(service, facts)
+        _look_again(Path(session_dir), paths)
+    return rows
+
+
 def _open_rows(
     service: TerrariumService, session_dir: Path, facts: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -299,8 +311,7 @@ def _open_rows(
         if saved_name:
             live_saved_names.add(saved_name)
 
-    index = get_session_index_default(session_dir)
-    reconcile_guarded(session_dir, index, full_rescan=False, running=live_paths)
+    index = _look_again(session_dir, live_paths)
     folder = file_key(session_dir)
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
@@ -417,10 +428,11 @@ async def end_open_conversation(
         raise
 
 
-def _look_again(session_dir: Path) -> None:
-    """Bring the index up to what the files say now."""
+def _look_again(session_dir: Path, running: Collection[str] = ()) -> SessionIndex:
+    """The index, brought up to what the files say now but those of ``running``."""
     index = get_session_index_default(session_dir)
-    reconcile_guarded(session_dir, index, full_rescan=False)
+    reconcile_guarded(session_dir, index, full_rescan=False, running=running)
+    return index
 
 
 def build_open_rows_with_projects(

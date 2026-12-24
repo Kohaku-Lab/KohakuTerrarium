@@ -35,6 +35,7 @@ from kohakuterrarium.studio.persistence.projects.store import (
     update_document,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -83,12 +84,18 @@ def _viewer(
 
     The folders in which Gems live are no projects.
     """
-    return partial(
+    made = partial(
         ProjectView,
         groups=index.location_counts(),
         live=tuple(live),
         no_projects=[str(gems_folder(folder)) for folder in index.folders],
     )
+
+    def view_of(records: list[dict[str, Any]]) -> ProjectView:
+        with one_look():
+            return made(records)
+
+    return view_of
 
 
 def list_projects(
