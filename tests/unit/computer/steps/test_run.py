@@ -244,3 +244,14 @@ async def test_a_wait_beside_a_part_that_never_stands_still(desktop):
     assert await wait(0.05, changed=True, region=part) != ""
     desktop.on["click"] = lambda desk, step: desk.paint((210, 110, 230, 130), "red")
     assert await wait(10, changed=True, region=part) == ""
+
+
+async def test_text_without_an_effect_is_in_the_report_and_ends_nothing(desktop):
+    desktop.on["type"] = lambda *_: {"text": "nothing changed"}
+    report = await go(desktop, CLICK, {"do": "type", "text": "a"}, KEY)
+    assert desktop.kinds() == ["click", "type", "key"]
+    assert (report.stopped, report.notes) == ("", ["2 type: nothing changed"])
+    # a repeat says it once and not in every round
+    desktop.on["key"] = lambda *_: {"text": "nothing changed"}
+    report = await go(desktop, {"do": "repeat", "times": 3, "steps": [KEY]})
+    assert report.notes == ["1.1.1 key: nothing changed", "1 repeat: 3 rounds"]

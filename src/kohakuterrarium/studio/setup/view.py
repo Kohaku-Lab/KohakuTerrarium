@@ -10,6 +10,9 @@ from kohakuterrarium.studio.setup.detect import Sources
 from kohakuterrarium.studio.setup.state import SetupState
 from kohakuterrarium.studio.setup.texts import language, message, text
 from kohakuterrarium.utils.config_dir import own_home
+from kohakuterrarium.utils.deferred import deferred
+
+all_taken = deferred("kohakuterrarium.studio.setup.tutorial.lessons:all_taken")
 
 
 def build(
@@ -41,6 +44,7 @@ def build(
         "found": [source.view(lang) for source in sources.found] if sources else [],
         "other": [source.view(lang) for source in sources.other] if sources else [],
         "start": _start(lang),
+        "lessons_over": all_taken(state.lessons_done),
         "approvals": _approvals(lang),
         "logins": _logins(lang),
         "practice": str(practiced) if practiced.is_dir() else "",

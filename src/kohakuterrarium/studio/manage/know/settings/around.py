@@ -230,7 +230,7 @@ ENTRIES = (
         "gems",
         more=_links,
         host=False,
-        words=("discord", "telegram", "bot"),
+        words=("discord", "telegram", "qq", "bot"),
         by_user=ACCESS,
     ),
     Entry(

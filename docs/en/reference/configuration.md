@@ -1678,7 +1678,8 @@ python_dependencies:
 |---|---|---|
 | `name` | str | Package name; installed as `~/.kohakuterrarium/packages/<name>/`. |
 | `version` | str | Semver. |
-| `description` | str | Free-form. |
+| `description` | str | What the package is for. |
+| `description_i18n` | dict[str,str] | `description` in other languages, by the language of the interface: `zh-TW`, `zh-CN`, `ja`, `ko`, `de`. Each entry of a list below may have one beside its own `description`. The page and `kt-ui` show it; a missing one shows `description`. |
 | `framework` | str | The KT version the author tried the package with. |
 | `creatures` | list | `[{name, path?, description?}]`: creature configs, under `creatures/<name>/` unless `path` says otherwise. |
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |

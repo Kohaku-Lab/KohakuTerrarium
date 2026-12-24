@@ -124,7 +124,7 @@ kt-ui attach [session]                        # a session running in the KT serv
 The launcher lists, in one picker:
 
 - **running**: sessions in the background KT server; `enter` attaches to one, `→` offers to stop it.
-- **recent**: saved sessions, found by their title or by what you said in them; `enter` goes on with one,
+- **recent**: saved sessions, found by their title or by what was said in them; `enter` goes on with one,
   `→` offers to rename or delete it.
   Its pictures, videos and other files are deleted only when you choose that.
 - each package's **creatures and terrariums**, to start.

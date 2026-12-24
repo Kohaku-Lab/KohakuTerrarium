@@ -16,6 +16,7 @@ from kohakuterrarium.packages.locations import missing_links
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -126,6 +127,7 @@ def _package_record(name: str, pkg_dir: Path, *, editable: bool) -> dict:
         "manifest_name": manifest.get("name", name),
         "version": manifest.get("version", "?"),
         "description": manifest.get("description", ""),
+        "description_i18n": other_languages(manifest),
         "framework": str(manifest.get("framework") or ""),
         "path": str(pkg_dir),
         "editable": editable,

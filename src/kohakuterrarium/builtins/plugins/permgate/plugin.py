@@ -19,6 +19,7 @@ from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import call_key
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.widgets.legacy import nobody_answered
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -78,6 +79,7 @@ class PermGatePlugin(BasePlugin):
     description = "Asks you before a tool runs, and waits for your answer."
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True
+    guards_calls = True
     copied_to_subagents = False  # Only the parent has an output to ask on.
 
     @classmethod
@@ -265,8 +267,8 @@ class PermGatePlugin(BasePlugin):
             return None
 
         subagent = kwargs.get("subagent")
-        asker = f" (sub-agent {subagent})" if subagent else ""
         shown = shown_args(_explained(tool, args, context))
+        asked = {"tool": tool_name, "args": shown, "subagent": subagent}
         always = _allowed_as(tool, tool_name)
         in_folder = getattr(tool, "runs_in_folder", True)
         event_id = f"permgate_{uuid4().hex[:12]}"
@@ -278,7 +280,7 @@ class PermGatePlugin(BasePlugin):
             id=event_id,
             timeout_s=self._timeout_s,
             payload={
-                "prompt": f"Allow tool: {tool_name}?{asker}",
+                "prompt": approval_question(asked),
                 "detail": describe_args(shown),
                 "tool": tool_name,
                 "always": always,

@@ -70,6 +70,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
 
+newer_stamp = deferred("kohakuterrarium.packages.installed.newer:stamp")
 stamp_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:stamp_of")
 
 logger = get_logger(__name__)
@@ -250,7 +251,10 @@ async def _settings(caller: Caller, _: str) -> Any:
 
 
 async def _packages(caller: Caller, _: str) -> Any:
-    return await run_in_io_executor(packages_fingerprint)
+    def read() -> tuple:
+        return packages_fingerprint(), newer_stamp()
+
+    return await run_in_io_executor(read)
 
 
 async def _returns(caller: Caller, _: str) -> Any:

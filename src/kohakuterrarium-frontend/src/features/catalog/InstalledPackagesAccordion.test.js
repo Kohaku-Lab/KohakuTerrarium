@@ -2,7 +2,9 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({ t: (key) => key, describe: (entry) => entry.description || "" }),
+}))
 
 const { compact } = await vi.hoisted(async () => ({ compact: (await import("vue")).ref(false) }))
 vi.mock("@/platform/device/useShellKind", () => ({ useShellKind: () => ({ compact }) }))

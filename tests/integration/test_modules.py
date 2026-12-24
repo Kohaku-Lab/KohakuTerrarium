@@ -1290,7 +1290,9 @@ class TestModulesIntegration:
             assert last is not None
             assert "worker finished" in last.get_text_content()
             assert run == 0
-            saved = store.load_subagent_conversation("modules_agent", "worker", run)
+            saved = await store.run(
+                store.load_subagent_conversation, "modules_agent", "worker", run
+            )
             assert "logs look healthy" in saved
 
             # ── Programmatic spawn path (background=False) ──
@@ -1363,7 +1365,7 @@ class TestModulesIntegration:
             assert "the right one" in str(reader_llm.call_log[1][-1]["content"])
             cards = [
                 row["task"]
-                for row in store.get_events("modules_agent")
+                for row in await store.run(store.get_events, "modules_agent")
                 if row["type"] == "subagent_call"
             ]
             assert cards[-1] == task
@@ -1390,7 +1392,7 @@ class TestModulesIntegration:
             await agent._session_output.drain()
             steps = [
                 row
-                for row in store.get_events("modules_agent")
+                for row in await store.run(store.get_events, "modules_agent")
                 if row["type"] == "subagent_tool" and row["job_id"] == both
             ]
             asked = {
@@ -1470,7 +1472,9 @@ class TestModulesIntegration:
                     {"url": f"data:image/png;base64,{inline}", "detail": "high"}
                 ]
                 saved = json.loads(
-                    store.load_subagent_conversation("modules_agent", name, 0)
+                    await store.run(
+                        store.load_subagent_conversation, "modules_agent", name, 0
+                    )
                 )
                 # The model gets the pixels; the session keeps the reference.
                 reference = (tmp_path / f"{label}.png").as_uri()
