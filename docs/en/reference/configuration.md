@@ -261,6 +261,11 @@ converting full history, including after reconnect or session resume.
 default: replay only for model names starting with `deepseek-` or `deepseek/`
 (case-insensitive). Other value types are rejected by Responses conversion.
 
+One answer may hold several messages, a progress update and then the result. They
+are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azure
+OpenAI each goes back as its own message with its `phase` (`commentary` or
+`final_answer`); other endpoints get the text without it.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions

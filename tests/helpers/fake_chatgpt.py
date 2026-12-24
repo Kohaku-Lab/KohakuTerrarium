@@ -27,10 +27,11 @@ USAGE = {
 Output = list[dict[str, Any]]
 
 
-def says(text: str) -> Output:
+def says(text: str, phase: str = "final_answer") -> Output:
     """The output of a turn that answers ``text``."""
     part = {"type": "output_text", "text": text, "annotations": []}
-    return [{"type": "message", "role": "assistant", "content": [part]}]
+    message = {"type": "message", "role": "assistant", "phase": phase}
+    return [{**message, "content": [part]}]
 
 
 def calls(name: str, **arguments: Any) -> Output:
