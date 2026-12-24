@@ -67,6 +67,7 @@ const sidebarStructure = {
     "guides/cli-and-ui-equivalents.md",
     "guides/cli-multi-creature.md",
     "guides/terminal-commands.md",
+    "guides/scripts.md",
     "guides/ktui.md",
     "guides/authentication.md",
     "guides/deployment-docker.md",

@@ -23,6 +23,7 @@ tags:
 - [备份与搬家](back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
 - [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端命令](terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
+- [在脚本里使用 KT](scripts.md)：从 shell 脚本、CI、cron 或 PowerShell 交给生物一件任务，取得回答与退出码。
 - [终端界面](ktui.md)：ktui 的页面、按键与命令。
 
 <a id="编写"></a>

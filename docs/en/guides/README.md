@@ -23,6 +23,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Back up and move](back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](cost.md): what a session spends, and how to spend less.
 - [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [KT in scripts](scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Terminal interface](ktui.md): the pages, keys and commands of ktui.
 - [Creatures](creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
 - [Terrariums](terrariums.md): the runtime engine for solo and multi-creature graphs.

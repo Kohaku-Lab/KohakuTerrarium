@@ -23,6 +23,7 @@ tags:
 - [備份與搬家](back-up-and-move.md)：複製 KT、換新電腦，以及換了位置的資料夾。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
+- [在腳本裡使用 KT](scripts.md)：從 shell 腳本、CI、cron 或 PowerShell 交給生物一件任務，取得回答與結束碼。
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
 
 <a id="撰寫"></a>

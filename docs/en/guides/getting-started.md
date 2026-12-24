@@ -130,7 +130,7 @@ kt-ui @kt-biome/creatures/swe
 
 You land in the [terminal interface](ktui.md) with the SWE creature. Type a request; it uses shell, file, and editing tools in the current working directory. Press Esc twice to stop a running turn. When nothing runs, press Ctrl+C twice or type `/exit` to leave; ktui then prints the command that resumes the session. `F1` lists the keys. Plain `kt` opens the same interface with the creature you chose during setup.
 
-Without a terminal, for a script or CI, give the creature one task. The reply goes to stdout:
+Without a terminal, [for a script or CI](scripts.md), give the creature one task. The reply goes to stdout:
 
 ```bash
 kt run @kt-biome/creatures/swe --task "summarize the README"

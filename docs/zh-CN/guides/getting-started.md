@@ -143,7 +143,7 @@ kt-ui @kt-biome/creatures/swe
 
 [终端界面](ktui.md)会打开，里面是写代码的生物 `swe`。说你要什么，它就在当前的文件夹里运行命令、读文件、改文件。按两次 Esc 可以让它停下来。它闲着的时候，按两次 Ctrl+C 或输入 `/exit` 离开；离开时会打印回到这次对话的命令。`F1` 列出所有按键。之后只要输入 `kt`，就会用你在设置时选的生物打开同样的界面。
 
-在脚本或 CI 里没有人坐在终端前面，就直接给它一件工作，回答会写到 stdout：
+[在脚本或 CI 里](scripts.md)没有人坐在终端前面，就直接给它一件工作，回答会写到 stdout：
 
 ```bash
 kt run @kt-biome/creatures/swe --task "summarize the README"
