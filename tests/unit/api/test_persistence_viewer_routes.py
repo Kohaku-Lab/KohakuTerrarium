@@ -23,7 +23,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import subagents as subagents_mod
 from kohakuterrarium.api.routes.persistence import viewer as viewer_mod
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, UnansweredError
+from kohakuterrarium.studio.persistence.live import Elsewhere
 from kohakuterrarium.studio.persistence.viewer.views import View
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -220,6 +221,52 @@ class TestPersistedSubagents:
             },
         )
         assert response.status_code == 409
+
+    @pytest.mark.parametrize("connected", [True, False], ids=["silent", "away"])
+    @pytest.mark.parametrize("has_run", [True, False])
+    def test_a_machine_that_cannot_say_hides_no_run_of_its_team(
+        self, monkeypatch, tmp_path, connected, has_run
+    ):
+        paths = {}
+        for name in ("at_desk", "here"):
+            paths[name] = tmp_path / f"{name}.kohakutr"
+            store = SessionStore(str(paths[name]))
+            store.init_meta(name, "agent", "/p", "/w", ["parent"])
+            if name == "here" and has_run:
+                store.save_subagent(
+                    "parent",
+                    "explore",
+                    0,
+                    {"job_id": "agent_explore_11111111"},
+                    conv_json='{"messages":[{"role":"assistant","content":"done"}]}',
+                )
+            store.close()
+
+        async def _members(session_name, service, folders):
+            return list(paths.items())
+
+        class _Silent:
+            async def node_call(self, *args, **kwargs):
+                raise UnansweredError("no answer", code="slow", machine="desk")
+
+        def _elsewhere(service, path):
+            at_desk = path == paths["at_desk"]
+            return Elsewhere("desk", "graph_1", connected) if at_desk else None
+
+        monkeypatch.setattr(subagents_mod, "member_files_or_404", _members)
+        monkeypatch.setattr(subagents_mod, "written_elsewhere", _elsewhere)
+        app = _app()
+        app.dependency_overrides[get_service] = _Silent
+        answer = TestClient(app, raise_server_exceptions=False).get(
+            "/sessions/team/subagents/conversation",
+            params={"parent": "parent", "job_id": "agent_explore_11111111"},
+        )
+        if has_run:
+            assert answer.json()["messages"][-1]["content"] == "done"
+        elif connected:
+            assert answer.status_code == 500  # The app turns the error into its words.
+        else:
+            assert (answer.status_code, "desk" in answer.text) == (404, True)
 
     def test_cluster_duplicate_exact_conflict_is_not_hidden_by_unique_exact_member(
         self, monkeypatch, tmp_path
