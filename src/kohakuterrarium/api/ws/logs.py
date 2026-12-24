@@ -8,7 +8,11 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth import User, get_optional_user
-from kohakuterrarium.api.auth.host_paths import require_unlimited
+from kohakuterrarium.api.auth.host_paths import (
+    HostPaths,
+    get_host_paths,
+    require_unlimited,
+)
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import present_node
 from kohakuterrarium.errors import error_text
@@ -25,9 +29,14 @@ CREATURES = "creatures"
 
 @router.websocket("/ws/logs", dependencies=[Depends(require_unlimited)])
 async def tail_logs(
-    websocket: WebSocket, user: User | None = Depends(get_optional_user)
+    websocket: WebSocket,
+    user: User | None = Depends(get_optional_user),
+    paths: HostPaths = Depends(get_host_paths),
 ):
-    """The last lines of the server and of the caller's node process, then new ones."""
+    """The last lines of the server and of the caller's node process, then new ones.
+
+    Those of the server tell what every account does and go to operators only.
+    """
     await accept_with_auth_echo(websocket)
     path = current_log_path()
     if path is None:
@@ -40,7 +49,8 @@ async def tail_logs(
     def files() -> list[tuple[str, Path]]:
         node = present_node(websocket.app.state, user)
         creatures = [] if node is None else node.log_paths()
-        return [(SERVER, path), *((CREATURES, one) for one in creatures)]
+        server = [(SERVER, path)] if paths.everything else []
+        return [*server, *((CREATURES, one) for one in creatures)]
 
     try:
         await follow_logs(files, websocket.send_json)
