@@ -6,17 +6,6 @@ vi.mock("mermaid", () => ({
   default: { initialize: vi.fn(), render: vi.fn(async () => ({ svg: "<svg></svg>" })) },
 }))
 
-vi.mock("@/features/chat/composer/chatAttachments", () => ({
-  buildMessageParts: async (text) => text,
-  contentToEditableDraft: (content) => ({
-    text: typeof content === "string" ? content : "",
-    attachments: [],
-  }),
-  formatBytes: (size) => String(size),
-  MAX_ATTACHMENT_BYTES: 10_000,
-  MAX_IMAGE_BYTES: 10_000,
-}))
-
 import AssistantText from "./AssistantText.vue"
 import { STREAM_PACE_MS } from "./pacedContent.js"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"

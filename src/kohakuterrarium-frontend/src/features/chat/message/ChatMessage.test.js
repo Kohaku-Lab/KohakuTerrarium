@@ -5,16 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import ChatMessage from "./ChatMessage.vue"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 
-vi.mock("@/features/chat/composer/chatAttachments", async (importOriginal) => {
-  const actual = await importOriginal()
-  return {
-    ...actual,
-    formatBytes: (size) => String(size),
-    MAX_ATTACHMENT_BYTES: 10_000,
-    MAX_IMAGE_BYTES: 10_000,
-  }
-})
-
 function mountMessage(store, pinia) {
   const message = {
     role: "user",
