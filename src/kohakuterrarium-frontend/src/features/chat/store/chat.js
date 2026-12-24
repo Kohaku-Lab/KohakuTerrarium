@@ -952,9 +952,23 @@ function _answerForEvents(events, key, compute) {
   return answer
 }
 
-/** Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``. */
+const _objectNumbers = new WeakMap()
+let _lastObjectNumber = 0
+
+/** A number that stands for this very object, for the key of an answer; 0 for none. */
+function _numberOf(object) {
+  const raw = toRaw(object)
+  if (!raw) return 0
+  if (!_objectNumbers.has(raw)) _objectNumbers.set(raw, ++_lastObjectNumber)
+  return _objectNumbers.get(raw)
+}
+
+/**
+ * Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``.
+ * Asked for every streamed frame; ``view`` and ``fallbackPath`` are replaced, never changed.
+ */
 function _branchMatchesViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
-  const key = `ancestors:${turnIndex}:${branchId}:${JSON.stringify(view || {})}:${JSON.stringify(fallbackPath || [])}`
+  const key = `ancestors:${turnIndex}:${branchId}:${_numberOf(view)}:${_numberOf(fallbackPath)}`
   return _answerForEvents(events, key, () =>
     _walkViewedAncestors(events, view, turnIndex, branchId, fallbackPath),
   )
@@ -5393,9 +5407,11 @@ const _chatStoreOptions = {
      *  for a nonexistent branch renders blank under strict selection,
      *  and the processing flag would spin forever. */
     _dropStaleBranchOp(tab, pending) {
-      const view = this.branchViewByTab[tab]
       for (const [turn, branch] of Object.entries(pending?.expectedBranchByTurn || {})) {
-        if (view && view[turn] === branch) delete view[turn]
+        if (this.branchViewByTab[tab]?.[turn] === branch) {
+          const { [turn]: _dropped, ...view } = this.branchViewByTab[tab]
+          this.branchViewByTab[tab] = view
+        }
         const streaming = this._streamingBranchByTab[tab]
         if (streaming && streaming.turnIndex === Number(turn) && streaming.branchId === branch) {
           delete this._streamingBranchByTab[tab]
@@ -5963,8 +5979,10 @@ const _chatStoreOptions = {
           carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
         })
         if (injected) {
-          if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
-          this.branchViewByTab[tab][resolvedTurnIndex] = predictedBranch
+          this.branchViewByTab[tab] = {
+            ...this.branchViewByTab[tab],
+            [resolvedTurnIndex]: predictedBranch,
+          }
           this._streamingBranchByTab[tab] = {
             turnIndex: resolvedTurnIndex,
             branchId: predictedBranch,
@@ -6207,8 +6225,7 @@ const _chatStoreOptions = {
           requestId: owner.requestId,
         })
         if (injected) {
-          if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
-          this.branchViewByTab[tab][turnIndex] = predictedBranch
+          this.branchViewByTab[tab] = { ...this.branchViewByTab[tab], [turnIndex]: predictedBranch }
           this._streamingBranchByTab[tab] = {
             turnIndex,
             branchId: predictedBranch,

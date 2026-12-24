@@ -94,9 +94,10 @@ function buildHistoryPageParams({ limit, before, after, history_id, stream } = {
   return params
 }
 
-/** How often a running operation is read again. */
+/** How long to wait before a failed read of a running operation is tried again. */
 export const OPERATION_POLL_MS = 1000
-export const RESUME_POLL_MS = OPERATION_POLL_MS
+/** The pause after an answer; the server itself holds each read for up to a second. */
+export const OPERATION_PAUSE_MS = 100
 // Consecutive failed reads a running operation survives before it is reported lost.
 const OPERATION_POLL_RETRIES = 5
 
@@ -115,7 +116,8 @@ async function followOperation(config, onStatus) {
   while (response.status === 202) {
     const status = response.data
     onStatus?.(status)
-    await new Promise((resolve) => setTimeout(resolve, OPERATION_POLL_MS))
+    const pause = failures ? OPERATION_POLL_MS : OPERATION_PAUSE_MS
+    await new Promise((resolve) => setTimeout(resolve, pause))
     try {
       response = await api.request({
         ...config,
@@ -1367,6 +1369,15 @@ export const sessionAPI = {
     if (agent) params.agent = agent
     const { data } = await api.get(`/sessions/${sessionName}/summary`, {
       params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
+  },
+
+  /** What the sub-agents of a session used, as `totals.subagents` of the summary. */
+  async getSubagentUsage(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/summary`, {
+      params: { only: "subagents" },
       timeout: SLOW_READ_TIMEOUT_MS,
     })
     return data

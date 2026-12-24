@@ -73,6 +73,8 @@ def replay(
         if not (isinstance(e.get("event_id"), int) and e["event_id"] not in live)
     ]
     events = notes_at_their_turn(events, branch_view)
+    if until is not None:
+        events = _up_to(events, *until)
     # a long history starts with its last turns; the older ones load on demand
     starts = [i for i, e in enumerate(events) if (e.get("type") or "") in USER_KINDS]
     if last_turns is not None and len(starts) > last_turns:
@@ -87,12 +89,6 @@ def replay(
         view.render("older", len(starts) - last_turns)
         events = events[cut:]
     for event in events:
-        turn = event.get("turn_index")
-        if until is not None and isinstance(turn, int) and turn >= until[0]:
-            if turn > until[0] or not until[1]:
-                break
-            if event.get("type") not in SPOKEN_KINDS:
-                continue
         state.handle(event)
     if dividers and running:
         # what the creature is writing now stands under it, and grows
@@ -114,6 +110,20 @@ SPOKEN_KINDS = (
 SAID_KINDS = (*SPOKEN_KINDS, "text", "text_chunk")
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
+
+
+def _up_to(events: list[dict], last: int, keep_messages: bool) -> list[dict]:
+    """The events before turn ``last``, with what was said in it when ``keep_messages``."""
+    kept = []
+    for event in events:
+        turn = event.get("turn_index")
+        if isinstance(turn, int) and turn >= last:
+            if turn > last or not keep_messages:
+                break
+            if event.get("type") not in SPOKEN_KINDS:
+                continue
+        kept.append(event)
+    return kept
 
 
 def _versions(
