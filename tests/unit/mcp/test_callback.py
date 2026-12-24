@@ -259,6 +259,8 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
             assert browser.daemon, "a browser that hangs does not keep KT open"
             parts = urlsplit(cb.uri)
             idle, writer = await asyncio.open_connection(parts.hostname, parts.port)
+            # An answer to a later connection shows that the idle one was taken.
+            assert b"200 OK" not in await _return(cb.uri, path="/elsewhere")
             match end:
                 case "return":
                     assert b"200 OK" in await _return(cb.uri, code=CODE)

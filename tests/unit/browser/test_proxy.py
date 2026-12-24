@@ -828,8 +828,9 @@ class TestClose:
     async def test_close_ends_tunnels_idle_and_waiting_clients(self, public):
         proxy, upstream = await public(tcp_echo)
         waiting = socket.socket()
-        async with tunnel(proxy) as (first, _), tunnel(proxy) as (second, _):
-            async with client(proxy) as (idle, _):
+        # The proxy has taken the idle client once later ones have their tunnels.
+        async with client(proxy) as (idle, _):
+            async with tunnel(proxy) as (first, _), tunnel(proxy) as (second, _):
                 waiting.connect(("127.0.0.1", proxy.port))
                 waiting.setblocking(False)
                 await within(proxy.close())
