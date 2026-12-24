@@ -209,3 +209,10 @@ async def test_pictures_in_between_keep_their_step(desktop):
     report = await go(desktop, CLICK, {"do": "picture", "region": region}, KEY)
     ((where, png, shown),) = report.pictures
     assert (where, shown) == ("2", tuple(region)) and png.startswith(b"\x89PNG")
+
+
+async def test_text_without_an_effect_is_in_the_report_and_ends_nothing(desktop):
+    desktop.on["type"] = lambda *_: {"text": "nothing changed"}
+    report = await go(desktop, CLICK, {"do": "type", "text": "a"}, KEY)
+    assert desktop.kinds() == ["click", "type", "key"]
+    assert (report.stopped, report.notes) == ("", ["2 type: nothing changed"])

@@ -164,6 +164,11 @@ Know this before you open it:
 - **Programs that start with Windows** start there once more and need memory.
 - **Questions of Windows for an administrator** cannot be answered there.
 
+Text is typed there with the keys of the keyboard, as programs such as games read nothing
+else, and an input method is set to plain letters meanwhile. Characters without a key, such
+as Chinese, are sent as text. When the window does not change, the creature is told so, and
+can paste from the clipboard instead.
+
 What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
 reset` leaves the seat as it is. On its row in the settings:
 
