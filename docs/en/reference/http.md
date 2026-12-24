@@ -140,11 +140,11 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
 | `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
-| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). |
+| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). One whose session did not come back to its machine has `return_failed`: `{error, again_at, path}`, with `again_at` in seconds since the epoch, `null` when it is not tried again by itself. The graph and the rows and `parts` of `GET /api/sessions` have it too. |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). Without an answer, `add_cut_off` or `add_slow` as for a start. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
-| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. |
+| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
 
 A session is `{"session_id", "name", "creatures", "channels", "created_at",
@@ -1378,7 +1378,8 @@ route again instead of polling it. No content is sent.
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
   `session:<id>`, `drives:<id>`, `prefs` (values set for every browser of the user),
-  `settings` (those of the whole KT), `packages` (the installed ones). Unknown kinds are left out of the answer.
+  `settings` (those of the whole KT), `returns` (sessions of other machines that did
+  not come back), `packages` (the installed ones). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another

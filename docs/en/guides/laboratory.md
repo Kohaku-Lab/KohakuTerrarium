@@ -573,6 +573,14 @@ again by itself. Until then the host remembers what it runs:
   down too, as after a power cut, they come back by themselves like those of the
   host: a creature that was in the middle of a turn goes on, and one you had
   stopped stays stopped. `kt serve start --no-resume` turns both off.
+- A session that does not come back says why: on the first page, in History, and for a
+  creature of a team also on the graph and in its chat (`did not come back`). After a
+  failure that may pass, such as a lost connection or a file that is still open, it is
+  tried again after 5 and 15 seconds and 1, 3 and 10 minutes, and the page says when. A
+  missing folder or a damaged file waits for you, as does what failed every time. `Retry`
+  brings it back at once, and a turn that was cut off then goes on. `Dismiss` leaves it as
+  it is; you can still resume it from History. What you write to such a creature
+  meanwhile waits for it.
 
 A worker can also hang, or its network can go silent without closing the
 connection. After about one and a half heartbeats without a sign of life
