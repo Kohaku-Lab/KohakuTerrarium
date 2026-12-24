@@ -11,6 +11,7 @@ vi.mock("@/platform/prefs/uiPrefs", () => ({
 }))
 
 import { DEFAULT_LAYERS } from "@/features/graph/model/data/projection"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 
 import { useGraphLiveStore } from "./live"
 import { quantizeAspect, useGraphViewStore } from "./view"
@@ -53,6 +54,18 @@ beforeEach(() => {
 })
 
 describe("graph view store", () => {
+  it("calls a session as every list does, by what was said first when it has no title", async () => {
+    const view = useGraphViewStore(`t${key}`)
+    const names = () => view.model.sessions.map((s) => s.name)
+    const before = names()
+    useConversationsStore().rows = [{ runtime_id: "g", saved_name: "g", preview: "Draw a map" }]
+    await nextTick()
+    expect(names()).toEqual(["Draw a map", before[1]])
+    useConversationsStore().rows = [{ runtime_id: "g", saved_name: "g", title: "Maps" }]
+    await nextTick()
+    expect(names()).toEqual(["Maps", before[1]])
+  })
+
   it("resolves a collapsed edge with one member back to the real edge, so actions use creature ids", () => {
     const view = useGraphViewStore(`t${key}`)
     view.setSession("g")
