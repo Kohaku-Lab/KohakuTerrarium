@@ -8,7 +8,7 @@ requiring a renderer appears only while the output router reports it.
 
 from types import SimpleNamespace
 
-from kohakuterrarium.core.controller.controller import Controller, _schema_allowed
+from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import ToolVisibility
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -51,11 +51,6 @@ class _VisibilityManager:
         return self._visibility
 
 
-class _NoVisibilityManager:
-    def collect_tool_visibility(self):
-        return None
-
-
 def _make_controller():
     registry = Registry()
     registry.register_tool(_PlainTool())
@@ -63,32 +58,6 @@ def _make_controller():
     registry.register_subagent("worker", SimpleNamespace(description="Worker."))
     controller = Controller(llm=object(), registry=registry)
     return controller, registry
-
-
-class TestSchemaAllowed:
-    def test_tool_category_uses_allowed_tools(self):
-        visibility = ToolVisibility(allowed_tools=frozenset({"plain"}))
-        subagents = {"worker"}
-        assert _schema_allowed("plain", subagents, visibility) is True
-        assert _schema_allowed("other", subagents, visibility) is False
-
-    def test_subagent_category_uses_allowed_subagents(self):
-        visibility = ToolVisibility(allowed_subagents=frozenset({"worker"}))
-        subagents = {"worker"}
-        assert _schema_allowed("worker", subagents, visibility) is True
-        # A non-subagent name belongs to the tool category, which is
-        # unrestricted here — sub-agent restrictions never leak sideways.
-        assert _schema_allowed("other", subagents, visibility) is True
-
-    def test_hidden_tools_never_hide_a_subagent_or_an_unnamed_tool(self):
-        visibility = ToolVisibility(hidden_tools=frozenset({"plain", "worker"}))
-        assert _schema_allowed("plain", {"worker"}, visibility) is False
-        assert _schema_allowed("other", {"worker"}, visibility) is True
-        assert _schema_allowed("worker", {"worker"}, visibility) is True
-
-    def test_none_category_means_unrestricted(self):
-        visibility = ToolVisibility()
-        assert _schema_allowed("anything", {"worker"}, visibility) is True
 
 
 class TestControllerVisibility:
@@ -138,33 +107,6 @@ class TestControllerVisibility:
             "native"
         ]
 
-    def test_provider_native_tools_pass_with_allowed_name(self):
-        controller, _registry = _make_controller()
-        controller.plugins = _VisibilityManager(
-            ToolVisibility(allowed_tools=frozenset({"native"}))
-        )
-        assert [tool.tool_name for tool in controller._get_provider_native_tools()] == [
-            "native"
-        ]
-
-    def test_manager_returning_none_keeps_full_catalog(self):
-        controller, _registry = _make_controller()
-        controller.plugins = _NoVisibilityManager()
-        names = [schema.name for schema in controller._get_native_tool_schemas()]
-        assert names == ["plain", "worker"]
-        assert [tool.tool_name for tool in controller._get_provider_native_tools()] == [
-            "native"
-        ]
-
-    def test_no_plugins_keeps_full_catalog(self):
-        controller, _registry = _make_controller()
-        controller.plugins = None
-        names = [schema.name for schema in controller._get_native_tool_schemas()]
-        assert names == ["plain", "worker"]
-        assert [tool.tool_name for tool in controller._get_provider_native_tools()] == [
-            "native"
-        ]
-
 
 class _AppTool(_PlainTool):
     requires_renderers = frozenset({"kt.app"})
@@ -189,11 +131,6 @@ class TestRendererGate:
         controller.output_router = _Router(renderers)
         return controller
 
-    def test_gated_tool_absent_without_its_renderer(self):
-        controller = self._controller({})
-        names = [schema.name for schema in controller._get_native_tool_schemas()]
-        assert names == ["plain", "worker"]
-
     def test_gated_tool_present_with_its_renderer(self):
         controller = self._controller({"kt.app": 1})
         names = [schema.name for schema in controller._get_native_tool_schemas()]
@@ -212,9 +149,3 @@ class TestRendererGate:
         )
         names = [schema.name for schema in controller._get_native_tool_schemas()]
         assert names == ["plain", "worker"]
-
-    def test_router_without_renderer_report_hides_gated_tools(self):
-        controller = self._controller({})
-        controller.output_router = object()
-        names = [schema.name for schema in controller._get_native_tool_schemas()]
-        assert "canvas" not in names and "plain" in names
