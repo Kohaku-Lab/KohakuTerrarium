@@ -384,7 +384,7 @@ class LegacyWidgetsMixin:
                 action_id=msg.name,
                 values=dict(msg.data or {}),
                 user=msg.user,
-                timestamp=msg.ts or time.time(),
+                timestamp=msg.ts,
             )
         )
         return status

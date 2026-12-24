@@ -62,6 +62,7 @@ class WidgetMessage:
     data: dict[str, Any] = field(default_factory=dict)
     origin: Origin = "renderer"
     user: str | None = None
+    # When its client sent it; 0 when it did not say.
     ts: float = 0.0
 
 
