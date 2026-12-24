@@ -2,9 +2,9 @@
 
 They stay in the team, and are resumed on their machine once it is back. So is a
 member that ended with the process of its machine while its team runs on, and every
-session that ran on a machine which went down together with this host. Why one did not
-come back is kept in :mod:`~kohakuterrarium.terrarium.multi_node.returns`; what may
-work a little later is tried again a few times.
+other session that ended so. Why one did not come back is kept in
+:mod:`~kohakuterrarium.terrarium.multi_node.returns`; what may work a little later is
+tried again a few times.
 """
 
 import asyncio
@@ -281,7 +281,7 @@ async def _comes_by_itself(service: Any, place: Place) -> bool:
 
 
 async def bring_sessions_back(service: Any, node: str) -> None:
-    """Resume on a machine what ended with its last process while this host was down.
+    """Resume on a machine what ended with its last process.
 
     A team with a session of this computer comes back with that one. What does not come
     back is ``cut off`` until it is resumed or ended; what a new connection interrupts

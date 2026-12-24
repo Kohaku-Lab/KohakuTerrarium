@@ -113,6 +113,7 @@ from kohakuterrarium.terrarium.multi_node.claims import (
 )
 from kohakuterrarium.terrarium.multi_node.record import (
     cut_off_on,
+    goes_on_at,
     record_of,
     resumed_on,
     teams_changed,
@@ -650,7 +651,7 @@ async def _rejoin_team(
 ) -> dict[Place, Exception]:
     """Bring a saved session and those of its team that run or can together again.
 
-    One without a team comes back when its machine went down together with this host.
+    One without a team comes back when it ended with the process of its machine.
     A member that fails holds up none of the others; gives those, each with its error.
     """
     session_dir = service.mirror.folder.parent
@@ -963,7 +964,7 @@ async def _resume_with_workers(
         models=models,
         mirror=service.mirror,
         cut=cut,
-        goes_on=cut_off_on(service, normalize_session_stem(path)) == on_node,
+        goes_on=goes_on_at(service, normalize_session_stem(path), on_node),
         bring=bringing_pictures(service, service.mirror, work, path, on_node),
     )
     try:

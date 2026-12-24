@@ -344,7 +344,9 @@ class ChatConnection:
         for still arrive.
         """
         while True:
-            self.handle(await self._port.receive())
+            frame = await self._port.receive()
+            await self._engine.until_restored(self._creature)
+            self.handle(frame)
 
     def handle(self, data: dict[str, Any]) -> None:
         """Act on one frame of the client."""
@@ -570,7 +572,11 @@ async def take_input(
     authority: dict[str, Any],
     frame: dict[str, Any],
 ) -> None:
-    """Take an input whose client or connection is gone, unless it is here already."""
+    """Take an input whose client or connection is gone, unless it is here already.
+
+    One for a session that is being resumed waits until its file takes it.
+    """
+    await service.engine.until_restored(creature_id)
     connection = ChatConnection(
         service,
         NoClient(),

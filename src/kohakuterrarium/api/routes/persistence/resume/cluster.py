@@ -45,7 +45,7 @@ from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
-from kohakuterrarium.terrarium.multi_node.record import cut_off_on, resumed_on
+from kohakuterrarium.terrarium.multi_node.record import goes_on_at, resumed_on
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
@@ -501,7 +501,7 @@ async def resume_cluster(
                     models=models,
                     mirror=service.mirror,
                     cut=cut,
-                    goes_on=cut_off_on(service, graph_of(member)) == member.on_node,
+                    goes_on=goes_on_at(service, graph_of(member), member.on_node),
                     bring=bringing_pictures(
                         service, service.mirror, work, paths[member.sid], member.on_node
                     ),

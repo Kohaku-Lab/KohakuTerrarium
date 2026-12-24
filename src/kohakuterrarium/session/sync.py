@@ -57,6 +57,10 @@ from kohakuterrarium.session.parts import (
     is_part,
     part_from,
 )
+from kohakuterrarium.session.output.text_buffer import (
+    cut_off_texts,
+    record_cut_off_texts,
+)
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.state_sync.receive import StateReceiver
@@ -850,7 +854,8 @@ async def complete_mirror(
 
     A mirror that another machine continues is left alone. One that holds events the
     file does not, because this machine died before it wrote them, keeps its events
-    and is told why the session ended. ``records_sent`` is set when only artifacts and
+    and is told why the session ended. Text begun when the program ended becomes an
+    event first. ``records_sent`` is set when only artifacts and
     sub-agent runs are still to come. False when some of those were not taken. Raises
     when the controller does not answer.
     """
@@ -860,6 +865,10 @@ async def complete_mirror(
     store = await open_owned_store(SessionStore.open_readonly, path)
     try:
         whole = await store.run(_continues, store, ends)
+        if whole and await store.run(cut_off_texts, store):
+            await asyncio.to_thread(store.close, update_status=False)
+            await finish_owned(asyncio.to_thread(_record_cut_off, path))
+            store = await open_owned_store(SessionStore.open_readonly, path)
         if not whole:
             logger.warning(
                 "session-sync: the file of %r lacks events its mirror has", session_id
@@ -873,6 +882,18 @@ async def complete_mirror(
         return tee.rest_sent
     finally:
         await asyncio.to_thread(store.close, update_status=False)
+
+
+def _record_cut_off(path: str | Path) -> None:
+    """Record in the file the text its program had begun; a failure loses only that."""
+    try:
+        store = SessionStore(path)
+        try:
+            record_cut_off_texts(store)
+        finally:
+            store.close(update_status=False)
+    except Exception:
+        logger.warning("session-sync: begun text not kept", exc_info=True)
 
 
 async def announce_copy(

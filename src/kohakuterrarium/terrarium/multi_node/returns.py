@@ -41,6 +41,7 @@ class GraphReturn:
     """What is known of the return of one graph, to put it back."""
 
     cut_off: frozenset[Place] = frozenset()
+    asking: frozenset[Place] = frozenset()
     given_up: frozenset[Place] = frozenset()
     failed: Mapping[Place, FailedReturn] = field(default_factory=dict)
 
@@ -49,9 +50,12 @@ class Returns:
     """The returns of one service."""
 
     def __init__(self) -> None:
-        # Graphs that ended with their worker's process while this host was down too,
-        # until they run again or are gone.
+        # Graphs that ended with their worker's process, until they run again or are
+        # gone.
         self.cut_off: set[Place] = set()
+        # Those of them whose worker alone was started again: what a creature was at
+        # goes on when the user says so.
+        self.asking: set[Place] = set()
         # Those of them that are being brought back now.
         self.coming: set[Place] = set()
         self.failed: dict[Place, FailedReturn] = {}
@@ -133,6 +137,7 @@ class Returns:
         """What is known of one graph now."""
         return GraphReturn(
             frozenset(one for one in self.cut_off if one[1] == graph_id),
+            frozenset(one for one in self.asking if one[1] == graph_id),
             frozenset(one for one in self.given_up if one[1] == graph_id),
             {one: why for one, why in self.failed.items() if one[1] == graph_id},
         )
@@ -140,6 +145,7 @@ class Returns:
     def put_back(self, held: GraphReturn) -> None:
         """Know again what :meth:`of` gave."""
         self.cut_off |= held.cut_off
+        self.asking |= held.asking
         self.given_up |= held.given_up
         failed = {**held.failed, **self.failed}
         self.failed = {o: why for o, why in failed.items() if o not in self.given_up}
@@ -168,6 +174,7 @@ class Returns:
 
     def _drop(self, place: Place) -> None:
         self.cut_off.discard(place)
+        self.asking.discard(place)
         self.given_up.discard(place)
         self.failed.pop(place, None)
         self.had.pop(place, None)
