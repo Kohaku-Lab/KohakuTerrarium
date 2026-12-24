@@ -108,11 +108,11 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE /api/sessions/active/{session_id}` | 停止会话。它仍然保存着，可以恢复。 |
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用于可能没有在运行的对话；不会为此恢复它。 |
-| `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。 |
+| `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。session 没能在自己的机器上恢复的生物带有 `return_failed`：`{error, again_at, path}`，`again_at` 是从 epoch 起的秒数，不会自动再试时为 `null`。图以及 `GET /api/sessions` 的各行和 `parts` 也有它。 |
 | `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。没有回应时与启动相同，code 为 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
-| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。 |
+| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因）的没能恢复；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再试一次其中一个，或不再列出它：`{path}`。 |
 
 会话的内容是 `{"session_id", "name", "creatures", "channels", "created_at", "config_path", "pwd",
@@ -291,7 +291,7 @@ Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /ap
 
 ### `DELETE /api/sessions/{session_name}`
 
-删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。
+删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。正在恢复到其机器上的会话同样会删除：先结束恢复，再删除。
 
 Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名，多台以逗号分隔（没有则为空）；`node_waits` 为真时，只列出尚未删除副本的机器。
 
@@ -888,7 +888,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available"}]}`。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields"}]}`。`model_fields` 列出发往它的请求会带 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 之中的哪些。
 
 #### `GET /api/settings/native-tools`
 
@@ -1167,7 +1167,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
+  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
   回合开始、询问用户、继续或结束时，也会读取 `open_sessions`，最多每半秒一次。
@@ -1417,7 +1417,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `backend_type` | str | 否 | `"openai"` |
 | `base_url` | str | 否 | `""` |
-| `api_key_env` | str | 否 | `""` |
+| `api_key_env` | str 或 null | 否 | `null`：保留已保存的值，`backend_type` 改变时除外 |
 | `provider_name` | str | 否 | `""` |
 | `provider_native_tools` | list[str] | 否 | `[]` |
 
@@ -1469,7 +1469,8 @@ Request / response 用到的 Pydantic 模型。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
+  - 模型的服务拒绝时有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服务的原话）、`page`（账户充值的页面）与 `own`（地址是用户自己填的）。空的字段不会出现。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。

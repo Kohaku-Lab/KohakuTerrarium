@@ -51,11 +51,12 @@ tags:
 - [MCP 指南](mcp.md)：连接 Model Context Protocol 服务器，把它们的工具暴露给生物。
 - [MCP 服务器](mcp-server.md)：向外部 MCP 客户端提供 KT 工具和本地任务委派。
 - [浏览器](browser.md)：`browser` 插件：真正的 Chromium、它的六个工具、网络策略、sandbox 与 permgate。
-- [电脑操作](computer-use.md)：生物自己的屏幕，在 Docker、WSL 里，或 Linux 上你的屏幕旁边。
+- [电脑操作](computer-use.md)：让生物操作屏幕：Docker、WSL 里或 Linux 上你的屏幕旁边的自己的屏幕、后台的 Windows 程序，或 Android 手机。
 
 ## 发布与部署
 
 - [画布](canvas.md)：查看、比较与保存生物做出来的网页、文档、代码与图片。
+- [提案](proposals.md)：回答生物的问题，看它交出来的东西，指出要改的地方。
 - [聊天小工具](chat-widgets.md)：行内 UI、生物怎么使用 `canvas`，以及包的小工具渲染器。
 - [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页、面板与渲染器。
 - [包指南](packages.md)：通过 `kt install` 安装、`kohaku.yaml` manifest、`@pkg/` 参照、发布你自己的包。

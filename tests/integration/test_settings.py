@@ -67,7 +67,21 @@ def test_a_provider_from_its_key_to_every_setting_that_it_leaves_without_a_model
         _done(client.post(f"{SETTINGS}/default-model", json={"name": "acme/large"}))
         _done(client.post(f"{SETTINGS}/compact-model", json={"name": "acme/small"}))
 
+    def saved() -> dict:
+        rows = _done(client.get(f"{SETTINGS}/backends"))["backends"]
+        return next(row for row in rows if row["name"] == "acme")
+
+    kept = {"name": "acme", "api_key_env": "ACME_KEY"}
+    _done(client.post(f"{SETTINGS}/backends", json=kept))
+    # The page does not show the variable of the key, so an edit there keeps it.
     _provider(client)
+    assert saved()["base_url"] == "https://acme.example/v1"
+    assert saved()["api_key_env"] == "ACME_KEY"
+    assert "reasoning_effort" not in saved()["model_fields"]
+    _done(client.post(f"{SETTINGS}/backends", json=kept | {"api_key_env": ""}))
+    _provider(client)
+    assert saved()["api_key_env"] == ""
+
     _done(client.post(f"{SETTINGS}/keys", json={"provider": "acme", "key": "k-1234"}))
     for provider, name in [("acme", "small"), ("acme", "large"), ("openai", "mine")]:
         body = {"name": name, "provider": provider, "model": "gpt-4o-mini"}

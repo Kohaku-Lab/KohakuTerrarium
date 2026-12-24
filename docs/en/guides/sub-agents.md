@@ -65,7 +65,6 @@ and shell execution. Policies for additional capabilities belong in plugins.
 | Reminder to finish | every 12 model calls and every 40 tool calls |
 | `max_turns`, whole-run `timeout` | None |
 | Automatic compaction | Not enabled by the preset |
-| Interactive | No |
 
 `explore` follows the per-sub-agent model mapping and otherwise uses the parent.
 `critic` explicitly inherits the parent's model unless overridden in its entry.

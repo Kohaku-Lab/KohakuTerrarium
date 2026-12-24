@@ -60,12 +60,16 @@ class Job:
     waiting_for: str = ""
     # that job's id
     holder: str = ""
+    # it runs once the user has allowed it
+    asks: bool = False
     # the ``UserCommand`` it is, when the user runs it and not the creature
     by_user: Any = None
 
     @property
     def where(self) -> str:
         """Where it runs, or what it waits for."""
+        if self.asks:
+            return say("waiting for your answer")
         if self.waiting_for:
             return say("waiting for {name}", name=self.waiting_for)
         return say("background" if self.background else "foreground")

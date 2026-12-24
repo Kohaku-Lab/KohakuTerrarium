@@ -24,6 +24,7 @@ from kohakuterrarium.studio.manage.record.entries import (
     work_lines,
 )
 from kohakuterrarium.studio.manage.record.work import WorkItem
+from kohakuterrarium.studio.manage.views import SessionView
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.utils.logging import get_logger
 
@@ -45,7 +46,7 @@ class Desk:
         now: Callable[[], float],
         home: Callable[[], str],
         changed: Callable[[], None],
-        saw: Callable[[str, list[str]], None],
+        saw: Callable[[SessionView, list[str]], None],
     ) -> None:
         self._service = service
         self._folder = folder
@@ -138,20 +139,20 @@ class Desk:
     async def post(self, address: str, post: Post) -> Outcome | None:
         return await self.places.post(address, post)
 
-    def follow(self, path: str, *, always: bool) -> bool:
+    def follow(self, session: SessionView, *, always: bool) -> bool:
         """Hear from a session; one it only answers writes again when it wants more."""
-        if path in self.wrote and not always:
+        if session.path in self.wrote and not always:
             return False
-        self._watcher.follow(path, always=always)
+        self._watcher.follow(session.path, always=always, view=session)
         return True
 
-    def unfollow(self, path: str) -> None:
-        self._watcher.unfollow(path)
+    def unfollow(self, session: SessionView) -> None:
+        self._watcher.unfollow(session.path)
 
-    def saw(self, path: str, creatures: list[str]) -> None:
-        self._saw(path, creatures)
+    def saw(self, session: SessionView, creatures: list[str]) -> None:
+        self._saw(session, creatures)
 
-    def work(self, args: dict[str, Any]) -> Outcome:
+    def work(self, args: dict[str, Any], session: SessionView | None) -> Outcome:
         """Show the list, change an entry of it, or choose the next wake-up."""
         given = {key: args[key] for key in args if args[key] not in (None, "")}
         item_id, what = given.get("item"), given.get("what")
@@ -159,13 +160,13 @@ class Desk:
             return Outcome(self.show())
         if not item_id and not what:
             return self._choose_wake(given)
-        values = self._values(given)
+        values = self._values(given, session)
         list_, now = self._folder.work, self._now()
         if item_id:
             item = list_.change(str(item_id).strip(), now=now, by="gem", **values)
         else:
             item = list_.add(values.pop("what"), now=now, by="gem", **values)
-        self._listen(item)
+        self._listen(item, session)
         text = f"{item.id} is {item.state}."
         if item.wake and item.is_open:
             zone = zone_of(self._gem.settings.timezone)
@@ -199,8 +200,10 @@ class Desk:
         at = say_time(rule["at"], zone_of(self._gem.settings.timezone))
         return Outcome(f"You wake at {at}, or earlier when something happens.")
 
-    def _values(self, given: dict[str, Any]) -> dict[str, Any]:
-        values = given_values(self._service, given, self._home())
+    def _values(
+        self, given: dict[str, Any], session: SessionView | None
+    ) -> dict[str, Any]:
+        values = given_values(given, session)
         if "wake" in given:
             values["wake"] = self._rule(given["wake"])
             values["woken_until"] = self._now()
@@ -212,10 +215,10 @@ class Desk:
         zone = zone_of(self._gem.settings.timezone)
         return parse_wake(str(text), self._now(), zone)
 
-    def _listen(self, item: WorkItem) -> None:
-        """Hear from the session of an open entry."""
+    def _listen(self, item: WorkItem, session: SessionView | None) -> None:
+        """Hear from the session of an open entry; ``session`` when it was just named."""
         if item.session_path and item.is_open:
-            self._watcher.follow(item.session_path, always=True)
+            self._watcher.follow(item.session_path, always=True, view=session)
 
 
 __all__ = ["Desk"]

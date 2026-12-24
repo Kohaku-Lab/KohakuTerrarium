@@ -33,7 +33,20 @@ BUILTIN_BACKEND_TYPES = frozenset({"openai", "anthropic", "codex", "grok-subscri
 # Types bootstrap builds that are not offered for new backend records.
 INTERNAL_BACKEND_TYPES = frozenset({"litellm", "fake_test", "codex-oauth", "demo"})
 CREDENTIAL_MODES = ("api_key", "external", "none")
+# Fields of a preset beside its context size, options and ``extra_body``.
+MODEL_FIELDS = ("max_output", "temperature", "reasoning_effort", "service_tier")
+_FIELDS_SENT = {
+    "openai": ("max_output", "temperature", "service_tier"),
+    "anthropic": ("max_output", "temperature", "service_tier"),
+    "codex": ("reasoning_effort", "service_tier"),
+    "grok-subscription": ("max_output", "temperature"),
+}
 SELECTION_FLAGS = ("exclusive_models", "locked_creature")
+
+
+def model_fields(backend_type: str) -> tuple[str, ...]:
+    """Which of ``MODEL_FIELDS`` a backend sends; a package's own may read them all."""
+    return _FIELDS_SENT.get(backend_type, MODEL_FIELDS)
 
 
 class PackageBackendError(LLMNotConfiguredError):

@@ -1,6 +1,6 @@
 ---
 name: ask
-description: 'Ask the user: a question, a choice, or finished work for their yes. Use it when what comes next is theirs to decide. Not for showing something - just write it.'
+description: 'Ask the user: a question, a choice, or finished work for their yes. Use it when what comes next is theirs to decide. Not for a teammate - use send_channel.'
 category: builtin
 tags: [interaction]
 ---
@@ -13,7 +13,7 @@ Puts one card before the user. They press a button or answer in their own words.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| title | string | yes | The question in one line; not needed with `id` |
+| title | string | no | The question in one line; may be left out with `id` |
 | text | string | no | What and why, and what you are unsure of |
 | show | array | no | What they look at: pearl ids, files, links |
 | options | array | no | `{name, note?, show?}`; the user picks one |
@@ -28,19 +28,20 @@ Puts one card before the user. They press a button or answer in their own words.
 
 ## Behavior
 
-- Without `wait` the call returns an id at once. The answer comes later as a message
-  that names the id, also after a restart.
-- A pressed yes lets each call of `then` run once without asking again, if it is
-  exactly the one you listed. Anything else is asked about as usual.
+- Without `wait` the call returns an id. The answer comes later as a message that
+  names it, also after a restart.
+- A pressed yes lets each call of `then` run once without asking again, exactly as
+  listed.
 - Files in `show` are copied as they are now.
-- Where nobody can answer, a call with `wait` returns at once.
 
 ## Limits
 
 - `then` takes up to 10 calls and does not go with `options`.
-- `ask` always reaches the user. Answer a teammate through a channel or a message.
+- `ask` always reaches the user. What a teammate asked for goes to the teammate.
 
 ## Reference
+
+Where nobody can answer, a call with `wait` returns at once and says so.
 
 ### An entry of `then`
 

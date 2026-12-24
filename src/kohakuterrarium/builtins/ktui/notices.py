@@ -5,6 +5,8 @@ import inspect
 from kohakutui import App
 
 LINK = "link"
+# as good as for ever, in seconds
+UNTIL_REPLACED = 86400.0
 EDIT = "edit"
 
 # With an engine that knows no keys, a notice stands below the one before it.
@@ -18,7 +20,7 @@ def tell_about(
     if KEYED:
         app.notify(text, level, ttl, key=about)
     else:
-        app.notify(text, level, ttl)
+        app.notify(text, level, min(ttl, 10.0))
 
 
-__all__ = ["EDIT", "KEYED", "LINK", "tell_about"]
+__all__ = ["EDIT", "KEYED", "LINK", "UNTIL_REPLACED", "tell_about"]

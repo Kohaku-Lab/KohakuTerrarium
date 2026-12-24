@@ -37,4 +37,12 @@ class SystemPromptCommand(BaseUserCommand):
             )
         if not text.strip():
             return UserCommandResult(output=say("(system prompt is empty)"))
+        changes = getattr(agent, "prompt_changes", None)
+        if callable(changes) and (names := changes()):
+            waiting = say(
+                "The model was told of these parts beside its messages. They become "
+                "part of the sent prompt with the next compaction: {parts}",
+                parts="; ".join(names),
+            )
+            text = f"{text}\n\n---\n{waiting}"
         return UserCommandResult(output=text)

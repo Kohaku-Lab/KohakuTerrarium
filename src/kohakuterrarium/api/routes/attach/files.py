@@ -42,6 +42,13 @@ class _FilesHere:
     async def _check(self, path: str, access: str = "read") -> None:
         await asyncio.to_thread(self._paths.check, path, access)
 
+    async def _check_whole(self, path: str) -> None:
+        """Whether all of ``path`` may go, and the entry itself when it is a link."""
+        await self._check(path, "whole")
+        folder = await asyncio.to_thread(workspace_files.folder_of_link, path)
+        if folder is not None:
+            await self._check(folder, "write")
+
     async def tree(self, root: str, depth: int) -> dict[str, Any]:
         await self._check(root)
         tree = await workspace_files.get_file_tree(root, depth)
@@ -66,12 +73,12 @@ class _FilesHere:
         return await workspace_files.write_file(path, content)
 
     async def rename(self, old_path: str, new_path: str) -> dict[str, Any]:
-        await self._check(old_path, "whole")
+        await self._check_whole(old_path)
         await self._check(new_path, "write")
         return await workspace_files.rename_file(old_path, new_path)
 
     async def delete(self, path: str) -> dict[str, Any]:
-        await self._check(path, "whole")
+        await self._check_whole(path)
         return await workspace_files.delete_file(path)
 
     async def mkdir(self, path: str) -> dict[str, Any]:

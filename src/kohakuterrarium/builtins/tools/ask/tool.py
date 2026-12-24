@@ -57,8 +57,8 @@ class AskTool(BaseTool):
     def description(self) -> str:
         return (
             "Ask the user: a question, a choice, or finished work for their yes. Use "
-            "it when what comes next is theirs to decide. Not for showing something - "
-            "just write it."
+            "it when what comes next is theirs to decide. Not for a teammate - use "
+            "send_channel."
         )
 
     @property
@@ -67,12 +67,11 @@ class AskTool(BaseTool):
 
     def prompt_contribution(self) -> str | None:
         return (
-            "Ask when a fact or a preference is missing that only the user has; when "
-            "your work stands apart from their files and is ready to go in; when "
-            "something leaves this computer or costs money and they have not said to "
-            "do it. What they told you to do, you just do. What a teammate asked for "
-            "goes to the teammate. Without `wait`, go on with what does not depend on "
-            "the answer, then end your turn."
+            "Ask when only the user has the fact or the preference; when your work "
+            "stands apart from their files and is ready to go in; when something "
+            "leaves this computer or costs money and they did not say to do it. What "
+            "they told you to do, just do. Without `wait`, go on with what does not "
+            "depend on the answer, then end your turn."
         )
 
     async def _execute(

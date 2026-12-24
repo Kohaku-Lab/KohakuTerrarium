@@ -249,14 +249,17 @@ function loadPearls(ctx, pearls, tabOf) {
   watch(
     () => creatures.value.map((creature) => [creature, stamp(creature)]),
     (rows) => {
-      pearls.keepOnly(rows.map(([creature]) => creature.name))
+      const names = rows.map(([creature]) => creature.name)
+      pearls.keepOnly(names)
+      for (const name of seen.keys()) if (!names.includes(name)) seen.delete(name)
       let isNew = false
       for (const [creature, now] of rows) {
         const before = seen.get(creature.name)
-        if (before === now) continue
-        seen.set(creature.name, now)
+        if (before?.stamp === now) continue
+        if (before && before.id !== creature.id) pearls.forget(creature.name)
+        seen.set(creature.name, { id: creature.id, stamp: now })
         changed.add(creature.name)
-        if (before === undefined) isNew = true
+        if (before?.id !== creature.id) isNew = true
       }
       if (isNew) load()
       else if (changed.size && !timer) timer = setTimeout(load, RELOAD_DELAY_MS)
@@ -335,7 +338,12 @@ function openWhenFirst(ctx, canvas, ready, phone) {
         settled.value = true
         hadEntries = entries.value.length > 0
         onlyDrafts = hadEntries && entries.value.every((entry) => entry.draft)
-        if (reopen && hadEntries && free()) ctx.openSide("canvas")
+        if (reopen && hadEntries && free()) {
+          // A window opened meanwhile stays over the chat.
+          const floating = !phone.value && ctx.widget?.value
+          ctx.openSide("canvas")
+          if (floating) ctx.openWidget(floating)
+        }
         reopen = false
         return
       }

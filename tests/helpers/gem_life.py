@@ -32,7 +32,7 @@ pwd_guard: "off"
 input: {{type: none}}
 output: {{type: stdout}}
 tools:
-  - {{name: ask_user, type: builtin}}
+  - {{name: ask, type: builtin}}
 plugins:
   - {{name: permgate}}
 """
@@ -42,6 +42,12 @@ def call(tool: str, body: str = "", **args: str) -> str:
     """A tool call in the bracket format."""
     lines = [f"@@{key}={value}" for key, value in args.items()]
     return "\n".join([f"[/{tool}]", *lines, *([body] if body else []), f"[{tool}/]"])
+
+
+class NoCredit(RuntimeError):
+    """The account of a model is empty, as a provider's library tells it."""
+
+    status_code = 402
 
 
 class Minds:
@@ -75,7 +81,7 @@ class Minds:
         failing = self.fails > 0
         self.fails -= self.fails > 0
         if self.down or failing:
-            raise RuntimeError("the model refuses")
+            raise NoCredit("the model refuses")
         if self.silent:
             raise ConnectionError("the model is not reachable")
         said = self.gem.pop(0) if self.gem else "Nothing to do."
@@ -86,7 +92,7 @@ class Minds:
         if "[direct from" not in last and "call the gem" not in last:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
-            return call("ask_user", question="Blue or red?")
+            return call("ask", title="Blue or red?", wait=True)
         if "call the gem" in last:
             return call("group_send", to="Ruby", message="please help me")
         return "Work finished: 42."

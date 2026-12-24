@@ -11,7 +11,11 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_subagent_error,
+)
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
@@ -337,7 +341,8 @@ class KtuiOutput(BaseOutputModule):
             case "tool_done" | "tool_error":
                 error = rest if kind == "tool_error" else ""
                 output = str(md.get("output_preview") or md.get("output") or rest)
-                status = ENDED.get(md.get("final_state"), "error" if error else "ok")
+                failed = "interrupted" if plain_end(error) else "error"
+                status = ENDED.get(md.get("final_state"), failed if error else "ok")
                 job = view.end_job(job_id, status, output)
                 args = job.args if job is not None else None
                 ended = (name, output, error, _took(job), args, status)
@@ -350,7 +355,7 @@ class KtuiOutput(BaseOutputModule):
             case "subagent_start":
                 self._job_start(job_id, name, "subagent", str(md.get("task", rest)), md)
             case "subagent_done" | "subagent_error":
-                error = rest if kind == "subagent_error" else ""
+                error = said_subagent_error(rest) if kind == "subagent_error" else ""
                 view.end_job(job_id, "error" if error else "ok")
                 result = str(md.get("result", rest) or "")
                 view.traces.end(job_id, result, error, child_stats(md))
@@ -459,7 +464,11 @@ class KtuiOutput(BaseOutputModule):
             case "processing_error":
                 kind = md.get("error_type") or say("Error")
                 said = said_error(
-                    kind, str(md.get("error", rest)), "/setup", md.get("returns_at")
+                    kind,
+                    str(md.get("error", rest)),
+                    "/setup",
+                    md.get("returns_at"),
+                    md.get("refusal"),
                 )
                 view.render("error", ": ".join(said))
             case "interrupt":
@@ -533,11 +542,11 @@ def _card_body(payload: dict) -> str:
 
 
 def _waited_for(md: dict) -> str:
-    """``bash[ff6427] npm run build``: the job another one waits for."""
+    """``bash npm run build``: the job another one waits for."""
     job_id = str(md.get("waiting_for") or "")
     if not job_id:
         return ""
-    label = make_job_label(job_id)[1]
+    label = make_job_label(job_id)[0]
     return one_line(f"{label} {md.get('waiting_for_about') or ''}".strip(), 70)
 
 

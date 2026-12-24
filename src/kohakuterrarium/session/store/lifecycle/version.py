@@ -101,7 +101,7 @@ def require_writable_format(path: str | Path) -> None:
             continue
         try:
             version = detect_format_version(candidate)
-        except SessionFormatError as exc:
+        except (SessionFormatError, ResourceReleaseError) as exc:
             # A damaged companion takes nothing from the file that is opened.
             logger.warning(
                 "Session file beside this one unreadable",

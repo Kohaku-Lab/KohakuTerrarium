@@ -13,9 +13,12 @@ def login_cli(provider: str, device_auth: bool = False) -> int:
 
     ``device_auth`` signs in to Codex with a code instead of this computer's browser.
     """
+    known = ", ".join(sorted(load_backends()))
+    if not provider:
+        print(say("Name a provider: {names}", names=known))
+        return 2
     backend = get_backend(provider)
     if backend is None:
-        known = ", ".join(sorted(load_backends()))
         unknown = "There is no provider '{name}'. There are: {names}"
         print(say(unknown, name=provider, names=known))
         return 1

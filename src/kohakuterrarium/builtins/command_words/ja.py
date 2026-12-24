@@ -217,6 +217,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "システムプロンプトを読み取れません：{error}",
     "(system prompt is empty)": "（システムプロンプトは空です）",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "モデルは次の部分をメッセージに添えて知らされています。次の圧縮で、送信されるプロンプト自体に入ります：{parts}"
+    ),
     # /help
     "Available commands:": "使えるコマンド：",
     "Commands": "コマンド",
@@ -414,6 +418,10 @@ WORDS = {
     "Failed to list triggers: {error}": "トリガーを一覧できません：{error}",
     "No active triggers.": "有効なトリガーはありません。",
     "Active triggers ({n}):": "有効なトリガー（{n}）：",
+    "timer": "タイマー",
+    "schedule": "スケジュール",
+    "channel": "チャンネル",
+    "context change": "コンテキストの変化",
     # /unsent
     "{n} message was not sent: {first}": "未送信のメッセージが {n} 件あります：{first}",
     "{n} messages were not sent: {first}, …": "未送信のメッセージが {n} 件あります：{first}、…",
@@ -575,6 +583,15 @@ WORDS = {
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
     "No model is connected": "モデルがつながっていません",
+    "Model profile not found: {name}": "「{name}」というモデルはありません。",
+    "Unknown built-in tool: '{name}'": ("「{name}」という組み込みツールはありません"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}：`system_prompt_file` に書かれた {path} がありません"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}: `{key}` は KT にない設定です。`{meant}` のことですか？"
+    ),
+    "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
     ),

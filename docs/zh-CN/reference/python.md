@@ -123,6 +123,8 @@ except kt.errors.KTError as e:
   - `io`：`"config"` (按声明启动 I/O)、`"none"` (停用输入)、
     `"headless"` (停用输入且静音默认输出；批处理任务的默认)。
     明确指定的 `input_module` / `output_module` 优先于 `io`。
+  - `pwd`：生物工作的文件夹；没有给就用进程当前的文件夹。文件夹不存在时
+    生物照样启动，`MissingFolderWarning` 会说出是哪个文件夹。
   - `tools` / `plugins` / `subagents`：在系统提示词聚合之前注册的
     实例 (`kt.tool` adapter、`BasePlugin` 对象、`SubAgentConfig`)。
   - `outputs`：额外的具名输出 `{name: OutputModule}`；
@@ -145,14 +147,15 @@ except kt.errors.KTError as e:
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 会把 `/` 开头的文字当成斜杠命令。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 
-运行时扩展 (每一项都会实时更新系统提示词)：
+运行时扩展 (模型从下一次请求起知道每一项)：
 
 - `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；对 `tool_name` 幂等（重新加入会取代工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：为此 agent 关闭或打开工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之后加入，也会触发插件的 `on_load`。
 - `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一回合起即可调用。同名设置会被取代。
 - `agent.remove_subagent(name) -> bool`：删除一个子代理；运行中的任务会继续完成。返回该子代理先前是否已注册。
-- `agent.refresh_system_prompt()`：手动重算聚合后的提示词。
+- `agent.refresh_system_prompt()`：按现在成立的内容组合提示词。提示词已随请求发送过时，模型在最新一条消息旁边读到差异，提示词本身在下一次压缩时改变。
+- `agent.get_system_prompt() -> str`：现在成立的提示词。`agent.prompt_changes() -> list[str]` 列出已发送的提示词还没有的部分。
 
 其他运行时控制：
 
@@ -239,11 +242,13 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
   - `activities: list[Activity]`：该轮次的所有非文本事件。
   - `usage: dict | None`：提供商上报的 token 用量（如果有）。
   - `duration_s: float`
+  - `error_details: dict`：失败时除了 `error` 之外知道的事。`refusal` 是模型的服务拒绝了什么：
+    `kind`（`key`、`credit`、`model`、`context` 等）与它的原话 `said`。
 - `TextChunk`：`text: str`；流式输出的一段助手文本。
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文本事件（`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
-  `processing_end`、`processing_error`、`session_info`、`ask_user`、
+  `processing_end`、`processing_error`、`session_info`、`ask_text`、
   带有 `url` 的 `assistant_image` 等）。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的终结事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：流产出的联合类型。

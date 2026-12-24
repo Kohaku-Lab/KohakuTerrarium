@@ -146,12 +146,12 @@ class TestSymbionts:
                 )
                 assert await kt_link("wait", "--for", "4") == "No new messages.\n"
                 waiting = await kt_link("call", "kt_look", '{"at": "waiting"}')
-                assert f"{here}/Mine waits for approval of ask_user" in waiting
+                assert f"{here}/Mine waits for approval of ask" in waiting
                 assert "Blue or red?" in waiting
                 code, said = await agent.run("send", _approval(mine), "yes")
                 assert code == 1 and "for the user to give" not in said
                 said = await kt_link(answer, here)
-                assert f"ask_user of {here}/Mine is" in said
+                assert f"ask of {here}/Mine is" in said
                 said = await kt_link("wait", "--json", "--for", "30")
                 news = json.loads(said.splitlines()[-1])
                 if answer == "allow":

@@ -118,9 +118,11 @@ export default {
   "settings.moduleField.syscall.label": "Subprocess capabilities",
   "settings.moduleField.syscall.doc": "Capability marker for subprocess operations.",
   "settings.moduleField.env.label": "Environment variables",
-  "settings.moduleField.env.doc": "How subprocesses receive environment variables.",
+  "settings.moduleField.env.doc":
+    "Recorded only: commands get every environment variable, whatever is chosen here.",
   "settings.moduleField.tmp.label": "Temporary directory",
-  "settings.moduleField.tmp.doc": "How subprocess temporary directories are handled.",
+  "settings.moduleField.tmp.doc":
+    "Recorded only: commands use the temporary directory of the system.",
   "settings.moduleField.fs_deny.label": "Blocked paths",
   "settings.moduleField.fs_deny.doc": "Deny these paths even when broader file access is allowed.",
   "settings.moduleField.network_allowlist.label": "Allowed hosts",
@@ -139,10 +141,10 @@ export default {
   "settings.moduleField.blocked_tools.doc": "Block these tool names before execution.",
   "settings.moduleField.turn_budget.label": "Turn budget",
   "settings.moduleField.turn_budget.doc":
-    "Use {soft, hard}; hard > 0 enables the budget. YAML also accepts [soft, hard]; the editor uses an object.",
+    "Model calls as {soft, hard}: soft reminds, hard ends the use of tools. Without hard it only reminds.",
   "settings.moduleField.walltime_budget.label": "Time budget (seconds)",
   "settings.moduleField.walltime_budget.doc":
-    "Elapsed-time limits as {soft, hard}; leave blank to disable.",
+    "Seconds spent in model calls as {soft, hard}; leave blank to disable.",
   "settings.moduleField.tool_call_budget.label": "Tool-call budget",
   "settings.moduleField.tool_call_budget.doc":
     "Total tool-call limits as {soft, hard}; leave blank to disable.",
@@ -157,6 +159,9 @@ export default {
   "settings.moduleField.surface.label": "Approval display",
   "settings.moduleField.surface.doc": "Where approval requests appear.",
   "settings.moduleField.size.placeholder": "auto or WIDTHxHEIGHT",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "Time to answer (seconds)",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "How long a proposal waits for you, from 5 to 600. Leave blank for 120.",
   "settings.moduleInfo.plugin.sandbox.backend.label": "Enforcement mode",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "Automatic blocks violations; Audit logs them; Off disables enforcement.",

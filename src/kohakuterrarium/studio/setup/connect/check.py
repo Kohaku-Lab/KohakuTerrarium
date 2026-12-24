@@ -16,7 +16,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     provider_default,
 )
 from kohakuterrarium.llm.profiles.types import LLMPreset
-from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.connect.address import NO_KEY
 from kohakuterrarium.studio.setup.connect.request import Target
 from kohakuterrarium.studio.setup.memory import suggested_model

@@ -8,11 +8,11 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.types import InputConfig, OutputConfig, ToolConfigItem
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.questions import open_questions_in
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.direct import (
     answer_question,
-    find_question,
     open_questions_of,
     question_of,
 )
@@ -50,7 +50,8 @@ class _Talk:
             agent_path=self.folder,
             tools=[
                 ToolConfigItem(name=name, type="builtin")
-                for name in ("ask", "write", "bash")
+                # Two names of older configurations: one is ``ask`` now, one is gone.
+                for name in ("ask_user", "show_card", "write", "bash")
             ],
             plugins=plugins or [],
             input=InputConfig(type="none"),
@@ -62,9 +63,10 @@ class _Talk:
         )
         self.path = self.engine._session_stores[self.ada.graph_id].path
 
-    async def restart(self, *script: str) -> None:
-        """The server stops and comes back with the saved session."""
+    async def restart(self, *script: str, path: str = "") -> None:
+        """The server stops and comes back with the saved session, or that of ``path``."""
         await self.engine.shutdown()
+        self.path = path or self.path
         self.engine = Terrarium(served=True, session_dir=self.sessions)
         self.llm = ScriptedLLM(list(script))
         await self.engine.adopt_session(self.path, llm=self.llm)
@@ -80,7 +82,7 @@ class _Talk:
         return open_questions_of(self.ada)
 
     def press(self, question_id: str, action: str, **values: object) -> str:
-        question = find_question(self.engine, question_id)
+        question = next(q for q in self.questions() if q.is_called(question_id))
         reply = UIReply(question.id, action, values)
         return self.ada.agent.output_router.submit_reply_with_status(reply)[1]
 
@@ -167,6 +169,24 @@ async def test_a_question_outlives_the_server_and_takes_a_late_answer(tmp_path):
         ("ada", "Then sell it?")
     ]
 
+    # A fork can answer it too, but lists of sessions show it once.
+    source = SessionStore(talk.path)
+    last = max(event["event_id"] for event in source.get_events("ada"))
+    path = str(tmp_path / "sessions" / f"fork{Path(talk.path).suffix}")
+    source.fork(path, at_event_id=last).close()
+    source.close()
+    assert open_questions_in(read_session_meta(path)) == []
+    await talk.restart(_ask(title="Who wants it?"), "Asked.", path=path)
+    desk = talk.ada.agent.output_router.widgets.questions
+    assert [e.payload.get("inherited") for e in desk.open_events()] == [True]
+    assert talk.questions() == []
+    await talk.say("and now?")
+    await talk.asked("Who wants it?")
+    assert [one["text"] for one in talk.ada.turn_status()["questions"]] == [
+        "Who wants it?"
+    ]
+    await talk.engine.shutdown()
+
 
 async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     talk = _Talk(tmp_path)
@@ -194,9 +214,13 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
             "done",
         ]
     ).script
-    await talk.say("change it")
+    # Remarks bring another version of the question they answer.
+    remark = {"place": "a.txt:1", "text": "say two"}
+    assert talk.press(first.id, "submit", remarks=[remark]) == "accepted"
     second = await talk.asked("Put it in now?")
+    assert "1. a.txt:1: say two" in talk.heard()
     assert [one.id for one in talk.questions()] == [second.id]
+    assert second.id == f"{first.id.split('-')[0]}-2"
     await talk.rests()
 
     assert talk.press(second.id, "yes") == "accepted"

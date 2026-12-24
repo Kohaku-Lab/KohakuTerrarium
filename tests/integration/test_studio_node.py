@@ -470,7 +470,8 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
 
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
-    return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+    own = ("gems.", "manage.", "node.", "symbionts.", "tutorial.")
+    return name.startswith(own) or name in {
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",

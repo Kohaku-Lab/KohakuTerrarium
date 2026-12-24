@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.ktui.words import (
     work,
 )
 from kohakuterrarium.laboratory.node.apart import words as node_words
+from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.language import system_language
@@ -48,11 +49,16 @@ TABLES = (
     engine,
     files,
     kinds,
+    damage_words,
     node_words,
     unanswered_words,
 )
 # what the server says by itself
-OF_THE_SERVER = (*node_words.WORDS, *unanswered_words.WORDS)
+OF_THE_SERVER = (
+    *damage_words.WORDS,
+    *node_words.WORDS,
+    *unanswered_words.WORDS,
+)
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated
     for table in TABLES

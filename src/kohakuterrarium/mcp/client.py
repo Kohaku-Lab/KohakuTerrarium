@@ -155,6 +155,11 @@ def _cut_off(exc: Exception) -> bool:
     return (code, message) == _CONNECTION_CLOSED
 
 
+def _base64_size(text: str) -> int:
+    """How many bytes the base64 ``text`` stands for."""
+    return len(text.rstrip("=")) * 3 // 4
+
+
 async def _list_pages(fetch: Callable[..., Awaitable[Any]], key: str) -> list[Any]:
     """Collect the ``key`` items from every page of an MCP listing."""
     items: list[Any] = []
@@ -630,7 +635,7 @@ class MCPClientManager:
             if hasattr(content, "text"):
                 parts.append(content.text)
             elif hasattr(content, "data"):
-                parts.append(f"[binary data: {len(content.data)} bytes]")
+                parts.append(f"[binary data: {_base64_size(content.data)} bytes]")
             else:
                 parts.append(str(content))
 
@@ -698,7 +703,7 @@ class MCPClientManager:
             if hasattr(content, "text"):
                 parts.append(content.text)
             else:
-                size = len(content.blob.rstrip("=")) * 3 // 4
+                size = _base64_size(content.blob)
                 kind = content.mimeType or "unknown type"
                 parts.append(f"[binary data: {kind}, {size} bytes]")
         return "\n".join(parts) or "(empty resource)"

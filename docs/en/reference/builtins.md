@@ -238,18 +238,14 @@ returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-ca
 
 ### Interactive and memory
 
-**`ask_user`**: Ask the user a free-text question and wait for the answer, in
-the interface the user has open. Returns at once when none is attached.
+**`ask`**: Ask the user: a question, a choice, or finished work for their yes. The
+user presses a button or answers in their own words. With `wait` the answer is the
+result; otherwise the call returns an id and the answer comes as a message.
+`ask_user` is its former name and still works in configs and calls; `show_card` in a
+config is left out. See [Proposals](../guides/proposals.md).
 
-- Args: `question` (required), `placeholder`, `multiline`,
-  `timeout_s` (default: no limit), `surface` (`chat` or `modal`).
-
-**`show_card`**: Show a card, optionally with buttons, and return the clicked
-one. A card without buttons, or with links only, does not wait.
-
-- Args: `title` (required), `subtitle`, `icon`, `accent`, `body` (Markdown),
-  `fields` (`{label, value}`), `footer`, `actions` (`{id, label, style?, url?}`),
-  `wait_for_reply`, `timeout_s`.
+- Args: `title`, `text`, `show`, `options`, `wait`, `yes`, `then`, `ran`, `undo`,
+  `until`, `id`, `close`.
 
 **`memory`**: The creature's memory: named notes that return word for word
 after older messages are summarized. Every creature has it unless its config

@@ -26,6 +26,8 @@ MCP 是一种 client-server 协定，可通过 stdio 或 HTTP 暴露工具（以
 | 只给一只生物 | **Studio** → 该生物 | | 生物设置的 `mcp_servers:` |
 | 看一只生物有哪些服务器 | | | `kt mcp list --agent <path>` |
 
+生物在启动时连接到它的服务器：正在运行的生物保持启动时的服务器，直到它的会话结束并重新打开。
+
 ## 宣告服务器的两个位置
 
 ### 每个 agent 各自宣告
@@ -113,6 +115,12 @@ kt config mcp delete sqlite
 `streamable_http`、`sse` 和 `http`，其他值返回 `422`。
 
 本地 MCP 服务器（sqlite、filesystem、git）通常选 stdio；大多数现代托管服务器优先选 `streamable_http`；只有服务器只提供旧式 SSE 端点时再选 `sse`。
+
+### 需要登录的服务器
+
+有些远程服务器要求在浏览器登录，而不是用令牌。只要填网址，选 `streamable_http`，不写 `Authorization` header：服务器要求登录时，
+KT 会在运行 KT 的那台电脑上，用浏览器打开它的登录页。登录信息存在系统的钥匙串，所以用 `pip` 安装时需要 `kohakuterrarium[keychain]`。
+`kt mcp logout <name>` 会清除它。
 
 ## MCP 工具如何进到 LLM
 
@@ -223,7 +231,7 @@ URL（不含查询字符串和凭据）以及原因。**测试连接**按钮、`
 
 | 消息 | 处理方式 |
 | --- | --- |
-| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` header 缺失或错误。如果用了 `${VAR}`，确认 KT 进程里设置了该变量。 |
+| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` header 缺失或错误。如果用了 `${VAR}`，确认 KT 进程里设置了该变量。服务器要求登录时，见[上面](#需要登录的服务器)。 |
 | `HTTP 400 Bad Request from <url>; the server may speak streamable HTTP: try the streamable_http transport` | 条目用的是 `sse` / `http`，但服务器只支持 streamable HTTP。 |
 | `HTTP 404 Not Found from <url>; check the URL path (for example /mcp)` | 端点路径错误。FastMCP 的 streamable HTTP 在 `/mcp`，SSE 在 `/sse`。 |
 | `HTTP 5xx ...; server error: check the MCP server's logs` | 服务器处理请求时出错。 |

@@ -59,8 +59,8 @@ plugins:
 | `fs_read` / `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | 來自 profile | 檔案讀 / 寫範圍覆寫。 |
 | `network` | enum | `default` / `deny` / `allow` | 來自 profile | 網路存取覆寫。 |
 | `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | 來自 profile | 子行程能力等級。 |
-| `env` | enum | `default` / `filtered` / `inherit` | 來自 profile | 子行程環境變數處理。 |
-| `tmp` | enum | `default` / `private` / `shared` | 來自 profile | 暫存目錄隔離。 |
+| `env` | enum | `default` / `filtered` / `inherit` | 來自 profile | 只會記錄：指令會取得全部環境變數。 |
+| `tmp` | enum | `default` / `private` / `shared` | 來自 profile | 只會記錄：指令使用系統的暫存目錄。 |
 | `fs_deny` | list[str] | 路徑 | `[]` | 在內建清單之外再拒絕的路徑（支援環境變數展開）。 |
 | `network_allowlist` | list[str] | 主機名 | `[]` | `network=allow` 時的允許清單。空清單 = 網路允許時全允許。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子行程的核心寫入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支援時啟用，`require`＝不支援時拒絕啟動，`off`＝只做規則檢查。 |
@@ -141,8 +141,8 @@ plugins:
   父 agent 的 sandbox 檢查。一般子代理的工具 context 由父 agent 建立，
   所以它的呼叫帶著父 agent 的服務，而它的 hook 只經過它自己的外掛；設定
   在子代理本身的 sandbox 會管制這些 hook，但不會把服務發布給它的工具。
-- **子程序閘門**：外掛透過 `runtime_services()` 發布 `subprocess_runner` 服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取用。交給 `asyncio.create_subprocess_exec` 之前，runner 會拒絕：`syscall=pure` 時的一切啟動、`syscall=fs` 且 `fs_write=deny` 時的一切啟動，以及 `network=deny` 時含有網址或啟動已知網路程式（`curl`、`git`、`pip`、`python`……）的指令。
-- **核心層的寫入限制**（macOS 與 Linux）：runner 啟動每個指令時，讓系統核心限制它與它啟動的所有程序，不論它們做什麼。呼叫 `shutil.rmtree(os.environ["HOME"])` 的腳本會得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允許寫入工作目錄、系統暫存目錄、使用者快取（`~/.cache`、`~/Library/Caches`、`~/.npm`）與 `/dev`；`deny` 只允許 `/dev`；`broad` 全部允許。之後 `fs_deny` 的路徑變成不可寫，它們上層的目錄條目也一樣，所以無法靠改名上層目錄把被拒絕的路徑移走。`fs_write_allow` 的條目重新可寫，所以 `~/.ssh/sockets`（ssh 連線共用）或 `~/.config/gcloud` 這種小範圍的例外，在上層被拒絕時仍然有效。`fs_write=workspace` 時，`write` / `edit` 的檢查接受相同的目錄。
+- **子程序閘門**：外掛透過 `runtime_services()` 發布 `subprocess_runner` 服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取用。交給 `asyncio.create_subprocess_exec` 之前，runner 會拒絕：`syscall=pure` 時的一切啟動、`syscall=fs` 且 `fs_write=deny` 時的一切啟動，以及 `network=deny` 時含有網址或啟動已知網路程式（`curl`、`git`、`pip`、`python`……）的指令。指令在生物資料夾以外的地方執行時，工具會傳入 `workspace=<生物的資料夾>`：不論指令在哪裡執行，可寫範圍都屬於那個資料夾。
+- **核心層的寫入限制**（macOS 與 Linux）：runner 啟動每個指令時，讓系統核心限制它與它啟動的所有程序，不論它們做什麼。呼叫 `shutil.rmtree(os.environ["HOME"])` 的腳本會得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允許寫入生物的工作目錄、系統暫存目錄、使用者快取（`~/.cache`、`~/Library/Caches`、`~/.npm`）與 `/dev`；`deny` 只允許 `/dev`；`broad` 全部允許。之後 `fs_deny` 的路徑變成不可寫，它們上層的目錄條目也一樣，所以無法靠改名上層目錄把被拒絕的路徑移走。`fs_write_allow` 的條目重新可寫，所以 `~/.ssh/sockets`（ssh 連線共用）或 `~/.config/gcloud` 這種小範圍的例外，在上層被拒絕時仍然有效。`fs_write=workspace` 時，`write` / `edit` 的檢查接受相同的目錄。
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 設定檔執行指令。會在沙箱外執行工作的啟動器（`open`、`osascript`、`launchctl` 與 LaunchServices / Apple Events 服務）會被拒絕；連到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）與 iTerm2 控制 socket 的連線也一樣，因為它們會執行不受限制的指令。這是一份拒絕清單：其他本機 unix socket 仍連得到，因為預設全部拒絕也會切斷 DNS（`mDNSResponder`）與 `ssh-agent`。
   - **Linux** 使用 Landlock（核心 5.13 以上並啟用 Landlock，Ubuntu、Debian、Fedora 與 Arch 的現行核心都是；不需要 root 或額外套件），由一個在指令之前啟動的小程式套用。Landlock 只能授予權限，所以可寫目錄裡的 `fs_deny` 路徑，是改為授予它旁邊的條目來排除的。因此，被拒絕路徑的上層目錄裡不能直接建立新的東西（`fs_write=broad` 加上預設的拒絕清單時，這包括家目錄本身），而且可寫目錄與 `fs_write_allow` 的路徑在指令啟動時必須存在。指令帶著 `no_new_privs` 執行，所以 `sudo` 等 setuid 程式無法取得權限。`truncate(2)` 從核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目錄的改名或連結一律被拒絕。Landlock 不管 metadata，所以對使用者擁有的檔案仍可執行 `chmod`、`chown` 與修改擴充屬性（內容與目錄條目仍受保護）。Linux 上不拒絕啟動器與控制 socket：指令仍能透過 socket 使用 `systemd-run --user`、Docker 或 tmux。
 
@@ -365,7 +365,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要批准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。 |
 | `allowlist` | list[str] | `[]` | 永遠不需要批准的工具，即使也列在 `gated_tools` 中。 |
-| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`、`show_card`），以及 `group_channel` 的讀取。寫在 `gated_tools` 裡的工具照樣詢問。 |
+| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及 `group_channel` 的讀取。寫在 `gated_tools` 裡的工具照樣詢問。 |
 | `timeout_s` | float | null | 等待使用者的秒數；null = 一直等。逾時沒有回應就拒絕。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出現的位置。 |
 

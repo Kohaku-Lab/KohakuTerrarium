@@ -28,6 +28,12 @@ class Question:
     choices: tuple[dict[str, Any], ...] = field(default=())
     # Whether words of one's own are an answer beside the choices.
     own_words: bool = False
+    # Whether its creature stands still for the answer.
+    waits: bool = True
+
+    def is_called(self, name: str) -> bool:
+        """Whether ``name`` is its id, or the id all versions of it share."""
+        return name in (self.id, *(split_version_id(self.id) or ())[:1])
 
     @property
     def is_approval(self) -> bool:
@@ -85,20 +91,11 @@ def open_questions_of(creature: Any) -> list[Question]:
             text=str(one.spec.get("prompt") or one.spec.get("title") or ""),
             choices=tuple(one.spec.get("options") or ()),
             own_words=True,
+            waits=False,
         )
-        for one in (desk.open() if desk.listed else ())
+        for one in desk.own()
         if waiting is None or one.id != waiting.id
     ]
-
-
-def find_question(engine: Any, question_id: str) -> Question:
-    """The open question with that id, in any graph of ``engine``."""
-    for creature in engine.list_creatures():
-        for question in open_questions_of(creature):
-            named = split_version_id(question.id) or (question.id,)
-            if question_id in (question.id, named[0]):
-                return question
-    raise NotFoundError(f"Nobody waits with the question {question_id!r}")
 
 
 def answer_question(question: Question, text: str, *, user: str) -> None:
@@ -167,7 +164,6 @@ __all__ = [
     "answer_approval",
     "answer_question",
     "close_question",
-    "find_question",
     "open_questions_of",
     "question_of",
     "send_direct",

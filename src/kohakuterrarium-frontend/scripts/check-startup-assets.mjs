@@ -59,7 +59,12 @@ function loadedWith(dist, files) {
   return [...seen].sort()
 }
 
-const ASSET = /(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/
+// The other files of the build, as a script or the page names them; `./` goes with a relative base.
+const NAMED = [
+  /["'`/]assets\/([\w.-]+\.(?:js|css))["'`]/g,
+  /["'`]\.\/([\w.-]+-[\w-]{10}\.(?:js|css))["'`]/g,
+]
+const ASSET = /(?:src|href)="\.?\/(assets\/[^"]+\.(?:js|css))"/
 
 /** The scripts and sheets `index.html` loads, each with the kind of screen it is for, or "". */
 function named(dist) {
@@ -118,8 +123,8 @@ export function missingAssets(dist) {
   for (const file of ["index.html", ...[...there].map((name) => `assets/${name}`)]) {
     if (!/\.(?:js|html)$/.test(file)) continue
     const code = readFileSync(join(dist, file), "utf8")
-    for (const [, name] of code.matchAll(/["'/]assets\/([\w.-]+\.(?:js|css))["']/g))
-      if (!there.has(name)) missing.add(name)
+    for (const how of NAMED)
+      for (const [, name] of code.matchAll(how)) if (!there.has(name)) missing.add(name)
   }
   return [...missing].sort()
 }

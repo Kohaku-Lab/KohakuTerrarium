@@ -13,7 +13,7 @@
       </label>
     </fieldset>
 
-    <button type="button" class="btn-primary self-start kt-text-body px-3 py-1.5 max-sm:min-h-11" :disabled="busy || !picked" data-test="invite-create" @click="invite">{{ t(made ? "guests.again" : "guests.create") }}</button>
+    <button type="button" class="btn-primary self-start kt-text-body px-3 py-1.5 max-sm:min-h-11" :disabled="busy || !picked" data-test="invite-create" data-control="agent.invite" @click="invite">{{ t(made ? "guests.again" : "guests.create") }}</button>
     <p v-if="error" class="text-coral" role="alert">{{ error }}</p>
 
     <section v-if="made" class="flex flex-col gap-2 rounded-lg border border-solid border-iolite/40 p-3" data-test="invite-made">

@@ -7,11 +7,13 @@ columns without a separate document model.
 """
 
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.machines import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
@@ -135,6 +137,10 @@ class SessionIndexEntry:
     converted_from: dict = field(default_factory=dict)
     # What it asks the user, each with its creature; an older row has none.
     questions: list[dict] = field(default_factory=list)
+    # The machines that have a copy, the one that continues it first; an older row has none.
+    workers: list[str] = field(default_factory=list)
+    # How the file is damaged (``session.repair.damage``); empty for a readable one.
+    damage: str = ""
 
     _search_rowid: int = 0
 
@@ -228,6 +234,34 @@ class SessionIndexEntry:
             started_by=starter_name(meta),
             converted_from=_older_files_of(meta),
             questions=open_questions_in(meta),
+            workers=workers_of(meta),
+        )
+
+    @classmethod
+    def of_damaged(
+        cls, path: Path, damage: str, *, file_mtime: float, file_size: int
+    ) -> "SessionIndexEntry":
+        """The entry of a file that cannot be read: its name, and when it last changed."""
+        changed = datetime.fromtimestamp(file_mtime, timezone.utc).isoformat()
+        entry = cls.from_meta(
+            path=path,
+            meta={"last_active": changed},
+            preview="",
+            has_vector_index=False,
+            file_mtime=file_mtime,
+            file_size=file_size,
+        )
+        return replace(entry, damage=damage)
+
+    def with_known(self, known: dict[str, Any] | None) -> "SessionIndexEntry":
+        """This entry; of a damaged file with all that ``known`` says of the session."""
+        if not self.damage or not known:
+            return self
+        return replace(
+            self.from_dict(known),
+            file_mtime=self.file_mtime,
+            file_size=self.file_size,
+            damage=self.damage,
         )
 
     @property
@@ -288,6 +322,8 @@ class SessionIndexEntry:
             "started_by",
             "converted_from",
             "questions",
+            "workers",
+            "damage",
             "_search_rowid",
         ):
             if f in d:
@@ -325,6 +361,7 @@ class SessionIndexEntry:
         d.pop("_search_rowid", None)
         d.pop("converted_from", None)
         d.pop("team", None)
+        d.pop("workers", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

@@ -19,7 +19,7 @@ To use this computer from ChatGPT on the web, follow [Connect ChatGPT](#connect-
 
 ## Where to set it
 
-The other direction, a creature that calls tools of an MCP server, is on [MCP](mcp.md).
+The web page has the same with a button and a sign-in for each agent: [Let an agent use this computer](use-from-outside.md#let-an-agent-use-this-computer). The other direction, a creature that calls tools of an MCP server, is on [MCP](mcp.md).
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
@@ -651,7 +651,7 @@ Configuration options belong to **`setup`**, not `start`:
 | All subcommands | `--home-dir PATH`, selecting the configuration environment; defaults to `KT_CONFIG_DIR` or `~/.kohakuterrarium` |
 | All subcommands except `url` | `--json`, JSON output without the MCP secret |
 
-Without saved configuration, `start` tells you to run `setup` first. Scripts can choose an ingress mode explicitly; the following two lines are alternatives, not steps to run in sequence:
+Without saved configuration, `start` uses a temporary address. Scripts can choose an ingress mode explicitly; the following two lines are alternatives, not steps to run in sequence:
 
 ```powershell
 kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-fixed-domain.example

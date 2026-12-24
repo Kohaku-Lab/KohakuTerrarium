@@ -1441,7 +1441,8 @@ class TestPackagesIntegration:
                     assert result.error is None and body in (result.output or "")
         for name, agent in zip(("general", "reviewer"), agents):
             inject_skill_path_hint(agent)
-            hint = agent.controller._skill_path_hint or ""
+            waiting = agent.waiting_slip("skills", "paths")
+            hint = waiting.text if waiting else ""
             assert ("external-only" in hint) == (name == "reviewer")
         assert uninstall_package("example") is True
 
@@ -1607,10 +1608,8 @@ class Knock(BaseTrigger):
         # The ``.git`` suffix routes install_package to the clone branch;
         # the repo name is the URL's last path component minus ``.git``.
         cloned_name = install_package(str(git_repo))
-        # On a POSIX URL the name would be the bare ``gitpkg``; the
-        # derivation splits on ``/`` so a Windows path keeps more — what
-        # matters is the package installed and is keyed by that name.
-        assert cloned_name.endswith("gitpkg")
+        assert cloned_name == "gitpkg"
+        assert [p["name"] for p in list_packages()] == ["gitpkg"]
         installed_git = get_package_root(cloned_name)
         assert installed_git is not None
         assert (installed_git / "kohaku.yaml").is_file()

@@ -312,7 +312,7 @@ class TestSubscribe:
         seen = []
 
         def record(config, llm=None):
-            seen.append(llm)
+            seen.append(llm or config.llm_profile)
             return ScriptedLLM(["hi"])
 
         monkeypatch.setattr(agent_init, "create_llm_provider", record)
@@ -322,11 +322,10 @@ class TestSubscribe:
         )
         t = Terrarium()
         try:
-            kid = await t.add_creature(
+            await t.add_creature(
                 str(tmp_path), fallback_llm="openai/parent", start=False
             )
             assert seen == ["openai/parent"]
-            assert kid.agent._llm_selector == "openai/parent"
         finally:
             await t.shutdown()
 

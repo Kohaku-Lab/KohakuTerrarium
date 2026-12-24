@@ -117,7 +117,7 @@ describe("ModelEditor", () => {
     }
     const wrapper = await mountEditor({ preset, mode: "edit" }, true)
     await wrapper.get('input[placeholder="default / priority / flex"]').setValue("flex")
-    await wrapper.get('[data-usual="reasoning"] [data-usual-option="high"]').trigger("click")
+    await wrapper.get('[data-usual="reasoning"] [data-option="high"]').trigger("click")
     const [kept] = wrapper.emitted("save")[0]
     expect(kept).toMatchObject({
       name: BUILTIN.name,
@@ -181,7 +181,7 @@ describe("ModelEditor", () => {
   it("previews the request of the chosen option and the selector to type", async () => {
     const wrapper = await mountEditor({ preset: USER, mode: "edit" }, true)
 
-    const fast = wrapper.findAll("[data-option-chip]").find((chip) => chip.text() === "fast")
+    const fast = wrapper.get('[data-variation-preview] [data-option="fast"]')
     await fast.trigger("click")
 
     expect(wrapper.find("[data-selector]").text()).toBe("anthropic/fast@speed=fast")
@@ -202,6 +202,18 @@ describe("ModelEditor", () => {
 
     expect(wrapper.text()).toContain("settings.models.contextOver:1M")
     expect(wrapper.emitted("save")[0][0].max_context).toBe(1500000)
+  })
+
+  it.each([
+    ["codex", ["reasoning_effort", "service_tier"], ["reasoning_effort", "service_tier"]],
+    ["gateway", ["max_output", "temperature", "service_tier"], ["temperature", "service_tier"]],
+    ["of a package", undefined, ["temperature", "reasoning_effort", "service_tier"]],
+  ])("shows only the fields that the provider %s sends", async (name, model_fields, shown) => {
+    const backends = [{ name, backend_type: "openai", model_fields }]
+    const preset = { ...USER, provider: name }
+    const wrapper = await mountEditor({ preset, mode: "edit", backends }, true)
+    const fields = ["temperature", "reasoning_effort", "service_tier"]
+    expect(fields.filter((one) => wrapper.find(`[data-field="${one}"]`).exists())).toEqual(shown)
   })
 
   it("shows no window hint or warning when the window is unknown", () => {

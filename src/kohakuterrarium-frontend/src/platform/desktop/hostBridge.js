@@ -391,6 +391,27 @@ export async function saveFileNative(options = {}) {
   }
 }
 
+/**
+ * Ask where to save a picture and write it there: `{ title, fileName, filters, data }`, `data` in
+ * base64. Resolves `{ ok, cancelled?, error? }`, or ``null`` when the shell cannot save one.
+ */
+export async function savePicture(spec) {
+  if (!hostSupports("save_picture")) return null
+  try {
+    return (await call("save_picture", spec)) || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Show a picture in a window of its own: `{ title, type, data, dark, width, height }`, `data` in
+ * base64. Resolves ``false`` when the shell cannot.
+ */
+export function openPictureWindow(spec) {
+  return callBoolean("open_picture_window", spec)
+}
+
 /** Whether a newer shell build is published: `{ available, version? }`, or ``null`` if the shell cannot check. */
 export async function checkShellUpdate() {
   if (!hostSupports("check_shell_update")) return null

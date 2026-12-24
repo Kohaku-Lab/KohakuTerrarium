@@ -53,7 +53,7 @@ from kohakuterrarium.core.controller.inline_upload import materialize_upload
 from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
-from kohakuterrarium.core.conversation.slips import slips_metadata
+from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
@@ -252,8 +252,14 @@ class Controller:
         self.output_router: Any = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
+        # Called once the messages of a request are settled, after any compaction.
+        self.before_send: Callable[[], None] | None = None
+        # The tool list of the next request; without it, that of the visible catalog.
+        self.request_tools: Callable[[], list[ToolSchema]] | None = None
         # Awaited before each LLM request so a context over the window is compacted.
         self.fit_context: Callable[[], Awaitable[None]] | None = None
+        # The tool list of the request that is under way.
+        self._sent_tools: list[ToolSchema] = []
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -269,8 +275,6 @@ class Controller:
         # again as it was: its round has begun already.
         self.round_begun_at: int | None = None
         self._message_origin: dict[str, Any] | None = None
-        # Path guidance belongs to the whole user turn, including tool rounds.
-        self._skill_path_hint: str | None = None
 
         # Job store (shared with executor if provided)
         if executor:
@@ -330,13 +334,31 @@ class Controller:
             getattr(self, "output_router", None),
         )
 
-    def _get_native_tool_schemas(self) -> "list[ToolSchema]":
-        """Build callable schemas, applying the visible tool catalog."""
-        schemas = build_tool_schemas(
+    def registered_tool_schemas(self) -> "list[ToolSchema]":
+        """The schemas of every registered tool and sub-agent, hidden ones included."""
+        return build_tool_schemas(
             self.registry,
             tool_doc_mode=self.config.tool_doc_mode,
             background_jobs=self.config.background_jobs,
         )
+
+    def live_tool_schemas(self) -> "list[ToolSchema]":
+        """The schemas of what the model may call now; empty for a text format."""
+        return self._get_native_tool_schemas() if self._is_native_mode else []
+
+    def _request_schemas(self) -> "list[ToolSchema]":
+        """The schemas the next request carries; empty for a text format."""
+        if self.request_tools is not None:
+            return self.request_tools()
+        return self.live_tool_schemas()
+
+    def renew_request_tools(self) -> None:
+        """Give the request under way the tools of a prompt built anew."""
+        self._sent_tools[:] = self._request_schemas()
+
+    def _get_native_tool_schemas(self) -> "list[ToolSchema]":
+        """Build callable schemas, applying the visible tool catalog."""
+        schemas = self.registered_tool_schemas()
         visibility = self._get_tool_visibility()
         if visibility is None:
             return schemas
@@ -919,24 +941,16 @@ class Controller:
             await self.before_llm_request()
         if self.fit_context is not None:
             await self.fit_context()
+        if self.before_send is not None:
+            self.before_send()
         prompt_head = context_head(self.conversation)
         messages = self.pinned.apply(self.conversation.to_messages(slips=True))
         messages = await self._resolve_message_files(messages)
 
-        # Insert after the system block and pins so plugin context is early
-        # while remaining visible to every pre-LLM hook.
-        injected = self._pending_injections
-        self._pending_injections = []
-        if self._skill_path_hint:
-            # A fresh dict prevents a pre-hook from mutating the turn snapshot.
-            injected = [{"role": "user", "content": self._skill_path_hint}, *injected]
-        if injected:
-            insert_idx = self.pinned.context_end(messages)
-            messages = (
-                list(messages[:insert_idx])
-                + list(injected)
-                + list(messages[insert_idx:])
-            )
+        # They belong to this request only, so they stand beside its newest message.
+        injected, self._pending_injections = self._pending_injections, []
+        messages = beside_newest(messages, injected)
+        tool_schemas = self._sent_tools = list(self._request_schemas())
 
         # Plugin pre-hook: transform messages before LLM call
         if self.plugins:
@@ -944,7 +958,7 @@ class Controller:
                 "pre_llm_call",
                 messages,
                 model=getattr(self.llm, "model", ""),
-                tools=self._get_native_tool_schemas() if self._is_native_mode else None,
+                tools=tool_schemas if self._is_native_mode else None,
             )
 
         logger.info("Generating response...")
@@ -953,7 +967,6 @@ class Controller:
         await begin_assistant(self)
 
         if self._is_native_mode:
-            tool_schemas = self._get_native_tool_schemas()
             async for event in self._run_native_completion(messages, tool_schemas):
                 yield event
         else:
@@ -1081,7 +1094,6 @@ class Controller:
         Used in ephemeral mode after completing an interaction.
         """
         self.conversation.clear(keep_system=True)
-        self._skill_path_hint = None
         logger.debug("Controller flushed (ephemeral mode)")
 
     @property

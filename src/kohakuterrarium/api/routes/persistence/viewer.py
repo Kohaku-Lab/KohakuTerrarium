@@ -18,11 +18,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.file_answer import raw_file_answer
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -47,6 +48,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
+raw_file = deferred("kohakuterrarium.studio.persistence.raw_file:raw_file")
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
 router = APIRouter()
@@ -75,7 +77,7 @@ async def session_view(
     def ask(name: str, path: Path) -> Any:
         read = partial(read_view, path, view, asked)
         return read_part(
-            service, name, "sessions.view", {"view": view, "args": asked}, read
+            service, name, "sessions.view", {"view": view, "args": asked}, path, read
         )
 
     if alone:
@@ -244,6 +246,20 @@ async def get_session_export(
     )
 
 
+@router.get("/{session_name}/file")
+async def get_session_file(
+    session_name: str, folders: SessionFolders = Depends(get_session_folders)
+) -> Response:
+    """The session as one file, also while it runs; a damaged one as it is.
+
+    A damaged file with a write-ahead log beside it is a zip archive of both.
+    """
+    path = await run_in_persistence_executor(folders.find, session_name)
+    if path is None:
+        raise HTTPException(404, f"Session not found: {session_name}")
+    return raw_file_answer(await run_in_persistence_executor(raw_file, path))
+
+
 async def _messages(
     service: TerrariumService,
     folders: SessionFolders,
@@ -260,6 +276,7 @@ async def _messages(
                 name if len(members) > 1 else session_name,
                 "sessions.messages",
                 {"agent": agent},
+                path,
                 partial(_diff._load_messages, path, agent),
             )
             for name, path in members

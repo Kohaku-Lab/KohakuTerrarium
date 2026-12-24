@@ -9,9 +9,16 @@ const api = vi.hoisted(() => ({
 const message = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ sessionAPI: api }))
 vi.mock("@/platform/i18n/i18n", () => ({
-  useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
+  useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k), locale: { value: "en" } }),
 }))
 vi.mock("element-plus", () => ({ ElMessage: message }))
+const feed = vi.hoisted(() => ({ tell: {} }))
+vi.mock("@/platform/ws/serverChanges/feed", () => ({
+  watchKind: (kind, subscriber) => {
+    feed.tell[kind] = subscriber
+    return () => delete feed.tell[kind]
+  },
+}))
 
 import LabRestoreBanner from "./LabRestoreBanner.vue"
 
@@ -62,6 +69,27 @@ describe("LabRestoreBanner", () => {
     expect(w.text()).toContain('lab.restore.failed:{"n":1}')
     expect(w.find("[data-test='lab-restore-beta']").text()).toContain("pwd missing")
     expect(w.emitted("restored")).toHaveLength(1)
+  })
+
+  it("follows sessions of other machines that fail to come back while it is open", async () => {
+    api.getRestoreState.mockResolvedValueOnce({ running: false, rows: [] })
+    const w = mount(LabRestoreBanner)
+    await flushPromises()
+    expect(w.text()).toBe("")
+    const far = { ...failedRow, names: ["ada"], node_id: "desk" }
+    api.getRestoreState.mockResolvedValueOnce({
+      running: false,
+      rows: [{ ...far, again_at: new Date().setHours(14, 2) / 1000 }],
+    })
+    feed.tell.returns.changed()
+    await flushPromises()
+    expect(w.text()).toContain("ada · desk")
+    expect(w.find("[data-test='return-again']").text()).toContain("2:02")
+    api.getRestoreState.mockResolvedValueOnce({ running: false, rows: [far] })
+    feed.tell.returns.changed()
+    await flushPromises()
+    expect(w.find("[data-test='return-again']").exists()).toBe(false)
+    expect(w.find("[data-test='lab-restore-retry']").exists()).toBe(true)
   })
 
   it("says nothing of zero sessions while the server has not finished", async () => {

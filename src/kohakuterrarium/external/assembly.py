@@ -48,3 +48,4 @@ class ExternalCreature(
         self.host: Any = None
         super().__init__(config, **kwargs)
         self.host = ExternalHost(self)
+        self._external_prompt_seen = self.harness_prompt()

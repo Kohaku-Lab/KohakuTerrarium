@@ -35,6 +35,7 @@
         {{ t("settings.backends.nativeToolsHint") }}
       </p>
     </div>
+    <p v-if="isEditing" class="col-span-2 m-0 kt-text-caption text-warm-400">{{ t("settings.models.fromWhen") }}</p>
     <div class="col-span-2 flex justify-end gap-2">
       <el-button size="small" @click="$emit('cancel')">
         {{ t("common.cancel") }}

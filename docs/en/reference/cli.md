@@ -65,7 +65,7 @@ Flags:
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
-| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
+| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
 | `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
@@ -96,7 +96,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 - When the model's service does not answer, the turn fails, unless a setting says to
   [wait](configuration.md#while-a-service-does-not-answer).
 - The answers go to stdout; errors and the session hint go to stderr. A question from
-  `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
+  `ask` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
 One task, then exit (`--task` / `--task-file`):
 
@@ -645,8 +645,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
   `max_active_per_creature 8`) or `registration:<name> on|off` (e.g.
   `registration:generic on`).
 - `apply`: validate that the saved settings resolve; reports
-  `applied_live` / `restart_required` / `rejected` (a running server
-  picks up a valid file on restart).
+  `restart_required` / `rejected` (a running server picks up a valid file
+  on restart, or with **Apply** in Settings).
 
 ---
 
@@ -657,7 +657,7 @@ kt config drive {show | registrations | set <field> <value> | apply}
 Authenticate with a provider.
 
 ```
-kt login <provider> [--device-auth] [--home-dir PATH]
+kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - For `codex` backend with no `base_url`: signs in with ChatGPT in the
@@ -704,7 +704,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | Auto prefers jina-v5-nano. |
+| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | `auto` is `model2vec`, or `sentence-transformer` where that is missing. |
 | `--model` | str | provider-dependent | Provider-specific model, including aliases like `@tiny`, `@best`, `@multilingual-best`. |
 | `--dimensions` | int | (none) | Matryoshka truncation (shorter vectors). |
 

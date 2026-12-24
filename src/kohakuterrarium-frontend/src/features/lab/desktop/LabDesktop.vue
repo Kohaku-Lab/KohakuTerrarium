@@ -181,7 +181,7 @@ watch(benchEl, observe)
 // Esc leaves a looked-at session unless a field, dialog or the graph already took it.
 function onKeydown(e) {
   if (e.key !== "Escape" || !focusedId.value || e.defaultPrevented) return
-  if (e.target?.closest?.("input, textarea, select, [contenteditable='true'], [role='dialog']")) return
+  if (e.target?.closest?.("input, textarea, select, [contenteditable='true'], [role='dialog'], .kt-graph-opened")) return
   focusedId.value = null
 }
 

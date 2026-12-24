@@ -1106,7 +1106,8 @@ export default {
   "settings.desc.desktop": "Fenster, Start, Tastenkürzel und Terminal-Anbindung der Desktop-App.",
   "settings.desc.providers": "API-Schlüssel, Anmeldung mit einem Abo und eigene Anbieter.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
-  "settings.desc.mcp": "MCP-Server, die Kreaturen aufrufen können.",
+  "settings.desc.mcp":
+    "MCP-Server, die Kreaturen aufrufen können. Laufende Kreaturen behalten die Server, mit denen sie gestartet sind.",
   "settings.desc.runtime":
     "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",
@@ -1824,8 +1825,8 @@ export default {
       : `${n} Sitzungen werden nach dem Neustart wiederhergestellt…`,
   "lab.restore.failed": ({ n }) =>
     n === 1
-      ? "1 Sitzung konnte nach dem Neustart nicht wiederhergestellt werden"
-      : `${n} Sitzungen konnten nach dem Neustart nicht wiederhergestellt werden`,
+      ? "1 Sitzung konnte nicht wiederhergestellt werden"
+      : `${n} Sitzungen konnten nicht wiederhergestellt werden`,
   "lab.restore.killed": ({ n }) =>
     n === 1
       ? "1 Hintergrundjob wurde durch den Neustart beendet; die Kreatur weiß Bescheid"

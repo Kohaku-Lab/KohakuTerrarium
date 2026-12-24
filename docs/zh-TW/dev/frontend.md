@@ -94,6 +94,17 @@ src/kohakuterrarium-frontend/src/
 
 手寫的大小會讓 `src/style.text-scale.test.js` 失敗；有自己大小的地方也列在那裡。
 
+## 幾個裡選一個
+
+用哪種樣式，看清單會不會變長。兩種都在 `design/choice/`，放不下時可以橫向滑動，選中的用 `aria-pressed` 表示。
+
+| 樣式 | 用在 |
+| --- | --- |
+| `Segments` | 固定的幾種裡選一種：按種類篩選、模型的選項 |
+| `ChoiceRow`，或帶 `kt-choice` class 的按鈕 | 會變長的清單，或可以同時選幾個：標籤、生物、資料夾 |
+
+圓角藥丸（`chip-warm`、`gem-badge`）是標籤，不能按。
+
 ## WebSocket 協定
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)

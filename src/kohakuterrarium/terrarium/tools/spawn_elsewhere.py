@@ -69,6 +69,7 @@ async def spawn_elsewhere(
         model.selector,
         child_models=gctx.caller.agent.config.child_models,
     )
+    args = spawn_llm_args(choice, model.selector)
     order = {
         "name": asked.name or loaded.name,
         "task": explained(gctx.caller, asked.task, machine=link.machine),
@@ -77,8 +78,8 @@ async def spawn_elsewhere(
         "pwd": asked.pwd or None,
         "config": config,
         # False: neither the config nor the caller names a model to use there.
-        "own_model": choice.source != "default_model",
-        **spawn_llm_args(choice, model.selector),
+        "own_model": choice.source == "config" or bool(args["llm"]),
+        **args,
         "plugins": _plugins_for(gctx.caller.agent, loaded, asked.pwd),
     }
     if files := config.pop("files", None):

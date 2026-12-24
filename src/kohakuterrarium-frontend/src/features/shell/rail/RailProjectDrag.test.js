@@ -1199,7 +1199,8 @@ describe("rail project drag", () => {
     extension.setDraft("")
     reject({ response: { status: 409, data: { code: "pwd_change_pending" } } })
     await retry
-    expect(composer.inputText.value).toBe("")
+    // What did not go out comes back, whatever became of the draft meanwhile.
+    expect(composer.inputText.value).toBe("/btw hello")
     w.unmount()
   })
 

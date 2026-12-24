@@ -88,7 +88,7 @@ WORDS = """(e) => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClient
 WRITER = """name: writer
 system_prompt: You write.
 tool_format: bracket
-tools: [{name: ask_user, type: builtin}, {name: canvas, type: builtin}]
+tools: [{name: ask, type: builtin}, {name: canvas, type: builtin}]
 """
 
 JOINS = {"say": "in", "out": "hear", "give": "take"}
@@ -134,7 +134,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             {"match": "How long", "response": "One page is enough."},
             {
                 "match": "Which colour",
-                "response": "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+                "response": "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
             },
             {
                 "match": "Draw us a map",
@@ -313,6 +313,34 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             go()
             there.wait_for(timeout=SHOWN)
             look.wait_for_timeout(300)
+
+        # In the graph inside a session of the Lab, Esc in the chat of a node leaves the page
+        # as it is, and a command written there opens its window in the session's own chat.
+        for there in (box, in_lab):
+            look.go_back()
+            there.wait_for(timeout=SHOWN)
+            look.wait_for_timeout(300)
+        look.locator("[data-test=lab-tile-more]").click()
+        look.get_by_role("menuitem", name="Look inside").click()
+        inside = look.locator("[data-test=lab-focus]")
+        inside.locator('.vue-flow__node[data-id$="mika" i] .kt-graph-head').click(
+            position={"x": 30, "y": 10}, timeout=SHOWN
+        )
+        in_node = inside.locator("[data-test=graph-node-chat]")
+        in_node.locator("textarea").wait_for(timeout=SHOWN)
+        in_node.click(position={"x": 8, "y": 8})
+        look.keyboard.press("Escape")
+        look.wait_for_timeout(300)
+        assert in_node.is_visible(), "Esc in a node's chat left the graph"
+        in_node.locator("textarea").fill("/memory")
+        in_node.get_by_role("option", name="/memory").first.wait_for(timeout=SHOWN)
+        in_node.locator("textarea").press("Enter")
+        window.wait_for(timeout=SHOWN)
+        assert not inside.is_visible()
+        look.wait_for_timeout(300)
+        look.go_back()
+        window.wait_for(state="hidden")
+        assert box.is_visible(), "Back left the session, not the window"
         look.close()
 
         page = browser.new_page(viewport={"width": 1500, "height": 900}, locale="en-US")
@@ -403,7 +431,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         beats["heard"] = False
         say("Otto", "Which colour?")
         head.get_by_text("waits for you").wait_for(timeout=SHOWN)
-        reply = node("Otto").locator(".ui-event-card").get_by_role("textbox")
+        reply = node("Otto").locator("[data-test=question-words]")
         reply.fill("Blue")
         reply.press("Enter")
         node("Otto").get_by_text("Blue it is.").wait_for(timeout=SHOWN)

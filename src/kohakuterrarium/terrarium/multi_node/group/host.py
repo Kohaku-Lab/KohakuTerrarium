@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from contextlib import nullcontext, suppress
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -75,6 +75,18 @@ class UnknownAskerError(PermissionError):
     """A machine asks for a creature that does not run there."""
 
 
+class ManagersProtocol(Protocol):
+    """Those who manage the whole KT, seen from the other machines."""
+
+    async def letter(
+        self, graph_id: str, sender: str, name: str, message: Any, message_id: str
+    ) -> bool:
+        """Bring what a creature wrote to the manager ``name``; whether there is one."""
+
+    def is_back(self, node: str) -> None:
+        """A machine joined, and it is known again what runs there."""
+
+
 class GroupHost:
     """Answers the machines for their creatures; ``machine`` is who really asks."""
 
@@ -86,6 +98,8 @@ class GroupHost:
         self.learn: Callable[[str], Awaitable[None]] = _not_listed
         #: Set by the server: stops a session of a machine, or ends its conversation.
         self.stop_session: Callable[[str, str, bool], Awaitable[None]] = _not_listed
+        #: Set by the server.
+        self.managers: ManagersProtocol | None = None
 
     def is_awaited(
         self, machine: str, *, peer: str, graph_id: str, channel: str, booked: bool
@@ -102,11 +116,6 @@ class GroupHost:
         if booked and (key in record.subscriptions or key in self.service._cross_subs):
             return True
         return may_return(self.service, graph_id)
-
-    async def runs_on(self, session_id: str) -> str:
-        """The connected worker that runs a session now, empty for none."""
-        await self.service.list_creatures()
-        return graph_homes(self.service).get(session_id, "")
 
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
@@ -147,6 +156,11 @@ class GroupHost:
         try:
             target = resolve_group_target(gctx, to)
         except GroupToolError as exc:
+            caller = gctx.caller
+            if self.managers is not None and await self.managers.letter(
+                caller.graph_id, caller.name, to, message, message_id
+            ):
+                return {"to": to}
             back = may_return(self.service, gctx.caller.graph_id)
             back = back and to not in self.service._record.removed_creatures.names()
             return {"unknown": str(exc), "may_return": back}

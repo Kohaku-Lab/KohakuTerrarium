@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.look import stat_of
 
 # A file changed this recently may change again within one step of its clock.
@@ -34,7 +35,9 @@ class ParsedFile:
         if kept is not None and kept[0] == identity:
             return pickle.loads(kept[1])
         # The handle is released before parsing, so a Windows writer can replace it.
-        value = self._parse(path.read_text(encoding="utf-8"))
+        with open_to_read(path, encoding="utf-8") as file:
+            text = file.read()
+        value = self._parse(text)
         settled = time.time_ns() - identity[-1] > _SETTLED_NS
         if settled and _identity(path, os.stat(path)) == identity:
             self._kept = (identity, pickle.dumps(value))

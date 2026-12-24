@@ -4,6 +4,7 @@ import asyncio
 from typing import Any, TypeVar
 
 from textual.containers import VerticalScroll
+from textual.widget import Widget
 from textual.widgets import Markdown, Static
 
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
@@ -41,7 +42,13 @@ DEFAULT_CULL_KEEP = 50
 DEFAULT_LOAD_BATCH = 30
 # Shared with output history restore so live and resumed chats keep the same window.
 CULL_KEEP = DEFAULT_CULL_KEEP
+CULL_HEADER = "cull-header"
 _T = TypeVar("_T")
+
+
+def _tells_of_hidden(widget: Widget) -> bool:
+    """Whether this line of a chat says how many older messages are not shown."""
+    return isinstance(widget, LoadOlderButton) or widget.has_class(CULL_HEADER)
 
 
 class TUISession(TabModelRegistryMixin):
@@ -217,12 +224,12 @@ class TUISession(TabModelRegistryMixin):
 
     def _cull_chat_widgets(self, chat: VerticalScroll, target: str) -> None:
         """Cull old widgets while retaining the configured recent window."""
-        children = list(chat.children)
-        if len(children) <= self._max_chat_widgets:
+        messages = [child for child in chat.children if not _tells_of_hidden(child)]
+        if len(messages) <= self._max_chat_widgets:
             return
 
-        remove_count = len(children) - self._cull_keep
-        to_remove = children[:remove_count]
+        remove_count = len(messages) - self._cull_keep
+        to_remove = messages[:remove_count]
 
         self._culled_count[target] = self._culled_count.get(target, 0) + remove_count
 
@@ -240,26 +247,17 @@ class TUISession(TabModelRegistryMixin):
         if total_hidden <= 0:
             return
 
-        for child in list(chat.children):
-            if isinstance(child, LoadOlderButton):
-                child.remove()
-                break
+        for child in filter(_tells_of_hidden, list(chat.children)):
+            child.remove()
 
         if available > 0:
-            btn = LoadOlderButton(available)
-            first = list(chat.children)
-            if first:
-                chat.mount(btn, before=first[0])
-            else:
-                chat.mount(btn)
+            chat.mount(LoadOlderButton(available), before=0 if chat.children else None)
         elif culled > 0:
             header = Static(
                 f"[{culled} earlier messages not available]",
-                classes="cull-header",
+                classes=CULL_HEADER,
             )
-            first = list(chat.children)
-            if first:
-                chat.mount(header, before=first[0])
+            chat.mount(header, before=0 if chat.children else None)
 
     def store_older_widgets(self, target: str, widgets: list) -> None:
         """Store truncated history widgets for later loading."""
@@ -282,17 +280,8 @@ class TUISession(TabModelRegistryMixin):
         def _do():
             try:
                 chat = self._app.query_one(f"#{scroll_id}", VerticalScroll)
-                for child in list(chat.children):
-                    if isinstance(child, LoadOlderButton):
-                        child.remove()
-                        break
-                first = list(chat.children)
-                if first:
-                    for w in reversed(batch):
-                        chat.mount(w, before=first[0])
-                else:
-                    for w in batch:
-                        chat.mount(w)
+                chat.query(LoadOlderButton).remove()
+                chat.mount(*batch, before=0 if chat.children else None)
                 self._update_load_older_button(chat, target)
             except Exception as e:
                 logger.warning(

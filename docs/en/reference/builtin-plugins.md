@@ -76,8 +76,8 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 | `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | from profile | File-write scope override. |
 | `network` | enum | `default` / `deny` / `allow` | from profile | Network access override. |
 | `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | from profile | Subprocess capability level. |
-| `env` | enum | `default` / `filtered` / `inherit` | from profile | Subprocess environment handling. |
-| `tmp` | enum | `default` / `private` / `shared` | from profile | Temp directory isolation. |
+| `env` | enum | `default` / `filtered` / `inherit` | from profile | Recorded only: commands get every environment variable. |
+| `tmp` | enum | `default` / `private` / `shared` | from profile | Recorded only: commands use the system's temporary directory. |
 | `fs_deny` | list[str] | paths | `[]` | Paths denied in addition to the built-in list (env-var expansion supported). |
 | `network_allowlist` | list[str] | hostnames | `[]` | Allowed hosts when `network=allow`. Empty list = allow all when network is allowed. |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | Kernel write confinement for subprocesses (macOS `sandbox-exec`, Linux Landlock). `auto` = confine where the OS supports it, `require` = refuse to spawn where it does not, `off` = policy checks only. |
@@ -183,12 +183,14 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   `asyncio.create_subprocess_exec` the runner refuses every spawn under
   `syscall=pure`, every spawn under `syscall=fs` with `fs_write=deny`, and
   under `network=deny` a command that names a URL or starts a known network
-  program (`curl`, `git`, `pip`, `python` …).
+  program (`curl`, `git`, `pip`, `python` …). A tool whose command runs in another
+  folder than the creature's passes `workspace=<the creature's folder>`: the writable
+  area belongs to that folder, wherever the command runs.
 - **Kernel write confinement** (macOS and Linux): the runner launches each
   command so the kernel confines it and every process it starts, whatever
   they do. A script that calls `shutil.rmtree(os.environ["HOME"])` fails
   with `Operation not permitted` (macOS) or `Permission denied` (Linux).
-  `workspace` allows writes under the working directory, the system temp
+  `workspace` allows writes under the creature's working directory, the system temp
   directories, the user caches (`~/.cache`, `~/Library/Caches`, `~/.npm`)
   and `/dev`; `deny` allows only `/dev`; `broad` allows everything.
   `fs_deny` paths are then unwritable, and so are the directory entries
@@ -492,7 +494,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`, `show_card`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 

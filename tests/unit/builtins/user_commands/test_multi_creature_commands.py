@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.jobs.job import JobStatus, JobType
 from kohakuterrarium.builtins.user_commands import (
     ChannelsCommand,
     JobsCommand,
@@ -178,8 +179,8 @@ class TestJobs:
     async def test_lists_each_job(self):
         c = _FakeCreature(creature_id="c1", name="alice")
         jobs = [
-            SimpleNamespace(job_id="j1", name="bash", kind="tool"),
-            SimpleNamespace(job_id="j2", name="explore", kind="subagent"),
+            JobStatus("j1", JobType.TOOL, "bash"),
+            JobStatus("j2", JobType.SUBAGENT, "explore"),
         ]
         c.agent.executor = SimpleNamespace(get_running_jobs=lambda: jobs)
         result = await JobsCommand().execute("", _ctx(agent=c.agent))

@@ -11,6 +11,7 @@ from kohakuterrarium.bootstrap.io import create_input, create_output
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider, create_llm_provider
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.bootstrap.subagents import init_subagents
 from kohakuterrarium.bootstrap.tools import init_tools
 from kohakuterrarium.bootstrap.triggers import init_triggers
@@ -18,6 +19,7 @@ from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
+from kohakuterrarium.core.agent.missing_folder import tell_missing_folder
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
@@ -39,6 +41,7 @@ from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.subagent import SubAgentManager
+from kohakuterrarium.modules.tool.folder import folder_problem
 from kohakuterrarium.modules.user_command.aggregate import (
     CommandContribution,
     CommandProvenance,
@@ -54,7 +57,8 @@ from kohakuterrarium.packages.manifest import get_package_framework_hints
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.slots.slots import iter_package_user_command_entries
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
-from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
+from kohakuterrarium.prompt.aggregator import prompt_sections
+from kohakuterrarium.prompt.sections import Section, compose
 from kohakuterrarium.prompt.framework_hints import merge_overrides
 from kohakuterrarium.skills import (
     SkillCommand,
@@ -252,9 +256,14 @@ class AgentInitMixin:
         # The runtime working directory is independent of config-relative agent_path.
         explicit_pwd = getattr(self, "_explicit_pwd", None)
         if explicit_pwd:
+            tell_missing_folder(explicit_pwd)
             self.executor._working_dir = Path(explicit_pwd).resolve()
         else:
             self.executor._working_dir = Path.cwd()
+        for name in self.registry.list_tools():
+            tool = self.registry.get_tool(name)
+            if problem := folder_problem(tool, self.executor._working_dir):
+                config_problem(getattr(self, "_strict", True), problem)
         if hasattr(self.config, "agent_path") and self.config.agent_path:
             memory_config = getattr(self.config, "memory", None)
             if isinstance(memory_config, dict) and memory_config.get("path"):
@@ -340,7 +349,8 @@ class AgentInitMixin:
 
     def _init_controller(self) -> None:
         """Initialize controller."""
-        system_prompt = self._build_aggregated_prompt()
+        self._prompt_sections = self._build_prompt_sections()
+        system_prompt = compose(self._prompt_sections)
         tool_format_name = (
             self.config.tool_format
             if isinstance(self.config.tool_format, str)
@@ -364,15 +374,17 @@ class AgentInitMixin:
         # The primary controller also owns framework command dispatch.
         self.controller = self._create_controller()
         self.controller.before_llm_request = getattr(self, "before_model_request", None)
+        self.controller.before_send = getattr(self, "open_system_prompt", None)
+        self.controller.request_tools = getattr(self, "request_tools", None)
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
 
-    def _build_aggregated_prompt(self) -> str:
-        """Build a system prompt from the current registry and runtime context."""
+    def _build_prompt_sections(self) -> list[Section]:
+        """The parts of the system prompt for the current registry and runtime context."""
         with under(limits_of(self)):
             return self._compose_prompt()
 
-    def _compose_prompt(self) -> str:
+    def _compose_prompt(self) -> list[Section]:
         # The aggregator adds tools and framework hints; system.md remains agent-specific.
         base_prompt = self.config.system_prompt
         pending_subagents_prompt = ""
@@ -419,16 +431,7 @@ class AgentInitMixin:
             tool_format=tool_format_name,
             hint_override_keys=sorted(hint_overrides.keys()) if hint_overrides else [],
         )
-        plugin_context = None
-        if getattr(self, "plugins", None):
-            plugin_context = PluginContext(
-                agent_name=self.config.name,
-                working_dir=(
-                    Path(self.executor._working_dir) if self.executor else Path.cwd()
-                ),
-                model=getattr(self.llm, "model", ""),
-                _host_agent=self,
-            )
+        plugin_context = self._prompt_plugin_context()
         # The folder the prompt tells of; a later one is told beside a message.
         self._prompt_folder = str(self.executor._working_dir) if self.executor else ""
         # Supply standard runtime variables expected by prompt templates.
@@ -438,7 +441,7 @@ class AgentInitMixin:
             "pwd": self._prompt_folder,
             "model": getattr(self.llm, "model", ""),
         }
-        return aggregate_system_prompt(
+        return prompt_sections(
             base_prompt,
             self.registry,
             include_tools=self.config.include_tools_in_prompt,
@@ -458,6 +461,17 @@ class AgentInitMixin:
             visibility=visibility,
             renderers=router_renderers(getattr(self, "output_router", None)),
             working_folder=self._prompt_folder,
+        )
+
+    def _prompt_plugin_context(self) -> PluginContext:
+        """What a plugin sees when it is asked for its part of the prompt."""
+        return PluginContext(
+            agent_name=self.config.name,
+            working_dir=(
+                Path(self.executor._working_dir) if self.executor else Path.cwd()
+            ),
+            model=getattr(self.llm, "model", ""),
+            _host_agent=self,
         )
 
     def _ensure_skill_tool_registered(self) -> None:

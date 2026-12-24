@@ -15,6 +15,7 @@ from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.documents import Documents
 from kohakuterrarium.computer.windows.hand.driver import Driver
+from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.hand import (
     Hand,
     HandError,
@@ -22,6 +23,7 @@ from kohakuterrarium.computer.windows.hand.hand import (
 )
 from kohakuterrarium.computer.windows.hand.leaving import close_programs
 from kohakuterrarium.computer.windows.hand.menus import Menus, WindowsMenus
+from kohakuterrarium.computer.windows.hand.opening.opener import Opener
 from kohakuterrarium.computer.windows.hand.scripts import run_script
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
 from kohakuterrarium.computer.windows.hand.tabs import WindowTabs
@@ -77,7 +79,10 @@ async def main() -> None:
     desk = WindowsDesk(api, arrivals, Documents(WindowTabs()))
     read = WordReader(Path(networks)).lines
     script = partial(run_script, api)
+    entrances = Entrances(api)
     quiet = {"menus": Menus(WindowsMenus()), "scrolling": Scrolling(api)}
+    quiet |= {"entrances": entrances}
+    quiet |= {"opener": Opener(desk, arrivals, entrances, stop)}
     hand = Hand(desk, user, driver, script, stop, arrivals, read, **quiet)
     keep_looking(
         arrivals.look, FrontGuard(api, desk).look, user.look, closely=desk.is_at_work

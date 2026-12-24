@@ -7,6 +7,7 @@ and the constructor order.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
+from kohakuterrarium.bootstrap.problems import noting
 from kohakuterrarium.core.agent.construct import AgentConstructMixin
 from kohakuterrarium.core.agent.extensions import AgentExtensionsMixin
 from kohakuterrarium.core.agent.helpers import attach_session_helpers
@@ -16,6 +17,7 @@ from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import init_branch_state, wire_memory
+from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.startup import AgentStartupMixin
@@ -24,6 +26,7 @@ from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
 from kohakuterrarium.core.agent.tools.plugin_tools import AgentPluginToolsMixin
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
+from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
 from kohakuterrarium.core.agent.turn.drive import AgentDriveMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.turn.handlers import AgentHandlersMixin
@@ -59,12 +62,14 @@ class Agent(
     AgentRequestsMixin,
     AgentConstructMixin,
     AgentTurnMixin,
+    AgentPromptMixin,
     AgentExtensionsMixin,
     AgentInitMixin,
     AgentEventLoopMixin,
     AgentWaitingMixin,
     AgentHandlersMixin,
     AgentCallEndsMixin,
+    AgentEndingMixin,
     AgentMessagesMixin,
     AgentModelMixin,
     AgentCompactMixin,
@@ -177,6 +182,7 @@ class Agent(
         self._explicit_pwd = pwd
 
         self._init_session_state()
+        self._init_prompt_state()
         self._init_interrupt_state()
         self._init_requests_state()
         self._init_call_ends_state()
@@ -200,6 +206,8 @@ class Agent(
             self._termination_checker = self._init_termination()
         for note in config.notes:
             logger.warning(note, agent_name=config.name)
+        # What its config says and KT cannot use, for whoever shows the creature.
+        self.config_notes: list[str] = list(config.notes)
 
         # Extra slash commands merged in by _init_user_commands.
         self._extra_user_commands = dict(user_commands or {})
@@ -208,6 +216,7 @@ class Agent(
         # Order matters: output before controller (need known_outputs for parser)
         with (
             told_with(config.config_place),
+            noting(self.config_notes),
             package_snapshot(seed=self.__dict__.pop("_package_seed", None)),
         ):
             self._init_llm()

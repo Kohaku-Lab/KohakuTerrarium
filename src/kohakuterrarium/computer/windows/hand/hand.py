@@ -3,18 +3,31 @@
 import asyncio
 import io
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageChops
 
+from kohakuterrarium.computer.windows.hand.api import Box
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
 from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
+from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
+from kohakuterrarium.computer.windows.hand.entrance.page import Page
+from kohakuterrarium.computer.windows.hand.entrance.pipe import (
+    EntranceError,
+    EntranceSlowError,
+)
+from kohakuterrarium.computer.windows.hand.entrance.text import (
+    Piece,
+    beside,
+    lines_of,
+)
 from kohakuterrarium.computer.windows.hand.keys import split_keys
 from kohakuterrarium.computer.windows.hand.menus import MenuError, Menus
+from kohakuterrarium.computer.windows.hand.opening.opener import Opener, OpenError
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
 from kohakuterrarium.computer.windows.hand.user import UserWatch
 
@@ -30,9 +43,14 @@ REFUSED = {
     "key": "a shortcut with Ctrl, Alt, Shift or Win does not reach this program in "
     "the background, and no menu of it names this one; use a button in its window, or "
     "a script",
+    "type": "typing does not reach this program in the background; change its files "
+    "with a script",
     "scroll": "the mouse wheel does not reach this program in the background, or there "
     "is nothing more to scroll; use its scroll bar, or keys such as pagedown",
 }
+TAKES_IT_OPENED = (
+    "; a program like VS Code or Obsidian takes it when an `open` step started it"
+)
 REFUSED_ELSE = "this program does not take that in the background"
 NOBODY_LISTENS = (
     "nothing in this window takes keys now, so nothing was typed; click where the text "
@@ -47,6 +65,7 @@ UNCLEAR = (
     "have happened, so look before you do it again"
 )
 
+Share = tuple[float, float]
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
 # The lines in a picture that lies at a point of the desk.
 Read = Callable[[Image.Image, int, int], list[dict[str, Any]]]
@@ -79,6 +98,8 @@ class Hand:
         *,
         menus: Menus,
         scrolling: Scrolling,
+        entrances: Entrances,
+        opener: Opener,
     ) -> None:
         self._desk = desk
         self._arrivals = arrivals
@@ -89,6 +110,8 @@ class Hand:
         self._read = read
         self._menus = menus
         self._scrolling = scrolling
+        self._entrances = entrances
+        self._opener = opener
         self._folder = Path.cwd()
         # the window worked in last
         self._at_work: DeskWindow | None = None
@@ -167,7 +190,15 @@ class Hand:
                 pace = min(200, round(step.get("ms", 0)))
                 text = step["text"].replace("\r\n", "\n")
                 values = {"text": text, "literal": True, "delay_ms": pace}
+                if await self._in_page(window, lambda page: page.type(text, pace)):
+                    return None
                 await self._act("type", "type_text", window, **values)
+            case "open":
+                self._fresh.clear()
+                try:
+                    return {"text": await self._opener.open(step, self._folder)}
+                except OpenError as exc:
+                    raise HandError(str(exc)) from None
             case "run":
                 self._fresh.clear()
                 came = self._arrivals.begin(step["code"])
@@ -191,9 +222,14 @@ class Hand:
         window = self._at(x, y)
         values: dict[str, Any] = _point_in(window, x, y)
         values |= {"button": button, "count": count}
-        if step.get("with"):
-            values["modifier"] = split_keys(step["with"])[0]
+        held = split_keys(step.get("with", ""))[0]
+        if held:
+            values["modifier"] = held
         self._choose(window)
+        if await self._in_page(
+            window, lambda page, at: page.click(at, button, count, held), (x, y)
+        ):
+            return
         if button == "left" and count == 1 and "modifier" not in values:
             self._begin(window)
             # a dialog that is not in front ignores a click, and the driver calls it sent
@@ -225,18 +261,30 @@ class Hand:
         values: dict[str, Any] = _point_in(window, x1, y1, "from_")
         values |= {**_point_in(window, x2, y2, "to_"), "button": button}
         values |= {"duration_ms": ms, "steps": min(200, max(2, ms // 16))}
-        if step.get("with"):
-            values["modifier"] = split_keys(step["with"])[0]
+        held = split_keys(step.get("with", ""))[0]
+        if held:
+            values["modifier"] = held
         self._choose(window)
+
+        async def drag(page: Page, start: Share, end: Share) -> None:
+            await page.drag(start, end, button, held, ms, values["steps"])
+
+        if await self._in_page(window, drag, *path):
+            return
         await self._act("drag", "drag", window, **values)
 
     async def _scroll(self, step: dict[str, Any]) -> None:
         x, y = self._point(step, self._middle())
         window = self._at(x, y)
         at = _point_in(window, x, y)
+        right, down = step.get("dx", 0), step.get("dy", 0)
+        if await self._in_page(
+            window, lambda page, there: page.scroll(there, right, down), (x, y)
+        ):
+            return
         for amount, back, on in (
-            (step.get("dy", 0), "up", "down"),
-            (step.get("dx", 0), "left", "right"),
+            (down, "up", "down"),
+            (right, "left", "right"),
         ):
             if amount:
                 direction = back if amount < 0 else on
@@ -256,6 +304,8 @@ class Hand:
             if self._stop.is_set():
                 raise HandError("stopped")
             window = self._active()
+            if await self._in_page(window, lambda page: page.press(held, key)):
+                continue
             otherwise = partial(
                 asyncio.to_thread, self._menus.press, window.id, held, key
             )
@@ -289,6 +339,36 @@ class Hand:
                 if now is not None and _moved(before, now):
                     return True
         return False
+
+    async def _in_page(
+        self,
+        window: DeskWindow,
+        act: Callable[..., Awaitable[None]],
+        *points: tuple[float, float],
+    ) -> bool:
+        """Do something in the page of a window; ``False`` when it has none that takes
+        orders, or a point lies beside it."""
+        found = await self._entrances.page_at(window.id, window.process, window.title)
+        if found is None:
+            return False
+        page, box = found
+        shares = [_share(window, box, *point) for point in points]
+        if None in shares:
+            return False
+        self._begin(window)
+        before, main = self._shape(), self._desk.main_of(window)
+        self._fresh.clear()
+        self._desk.documents.before(main)
+        with self._desk.acting_on(main):
+            try:
+                await act(page, *shares)
+            except EntranceSlowError:
+                if self._shape() == before:
+                    raise HandError(UNCLEAR) from None
+            except EntranceError as exc:
+                raise HandError(f"the program did not do it: {exc}") from None
+        self._desk.documents.after(main)
+        return True
 
     def _begin(self, window: DeskWindow) -> None:
         if self._user.works_in(window.id):
@@ -350,7 +430,29 @@ class Hand:
             raise HandError(NO_WORDS)
         image = await self._image(region)
         left, top = region[:2] if region else (0, 0)
-        return await asyncio.to_thread(self._read, image, left, top)
+        read = await asyncio.to_thread(self._read, image, left, top)
+        known = await self._words_of_pages(region or (0, 0, *self._desk.size))
+        return known + beside(read, known) if known else read
+
+    async def _words_of_pages(self, region: Sequence[int]) -> list[dict[str, Any]]:
+        """The words that programs with a page have there themselves, as far as no
+        other window lies on them."""
+        there, lines = self._desk.windows(), []
+        for number, window in enumerate(there):
+            found = await self._entrances.page_at(
+                window.id, window.process, window.title
+            )
+            if found is None:
+                continue
+            page, box = found
+            try:
+                shares = await page.pieces()
+            except EntranceError:
+                continue
+            pieces = [_on_desk(window, box, piece) for piece in shares]
+            above = there[number + 1 :]
+            lines += lines_of([p for p in pieces if _is_seen(p, region, above)])
+        return lines
 
     async def _png(self, region: list[int] | None) -> bytes:
         return await asyncio.to_thread(_packed, await self._image(region))
@@ -435,7 +537,7 @@ class Hand:
 
 
 NOTHING_OPEN = (
-    "no program is open here; a `run` step opens one, and computer_look with `window` "
+    "no program is open here; an `open` step opens one, and computer_look with `window` "
     "shows one that the user has open"
 )
 
@@ -451,8 +553,37 @@ def _point_in(
     return {f"{prefix}x": inner_x, f"{prefix}y": inner_y}
 
 
+def _share(window: DeskWindow, box: Box, x: float, y: float) -> Share | None:
+    """A point of the desk as a share of the page that lies in a window at ``box``."""
+    inner_x, inner_y = window.inside(x, y)
+    share = (inner_x - box[0]) / box[2], (inner_y - box[1]) / box[3]
+    return share if all(0 <= part < 1 for part in share) else None
+
+
+def _on_desk(window: DeskWindow, box: Box, piece: Piece) -> Piece:
+    """A word of a page with its box in pixels of the desk."""
+    text, x, y, width, height = piece
+    left, top, full_w, full_h = box
+    scale = window.scale
+    return (
+        text,
+        window.x + (left + x * full_w) * scale,
+        window.y + (top + y * full_h) * scale,
+        width * full_w * scale,
+        height * full_h * scale,
+    )
+
+
+def _is_seen(piece: Piece, region: Sequence[int], above: list[DeskWindow]) -> bool:
+    _, left, top, width, height = piece
+    x, y = left + width / 2, top + height / 2
+    inside = 0 <= x - region[0] < region[2] and 0 <= y - region[1] < region[3]
+    return inside and not any(window.holds(x, y) for window in above)
+
+
 def _why(kind: str, said: Answer) -> str:
-    return f"{REFUSED.get(kind, REFUSED_ELSE)} (the driver says: {said.text})"
+    why = REFUSED[kind] + TAKES_IT_OPENED if kind in REFUSED else REFUSED_ELSE
+    return f"{why} (the driver says: {said.text})"
 
 
 def _moved(before: Image.Image, now: Image.Image) -> bool:

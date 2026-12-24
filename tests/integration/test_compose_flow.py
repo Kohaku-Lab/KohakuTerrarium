@@ -253,6 +253,8 @@ async def test_a_team_writes_until_its_reviewer_agrees(tmp_path):
         assert (await rounds("A label for the fern")).approved
         assert label == "Fern: shade, damp soil"
         assert minds["writer"].heard[1].startswith("{")
+        opening = str(minds["writer"].call_log[0][0]["content"])
+        assert "## Working with the group" in opening
         assert '"approved": false' in minds["writer"].heard[1]
 
         # Text of a creature that looks like a command is only text ...

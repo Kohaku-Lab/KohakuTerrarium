@@ -8,12 +8,14 @@ from PIL import Image
 
 from kohakuterrarium.computer.windows.hand import hand as module
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceSlowError
 from kohakuterrarium.computer.windows.hand.hand import (
     Hand,
     HandError,
     UserWorksError,
 )
 from kohakuterrarium.computer.windows.hand.menus import Entry, Menus
+from kohakuterrarium.computer.windows.hand.opening.opener import Opener
 from kohakuterrarium.computer.windows.hand.user import FrontGuard, UserWatch
 from tests.helpers.fake_windows import (
     LOST,
@@ -21,7 +23,9 @@ from tests.helpers.fake_windows import (
     USERS,
     FakeApi,
     FakeDriver,
+    FakeEntrances,
     FakeMenuCalls,
+    FakePage,
     FakeScrolling,
     desk_of,
 )
@@ -55,10 +59,13 @@ def hand(api, driver):
     arrivals = Arrivals(api)
     desk = desk_of(api, arrivals)
     calls, scrolling = FakeMenuCalls(), FakeScrolling(api)
-    quiet = {"menus": Menus(calls), "scrolling": scrolling}
+    entrances = FakeEntrances(api)
+    quiet = {"menus": Menus(calls), "scrolling": scrolling, "entrances": entrances}
+    quiet["opener"] = Opener(desk, arrivals, entrances, threading.Event())
     hand = Hand(desk, user, driver, script, threading.Event(), arrivals, **quiet)
     hand.user, hand.calls, hand.scrolling = user, calls, scrolling
     hand.desk = desk
+    hand.entrances = entrances
     hand.ran = ran
     return hand
 
@@ -96,6 +103,7 @@ async def test_words_are_read_in_the_creatures_windows_where_they_stand(api, dri
     arrivals = Arrivals(api)
     desk, user = desk_of(api, arrivals), UserWatch(api)
     quiet = {"menus": Menus(FakeMenuCalls()), "scrolling": FakeScrolling(api)}
+    quiet |= {"entrances": FakeEntrances(api), "opener": None}
     hand = Hand(desk, user, driver, None, threading.Event(), arrivals, read, **quiet)
     whole = await hand.answer({"op": "words", "region": None})
     assert whole["words"] == [{"x": 50, "y": 30, "size": (400, 300)}]
@@ -320,7 +328,7 @@ async def test_a_program_busy_with_its_dialog_keeps_its_last_picture(hand, drive
 async def test_with_nothing_open_the_creature_learns_how_to_open(hand, api):
     api.close(2)
     for wanted in ({"do": "click", "x": 5, "y": 5}, {"do": "type", "text": "a"}):
-        with pytest.raises(HandError, match="`run` step opens one"):
+        with pytest.raises(HandError, match="`open` step opens one"):
             await step(hand, **wanted)
     assert (await picture(hand)).getcolors() == [(700_000, module.BACKGROUND)]
 
@@ -371,3 +379,97 @@ async def test_nothing_is_done_while_the_user_works_in_that_window(hand, api, dr
     hand.user.look()
     await step(hand, do="click", x=60, y=40)
     assert len(driver.told) == 1
+
+
+@pytest.fixture
+def page(hand, api):
+    """The page of window 2, below a title of 50 pixels."""
+    api.pages[2] = (0, 50, 400, 250)
+    return hand.entrances.pages.setdefault(2, FakePage())
+
+
+async def test_a_program_with_an_entrance_is_driven_through_its_page(
+    hand, api, driver, page
+):
+    await step(hand, do="click", x=150, y=180, count=2, **{"with": "ctrl"})
+    await step(hand, do="type", text="a\nb")
+    await step(hand, do="key", keys="ctrl+shift+s", count=2)
+    await step(hand, do="scroll", x=250, y=205, dy=3)
+    await step(hand, do="drag", path=[(50, 80), (250, 205)], ms=160)
+    assert page.told == [
+        ("click", (0.25, 0.4), "left", 2, ["ctrl"]),
+        ("type", "a\nb", 0),
+        *[("press", ["ctrl", "shift"], "s")] * 2,
+        ("scroll", (0.5, 0.5), 0, 3),
+        ("drag", (0.0, 0.0), (0.5, 0.5), "left", [], 160, 10),
+    ]
+    assert driver.told == []
+
+
+async def test_beside_the_page_and_in_its_dialogs_the_driver_acts(
+    hand, api, driver, page
+):
+    await step(hand, do="click", x=150, y=60)
+    api.open(3, "Save as", (200, 100, 200, 100), owner=2)
+    await step(hand, do="click", x=150, y=80)
+    assert [(tool, window) for tool, window, _ in driver.told] == [
+        ("click", 2),
+        ("click", 3),
+    ]
+    assert page.told == []
+
+
+async def test_the_page_is_left_alone_while_the_user_works_in_it(hand, api, page):
+    api.front_window = 2
+    api.idle = 0
+    hand.user.look()
+    api.idle = -1
+    hand.user.look()
+    with pytest.raises(UserWorksError):
+        await step(hand, do="type", text="a")
+    assert page.told == []
+
+
+async def test_a_page_that_does_not_answer_counts_when_a_dialog_opened(hand, api, page):
+    page.fault = EntranceSlowError("no answer")
+    with pytest.raises(HandError, match="may still have happened"):
+        await step(hand, do="click", x=150, y=180)
+
+    class Opens(EntranceSlowError):
+        def __init__(self):
+            api.open(3, "Open file", (200, 100, 200, 100), owner=2)
+
+    async def click(*values):
+        raise Opens
+
+    page.click = click
+    await step(hand, do="click", x=150, y=180)
+
+
+async def test_the_words_of_a_page_take_the_place_of_those_read_from_the_picture(
+    hand, api, page
+):
+    # the window lies at (50, 30) on the desk, its page 50 pixels lower
+    page.words = [
+        ("Save", 0.1, 0.1, 0.1, 0.08),
+        ("all", 0.21, 0.1, 0.05, 0.08),
+        ("covered", 0.8, 0.8, 0.1, 0.08),
+    ]
+    api.open(4, "Palette", (400, 200, 200, 200))
+    row = {"width": 60, "height": 20, "parts": []}
+    read = [
+        {"text": "Save a11", "x": 90, "y": 105, **row},
+        {"text": "a picture", "x": 90, "y": 200, **row},
+    ]
+    hand._read = lambda image, left, top: read
+    lines = (await hand.answer({"op": "words", "region": None}))["words"]
+    assert [line["text"] for line in lines] == ["Save all", "a picture"]
+    assert [(p["text"], p["x"], p["y"], p["width"]) for p in lines[0]["parts"]] == [
+        ("Save", 90, 105, 40),
+        ("all", 134, 105, 20),
+    ]
+
+
+async def test_what_cannot_be_opened_says_so_and_does_nothing(hand):
+    with pytest.raises(HandError, match="no program, file or address 'nowhere.txt'"):
+        await step(hand, do="open", text="nowhere.txt")

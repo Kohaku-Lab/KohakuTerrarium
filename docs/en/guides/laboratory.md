@@ -622,6 +622,14 @@ again by itself. Until then the host remembers what it runs:
   down too, as after a power cut, they come back by themselves like those of the
   host: a creature that was in the middle of a turn goes on, and one you had
   stopped stays stopped. `kt serve start --no-resume` turns both off.
+- A session that does not come back says why: on the first page, in History, and for a
+  creature of a team also on the graph and in its chat (`did not come back`). After a
+  failure that may pass, such as a lost connection or a file that is still open, it is
+  tried again after 5 and 15 seconds and 1, 3 and 10 minutes, and the page says when. A
+  missing folder or a damaged file waits for you, as does what failed every time. `Retry`
+  brings it back at once, and a turn that was cut off then goes on. `Dismiss` leaves it as
+  it is; you can still resume it from History. What you write to such a creature
+  meanwhile waits for it.
 
 A worker can also hang, or its network can go silent without closing the
 connection. After about one and a half heartbeats without a sign of life
@@ -652,6 +660,9 @@ session is stopped by then:
   place where the two parted says what happened (`bay went on by itself from 14:02 to
   14:40: 6 messages.`) and leads to the other branch and back: **Show them** and **Back**
   in the browser, the `/branch` command it names in a terminal.
+- `kt resume` in a terminal of the host does not reach the workers. It goes on with the
+  session on the host, and a line says on which worker it was running. To work with it
+  there, open it in the app or on the page.
 - When nothing was said since, the conversation simply goes on with what the worker did,
   with the same line before it.
 - Every absence gets its own line and branch, each creature its own. A worker that has a

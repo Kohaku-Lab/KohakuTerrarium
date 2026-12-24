@@ -79,10 +79,13 @@ watch(
   () => tabs.wantedChats[props.instanceId],
   (wanted) => {
     if (!wanted) return
-    const { conversation } = tabs.takeWantedChat(props.instanceId)
+    const { conversation, then } = tabs.takeWantedChat(props.instanceId)
     ctx.setTab("chat")
     // A chat that is not loaded yet begins with the conversation its tab names.
     if (conversation && chat._instanceId) chat.openTab(conversation)
+    // What was picked in a chat elsewhere, such as the screen a creature works at.
+    const shown = then?.way === "openWidget" && ctx.widget.value === then.args[0]
+    if (then && !shown) ctx[then.way](...then.args)
   },
   { immediate: true },
 )

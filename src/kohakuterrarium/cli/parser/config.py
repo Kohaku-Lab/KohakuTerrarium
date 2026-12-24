@@ -89,7 +89,7 @@ def add_config_subparser(subparsers):
     k_del.add_argument("provider")
 
     login_parser = sub.add_parser("login", help="Authenticate with a provider")
-    login_parser.add_argument("provider")
+    login_parser.add_argument("provider", nargs="?", default="")
     add_device_auth(login_parser)
 
     drive_parser = sub.add_parser("drive", help="Manage Drive runtime settings")

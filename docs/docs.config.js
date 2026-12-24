@@ -54,6 +54,7 @@ const sidebarStructure = {
     "guides/settings.md",
     "guides/computer-use.md",
     "guides/canvas.md",
+    "guides/proposals.md",
     "guides/chat-widgets.md",
     "guides/ui-extensions.md",
     "guides/packages.md",

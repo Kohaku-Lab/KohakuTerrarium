@@ -26,13 +26,12 @@ stay at the top level.
 | `python.py`                  | `python`: subprocess python execution                                                                             |
 | `memory.py`                  | `memory`: named notes that return word for word after compaction                                                  |
 | `scratchpad_tool.py`         | `scratchpad`: the former form of `memory`, for configs that list it                                               |
-| `ask_user.py`                | `ask_user`: request human input mid-execution                                                                     |
+| `ask/`                       | `ask`: a question, a choice or finished work put to the user (`tool`), copies of what it shows (`shown`)          |
 | `send_message.py`            | `send_message`: send to a named channel                                                                           |
 | `info.py`                    | `info`: load full documentation for a tool or sub-agent on demand                                                 |
 | `stop_task.py`               | `stop_task`: cancel a running background tool, sub-agent, or trigger by id                                        |
 | `search_history.py`           | `search_history`: FTS5 + semantic search over the current session's event log                                      |
 | `skill.py`                   | `skill`: load a named skill's full documentation                                                                  |
-| `show_card.py`               | `show_card`: structured cards                                                                                     |
 | `delete_trigger.py`          | Remove an installed setup-able trigger                                                                            |
 
 Graph management tools (`send_channel`, `group_send`, and the privileged

@@ -53,13 +53,17 @@ class GuestCreature(ExternalCreature):
         self.announce()
 
     async def _emit_output_wiring(
-        self, trigger_event: TriggerEvent, *, publish_content: bool = True
+        self,
+        trigger_event: TriggerEvent,
+        *,
+        publish_content: bool = True,
+        failure: str = "",
     ) -> None:
         """Only what the guest tells everyone travels on its output wires."""
         context = trigger_event.context or {}
         if trigger_event.type == GUEST_SAYS and context.get("to") == TO_USER:
             await super()._emit_output_wiring(
-                trigger_event, publish_content=publish_content
+                trigger_event, publish_content=publish_content, failure=failure
             )
 
     def announce(self) -> None:

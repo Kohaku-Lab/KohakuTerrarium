@@ -4,10 +4,7 @@
 
     <div v-for="group in picks" :key="group.name" class="flex items-center gap-2 flex-wrap">
       <span class="kt-text-caption font-mono text-warm-500 w-28 max-md:w-full shrink-0 truncate">{{ group.name }}</span>
-      <div class="flex flex-wrap gap-1">
-        <button type="button" class="chip" :class="chipClass(!selection[group.name])" :aria-pressed="!selection[group.name]" @click="delete selection[group.name]">{{ t("settings.models.variations.default") }}</button>
-        <button v-for="option in group.options" :key="option.name" type="button" class="chip font-mono" :class="chipClass(selection[group.name] === option.name)" :aria-pressed="selection[group.name] === option.name" data-option-chip @click="selection[group.name] = option.name">{{ option.name }}</button>
-      </div>
+      <Segments :model-value="selection[group.name] || ''" :options="[{ id: '', label: t('settings.models.variations.default') }, ...group.options.map((option) => ({ id: option.name, label: option.name }))]" :label="group.name" @update:model-value="choose(group.name, $event)" />
     </div>
 
     <div class="flex items-center gap-2 flex-wrap">
@@ -31,6 +28,7 @@
 import { computed, reactive, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import Segments from "@/design/choice/Segments.vue"
 import KButton from "@/design/ActionButton.vue"
 import { diffOf, resolvePreview, selectorOf } from "@/features/settings/models/variationModel"
 import { copyText } from "@/platform/clipboard/clipboard"
@@ -58,7 +56,10 @@ watch(picks, (list) => {
   }
 })
 
-const chipClass = (active) => (active ? "border-iolite/40 bg-iolite/10 text-iolite dark:text-iolite-light" : "border-warm-200 dark:border-warm-700 text-warm-600 dark:text-warm-300 hover:border-iolite/40")
+function choose(group, option) {
+  if (option) selection[group] = option
+  else delete selection[group]
+}
 const show = (value) => JSON.stringify(value)
 
 async function copy() {

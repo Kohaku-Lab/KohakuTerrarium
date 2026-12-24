@@ -53,14 +53,14 @@ SLOW = {"response": "word " * 400, "delay_per_chunk": 0.1, "chunk_size": 5}
 ASKS = {
     "match": "which colour",
     "response": "Let me think. " * 8
-    + "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+    + "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
     "delay_per_chunk": 0.1,
     "chunk_size": 5,
 }
 CREATURE = """name: {name}
 system_prompt: You help.
 tool_format: bracket
-tools: [{{name: ask_user, type: builtin}}]
+tools: [{{name: ask, type: builtin}}]
 input: {{type: none}}
 output: {{type: none}}
 """

@@ -2,6 +2,9 @@
   <AppSheet full :depth="ctx.sheetDepth.value" :title="item ? t('touch.graph.linksOf', { name: item.name }) : ''" test-id="links-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <p v-if="!item" :class="NOTE">{{ t("touch.graph.gone") }}</p>
     <template v-else>
+      <ReturnFailed v-if="item.notBack" touch class="kt-v2-line px-4 py-2.5 border-b" :failed="item.notBack">
+        <p class="m-0 text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: item.name, machine: item.hostId }) }}</p>
+      </ReturnFailed>
       <h3 :class="CAP">{{ t(isCreature ? "touch.session.channels" : "touch.session.creatures") }}</h3>
       <p v-if="waits && members.length" :class="NOTE" data-test="links-wait">{{ waits }}</p>
       <p v-if="!members.length" :class="NOTE">{{ t("touch.graph.noChannels") }}</p>
@@ -9,7 +12,7 @@
         <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
           >{{ row.label }}<span v-if="!waits && row.waits" class="block text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ row.waits }}</span></span
         >
-        <button v-for="way in ['send', 'listen']" :key="way" type="button" :class="[TOGGLE, row[way] ? ON : OFF]" :aria-pressed="row[way]" :disabled="!!working || !!row.waits" :data-test="`links-${way}-${row.label}`" @click="setMember(row, way)"><span :class="[row[way] ? 'i-carbon-checkmark' : 'i-carbon-add', working === `${row.key}:${way}` ? 'animate-pulse' : '']" />{{ t(`touch.graph.${way}s`) }}</button>
+        <button v-for="way in ['send', 'listen']" :key="way" type="button" class="kt-choice" :aria-pressed="row[way]" :disabled="!!working || !!row.waits" :data-test="`links-${way}-${row.label}`" @click="setMember(row, way)"><span :class="[row[way] ? 'i-carbon-checkmark' : 'i-carbon-add', working === `${row.key}:${way}` ? 'animate-pulse' : '']" />{{ t(`touch.graph.${way}s`) }}</button>
       </div>
       <template v-if="isCreature && others.length">
         <h3 :class="CAP" class="!pt-4">{{ t("touch.graph.wire") }}</h3>
@@ -18,7 +21,7 @@
           <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
             >→ {{ other.name }}<span v-if="!waits && wireWaits(other)" class="block text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ wireWaits(other) }}</span></span
           >
-          <button type="button" :class="[TOGGLE, wireTo(other) ? ON : OFF]" :aria-pressed="!!wireTo(other)" :disabled="!!working || !!wireWaits(other)" :data-test="`links-wire-${other.name}`" @click="setWire(other)"><span :class="[wireTo(other) ? 'i-carbon-checkmark' : 'i-carbon-add', working === `wire:${other.id}` ? 'animate-pulse' : '']" />{{ t("touch.graph.gets") }}</button>
+          <button type="button" class="kt-choice" :aria-pressed="!!wireTo(other)" :disabled="!!working || !!wireWaits(other)" :data-test="`links-wire-${other.name}`" @click="setWire(other)"><span :class="[wireTo(other) ? 'i-carbon-checkmark' : 'i-carbon-add', working === `wire:${other.id}` ? 'animate-pulse' : '']" />{{ t("touch.graph.gets") }}</button>
         </div>
       </template>
       <template v-if="isCreature">
@@ -55,6 +58,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { removalChoices } from "@/features/graph/details/deleteRequests"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
@@ -75,10 +79,6 @@ const props = defineProps({
   kind: { type: String, required: true },
   id: { type: String, required: true },
 })
-
-const TOGGLE = "shrink-0 h-11 px-3 rounded-full border flex items-center gap-1.5 text-sm whitespace-nowrap disabled:opacity-60"
-const ON = "bg-iolite/12 border-iolite/50 font-semibold text-iolite dark:text-iolite-light"
-const OFF = "kt-v2-line text-warm-600 dark:text-warm-300"
 
 const ctx = useSessionV2()
 const { t } = useI18n()
@@ -110,7 +110,7 @@ const wireTo = (other) => model.value.edges.find((edge) => edge.kind === "wire" 
 // Removing a wire needs only the machine of the creature it comes from.
 const wireWaits = (other) => waits.value || (wireTo(other) ? "" : changeWaits(other))
 // The last creature goes with its session, which is stopped elsewhere.
-const removable = computed(() => !isCreature.value || others.value.length > 0)
+const removable = computed(() => !isCreature.value || (others.value.length > 0 && !item.value?.notBack))
 const maker = computed(() => creatures.value.find((c) => c.id === (item.value?.parentId || item.value?.creatorId)) || null)
 const choices = computed(() => (isCreature.value && item.value ? removalChoices(model.value, actions, t, item.value) : []))
 const falls = computed(() => (isCreature.value ? predictRemoval : predictChannelRemoval)(model.value, props.id).length)

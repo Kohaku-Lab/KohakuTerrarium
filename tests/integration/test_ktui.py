@@ -872,6 +872,8 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await next_step("2/5  Tools", "Ask it to write a file", opened=True)
         await _until(lambda: "[ ] Reply to Robin" in screen(), "what it would write")
         assert not (practice_folder() / "list.md").exists()
+        # the call is not told as running while it is the user's turn
+        assert "waiting for your answer" in screen() and "1 running" not in screen()
         await _settled()
         app.inject({"key": "f2"})
         await _until(lambda: "Allow once" in screen(), "the answers")
@@ -891,6 +893,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         app.inject({"key": "enter"})
         await _until(lambda: "You said no to write." in screen(), "the refusal")
         assert not any(word in screen() for word in ("ERROR", "permgate"))
+        assert "waiting for your answer" not in screen()
         await next_step("2/5  Tools", "Next lesson")
 
         await next_step("3/5  Channels", "Add reviewer and ask it", opened=True)
@@ -1360,7 +1363,7 @@ class TestKtuiWorkflow:
             waits = {"job_id": next(iter(shell.focused.view.jobs))}
             held = {"waiting_for": "bash_6ebd80aa", "waiting_for_about": "npm run dev"}
             tell("tool_waiting", "", metadata={**waits, **held})
-            told = "waiting for bash[6ebd80] npm run dev"
+            told = "waiting for bash npm run dev"
             await _until(lambda: told in "\n".join(app.screen()), "the wait")
             tell("tool_waiting", "", metadata={**waits, "waiting_for": ""})
             await _until(lambda: told not in "\n".join(app.screen()), "its end")
@@ -2456,7 +2459,7 @@ class TestKtuiWorkflow:
             ending,
             still := ScriptEntry("still at it " * 12, "take long", 0.3),
             ScriptEntry(
-                "[/ask_user]\n@@question=Left or right?\n[ask_user/]", match="show bob"
+                "[/ask]\n@@title=Left or right?\n@@wait=true\n[ask/]", match="show bob"
             ),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
@@ -2479,7 +2482,7 @@ class TestKtuiWorkflow:
         (creature / "config.yaml").write_text(
             "name: alice\nsystem_prompt: test\ntool_format: bracket\n"
             "input:\n  type: none\noutput:\n  type: stdout\n"
-            "tools:\n  - name: ask_user\n    type: builtin\n"
+            "tools:\n  - name: ask\n    type: builtin\n"
             "  - name: bash\n    type: builtin\n",
             encoding="utf-8",
         )
@@ -2679,6 +2682,17 @@ class TestKtuiWorkflow:
         await _until(lambda: "> @bob are you there" in screen(), "it in the input box")
         await _until(lambda: len(shell.entries) == 1, "bob left")
         app.inject({"key": "ctrl+u"})
+        added = await session.engine.add_creature(bob, name="bob")
+        replacement = added.creature_id
+        assert replacement != gone
+        await _until(lambda: replacement in shell.entries, "a new bob joined")
+        await _type(app, "/focus bob")
+        await _until(lambda: shell.focus_id == replacement, "the new bob is shown")
+        assert said() == [] and replies() == []
+        events = await session.history(shell.focused.creature)
+        assert not any(e["type"] == "user_input" for e in events)
+        await session.engine.remove_creature(replacement)
+        await _until(lambda: shell.focus_id == focus.creature_id, "alice is shown")
         # the server logs into this process too: its lines would fill the log page
         shell.chrome.logs.lines.clear()
         await _type(app, "here again")
@@ -2734,7 +2748,9 @@ class TestKtuiWorkflow:
         app.inject({"key": "alt+x"})
         await _until(lambda: not shell.is_busy(shell.focused), "the turn given up")
         await _until(lambda: "(1 of 20)" not in screen(), "the line gone")
-        await _until(lambda: "ConnectionError" in screen(), "what was wrong")
+        await _until(
+            lambda: "ScriptedLLM does not answer" in screen(), "what was wrong"
+        )
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
@@ -2921,7 +2937,6 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     await _until(lambda: "Question 29." in screen(), "the end again")
     assert await _up_to(app, "Question 0.") == list(range(30))
     assert mark not in screen()
-    app.inject({"key": "ctrl+end"})
     await _type(app, "Now I know.")
     await _until(lambda: "Now I know." in screen(), "a message sent there")
 
@@ -2957,6 +2972,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         ScriptEntry("[/gate]\n[gate/]", match="Wait"),
         ScriptEntry("Through the gate."),
         ScriptEntry("Another way."),
+        ScriptEntry("Back at the end."),
     ]
     engine = await Terrarium.resume(path)
     (solo,) = engine.list_creatures()
@@ -2988,8 +3004,8 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
     shells: list[KtuiShell] = []
 
     class Shell(KtuiShell):
-        def __init__(self, engine, focus, config):
-            super().__init__(engine, focus, config, app=app)
+        def __init__(self, *what, **how):
+            super().__init__(*what, app=app, **how)
             shells.append(self)
 
     monkeypatch.setattr(ktui_launch, "KtuiShell", Shell)
@@ -3030,6 +3046,9 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
         assert await _up_to(app, "20 older turns not shown") == list(range(20, 61))
         assert not whole, "the whole history was read"
+        # what is sent from further up is shown, with its answer
+        await _type(app, "Are you there?")
+        await _until(lambda: "Back at the end." in screen(), "the end after sending")
         await _read_channel_back(app, shell)
 
         # Inline the scrollback gets the last messages, and on /older all of them.

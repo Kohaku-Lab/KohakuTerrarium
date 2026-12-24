@@ -21,7 +21,7 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 邀請 agent 進入一個工作階段 | agent 清單的 **+** → **外面的 agent**，或關係圖 → **新增** → **邀請 agent** | `/invite`，或在關係圖頁按 `i` | `kt link invite` |
-| 請 agent 來管理整個 KT | 設定 [Gems](gems.md) 的第一步 → **請外面的 agent（如 Claude Code）來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 請 agent 來管理整個 KT | 設定 [Gems](gems.md) 的第一步 → **請外面的 agent（如 Claude Code）來管理 KT** | `/invite` → **整個 KT** | `kt link invite --kt` |
 | 看邀請了誰 | 邀請視窗 → **已邀請** | `/invite` | `kt link list` |
 | 請它離開 | 邀請視窗 → **請它離開** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
 
@@ -97,7 +97,7 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 它在的時候，側邊欄有它的一行。打開後是一條時間線：你們說的話、它做的事和它收到的消息，下面可以寫給它。30
 分鐘沒有動靜，這一行就會消失，它的下一個指令會讓它回來。按**請它離開**就結束；它做過的事仍可從**邀請 agent**裡打開，直到你刪除紀錄；刪除後幾秒內可以復原。
 
-只有你願意讓它直接操作那台電腦的 agent，才這樣邀請：它可以透過工作階段執行任何指令。在 [laboratory](laboratory.md) 的 host 上，它管理的是 host 上的工作階段，不是各 worker 上的。
+只有你願意讓它直接操作那台電腦的 agent，才這樣邀請：它可以透過工作階段執行任何指令。在 [laboratory](laboratory.md) 的 host 上，它管理 host 上的工作階段，也管理在各 worker 上執行的。
 
 ## agent 怎麼用
 

@@ -99,14 +99,36 @@ def test_a_task_comes_from_a_file_or_the_input_too(
     monkeypatch.setattr("sys.stdin", io.StringIO("it is piped"))
     assert kt(folder, *file, "-")[1] == "PIPED\n"
     code, out, err = kt(folder, *file, tmp_path / "missing.md")
-    assert (code, out) == (2, "") and "cannot read the task" in err
+    assert (code, out) == (2, "") and "missing.md" in err
+
+
+def test_a_task_in_the_encoding_of_the_system_arrives_whole(
+    creature, kt, model, monkeypatch, tmp_path
+):
+    # A script on Windows writes and pipes its text like this.
+    monkeypatch.setattr("locale.getpreferredencoding", lambda *_: "cp950")
+    read = ScriptEntry("READ", match="整理這份")
+    model(ScriptedLLM([read, read, ScriptEntry("LOST"), ScriptEntry("LOST")]))
+    folder, task = creature(), "整理這份筆記".encode("cp950")
+    (tmp_path / "task.txt").write_bytes(task)
+    file = ("--no-session", "--task-file")
+    assert kt(folder, *file, tmp_path / "task.txt")[1] == "READ\n"
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(task), "cp1252"))
+    assert kt(folder, *file, "-")[1] == "READ\n"
+
+
+def test_what_a_config_says_in_vain_is_told_beside_the_answer(creature, kt):
+    folder = creature(system_prompt_file="gone.md", tols=[])
+    code, out, err = kt(folder, "--no-session", "--task", "say hi")
+    assert (code, out) == (0, "OK\n")
+    assert "gone.md" in err and "`tools`" in err
 
 
 @pytest.mark.parametrize(
     ("options", "seconds", "answers", "waited"),
     [
         ((), 0.05, "Started.\nIt is released.", "Waiting for background work"),
-        (("--task-background-wait", "60"), 0.05, "It is released.", "for up to 60 s"),
+        (("--task-background-wait", "60"), 0.05, "It is released.", "up to 60 s"),
         (("--task-background-wait", "0"), 60, "Started.", ""),
         (("--task-foreground",), 0.05, "It is released.", ""),
     ],

@@ -136,7 +136,7 @@ about word counts, prefer the `wordcount` tool.
 ## 第 4 步：运行并试用
 
 ```bash
-kt run creatures/tutorial-creature --mode cli
+kt ui creatures/tutorial-creature
 ```
 
 给它一个提示：

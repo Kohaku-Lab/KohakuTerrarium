@@ -1,6 +1,7 @@
 """Which questions to the user are open, kept where lists of sessions read it."""
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 OPEN_QUESTIONS = "open_questions"
@@ -32,6 +33,12 @@ class QuestionRecordsMixin:
             None,
         )
 
+    def forked_at(self) -> float:
+        """When this session became one of its own, by a fork; 0 for any other."""
+        lineage = self.meta.get("lineage") or {}
+        made = (lineage.get("fork") or {}).get("fork_created_at")
+        return datetime.fromisoformat(made).timestamp() if made else 0.0
+
     def open_questions_noted(self) -> dict[str, list[dict[str, Any]]]:
         """Per creature, its open questions as last noted."""
         kept = self.meta.get(OPEN_QUESTIONS)
@@ -39,11 +46,12 @@ class QuestionRecordsMixin:
 
 
 def open_questions_in(meta: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Every open question ``meta`` tells of, each with its ``creature``."""
-    kept = meta.get(OPEN_QUESTIONS)
+    """Every open question of the session's creatures, each with its ``creature``."""
+    kept, there = meta.get(OPEN_QUESTIONS), meta.get("agents")
     return [
         {"creature": creature, **row}
         for creature, rows in (kept.items() if isinstance(kept, dict) else ())
+        if not there or creature in there
         for row in rows
     ]
 

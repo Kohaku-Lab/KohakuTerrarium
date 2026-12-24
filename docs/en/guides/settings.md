@@ -27,7 +27,7 @@ a guide of its own, listed at the end.
 | How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |
 | How long KT keeps its log files | Settings → **Software** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | See the folders KT uses | Settings → **Software** → **Paths** | | `kt config path` |
-| See and delete the files of deleted sessions | Settings → **Storage** | | |
+| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Storage** | | |
 | Edit a settings file by hand | Settings → **Storage** | | `kt config edit <name>` |
 | See what is open to others or runs without asking | Settings → **Check** | | |
 
@@ -46,6 +46,14 @@ Everything else on the settings pages belongs to KT and is the same everywhere.
 
 A browser shows notifications only after you allowed them there. The desktop app
 needs no such step.
+
+## The pictures of creatures
+
+KT shows each creature as a small dragon girl that acts out what it does: at work,
+waiting for you, idle, asleep. A creature gets one at random and keeps it. For a
+[Gems](gems.md#a-picture-of-your-own) you choose one, or use pictures of your own. An
+axolotl beside her is a sub-agent, a fish a command in the background. Settings →
+**Appearance** → **Pictures of creatures and Gems** hides them all.
 
 ## Files
 

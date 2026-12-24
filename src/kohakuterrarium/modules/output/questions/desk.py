@@ -65,6 +65,7 @@ class QuestionDesk:
         self._newest: dict[str, OpenQuestion] = {}
         self._granted: list[Granted] = []
         self._tasks: set[asyncio.Task] = set()
+        self._any_open = False
         # What a list of all sessions shows of the open ones, as last looked at.
         self.listed: list[dict[str, Any]] = []
         self._noted: Any = None
@@ -101,7 +102,10 @@ class QuestionDesk:
         ]
 
     def open_events(self) -> list[OutputEvent]:
-        """The open questions as they were put, for a client that comes later."""
+        """The open questions as they were put, for a client that comes later.
+
+        One ``inherited`` with a fork is listed with the session it was asked in.
+        """
         return [
             OutputEvent(
                 type=one.kind,
@@ -110,23 +114,38 @@ class QuestionDesk:
                 payload={
                     **one.spec,
                     "wait": self._waits(one.id),
-                    "asked_at": self._asked_at.get(one.id) or one.asked_at,
+                    "asked_at": self._time_of(one),
+                    **({} if self._is_own(one) else {"inherited": True}),
                 },
             )
-            for one in (self.open() if self.listed else ())
+            for one in (self.open() if self._any_open else ())
         ]
+
+    def own(self) -> list[OpenQuestion]:
+        """What is open and was asked in this session, not in the one it was forked from."""
+        return [one for one in self.open() if self._is_own(one)] if self.listed else []
+
+    def _is_own(self, question: OpenQuestion) -> bool:
+        store = getattr(self._agent, "session_store", None)
+        read = getattr(store, "forked_at", None)
+        return read is None or self._time_of(question) >= read()
+
+    def _time_of(self, question: OpenQuestion) -> float:
+        return self._asked_at.get(question.id) or question.asked_at
 
     def look(self) -> None:
         """Read again what is open, and keep it where lists of sessions find it."""
         found = self.open()
+        self._any_open = bool(found)
         self.listed = [
             {
                 "id": one.id,
                 "text": str(one.spec.get("title") or ""),
                 "wait": self._waits(one.id),
-                "asked_at": self._asked_at.get(one.id) or one.asked_at,
+                "asked_at": self._time_of(one),
             }
             for one in found
+            if self._is_own(one)
         ]
         store = getattr(self._agent, "session_store", None)
         noted = (id(store), [row["id"] for row in self.listed])

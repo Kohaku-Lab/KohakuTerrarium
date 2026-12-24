@@ -35,7 +35,11 @@ export function useSymbiont(id) {
 
   async function older() {
     const page = await symbiontsAPI.timeline(id, { before: entries.value[0]?.seq })
-    entries.value = [...page.entries.reverse(), ...entries.value]
+    // What a second press brought is there already.
+    const oldest = entries.value[0]?.seq ?? Infinity
+    const older = page.entries.filter((entry) => entry.seq < oldest).reverse()
+    if (page.entries.length && !older.length) return
+    entries.value = [...older, ...entries.value]
     more.value = page.more
   }
 

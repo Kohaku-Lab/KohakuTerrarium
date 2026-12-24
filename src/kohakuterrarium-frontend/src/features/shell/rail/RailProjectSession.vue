@@ -1,7 +1,8 @@
 <template>
   <div :data-test="`project-session-${session.name}`" :draggable="!editingName" @click.self="open" @contextmenu="onContextMenu">
-    <button type="button" class="w-full flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="row.label" @click="open">
-      <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
+    <button type="button" class="w-full flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="row.damage ? `${row.label}\n${t(`history.damage.${row.damage}`)}` : row.label" @click="open">
+      <span v-if="row.damage" class="i-carbon-warning-alt shrink-0 kt-text-micro" :class="row.damage === 'unreadable' ? 'text-coral' : 'text-amber'" data-test="project-session-damaged" />
+      <span v-else class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
       <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body text-warm-700 dark:text-warm-300" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
       <span v-if="conversation?.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
       <span v-if="away" class="shrink-0 kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="project-session-away">{{ sessionLine(useClusterStore().stoppingOf(session.name)) }}</span>
@@ -26,6 +27,7 @@ import { ElMessage } from "element-plus"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import InlineName from "@/design/InlineName.vue"
 import { historyRow, knownBy, resumeNode, whenLabel } from "@/features/history/list/historyRows"
+import { openSaved } from "@/features/history/list/openSaved"
 import { sessionMenuItems } from "@/features/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
@@ -39,7 +41,7 @@ import { loadPart } from "@/platform/pageVersion/lazyView"
 
 /**
  * One stopped project session. A click opens the conversation or resumes
- * the saved session on its last node; the right-click menu deletes its data
+ * the saved session on its last node, one that cannot be read is shown in History; the right-click menu deletes its data
  * when `deletable`, and `deleted` tells the owner to drop its cached row.
  * Other lists that show the session learn of it from the session-delete store.
  */
@@ -63,6 +65,7 @@ const menuItems = computed(() => sessionMenuItems(t))
 
 async function open() {
   if (busy.value) return
+  if (row.value.damage === "unreadable") return openSaved(row.value)
   busy.value = true
   try {
     if (props.conversation) {

@@ -55,6 +55,7 @@ MUTATIONS = {
 }
 # Their own files say what these answer.
 OF_THEIR_OWN = {
+    "GET pearls/saved-as",
     "GET memory",
     "PUT memory",
     "GET input",

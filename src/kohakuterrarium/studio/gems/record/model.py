@@ -25,6 +25,8 @@ class GemState:
     failures: int = 0
     unfinished: list[str] = field(default_factory=list)
     error: str = ""
+    # Wakes that found its session lost since it was last loaded.
+    lost: int = 0
     # The process it lives in, and whether its session is being loaded there.
     boot_id: str = ""
     loads: bool = False
@@ -38,6 +40,8 @@ class GemState:
     news_handed: list[int] = field(default_factory=list)
     # Session files it hears from: "always", or "once" until the next end.
     follows: dict[str, str] = field(default_factory=dict)
+    # What it was told of sessions on other machines; see ``ListenerState``.
+    told_elsewhere: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass

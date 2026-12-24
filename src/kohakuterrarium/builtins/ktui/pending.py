@@ -168,6 +168,13 @@ class Pending:
         """The question in one line and who asks."""
         return self.title + (f"  ({self.view.name})" if self.view.name else "")
 
+    def hold_call(self, asks: bool) -> None:
+        """Whether the call it is about waits for the answer."""
+        job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
+        if job is not None and job.ended is None:
+            job.asks = asks
+            self.view.render("tool_asks", job.job_id, asks)
+
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
         if not self.event.timeout_s:

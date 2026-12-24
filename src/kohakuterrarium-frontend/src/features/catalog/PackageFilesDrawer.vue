@@ -91,7 +91,8 @@ const _TEXT_SUFFIXES = [".yaml", ".yml", ".json", ".md", ".markdown", ".txt", ".
 const editableFiles = computed(() => files.value.filter((f) => !f.is_dir && _TEXT_SUFFIXES.some((s) => f.path.toLowerCase().endsWith(s))))
 
 async function load() {
-  if (!shown.value) return
+  const of = shown.value
+  if (!of) return
   loading.value = true
   currentFile.value = ""
   content.value = ""
@@ -99,18 +100,26 @@ async function load() {
   dirty.value = false
   saveError.value = ""
   try {
-    const [listed, known] = await Promise.all([registryAPI.listFiles(shown.value), registryAPI.parts(shown.value)])
+    const [listed, known] = await Promise.all([registryAPI.listFiles(of), registryAPI.parts(of)])
+    if (shown.value !== of) return
     files.value = listed
     about.value = known.package
     parts.value = known.parts
   } catch (e) {
+    if (shown.value !== of) return
     ElMessage.error(e?.response?.data?.detail || e.message || "load failed")
     files.value = []
     about.value = null
     parts.value = []
   } finally {
-    loading.value = false
+    if (shown.value === of) loading.value = false
   }
+}
+
+/** Tells later whether the file open now is still the open one. */
+function stillOpen() {
+  const [of, path] = [shown.value, currentFile.value]
+  return () => shown.value === of && currentFile.value === path
 }
 
 async function openFile(path) {
@@ -120,12 +129,15 @@ async function openFile(path) {
   }
   currentFile.value = path
   saveError.value = ""
+  const isOpen = stillOpen()
   try {
     const data = await registryAPI.readFile(shown.value, path)
+    if (!isOpen()) return
     content.value = data.content
     originalSha.value = data.sha256
     dirty.value = false
   } catch (e) {
+    if (!isOpen()) return
     saveError.value = e?.response?.data?.detail || e.message || "read failed"
     content.value = ""
   }
@@ -138,13 +150,17 @@ function onEdit() {
 async function save() {
   saving.value = true
   saveError.value = ""
+  const [path, text, isOpen] = [currentFile.value, content.value, stillOpen()]
   try {
-    const r = await registryAPI.writeFile(shown.value, currentFile.value, content.value, originalSha.value || null)
+    const r = await registryAPI.writeFile(shown.value, path, text, originalSha.value || null)
+    ElMessage.success(t("registry.fileSaved", { path }))
+    if (!isOpen()) return
     originalSha.value = r.sha256
-    dirty.value = false
-    ElMessage.success(t("registry.fileSaved", { path: currentFile.value }))
+    dirty.value = content.value !== text
   } catch (e) {
-    saveError.value = e?.response?.data?.detail || e.message || "save failed"
+    const problem = e?.response?.data?.detail || e.message || "save failed"
+    if (isOpen()) saveError.value = problem
+    else ElMessage.error(`${path}: ${problem}`)
   } finally {
     saving.value = false
   }

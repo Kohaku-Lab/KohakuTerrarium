@@ -96,6 +96,7 @@ class Interactions:
             return
         pending = Pending(event, router, view)
         self._place(pending)
+        pending.hold_call(True)
         if event.timeout_s:
             loop = asyncio.get_running_loop()
             self._timers[pending.id] = loop.call_later(
@@ -228,6 +229,7 @@ class Interactions:
             return
         index = self.items.index(pending)
         self.items.remove(pending)
+        pending.hold_call(False)
         timer = self._timers.pop(pending.id, None)
         if timer is not None:
             timer.cancel()

@@ -209,6 +209,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "无法读取系统提示：{error}",
     "(system prompt is empty)": "（系统提示为空）",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "模型已随消息得知以下部分。下次压缩时，它们会写进发送的提示本身：{parts}"
+    ),
     # /help
     "Available commands:": "可用的命令：",
     "Commands": "命令",
@@ -402,6 +406,10 @@ WORDS = {
     "Failed to list triggers: {error}": "无法列出触发器：{error}",
     "No active triggers.": "没有生效中的触发器。",
     "Active triggers ({n}):": "生效中的触发器（{n}）：",
+    "timer": "计时器",
+    "schedule": "定时任务",
+    "channel": "频道",
+    "context change": "上下文变化",
     # /unsent
     "{n} message was not sent: {first}": "有 {n} 条消息未发送：{first}",
     "{n} messages were not sent: {first}, …": "有 {n} 条消息未发送：{first}、…",
@@ -559,6 +567,15 @@ WORDS = {
     "size unknown": "大小未知",
     "session {id}": "会话 {id}",
     "No model is connected": "还没有连接模型",
+    "Model profile not found: {name}": "没有叫“{name}”的模型。",
+    "Unknown built-in tool: '{name}'": ("没有叫“{name}”的内置工具"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}：`system_prompt_file` 写的 {path} 不存在"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}：KT 不认识 `{key}` 这个设置；是不是 `{meant}`？"
+    ),
+    "The service of the model cannot be reached": "连不上模型的服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 连接模型，再把消息发一次。对话都还在。"
     ),

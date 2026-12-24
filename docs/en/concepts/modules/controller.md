@@ -102,8 +102,11 @@ Key invariants:
   `switch_model` API swaps the LLM provider in place. The controller
   does not care which provider it is talking to.
 - **Dynamic system prompt.** `update_system_prompt(...)` appends or
-  replaces the prompt before the next turn; the controller picks it up
-  automatically.
+  replaces the prompt from the next request on. In a conversation that is under
+  way the model reads added text beside its newest message, and the prompt itself
+  has it after the next compaction, so the provider's prompt cache stays valid. A
+  replacement builds the prompt anew at once: the old text is gone, and so is the cache
+  (see [prompt aggregation](../impl-notes/prompt-aggregation.md)).
 - **Regenerate a turn.** `regenerate_last_response()` tells the
   controller to rerun the last LLM call with current state. What came
   before that answer in the turn stays, in the conversation and on the new

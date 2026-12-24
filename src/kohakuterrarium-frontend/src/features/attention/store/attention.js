@@ -38,11 +38,15 @@ function withOpen(state, id, waits) {
   return { ...state, seen: new Set([...state.seen, id]), pending, asked }
 }
 
-/** ``state`` with the open questions of `ask` as the server names them (`{id, payload}` each). */
+/**
+ * ``state`` with the open questions of `ask` as the server names them (`{id, payload}` each).
+ * One that a fork inherited counts where it was asked, unless somebody stands still for it.
+ */
 export function adoptQuestions(state, questions) {
   const others = [...state.pending].filter((id) => !/^q_[0-9a-f]{6}-\d+$/.test(id))
   const cleared = { ...state, pending: new Set(others), asked: new Set() }
-  return questions.reduce(
+  const own = questions.filter(({ payload }) => !payload.inherited || payload.wait !== false)
+  return own.reduce(
     (now, { id, payload }) => withOpen(now, id, payload.wait !== false),
     cleared,
   )

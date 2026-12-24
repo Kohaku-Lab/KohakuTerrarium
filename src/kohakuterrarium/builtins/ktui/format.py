@@ -4,7 +4,10 @@ import json
 import re
 from typing import Any
 
+from rich.cells import cell_len, set_cell_size
+
 import kohakuterrarium.studio.setup.texts as texts
+from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.jobs.label import (
@@ -46,9 +49,11 @@ BATCH_TITLE = "tool calls"
 
 
 def one_line(text: Any, limit: int = 80) -> str:
-    """First line of ``text``, cut to ``limit`` characters."""
+    """First line of ``text``, cut to ``limit`` columns of a terminal."""
     line = str(text or "").strip().split("\n", 1)[0]
-    return line if len(line) <= limit else line[: limit - 1] + "…"
+    if len(line) <= limit and cell_len(line) <= limit:
+        return line
+    return set_cell_size(line[:limit], limit - 1).rstrip() + "…"
 
 
 def args_preview(tool: str, args: Any, limit: int = 72) -> str:
@@ -61,8 +66,12 @@ def args_preview(tool: str, args: Any, limit: int = 72) -> str:
     for key, value in args.items():
         if isinstance(value, str) and value and not key.startswith("_"):
             return one_line(value, limit)
-    shown = {k: v for k, v in args.items() if not k.startswith("_")}
-    return one_line(json.dumps(shown, ensure_ascii=False, default=str), limit)
+    shown = [
+        f"{key}={json.dumps(value, ensure_ascii=False, default=str)}"
+        for key, value in args.items()
+        if not key.startswith("_")
+    ]
+    return one_line(" ".join(shown), limit)
 
 
 def result_summary(output: Any) -> str:
@@ -105,6 +114,10 @@ def size_text(count: float) -> str:
     return f"{count:.1f} GB"
 
 
+# what tells calls of one tool apart in the labels of KT
+_JOB_ID = re.compile(r"\[[0-9a-f]{6}\]")
+
+
 def waiting_line(item: dict) -> tuple[str, str]:
     """The row (text, tone) of an event that waits for the creature's next round."""
     said = one_line(item.get("preview", ""), 70)
@@ -122,9 +135,10 @@ def waiting_line(item: dict) -> tuple[str, str]:
             if quote := item.get("quote"):
                 source += f" ↳ {quote['sender']}"
         case "job":
-            return say("  queued · result of {said}", said=said), "faint"
+            named = _JOB_ID.sub("", said)
+            return say("  queued · result of {said}", said=named), "faint"
         case kind:
-            source = sender or say(str(kind or "event"))
+            source = trigger_name(sender) or say(str(kind or "event"))
     return say("  queued · {source}: {said}", source=source, said=said), "faint"
 
 
@@ -141,7 +155,9 @@ def trigger_line(data: dict, name: str = "") -> str:
         said = " · ".join(reason(why, say) for why in whys)
         return f"⚡ {say('woke up: {why}', why=one_line(said, 100))}"
     said = one_line(content_display_text(data.get("content", "")), 100)
-    return f"⚡ {name or say('trigger')}: {said}"
+    kind = str(data.get("event_type") or "")
+    name = trigger_name(str(data.get("trigger_id") or name), kind)
+    return f"⚡ {name or say('trigger')}" + (f": {said}" if said else "")
 
 
 def page_line(data: dict) -> str:

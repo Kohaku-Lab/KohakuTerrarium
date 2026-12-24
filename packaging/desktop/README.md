@@ -35,6 +35,7 @@ platform validation.
 | `src-tauri/src/dialogs/` | the operating system's file and folder dialogs |
 | `src-tauri/src/settings.rs` | declared shell preferences, read and patched by the page |
 | `src-tauri/src/popout.rs` | session windows and their reopening at the next launch |
+| `src-tauri/src/pictures.rs` | pictures of the page: saving one, and its own window |
 | `src-tauri/src/window.rs` | main window and navigation policy |
 | `src-tauri/src/commands.rs` | native operations the app page may call (mirrors the pywebview shell) |
 | `src-tauri/src/navigation.rs` | which URLs may load in the window |

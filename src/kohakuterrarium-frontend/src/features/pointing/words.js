@@ -17,6 +17,14 @@ const LONGEST = 80
  * page knows once it shows the control. An empty list: the server or the user named it.
  */
 export const WORDS = {
+  "setting:": [],
+  "session.new": "lab.new.title",
+  "session.model": [],
+  "session.screen": [],
+  "history.search": "history.search",
+  "pearls.search": "pearl.list.search",
+  "creature.new": "studioApp.nav.new",
+  "agent.invite": ["guests.create", "guests.again"],
   "setup.way:": [],
   "setup.use:": [],
   "setup.value:": ["setup.value.address", "setup.value.key"],

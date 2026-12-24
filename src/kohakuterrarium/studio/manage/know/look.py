@@ -8,6 +8,7 @@ from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
 from kohakuterrarium.studio.manage.know.settings.page.system import machines
 from kohakuterrarium.studio.manage.know.settings.show import (
+    few_fitting,
     find,
     set_now,
     show,
@@ -53,7 +54,9 @@ async def know(service: Any, reach: Reach, place: str, name: str, search: str) -
             page = (await asyncio.to_thread(guide.find, language, page)).name
             text += f"\n\n({guide.link_to(page)} opens this page for the user.)"
     now = await set_now(here, page, search)
-    entries = [] if search else [e for e in visible(here) if e.guide == page]
+    entries = [e for e in visible(here) if e.guide == page]
+    if search:
+        entries = few_fitting(here, search)
     return await _with_controls(here, entries, f"{text}\n\n{now}" if now else text)
 
 

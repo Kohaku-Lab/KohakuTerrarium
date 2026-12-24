@@ -3,9 +3,12 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import TYPE_CHECKING, Any, Callable, Protocol
 
 from kohakuterrarium.serving.running_server import RunningServer
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.manage.views import SessionView
 
 
 @dataclass(frozen=True)
@@ -75,8 +78,8 @@ class Post:
 class Book(Protocol):
     """The manager's own side: its list, its user, and what it hears about."""
 
-    def work(self, args: dict[str, Any]) -> Outcome:
-        """Keep its list and its next time."""
+    def work(self, args: dict[str, Any], session: "SessionView | None") -> Outcome:
+        """Keep its list and its next time; ``session`` is the running one it names."""
 
     def tell(self, text: str, files: list[str]) -> Outcome:
         """Tell the user a result."""
@@ -87,16 +90,16 @@ class Book(Protocol):
         ``None`` when no place has this address.
         """
 
-    def follow(self, session_path: str, *, always: bool) -> bool:
+    def follow(self, session: "SessionView", *, always: bool) -> bool:
         """Hear from this session: until its next end, or as long as it exists.
 
         False when what it does next is no news to this manager.
         """
 
-    def unfollow(self, session_path: str) -> None:
+    def unfollow(self, session: "SessionView") -> None:
         """Hear nothing more from it; the caller itself has stopped it."""
 
-    def saw(self, session_path: str, creatures: list[str]) -> None:
+    def saw(self, session: "SessionView", creatures: list[str]) -> None:
         """It has just read the last answers of these creatures of a session."""
 
 

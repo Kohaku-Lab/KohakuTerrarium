@@ -11,7 +11,6 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.direct import (
     answer_question,
     close_question,
-    find_question,
     question_of,
     send_direct,
 )
@@ -50,14 +49,13 @@ async def test_free_words_answer_a_question_without_choices(asker):
     assert question_of(creature) is None
     question, waiting = await ask("ask_text", prompt="Which colour?")
     assert (question.text, question.choices) == ("Which colour?", ())
-    assert find_question(engine, question.id).creature is creature
+    assert question.creature is creature
     answer_question(question, "blue", user="Ruby")
     reply = await waiting
     assert (reply.values, reply.user) == ({"text": "blue"}, "Ruby")
     with pytest.raises(NotFoundError):
         answer_question(question, "red", user="Ruby")
-    with pytest.raises(NotFoundError):
-        find_question(engine, question.id)
+    assert question_of(creature) is None
 
 
 @pytest.mark.parametrize(
