@@ -56,8 +56,8 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 
 ## Dependency direction
 
-Imported by: `core/agent.py` (conditionally; `Agent._init_mcp` creates and
-attaches a manager when the config has `mcp_servers`), `builtins/tool_catalog`
+Imported by: `core/agent/mcp.py` (`make_mcp_manager`, for a config with
+`mcp_servers`), `builtins/tool_catalog`
 (via `tools.py` at import time).
 
 Imports: `mcp` SDK (optional runtime dep), `builtins.tool_catalog`
@@ -93,6 +93,6 @@ servers need the dep.
 
 ## See also
 
-- `../core/agent.py`: `_init_mcp` (attaches the manager when configured)
+- `../core/agent/mcp.py`: makes and attaches the manager; `mcp_start.py` connects beside the start of the agent
 - `../builtins/tools/`: meta-tools live alongside other builtins once
   `tools.py` is imported
