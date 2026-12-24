@@ -78,6 +78,8 @@ def _news_line(entry: dict[str, Any]) -> str:
     where = (
         f'{entry["session"]} "{cut(entry["title"], 60)}": ' if entry["title"] else ""
     )
+    if entry.get("place"):
+        where = f"{entry['place']}: "
     text = f' > "{entry["text"]}"' if entry.get("text") else ""
     choices = entry.get("choices")
     options = f" [{' | '.join(choices)}]" if choices else ""

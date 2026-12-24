@@ -382,6 +382,50 @@ class TestCleaning:
         )
         assert '- radio "Free" [checked] [ref=e25]' in text
 
+    def test_a_box_that_is_not_ticked_says_so(self):
+        nodes = snap.clean(
+            snap.parse(
+                '- checkbox "News" [checked] [ref=e1] [cursor=pointer]\n'
+                '- checkbox "Keep the price" [ref=e2] [cursor=pointer]\n'
+                '- checkbox "All rows" [checked=mixed] [ref=e3]\n'
+                '- radio "Free" [ref=e4]:\n  - text: 0 EUR\n'
+                '- switch "Dark" [disabled] [ref=e5]\n'
+                '- menuitemcheckbox "Ruler" [ref=e6]\n'
+                '- button "Save" [ref=e7]'
+            )
+        )
+        text = snap.to_text(nodes)
+        assert text.splitlines() == [
+            '- checkbox "News" [checked] [ref=e1]',
+            '- checkbox "Keep the price" [not checked] [ref=e2]',
+            '- checkbox "All rows" [checked=mixed] [ref=e3]',
+            '- radio "Free" [not checked] [ref=e4]:',
+            "  - text: 0 EUR",
+            '- switch "Dark" [disabled] [not checked] [ref=e5]',
+            '- menuitemcheckbox "Ruler" [not checked] [ref=e6]',
+            '- button "Save" [ref=e7]',
+        ]
+        assert snap.to_text(snap.parse(text)) == text
+
+    def test_the_title_of_a_folded_group_can_be_clicked(self):
+        nodes = snap.clean(
+            snap.parse(
+                "- main [ref=e1]:\n"
+                "  - group [ref=e2]:\n"
+                '    - generic "Filters" [ref=e3]\n'
+                "  - group [ref=e4]:\n"
+                '    - generic "Dates" [ref=e5]\n'
+                "    - generic [ref=e6]:\n"
+                "      - text: From\n"
+                '      - textbox "Day" [ref=e7]\n'
+                '  - generic "A plain name" [ref=e8]: words'
+            )
+        )
+        refs = snap.index_refs(nodes)
+        assert {"e3", "e5", "e7"} <= set(refs)
+        assert "e8" not in refs
+        assert '- generic "Filters" [ref=e3]' in text_of(nodes, interactive=True)
+
     @pytest.mark.parametrize("name", NAMES)
     def test_cleaning_shrinks_every_fixture(self, name):
         raw = recorded(name)

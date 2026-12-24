@@ -12,6 +12,7 @@ A message that was sent, and one that waits, is changed and given pictures and f
 What the creature wrote is kept as a pearl and found on the page of the pearls, by a click
 in the sidebar, the bar of a phone, or an older link.
 The size of the text of single places stays as they set it.
+While the model does not answer, the page says when it is asked again.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
 the creature itself reads that name as its own. They find the session again by
@@ -65,6 +66,10 @@ SCRIPT = [
         "chunk_size": 2,
         "delay_per_chunk": 0.2,
     },
+    {"match": "Is the line dead", "response": "It was", "breaks": True},
+    {"match": "left off", "response": " only asleep."},
+    {"match": "Dead again", "response": "", "breaks": True},
+    {"match": "left off", "response": "Awake again."},
     {
         "match": "Write the plan",
         "response": "```markdown\n# Plan of the day\n\nMinutes first.\n```",
@@ -262,6 +267,42 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         return page.locator(".kt-conversation-list").last.evaluate(
             "list => [list.offsetWidth, list.offsetHeight, list.getBoundingClientRect().top]"
         )
+
+    def the_service_is_away(server):
+        """The creature waits for its model and says so; the person has it ask at once,
+        then gives up, goes on later, and switches the waiting off."""
+        waits = page.locator(".kt-transcript-processing.is-still:visible")
+        clock = page.locator("[data-test=conversation-rail] .i-carbon-time:visible")
+        say("Is the line dead?")
+        for again in (False, True):
+            if again:
+                page.reload()
+            waits.get_by_text(re.compile(r"1 of 20")).wait_for(timeout=SHOWN)
+            clock.first.wait_for(timeout=SHOWN)
+        answer("Try now")
+        shows("only asleep.")
+        waits.wait_for(state="hidden", timeout=SOON)
+        say("Dead again?")
+        waits.wait_for(timeout=SHOWN)
+        answer("Stop trying")
+        page.locator("[data-test=turn-go-on]").click(timeout=SHOWN)
+        shows("Awake again.")
+        page.locator("[data-test=rail-settings]").click()
+        page.get_by_role("button", name="Providers", exact=True).click()
+        row = page.locator("[data-test=outage-openai]")
+        tries = row.get_by_role("spinbutton").first
+        tries.fill("7", timeout=SHOWN)
+        tries.press("Enter")
+
+        def saved(**fields):
+            rows = server.get("/api/settings/backends")["backends"]
+            [openai] = [one for one in rows if one["name"] == "openai"]
+            return fields.items() <= openai["outage"].items()
+
+        wait_until_sync(lambda: saved(tries=7, enabled=True), what="seven tries")
+        row.locator(".el-switch").click()
+        wait_until_sync(lambda: saved(tries=7, enabled=False), what="no waiting")
+        page.locator("[data-tab-id^='attach:']").click()
 
     def the_creature_answers_the_pointer(figure):
         """Once for each time the pointer comes to it; what is under it gets the pointer."""
@@ -482,6 +523,14 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         search = page.locator("[data-test=pearls-search]")
         search.fill("no such thing")
         page.locator("[data-test=pearls-empty]").wait_for(timeout=SHOWN)
+        page.keyboard.press("Control+k")
+        page.locator("[data-test=palette-input]").fill("plan of the")
+        page.locator("[data-test=find-pearls]").get_by_text("Plan of the day").click()
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+        page.locator("[data-test=rail-nav-pearls]").click()
+        search.fill("minutes first")
+        plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
         search.fill("plan of")
         plan.click(timeout=SHOWN)
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
@@ -503,6 +552,25 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         phone.go_back()
         plan.wait_for(timeout=SHOWN)
         phone.close()
+
+        # Deleted, taken back, and deleted for good by a window that closes at once.
+        window = browser.new_page(locale="en-US")
+        window.on("pageerror", lambda error: errors.append(str(error)))
+        window.goto(f"{server.url}/?open=pearls")
+        plan = window.locator(".pearl-place", has_text="Plan of the day")
+        plan.hover(timeout=SHOWN)
+        plan.get_by_role("button", name="Delete").click()
+        plan.wait_for(state="detached", timeout=SOON)
+        window.locator("[data-test=toast-action]").click()
+        plan.hover(timeout=SOON)
+        assert server.get("/api/pearls")["total"] == 1
+        plan.get_by_role("button", name="Delete").click()
+        plan.wait_for(state="detached", timeout=SOON)
+        window.goto("about:blank")
+        wait_until_sync(
+            lambda: server.get("/api/pearls")["total"] == 0, what="the deletion"
+        )
+        window.close()
 
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
@@ -617,6 +685,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
         they_change_what_they_sent(server)
+        the_service_is_away(server)
         a_pearl_is_one_click_away(server)
 
         # In the workspace the letters of the files are too small: the tree gets

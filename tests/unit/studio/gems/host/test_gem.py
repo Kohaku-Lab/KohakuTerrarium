@@ -211,6 +211,21 @@ async def test_news_of_a_failed_wake_is_told_again_but_does_not_hurry(life, ruby
     assert len(life.wakes(start)) == 2
 
 
+async def test_a_wake_outlasts_a_silent_service(life, ruby):
+    """The time without an answer is none of the longest time a turn may take."""
+    ruby.session.creature.agent.outage.own = {"tries": 0}
+    ruby.gem.settings.longest_turn_hours = 1
+    life.minds.silent = True
+    start = life.clock.now()
+    ruby.wake_now()
+    await life.pass_time(5 * HOUR)
+    assert ruby.state() == "working" and life.wakes(start) == []
+    life.minds.silent = False
+    await life.pass_time(15 * 60)
+    (wake,) = life.wakes(start)
+    assert wake["outcome"] == "done" and wake["ended"] - start > 5 * HOUR
+
+
 async def test_talking_to_the_user_is_no_wake_and_none_begins_meanwhile(life, ruby):
     life.minds.hold = asyncio.Event()
     creature = ruby.session.creature

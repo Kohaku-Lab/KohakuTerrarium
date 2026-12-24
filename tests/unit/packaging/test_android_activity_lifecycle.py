@@ -1,6 +1,9 @@
 """Regression contracts for the packaged Android Activity lifecycle."""
 
+import re
 from pathlib import Path
+
+from kohakuterrarium.serving.ending import PHONE_REQUESTS_SECONDS
 
 _ACTIVITY = (
     Path(__file__).resolve().parents[3]
@@ -35,3 +38,10 @@ class TestAndroidActivityLifecycle:
         assert "mainHandler.removeCallbacksAndMessages(null)" in on_destroy
         assert "destroyed || isDestroyed() || webView == null" in load_frontend
         assert "if (destroyed) return" in source
+
+    def test_the_service_waits_longer_than_open_requests_alone(self) -> None:
+        """Else the process may go before the server has begun to save the sessions."""
+        source = _ACTIVITY.with_name("KohakuHostService.java").read_text("utf-8")
+        waits = re.findall(r"_WAIT_MS = (\d+);", source)
+        assert len(waits) == 2
+        assert min(map(int, waits)) >= (PHONE_REQUESTS_SECONDS + 2) * 1000

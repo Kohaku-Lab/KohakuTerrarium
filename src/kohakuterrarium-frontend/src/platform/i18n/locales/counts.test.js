@@ -16,6 +16,7 @@ const SEVERAL = {
 const NEVER_ONE = new Set([
   "chat.inlineUi.firstRows",
   "graph.confirm.splits",
+  "pearl.delete.sessions",
   "touch.ask.readAll",
   "touch.files.turn",
   "touch.graph.splits",

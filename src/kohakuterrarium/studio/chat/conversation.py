@@ -42,6 +42,17 @@ class TurnOver:
     with_user: bool = True
 
 
+@dataclass(frozen=True)
+class HasRead:
+    """The creature goes on after words of the user, so it knows them."""
+
+    event: int
+
+
+# What a creature does itself.
+GOES_ON = ("assistant_round_start", "text_chunk", "tool_call", "subagent_call")
+
+
 class Conversation:
     """Reads events in order and keeps what belongs to user and creature.
 
@@ -57,6 +68,8 @@ class Conversation:
         self._to_user = False
         # Whether the user has written and has no answer yet.
         self._asked = False
+        # Whether the creature has done nothing since the user wrote.
+        self._unread = False
         # Jobs that were started for the user.
         self._jobs: set[str] = set()
         # Where another object can go on: the end of the last whole turn.
@@ -68,17 +81,20 @@ class Conversation:
         self._error = self._stop = False
         self._answered = False
 
-    def read(self, events: Iterable[dict[str, Any]]) -> list[Said | TurnOver]:
+    def read(self, events: Iterable[dict[str, Any]]) -> list[Said | HasRead | TurnOver]:
         """What the next events of the session say."""
-        said: list[Said | TurnOver] = []
+        said: list[Said | HasRead | TurnOver] = []
         for event in events:
             number = int(event.get("event_id") or 0)
             carried = is_carried(event)
             found = [] if carried else said
+            if self._unread and event.get("type") in GOES_ON:
+                self._unread = False
+                found.append(HasRead(number))
             match event.get("type"):
                 case "user_input" | "user_input_injected":
                     self._to_user, self._answered = True, False
-                    self._asked = True
+                    self._asked = self._unread = True
                     key = str(event.get("pending_id") or "")
                     text = user_words(event.get("content"))
                     found.append(Said(number, text, by_user=True, key=key))

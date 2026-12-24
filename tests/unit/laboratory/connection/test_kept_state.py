@@ -22,8 +22,7 @@ from tests.unit.laboratory.connection.test_artifacts import running
 
 pytestmark = pytest.mark.timeout(60)
 
-# What a copy makes for itself, reads out of the events or gets with them, and what is
-# only true of one process.
+# What a copy makes for itself, reads out of the events or gets with them.
 STAY = (
     "embedding_config",
     "summary:turns",
@@ -37,8 +36,6 @@ STAY = (
     "alice:open_text",
     "alice:open_text:0",
     "team_note:abc",
-    "run:alice",
-    "typed:alice",
 )
 
 
@@ -111,6 +108,8 @@ async def test_every_row_goes_but_those_that_belong_to_one_file(tmp_path, at_hos
             state.put_many([("alice:pinned_context", [1]), ("alice:new_kind", "x")])
             state.update({"alice:known_files": [["a.txt", True]]})
             state.setdefault("attach_seq:alice:critic", 2)
+            state["run:alice"] = {"state": "stopped"}
+            state["typed:alice"] = [{"content": "waits"}]
             for key in STAY:
                 state[key] = ["of this file"]
             goes = {
@@ -119,6 +118,8 @@ async def test_every_row_goes_but_those_that_belong_to_one_file(tmp_path, at_hos
                 "alice:new_kind": "x",
                 "alice:known_files": [["a.txt", True]],
                 "attach_seq:alice:critic": 2,
+                "run:alice": {"state": "stopped"},
+                "typed:alice": [{"content": "waits"}],
             }
             await agrees(goes)
 

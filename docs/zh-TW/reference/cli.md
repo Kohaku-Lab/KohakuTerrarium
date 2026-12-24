@@ -406,6 +406,14 @@ kt config provider add [name]
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+供應商的[服務沒有回應時](configuration.md#服務沒有回應時)，生物怎麼做。不給名稱時列出你能用的供應商，只給名稱時顯示那一個。`--tries 0` 表示沒有上限，`default` 回到預設值。修改從下一次出問題時開始生效，執行中的生物也一樣。
+
 #### `kt config provider delete`
 
 ```
@@ -697,7 +705,7 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 綁定 host。 |
 | `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。 |
-| `--dev` | flag |（無）| 只起 API (前端自己用 `vite dev` 起)。 |
+| `--dev` | flag |（無）| 不需要先 build 前端（另外執行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | | |
 
 ### `kt app`
@@ -728,7 +736,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 綁定 host。 |
 | `--port` | int | `8001` | 綁定 port。 |
-| `--dev` | flag |（無）| 只起 API，同 `kt web`。 |
+| `--dev` | flag |（無）| 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 | `-f`、`--foreground` | flag |（無）| 在這個終端機裡執行，不 detach。`status` 與 `stop` 也找得到它。 |
 | `--no-resume` | flag |（無）| 不還原 server 上次停止時正在執行的工作階段。 |
@@ -842,14 +850,14 @@ kt host [flags]
 把這台機器以 worker 身分連到 lab host，在前景執行。
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--host` | URL |（無）| host 的 `--lab-bind` 位址，例如 `ws://192.168.1.10:8100`。 |
 | `--token` | str |（無）| host 的 `--lab-token`。 |
-| `--name` | str |（無）| 這個 worker 的名稱，在 host 上必須唯一。 |
+| `--name` | str | 這台電腦的名稱 | 這個 worker 的名稱，在 host 上必須唯一。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 這個 worker 的設定目錄：金鑰、OAuth token、profile、工作階段。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 工作階段檔的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |

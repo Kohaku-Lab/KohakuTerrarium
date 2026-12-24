@@ -23,12 +23,17 @@ import ScreenSide from "./ScreenSide.vue"
 let wrapper
 let session
 
-function open(payload = {}, names = ["alice", "bob"]) {
+/** `screens` gives the places of a creature by its name. */
+function open(payload = {}, names = ["alice", "bob"], screens = {}) {
   const Host = defineComponent({
     setup() {
       session = provideSessionV2(
         createSessionV2({
-          instance: ref({ id: "g1", creatures: names.map((name) => ({ name })), channels: [] }),
+          instance: ref({
+            id: "g1",
+            creatures: names.map((name) => ({ name, screens: screens[name] })),
+            channels: [],
+          }),
           instanceId: ref("g1"),
           chat: reactive({ activeTab: "alice", _rootSourceName: "alice" }),
         }),
@@ -51,6 +56,7 @@ const state = (more = {}) => ({
   size: [1280, 800],
   holder: "creature",
   waiting: false,
+  doing: false,
   ...more,
 })
 const PLACES = { type: "places", place: "linux.docker", places: ["linux.docker"] }
@@ -74,31 +80,65 @@ afterEach(() => {
 })
 
 describe("ScreenSide", () => {
-  it("shows the screen of the creature it was opened for, and starts a desktop only on request", async () => {
+  it("shows the screen of the creature it was opened for and starts it once by itself", async () => {
     open({ creature: "bob" })
     expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")
     await say(PLACES, state({ running: false, size: [] }))
     expect(part("screen-picture").exists()).toBe(false)
-    expect(socket().sent).toEqual([])
-    await part("[data-action='start']").trigger("click")
     expect(socket().sent).toEqual([{ type: "start" }])
     expect(part("screen-said").text()).toContain("starts")
     await say(state(), FRAME)
     expect(part("screen-picture").attributes("src")).toBe("data:image/jpeg;base64,AAAA")
+    // one that ended while it was shown waits for the user
     await say(state({ running: false }))
     expect(part("screen-picture").exists()).toBe(false)
+    expect(socket().sent).toHaveLength(1)
+    await part("[data-action='start']").trigger("click")
+    expect(socket().sent).toHaveLength(2)
   })
 
-  it("sends mouse and keys only while the user has them", async () => {
+  it("has a tab for every screen of the session", async () => {
+    const both = ["linux.docker", "android"]
+    open({}, ["alice", "bob", "carol"], { bob: ["linux.docker"], carol: both })
+    // alice, whose conversation is open, has none
+    expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")
+    await say(PLACES, state())
+    const tabs = wrapper.findAll("[data-test='screen-tab']")
+    expect(tabs.map((tab) => tab.text())).toEqual([
+      "bob",
+      "carol · Linux desktop in Docker",
+      "carol · Android phone",
+    ])
+    expect(tabs.map((tab) => tab.attributes("aria-selected"))).toEqual(["true", "false", "false"])
+    await tabs[2].trigger("click")
+    expect(socket().path).toBe("/ws/sessions/g1/creatures/carol/screen?place=android")
+  })
+
+  it("takes mouse and keys at once, but during a list of steps only after taking over", async () => {
     open()
     await say(PLACES, state(), FRAME)
     const picture = part("screen-picture")
     picture.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 400 })
+    // crossing the picture is no use of it
+    await picture.trigger("pointermove", { clientX: 5, clientY: 5 })
+    vi.advanceTimersByTime(100)
+    expect(socket().sent).toEqual([])
     await picture.trigger("pointerdown", { clientX: 10, clientY: 10, button: 0 })
+    await picture.trigger("pointerup", { clientX: 10, clientY: 10, button: 0 })
+    expect(socket().sent.map((one) => one.step.do)).toEqual(["down", "up"])
+    await say(state({ holder: "user", in_passing: true }))
+    expect(part("screen-held").exists()).toBe(false)
+    await say(state({ holder: "user", in_passing: true, waiting: true }))
+    expect(part("screen-held").text()).toContain("alice waits")
+
+    socket().sent.length = 0
+    await say(state({ doing: true }))
+    expect(part("screen-busy").text()).toContain("alice")
+    await picture.trigger("pointerdown", { clientX: 10, clientY: 10, button: 0 })
+    await part("screen-keys").trigger("keydown", { key: "a" })
     expect(socket().sent).toEqual([])
     await part("[data-action='take']").trigger("click")
-    await say(state({ holder: "user", waiting: true }))
-    expect(part("screen-held").text()).toContain("alice waits")
+    await say(state({ holder: "user", in_passing: false, waiting: true }))
     await picture.trigger("pointerdown", { clientX: 10, clientY: 10, button: 0 })
     for (const clientX of [20, 30, 40])
       await picture.trigger("pointermove", { clientX, clientY: 10 })

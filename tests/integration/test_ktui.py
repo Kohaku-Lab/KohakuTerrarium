@@ -43,6 +43,7 @@ from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui import remote as ktui_remote
+from kohakuterrarium.builtins.ktui.notices import KEYED
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.setup import lessons
 from kohakuterrarium.builtins.ktui.words import WORDS, say
@@ -65,6 +66,7 @@ from kohakuterrarium.modules.tool.base import (
     ExecutionMode,
     ToolResult,
 )
+from kohakuterrarium.session import typed_inputs
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
@@ -1142,6 +1144,9 @@ class TestKtuiWorkflow:
         script = [
             ScriptEntry("[/echo]ping[echo/]", match="hello"),
             ScriptEntry("direct done", match="echoed:ping"),
+            ScriptEntry("", match="wake up", breaks=True),
+            ScriptEntry("", match="wake up", breaks=True),
+            ScriptEntry("awake now", match="wake up"),
             ScriptEntry(
                 'Here is the plan.\n\n<ui title="Plan cost">\n'
                 '<state seats={8} plan="team"/>\n'
@@ -1192,6 +1197,18 @@ class TestKtuiWorkflow:
             seen = _seen(app)
             assert "hello there" in seen
             assert "✓ echo" in seen and "echoed:ping" in seen, seen
+
+            # the model's service is away: ktui says when it is asked again, alt+t asks now
+            await _type(app, "wake up")
+            for nth in (1, 2):
+                again = f"({nth} of 20)"
+                await _until(lambda: again in "\n".join(app.screen()), again)
+                assert "alt+t try now" in _key_line(app), _key_line(app)
+                app.inject({"key": "alt+t"})
+            await _until(lambda: "awake now" in _seen(app), "the answer at last")
+            await _until(
+                lambda: "of 20" not in "\n".join(app.screen()), "the line gone"
+            )
 
             # ktui reports kt.ui, so the model is taught <ui>, and a block in a reply is drawn
             await _type(app, "ui please")
@@ -2402,6 +2419,7 @@ class TestKtuiWorkflow:
             ),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
+            ScriptEntry("", match="nobody there", breaks=True),
             ScriptEntry("it was stopped"),
         ]
         llm = ScriptedLLM(script)
@@ -2667,6 +2685,14 @@ class TestKtuiWorkflow:
         lines = _Lines(shell, app, tmp_path, monkeypatch)
         await lines.one_after_the_other()
 
+        # the server's model is away, which the server tells; alt+x stops the trying there
+        await _type(app, "nobody there?")
+        await _until(lambda: "(1 of 20)" in screen(), "the wait in the server")
+        app.inject({"key": "alt+x"})
+        await _until(lambda: not shell.is_busy(shell.focused), "the turn given up")
+        await _until(lambda: "(1 of 20)" not in screen(), "the line gone")
+        await _until(lambda: "ConnectionError" in screen(), "what was wrong")
+
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
         await _until(lambda: "[✓] repeat_guard" in screen(), "the plugins")
@@ -2814,6 +2840,7 @@ async def _load_older(app: App, shell: KtuiShell) -> None:
 
 async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
     """The message ``asked`` is asked again with ``more`` behind it."""
+    await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
     messages = shell.focused.view.messages
     node = next(i for i, m in messages.items() if m.text == asked)
     shell.messages.handle("msg:edit", node)
@@ -2899,6 +2926,15 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         "get_events",
         lambda name, **k: whole.append(name) or read(name, **k),
     )
+    store, written_down = solo.agent.session_store, asyncio.Event()
+    on_disk = store.run
+
+    async def slow_disk(act, *args, **options):
+        if act is typed_inputs.settle:
+            await written_down.wait()
+        return await on_disk(act, *args, **options)
+
+    monkeypatch.setattr(store, "run", slow_disk)
     app = App(
         backend="test",
         size=(100, 30),
@@ -2943,7 +2979,9 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         assert "no channels" in screen(), "it was loaded away"
         assert await _up_to(app, "Question 0.") == list(range(130))
 
+        # The answer is there, but that its message had a turn is not written down yet.
         await _edit(app, shell, "Question 60.", " Or not?")
+        written_down.set()
         await _until(lambda: "Another way." in screen(), "the new answer")
         await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
         assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
@@ -3094,6 +3132,8 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         first = (await _up_to(app, "older turns not shown"))[0]
         assert first > 0
         await session.drop()
+        await _until(lambda: "reconnected" in screen(), "that the link is back")
+        assert not KEYED or "connection lost" not in screen()
         await _until(lambda: len(drawn) == 2, "the link again")
         while "older turns not shown" in screen():
             await _load_older(app, shell)

@@ -14,6 +14,8 @@ from kohakuterrarium.llm.recovery.outcome import (
 class ReportedStreamError(LLMError):
     """An error that a provider reported inside an answer it had started."""
 
+    reported = True
+
     def __init__(self, error: Any) -> None:
         self.body = error if isinstance(error, dict) else {}
         message = self.body.get("message")

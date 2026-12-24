@@ -12,7 +12,6 @@ from fastapi import FastAPI
 from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.idle import end_idle_nodes
-from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
 from kohakuterrarium.api.boot_restore import (
     restore_on_boot,
     settle_rows,
@@ -20,13 +19,10 @@ from kohakuterrarium.api.boot_restore import (
 )
 from kohakuterrarium.api.deps import (
     _session_dir,
-    node_of,
     open_shared,
     stop_shared,
 )
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
-from kohakuterrarium.laboratory._internal.door import Door
-from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
@@ -34,16 +30,10 @@ from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
 )
-from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.config_dir import speaks_from
-from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
-
-WebSocketTransport = deferred(
-    "kohakuterrarium.laboratory._internal.transport.ws:WebSocketTransport"
-)
 
 logger = get_logger(__name__)
 
@@ -109,8 +99,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     if not has_accounts:
         await open_shared()
         parts.stops_with("node", stop_shared)
-    if app.state.lab_mode == "lab-host":
-        await _open_door(app, parts)
+    parts.stops_with("machines", app.state.joining.stop)
+    await app.state.joining.start()
     mark_startup(
         "api_lifespan_ready",
         surface=os.environ.get("KT_STARTUP_SURFACE", "web"),
@@ -162,32 +152,4 @@ def _read_index(session_dir: Path) -> Callable[[], Awaitable[None]]:
     return end
 
 
-async def _open_door(app: FastAPI, parts: _Parts) -> None:
-    """Let workers connect at the laboratory address of the app."""
-    tokens = WorkerTokens(app.state)
-
-    async def host_of(token: str) -> HostEngine | None:
-        try:
-            user = await asyncio.to_thread(tokens.account_of, token)
-        except UnknownTokenError:
-            return None
-        node = await asyncio.to_thread(node_of, app.state, user)
-        return await node.open()
-
-    host, port = parse_bind(app.state.lab_bind)
-    app.state.lab_door = door = Door(WebSocketTransport(), host_of)
-    await door.open(host, port)
-    parts.stops_with("door", door.close)
-    host_api.announce(port, host_api.LAB)
-    parts.stops_with("announcement", lambda: host_api.withdraw(port))
-
-
-def parse_bind(bind: str) -> tuple[str, int]:
-    """Parse ``host:port`` into a tuple; ``port == 0`` selects ephemeral."""
-    if ":" not in bind:
-        raise ValueError(f"invalid lab bind {bind!r}; expected host:port")
-    host, _, port_str = bind.rpartition(":")
-    return host, int(port_str)
-
-
-__all__ = ["lifespan", "parse_bind"]
+__all__ = ["lifespan"]

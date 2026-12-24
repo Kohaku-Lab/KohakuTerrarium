@@ -3,6 +3,7 @@ import { expect, it } from "vitest"
 import {
   INDENT,
   freePlace,
+  isUnder,
   lineEnds,
   placeInside,
   sizeAt,
@@ -22,6 +23,16 @@ it.each([
   ["she changes the end when a name comes over hers", [words(120, 60)], "right", "left"],
 ])("covers no words of another card: %s", (_, taken, now, end) => {
   expect(freePlace(card, figure, taken, now)?.side || "").toBe(end)
+})
+
+it.each([
+  ["on the upper edge", { side: "left" }, { y: 130 }, true],
+  ["at the other end of the edge", { side: "right" }, { y: 130 }, false],
+  ["beside the card she stands in", { side: "right", inside: true }, { y: 276 }, false],
+  ["over the card she stands in", { side: "right", inside: true }, { x: 100, y: 260 }, true],
+])("a dragged card comes under her or not: %s", (_, at, dragged, under) => {
+  const other = { x: 0, width: 90, height: 60, ...dragged }
+  expect(isUnder([other], card, { ...figure, out: 0, ...at })).toBe(under)
 })
 
 it("counts the helpers beside her", () => {

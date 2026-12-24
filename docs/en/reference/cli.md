@@ -470,6 +470,17 @@ Same fields as `add`, pre-filled from the current entry.
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+What a creature does [while the service of a provider does not
+answer](configuration.md#while-a-service-does-not-answer). Without a name it lists the
+providers you can use, with a name alone that provider. `--tries 0` has no end, `default` brings
+the defaults back. A change holds from the next fault on, for running creatures too.
+
 #### `kt config provider delete`
 
 ```
@@ -803,7 +814,7 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
 | `--port` | int | `8001` | Bind port. Auto-increments if busy. |
-| `--dev` | flag | (none) | API-only (serve frontend separately via `vite dev`). |
+| `--dev` | flag | (none) | Start without a built page (run `vite dev` separately). |
 | `--log-level` | as `kt run` | | |
 
 ### `kt app`
@@ -838,7 +849,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
 | `--port` | int | `8001` | Bind port. |
-| `--dev` | flag | (none) | API only, as `kt web`. |
+| `--dev` | flag | (none) | As `kt web`. |
 | `--log-level` | as `kt run` | | |
 | `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. `status` and `stop` find it there too. |
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
@@ -961,14 +972,14 @@ kt host [flags]
 Connect this machine to a lab host as a worker, in the foreground.
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--host` | URL | (none) | The host's `--lab-bind` address, e.g. `ws://192.168.1.10:8100`. |
 | `--token` | str | (none) | The host's `--lab-token`. |
-| `--name` | str | (none) | This worker's name, unique on the host. |
+| `--name` | str | name of this computer | This worker's name, unique on the host. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this worker: keys, OAuth tokens, profiles, sessions. |
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
 | `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |

@@ -29,7 +29,7 @@ CLI 入口在 `cli/run.py:run_agent_cli()`。它会验证配置文件路径、�
 
 Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前 provider 不支持的 provider-native 工具，再自动注入该 provider 声明的 provider-native 工具 (除非生物明确退出)。
 
-`await agent.start()` (`core/agent/startup.py`) 会启动输入与输出模块、在需要时接上 TUI callback、启动 trigger manager、接完成事件的 callback、初始化 MCP (连接到 server 并把工具描述塞进 prompt)、初始化 `CompactManager`、加载插件、发布 session info，最后启动终止条件检查器。
+`await agent.start()` (`core/agent/startup.py`) 会启动输入与输出模块、在需要时接上 TUI callback、启动 trigger manager、接完成事件的 callback、开始在旁边连接 MCP server (`core/agent/mcp_start.py`)、初始化 `CompactManager`、加载插件、发布 session info，最后启动终止条件检查器。
 
 `await agent.run_forever()` (`core/agent/turn/drive.py`) 是自主主循环：如果是 resume，就先重放 session 事件、还原触发器、发出 startup trigger，然后进入循环：`event = await input.get_input()` → `_process_event(event)`。(`agent.run(content)` 不是主循环，而是有类型的单轮驱动，返回 `TurnResult`；`run_stream` 是它的流式传输版本。) `stop()` 会反向拆掉每个东西。代理拥有这些字段：`llm`、`registry`、`executor`、`session`、`environment`、`subagent_manager`、`output_router`、`controller`、`input`、`trigger_manager`、`compact_manager`、`plugins`。
 
@@ -235,7 +235,7 @@ Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_ch
 
 `mcp/client.py:MCPClientManager.connect(cfg)` 开一个 stdio 或 HTTP MCP session、调用 `session.initialize()`、通过 `list_tools` 探索工具、结果缓存到 `self._servers[name]`。`disconnect(name)` 清理。
 
-代理启动时，MCP 连接完成之后，代理会调用 `_inject_mcp_tools_into_prompt()`。默认（`mcp_tool_listing: compact`）会建一段有界的「Available MCP Tools」块，只包含每台已连接 server 的名称、instructions 第一个非空行与探索指引；设为 `full` 则列出每个 server、工具与参数。运行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新同一块。代理通过内置的 `mcp_call(server, tool, args)` meta 工具调用 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。`mcp_list_resources(server)` 与 `mcp_read_resource(server, uri)` 通过同一个 session 按需读取资源。
+每台配置好的 server 连上后，会注册 meta 工具并刷新 prompt 块；第一个回合会等这些 server（`McpStart.wait`）。默认（`mcp_tool_listing: compact`）会建一段有界的「Available MCP Tools」块，只包含每台已连接 server 的名称、instructions 第一个非空行与探索指引；设为 `full` 则列出每个 server、工具与参数。运行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新同一块。代理通过内置的 `mcp_call(server, tool, args)` meta 工具调用 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。`mcp_list_resources(server)` 与 `mcp_read_resource(server, uri)` 通过同一个 session 按需读取资源。
 
 Transport：`stdio` (子进程走 stdin/stdout) 与 `streamable_http`、`http` / `sse`。
 

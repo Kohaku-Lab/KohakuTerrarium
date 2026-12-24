@@ -17,25 +17,29 @@ tags:
 把生物托管在帶 session 檔的 `Terrarium` 裡、用 `SessionReader`
 把工作階段讀回來，最後恢復它。
 
-**先備知識：** [第一隻生物](first-creature.md)。套件要裝成
-可以 `import kohakuterrarium` 的模式。
+**先備知識：** Python 3.12 以上，看得懂 `async` 和 `await`。
 
 在這個框架裡，agent 不是設定檔，而是一個 Python 物件。
 設定檔只是描述它；`Agent.build(...)` 建構一個由你持有的實例。
 心智模型見
 [agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
 
-## 步驟 1：Editable 安裝
+## 步驟 1：安裝
 
-目標：讓你的 venv import 得到 `kohakuterrarium`。
+目標：你的程式能 `import kohakuterrarium`，並且有一個會回答的模型。
 
-從 repo 根目錄：
+在你的程式使用的 Python 環境裡：
 
 ```bash
-uv pip install -e .[dev]
+pip install kohakuterrarium
+kt setup                 # 連接一個模型
+kt install @kt-biome     # 下面用到的生物
 ```
 
-`[dev]` extras 會帶進之後可能用得到的測試輔助工具。
+用一行指令安裝的那一份有自己的環境，你的程式 `import` 不到。
+
+要改 KohakuTerrarium 本身，就改裝原始碼：在 repo 根目錄執行
+`uv pip install -e ".[dev]"`。
 
 ## 步驟 2：一個 agent、一個輪次
 

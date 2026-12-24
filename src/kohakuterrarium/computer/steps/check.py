@@ -10,6 +10,7 @@ from kohakuterrarium.computer.steps.kinds import (
     CONDITION,
     CONDITIONS,
     FIELDS,
+    FORM,
     KINDS,
     LANGUAGES,
     NUMBER,
@@ -19,6 +20,8 @@ from kohakuterrarium.computer.steps.kinds import (
     STEPS,
     WHOLE,
 )
+from kohakuterrarium.utils.steps.conditions import ConditionError, one_condition
+from kohakuterrarium.utils.steps.words import COMPUTER, WordsError, own_words
 
 # Models fill unused fields with these.
 EMPTY = (None, "", [], {})
@@ -54,7 +57,8 @@ def checked_steps(
     if reader.faults:
         more = len(reader.faults) - MAX_FAULTS
         shown = reader.faults[:MAX_FAULTS]
-        raise StepListError(shown + ([f"and {more} more"] if more > 0 else []))
+        shown += [f"and {more} more"] if more > 0 else []
+        raise StepListError(shown + ([reader.form] if reader.form else []))
     return steps
 
 
@@ -74,6 +78,8 @@ class _Reader:
 
     def __init__(self, size: tuple[int, int], kinds: frozenset[str]) -> None:
         self.faults: list[str] = []
+        # how a condition is written, when one was not
+        self.form = ""
         self._size = size
         self._kinds = kinds
 
@@ -106,6 +112,11 @@ class _Reader:
         )
 
     def _step(self, raw: dict[str, Any], where: str, path: str) -> dict[str, Any]:
+        try:
+            raw = own_words(raw, COMPUTER)
+        except WordsError as exc:
+            self.faults.append(f"{where}: {exc}")
+            return {}
         name = raw.get("do")
         if name not in KINDS or name not in self._kinds:
             known = ", ".join(kind for kind in KINDS if kind in self._kinds)
@@ -188,16 +199,15 @@ class _Reader:
         return points
 
     def _condition(self, value: Any, where: str) -> dict[str, Any]:
-        given = value if isinstance(value, dict) else {}
-        kinds = [name for name in CONDITIONS if given.get(name)]
-        if not kinds and given.get("changed") is False:
-            kinds = ["changed"]
-        if len(kinds) != 1:
-            self.faults.append(
-                f"{where} must be one condition out of {', '.join(CONDITIONS)}"
+        try:
+            given = one_condition(
+                value, kinds=CONDITIONS, flags=("changed", "still"), extra=("region",)
             )
+        except ConditionError as exc:
+            self.faults.append(f"{where}: {exc}")
+            self.form = FORM
             return {}
-        name = kinds[0]
+        name = next(kind for kind in CONDITIONS if kind in given)
         read: dict[str, Any] = {}
         if name == "still" and given[name] is True:
             read[name] = DEFAULT_STILL_MS
@@ -208,7 +218,8 @@ class _Reader:
         elif isinstance(given[name], str):
             read[name] = given[name]
         else:
-            self.faults.append(f"{where}.{name} must be text")
+            self.faults.append(f"{where}: {name} must be text")
+            self.form = FORM
         if given.get("region") not in EMPTY:
             read["region"] = self.region(given["region"], f"{where}.region")
         return read

@@ -24,6 +24,7 @@ from kohakuterrarium.laboratory.host_token import host_token_path
 from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.ending import REQUESTS_SECONDS
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
@@ -49,8 +50,7 @@ logger = get_logger(__name__)
 
 names_at_work = deferred("kohakuterrarium.api.at_work:names_at_work")
 
-# At its end a server waits this long for requests, and to hear who is at work.
-REQUESTS_SECONDS = 3
+# At its end a server waits this long to hear who is at work.
 ASK_SECONDS = 2.0
 
 
@@ -155,18 +155,25 @@ def start_uvicorn_with_port_fallback(
     max_tries: int = 50,
     log_level: str = "warning",
     startup_timeout: float = 10.0,
+    requests_seconds: int = REQUESTS_SECONDS,
 ):
     """Start uvicorn on the first viable port and return its server and port.
 
     Each attempt runs in a daemon thread and waits for uvicorn to confirm its
     bind. Dead or timed-out attempts advance to the next port. The returned port
     is read from the live server socket, and callers may request shutdown by
-    setting ``server.should_exit``.
+    setting ``server.should_exit``, which leaves open requests ``requests_seconds``.
     """
     last_exc: Exception | None = None
     for offset in range(max_tries):
         port = requested_port + offset
-        config = uvicorn.Config(app, host=host, port=port, log_level=log_level)
+        config = uvicorn.Config(
+            app,
+            host=host,
+            port=port,
+            log_level=log_level,
+            timeout_graceful_shutdown=requests_seconds,
+        )
         server = uvicorn.Server(config)
         # Uvicorn runs off the main thread here, where Python forbids signal
         # handler installation.
@@ -391,7 +398,7 @@ def run_web_server(
     ``idle_exit``: stop once no session has run for that many seconds (a server started on
     demand by ktui).
 
-    Development mode omits static frontend serving. ``kt serve`` provides
+    Development mode starts without a built page and serves one that is there. ``kt serve`` provides
     ``state_path`` to receive the selected port, and ``in_terminal`` when a person
     reads the output and not a log. Lab-host mode also starts the
     WebSocket transport at ``lab_bind``, for workers that present ``lab_token`` or,
@@ -405,9 +412,8 @@ def run_web_server(
     # there alongside uvicorn output. Reconfiguration is idempotent.
     enable_stderr_logging(log_level)
     tune_server_interpreter()
-    static_dir = None if dev else WEB_DIST_DIR
 
-    if not dev and not (static_dir and static_dir.is_dir()):
+    if not dev and not WEB_DIST_DIR.is_dir():
         logger.error(
             "web_dist not found — run 'npm run build --prefix src/kohakuterrarium-frontend' first, "
             "or use --dev mode",
@@ -438,7 +444,7 @@ def run_web_server(
     app = create_app(
         creatures_dirs=creatures_dirs,
         terrariums_dirs=terrariums_dirs,
-        static_dir=static_dir,
+        static_dir=WEB_DIST_DIR,
         lab_mode=mode,
         lab_bind=lab_bind,
         lab_token=lab_token,

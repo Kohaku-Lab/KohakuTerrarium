@@ -3,11 +3,13 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from itertools import count
 from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.windows.hand.menus import Entry
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.documents import Document, Documents
@@ -56,6 +58,9 @@ class FakeApi:
     flashed: list[int] = field(default_factory=list)
     # the file of a program and when it began, in seconds since 1970
     files: dict[int, str] = field(default_factory=dict)
+    # the part of a window that gets the keys, and the parts that are gone
+    parts: dict[int, int] = field(default_factory=dict)
+    gone_parts: set[int] = field(default_factory=set)
     began: dict[int, float] = field(default_factory=dict)
 
     def open(self, window: int, *args: Any, **values: Any) -> FakeWindow:
@@ -181,7 +186,17 @@ class FakeApi:
         self.front_window = window
         return True
 
+    def listens(self, window):
+        return self.parts.get(window, 0)
+
+    def let_listen(self, window, part):
+        if part in self.gone_parts:
+            return False
+        self.parts[window] = part
+        return True
+
     def minimise(self, window):
+        self.parts.pop(window, None)
         self.there[window].minimised = True
         if self.main_of(self.front_window) == window:
             left = [w for w in self.order if not self._is_away(w)]
@@ -248,3 +263,34 @@ class FakeDriver:
             return None
         there = self.api.there[window]
         return Image.new("RGB", there.box[2:], there.colour)
+
+
+@dataclass
+class FakeMenuCalls:
+    """Menu bars by window, and the commands that were sent."""
+
+    bars: dict[int, tuple[Entry, ...]] = field(default_factory=dict)
+    sent: list[tuple[int, int]] = field(default_factory=list)
+
+    def entries(self, window):
+        return self.bars.get(window, ())
+
+    def send(self, window, command):
+        self.sent.append((window, command))
+
+
+@dataclass
+class FakeScrolling:
+    """Windows that look new when told in one of three ways, of which they know one."""
+
+    api: FakeApi
+    known: dict[int, int] = field(default_factory=dict)
+    at: list[tuple[int, ...]] = field(default_factory=list)
+
+    def ways(self, window, *where):
+        def told(way, *notches):
+            if self.known.get(window) == way:
+                self.at.append((*where, *notches))
+                self.api.there[window].colour = "green"
+
+        return [partial(told, way) for way in range(3)]

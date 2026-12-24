@@ -17,24 +17,28 @@ tags:
 在 `Terrarium` 里托管生物并带会话文件，用 `SessionReader` 把会话读回
 来，最后恢复它。
 
-**前置条件：**[第一只生物](first-creature.md)。包要以能
-`import kohakuterrarium` 的方式安装好。
+**前置条件：** Python 3.12 以上，看得懂 `async` 和 `await`。
 
 这个框架里的 Agent 不是配置，它是 Python 对象。配置只是描述；
 `Agent.build(...)` 构造出一个归你所有的对象。心智模型见
 [agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
 
-## 第 1 步：可编辑安装
+## 第 1 步：安装
 
-目标：在你的 venv 里能导入 `kohakuterrarium`。
+目标：你的程序能 `import kohakuterrarium`，并且有一个会回答的模型。
 
-在仓库根目录：
+在你的程序使用的 Python 环境里：
 
 ```bash
-uv pip install -e .[dev]
+pip install kohakuterrarium
+kt setup                 # 连接一个模型
+kt install @kt-biome     # 下面用到的生物
 ```
 
-`[dev]` 附加项会带上之后可能用到的测试辅助工具。
+用一行命令安装的那一份有自己的环境，你的程序 `import` 不到。
+
+要改 KohakuTerrarium 本身，就改装源码：在仓库根目录执行
+`uv pip install -e ".[dev]"`。
 
 ## 第 2 步：一个 Agent，一个轮次
 

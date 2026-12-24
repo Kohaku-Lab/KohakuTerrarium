@@ -160,10 +160,14 @@ row on the same page. An agent that asks waits for ten minutes.
 | Claude Code | `claude mcp add --transport http kt <address>`, then sign in with `/mcp` |
 | One that cannot sign in | **Others → Make an address**: an address of its own with a key in it. Whoever has that address gets in |
 
-Your account must be allowed to add a server of its own. OpenAI names
-[Business, Enterprise and Education](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)
-for ChatGPT; Claude allows it
-[on every plan, one on the free plan](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+Your account must be allowed to add a server of its own:
+
+- ChatGPT: certain on [Business, Enterprise and Edu](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta);
+  on Business an admin or owner adds it. OpenAI does not say it for other plans: press **+** at
+  `chatgpt.com/plugins`, and without **Add custom MCP server** your account cannot do it yet. Do not
+  search the settings for a developer mode; it is not needed.
+- Claude: [on every plan, one on the free plan](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+  On Team and Enterprise an owner adds it first.
 
 **The temporary address** is a new one every time. When KT or the connection ends, remove KT in
 ChatGPT or Claude, add it with the new address, and allow it again. With your own domain or
@@ -194,8 +198,12 @@ started, and has two switches:
 | **Manage KT** | The whole KT, like a [Symbiont](symbionts.md) that manages it: sessions, creatures, their questions |
 
 After a change, refresh the tools of KT in ChatGPT or Claude; they do not look by themselves.
-**Remove** shuts one agent out at once and ends the commands it started; it has to be allowed
-again to come back. **Close** does this to all of them.
+**Remove** shuts one agent out at once, ends the commands it started and deletes their results;
+it has to be allowed again to come back. **Close** does this to all of them.
+
+Each agent sees the results of its own commands only. Of the others it sees what runs right now,
+without the output, and may stop what is in its way. Scripts that use the same key count as one
+agent.
 
 Phones and agents are separate: each side is opened and closed by itself. They may use the same
 way, and then share its address, or two different ones. An agent never reaches KT's own pages,

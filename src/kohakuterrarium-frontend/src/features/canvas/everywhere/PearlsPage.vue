@@ -4,57 +4,72 @@
       <div class="kt-v2-canvas sticky top-0 z-2 [@media(max-height:480px)]:static flex flex-col gap-3 pb-2" :class="isCompact ? 'pt-2.5' : 'pt-5'">
         <header v-if="!isCompact" class="flex items-center gap-3">
           <h1 class="kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("pearl.list.title") }}</h1>
-          <span v-if="everything" class="kt-text-caption font-mono text-warm-500" data-test="pearls-count">{{ everything }}</span>
+          <span v-if="everything > gone.size" class="kt-text-caption font-mono text-warm-500" data-test="pearls-count">{{ everything - gone.size }}</span>
           <span class="flex-1" />
           <button type="button" :class="AGAIN" :disabled="busy" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </header>
         <div class="flex items-center gap-2" role="search">
           <label class="kt-v2-edge kt-v2-card flex-1 min-w-0 flex items-center gap-2 px-3" :class="isCompact ? '!rounded-xl h-11' : '!rounded-lg h-9'">
             <span class="i-carbon-search shrink-0 text-warm-400" />
-            <input v-model="query" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" @keydown.escape="query = ''" />
+            <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" @keydown.escape="query = ''" />
+            <button v-if="query" type="button" class="kt-tap-around shrink-0 flex text-warm-500" :aria-label="t('common.clear')" @click="query = ''"><span class="i-carbon-close" /></button>
           </label>
+          <button v-if="byProject && isCompact" type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center kt-text-title" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('lab.history.project'), project && nameOf(project)].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="pearls-project" @click="choosing = true"><span class="i-carbon-settings-adjust" /></button>
           <button v-if="isCompact" type="button" :class="AGAIN" :disabled="busy" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </div>
-        <div class="flex flex-wrap gap-1">
+        <div class="flex flex-wrap items-center gap-1">
           <button v-for="k in ['', ...KINDS]" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :aria-pressed="kind === k" :data-test="`pearl-kind-${k || 'all'}`" @click="kind = k">{{ t(`pearl.kind.${k || "all"}`) }}</button>
+          <el-select v-if="byProject && !isCompact" v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="!w-44 ml-auto" :aria-label="t('lab.history.project')" data-test="pearls-project">
+            <el-option value="" :label="t('lab.history.allProjects')" />
+            <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="nameOf(p.id)" />
+          </el-select>
         </div>
       </div>
 
       <div v-if="error" class="rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral" role="alert">{{ error }}</div>
-      <div v-else-if="!pearls.length && busy" class="pearls-note">{{ t("common.loading") }}</div>
-      <div v-else-if="!pearls.length" class="pearls-note" data-test="pearls-empty">
+      <div v-else-if="!cards.length && busy" class="pearls-note">{{ t("common.loading") }}</div>
+      <div v-else-if="!cards.length" class="pearls-note" data-test="pearls-empty">
         <b>{{ filtered ? t("pearl.list.noMatch") : t("pearl.empty") }}</b>
         <span v-if="!filtered">{{ t("pearl.emptyHint") }}</span>
       </div>
 
-      <ul v-if="pearls.length" class="pearl-grid">
-        <li v-for="pearl in pearls" :key="idOf(pearl)" class="pearl-place">
-          <button type="button" class="pearl-tile" :disabled="!!opening" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
+      <ul v-if="cards.length" class="pearl-grid">
+        <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
+          <div class="pearl-tile" :class="{ 'is-waiting': opening }" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
             <span class="pearl-tile-look" aria-hidden="true">
               <img v-if="pearl.kind === 'image' && !broken.has(pearl.artifact)" :src="savedPicture(pearl)" loading="lazy" alt="" @error="broken.add(pearl.artifact)" />
-              <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code' }">{{ pearl.kind === "doc" ? plainLine(pearl.excerpt) : pearl.excerpt }}</span>
+              <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code', 'is-found': pearl.in_text.length }"
+                ><template v-for="(part, i) in shownText(pearl)" :key="i"
+                  ><mark v-if="part.hit">{{ part.text }}</mark
+                  ><template v-else>{{ part.text }}</template></template
+                ></span
+              >
               <span v-else class="pearl-tile-icon" :class="pearlIcon(pearl.kind)" />
             </span>
             <span class="pearl-tile-words">
-              <b>{{ pearl.title || t("pearl.name") }}</b>
+              <button type="button" class="pearl-tile-open kt-tap-around" :disabled="!!opening">{{ pearl.title || t("pearl.name") }}</button>
               <small class="pearl-tile-facts"
-                ><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
+                ><button v-if="projectOf(pearl)" type="button" class="pearl-tile-project kt-tap-around" :title="projectOf(pearl).name" :data-test="`pearl-project-${pearl.pearl_id}`" @click.stop="project = projectOf(pearl).id">{{ projectOf(pearl).name }}</button><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
               >
               <small v-if="opening === pearl">{{ t("pearl.list.opening") }}</small>
               <small v-else
-                >{{ whenOf(pearl) }}{{ whenOf(pearl) && " · " }}<span class="pearl-tile-by">{{ t("pearl.list.by", { name: pearl.creature }) }}</span
-                ><span class="pearl-tile-maker">{{ pearl.creature }}</span></small
+                >{{ whenOf(pearl) }}{{ whenOf(pearl) && " · " }}<span class="pearl-tile-by">{{ pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }) }}</span
+                ><span class="pearl-tile-maker">{{ pearl.made_by === "user" ? t("pearl.byYou") : pearl.creature }}</span></small
               >
               <small :title="sessionOf(pearl)">{{ sessionOf(pearl) }}</small>
             </span>
-          </button>
+          </div>
           <button type="button" class="pearl-tile-delete" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-delete-${pearl.pearl_id}`" @click="remove(pearl)"><span class="i-carbon-trash-can" /></button>
         </li>
       </ul>
 
+      <div v-if="cut && !busy" class="pearls-note" role="status" data-test="pearls-cut">{{ t("pearl.list.cut", { n: cut }) }}</div>
       <div v-if="unread" class="pearls-note" role="status" data-test="pearls-unread">{{ t("pearl.list.unread", { n: unread }) }}</div>
       <button v-if="pearls.length < total" type="button" class="btn-secondary self-center" data-test="pearls-more" :disabled="busy" @click="more">{{ t("pearl.list.more", { n: total - pearls.length }) }}</button>
     </div>
+    <AppSheet v-if="choosing" :title="t('lab.history.project')" test-id="pearls-project-sheet" @close="choosing = false">
+      <ProjectRows :model-value="project" :projects="projects.filter((p) => p.id !== NO_PROJECT)" :none="projects.some((p) => p.id === NO_PROJECT) ? {} : null" :aria-label="t('lab.history.project')" @update:model-value="pickProject" />
+    </AppSheet>
   </div>
 </template>
 
@@ -62,22 +77,29 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import AppSheet from "@/design/sheet/AppSheet.vue"
+import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
+import { deletePearl } from "@/features/canvas/deletion/deletePearl"
 import { usePearlsPlaceStore } from "@/features/canvas/everywhere/pearlsPlace"
 import { openPearl } from "@/features/canvas/everywhere/openPearl"
+import { shownText } from "@/features/canvas/everywhere/shownText"
 import { pearlsAPI, savedPicture } from "@/features/canvas/store/pearlsApi"
-import { plainLine } from "@/features/chat/message/plainText"
 import { historyRow, knownBy } from "@/features/history/list/historyRows"
+import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
+import { NO_PROJECT } from "@/features/shell/store/projects"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
 
 /**
  * The page of the pearls: what the creatures of every session made, running or not, changed
- * last first. The search finds titles, creatures, sessions and projects; a click opens the
- * pearl in its session, and one can be deleted. Coming back goes on where the user left.
+ * last first, with one card for the unchanged copies in forks. The search also finds words
+ * of the text and shows where; a click opens the pearl in its newest session, and one can be
+ * deleted from all of them. Coming back goes on where the user left.
  */
-defineProps({ tab: { type: Object, default: null } })
+const props = defineProps({ tab: { type: Object, default: null } })
 
 const PAGE = 60
 const KINDS = ["page", "doc", "code", "image"]
@@ -86,16 +108,26 @@ const AGAIN = "kt-v2-edge kt-v2-panel shrink-0 h-8 px-2.5 rounded-lg border kt-t
 const { t, locale } = useI18n()
 const { isCompact } = useDensity()
 const places = usePearlsPlaceStore()
-const place = places.returnTo()
+const tabs = useTabsStore()
+const wanted = tabs.takeSearch(props.tab?.id)
+const place = wanted ? null : places.returnTo()
 const root = ref(null)
-const query = ref(place?.query || "")
+const query = ref(wanted || place?.query || "")
 const pearls = ref(place?.found.pearls || [])
 const sessions = ref(place?.found.sessions || {})
 const total = ref(place?.found.total || 0)
+// Those that have pearls, `{id, name}`.
+const projects = ref(place?.found.projects || [])
 const unread = ref(0)
+// Pearls not found whose text is too long to be searched to its end.
+const cut = ref(0)
 // How many there are without a search or a kind.
 const everything = ref(place?.everything || 0)
 const kind = ref(place?.kind || "")
+const project = ref(place?.project || "")
+const choosing = ref(false)
+// What was deleted and can still come back, by `same_as`.
+const gone = reactive(new Set())
 const busy = ref(false)
 const error = ref("")
 const opening = ref(null)
@@ -104,28 +136,33 @@ let shown = Math.max(PAGE, pearls.value.length)
 let request = 0
 let timer = null
 
-const filtered = computed(() => !!query.value.trim() || !!kind.value)
+const filtered = computed(() => !!(query.value.trim() || kind.value || project.value))
+// Whether there is a project to choose.
+const byProject = computed(() => !!project.value || projects.value.length > 1)
+const cards = computed(() => pearls.value.filter((pearl) => !gone.has(pearl.same_as)))
 
 const sessionOf = (pearl) => knownBy(historyRow(sessions.value[pearl.session]))
-const idOf = ({ session, creature, pearl_id: id }) => `${session}/${creature}/${id}`
-const projectOf = (pearl) => sessions.value[pearl.session].project?.name || ""
-/** What it is, the most telling first: a narrow tile leaves out the last. */
-const factsOf = (pearl) => [projectOf(pearl), t(`pearl.kind.${pearl.kind}`), t("pearl.version", { n: pearl.latest })].filter(Boolean)
+const projectOf = (pearl) => sessions.value[pearl.session].project
+const nameOf = (id) => (id === NO_PROJECT ? t("lab.history.noProject") : projects.value.find((p) => p.id === id)?.name || id)
+/** What it is, after its project, the most telling first: a narrow tile leaves out the last. */
+const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), t("pearl.version", { n: pearl.latest })]
 const whenOf = (pearl) => relativeTime((pearl.made_at || NaN) * 1000, locale.value)
 
 /** The first `shown` pearls, or those after `before`: one answer may hold fewer than asked. */
 async function read(refresh, before = []) {
-  const known = new Set(before.map(idOf))
+  const known = new Set(before.map((pearl) => pearl.same_as))
   const found = { pearls: [...before], sessions: before.length ? { ...sessions.value } : {} }
   for (let offset = before.length; offset < shown; ) {
-    const answer = await pearlsAPI.everywhere({ search: query.value.trim(), kind: kind.value || undefined, limit: shown - offset, offset, refresh })
+    const answer = await pearlsAPI.everywhere({ search: query.value.trim(), kind: kind.value || undefined, project: project.value || undefined, limit: shown - offset, offset, refresh })
     refresh = false
     // What was made meanwhile moves the others on: one may come twice.
-    found.pearls.push(...answer.pearls.filter((pearl) => !known.has(idOf(pearl))))
-    answer.pearls.forEach((pearl) => known.add(idOf(pearl)))
+    found.pearls.push(...answer.pearls.filter((pearl) => !known.has(pearl.same_as)))
+    answer.pearls.forEach((pearl) => known.add(pearl.same_as))
     Object.assign(found.sessions, answer.sessions)
+    found.projects = answer.projects
     found.total = answer.total
     found.unread = answer.unread
+    found.cut = answer.cut
     offset += answer.pearls.length
     if (!answer.pearls.length || offset >= answer.total) break
   }
@@ -136,7 +173,11 @@ function show(found) {
   error.value = ""
   pearls.value = found.pearls
   sessions.value = found.sessions
+  // The chosen one keeps its name when its last pearl goes.
+  const chosen = projects.value.filter((p) => p.id === project.value && !found.projects.some((one) => one.id === p.id))
+  projects.value = [...found.projects, ...chosen]
   total.value = found.total
+  cut.value = found.cut
 }
 
 const failed = (err) => (error.value = err?.response?.data?.detail || err?.message || String(err))
@@ -199,11 +240,26 @@ async function open(pearl) {
   }
 }
 
-/** Delete it after asking; the list goes on without it. */
-async function remove(pearl) {
-  const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
-  const done = await deletePearl(t, pearl, { session: sessionOf(pearl), remove: () => pearlsAPI.removeSaved(pearl) })
-  if (done) await load()
+/** Delete it from every session its card stands for; for some seconds it can come back. */
+function remove(pearl) {
+  gone.add(pearl.same_as)
+  deletePearl(t, pearl, {
+    sessions: pearl.in_sessions.length,
+    back: () => gone.delete(pearl.same_as),
+    async remove() {
+      try {
+        return await pearlsAPI.removeSaved(pearl)
+      } finally {
+        if (root.value) await load()
+        gone.delete(pearl.same_as)
+      }
+    },
+  })
+}
+
+function pickProject(id) {
+  project.value = id
+  choosing.value = false
 }
 
 watch(query, () => {
@@ -211,18 +267,26 @@ watch(query, () => {
   clearTimeout(timer)
   timer = setTimeout(load, 250)
 })
-watch(kind, () => {
+watch([kind, project], () => {
   shown = PAGE
   load()
 })
+watch(
+  () => props.tab?.search,
+  (search) => {
+    if (!search) return
+    query.value = tabs.takeSearch(props.tab.id)
+    kind.value = project.value = ""
+  },
+)
 onMounted(async () => {
-  void load()
+  void settleDeletions().then(() => load())
   await nextTick()
   if (place && root.value) root.value.scrollTop = place.top
 })
 onBeforeUnmount(() => {
-  const found = { pearls: pearls.value, sessions: sessions.value, total: total.value }
-  places.leave({ query: query.value, kind: kind.value, everything: everything.value, found, top: root.value.scrollTop })
+  const found = { pearls: cards.value, sessions: sessions.value, projects: projects.value, total: total.value - gone.size }
+  places.leave({ query: query.value, kind: kind.value, project: project.value, everything: everything.value - gone.size, found, top: root.value.scrollTop })
   request++
   clearTimeout(timer)
 })
@@ -297,11 +361,14 @@ onBeforeUnmount(() => {
   text-align: left;
   cursor: pointer;
 }
-.pearl-tile:hover:not(:disabled) {
+.pearl-tile:hover:not(.is-waiting) {
   border-color: var(--kg-edge-iolite);
 }
-.pearl-tile:disabled {
+.pearl-tile.is-waiting {
   cursor: default;
+}
+.pearl-tile:has(.pearl-tile-open:focus-visible) {
+  outline: 2px solid var(--kg-edge-iolite);
 }
 .pearl-tile[aria-busy="true"] {
   border-color: var(--kg-edge-iolite);
@@ -335,6 +402,11 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
 }
+.pearl-tile-text mark {
+  background: none;
+  color: var(--kg-ink-iolite);
+  font-weight: 600;
+}
 .pearl-tile-code {
   display: block;
   /* No letter is cut either. */
@@ -344,6 +416,11 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono, monospace);
   tab-size: 4;
   white-space: pre;
+}
+/* The words that were found are in view on the narrowest card too. */
+.pearl-tile-code.is-found {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .pearl-tile-icon {
   color: var(--kg-ink-iolite);
@@ -361,8 +438,20 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pearl-tile-words b {
+.pearl-tile-words button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+.pearl-tile-words .pearl-tile-open {
   display: -webkit-box;
+  outline: none;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
@@ -384,12 +473,25 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   height: 1lh;
 }
-.pearl-tile-facts > span {
+.pearl-tile-facts > * {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.pearl-tile-facts > span:not(:first-child)::before {
+.pearl-tile-words .pearl-tile-project {
+  cursor: pointer;
+}
+.pearl-tile-project:hover {
+  color: var(--kg-ink-iolite);
+}
+/* A finger that means the card must not meet it; the filter above has it too. */
+@media (pointer: coarse) {
+  .pearl-tile-project {
+    pointer-events: none;
+  }
+}
+.pearl-tile-facts > :not(:first-child)::before {
   content: "\a0· ";
   white-space: pre;
 }

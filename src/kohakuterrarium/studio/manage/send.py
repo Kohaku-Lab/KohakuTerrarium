@@ -1,12 +1,13 @@
-"""``kt_send``: words to a creature, a channel, a question, a chat app or the user."""
+"""``kt_send``: words to a creature, a channel, a question, a chat place or the user."""
 
+import json
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
+from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
 from kohakuterrarium.studio.manage.targets import (
     Target,
     Targets,
@@ -34,22 +35,32 @@ async def send(
     args: dict[str, Any],
 ) -> Outcome:
     """Deliver ``text`` under the caller's own name."""
-    to, text, emoji = (
-        str(args.get(key) or "").strip() for key in ("to", "text", "react")
-    )
-    if not to or not (text or emoji):
-        raise InvalidRequestError("'to' and 'text' are required")
-    if emoji:
-        reacted = book.react(to, emoji)
-        if not text:
-            return reacted
+    to = str(args.get("to") or "").strip()
+    if not to and caller.kind == "gem":
+        to = "user"
+    text = str(args.get("text") or "").strip()
     files = _files(reach, args.get("files"))
-    if to == "user":
+    post = Post(
+        text=text,
+        files=files,
+        react=str(args.get("react") or "").strip(),
+        reply_to=str(args.get("reply_to") or "").strip(),
+        act=_actions(args.get("act")),
+    )
+    if not to or not (text or files or post.react or post.act):
+        raise InvalidRequestError("'to' and 'text' are required")
+    if to == "user" and not post.only_chat:
+        if not text:
+            raise InvalidRequestError("Say in 'text' what the files are")
         return book.tell(text, files)
-    posted = book.post(to, text, files)
+    posted = await book.post(to, post)
     if posted is not None:
         return posted
-    answers = str(args.get("reply_to") or "").strip().removeprefix("#")
+    if not text or post.react or post.act:
+        raise InvalidRequestError(
+            f"{to} takes 'text'; 'react', 'act' and files alone go to a chat place"
+        )
+    answers = post.reply_to.removeprefix("#")
     if answers and "/#" not in to:
         raise InvalidRequestError("Only a message of a channel is answered by its id")
     if files:
@@ -128,6 +139,22 @@ async def speak(
     if not creature.is_running:
         await engine.start(creature.creature_id)
     send_direct(creature, text, sender=caller.name, kind="kt_send", reply=reply)
+
+
+def _actions(given: Any) -> dict[str, dict[str, Any]]:
+    """The actions a call names, each with its arguments; also when written as JSON."""
+    if isinstance(given, str) and given.strip():
+        try:
+            given = json.loads(given)
+        except ValueError:
+            given = {given.strip(): {}}
+    if not given:
+        return {}
+    if not isinstance(given, dict) or not all(
+        isinstance(arguments, dict) for arguments in given.values()
+    ):
+        raise InvalidRequestError("'act' is {name: {argument: value}}")
+    return given
 
 
 def _files(reach: Reach, named: Any) -> list[str]:

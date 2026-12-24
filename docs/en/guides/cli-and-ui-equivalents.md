@@ -26,7 +26,7 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt config provider list/add/edit/delete` | Settings → **Providers** | ✅ |
+| `kt config provider list/add/edit/delete/outage` | Settings → **Providers** | ✅ |
 | `kt config llm list/show/add/edit/delete` | Settings → **Models** | ✅ |
 | `kt config llm default <name>` | Settings → Models → **Default model** | ✅ |
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
@@ -86,12 +86,12 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | Settings → **Machines** (visible only in lab-host mode) | ⚠️ (you still launch the host process from the CLI / `kt service`) |
-| `kt client` / `kt lab-client` | Settings → Machines → **Spawn client…** writes the exact command | ⚠️ (you paste it on the worker host's terminal) |
+| `kt host` / `kt serve start --mode lab-host` | Settings → **Machines** → **Let other machines join** | ✅ |
+| `kt client` / `kt lab-client` | Settings → Machines → **Copy command** | ⚠️ (you paste it on the worker host's terminal) |
 | Disconnect a worker | Settings → Machines → row menu → **Disconnect** | ✅ |
 | Block a worker | Settings → Machines → row menu → **Block** | ✅ |
 | Unblock a worker | Settings → Machines → the row of the blocked worker → **Unblock** | ✅ |
-| Rotate pairing token | Settings → Machines → **Rotate pairing token** | ✅ |
+| Make a new pass code | Settings → Machines → More → **Make a new one** | ✅ |
 
 ## Deployment / OS service
 

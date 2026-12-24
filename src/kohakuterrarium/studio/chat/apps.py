@@ -43,6 +43,12 @@ def app_title(entry: dict[str, Any]) -> str:
     return str(entry.get("title") or str(entry["name"]).title())
 
 
+def title_of(name: str) -> str:
+    """How people call the app ``name`` (requires blocking)."""
+    _package, entry = _entries().get(name) or ("", {"name": name})
+    return app_title(entry)
+
+
 def chat_app_class(name: str) -> type[ChatApp]:
     """The class of the app ``name`` (requires blocking)."""
     found = _entries().get(name)
@@ -84,4 +90,4 @@ def _load(package: str, entry: dict[str, Any]) -> type[ChatApp]:
     return found
 
 
-__all__ = ["app_title", "chat_app_class", "chat_apps"]
+__all__ = ["app_title", "chat_app_class", "chat_apps", "title_of"]

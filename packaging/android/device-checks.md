@@ -1,0 +1,101 @@
+# Checks on a real Android phone
+
+What no test here can see: how the app ends on a real device.  About 15 minutes.
+Walk the list with an APK of the workflow `android.yml` before it is released.
+
+## Before you start
+
+- **The right APK.**  Start the workflow with **sign** on.  A signed APK installs over the
+  KT that is on the phone and keeps its sessions.  A debug APK (`…-debug-android.apk`, the
+  result without **sign**) does not install over it.  Never uninstall KT to make room for
+  one: that deletes its sessions, keys and settings.  Use another phone instead.
+- **The phone:** 64-bit ARM, Android 8 or later.  Check 3 needs Android 15 or later.
+- **In KT on the phone:** a model that works, and one new session.
+- **The computer, for the log:** USB debugging on the phone, then
+
+  ```bash
+  adb devices                                      # note the serial of the phone
+  adb -s <serial> logcat -c                        # empty the log before each check
+  adb -s <serial> logcat -s KtHostService:I AndroidRuntime:E
+  ```
+
+  Checks 1, 2 and 4 work without a computer too; then leave out what the log says.
+
+**The long turn** used below: ask the creature *"Write a story of 3000 words"* and go on
+once the text is running.
+
+**After every check**, open KT again.  It must show, within about half a minute:
+
+- the session is open again, by itself;
+- the text of the turn is there, up to about the moment the app was ended;
+- below it stands "This turn was cut off before it was done.", and the creature goes on.
+
+## 1. Swipe the app away during a turn
+
+| Do | You must see |
+|---|---|
+| Start the long turn, open the recent apps, swipe KT away | The notification of KT changes to "Saving the sessions.  Stops by itself." and is gone a few seconds later |
+| Read the log | `task removed; ending the host`, then `the host has saved and returned`, at most about 5 seconds apart; no `FATAL EXCEPTION` |
+| Open KT again | As under "After every check" |
+
+Wrong: the notification stays, "Host running" is there again without you opening KT, or the
+second line is missing in the log.
+
+## 2. Swipe it away and open it at once
+
+| Do | You must see |
+|---|---|
+| Start the long turn, swipe KT away, and tap its icon within a second | "Starting KohakuTerrarium host…", then the page, within about half a minute |
+| Read the log | Either `opened again while saving; booting a new host`, or, if you were slower than the save, a normal start; no `FATAL EXCEPTION` |
+| Wait a minute | The page still works: send a message, an answer comes |
+| Swipe it away once more | It ends as in check 1 |
+
+Wrong: "Host failed to start within 30s", an empty page, or a page that does not answer.
+
+Try it three times: how fast you are decides which way it goes.
+
+## 3. The time limit of Android 15
+
+Android 15 lets the service of KT run for six hours a day in the background.  For the check
+the limit is set to one minute.  It holds for all apps of the phone, so set it back after it.
+
+```bash
+adb -s <serial> shell device_config put activity_manager data_sync_fgs_timeout_duration 60000
+```
+
+| Do | You must see |
+|---|---|
+| Open KT, start the long turn, go to the home screen (do not swipe KT away), and wait two minutes | The notification of KT goes away by itself; no message that KT keeps stopping |
+| Read the log | `time in the background used up; ending the host`, then `the host has saved and returned` within 5 seconds; no `did not stop within its timeout` |
+| Open KT again from the recent apps | The page loads anew and works, as under "After every check" |
+
+Then set the limit back and restart the phone:
+
+```bash
+adb -s <serial> shell device_config delete activity_manager data_sync_fgs_timeout_duration
+adb -s <serial> shell device_config get activity_manager data_sync_fgs_timeout_duration   # null
+```
+
+Wrong: "KT keeps stopping", or an old page that no longer answers after you come back.
+
+## 4. Phones that kill an app on a swipe
+
+Some makers end the whole process when an app is swiped away.  KT is not asked then, so
+nothing can be saved at that moment; what was already written must be enough.
+
+| Do | You must see |
+|---|---|
+| Do check 1 on the phone and look at the log | On such a phone the log stops at the swipe, without `the host has saved and returned` |
+| Leave the phone alone for two minutes | KT does not come back by itself: no notification |
+| Open KT again | As under "After every check"; the last second or two of the text may be missing |
+
+To try the same on any phone, start the long turn and force KT to stop:
+
+```bash
+adb -s <serial> shell am force-stop com.kohaku.terrarium.kohakuterrarium
+```
+
+## What to write down
+
+The model of the phone, its Android version, the version of KT, and for each check: right,
+or what you saw instead, with the lines of the log from the swipe on.

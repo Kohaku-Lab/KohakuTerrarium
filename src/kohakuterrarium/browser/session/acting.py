@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.browser import results as fmt
 from kohakuterrarium.browser import snapshot as snap
-from kohakuterrarium.browser.actions.find import Look
+from kohakuterrarium.browser.actions.cover import COVER_JS, told_cover
+from kohakuterrarium.browser.actions.find import Look, find_again
 from kohakuterrarium.browser.actions.parse import parse_actions
 from kohakuterrarium.browser.actions.report import (
     DONE,
@@ -22,15 +23,18 @@ from kohakuterrarium.browser.actions.report import (
     format_report,
 )
 from kohakuterrarium.browser.actions.run import run_batch
+from kohakuterrarium.browser.actions.stand import View
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     BrowserTimeoutError,
+    ContextDestroyedError,
     DialogOpenedError,
     DriverDisconnectedError,
     DriverError,
     PageClosedError,
     PageNavigatingError,
+    RefGoneError,
 )
 from kohakuterrarium.browser.observe import Observation, blocked_reason, origin_of
 from kohakuterrarium.browser.options import BrowserOptions
@@ -73,6 +77,8 @@ class ActContext:
         self._seen = session._nav_counts.get(tab.id, 0)
         self._mark = session._stack.proxy.mark()
         self._docs: dict[str, Any] = {}
+        self._looked: Look | None = None
+        self.nav_timeout = session.options.nav_timeout_s
         self.navigated_at: int | None = None
         session._nav_event(tab).clear()
 
@@ -108,10 +114,46 @@ class ActContext:
                 f"{', '.join(secrets.origins(name))}; {where}"
             )
 
-    async def check_ref(self, ref: str) -> None:
+    async def check_ref(self, ref: str) -> str:
+        try:
+            await self._judge(ref)
+        except RefGoneError as exc:
+            again = await find_again(ref, self, exc)
+            await self._judge(again)
+            return again
+        return ref
+
+    async def _judge(self, ref: str) -> None:
         if self._fresh is None:
             self._fresh = await self._session._fresh_refs(self._tab)
         await self._session._check_ref(self._tab, ref, self._fresh)
+
+    def view_of(self, ref: str) -> View | None:
+        return self._session._refs.view_of(self._tab.id, ref)
+
+    async def on_page(self, ref: str) -> bool:
+        try:
+            return bool(
+                await self.call(
+                    lambda: self.page.ref_count(ref, self.timeout), self.timeout
+                )
+            )
+        except ContextDestroyedError:
+            return False
+
+    async def cover_of(self, ref: str) -> str:
+        found = await self.call(
+            lambda: self.page.evaluate(COVER_JS, ref=ref, timeout=self.timeout),
+            self.timeout,
+        )
+        if not isinstance(found, dict):
+            return ""
+        told, controls = told_cover(found, (await self.look()).nodes)
+        self.show(controls)
+        return told
+
+    async def open(self, url: str) -> str:
+        return await self._session._open_in(self._tab, url)
 
     async def call(
         self, operation: Callable[[], Awaitable[Any]], timeout: float
@@ -127,13 +169,17 @@ class ActContext:
             try:
                 obs = await self._session._observe(self._tab)
             except PageNavigatingError:
-                return Look([])
+                return Look("", [])
         self._fresh, self._docs = obs.fresh, obs.frame_docs
-        return Look(obs.nodes, bool(obs.cut_from))
+        self._looked = Look(obs.url, obs.nodes, obs.frame_docs, bool(obs.cut_from))
+        return self._looked
 
-    def show(self, nodes: Sequence[snap.Node]) -> None:
+    def show(self, nodes: Sequence[snap.Node], *, told: bool = True) -> None:
         shown = {node.ref: node.fingerprint for node in nodes if node.ref}
-        self._session._refs.record(self._tab.id, shown, self._docs)
+        view = self._looked if told else None
+        self._session._refs.record(
+            self._tab.id, shown, self._docs, view, within_list=True
+        )
 
     def action_done(self, top: int) -> None:
         self._now = self._fresh = None
@@ -209,7 +255,12 @@ class SessionActMixin:
         async with self._operation() as op:
             if parsed[0].kind != "dialog" and self._dialogs.pending is not None:
                 return self._pending_result(op)
-            tab = op.tab = self._tabs.get(tab_id)
+            opens = parsed[0].kind == "open" and tab_id is None
+            if opens and self._tabs.active is None:
+                tab = await self._open_tab()
+            else:
+                tab = self._tabs.get(tab_id)
+            op.tab = tab
             mark = self._stack.proxy.mark()
             self._nav_urls[tab.id] = []
             before = self._last.get(tab.id)
@@ -371,7 +422,7 @@ class SessionActMixin:
                 raise
             return f"Could not read tab {active.id} yet; take a snapshot of it."
         rendered, full = await self._page_view(obs, op)
-        self._refs.record(active.id, rendered.fingerprints, obs.frame_docs)
+        self._remember(active, rendered.fingerprints, obs)
         return fmt.join_sections(
             self._header(active, obs.url),
             self._wrap(
@@ -412,7 +463,7 @@ class SessionActMixin:
                     redact(after.title, tab),
                 ) or (f"Reloaded: {self._line(after.url, fmt.LINE_URL, tab)}")
             rendered, full = await self._page_view(after, op)
-            self._refs.record(tab.id, rendered.fingerprints, after.frame_docs)
+            self._remember(tab, rendered.fingerprints, after)
             return fmt.join_sections(
                 nav,
                 _now("Page now", full),
@@ -421,7 +472,7 @@ class SessionActMixin:
             )
         diff = await asyncio.to_thread(fmt.diff_snapshots, before.nodes, after.nodes)
         page = await self._page_instead(after, diff)
-        self._refs.record(tab.id, (page or diff).fingerprints, after.frame_docs)
+        self._remember(tab, (page or diff).fingerprints, after)
         nav = fmt.format_navigation(
             redact(before.url, tab),
             redact(after.url, tab),

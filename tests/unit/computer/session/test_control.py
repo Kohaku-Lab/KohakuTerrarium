@@ -28,13 +28,33 @@ def control(clock):
 def test_the_hand_back_is_offered_and_then_done(control, clock):
     control.take()
     clock.now += module.OFFER_AFTER_S - 1
-    assert control.state() == {"holder": USER, "waiting": False}
+    assert control.state() == {"holder": USER, "in_passing": False, "waiting": False}
     clock.now += 1
     assert control.state()["returns_in"] == 120
     clock.now += 119
     assert control.holder == USER
     clock.now += 1
-    assert control.state() == {"holder": CREATURE, "waiting": False}
+    assert control.holder == CREATURE and "returns_in" not in control.state()
+
+
+def test_a_screen_used_in_passing_is_soon_the_creatures_again(control, clock):
+    control.use()
+    assert control.state()["in_passing"] and control.holder == USER
+    clock.now += module.QUIET_AFTER_S - 1
+    control.use()
+    control.pressed = True
+    clock.now += module.QUIET_AFTER_S * 3
+    assert control.holder == USER
+    control.pressed = False
+    assert control.holder == CREATURE
+    assert (control.was_used(), control.was_used()) == (True, False)
+
+
+def test_using_a_screen_that_was_taken_over_keeps_it(control, clock):
+    control.take()
+    control.use()
+    clock.now += module.QUIET_AFTER_S * 3
+    assert control.holder == USER and not control.state()["in_passing"]
 
 
 def test_input_starts_the_time_again(control, clock):

@@ -92,6 +92,10 @@ on. A question that you do not answer within 30 minutes closes, and the creature
 decides by itself. Approvals asked in your own sessions stay yours: a Gems neither
 sees nor answers them.
 
+While the service of its model does not answer, a Gems tries again without end, every ten
+minutes after the first tries, unless you switched waiting off for that
+[provider](models-and-keys.md#when-the-model-does-not-answer).
+
 Changes it thought of itself go to a branch `gem/<name>`. It works on them in its own
 folder, `gems/<id>/changes`, so nothing new appears next to your projects; with an
 account that is kept to its folder, in `.gems/<id>` there. This is an instruction
@@ -225,7 +229,8 @@ answer, files up to 10 MB.
 It sees emoji of servers, stickers and GIFs as pictures, each one once in a
 conversation; a model without pictures reads their names. It can write the emoji of the
 servers its bot is in, and those you upload for the bot on Discord's page, by name:
-`:hypercat:` arrives as the emoji. It can also answer with a reaction. Your reactions
+`:hypercat:` arrives as the emoji. It can also answer with a reaction, or reply to one of
+your messages. It knows the name it has there. Your reactions
 to its messages do not wake it; it reads them with your next message. KT shows the same
 pictures in the conversation. A bot that was invited before KT asked for "Use External
 Emoji" and "Add Reactions" gets these rights when you open its invite link again.

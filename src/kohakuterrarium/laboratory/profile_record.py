@@ -2,6 +2,7 @@
 
 from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import effective_native_tools, load_backends
+from kohakuterrarium.llm.profiles.outage import saved_outage
 from kohakuterrarium.llm.profiles.resolve import _get_preset_definition
 from kohakuterrarium.llm.profiles.types import LLMPreset
 
@@ -29,4 +30,5 @@ def profile_record(
         "api_key_env": backend.api_key_env,
         "backend_provider_name": backend.provider_name,
         "backend_native_tools": effective_native_tools(backend),
+        "backend_outage": saved_outage(preset.provider),
     }

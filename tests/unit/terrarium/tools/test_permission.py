@@ -120,10 +120,16 @@ async def test_a_drive_below_is_one_a_creature_of_the_team_has(
     assert permission.holds_drive_below(_as(engine, caller), {holder}) is below
 
 
-async def test_messages_are_readable_on_own_channels_only(engine):
-    assert permission.readable_channels(_as(engine, "stranger")) == {"shared"}
-    assert permission.readable_channels(_as(engine, "lead")) == set()
-    assert permission.readable_channels(_as(engine, "root")) == {"shared"}
+async def test_a_privileged_creature_reads_every_channel_and_others_their_own(engine):
+    graph_id = engine.get_creature("root").graph_id
+    await engine.add_channel(graph_id, "plans", creator="stranger", closed=True)
+    for caller, channels in (
+        ("root", {"shared", "plans"}),
+        ("boss", {"shared", "plans"}),
+        ("stranger", {"shared"}),
+        ("lead", set()),
+    ):
+        assert permission.readable_channels(_as(engine, caller)) == channels
 
 
 async def test_the_owner_of_a_channel_is_its_creators_line(engine):

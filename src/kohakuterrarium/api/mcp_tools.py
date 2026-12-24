@@ -31,7 +31,10 @@ from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
 from kohakuterrarium.mcp_server.workspaces import WorkspacePool
 
 _JOB_DESCRIPTIONS = {
-    "job_status": "Read a retained job, or list this instance's jobs when job_id is omitted.",
+    "job_status": (
+        "Read a retained job of yours, or list them when job_id is omitted. "
+        "Of other agents the list names only what runs now."
+    ),
     "job_wait": "Wait up to timeout seconds for a job; timeout/disconnect does not cancel execution.",
     "job_cancel": (
         "Cancel a running job in this instance. A Creature delegation uses KT stop: "
@@ -199,7 +202,8 @@ def create_app(
             )
             + "Workspace is the default directory, "
             "not a sandbox. Read existing files before modifying them; stale reads require rereading. "
-            "Jobs and file-read state belong to each workspace runtime, shared across its authenticated clients. "
+            "Jobs and file-read state belong to each workspace runtime. Each agent sees the results of its own jobs; "
+            "clients that use the same secret count as one agent. "
             "Use run_in_background for long bash/python work, or job_promote for an already running job. "
             "Use job_status/job_wait to retrieve results; background completion cannot send an automatic reply. "
             "Job history is bounded and lost on restart. Never resubmit a write merely because its HTTP reply was lost."
@@ -246,6 +250,7 @@ def create_app(
                     name.removeprefix("job_"),
                     args.get("job_id"),
                     timeout=args.get("timeout", 10),
+                    caller=caller,
                 )
             )
         result = await runtime.call(name, args, caller=caller)

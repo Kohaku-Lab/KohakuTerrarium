@@ -30,6 +30,8 @@ pub const REQUESTED_PORT: u16 = 8001;
 const READY_TIMEOUT: Duration = Duration::from_secs(1800);
 const STALL_TIMEOUT: Duration = Duration::from_secs(180);
 const POLL: Duration = Duration::from_millis(100);
+/// The backend saves the sessions first: `END_SECONDS` in `serving/ending.py`.
+const END_TIMEOUT: Duration = Duration::from_secs(15);
 
 const RECOVER_WINDOW: Duration = Duration::from_secs(120);
 const RECOVER_LIMIT: usize = 3;
@@ -152,7 +154,7 @@ impl Backend {
         if let Some(path) = self.state_path.lock().unwrap().as_ref() {
             let _ = std::fs::write(path, r#"{"status":"shutdown"}"#);
         }
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + END_TIMEOUT;
         while Instant::now() < deadline {
             if matches!(child.try_wait(), Ok(Some(_))) {
                 return;

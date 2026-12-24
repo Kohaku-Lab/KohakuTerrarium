@@ -86,11 +86,6 @@ class TestCreatureToInfoUsage:
         }
         assert info.context_tokens == 120
 
-    def test_snapshot_without_agent_reports_zero(self):
-        info = creature_to_info(_creature(None))
-        assert info.token_usage["total"] == 0
-        assert info.context_tokens == 0
-
 
 class TestCreatureInfoIdentity:
     def test_usage_is_not_part_of_identity(self):

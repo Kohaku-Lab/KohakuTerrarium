@@ -22,9 +22,11 @@ Briefcase-generated tree between ``briefcase create android`` and
   bundled sandbox (``assets/sandbox/bin/<abi>/busybox`` →
   ``<configDir>/bin/busybox``), starts Chaquopy, runs
   ``kohakuterrarium.launcher.android.main()``.  The service
-  outlives the activity (the activity is just chrome); when the
-  user swipes the app from Recents, ``onTaskRemoved`` writes a
-  shutdown marker that drains uvicorn cleanly.
+  outlives the activity (the activity is just chrome).  When the
+  user swipes the app from Recents (``onTaskRemoved``), or Android
+  15 ends a ``dataSync`` service after six hours in the background
+  (``onTimeout``), it writes a shutdown marker, stays until Python
+  has saved the sessions, and only then stops itself.
 
 There's no ``PythonHost.java`` anymore — an earlier iteration
 used reflection to discover a JNI bootstrap class.  Chaquopy

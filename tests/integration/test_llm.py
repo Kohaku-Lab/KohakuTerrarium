@@ -2903,7 +2903,7 @@ class TestLlmIntegration:
                     )
                     config = tmp_path / "ws-tool.yaml"
                     config.write_text(
-                        f"name: ws_probe\nsystem_prompt: offline\ntool_format: {mode}\ninput: {{type: none}}\noutput: {{type: stdout}}\ntools: [{{name: scratchpad, type: builtin}}]\n"
+                        f"name: ws_probe\nsystem_prompt: offline\ntool_format: {mode}\ncontroller: {{outage: false}}\ninput: {{type: none}}\noutput: {{type: stdout}}\ntools: [{{name: scratchpad, type: builtin}}]\n"
                     )
                     queue, log = asyncio.Queue(), deque()
                     async with Terrarium(

@@ -2,11 +2,8 @@
 
 import sqlite3
 
+from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
 from kohakuterrarium.session.occupancy.gate import REASON_OK, try_fast
-from kohakuterrarium.terrarium.drive.store.migration import (
-    DRIVE_SCHEMA_VERSION,
-    _SCHEMA,
-)
 
 _REAL_CONNECT = sqlite3.connect
 
@@ -54,7 +51,7 @@ def empty_session(tmp_path, name: str = "empty.kohakutr") -> str:
 def complete_sidecar(session_path: str) -> str:
     sidecar = session_path + ".drives"
     conn = _REAL_CONNECT(sidecar)
-    conn.executescript(_SCHEMA)
+    conn.executescript(DRIVE_SCHEMA)
     conn.execute(
         "INSERT INTO drive_meta(key, value) VALUES('schema_version', ?)",
         (str(DRIVE_SCHEMA_VERSION),),
