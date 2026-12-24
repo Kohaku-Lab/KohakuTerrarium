@@ -11,6 +11,7 @@ import pytest
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
 from tests.helpers.fake_drives import FakeDrives
+from tests.helpers.links import link_folder
 from tests.helpers.loop_witness import LoopWitness
 from tests.helpers.waiting import wait_until
 
@@ -126,6 +127,25 @@ async def test_what_the_system_refuses(folder, monkeypatch, step, act, error, co
     assert await _refused(act(folder)) == code
 
 
+async def test_a_link_goes_and_not_what_it_leads_to(tmp_path):
+    data, project = tmp_path / "data", tmp_path / "project"
+    data.mkdir()
+    project.mkdir()
+    (data / "big.bin").write_bytes(b"x")
+    link_folder(project / "data", data)
+    await wf.rename_file(str(project / "data"), str(project / "moved"))
+    assert (project / "moved" / "big.bin").read_bytes() == b"x"
+    await wf.delete_file(str(project / "moved"))
+    assert not list(project.iterdir())
+    assert (data / "big.bin").read_bytes() == b"x"
+
+
+async def test_a_name_changes_only_its_letter_case(folder):
+    await wf.rename_file(str(folder / "x.txt"), str(folder / "X.txt"))
+    names = {path.name for path in folder.iterdir()}
+    assert "X.txt" in names and "x.txt" not in names
+
+
 async def test_a_file_address_means_the_path_it_names(tmp_path, monkeypatch):
     here = tmp_path / "here"
     here.mkdir()
@@ -207,9 +227,9 @@ class TestFilesystemWorkRunsOffTheLoop:
         witness = LoopWitness(asyncio.get_running_loop())
         validate = wf._validate_path
 
-        def observed_validate(path_str):
+        def observed_validate(path_str, **how):
             witness.observe()
-            return validate(path_str)
+            return validate(path_str, **how)
 
         monkeypatch.setattr(wf, "_validate_path", observed_validate)
         (tmp_path / "sub").mkdir()

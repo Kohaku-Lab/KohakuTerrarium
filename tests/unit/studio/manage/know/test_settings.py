@@ -224,7 +224,8 @@ def test_every_page_a_link_can_open_is_told_of():
     pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
     told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
     told |= {control.place.split("/")[0] for control in controls().values()}
-    assert pages == told | {"guide"}
+    # One pearl is opened by its own link, from the page of all.
+    assert pages == told | {"guide", "pearl"}
     rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
     assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
 

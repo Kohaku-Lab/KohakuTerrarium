@@ -301,6 +301,9 @@ async def cross_node_connect(
         info_recv.graph_id,
     )
     chan_name = channel or channel_between(info_send.name, info_recv.name)
+    # Another pair of the two graphs may use the channel already.
+    key = (receiver_home, sender_home, info_send.graph_id, chan_name)
+    is_new = key not in service._cross_subs
     # Both nodes need the channel object — add_channel is idempotent
     # at the engine layer when the channel already exists, but we
     # wrap each in try/except to tolerate that.
@@ -334,20 +337,44 @@ async def cross_node_connect(
     # Cluster-graph linkage: connect() over a cross-site bridge also
     # makes sender's graph and receiver's graph one logical cluster.
     # Record it for ``runtime_graph_snapshot``.
-    record_cluster_link(
-        service,
-        frozenset(
-            {
-                (sender_home, info_send.graph_id),
-                (receiver_home, info_recv.graph_id),
-            }
-        ),
-    )
+    if is_new:
+        record_cluster_link(
+            service,
+            frozenset(
+                {
+                    (sender_home, info_send.graph_id),
+                    (receiver_home, info_recv.graph_id),
+                }
+            ),
+        )
     return ConnectionResult(
         channel=chan_name,
         graph_id=info_send.graph_id,
         delta_kind="cross_node",
     )
+
+
+async def _still_used(
+    service: "MultiNodeTerrariumService",
+    sender: tuple[str, str],
+    hearer: tuple[str, str],
+    channel: str,
+) -> bool:
+    """Whether a creature of ``hearer`` still hears one of ``sender`` on ``channel``."""
+    sides = []
+    for (node, graph_id), edges in (
+        (sender, "send_channels"),
+        (hearer, "listen_channels"),
+    ):
+        members = await service.service_for(node).list_creatures()
+        sides.append(
+            any(
+                channel in getattr(one, edges)
+                for one in members
+                if one.graph_id == graph_id
+            )
+        )
+    return all(sides)
 
 
 async def cross_node_disconnect(
@@ -379,6 +406,14 @@ async def cross_node_disconnect(
     await service.wire_creature(
         info_recv.graph_id, receiver_id, chan_name, "listen", enabled=False
     )
+    if await _still_used(
+        service,
+        (sender_home, info_send.graph_id),
+        (receiver_home, info_recv.graph_id),
+        chan_name,
+    ):
+        # Others of the two graphs go on sending and hearing over it.
+        return DisconnectionResult(channels=[chan_name], delta_kind="cross_node")
     await unsubscribe(
         service,
         (receiver_home, sender_home, info_send.graph_id, chan_name),

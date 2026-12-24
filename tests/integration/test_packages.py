@@ -1607,10 +1607,8 @@ class Knock(BaseTrigger):
         # The ``.git`` suffix routes install_package to the clone branch;
         # the repo name is the URL's last path component minus ``.git``.
         cloned_name = install_package(str(git_repo))
-        # On a POSIX URL the name would be the bare ``gitpkg``; the
-        # derivation splits on ``/`` so a Windows path keeps more — what
-        # matters is the package installed and is keyed by that name.
-        assert cloned_name.endswith("gitpkg")
+        assert cloned_name == "gitpkg"
+        assert [p["name"] for p in list_packages()] == ["gitpkg"]
         installed_git = get_package_root(cloned_name)
         assert installed_git is not None
         assert (installed_git / "kohaku.yaml").is_file()

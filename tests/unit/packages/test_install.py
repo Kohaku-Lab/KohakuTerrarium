@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import install as install_mod
 from kohakuterrarium.packages import locations as loc_mod
 from kohakuterrarium.packages.install import (
@@ -17,7 +18,7 @@ from kohakuterrarium.packages.install import (
     uninstall_package,
     update_package,
 )
-from kohakuterrarium.packages.locations import LINK_SUFFIX, read_link
+from kohakuterrarium.packages.locations import LINK_SUFFIX, get_package_root, read_link
 
 
 @pytest.fixture
@@ -404,7 +405,7 @@ class TestPinnedReinstallReplacesCheckout:
 
         monkeypatch.setattr(git_backend, "clone_repo", fake_clone)
 
-        real_replace = os.replace
+        real_replace = install_mod.replace_file
 
         def angry_replace(src, dst):
             if Path(src) == existing:
@@ -412,7 +413,7 @@ class TestPinnedReinstallReplacesCheckout:
                 raise OSError(13, "permission denied (simulated)")
             return real_replace(src, dst)
 
-        monkeypatch.setattr(os, "replace", angry_replace)
+        monkeypatch.setattr(install_mod, "replace_file", angry_replace)
 
         with pytest.raises(OSError, match="permission denied"):
             install_package("https://x/myrepo.git", ref="v2.0.0")
@@ -492,6 +493,54 @@ class TestUninstallPackage:
         # The symlink is gone; the real target survives.
         assert not link.exists()
         assert real.is_dir()
+
+    @pytest.mark.parametrize("named", [".", "..", "./mine", "absolute", ""])
+    def test_only_what_lies_in_the_packages_folder_is_a_package(
+        self, pkg_dir, tmp_path, no_deps, monkeypatch, named
+    ):
+        install_package(str(_source_pkg(tmp_path)), editable=False)
+        mine = _source_pkg(tmp_path, "mine")
+        monkeypatch.chdir(tmp_path)
+        try:
+            assert not uninstall_package(str(mine) if named == "absolute" else named)
+        except PackageError:
+            assert named == "", "the local project"
+        assert (mine / "kohaku.yaml").is_file()
+        assert (pkg_dir / "srcpkg" / "kohaku.yaml").is_file()
+
+
+class TestPackageMadeInPlace:
+    """The user wrote or cloned the package in the packages folder itself."""
+
+    @pytest.mark.parametrize("editable", [True, False])
+    def test_installing_it_keeps_it(self, pkg_dir, no_deps, editable):
+        src = _source_pkg(pkg_dir, "mine")
+        (src / "work.py").write_text("my work")
+        assert install_package(str(src), editable=editable) == "mine"
+        assert (src / "work.py").read_text() == "my work"
+        assert get_package_root("mine") == src.resolve()
+
+    @pytest.mark.parametrize("editable", [True, False])
+    def test_a_part_of_it_under_its_name(self, pkg_dir, no_deps, editable):
+        inner = _source_pkg(pkg_dir / "mine", "inner")
+        (inner / "work.py").write_text("my work")
+        install_package(str(inner), editable=editable, name_override="mine")
+        assert (get_package_root("mine") / "work.py").read_text() == "my work"
+
+
+def test_a_failed_clone_leaves_the_linked_package(
+    pkg_dir, tmp_path, monkeypatch, no_deps
+):
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("no network")
+
+    src = _source_pkg(tmp_path)
+    pkg_dir.mkdir()
+    install_package(str(src), editable=True)
+    monkeypatch.setattr(install_mod.git_backend, "clone_repo", fail)
+    with pytest.raises(RuntimeError):
+        install_package("https://example.com/srcpkg.git")
+    assert get_package_root("srcpkg") == src.resolve()
 
 
 class TestEnsure:
