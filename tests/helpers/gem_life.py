@@ -119,6 +119,8 @@ class Mind(ScriptedLLM):
             self._minds.held = True
             await hold.wait()
             self._minds.held = False
+        if "take your time" in _last_user(messages):
+            await asyncio.Event().wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
 

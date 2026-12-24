@@ -18,6 +18,7 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
     install_flight,
     install_identity,
 )
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.laboratory.bundle import (
     DeployError,
     name_of_files,
@@ -152,17 +153,39 @@ def _packages_of_recipe(ref: str) -> set[str]:
 
 async def _bring_missing(
     service: Any, node: str, names: set[str], may_install: bool
-) -> None:
-    """Install those of ``names`` that ``node`` lacks and this computer has."""
+) -> list[str]:
+    """Install those of ``names`` that ``node`` lacks and this computer has; those."""
     if not names or not may_install:
-        return
+        return []
+    brought = []
     for name in sorted(names - await packages_there(service, node)):
         if await run_in_io_executor(get_package_root, name) is not None:
             await bring_package(service, node, name)
+            brought.append(name)
+    return brought
+
+
+async def bring_for_manager(
+    service: Any, node: str, ref: str, is_team: bool
+) -> list[str]:
+    """Install on ``node`` what a creature or recipe needs there, as a start of the page.
+
+    Returns the packages that were installed. What goes wrong is an error of the
+    framework.
+    """
+    names = {package_of(ref)} - {""}
+    if is_team:
+        names = await run_in_io_executor(_packages_of_recipe, ref)
+    try:
+        return await _bring_missing(service, node, names, True)
+    except HTTPException as exc:
+        said = f"{', '.join(sorted(names))} was not installed there: {exc.detail}"
+        raise InvalidRequestError(said) from exc
 
 
 __all__ = [
     "bring_creature",
+    "bring_for_manager",
     "bring_package",
     "bring_team_packages",
     "creatures_there",

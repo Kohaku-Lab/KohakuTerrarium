@@ -34,7 +34,8 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     resolve_selected_branches,
 )
-from kohakuterrarium.session.pearls.deletion import record_hidden
+from kohakuterrarium.session.pearls.deletion import leave_untold, record_hidden
+from kohakuterrarium.session.pearls.read import session_agents
 from kohakuterrarium.session.resume.count import (
     PREPARED,
     READ,
@@ -800,6 +801,7 @@ def _attach_resumed_agent(
         _mark_conversation_open(store)
         store.update_status("running")
         record_hidden(store)
+        leave_untold(store, session_agents(store, agent_name))
     agent.attach_session_store(store)
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))

@@ -19,7 +19,7 @@ _SESSIONS = {
     "failed": "a session has failed: ",
     "asks": "a session asks something: ",
 }
-_ALSO = {"gone": "failed"}
+_ALSO = {"gone": "failed", "cut_off": "failed"}
 NAMED = 3
 NAME_CHARS = 60
 # Not a reason to wake: what the diary says of a turn that was no wake.

@@ -272,7 +272,7 @@ class LivingGem:
             self.hear(entry)
         for entry in self._news(self.gem.state.news_seen):
             if (
-                entry["kind"] in ("ended", "failed", "interrupted")
+                entry["kind"] in ("ended", "failed", "interrupted", "cut_off")
                 and entry["path"] == session.path
                 and entry["creature"] in creatures
             ):

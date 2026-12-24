@@ -28,6 +28,7 @@ import LabRecentPanel from "./LabRecentPanel.vue"
 import { RECENT_LIMIT, useRecentSessions } from "@/features/lab/composables/useRecentSessions"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
+import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { installWorkspaceResumeResolver } from "@/features/shell/newSession/workdirPrompt"
 
@@ -99,9 +100,20 @@ describe("LabRecentPanel", () => {
     const plain = w.find("[data-test='lab-recent-plain_cd34']")
     expect(plain.find("[data-test='lab-recent-headline']").text()).toBe("plain")
     expect(plain.find("[data-test='lab-recent-title']").exists()).toBe(false)
+    const machine = (one) => one.find("[data-test='lab-recent-machine']").exists()
+    expect([machine(row), machine(plain)]).toEqual([true, false])
     for (const hidden of ["general", "agentCount", "turns", "plain_cd34", "saved_ab12"]) {
       expect(w.find("[data-test='lab-recent']").text()).not.toContain(hidden)
     }
+  })
+
+  it("shows the new name of a session that was renamed elsewhere in the window", async () => {
+    const w = mountPanel()
+    await flushPromises()
+    useSessionRenameStore().completed = { name: "saved_ab12", title: "Morning triage" }
+    await flushPromises()
+    const title = w.find("[data-test='lab-recent-saved_ab12'] [data-test='lab-recent-title']")
+    expect(title.text()).toBe("Morning triage")
   })
 
   it("opens one row at a time to its whole summary and quoted messages, nothing else", async () => {

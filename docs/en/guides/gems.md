@@ -87,8 +87,9 @@ next time).
 Besides them it has the tools of the creature it is made from.
 
 When other [machines](laboratory.md) have joined, it can start a session on one of them:
-"run the tests on gpu-box, in /srv/app". The folder is one of that machine. A creature from
-an installed package must be installed there too; the files of any other are sent along.
+"run the tests on gpu-box, in /srv/app". The folder is one of that machine. The package
+of a creature is installed there if that machine lacks it, where the account may install
+packages; the files of any other creature are sent along.
 Without your word for it, a session starts on this computer, and one of a project on
 another machine starts there.
 

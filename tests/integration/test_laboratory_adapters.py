@@ -888,6 +888,13 @@ class TestWorkerSessionResume:
             assert fourth.session_id == graph_id
             [mine] = here.list_creatures()
             assert there.list_graphs() == []
+            # The worker keeps the newest of the copies it was sent.
+            kept = tmp_path / "config" / "resume"
+            await wait_until(
+                lambda: len(list(kept.glob(f"*/{graph_id}.kohakutr"))) == 1,
+                timeout=10,
+                what="the older copy to be gone",
+            )
             assert (await mine.run("four", timeout=5)).ok
             said.append("four")
             assert_one_conversation(said, tmp_path / "sessions")

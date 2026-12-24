@@ -19,6 +19,9 @@
         >
         <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light">{{ t("touch.lab.failed") }}</span>
         <span v-else class="shrink-0">{{ t("touch.lab.idle") }}</span>
+        <template v-if="machine"
+          ><span>·</span><span class="min-w-0 truncate" data-test="lab-machine">{{ machine }}</span></template
+        >
         <template v-if="row?.started_by"
           ><span>·</span><span class="min-w-0 truncate" data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></template
         >
@@ -32,6 +35,7 @@
 import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
+import { machineText } from "@/features/history/list/historyRows"
 import { nameBeside } from "@/features/lab/model/labSessions"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
@@ -39,8 +43,8 @@ import { useLongPress } from "@/platform/navigation/useLongPress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One running session: what it is about, its name, and what is asked of the
- * user (`asks`) or being done now. `row` is its entry in the open-sessions list. A tap emits
+ * One running session: what it is about, its name, what is asked of the
+ * user (`asks`) or being done now, and on which other machine. `row` is its entry in the open-sessions list. A tap emits
  * `open`, a held finger `more`.
  */
 const props = defineProps({
@@ -56,6 +60,7 @@ const emit = defineEmits(["open", "more"])
 const { t } = useI18n()
 const name = computed(() => props.session.name)
 const beside = computed(() => nameBeside(props.session, props.digest?.summary))
+const machine = computed(() => machineText({ parts: (props.session.hosts || []).map((node_id) => ({ node_id })) }, t))
 const waits = computed(() => props.asks.map((ask) => ask.who))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))

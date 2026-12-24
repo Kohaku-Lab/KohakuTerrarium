@@ -24,6 +24,8 @@ _HAPPENED = {
     "interrupted": "the user interrupted {creature}",
     "stopped": "the user stopped the session",
     "gone": "the session ended with KT on its machine; a message resumes it there",
+    "cut_off": "{creature} was at work when KT ended on its machine and is back without "
+    "going on; a message has it go on",
     "message": "{creature} writes to you",
 }
 
