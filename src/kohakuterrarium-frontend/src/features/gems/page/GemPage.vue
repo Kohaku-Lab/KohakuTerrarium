@@ -2,7 +2,7 @@
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="gem-page">
     <header class="kt-v2-chrome shrink-0 px-4 sm:px-6 pt-3">
       <div v-if="gem" class="flex items-center gap-3 flex-wrap">
-        <GemFace :look="gem.look" :state="gem.state" :size="44" :figure="72" part="whole" :class="{ 'mt-4': looksShown }" />
+        <GemFace :look="gem.look" :state="gem.state" :size="44" :figure="72" :class="{ 'mt-4': looksShown }" />
         <div class="flex-1 min-w-40">
           <h1 v-if="!isCompact" class="m-0 truncate text-base leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
           <p class="m-0 kt-text-body" :class="gem.state === 'working' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-600 dark:text-warm-400'" data-test="gem-state">{{ stateText }}</p>

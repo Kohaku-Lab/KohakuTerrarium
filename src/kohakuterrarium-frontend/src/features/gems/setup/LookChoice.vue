@@ -20,7 +20,7 @@ import { looksShown } from "@/features/looks/store/shown"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
-/** The looks a Gem can have; a new one starts with one that no other Gem has, the one it is named after when there is one. */
+/** The looks a Gems can have; a new one starts with one that no other has, the one it is named after when there is one. */
 const props = defineProps({ name: { type: String, default: "" } })
 const chosen = defineModel({ type: String, required: true })
 const { t } = useI18n()

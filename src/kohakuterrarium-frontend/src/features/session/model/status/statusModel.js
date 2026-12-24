@@ -184,6 +184,7 @@ export function jobRows(runningJobs = {}) {
       id,
       name: job?.name || id,
       type: job?.type || "tool",
+      background: job?.promotable === false,
       tab: job?.tab || "",
       startedAt: job?.startedAt || 0,
       cancelling: !!job?.cancelling,

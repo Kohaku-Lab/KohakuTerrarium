@@ -1,7 +1,7 @@
 <template>
   <div v-if="(gems.loaded || node.nextTry) && !gems.missing" data-test="gem-rows">
     <button v-for="row in rows" :key="row.key" type="button" class="w-full flex items-center text-left transition-colors" :class="[touch ? TOUCH : RAIL, !touch && row.tab && tabs.activeId === row.tab.id ? 'text-warm-800 dark:text-warm-200 bg-warm-300/50 dark:bg-warm-700/50 font-medium' : '']" :disabled="!row.tab" :data-test="`gem-row-${row.key}`" @click="tabs.openTab(row.tab)">
-      <GemFace :look="row.look" :state="row.state" :size="touch ? 34 : 20" part="head" :class="touch ? '' : '-mx-0.5'" />
+      <GemFace :look="row.look" :state="row.state" :size="touch ? 34 : 20" :class="touch ? '' : '-mx-0.5'" />
       <span class="min-w-0" :class="touch ? 'flex-1' : 'truncate'">
         <span class="block truncate" :class="touch ? 'text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100' : ''">{{ row.name }}</span>
         <span v-if="touch" class="block truncate text-[13px] leading-[18px]" :class="row.tone">{{ row.says }}</span>

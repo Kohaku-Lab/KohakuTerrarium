@@ -3,7 +3,7 @@
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
         <header class="flex items-center gap-4">
-          <GemFace :look="draft.look" :size="isCompact ? 64 : 84" :figure="isCompact ? 72 : 104" part="whole" state="waiting" />
+          <GemFace class="text-warm-500" :look="draft.look" :size="isCompact ? 64 : 84" :figure="isCompact ? 72 : 104" state="waiting" />
           <div class="min-w-0">
             <h1 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t(`gems.setup.step${step + 1}`) }}</h1>
             <p class="m-0 mt-1 kt-text-body text-warm-600 dark:text-warm-400">{{ about }}</p>
