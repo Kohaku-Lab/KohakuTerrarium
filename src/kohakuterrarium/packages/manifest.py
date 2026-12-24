@@ -24,6 +24,7 @@ from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
@@ -89,7 +90,7 @@ def _run(cmd: list[str]) -> None:
 
 
 def _stderr_of(error: subprocess.CalledProcessError) -> str:
-    return (error.stderr or b"").decode(errors="replace")
+    return hide_logins((error.stderr or b"").decode(errors="replace"))
 
 
 def _install_without_pip(python: list[str], args: list[str]) -> None:

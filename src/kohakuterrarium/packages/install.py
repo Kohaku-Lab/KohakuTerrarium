@@ -38,6 +38,7 @@ from kohakuterrarium.packages.manifest import _validate_package
 from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 
 logger = get_logger(__name__)
 
@@ -229,7 +230,7 @@ def install_package(
         return _install_from_local(source_path, editable, name_override, deps=deps)
     else:
         raise ValueError(
-            f"Cannot install from: {source}. "
+            f"Cannot install from: {hide_logins(source)}. "
             "Provide a git URL or local directory path."
         )
 
@@ -296,11 +297,10 @@ def installs_again(name: str) -> str:
 
 def without_login(address: str) -> str:
     """``address`` without a user name, password or token in it."""
-    parts = urlsplit(address)
-    if not parts.scheme or not parts.hostname:
+    address = hide_logins(address)
+    if not address.startswith(("http://", "https://")):
         return address
-    port = f":{parts.port}" if parts.port else ""
-    return urlunsplit((parts.scheme, parts.hostname + port, parts.path, "", ""))
+    return urlunsplit((*urlsplit(address)[:3], "", ""))
 
 
 def untried_note(name: str) -> str:
@@ -577,7 +577,7 @@ def _write_install_info(
     framework: str | None = None,
     brought: str | None = None,
 ) -> None:
-    """Persist what the user asked for, not only what was resolved.
+    """Persist what the user asked for, not only what was resolved, without a login.
 
     ``pinned`` is true only when the spec named an explicit version. Every
     marketplace install resolves to a concrete ref, so ``ref`` alone cannot
@@ -587,7 +587,7 @@ def _write_install_info(
     """
     info_path = target / ".kt_install_info.json"
     payload = {
-        "source": source,
+        "source": without_login(source),
         "ref": ref,
         "spec": spec,
         "source_alias": source_alias,
@@ -610,14 +610,17 @@ def _write_install_info(
 
 
 def _read_install_info(target: Path) -> dict | None:
-    """Read ``.kt_install_info.json`` if it exists.  None on missing/corrupt."""
+    """Read ``.kt_install_info.json`` if it exists.  None on missing/corrupt.
+
+    A record of an older KT may hold the login of its address; it is left out.
+    """
     info_path = target / ".kt_install_info.json"
     if not info_path.exists():
         return None
     try:
         data = json.loads(info_path.read_text(encoding="utf-8"))
         if isinstance(data, dict):
-            return data
+            return data | {"source": without_login(str(data.get("source") or ""))}
     except (OSError, json.JSONDecodeError):
         pass
     return None
