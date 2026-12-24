@@ -340,6 +340,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "\n휴대폰으로 스캔하거나 휴대폰에서 여세요: {url}",
         "\nMit dem Handy scannen oder dort öffnen: {url}",
     ),
+    "Or enter this code there: {code}": (
+        "或在那裡輸入這個代碼：{code}",
+        "或在那里输入这个代码：{code}",
+        "または、そこでこのコードを入力してください: {code}",
+        "또는 거기서 이 코드를 입력하세요: {code}",
+        "Oder dort diesen Code eingeben: {code}",
+    ),
     "The code is valid for 5 minutes and for one device.": (
         "代碼 5 分鐘內有效，只能給一個裝置用。",
         "代码 5 分钟内有效，只能给一个设备用。",
