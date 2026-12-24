@@ -1,10 +1,12 @@
-"""Lines in a session about its own file: what is missing and where the rest lies.
+"""Lines in a session about its file, and about what another machine did alone.
 
 A note is an event of type ``file_note`` in the log of one creature. Every view of
 the history shows it as a line; the model never reads it.
 """
 
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Any
 
 FILE_NOTE = "file_note"
 # Part of the file could not be read: ``entries`` of the log, the ``conversation``,
@@ -22,8 +24,49 @@ NOT_SAVED = "not_saved"
 AWAY = "away"
 
 
-def _clock(ts: object) -> str:
-    return datetime.fromtimestamp(ts).strftime("%H:%M") if ts else "?"
+def notes_at_their_turn(
+    events: list[dict], branches: Mapping[int, int] | None = None
+) -> list[dict]:
+    """Shown ``events`` with each ``away`` note before the turn where the two parted.
+
+    ``branches`` are the shown ones; a note tells of its turn's in ``shown``.
+    """
+    placed = [event for event in events if not _is_away(event)]
+    for note in filter(_is_away, events):
+        turn = note["turn"]
+        at = next(
+            (i for i, one in enumerate(placed) if (one.get("turn_index") or 0) >= turn),
+            len(placed),
+        )
+        placed.insert(at, note | {"shown": (branches or {}).get(turn)})
+    return placed
+
+
+def _is_away(event: Mapping[str, Any]) -> bool:
+    return event.get("type") == FILE_NOTE and event.get("kind") == AWAY
+
+
+def away_times(note: Mapping[str, Any]) -> tuple[str, str]:
+    """When a machine went on alone, from and to; with the date unless it was today."""
+    day, times = datetime.now().date(), []
+    for ts in (note["since"], note["until"]):
+        at = datetime.fromtimestamp(ts)
+        times.append(at.strftime("%H:%M" if at.date() == day else "%Y-%m-%d %H:%M"))
+        day = at.date()
+    return times[0], times[1]
+
+
+def other_branch(note: Mapping[str, Any]) -> tuple[str, bool] | None:
+    """What to type for the branch of an ``away`` note that is not shown.
+
+    With whether that is the one of the other machine; None when there is only one.
+    """
+    if note.get("here") is None:
+        return None
+    if note.get("shown") == note["there"]:
+        return f"/branch {note['turn']} {note['here']}", False
+    turn, branch = note["last"]
+    return f"/branch {turn} {branch}", True
 
 
 def file_note_text(note: dict) -> str:
@@ -48,17 +91,14 @@ def file_note_text(note: dict) -> str:
                 "messages are lost."
             )
         case "away":
-            count = note.get("messages") or 0
-            turn, branch = note.get("last") or (0, 0)
+            count, (since, until) = note["messages"], away_times(note)
             line = (
-                f"{note.get('machine')} went on by itself from {_clock(note.get('since'))} "
-                f"to {_clock(note.get('until'))}: {count} message{'s' * (count != 1)}."
+                f"{note['machine']} went on by itself from {since} to {until}: "
+                f"{count} message{'s' * (count != 1)}."
             )
-            return (
-                f"{line} /branch {turn} {branch} shows them."
-                if note.get("here")
-                else line
-            )
+            if (other := other_branch(note)) is None:
+                return line
+            return f"{line} {'Shown' if other[1] else 'Back'} with {other[0]}."
     entries = note.get("entries") or 0
     parts = [f"{entries} entries of the history"] if entries else []
     if note.get("others"):

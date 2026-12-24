@@ -38,8 +38,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# How often a part that has to wait is looked at, and one that failed.
-LOOK_AGAIN_SECONDS = 2.0
+# A part that has to wait is looked at after the first, then after twice as long each time.
+LOOK_AGAIN_SECONDS = (2.0, 30.0)
 _AFTER_FAILURE_SECONDS = 60.0
 
 
@@ -73,6 +73,7 @@ class PartKeeper:
 
     async def _run(self) -> None:
         clock = asyncio.get_running_loop().time
+        pauses: dict[str, float] = {}
         while self._waiting:
             for part_id, due in list(self._waiting.items()):
                 if due > clock():
@@ -90,8 +91,13 @@ class PartKeeper:
                     continue
                 if done:
                     del self._waiting[part_id]
+                    pauses.pop(part_id, None)
+                else:
+                    pause = pauses.get(part_id, LOOK_AGAIN_SECONDS[0])
+                    pauses[part_id] = min(2 * pause, LOOK_AGAIN_SECONDS[1])
+                    self._waiting[part_id] = clock() + pause
             if self._waiting:
-                await asyncio.sleep(LOOK_AGAIN_SECONDS)
+                await asyncio.sleep(LOOK_AGAIN_SECONDS[0])
 
     async def _bring(self, part_id: str) -> bool:
         """Bring a part in and delete its file; False when that has to wait."""

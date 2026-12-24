@@ -341,8 +341,14 @@ through ten thousand events doesn't round-trip per page.
   that shuts down waits up to three seconds for this. What is left is
   sent at its next start: `mirrored-<worker>.json` in the worker's
   session folder lists the sessions to check, and the host answers
-  what its mirror holds. A mirror that was deleted, or continued
-  elsewhere, is left alone.
+  what its mirror holds. A mirror that was deleted is left alone.
+- When another machine has the session by then, the host names a
+  part instead. The worker sends its whole file under that id into
+  `mirror/parts/`, which no list shows. The host appends the rows
+  after the last common one to the session as a branch, where the
+  session runs or into its file, and deletes the part. It waits,
+  also over a restart, while the machine that has the session is
+  away.
 - When a merge absorbs a session, its mirror is closed and leads to
   the mirror of the merged session on resume, as on a single host.
 - When a session is deleted, the host deletes its mirror and has the

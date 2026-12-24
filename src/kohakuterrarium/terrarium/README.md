@@ -67,7 +67,8 @@ terrarium/
 ├── session/               engine-owned session stores
 │   ├── autosession.py     session_dir autosession: one store per graph
 │   ├── coord.py           merge / split coordination, lineage metadata
-│   └── event_copy.py  successor.py  unload.py  observers.py
+│   ├── event_copy.py  successor.py  unload.py  observers.py
+│   └── parting/          a branch of what another machine recorded alone
 ├── resume/                adopt a saved session into a live engine
 │   ├── resume.py  manifest.py  workspace.py
 │   ├── lost_manifest.py   a manifest for a hand-built team saved without one

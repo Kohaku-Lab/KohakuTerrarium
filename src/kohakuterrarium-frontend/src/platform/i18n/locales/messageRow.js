@@ -40,6 +40,10 @@ export default {
     "chat.row.compacted": "Context Compacted (round {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} message${count === 1 ? "" : "s"} summarized`,
+    "chat.fileNote.away": ({ machine, time, count }) =>
+      `${machine} went on by itself (${time}): ${count} ${count === 1 ? "message" : "messages"}.`,
+    "chat.fileNote.show": ({ count }) => (count === 1 ? "Show it" : "Show them"),
+    "chat.fileNote.back": "Back",
     "chat.fileNote.wentOn":
       "An older version of KT went on in the old file of this session. That part is now the session “{session}”.",
     "chat.fileNote.damaged":
@@ -104,6 +108,9 @@ export default {
     "chat.compactSkip.error": "發生錯誤",
     "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
+    "chat.fileNote.away": "{machine} 離線時自己繼續了對話（{time}）：{count} 則訊息。",
+    "chat.fileNote.show": "顯示",
+    "chat.fileNote.back": "返回",
     "chat.fileNote.wentOn":
       "舊版 KT 在這個工作階段的舊檔案裡繼續了對話。那一段現在是工作階段「{session}」。",
     "chat.fileNote.damaged": "這個工作階段的檔案損壞了。還能讀取的內容都在這裡。",
@@ -165,6 +172,9 @@ export default {
     "chat.compactSkip.error": "发生错误",
     "chat.row.compacted": "上下文已压缩（第 {round} 次）",
     "chat.row.messagesCompacted": "已总结 {count} 条消息",
+    "chat.fileNote.away": "{machine} 离线时自己继续了对话（{time}）：{count} 条消息。",
+    "chat.fileNote.show": "显示",
+    "chat.fileNote.back": "返回",
     "chat.fileNote.wentOn": "旧版 KT 在这个会话的旧文件里继续了对话。那一段现在是会话“{session}”。",
     "chat.fileNote.damaged": "这个会话的文件损坏了。还能读取的内容都在这里。",
     "chat.fileNote.damagedWithOld":
@@ -225,6 +235,10 @@ export default {
     "chat.compactSkip.error": "エラーが発生しました",
     "chat.row.compacted": "コンテキストを圧縮しました（{round} 回目）",
     "chat.row.messagesCompacted": "{count} 件のメッセージを要約",
+    "chat.fileNote.away":
+      "{machine} は離れている間も続けていました（{time}）：メッセージ {count} 件。",
+    "chat.fileNote.show": "表示する",
+    "chat.fileNote.back": "戻る",
     "chat.fileNote.wentOn":
       "古いバージョンの KT が、このセッションの古いファイルで会話を続けました。その部分はセッション「{session}」になっています。",
     "chat.fileNote.damaged":
@@ -287,6 +301,10 @@ export default {
     "chat.compactSkip.error": "오류 발생",
     "chat.row.compacted": "컨텍스트 압축됨({round}회차)",
     "chat.row.messagesCompacted": "메시지 {count}개 요약됨",
+    "chat.fileNote.away":
+      "{machine}이(가) 떨어져 있는 동안 혼자 이어 갔습니다({time}): 메시지 {count}개.",
+    "chat.fileNote.show": "보기",
+    "chat.fileNote.back": "돌아가기",
     "chat.fileNote.wentOn":
       "이전 버전의 KT가 이 세션의 이전 파일에서 대화를 이어 갔습니다. 그 부분은 이제 세션 “{session}”입니다.",
     "chat.fileNote.damaged":
@@ -352,6 +370,10 @@ export default {
     "chat.row.compacted": "Kontext verdichtet (Durchgang {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
+    "chat.fileNote.away": ({ machine, time, count }) =>
+      `${machine} hat allein weitergemacht (${time}): ${count} ${count === 1 ? "Nachricht" : "Nachrichten"}.`,
+    "chat.fileNote.show": "Anzeigen",
+    "chat.fileNote.back": "Zurück",
     "chat.fileNote.wentOn":
       "Eine ältere Version von KT hat in der alten Datei dieser Sitzung weitergeschrieben. Dieser Teil ist jetzt die Sitzung „{session}“.",
     "chat.fileNote.damaged":

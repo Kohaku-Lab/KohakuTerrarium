@@ -1913,6 +1913,56 @@ describe("chat store — interrupted task handling", () => {
     expect(messages[2].note).toMatchObject({ entries: 2, file: "/s.kohakutr" })
   })
 
+  describe("what another machine did alone", () => {
+    const turn = (event_id, content, turn_index, branch_id, parent_branch_path) => ({
+      type: "user_message",
+      event_id,
+      content,
+      turn_index,
+      branch_id,
+      parent_branch_path,
+    })
+    const note = { type: "file_note", kind: "away", machine: "bay", messages: 2, turn: 2 }
+    const events = [
+      turn(1, "both", 1, 1, []),
+      turn(2, "here", 2, 1, [[1, 1]]),
+      turn(3, "here too", 3, 1, [[1, 1], [2, 1]]), // prettier-ignore
+      turn(4, "away", 2, 2, [[1, 1]]),
+      { ...note, event_id: 5, here: 1, there: 2 },
+      turn(6, "here again", 4, 1, [[1, 1], [2, 1], [3, 1]]), // prettier-ignore
+    ]
+    const said = (view, rows = events) =>
+      _replayEvents([], rows, view).messages.map((m) => m.content || m.role)
+
+    it("has its line where the two parted, on both branches", () => {
+      expect(said({ 1: 1, 2: 1, 3: 1 })).toEqual([
+        "both",
+        "file_note",
+        "here",
+        "here too",
+        "here again",
+      ])
+      expect(said({ 1: 1, 2: 2 })).toEqual(["both", "file_note", "away"])
+    })
+
+    it("does not hide what was said here behind its summary", () => {
+      const summary = {
+        type: "compact_replace",
+        event_id: 4.5,
+        summary_text: "short",
+        turn_index: 2,
+        branch_id: 2,
+        parent_branch_path: [[1, 1]],
+        replaced_from_event_id: 1,
+        replaced_to_event_id: 4,
+        compact_path: [[1, 1], [2, 2]], // prettier-ignore
+      }
+      const rows = [...events.slice(0, 4), summary, ...events.slice(4)]
+      expect(said({ 1: 1, 2: 1 }, rows)).toContain("here too")
+      expect(said({ 1: 1, 2: 2 }, rows)).toEqual(["compact", "file_note"])
+    })
+  })
+
   it("accepts model identity from a replay terminal when the start is missing", () => {
     const { messages: replayed } = _replayEvents(
       [],
@@ -7460,6 +7510,26 @@ it("shows at once that a session could not be saved", () => {
   const note = { kind: "not_saved", error: "the disk is full" }
   chat._handleActivity("main", { type: "activity", activity_type: "file_note", note })
   expect(chat.messagesByTab.main.at(-1)).toMatchObject({ role: "file_note", note })
+})
+
+it("reads the chat again when a machine brought what it did alone", async () => {
+  const chat = useChatStore()
+  Object.assign(chat, { _instanceId: "g", _instanceGraphId: "g", activeTab: "other" })
+  chat.messagesByTab = { main: [], other: [] }
+  const note = { kind: "away", machine: "bay", turn: 1, here: 1, there: 2 }
+  const user = { type: "user_message", turn_index: 1, parent_branch_path: [] }
+  vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({
+    branch_view: { 1: 1 },
+    events: [
+      { ...user, event_id: 1, branch_id: 1, content: "here" },
+      { ...user, event_id: 2, branch_id: 2, content: "away" },
+      { type: "file_note", event_id: 3, ...note },
+    ],
+  })
+  chat._handleActivity("main", { type: "activity", activity_type: "file_note", note })
+  await vi.waitFor(() => expect(chat.messagesByTab.main).toHaveLength(2))
+  const [line, said] = chat.messagesByTab.main
+  expect([line.role, said.content]).toEqual(["file_note", "here"])
 })
 
 describe("chat store — drive-turn transcript marker", () => {

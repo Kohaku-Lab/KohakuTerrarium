@@ -5,9 +5,11 @@ questions, ``<ui>`` block state, channel messages and errors.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 
 if TYPE_CHECKING:
@@ -33,6 +35,7 @@ class FrameDispatch:
     on_refused: Any
     spawn: Any
     refresh_creatures: Any
+    read_again: Any
 
     def _publish(self, ev: EngineEvent) -> None:
         raise NotImplementedError
@@ -186,6 +189,11 @@ class FrameDispatch:
         info = str(frame.get("detail", "") or "")
         detail = f"[{name}] {info}" if name and name != "unknown" else info
         md = {k: v for k, v in frame.items() if k not in FRAME_KEYS}
+        if kind == FILE_NOTE and (md.get("note") or {}).get("kind") == AWAY:
+            # Its place is where the two parted, which only the whole history has.
+            self.on_state("warning", file_note_line(md["note"]))
+            self.read_again()
+            return
         out.on_activity_with_metadata(kind, detail, md)
         if kind == "session_info":
             agent = creature.agent

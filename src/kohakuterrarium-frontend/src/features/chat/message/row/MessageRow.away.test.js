@@ -65,6 +65,24 @@ describe("the messages of a creature whose machine is away", () => {
     expect(labels(reply)).toEqual(all)
   })
 
+  it("lead to what the machine did alone, and back", async () => {
+    const at = { type: "user_message", turn_index: 1, parent_branch_path: [] }
+    store.eventsByTab.far = [
+      { ...at, event_id: 1, branch_id: 1, content: "here" },
+      { ...at, event_id: 2, branch_id: 2, content: "alone" },
+      { type: "file_note", event_id: 3, kind: "away", machine: "desk", turn: 1, here: 1, there: 2 },
+    ]
+    store.branchViewByTab.far = { 1: 1 }
+    store._rebuildMessages("far")
+    const said = () => store.messagesByTab.far.map((one) => one.content || one.role)
+    expect(said()).toEqual(["file_note", "here"])
+    const line = row(0)
+    await line.get("button").trigger("click")
+    expect(said()).toEqual(["file_note", "alone"])
+    await line.get("button").trigger("click")
+    expect(said()).toEqual(["file_note", "here"])
+  })
+
   it("keep an edit that was begun, and say that it waits", async () => {
     const w = row(0)
     await w.get('[aria-label="Edit and rerun message"]').trigger("click")

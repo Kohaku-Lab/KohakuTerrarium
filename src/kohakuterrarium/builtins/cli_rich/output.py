@@ -293,7 +293,7 @@ class RichCLIOutput(BaseOutputModule):
 
         if activity_type == "file_note":
             self.app.on_notification_event(
-                {"title": "Session file", "text": detail, "level": "warning"}
+                {"title": "Session", "text": detail, "level": "warning"}
             )
             return
 

@@ -7,7 +7,7 @@ import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
 import { skippedReason, writerWords } from "@/features/chat/message/compaction"
-import { fileNoteText } from "@/features/chat/message/fileNote.js"
+import { fileNoteText, otherBranch } from "@/features/chat/message/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -50,12 +50,21 @@ export default defineComponent({
     renderTool: { type: Function, default: null },
     renderUiEvent: { type: Function, default: null },
     renderContentPart: { type: Function, default: null },
+    selectBranch: { type: Function, default: null },
     bare: { type: Boolean, default: false },
   },
   emits: ["reply", "widget-message", "widget-state"],
   setup(props, { emit }) {
     const t = useSharedT()
     const compactExpanded = ref(false)
+    const branchButton = (message) => {
+      const other = props.selectBranch && otherBranch(message)
+      if (!other) return null
+      const onClick = () => props.selectBranch(message.note.turn, other.branch)
+      const key = other.away ? "chat.fileNote.show" : "chat.fileNote.back"
+      const label = t(key, { count: message.note.messages })
+      return h("button", { type: "button", class: "kt-conversation-file-note__go", onClick }, label)
+    }
     const expandedReasoning = reactive(new Set())
     // Which tools of the message are open, where the caller keeps no such list itself.
     const expandedTools = reactive({})
@@ -274,7 +283,7 @@ export default defineComponent({
         ])
       } else if (role === "file_note") {
         content = h("div", { class: "kt-conversation-file-note" }, [
-          h("div", fileNoteText(t, message.note)),
+          h("div", [fileNoteText(t, message.note), branchButton(message)]),
           message.note.file
             ? h("div", [`${t("chat.fileNote.file")} `, h("code", message.note.file)])
             : null,

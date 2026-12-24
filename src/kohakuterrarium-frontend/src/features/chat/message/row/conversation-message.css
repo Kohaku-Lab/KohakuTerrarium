@@ -337,6 +337,21 @@
   white-space: pre-line;
 }
 
+.kt-conversation-file-note__go {
+  margin-inline-start: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kt-conversation-accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.kt-conversation-file-note__go:hover {
+  text-decoration: underline;
+}
+
 .kt-conversation-file-note code {
   overflow-wrap: anywhere;
 }

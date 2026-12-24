@@ -20,6 +20,7 @@ from kohakuterrarium.errors import (
     ConflictError,
     HistoryMutationConflictError,
 )
+from kohakuterrarium.session.file_note import notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
     recorded_branch_path,
@@ -147,12 +148,14 @@ def selected_branch_view(agent: Any) -> dict[int, int]:
 
 def selected_history(agent: Any, events: list[dict]) -> list[dict]:
     """Keep the events that a transcript of the agent's selected branches shows."""
-    live = select_live_event_ids(events, branch_view=selected_branch_view(agent))
-    return [
+    view = selected_branch_view(agent)
+    live = select_live_event_ids(events, branch_view=view)
+    shown = [
         event
         for event in events
         if not isinstance(event.get("event_id"), int) or event["event_id"] in live
     ]
+    return notes_at_their_turn(shown, view)
 
 
 def _history_mutation_in_flight(agent: Any) -> bool:

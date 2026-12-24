@@ -311,7 +311,13 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
 - session 結束時，Tee 仍會把等待中的內容送完。worker 關閉時最多為
   此等三秒，剩下的在下次啟動時送出：worker session 資料夾裡的
   `mirrored-<worker>.json` 列出要檢查的 session，主機會回答鏡像裡
-  已有什麼。已被刪除、或已在別處繼續的鏡像不會被更動。
+  已有什麼。已被刪除的鏡像不會被更動。
+- 如果那時 session 已經屬於另一台機器，主機會改為給出一個「部分」
+  的 id。worker 把自己的整個檔案用這個 id 送到 `mirror/parts/`，
+  它不出現在任何清單裡。主機把最後一筆共同紀錄之後的列作為分支
+  附加到 session（在它執行的地方，或直接寫進檔案），然後刪除這個
+  部分。擁有 session 的機器不在線時，主機會一直等待，重新啟動後
+  也是如此。
 - 合併吸收了一個 session 時，它的鏡像會被關閉，resume 時會轉到合
   併後 session 的鏡像，與單機相同。
 - 刪除 session 時，主機會刪除它的鏡像，並讓 worker 刪除自己的檔

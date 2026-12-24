@@ -1,12 +1,30 @@
-"""The line of a note that a session has about its own file."""
+"""The line of a note that a session has about itself."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.session.file_note import away_times, other_branch
 
 ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
+
+
+ALONE = (
+    "{machine} went on by itself from {since} to {until}: {n} message.",
+    "{machine} went on by itself from {since} to {until}: {n} messages.",
+)
+
+
+def _away(note: Mapping[str, Any]) -> Iterator[str]:
+    since, until = away_times(note)
+    yield many(
+        note["messages"], *ALONE, machine=note["machine"], since=since, until=until
+    )
+    if (other := other_branch(note)) is not None:
+        command, away = other
+        words = "Shown with {command}." if away else "Back with {command}."
+        yield say(words, command=command)
 
 
 def file_note_line(note: Mapping[str, Any]) -> str:
@@ -20,6 +38,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     session=note.get("session") or "",
                 )
             ]
+        case "away":
+            said = [" ".join(_away(note))]
         case "damaged" if note.get("from_old"):
             said = [
                 say(

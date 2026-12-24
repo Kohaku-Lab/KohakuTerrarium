@@ -59,6 +59,7 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
+import { fileNoteText } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
@@ -1169,6 +1170,27 @@ function _errorOwnsResponse(rows, end, turnIndex, branchId) {
   return true
 }
 
+/** The events with ids in ``from..to`` that are on ``path``, or all of them without one. */
+function _idsOfPath(events, path, from, to) {
+  const on = path?.length ? new Map(branchPathPairs(path)) : null
+  return events
+    .filter((evt) => evt?.event_id >= from && evt.event_id <= to)
+    .filter((evt) => !on || on.get(evt.turn_index) === evt.branch_id)
+    .map((evt) => evt.event_id)
+}
+
+const _isAwayNote = (row) => row?.role === "file_note" && row.note?.kind === "away"
+
+/** Move the lines about what a machine did alone to the turn where the two parted. */
+function _placeAwayNotes(rows, branchSelection) {
+  for (const row of rows.filter(_isAwayNote)) {
+    row.currentBranch = branchSelection.get(row.note.turn)
+    rows.splice(rows.indexOf(row), 1)
+    const at = rows.findIndex((one) => one.turnIndex >= row.note.turn)
+    rows.splice(at < 0 ? rows.length : at, 0, row)
+  }
+}
+
 function _replayPreparedEvents(messages, prepared, tab = "") {
   // A terminal event is authoritative: liveness comes from the backend,
   // which withholds a job's terminal (``normalize_resumable_events`` with
@@ -1190,16 +1212,16 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const events = prepared.events
   const { byTurn, liveIds, branchSelection } = prepared.branchMetadata
 
-  // Pre-pass: compact_replace ranges hide every event whose event_id
-  // falls inside the replaced range. Mirrors Python replay_conversation
+  // Pre-pass: a shown compact_replace hides the events of its own branch whose
+  // event_id falls inside the replaced range. Mirrors Python replay_conversation
   // so resume + live show the same compact-summary bubble.
   const replacedIds = new Set()
   for (const evt of events) {
-    if (evt?.type === "compact_replace") {
+    if (evt?.type === "compact_replace" && liveIds.has(evt.event_id)) {
       const frm = evt.replaced_from_event_id
       const to = evt.replaced_to_event_id
       if (typeof frm === "number" && typeof to === "number") {
-        for (let i = frm; i <= to; i++) replacedIds.add(i)
+        for (const id of _idsOfPath(events, evt.compact_path, frm, to)) replacedIds.add(id)
       }
     }
   }
@@ -2324,6 +2346,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     result.splice(insertAt, 0, ...segment)
     i = insertAt + segment.length
   }
+  _placeAwayNotes(result, branchSelection)
 
   return {
     messages: result,
@@ -5023,6 +5046,13 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "file_note" && data.note?.kind === "away") {
+        const lang = useLocaleStore().current || "en"
+        const title = fileNoteText((key, params) => translate(lang, key, params), data.note)
+        useNotificationsStore().push({ level: "info", title, timeoutMs: 8000 })
+        this._resyncHistory(source)
+        return
+      }
       if (at === "file_note") {
         msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data.note, timestamp: "" })
         return
@@ -8235,8 +8265,9 @@ const _chatStoreOptions = {
         openRow = replay.openRow
       }
       const freshIds = new Set(fresh.map((message) => message.id))
+      // A line about earlier turns may stand first, and has its place among older rows.
       let anchor =
-        existing.find((message) => message?._historyKeys?.length) ??
+        existing.find((message) => message?._historyKeys?.length && !_isAwayNote(message)) ??
         existing.find((message) => freshIds.has(message?.id))
       let at = fresh.length
       if (anchor) {
@@ -8261,7 +8292,10 @@ const _chatStoreOptions = {
           this._restoreTokenUsage(tab, prepared.events, true)
         }
       }
-      this.messagesByTab[tab] = [...fresh.slice(0, at), ...existing]
+      const above = fresh.slice(0, at)
+      const placed = new Set(above.filter(_isAwayNote).map((message) => message.id))
+      const below = placed.size ? existing.filter(({ id }) => !placed.has(id)) : existing
+      this.messagesByTab[tab] = [...above, ...below]
       this._rebuildMessageIndexes(tab)
       this.historyPageByTab[tab] = {
         ...controller.getState(),

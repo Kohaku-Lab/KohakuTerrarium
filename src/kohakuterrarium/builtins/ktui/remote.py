@@ -290,6 +290,11 @@ class RemoteSession(FrameDispatch):
             self._rejoining = True
             self.spawn(self.drop())
 
+    def read_again(self) -> None:
+        """Draw what the server's history has now, between two turns."""
+        self._rejoin_wanted = True
+        self.spawn(self._quiet(self._follow_members()))
+
     async def _other_session(self, creature: RemoteCreature) -> Moved | None:
         """The session that holds a creature which is no longer in this one."""
         try:
