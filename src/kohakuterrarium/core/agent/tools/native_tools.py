@@ -11,6 +11,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.missing_keys import saved_options
 from kohakuterrarium.core.tools.native_validation import validate_native_tool_options
 from kohakuterrarium.utils.logging import get_logger
 
@@ -158,14 +159,14 @@ class NativeToolOptions:
                 raw = store.state.get(key)
             except (KeyError, TypeError):
                 raw = None
-            if isinstance(raw, dict):
-                return raw
             if isinstance(raw, str):
                 try:
-                    parsed = json.loads(raw)
+                    raw = json.loads(raw)
                 except ValueError:
                     return {}
-                return parsed if isinstance(parsed, dict) else {}
+                raw = raw if isinstance(raw, dict) else {}
+            if isinstance(raw, dict):
+                return saved_options(self._agent, raw)
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         raw = (

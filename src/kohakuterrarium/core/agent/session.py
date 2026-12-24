@@ -235,6 +235,7 @@ class AgentSessionMixin:
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
         self._announce_session_attach()
+        self.missing_keys.tell(self)
         logger.debug("Session store attached", agent=self.config.name)
 
     def _announce_session_attach(self) -> None:
