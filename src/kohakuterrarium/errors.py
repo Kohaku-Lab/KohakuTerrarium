@@ -209,11 +209,29 @@ class ResponseStreamError(LLMError):
         return {"code": self.code, "outcome": outcome, "retry_safety": "no_retry"}
 
 
+class ForeignAnswerError(LLMError):
+    """What answered at the address of a model's service is not the answer of one.
+
+    ``body`` is what came, parsed when it was JSON; ``status_code`` the code of an
+    error that the service put into an answer it called good.
+    """
+
+    def __init__(
+        self, address: str, body: object = "", status_code: int | None = None
+    ) -> None:
+        came = " ".join(str(body).split())[:200] if body else "nothing"
+        super().__init__(f"No model answered at {address}. It sent: {came}")
+        self.address = address
+        self.body = body
+        self.status_code = status_code
+
+
 class UnusableResponseError(LLMError):
     """The provider answered with nothing the turn may use, or declined to answer.
 
     ``reason`` is the provider's stop reason or error code, and ``category`` the
-    policy area of a declined request when the provider names one.
+    policy area of a declined request when the provider names one. ``declined``
+    says that it was declined.
     """
 
     def __init__(
@@ -224,8 +242,10 @@ class UnusableResponseError(LLMError):
         category: str = "",
         context_overflow: bool = False,
         keep_text: bool = False,
+        declined: bool = False,
     ) -> None:
         super().__init__(message)
+        self.declined = declined
         self.reason = reason
         self.category = category
         # Text streamed before the end stays in the conversation.

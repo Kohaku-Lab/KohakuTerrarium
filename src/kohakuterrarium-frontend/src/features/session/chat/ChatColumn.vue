@@ -65,6 +65,7 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
@@ -292,6 +293,7 @@ async function loadHistoryDetail(key) {
 }
 
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
 

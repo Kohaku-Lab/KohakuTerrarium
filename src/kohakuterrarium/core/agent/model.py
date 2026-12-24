@@ -44,6 +44,12 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
+def _place_of(llm: Any) -> tuple:
+    """Where and in which format a provider asks."""
+    where = getattr(llm, "base_url", None) or getattr(llm, "_base_url", None)
+    return type(llm), where, getattr(llm, "api_dialect", None)
+
+
 class AgentModelMixin:
     """Switch an agent's model and report its canonical identifier."""
 
@@ -68,6 +74,7 @@ class AgentModelMixin:
         self._llm_selector = llm if isinstance(llm, str) else None
         # The caller gave the model itself, not a name of one.
         self._llm_is_given = llm is not None and not isinstance(llm, str)
+        self._retired_llms: list[Any] = []
         # A provider that another creature also uses, which closes it.
         self._shared_llm: Any = None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
@@ -167,6 +174,23 @@ class AgentModelMixin:
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
 
+    async def _renew_refused_model(self) -> None:
+        """Take over a key or an address that was corrected since the service failed."""
+        if self.controller.model_fault is None:
+            return
+        try:
+            # Only a provider that was made from a profile has such settings.
+            if hasattr(self.llm, "_profile_max_context"):
+                name = self.llm_identifier()
+                new_llm = create_llm_from_profile_name(name)
+                if _place_of(new_llm) != _place_of(self.llm):
+                    self._adopt_llm(new_llm, name)
+                    return
+                await new_llm.close()
+            self.llm.reload_credentials()
+        except Exception as exc:
+            logger.debug("Model stays as it is", error=str(exc))
+
     def wait_for_model(self, selector: str, reason: str) -> None:
         """Keep ``selector`` as the model although it cannot be used now.
 
@@ -179,12 +203,9 @@ class AgentModelMixin:
     def _adopt_llm(self, new_llm: Any, identifier: str) -> None:
         """Make ``new_llm`` the provider of the agent and everything it runs."""
         self._bind_model_session(new_llm)
-        retired = getattr(self, "_retired_llms", None)
-        if retired is None:
-            retired = self._retired_llms = []
-        retired.append(self.llm)
+        self._retired_llms.append(self.llm)
         if self.compact_manager:
-            retired.append(self.compact_manager._llm)
+            self._retired_llms.append(self.compact_manager._llm)
 
         self._llm_identifier = identifier
         self._llm_is_given = False

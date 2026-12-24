@@ -17,7 +17,7 @@ from kohakuterrarium.llm.recovery.errors import (
     ErrorClass,
     RetryPolicy,
     drop_last_tool_round,
-    provider_error_text,
+    own_words,
 )
 from kohakuterrarium.llm.recovery.request_budget import (
     MAX_REQUEST_SHRINKS,
@@ -324,13 +324,9 @@ class BaseLLMProvider:
         if cls is ErrorClass.OVERFLOW:
             return await self._recover_from_overflow(current, state)
         if cls is ErrorClass.OVERSIZE:
-            return await self._recover_from_oversize(
-                current, state, provider_error_text(exc)
-            )
+            return await self._recover_from_oversize(current, state, own_words(exc))
         if cls is ErrorClass.CONTENT:
-            return self._recover_from_content_error(
-                current, state, provider_error_text(exc)
-            )
+            return self._recover_from_content_error(current, state, own_words(exc))
         return None
 
     def request_ceiling(self) -> RequestCeiling:

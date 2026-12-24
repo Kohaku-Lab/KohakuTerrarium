@@ -569,6 +569,8 @@ _STREAM_METADATA_KEYS = (
     "change",
     # When the model's service answers again, for a turn that it ended.
     "returns_at",
+    # What the model's service said no to, for a turn that it ended.
+    "refusal",
     # Bounded, tool-selected metadata such as generated artifact references.
     "tool_metadata",
     # Ordered assistant reasoning segments from the final LLM turn.

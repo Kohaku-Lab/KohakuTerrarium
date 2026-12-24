@@ -472,6 +472,11 @@ class SessionActivityMixin:
                     else {}
                 ),
                 **(
+                    {"refusal": metadata["refusal"]}
+                    if isinstance(metadata.get("refusal"), dict)
+                    else {}
+                ),
+                **(
                     {"stop_parts": metadata["stop_parts"]}
                     if isinstance(metadata.get("stop_parts"), dict)
                     else {}

@@ -28,6 +28,7 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
+from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -159,7 +160,8 @@ class TestGemsIntegration:
         outcomes = [(e["started"] - start, e["outcome"]) for e in life.wakes(start)]
         assert [o for _, o in outcomes] == ["failed", "failed", "done"]
         assert [round(at / 60) for at, _ in outcomes] == [60, 65, 95]
-        assert "refuses" in life.wakes(start)[0]["error"]
+        failed = diary_entry(life.wakes(start)[0])["trouble"]
+        assert failed == {"kind": "credit", "text": "the model refuses"}
         assert "did not finish" in minds.read[-1]
 
         # The model refuses for days: it still wakes every day.

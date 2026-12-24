@@ -1739,7 +1739,12 @@ and `ts` (Unix seconds).
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`
     (`error`, `interrupted`, `cancelled` or `not_started`), `waiting_for`,
-    `waiting_for_tool`, `waiting_for_about`.
+    `waiting_for_tool`, `waiting_for_about`, `returns_at`, `refusal`.
+  - `refusal` is there when the model's service said no: `kind` (`key`, `sign_in`,
+    `credit`, `limit`, `model`, `region`, `context`, `content`, `picture`, `size`,
+    `address`, `busy`, `away` or `refused`), `service`, `provider`, `model`, `said`
+    (its own words), `page` (where the account is paid) and `own` (the user entered
+    its address). Empty fields are left out.
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,

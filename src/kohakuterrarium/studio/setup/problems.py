@@ -14,8 +14,9 @@ from kohakuterrarium.errors import (
     UnusableResponseError,
 )
 from kohakuterrarium.llm.endpoint import is_local_endpoint
-from kohakuterrarium.llm.recovery.errors import provider_error_text
-from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.llm.profiles import companies as providers
+from kohakuterrarium.llm.recovery.errors import NO_CREDIT, provider_error_text
+from kohakuterrarium.llm.recovery.refusal import BAD_KEY, NO_MODEL, REGION
 from kohakuterrarium.studio.setup.texts import message, text
 
 _DETAIL_LIMIT = 600
@@ -27,34 +28,7 @@ _SECRETS = re.compile(
     r"\b(sk-[\w-]{6,}|AIza[\w-]{6,}|xai-[\w-]{6,}|eyJ[\w.-]{10,})|(?i:(?<=bearer )\S+)"
 )
 
-_NO_CREDIT = (
-    "insufficient_quota",
-    "insufficient credits",
-    "insufficient balance",
-    "credit balance",
-    "exceeded your current quota",
-    "requires more credits",
-)
-_BAD_KEY = (
-    "invalid_api_key",
-    "incorrect api key",
-    "api key not valid",
-    "invalid x-api-key",
-    "invalid api key",
-)
-_NO_MODEL = (
-    "model_not_found",
-    "model not found",
-    "does not exist",
-    "not supported when using codex",
-    "is not a valid model",
-    "not_found_error",
-)
-_REGION = (
-    "unsupported_country",
-    "user location is not supported",
-    "not available in your",
-)
+_NO_CREDIT = (*NO_CREDIT, "exceeded your current quota")
 
 
 @dataclass(frozen=True)
@@ -189,15 +163,15 @@ def _name(
         return "sign_in_expired" if signed_in else "key_rejected"
     if any(isinstance(e, UnusableResponseError) for e in chain):
         return "no_text"
-    if _has(raw, _REGION):
+    if _has(raw, REGION):
         return "region"
     if status == 402 or _has(raw, _NO_CREDIT):
         return "no_credit"
     if status == 429:
         return "rate_limited"
-    if status in (401, 403) or _has(raw, _BAD_KEY):
+    if status in (401, 403) or _has(raw, BAD_KEY):
         return "sign_in_expired" if signed_in else "key_rejected"
-    if asked_model and (status == 404 or (status and _has(raw, _NO_MODEL))):
+    if asked_model and (status == 404 or (status and _has(raw, NO_MODEL))):
         return "model_unavailable"
     if status >= 500:
         return "service_down"

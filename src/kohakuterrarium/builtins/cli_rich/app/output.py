@@ -176,11 +176,16 @@ class AppOutputMixin:
         self._invalidate()
 
     def on_processing_error(
-        self, error_type: str, error: str, returns_at: str | None = None
+        self,
+        error_type: str,
+        error: str,
+        returns_at: str | None = None,
+        refusal: dict[str, Any] | None = None,
     ) -> None:
         """Surface a processing error as a red notice in scrollback."""
         self._flush_assistant_message()
-        kind, text = map(escape, said_error(error_type, error, returns_at=returns_at))
+        said = said_error(error_type, error, returns_at=returns_at, refusal=refusal)
+        kind, text = map(escape, said)
         self.committer.text(f"[red]✗ {kind}:[/red] {text}")
         self._invalidate()
 

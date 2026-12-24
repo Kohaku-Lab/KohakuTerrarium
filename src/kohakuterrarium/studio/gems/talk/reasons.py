@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.llm.deferred_provider import NO_USABLE_MODEL
+from kohakuterrarium.llm.recovery.refusal import told_apart
 from kohakuterrarium.studio.gems.rhythm import plan
 from kohakuterrarium.studio.manage.look import cut
 
@@ -46,6 +47,20 @@ _WHY = {
     TALKED: "talk",
 }
 _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
+# What the service of a model refused, by the kinds of ``llm.recovery.refusal``.
+_REFUSED = {
+    "key": "key",
+    "sign_in": "key",
+    "credit": "credit",
+    "limit": "limit",
+    "busy": "limit",
+    "away": "away",
+    "model": "unavailable",
+    "region": "unavailable",
+    "address": "address",
+    "context": "context",
+    "content": "content",
+}
 _CODE = re.compile(r"Error code: (\d{3})")
 _LIMIT = ("rate limit", "rate_limit", "usage limit", "usage_limit", "quota")
 _AWAY = ("connect", "timed out", "timeout", "reachable", "overloaded")
@@ -96,6 +111,11 @@ def trouble(error: str) -> dict[str, str] | None:
         return {"kind": _TROUBLE[error], "text": ""}
     if error.startswith(NO_USABLE_MODEL):
         return {"kind": "model", "text": ""}
+    if found := told_apart(error):
+        refusal = found[0]
+        if refusal.kind in _REFUSED:
+            return {"kind": _REFUSED[refusal.kind], "text": refusal.said}
+        return {"kind": "other", "text": error}
     return {"kind": _kind_of(error), "text": error}
 
 

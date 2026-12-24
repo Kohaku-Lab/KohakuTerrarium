@@ -153,6 +153,7 @@
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
       <NoModelRow v-if="noModel !== null" :reason="noModel" />
+      <RefusedRow v-else-if="refused" :message="message" />
       <div v-else-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
         <span v-if="message.stopped" class="i-carbon-stop-outline kt-text-body shrink-0 self-center" />
         <span v-else class="font-bold kt-text-body">&#x2717;</span>
@@ -166,7 +167,7 @@
         <span v-if="errorFirstLine" class="kt-text-caption font-mono truncate max-w-[60%]" :class="errorDetailTone">{{ errorFirstLine }}</span>
         <span class="i-carbon-chevron-down opacity-60 transition-transform kt-text-micro" :class="{ 'rotate-180': errorExpanded }" />
       </div>
-      <div v-if="noModel === null && errorHasMore && errorExpanded" class="px-3 pb-2 kt-text-caption font-mono whitespace-pre-wrap" :class="errorDetailTone">
+      <div v-if="noModel === null && !refused && errorHasMore && errorExpanded" class="px-3 pb-2 kt-text-caption font-mono whitespace-pre-wrap" :class="errorDetailTone">
         {{ errorText }}
       </div>
     </div>
@@ -256,6 +257,8 @@ import { ElMessage } from "element-plus"
 
 import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
 import NoModelRow from "./NoModelRow.vue"
+import RefusedRow from "./RefusedRow.vue"
+import { knowsRefusal } from "./refusal.js"
 import { isSettled } from "@/features/chat/message/fileNote.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
@@ -342,6 +345,7 @@ const bgResultGroups = computed(() => {
 const errorExpanded = ref(false)
 
 const noModel = computed(() => noModelReason(props.message.content))
+const refused = computed(() => knowsRefusal(props.message.refusal))
 const errorText = computed(() => (props.message.role === "error" ? wholeError(t, props.message, contentToText(props.message.content), locale.value) : ""))
 // The row itself shows a short one-line error whole; only a longer one opens.
 const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shadow dark:text-amber" : "text-coral-shadow dark:text-coral-light/80"))
