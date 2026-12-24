@@ -10,6 +10,9 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
 
 DRUM = {"name": "Drum", "says": {"Drum": "[Drum: +beat]"}}
+# The same with a word more, and what became of it with another name.
+DRUM_LATER = {"name": "Drum", "says": {"Drum": "[Drum: +beat :new:]"}}
+BASS = {"name": "Drum", "as": "Bass", "says": {"Drum": "[Drum: Bass]"}}
 PHONE = {"name": "KT", "by": "phone"}
 OTHERS = "[Others write there.]"
 ROOM = {"name": "#a", "says": {"#a": "[#a: a room]", "others": OTHERS}}
@@ -49,6 +52,12 @@ async def test_a_way_is_said_once_and_costs_nothing_while_it_stays(tmp_path):
         assert await _read(agent, PHONE) == ""
         assert await _read(agent, DRUM) == "[Drum]"
 
+        # It is told again when it is something else now, not for a word more.
+        assert await _read(agent, DRUM_LATER) == ""
+        assert await _read(agent, BASS) == "[Drum: Bass]"
+        assert await _read(agent, BASS) == ""
+        assert await _read(agent, DRUM) == "[Drum: +beat]"
+
         # Words of others change nothing about the way of the user.
         assert await _wake(agent, ROOM) == f"[#a: a room]\n{OTHERS}"
         assert await _wake(agent, ROOM, HALL) == "[#b: a hall]"
@@ -59,7 +68,7 @@ async def test_a_way_is_said_once_and_costs_nothing_while_it_stays(tmp_path):
         await agent.regenerate_last_response()
         assert "[KT]" not in agent.llm.last_messages[-1]["content"]
         assert await _read(agent) == "[KT]"
-        await agent.edit_and_rerun(-1, "hey", user_position=8)
+        await agent.edit_and_rerun(-1, "hey", user_position=12)
         assert agent.llm.last_messages[-1]["content"] == "[KT]\n\nhey"
         assert await _read(agent, DRUM) == "[Drum]"
 

@@ -579,15 +579,19 @@ class TestGemsIntegration:
         assert chat.online == []
 
         # An app that lets the bot begin: it greets once, and answers what waited there.
+        # People see it there under the name of the bot, and it knows that name.
+        chat.bot("secret-1", "Little Amber", "ann")
         chat.place("private", alone=True)
         chat.private["ann"] = "private"
         chat.write("private", "ann", "anybody?", at=clock.now())
         minds.gem = [answer("Here I am.")]
         await life.ruby.places.add_link("fake", "secret-1", "en")
         await quiet()
-        await until(lambda: line("private", "Ruby: Here I am."))
-        assert "anybody?" in said[-1]
-        greeting = [text for text in chat.texts("private") if "Ruby is here" in text]
+        await until(lambda: line("private", "Little Amber: Here I am."))
+        assert "anybody?" in said[-1] and 'you are "Little Amber" there' in said[-1]
+        greeting = [
+            text for text in chat.texts("private") if "Little Amber is here" in text
+        ]
         assert len(greeting) == 1
 
     async def _emoji(self, life: Life, minds: Minds, chat: FakeChat) -> None:

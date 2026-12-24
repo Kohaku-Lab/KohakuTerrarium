@@ -4,8 +4,8 @@ An event of the user holds its way under :data:`WAY`: ``{"name", "says", "by"}``
 page, the page on a phone and the terminal are one way, :data:`KT`, and ``by`` says
 which. An event that brings words of others lists their ways under :data:`ALONG`.
 ``says`` holds, by a key, what the creature has to know of a way, its own name first. A
-creature reads each of them once and only the name when the way changes, and all of it
-again when its context no longer holds it.
+creature reads each of them once and only the name when the way changes. It reads all of
+it again when its context no longer holds it, and a way whose ``as`` is another one now.
 """
 
 from collections.abc import Iterable
@@ -27,16 +27,20 @@ def note_ways(agent: Any, events: Iterable[TriggerEvent]) -> None:
     """Let ``agent`` read what is new to it about the ways of ``events``."""
     told, now = told_ways(agent)
     lines: list[str] = []
-    said: list[str] = []
+    said: dict[str, str] = {}
     written = False
 
     def say(way: dict[str, Any]) -> bool:
         """Say what is not known of ``way``; whether that names it."""
-        known = {*told, *said}
-        news = {k: v for k, v in (way.get("says") or {}).items() if k not in known}
-        lines.extend(news.values())
-        said.extend(news)
-        return way["name"] in news
+        known, name = told | said, way["name"]
+        news = []
+        for key, text in (way.get("says") or {}).items():
+            what = way.get("as", "") if key == name else ""
+            if known.get(key) != what:
+                news.append(key)
+                lines.append(text)
+                said[key] = what
+        return name in news
 
     for event in events:
         context = event.context or {}
@@ -50,21 +54,21 @@ def note_ways(agent: Any, events: Iterable[TriggerEvent]) -> None:
         now, written = way["name"], True
     if lines:
         anew = WAY in agent.context_lost
-        _tell(agent, "\n".join(lines), {"said": said, "now": now, "anew": anew})
+        _tell(agent, "\n".join(lines), {"known": said, "now": now, "anew": anew})
         agent.context_lost.discard(WAY)
     elif written and (waiting := agent.waiting_slip(WAY, WAY)) is not None:
         agent.withdraw_slip(waiting.id)
 
 
-def told_ways(agent: Any) -> tuple[set[str], str]:
+def told_ways(agent: Any) -> tuple[dict[str, str], str]:
     """What the context of ``agent`` still says of ways, and the user's last one."""
     if WAY in agent.context_lost:
-        return set(), KT
-    told: set[str] = set()
+        return {}, KT
+    told: dict[str, str] = {}
     now = KT
     for slip in _slips(agent.controller.conversation.get_messages()):
         now = slip.meta["now"]
-        told = {*(() if slip.meta["anew"] else told), *slip.meta["said"]}
+        told = ({} if slip.meta["anew"] else told) | slip.meta.get("known", {})
     return told, now
 
 

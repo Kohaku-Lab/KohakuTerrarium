@@ -38,7 +38,8 @@ def way_of(door: ChatDoor, place: Place) -> dict[str, Any]:
     link = door.record.link(place.link)
     name = way_name(door, place)
     here = "" if place.kind == MINE else f"in {_where(link, place)}, "
-    said = [f'{here}you are "{link.name}" there: {_possible(door, place)}.']
+    what = f'{here}you are "{link.name}" there: {_possible(door, place)}.'
+    said = [what]
     if named := place.names[:EMOJI_NAMED]:
         said.append(f"Emoji: {' '.join(named)}.")
     said.append(f'More: info("{TOPIC}")')
@@ -46,7 +47,7 @@ def way_of(door: ChatDoor, place: Place) -> dict[str, Any]:
     says = {name: f"[{name}{between}{' '.join(said)}]"}
     if place.kind != MINE:
         says["others"] = OTHERS
-    return {"name": name, "says": says}
+    return {"name": name, "as": what, "says": says}
 
 
 def way_name(door: ChatDoor, place: Place) -> str:
