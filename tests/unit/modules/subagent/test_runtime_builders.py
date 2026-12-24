@@ -13,6 +13,7 @@ import logging
 
 import pytest
 
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.modules.subagent import model_resolve
@@ -279,9 +280,14 @@ class TestBuildPluginManager:
             default_plugins=[],
         )
         loader = ModuleLoader(agent_path=None)
-        pm = build_plugin_manager(cfg, loader, [])
+        pm = build_plugin_manager(cfg, loader, [], init_plugins=init_plugins)
         names = [getattr(p, "name", "?") for p in pm._plugins]
         assert "budget" in names
+
+    def test_plugins_that_nothing_loads_are_an_error(self):
+        cfg = SubAgentConfig(name="x", plugins=[{"name": "budget"}])
+        with pytest.raises(RuntimeError, match="nothing here loads them"):
+            build_plugin_manager(cfg, ModuleLoader(agent_path=None), [])
 
 
 class TestLoadAndWrapPlugins:

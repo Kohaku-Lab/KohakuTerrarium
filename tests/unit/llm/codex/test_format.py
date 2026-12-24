@@ -32,7 +32,7 @@ class TestToResponsesInput:
     def test_missing_images_fail_without_mutating_history(
         self, tmp_path, monkeypatch, role, as_object, reference_kind
     ):
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         url = (
             (tmp_path / "missing 頁.png").as_uri()
             if reference_kind == "file"
@@ -448,7 +448,7 @@ class TestResolveArtifactUrl:
         artifacts = session_dir / "sid123.artifacts"
         artifacts.mkdir(parents=True)
         (artifacts / "pic.png").write_bytes(b"PNGDATA")
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: session_dir)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: session_dir)
 
         out = _resolve_artifact_url("/api/sessions/sid123/artifacts/pic.png")
         assert out.startswith("data:image/png;base64,")
@@ -458,7 +458,7 @@ class TestResolveArtifactUrl:
     def test_missing_artifact_file_falls_back_to_original_url(
         self, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         url = "/api/sessions/sid/artifacts/nope.png"
         # file does not exist → resolver swallows the error and returns input
         assert _resolve_artifact_url(url) == url
