@@ -92,34 +92,34 @@ beforeEach(() => {
   pickFolderNative.mockResolvedValue(undefined)
 })
 
-describe("DirectoryPickerDialog remote workspace mode", () => {
-  it("accepts a worker path without browsing the host filesystem", async () => {
-    const wrapper = mountPicker({
-      onNode: "worker-1",
-      initialPath: "/worker/old",
-    })
-
+describe("DirectoryPickerDialog on another machine", () => {
+  async function openThere() {
+    const wrapper = mountPicker({ onNode: "worker-1", initialPath: "/worker/old" })
     await wrapper.setProps({ modelValue: true })
     await flushPromises()
+    return wrapper
+  }
 
+  it("lists the folders of that machine, never those of this computer", async () => {
+    const there = { "/worker/old": folderListing("/worker/old", "/worker", "/worker/old/src") }
+    browseDirectories.mockImplementation(async (path, { node }) =>
+      node === "worker-1" ? there[path] : rootsListing("C:\\"),
+    )
+    const wrapper = await openThere()
     expect(pickFolderNative).not.toHaveBeenCalled()
-    expect(browseDirectories).not.toHaveBeenCalled()
+    await entry(wrapper, "/worker/old/src").trigger("click")
+    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["/worker/old/src"]])
+  })
+
+  it.each(["enter", "button"])("takes a typed path, by %s, where it lists none", async (by) => {
+    browseDirectories.mockRejectedValue(new Error("too old"))
+    const wrapper = await openThere()
     const input = wrapper.get('[data-testid="remote-workspace-path"]')
     expect(input.element.value).toBe("/worker/old")
     await input.setValue("/worker/new")
-    await input.trigger("keyup.enter")
-    expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
-  })
-
-  it("confirms the typed worker path with the footer button", async () => {
-    const wrapper = mountPicker({ onNode: "worker-1", initialPath: "/worker/old" })
-
-    await wrapper.setProps({ modelValue: true })
-    await flushPromises()
-
-    const input = wrapper.get('[data-testid="remote-workspace-path"]')
-    await input.setValue("/worker/new")
-    await button(wrapper, "selectHighlighted").trigger("click")
+    if (by === "enter") await input.trigger("keyup.enter")
+    else await button(wrapper, "selectHighlighted").trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
   })
 })
@@ -561,14 +561,15 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(entry(wrapper, "C:\\")).toBeTruthy()
   })
 
-  it("keeps a typed worker path when a host listing answers late", async () => {
+  it("shows the folders of another machine when a listing of this one answers late", async () => {
     const held = holdListings()
     const wrapper = await openAtRoots(held)
     await wrapper.setProps({ modelValue: false })
-    await wrapper.setProps({ modelValue: true, onNode: "worker-1", initialPath: "/worker/old" })
+    await wrapper.setProps({ modelValue: true, onNode: "worker-1", initialPath: "/worker" })
     await flushPromises()
+    await settle(held["/worker"][0], folderListing("/worker", null, "/worker/src"))
     await settle(held[""][0], rootsListing("C:\\"))
-    expect(wrapper.get('[data-testid="remote-workspace-path"]').element.value).toBe("/worker/old")
-    expect(loadingHint(wrapper).exists()).toBe(false)
+    expect(entry(wrapper, "/worker/src")).toBeTruthy()
+    expect(entry(wrapper, "C:\\")).toBeUndefined()
   })
 })

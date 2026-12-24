@@ -1388,7 +1388,7 @@ export default {
   "workspaceResume.cancel": "キャンセル",
   "workspaceResume.chooseFolder": "フォルダーを選ぶ",
   "workspaceResume.remotePathHint":
-    "マシン {node} にある既存のフォルダーを入力してください。再開の前に確認します。",
+    "{node} のフォルダーを一覧できません。そこにある既存のフォルダーのパスを入力してください。",
   "workspaceResume.remotePathPlaceholder": "そのマシンでの絶対パス",
 
   "common.clear": "クリア",
@@ -1725,6 +1725,7 @@ export default {
   "lab.rail.projects.loadFailed": "セッションを読み込めませんでした。",
   "lab.rail.projects.missing": "フォルダーが見つかりません",
   "lab.rail.projects.onNode": "{node} 上",
+  "lab.rail.projects.alsoOnNode": "{node} でも",
   "lab.rail.projects.running": "{n} 件実行中",
   "lab.rail.projects.sessions": "{n} 件のセッション",
   "lab.new.title": "新しいセッション",

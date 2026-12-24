@@ -62,7 +62,7 @@ export default {
   "workspaceResume.cancel": "取消",
   "workspaceResume.chooseFolder": "选择目录",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `请输入机器 ${node} 上的现有目录。恢复前会先验证该目录。`,
+    `${node} 没有列出它的文件夹。请输入那里现有文件夹的路径。`,
   "workspaceResume.remotePathPlaceholder": "那台机器上的绝对目录路径",
   "common.back": "返回",
   "common.close": "关闭",

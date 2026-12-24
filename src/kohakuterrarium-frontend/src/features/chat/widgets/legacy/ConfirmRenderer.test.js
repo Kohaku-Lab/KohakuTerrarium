@@ -6,6 +6,7 @@ import AskTextRenderer from "./AskTextRenderer.vue"
 import CardRenderer from "./CardRenderer.vue"
 import ConfirmRenderer from "./ConfirmRenderer.vue"
 import SelectionRenderer from "./SelectionRenderer.vue"
+import { widgetFromLegacyMessage } from "@/features/chat/widgets/widgetModel"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
@@ -30,6 +31,16 @@ function layout({ content, view, top = 0 }) {
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => vi.restoreAllMocks())
+
+it("names the machine of an approval from another one, and only then", () => {
+  const machine = (at) => {
+    const widget = widgetFromLegacyMessage({ payload: { options: OPTIONS } }, "", at)
+    const card = mount(ConfirmRenderer, { props: { widget, host: { send: vi.fn() } } })
+    return card.find('[data-test="confirm-machine"]')
+  }
+  expect(machine("gpu-box").text()).toBe("gpu-box")
+  expect(machine("").exists()).toBe(false)
+})
 
 describe("ConfirmRenderer detail", () => {
   it("holds the whole detail, line breaks kept", () => {

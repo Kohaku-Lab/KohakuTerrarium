@@ -63,13 +63,14 @@ def checker(
 
 
 def prune(node: dict[str, Any], judge: Judge) -> dict[str, Any]:
-    """Drop the entries of a file tree that ``judge`` refuses."""
-    if node.get("children"):
-        node["children"] = [
-            prune(entry, judge)
-            for entry in node["children"]
-            if not judge(entry["path"], "read")
-        ]
+    """Drop the entries of a file tree or folder listing that ``judge`` refuses."""
+    for key in ("children", "directories"):
+        if node.get(key):
+            node[key] = [
+                prune(entry, judge)
+                for entry in node[key]
+                if not judge(entry["path"], "read")
+            ]
     return node
 
 

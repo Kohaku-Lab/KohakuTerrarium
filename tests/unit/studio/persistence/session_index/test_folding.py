@@ -101,7 +101,12 @@ def test_a_team_on_several_machines_is_one_row(index, teams, into, rows):
         (row,) = index.list(search=f'"words of {name}"').rows
         home = into.get(name, name)
         assert home == row["name"] or home in parts[row["name"]]
-        assert index.location_counts()[("", f"/{name}")][0] == 1
+    # A team is in the folder of one part; what was merged keeps its own.
+    counts = index.location_counts()
+    others = {one for lead, team in rows.items() for one in team if one != lead}
+    assert {pwd: n for (_, pwd), (n, _) in counts.items()} == {
+        f"/{name}": 1 for name in teams if name not in others
+    }
 
 
 def test_the_row_of_a_team_tells_what_its_parts_say(index):
@@ -116,6 +121,31 @@ def test_the_row_of_a_team_tells_what_its_parts_say(index):
     assert (row["name"], row["node_id"], row["agents"]) == ("a", "", ["mika", "ren"])
     assert (row["title"], row["last_active"][:10]) == ("Ours", "2026-01-02")
     assert {key: row[key] for key in talk} == talk
+
+
+@pytest.mark.parametrize(
+    ("nodes", "began", "home"),
+    [
+        (("w1", ""), ("1", "2"), "b"),
+        (("", "w1"), ("2", "1"), "a"),
+        (("w1", "w2"), ("2", "1"), "b"),
+        (("w1", "w2"), ("1", "2"), "a"),
+    ],
+    ids=["the second is here", "the first is here", "older second", "older first"],
+)
+def test_a_team_is_in_the_folder_of_its_part_here_else_of_the_oldest(
+    index, nodes, began, home
+):
+    parts = [_entry(name, "", 1, team={"a": "x", "b": "y"}) for name in "ab"]
+    for part, node, at in zip(parts, nodes, began):
+        part.node_id, part.created_at = node, f"2026-01-0{at}T00:00:00"
+    index.upsert_many(parts)
+    place = (nodes["ab".index(home)], f"/{home}")
+    (row,) = index.list().rows
+    assert (row["name"], (row["node_id"], row["pwd"])) == ("a", place)
+    assert index.location_counts().keys() == {place}
+    for name in "ab":
+        assert index.home_of(name)["name"] == home
 
 
 @pytest.mark.parametrize(

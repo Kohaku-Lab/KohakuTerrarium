@@ -66,7 +66,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/store/editor"
-import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
+import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { useI18n } from "@/platform/i18n/i18n"
 import { downloadWorkspaceFile, fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
 import { textZoom } from "@/platform/textSize/sizes"
@@ -75,6 +75,7 @@ import { vTextPlace } from "@/platform/textSize/textPlace"
 /**
  * One file named in the conversation, read-only beside the chat. `payload`:
  * {path, line, endLine, place, machine, scope: {session, creature}, from, back}.
+ * With `machine` the file is any one there, by its whole path.
  * `from` is the file whose text named it, so the path is tried beside that file
  * first; `back` is the side view ({kind, payload}) to return to. `place` is what a
  * reference says of its lines, which are looked for when the file changed. `bare`
@@ -170,6 +171,8 @@ function dropUrl() {
   url.value = ""
 }
 
+// On whose behalf the file is read.
+const whose = computed(() => (props.payload.machine ? { machine: props.payload.machine } : props.payload.scope))
 const locate = (read) => readBeside(props.payload.from, props.payload.path, read)
 
 async function load() {
@@ -179,11 +182,10 @@ async function load() {
   if (kind.value === "binary") return
   loading.value = true
   const asText = wantsText.value
-  const { scope, machine: elsewhere } = props.payload
   const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
   try {
-    const read = elsewhere ? (_, path) => filesAt(elsewhere).readFile(path) : asText ? readWorkspaceText : readWorkspaceBlob
-    const found = await locate((path) => read(scope, path, options))
+    const read = asText ? readWorkspaceText : readWorkspaceBlob
+    const found = await locate((path) => read(whose.value, path, options))
     const shown = asText ? "" : await imageUrl(found.value)
     if (request !== mine) return void URL.revokeObjectURL(shown)
     dropUrl()
@@ -240,7 +242,7 @@ const copyPath = () => copy(fullPath.value)
 
 async function download() {
   try {
-    const { value } = await locate((path) => downloadWorkspaceFile(props.payload.scope, path))
+    const { value } = await locate((path) => downloadWorkspaceFile(whose.value, path))
     const link = document.createElement("a")
     link.href = URL.createObjectURL(value)
     link.download = name.value

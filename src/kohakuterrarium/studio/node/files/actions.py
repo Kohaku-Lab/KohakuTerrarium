@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.limits import current_limits
 
 
 @node_op("files.tree")
@@ -32,6 +33,24 @@ async def tree(
     await access.check(root, private_closed=private_closed)
     found = await files.get_file_tree(root, depth)
     judge = access.judge_for(private_closed)
+    return await asyncio.to_thread(access.prune, found, judge)
+
+
+@node_op("files.browse")
+async def browse(
+    service: LocalTerrariumService, *, path: str | None, private_closed: bool
+) -> dict[str, Any]:
+    """The folders in ``path``, or where to begin: the drives, or the open folders."""
+    if path:
+        await access.check(path, private_closed=private_closed)
+    judge = access.judge_for(private_closed)
+    limits = current_limits()
+    if limits is None or limits.scope.everywhere:
+        found = await files.browse_directories(path)
+    else:
+        found = await files.browse_open_folders(
+            path, limits.scope.named, lambda one: bool(judge(one, "read"))
+        )
     return await asyncio.to_thread(access.prune, found, judge)
 
 

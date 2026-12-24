@@ -36,6 +36,7 @@ from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
@@ -521,6 +522,7 @@ async def add_session_creature(
                 "config_yaml: 'channels' is a recipe key; pass listen/send channels instead",
             )
         data = {**inline, "name": req.name}
+    session_id = home_member(service, session_id)
     pwd = session_pwd(service, session_id)
     base = Path(pwd) if pwd else None
     if work.limited and req.config_path:
@@ -558,6 +560,7 @@ async def apply_session_recipe(
     paths: HostPaths = Depends(get_host_paths),
     work: WorkFolders = Depends(get_work_folders),
 ):
+    session_id = home_member(service, session_id)
     pwd = session_pwd(service, session_id)
     if work.limited:
         await work.check_config(req.config_path, base=pwd)

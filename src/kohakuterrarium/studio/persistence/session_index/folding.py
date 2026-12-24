@@ -21,6 +21,7 @@ _PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
 # What a list says about the talk of a session: all of it is that of one creature.
 _TALK = ("preview", "last_user", "last_reply", "turn_count")
 _SUMMARY = ("summary", "summary_source")
+_ORIGIN = ("node_id", "pwd", "config_path", "config_type", "created_at")
 
 
 def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
@@ -35,7 +36,8 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
     homes = {name: _listed_as(name, by_name, teams) for name in by_name}
     places: dict[str, list[Place]] = {}
     for name, row in by_name.items():
-        places.setdefault(homes[name], []).append(_place_of(row))
+        if _gives_place(name, by_name, teams):
+            places.setdefault(homes[name], []).append(_place_of(row))
     listed: dict[str, Row] = {}
     for row in rows:
         name = str(row.get("name") or "")
@@ -79,6 +81,13 @@ def merged_under(name: str, every: Iterable[Row]) -> list[Row]:
     return sorted(found, key=lambda row: row.get("last_active") or "", reverse=True)
 
 
+def home_part(name: str, every: Iterable[Row]) -> Row | None:
+    """The row whose folder and machine the listed row of ``name`` has."""
+    by_name = _named(every)
+    team = _teams(by_name).get(name, (name,))
+    return _home([by_name[one] for one in team if one in by_name])
+
+
 def places_of(row: Row) -> list[Place]:
     """Every ``(node_id, pwd)`` a listed row stands for."""
     return row.get(PLACES) or [_place_of(row)]
@@ -104,7 +113,9 @@ def with_stop_reasons(row: Row) -> Row:
         {**part, "stop_reason": run_state.saved_stop_reason(part)}
         for part in row.get(PARTS) or ()
     ]
-    row = {**row, "stop_reason": run_state.saved_stop_reason(row), PARTS: parts}
+    # A team stands as its leading part, whose machine need not be that of the row.
+    reason = run_state.saved_stop_reason((parts or [row])[0])
+    row = {**row, "stop_reason": reason, PARTS: parts}
     judge(row)
     return row
 
@@ -129,12 +140,16 @@ def _teams(by_name: Mapping[str, Row]) -> dict[str, tuple[str, ...]]:
 
 
 def _one_row(parts: list[Row]) -> Row:
-    """The row of a team: that of the leading session with what the others add."""
-    lead = parts[0]
+    """The row of a team: that of the leading session with what the others add.
+
+    Where it is and what it was started from are those of its home, see :func:`_home`.
+    """
+    lead, home = parts[0], _home(parts)
     talk = next((one for one in parts if one.get("turn_count")), lead)
     told = next((one for one in parts if one.get("summary")), lead)
     return {
         **lead,
+        **{key: home.get(key) for key in _ORIGIN},
         **{key: talk.get(key) for key in _TALK},
         **{key: told.get(key) for key in _SUMMARY},
         "title": next((one["title"] for one in parts if one.get("title")), ""),
@@ -149,6 +164,26 @@ def _one_row(parts: list[Row]) -> Row:
 
 def _union(parts: list[Row], key: str) -> list[str]:
     return list(dict.fromkeys(one for part in parts for one in part.get(key) or ()))
+
+
+def _home(parts: list[Row]) -> Row | None:
+    """The part of a team on this computer, else the one that began first."""
+    return min(
+        parts,
+        key=lambda one: (
+            str(one.get("node_id") or "") not in ("", "_host"),
+            str(one.get("created_at") or "~"),
+        ),
+        default=None,
+    )
+
+
+def _gives_place(
+    name: str, by_name: Mapping[str, Row], teams: Mapping[str, tuple[str, ...]]
+) -> bool:
+    """Whether its folder is one of its listed row; of a team only that of its home."""
+    team = teams.get(name)
+    return team is None or _home([by_name[one] for one in team]) is by_name[name]
 
 
 def _place_of(row: Row) -> Place:
@@ -172,6 +207,7 @@ __all__ = [
     "SCORE",
     "fold",
     "fold_words",
+    "home_part",
     "judge",
     "merged_under",
     "nodes_of",

@@ -389,7 +389,8 @@ function renderSharedAssistantPart(part) {
 }
 
 function renderSharedUIEvent(message, reply) {
-  return h(UIEventBlock, { message, awayAt: awayAt.value, onReply: reply })
+  const machine = chat.machineOfTab?.(messageTab.value) || ""
+  return h(UIEventBlock, { message, awayAt: awayAt.value, machine, onReply: reply })
 }
 
 function renderSharedContentPart(part) {

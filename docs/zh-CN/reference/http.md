@@ -711,8 +711,9 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
+`node` 指定一台已连接的机器，列出那台机器的文件夹，而不是这台服务器的。
 
-Query 参数：`path` (选用)。
+Query 参数：`path` (选用)、`node` (选用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 

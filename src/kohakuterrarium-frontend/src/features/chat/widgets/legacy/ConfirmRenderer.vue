@@ -3,6 +3,7 @@
     <div class="ui-event-header">
       <span class="i-carbon-warning-alt text-amber kt-text-body" />
       <span class="kt-text-body font-medium text-[var(--kg-ink-amber)]">{{ t("chat.widget.confirm") }}</span>
+      <SiteChip v-if="widget.machine" :node-id="widget.machine" always-show data-test="confirm-machine" />
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
     <div v-if="words.prompt" class="kt-text-body py-2 px-1 font-medium" data-test="confirm-prompt">{{ words.prompt }}</div>
@@ -24,6 +25,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { ElButton } from "element-plus"
 
 import { answerLine, confirmButtonType, useResolution } from "./legacyShared.js"
+import SiteChip from "@/features/cluster/SiteChip.vue"
 import { approvalOf, confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 

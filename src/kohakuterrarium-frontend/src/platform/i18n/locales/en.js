@@ -52,7 +52,7 @@ export default {
   "workspaceResume.cancel": "Cancel",
   "workspaceResume.chooseFolder": "Choose folder",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `Enter an existing directory on ${node}. It will be validated before resume.`,
+    `${node} does not list its folders. Type the path of one that exists there.`,
   "workspaceResume.remotePathPlaceholder": "Absolute directory path on that machine",
   "common.clear": "Clear",
   "common.confirm": "Confirm",

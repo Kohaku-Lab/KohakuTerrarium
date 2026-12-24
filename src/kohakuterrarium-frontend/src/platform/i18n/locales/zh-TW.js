@@ -49,7 +49,7 @@ export default {
   "workspaceResume.cancel": "取消",
   "workspaceResume.chooseFolder": "選擇目錄",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `請輸入機器 ${node} 上的現有目錄。恢復前會先驗證該目錄。`,
+    `${node} 沒有列出它的資料夾。請輸入那裡現有資料夾的路徑。`,
   "workspaceResume.remotePathPlaceholder": "那台機器上的絕對目錄路徑",
   "common.back": "返回",
   "common.close": "關閉",
