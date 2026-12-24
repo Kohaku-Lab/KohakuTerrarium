@@ -33,11 +33,16 @@ async def open_session(service: Any, *, at: dict[str, str], kind: str) -> dict:
 
 
 @node_op("raising.start_over")
-async def start_over(
-    service: Any, *, at: dict[str, str], kind: str, works_in: str | None = None
-) -> dict[str, Any]:
+async def start_over(service: Any, *, at: dict[str, str], kind: str) -> dict[str, Any]:
     raising = Raising(service, **at)
-    await raising.start_over(_known(kind), works_in=works_in)
+    await raising.start_over(_known(kind))
+    return await raising.look()
+
+
+@node_op("raising.work_in")
+async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str, Any]:
+    raising = Raising(service, **at)
+    await raising.work_in(folder)
     return await raising.look()
 
 
@@ -55,4 +60,4 @@ async def forget(service: Any, *, at: dict[str, str]) -> None:
     await Raising(service, **at).forget()
 
 
-__all__ = ["forget", "look", "open_session", "rename", "start_over"]
+__all__ = ["forget", "look", "open_session", "rename", "start_over", "work_in"]

@@ -107,6 +107,34 @@ export const creatureAPI = {
     run(http.put(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`, { content })),
 }
 
+const raised = (name, step = "") => `/raise/creatures/${encodeURIComponent(name)}${step}`
+
+/** The two conversations of a creature that is raised (`trial`, `keeper`), and what a session leaves. */
+export const raiseAPI = {
+  /** Make an empty creature for the keeper to fill: `{name}`. */
+  begin: () => run(http.post("/raise/creatures")),
+  /** `{files, trial, keeper}`, or `{moved_to}` after it got another name. */
+  look: (name) => run(http.get(raised(name))),
+  open: (name, kind) =>
+    run(http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
+  /** Have the trial work in another folder; its conversation goes on. */
+  workIn: (name, folder) => run(http.post(raised(name, "/works-in"), { folder })),
+  startOver: (name, kind) => run(http.post(raised(name, "/start-over"), { kind })),
+  rename: (name, to, description = "") =>
+    run(http.post(raised(name, "/name"), { name: to, description })),
+  /** What the team of a session would be saved as: `{name, there, creatures, root}`. */
+  teamOf: (session) => run(http.get(`/raise/sessions/${encodeURIComponent(session)}`)),
+  saveTeam: (session, name, replace = false) =>
+    run(http.post(`/raise/sessions/${encodeURIComponent(session)}/team`, { name, replace })),
+  /** Make a creature of one in a session: `{name, root, conversation}`. */
+  creatureFrom: (session, creature) =>
+    run(
+      http.post(`/raise/sessions/${encodeURIComponent(session)}/creature`, {
+        creature_id: creature,
+      }),
+    ),
+}
+
 export const moduleAPI = {
   list: (kind) => run(http.get(`/modules/${kind}`)),
   load: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}`)),
@@ -185,6 +213,7 @@ export default {
   starters: starterAPI,
   manifest: manifestAPI,
   creatures: creatureAPI,
+  raise: raiseAPI,
   modules: moduleAPI,
   catalog: catalogAPI,
   packages: packagesAPI,

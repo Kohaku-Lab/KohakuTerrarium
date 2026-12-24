@@ -58,6 +58,9 @@ logger = get_logger(__name__)
 # Sent inputs remembered so their broadcast copy is not shown to the sender twice.
 MAX_OWN_INPUTS = 512
 
+# How long an input waits for a session that is being loaded again, in seconds.
+_RELOAD_SECONDS = 10.0
+
 # The confirmed inputs, each by its creature and the id its client gave it.
 _taken = SeenMessages()
 
@@ -207,6 +210,7 @@ class ChatConnection:
         # One object, by which a channel knows the callback again.
         self._deliver = self._put_channel_message
         self._watching: asyncio.Task | None = None
+        self._replaced = asyncio.Event()
 
     def _new_output(self, name: str, agent: Any) -> StreamOutput:
         return StreamOutput(name, self._sink, agent=agent, own_inputs=self._own_inputs)
@@ -330,20 +334,51 @@ class ChatConnection:
             self._follow_graph()
 
     def _follow_graph(self) -> None:
+        if self._in_place() not in (None, self._creature):
+            self._replaced.set()
         for sibling in self._sync_siblings():
             self._introduce(sibling, self._sink)
         self._sync_channels(self._sink)
 
+    def _in_place(self) -> Any:
+        """The creature that has the id of this one in the engine now."""
+        return self._engine._creatures.get(self._creature.creature_id)
+
     async def serve(self) -> None:
-        """Handle the client's frames until it leaves.
+        """Handle the client's frames until it leaves or its session is loaded again.
 
         Input runs in tasks of its own, so that the replies a running turn waits
         for still arrive.
         """
+        receiving = asyncio.create_task(self._receive())
+        replaced = asyncio.create_task(self._replaced.wait())
+        try:
+            await asyncio.wait(
+                {receiving, replaced}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if receiving.done():
+                await receiving
+        finally:
+            receiving.cancel()
+            replaced.cancel()
+            await asyncio.wait({receiving, replaced})
+
+    async def _receive(self) -> None:
         while True:
             frame = await self._port.receive()
             await self._engine.until_restored(self._creature)
+            if self._in_place() is not self._creature and await self._comes_again():
+                # Not confirmed, so it is sent on to the creature that came.
+                return
             self.handle(frame)
+
+    async def _comes_again(self) -> bool:
+        """Whether the creature that was unloaded is loaded again soon."""
+        try:
+            await asyncio.wait_for(self._replaced.wait(), _RELOAD_SECONDS)
+        except TimeoutError:
+            return False
+        return True
 
     def handle(self, data: dict[str, Any]) -> None:
         """Act on one frame of the client."""

@@ -35,15 +35,12 @@ Kind = Literal["trial", "keeper"]
 NEW = "new-creature"
 
 
-class OpenBody(BaseModel):
+class KindBody(BaseModel):
     kind: Kind
 
 
-class StartOverBody(BaseModel):
-    """``works_in`` is the folder a trial works in from then on; "" one of its own."""
-
-    kind: Kind
-    works_in: str | None = None
+class FolderBody(BaseModel):
+    folder: str
 
 
 class NameBody(BaseModel):
@@ -118,7 +115,7 @@ async def look(
 
 @router.post("/creatures/{name}/open")
 async def open_conversation(
-    body: OpenBody,
+    body: KindBody,
     at: dict[str, str] = Depends(raised_creature),
     service: Any = Depends(get_service),
 ) -> dict:
@@ -127,16 +124,23 @@ async def open_conversation(
 
 @router.post("/creatures/{name}/start-over")
 async def start_over(
-    body: StartOverBody,
+    body: KindBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    return await ask_here(service, "raising.start_over", at=at, kind=body.kind)
+
+
+@router.post("/creatures/{name}/works-in")
+async def work_in(
+    body: FolderBody,
     at: dict[str, str] = Depends(raised_creature),
     paths: HostPaths = Depends(get_host_paths),
     service: Any = Depends(get_service),
 ) -> dict:
-    if body.works_in:
-        paths.check(body.works_in, "write")
-    return await ask_here(
-        service, "raising.start_over", at=at, kind=body.kind, works_in=body.works_in
-    )
+    """Have the trial work in another folder."""
+    paths.check(body.folder, "write")
+    return await ask_here(service, "raising.work_in", at=at, folder=body.folder)
 
 
 @router.post("/creatures/{name}/name")

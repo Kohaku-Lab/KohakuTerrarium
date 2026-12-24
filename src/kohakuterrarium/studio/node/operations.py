@@ -126,6 +126,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.open",
             "raising.rename",
             "raising.start_over",
+            "raising.work_in",
         ),
         (),
     ),
