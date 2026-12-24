@@ -14,6 +14,9 @@ BUILDS = {
     "build-release-tree",
     "build-terminal-runtime",
     "build-desktop-tauri",
+    "build-linux-packages",
+    "build-portable",
+    "package-indexes",
 }
 PUBLISHERS = {
     "build-docker",
@@ -21,7 +24,10 @@ PUBLISHERS = {
     "publish-channel-manifests",
     "github-release",
     "build-android-nightly",
+    "publish-package-indexes",
+    "publish-winget",
 }
+DRY_RUN_CHECKS = {"check-homebrew"}
 
 
 def _needs(name: str) -> set[str]:
@@ -31,7 +37,14 @@ def _needs(name: str) -> set[str]:
 
 
 def test_every_job_is_a_known_build_or_publisher():
-    assert set(JOBS) == {"meta", "release-ready"} | BUILDS | PUBLISHERS
+    known = {"meta", "release-ready"} | BUILDS | PUBLISHERS | DRY_RUN_CHECKS
+    assert set(JOBS) == known
+
+
+@pytest.mark.parametrize("check", sorted(DRY_RUN_CHECKS))
+def test_a_check_of_the_dry_run_holds_no_release_up(check):
+    assert JOBS[check]["if"] == "needs.meta.outputs.publish != 'true'"
+    assert not any(check in _needs(job) for job in JOBS)
 
 
 @pytest.mark.parametrize("publisher", sorted(PUBLISHERS))
@@ -62,6 +75,11 @@ def test_workflows_that_start_a_release_ask_for_it_to_be_published():
 @pytest.mark.parametrize("publisher", ["publish-pypi", "publish-channel-manifests"])
 def test_images_are_built_before_anything_else_is_published(publisher):
     assert "build-docker" in _needs(publisher)
+
+
+@pytest.mark.parametrize("publisher", ["publish-package-indexes", "publish-winget"])
+def test_package_managers_hear_of_files_that_are_there(publisher):
+    assert "github-release" in _needs(publisher)
 
 
 @pytest.mark.parametrize("build", sorted(BUILDS))
