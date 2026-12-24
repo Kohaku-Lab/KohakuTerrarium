@@ -17,16 +17,13 @@ from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.artifact_use import (
-    Relations,
     files_gone_on,
     remove_gone_on,
     session_files_in,
 )
 from kohakuterrarium.studio.persistence.known_as import creature_in, known_as
-from kohakuterrarium.studio.persistence.viewer.paths import (
-    all_session_files,
-    resolve_session_path,
-)
+from kohakuterrarium.studio.persistence.session_index.relations import relations_in
+from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 
@@ -98,12 +95,11 @@ def find_leftovers(session_dirs: Collection[Path]) -> list[Leftover]:
     """What is left in these session folders and in their copies of other machines."""
     found = []
     for number, session_dir in enumerate(session_dirs):
-        sessions = all_session_files(session_dir)
         here = [*_in_folder(session_dir, f"{number}/")]
         mirror = session_dir / MIRROR_FOLDER
         here += _in_folder(mirror, f"{number}/{MIRROR_FOLDER}/")
         if any(one.kind == "deleted_session" for one in here):
-            shown = _names_shown(sessions)
+            shown = _names_shown(session_dir)
             for one in here:
                 deleted = one.kind == "deleted_session"
                 one.maybe_shown = deleted and (shown is None or one.name in shown)
@@ -179,13 +175,13 @@ def _went_on_in_newer(endings: list[str]) -> bool:
     return all(one and int(one[1]) <= FORMAT_VERSION for one in found)
 
 
-def _names_shown(sessions: list[Path]) -> set[str] | None:
-    """The sessions whose files these ones may show; ``None`` when that is unknown."""
+def _names_shown(session_dir: Path) -> set[str] | None:
+    """The sessions whose files those of the folder may show; ``None`` when unknown."""
     try:
-        related = [Relations(path) for path in sessions]
-        present = {name for one in related for name in one.names}
-        shown = {name for one in related for name in one.related}
-        for path, one in zip(sessions, related, strict=True):
+        sessions = relations_in(session_dir)
+        present = {name for one in sessions.values() for name in one.names}
+        shown = {name for one in sessions.values() for name in one.related}
+        for path, one in sessions.items():
             # The one it was made from is gone, and with it what that one showed.
             if one.parents - present:
                 shown |= _named_in(path)

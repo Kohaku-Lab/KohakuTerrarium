@@ -106,11 +106,7 @@ def resolve_session_path(
         if candidate.exists():
             return candidate
 
-    matches = [
-        p
-        for p in all_session_files(session_dir)
-        if normalize_session_stem(p) == session_name
-    ]
+    matches = all_versions_for_session(session_name, session_dir)
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
@@ -132,9 +128,11 @@ def resolve_session_path(
 def all_versions_for_session(session_name: str, session_dir: Path) -> list[Path]:
     """Return every version and legacy file for one logical session."""
     return [
-        p
-        for p in all_session_files(session_dir)
-        if normalize_session_stem(p) == session_name
+        folder / name
+        for folder in (session_dir, session_dir / MIRROR_FOLDER)
+        for name in names_starting(folder, session_name)
+        if is_session_file_name(name)
+        and normalize_session_stem(Path(name)) == session_name
     ]
 
 

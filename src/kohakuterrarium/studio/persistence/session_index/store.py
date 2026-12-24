@@ -387,7 +387,8 @@ class SessionIndex:
     def all_filenames(self) -> list[str]:
         return list(_iter_kv_keys(self._entries))
 
-    def _entry_rows(self) -> Iterator[dict[str, Any]]:
+    def rows(self) -> Iterator[dict[str, Any]]:
+        """Yield all entries as they are stored, internal fields included."""
         for _, entry in read_prefix(self._entries, what="index entry"):
             if isinstance(entry, dict):
                 yield entry
@@ -398,25 +399,23 @@ class SessionIndex:
         Full scans support aggregation; filtered and paginated callers should
         use :meth:`list` to benefit from FTS and sorting.
         """
-        for entry in self._entry_rows():
+        for entry in self.rows():
             yield _strip_internal(entry)
 
     def as_one(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``rows`` of :meth:`iter_entries` with those of one team as one row."""
         kept = {str(row.get("filename") or "") for row in rows}
-        entries = [
-            one for one in self._entry_rows() if str(one.get("filename") or "") in kept
-        ]
+        entries = [one for one in self.rows() if str(one.get("filename") or "") in kept]
         return [_strip_internal(row) for row in fold(entries, entries)]
 
     def home_of(self, name: str) -> dict[str, Any] | None:
         """The entry whose folder and machine the listed row of session ``name`` has."""
-        entry = home_part(name, self._entry_rows())
+        entry = home_part(name, self.rows())
         return None if entry is None else _strip_internal(entry)
 
     def names(self) -> set[str]:
         """The names sessions of this folder are opened by."""
-        return {str(entry.get("name") or "") for entry in self._entry_rows()}
+        return {str(entry.get("name") or "") for entry in self.rows()}
 
     def count(self) -> int:
         return len(self._entries)
@@ -441,7 +440,7 @@ class SessionIndex:
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:
         """The sessions that were merged into ``name`` and are listed as that one."""
-        return [_strip_internal(row) for row in merged_under(name, self._entry_rows())]
+        return [_strip_internal(row) for row in merged_under(name, self.rows())]
 
     def matching(
         self,
@@ -462,7 +461,7 @@ class SessionIndex:
         enough hits for it.
         """
         q = (search or "").strip()
-        rows = every = list(self._entry_rows())
+        rows = every = list(self.rows())
         if q and every_file:
             rows = self._hits(" AND ".join(typing_expressions(q)), every, reach)
         elif q:
@@ -674,4 +673,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(SCORE, None)
     e.pop(PLACES, None)
     e.pop("team", None)
+    e.pop("kin", None)
     return with_stop_reasons(e)

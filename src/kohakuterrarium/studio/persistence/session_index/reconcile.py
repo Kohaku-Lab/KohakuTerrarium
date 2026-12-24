@@ -249,8 +249,8 @@ def reconcile(
         )
 
 
-def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
-    """Whether the entry was read from the file as it is now.
+def is_current(known: tuple[float, int] | None, found: FoundFile) -> bool:
+    """Whether an entry with the fingerprint ``known`` was read from the file as it is now.
 
     The scan has told size and time of a file nobody has open. Of one in use the
     listing may lag behind, so that one is looked at itself.
@@ -259,8 +259,7 @@ def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
     if found.in_use:
         size = found.path.stat().st_size
         changed_at = _max_mtime_with_wal(found.path)
-    cached = index.fingerprint(found.path.name)
-    return bool(cached) and abs(cached[0] - changed_at) <= 0.001 and cached[1] == size
+    return bool(known) and abs(known[0] - changed_at) <= 0.001 and known[1] == size
 
 
 def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
@@ -355,7 +354,7 @@ def _reconcile(
             to_read.append(path)
             continue
         try:
-            current = found.stat is None or _entry_is_current(index, found)
+            current = found.stat is None or is_current(index.fingerprint(fname), found)
         except OSError as exc:
             logger.warning(
                 "stat failed; will retry next reconcile",

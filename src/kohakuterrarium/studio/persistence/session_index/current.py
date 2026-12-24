@@ -36,7 +36,7 @@ class CurrentEntries:
 
     def __init__(self, folder: Path) -> None:
         try:
-            rows = list(current_index(folder).iter_entries())
+            rows = list(current_index(folder).rows())
         except Exception as error:  # noqa: BLE001 - the files say the same, slower
             logger.warning("Session index not used", error=str(error), exc_info=True)
             rows = []

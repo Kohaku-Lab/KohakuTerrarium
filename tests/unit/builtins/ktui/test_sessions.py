@@ -77,7 +77,7 @@ def test_a_team_and_a_long_name_are_found_as_the_list_shows_them(monkeypatch, tm
     _session(tmp_path, "s-b", meta=both, age=60)
     _session(tmp_path, "s-long", [("user", "why does the limiter drop calls " * 4)])
 
-    called = {entry.name for entry in saved_sessions()}
+    called = [entry.name for entry in saved_sessions()]
     assert len(called) == 2
     assert {saved_name(name) for name in called} == {"s-a", "s-long"}
 
