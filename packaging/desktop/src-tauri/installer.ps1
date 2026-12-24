@@ -11,6 +11,29 @@ function Write-Note([string[]] $Lines) {
     $Lines -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
 }
 
+# What a person has open that runs in the app's Python, a line each. Left out are
+# the server, workers and the app's window, which the uninstaller ends itself, and all that one of these or an open one started.
+function Get-Open {
+    $all = @{}
+    Get-CimInstance Win32_Process | ForEach-Object { $all[[int] $_.ProcessId] = $_ }
+    $ours = @($all.Values | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase') })
+    $ended = @($all.Values | Where-Object { $_.ExecutablePath -eq (Join-Path $app 'kohakuterrarium.exe') })
+    $ended += @($ours | Where-Object { $_.CommandLine -match '__run-server|\\(server-)?at-login\\keeper\.py' })
+    $lines = foreach ($one in $ours) {
+        if ($one.ProcessId -in $ended.ProcessId) { continue }
+        $from, $seen = [int] $one.ParentProcessId, @([int] $one.ProcessId)
+        while ($all[$from] -and $from -notin $seen -and $from -notin $ours.ProcessId -and $from -notin $ended.ProcessId) {
+            $seen += $from
+            $from = [int] $all[$from].ParentProcessId
+        }
+        if ($from -in $ours.ProcessId -or $from -in $ended.ProcessId) { continue }
+        $words = if ($one.CommandLine -match '-m kohakuterrarium(?:\.launcher)?\s*(.*)$') { "kt $($Matches[1])".Trim() } else { $one.Name }
+        if ($words.Length -gt 60) { $words = $words.Substring(0, 57) + '...' }
+        "$words  (process $($one.ProcessId))"
+    }
+    $lines | Select-Object -First 6
+}
+
 # Ends the workers and the server that a login started from the app's Python; their command lines go to KT_WORKERS_FILE.
 function Stop-Workers {
     $keepers = @(Get-CimInstance Win32_Process | Where-Object {
@@ -112,7 +135,7 @@ function Remove-Releases {
 }
 
 switch ($Action) {
-    'open' { Write-Note (Get-Open $python) }
+    'open' { Write-Note (Get-Open) }
     'before' { Stop-Workers }
     'leave' { Invoke-SelfUninstall }
     'before-install' { Stop-Workers; Remove-OtherPython }

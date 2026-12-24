@@ -18,18 +18,22 @@
          the Python and the launcher go with everything that was written into them. Files in
          use go to one folder, which Windows deletes when an administrator signs in next. -->
     <CustomAction Id="KtLeave" Directory="INSTALLDIR" Execute="immediate" Return="ignore"
-                  ExeCommand="&quot;[INSTALLDIR]python\pythonw.exe&quot; -I &quot;[INSTALLDIR]bootstrap\kohakuterrarium\launcher\leave_app.py&quot; [UILevel]" />
-    <!-- Without this Windows ends every program that uses a file of KT, such as an open terminal. -->
+                  ExeCommand="&quot;[INSTALLDIR]python\pythonw.exe&quot; -I &quot;[INSTALLDIR]bootstrap\kohakuterrarium\launcher\leave_app.py&quot;" />
+    <!-- With windows, Windows names the programs that use files of KT and lets a person choose; the server
+         has ended by then. Without windows it would end them all, such as KT in an open terminal. -->
+    <CustomAction Id="KtEndServer" Directory="INSTALLDIR" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[INSTALLDIR]python\pythonw.exe&quot; -I &quot;[INSTALLDIR]bootstrap\kohakuterrarium\launcher\leave_app.py&quot; serve stop" />
     <CustomAction Id="KtEndNone" Property="MSIRESTARTMANAGERCONTROL" Value="DisableShutdown" />
     <CustomAction Id="KtRemovePrograms" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -Command &quot;cmd /d /c rd /s /q python bootstrap; $left = 'python', 'bootstrap' | ? { Test-Path $_ }; if ($left) { $rest = Join-Path $pwd removed-$PID; $null = md $rest; gci $left -Recurse -File -Force | % { Move-Item -LiteralPath $_.FullName (Join-Path $rest ((New-Guid).Guid + '-' + $_.Name)) }; cmd /d /c rd /s /q python bootstrap; $line = 'cmd /d /c rd /s /q \&quot;{0}\&quot; &amp; rd \&quot;{1}\&quot;' -f $rest, $pwd; New-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce \&quot;KohakuTerrarium removed-$PID\&quot; -Value $line }&quot;" />
+                  ExeCommand="&quot;[System64Folder]cmd.exe&quot; /d /c rd /s /q python bootstrap &amp; for %d in (.) do if exist python (md removed &amp; (for /r python %f in (*) do move /y &quot;%f&quot; removed) &amp; rd /s /q python &amp; reg add HKLM\Software\Microsoft\Windows\CurrentVersion\RunOnce /f /v KohakuTerrarium /d &quot;cmd /d /c rd /s /q \&quot;%~fd\removed\&quot; &amp; rd \&quot;%~fd\&quot;&quot;)" />
     <InstallUISequence>
       <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
     </InstallUISequence>
     <InstallExecuteSequence>
       <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
-      <Custom Action="KtEndNone" Before="KtLeave"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
-      <Custom Action="KtLeave" Before="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+      <Custom Action="KtEndNone" Before="KtEndServer"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND CLIENTUILEVEL = 3]]></Custom>
+      <Custom Action="KtEndServer" Before="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+      <Custom Action="KtLeave" After="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
       <Custom Action="KtRemovePrograms" After="RemoveFiles"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
     </InstallExecuteSequence>
 
