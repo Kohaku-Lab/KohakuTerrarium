@@ -1,6 +1,6 @@
 <template>
   <div class="group/row relative">
-    <button type="button" :data-control="`model.pick:${presetKey(model)}`" class="w-full min-h-11 max-md:min-h-13 px-4 py-2 flex items-center gap-3 text-left transition-colors" :class="open ? 'bg-iolite/10' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="open ? 'true' : undefined" data-model-row @click="emit('open')">
+    <button type="button" :data-control="`model.pick:${presetKey(model)}`" class="w-full min-h-11 max-md:min-h-13 px-4 py-2 flex items-center gap-3 text-left transition-colors hover:bg-warm-200/60 dark:hover:bg-warm-800" data-model-row @click="emit('open')">
       <span class="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span class="kt-text-body [overflow-wrap:anywhere]" :class="dimmed ? 'text-warm-600 dark:text-warm-300' : 'text-warm-800 dark:text-warm-100'">{{ model.name }}</span>
         <span v-if="uses.includes('default')" class="chip-aqua shrink-0" data-default-mark>{{ t("settings.models.isDefault") }}</span>
@@ -12,7 +12,7 @@
       <span class="i-carbon-chevron-right shrink-0 text-warm-400" />
     </button>
     <div v-if="actions" class="absolute inset-y-0 right-10 hidden md:flex items-center gap-1 opacity-0 pointer-events-none group-hover/row:opacity-100 group-hover/row:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
-      <KButton v-if="!dimmed && !narrow && !uses.includes('default')" size="sm" data-row-default @click="emit('use', 'default')">{{ t("settings.models.setAsDefault") }}</KButton>
+      <KButton v-if="!dimmed && !uses.includes('default')" size="sm" data-row-default @click="emit('use', 'default')">{{ t("settings.models.setAsDefault") }}</KButton>
       <ModelMenu :model="model" :uses="uses" :usable="!dimmed" @use="(kind) => emit('use', kind)" @duplicate="emit('duplicate')" @remove="emit('remove')" />
     </div>
   </div>
@@ -31,9 +31,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   model: { type: Object, required: true },
   uses: { type: Array, default: () => [] }, // "default" | "compaction"
-  open: Boolean,
   dimmed: Boolean,
-  narrow: Boolean,
   actions: { type: Boolean, default: true },
 })
 const emit = defineEmits(["open", "use", "duplicate", "remove"])

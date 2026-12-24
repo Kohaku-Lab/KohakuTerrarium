@@ -8,7 +8,7 @@
     </div>
 
     <div v-if="groups.ready.length" class="flex flex-col gap-5">
-      <ReadyProvider v-for="group in groups.ready" :key="group.name" :group="group" :uses-of="usesOf" :open-key="openKey" :all="searching" :narrow="narrow" @open="(model) => emit('open', model)" @use="(kind, model) => emit('use', kind, model)" @duplicate="(model) => emit('duplicate', model)" @remove="(model) => emit('remove', model)" @add="(name) => emit('add', name)" />
+      <ReadyProvider v-for="group in groups.ready" :key="group.name" :group="group" :uses-of="usesOf" :all="searching" @open="(model) => emit('open', model)" @use="(kind, model) => emit('use', kind, model)" @duplicate="(model) => emit('duplicate', model)" @remove="(model) => emit('remove', model)" @add="(name) => emit('add', name)" />
     </div>
 
     <SettingsGroup v-if="groups.gone.length" :title="t('settings.models.gone')" :description="t('settings.models.goneHint')" data-gone-models data-place="gone-models">
@@ -22,7 +22,7 @@
     </SettingsGroup>
 
     <SettingsGroup v-if="groups.locked.length" :title="t('settings.models.locked')" data-locked-providers data-place="locked-models">
-      <LockedProvider v-for="group in groups.locked" :key="group.name" :group="group" :uses-of="usesOf" :open-key="openKey" :all="searching" @open="(model) => emit('open', model)" @configure="(name) => emit('configure', name)" />
+      <LockedProvider v-for="group in groups.locked" :key="group.name" :group="group" :uses-of="usesOf" :all="searching" @open="(model) => emit('open', model)" @configure="(name) => emit('configure', name)" />
     </SettingsGroup>
 
     <div v-if="searching && !found" class="py-6 flex flex-col items-center gap-3 text-center" data-no-match>
@@ -46,9 +46,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   groups: { type: Object, required: true }, // of `modelGroups`
   usesOf: { type: Function, required: true },
-  openKey: { type: String, default: "" },
   query: { type: String, default: "" },
-  narrow: Boolean,
 })
 const emit = defineEmits(["update:query", "open", "use", "duplicate", "remove", "add", "configure"])
 

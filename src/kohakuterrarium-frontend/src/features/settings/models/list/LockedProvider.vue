@@ -8,7 +8,7 @@
       <KButton size="sm" data-connect @click="emit('configure', group.name)">{{ t(group.signIn ? "settings.models.signIn" : "settings.models.addKey") }}</KButton>
     </div>
     <div v-if="open" class="border-t border-[var(--v2-line)] divide-y divide-[var(--v2-line)]">
-      <ModelRow v-for="model in group.models" :key="presetKey(model)" :model="model" :uses="usesOf(model)" :open="presetKey(model) === openKey" dimmed :actions="false" @open="emit('open', model)" />
+      <ModelRow v-for="model in group.models" :key="presetKey(model)" :model="model" :uses="usesOf(model)" dimmed :actions="false" @open="emit('open', model)" />
     </div>
   </div>
 </template>
@@ -25,7 +25,6 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   group: { type: Object, required: true },
   usesOf: { type: Function, required: true },
-  openKey: { type: String, default: "" },
   all: Boolean,
 })
 const emit = defineEmits(["open", "configure"])
