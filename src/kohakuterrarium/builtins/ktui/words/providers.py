@@ -812,19 +812,19 @@ WORDS = {
         "Melde dich zuerst bei Grok an.",
     ),
     # servers of other agents
-    "found: {n} server of Claude Code or Codex": (
-        "找到 Claude Code 或 Codex 的 {n} 個伺服器",
-        "找到 Claude Code 或 Codex 的 {n} 个服务器",
-        "Claude Code か Codex のサーバーが {n} 個見つかりました",
-        "Claude Code나 Codex의 서버 {n}개를 찾았습니다",
-        "gefunden: {n} Server von Claude Code oder Codex",
+    "found: {n} server": (
+        "找到 {n} 個伺服器",
+        "找到 {n} 个服务器",
+        "サーバー {n} 個を発見",
+        "서버 {n}개 발견",
+        "gefunden: {n} Server",
     ),
-    "found: {n} servers of Claude Code or Codex": (
-        "找到 Claude Code 或 Codex 的 {n} 個伺服器",
-        "找到 Claude Code 或 Codex 的 {n} 个服务器",
-        "Claude Code か Codex のサーバーが {n} 個見つかりました",
-        "Claude Code나 Codex의 서버 {n}개를 찾았습니다",
-        "gefunden: {n} Server von Claude Code oder Codex",
+    "found: {n} servers": (
+        "找到 {n} 個伺服器",
+        "找到 {n} 个服务器",
+        "サーバー {n} 個を発見",
+        "서버 {n}개 발견",
+        "gefunden: {n} Server",
     ),
     "Take over a server of Claude Code or Codex": (
         "把 Claude Code 或 Codex 的伺服器拿來用",

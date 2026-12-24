@@ -93,12 +93,8 @@ def found_rows(folder: str) -> list[dict]:
     servers = _to_start(found.find([folder] if folder else [])["servers"])
     if not servers:
         return []
-    said = many(
-        len(servers),
-        "found: {n} server of Claude Code or Codex",
-        "found: {n} servers of Claude Code or Codex",
-    )
-    names = ", ".join(one["name"] for one in servers)
+    said = many(len(servers), "found: {n} server", "found: {n} servers")
+    names = f"Claude Code, Codex: {', '.join(one['name'] for one in servers)}"
     return [{"label": said, "detail": names, "value": FOUND, "tone": "info"}]
 
 
