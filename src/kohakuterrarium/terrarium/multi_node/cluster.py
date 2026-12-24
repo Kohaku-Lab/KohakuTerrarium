@@ -86,8 +86,11 @@ def session_scope(service: "TerrariumService", session_id: str) -> set[str]:
 
 
 def is_absent(row: Mapping[str, Any]) -> bool:
-    """Whether the machine of a listed creature or graph could not be asked for it."""
-    return "away_since" in row or bool(row.get("silent"))
+    """Whether a listed creature or graph is one that could not be asked just now.
+
+    Its machine is away or silent, or it did not come back to that.
+    """
+    return "away_since" in row or "return_failed" in row or bool(row.get("silent"))
 
 
 def fold_clusters(

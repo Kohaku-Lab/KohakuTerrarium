@@ -141,7 +141,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
 
         # What a model usually does goes along when it becomes the default.
         page.locator('[data-control="model.pick:acme/small"]').click()
-        page.locator("[data-usual=reasoning] [data-usual-option=medium]").click()
+        page.locator("[data-usual=reasoning] [data-option=medium]").click()
         page.locator("[data-action=set-default]").click()
         is_default("acme/small")
         starts_with("medium", 128_000)

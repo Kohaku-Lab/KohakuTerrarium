@@ -75,7 +75,7 @@ async function loadList() {
   listLoading.value = true
   try {
     const data = await sessionAPI.list({ limit: 200 })
-    sessionsList.value = data.sessions || []
+    sessionsList.value = (data.sessions || []).filter((s) => !s.damage)
   } catch (e) {
     error.value = `${t("sessionViewer.diff.failed")}: ${e?.message || e}`
   } finally {

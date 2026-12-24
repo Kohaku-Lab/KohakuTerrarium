@@ -1,7 +1,7 @@
 """The parts of a session that its page shows: one, or one of each machine of its team."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.repair.damage import damage_told
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.persistence.teams import Part, parts_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -42,13 +43,20 @@ async def read_part(
     name: str,
     operation: str,
     args: dict[str, Any],
+    path: Path | None,
     read: Callable[[], Any],
 ) -> Any:
-    """What the node that writes a part says of it, else what ``read`` finds in its file."""
+    """What the node that writes a part says of it, else what ``read`` finds at ``path``."""
     try:
         return await ask_live(service, operation, name, **args)
     except SessionNotLiveError:
-        return await asyncio.to_thread(read)
+        return await asyncio.to_thread(read_whole, [path] if path else [], read)
+
+
+def read_whole(paths: Sequence[Path], read: Callable[[], Any]) -> Any:
+    """What ``read`` finds in the files ``paths``; a damaged one is told by its name."""
+    with damage_told(*paths):
+        return read()
 
 
 async def first_that_has(asked: list[Callable[[], Awaitable[Any]]]) -> Any:
@@ -68,4 +76,10 @@ async def first_that_has(asked: list[Callable[[], Awaitable[Any]]]) -> Any:
     )
 
 
-__all__ = ["first_that_has", "member_files_or_404", "parts_or_404", "read_part"]
+__all__ = [
+    "first_that_has",
+    "member_files_or_404",
+    "parts_or_404",
+    "read_part",
+    "read_whole",
+]

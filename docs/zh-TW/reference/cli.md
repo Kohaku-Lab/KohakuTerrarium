@@ -54,7 +54,7 @@ Positional：
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
-| `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
+| `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
 | `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。沒有人能回答的問題也計入時間。 |
 | `--task-background-wait` | 秒 | (無) | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束。 |
@@ -564,7 +564,7 @@ kt config drive {show | registrations | set <field> <value> | apply}
 對某個 provider 做驗證。
 
 ```
-kt login <provider> [--device-auth] [--home-dir PATH]
+kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - 沒有 `base_url` 的 `codex` backend：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。

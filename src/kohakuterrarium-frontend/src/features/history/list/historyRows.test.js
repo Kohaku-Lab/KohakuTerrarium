@@ -77,6 +77,20 @@ describe("history rows", () => {
     ).toMatchObject({ turns: 4, lastReply: "ok", status: "crashed" })
   })
 
+  it("says of each part of a team why it did not come back", () => {
+    const why = { error: "in use", again_at: 1700000000, path: "/s/b" }
+    const parts = [
+      { name: "a", node_id: "_host", agents: ["ada"] },
+      { name: "b", node_id: "desk", agents: ["bob", "cy"], return_failed: why },
+    ]
+    const told = { error: "in use", againAt: 1700000000000, path: "/s/b" }
+    expect(historyRow({ name: "a", parts }).notBack).toEqual([{ ...told, who: "bob, cy · desk" }])
+    expect(historyRow({ name: "b", node_id: "desk", return_failed: why }).notBack).toEqual([
+      { ...told, who: "" },
+    ])
+    expect(historyRow({ name: "a" }).notBack).toEqual([])
+  })
+
   it("keeps the session's shape: config, members, folder, forks", () => {
     const row = historyRow({
       name: "team_ab12",

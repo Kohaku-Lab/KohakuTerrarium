@@ -563,6 +563,15 @@ WORDS = {
     "size unknown": "大小不明",
     "session {id}": "工作階段 {id}",
     "No model is connected": "還沒有連接模型",
+    "Model profile not found: {name}": "沒有叫「{name}」的模型。",
+    "Unknown built-in tool: '{name}'": ("沒有叫「{name}」的內建工具"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}：`system_prompt_file` 寫的 {path} 不存在"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}：KT 不認得 `{key}` 這個設定；是不是 `{meant}`？"
+    ),
+    "The service of the model cannot be reached": "連不上模型的服務",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 連接模型，再把訊息送一次。對話都還在。"
     ),

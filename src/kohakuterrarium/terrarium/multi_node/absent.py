@@ -1,10 +1,15 @@
-"""The creatures of machines that cannot be asked now, as they were known last."""
+"""The creatures that a team misses, as they were known last.
+
+Their machine cannot be asked now, or their session did not come back to it.
+"""
 
 from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.record import Link, record_of, teams_changed
+from kohakuterrarium.terrarium.multi_node.returns import FailedReturn, Place
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -40,19 +45,55 @@ def known_row(info: "CreatureInfo", node: str) -> dict[str, Any]:
 def absent_rows(
     service: "MultiNodeTerrariumService", graph_ids: Collection[str]
 ) -> list[dict[str, Any]]:
-    """The creatures of these graphs whose machine is away.
+    """The creatures of these graphs whose machine is away or that did not come back.
 
     ``away_since`` is when it left, in seconds since the epoch, 0 when that is not
     known. ``held`` is what it does to the creature once it is back (``stop``,
-    ``kill`` or ``pause``), empty for nothing.
+    ``kill`` or ``pause``), empty for nothing. Those that did not come back have
+    ``return_failed`` instead, with the reason and when that is tried again.
     """
     record = record_of(service)
-    return [
+    failed = [
+        {**known_row(info, node), "running": False, "held": "", "return_failed": told}
+        for (node, graph_id), why in _missed(service).items()
+        if graph_id in graph_ids
+        for told in (why.told(),)
+        for info in why.creatures
+    ]
+    return failed + [
         {**row, "away_since": record.left.get(row["home_node"], 0.0)}
         for row in _known(service, record.left)
         if row["graph_id"] in graph_ids
         and record.holder(row["creature_id"]) == row["home_node"]
     ]
+
+
+def _missed(service: "MultiNodeTerrariumService") -> dict[Place, FailedReturn]:
+    """The graphs that did not come back to a team that runs."""
+    record = record_of(service)
+    running = graph_homes(service).keys()
+    return {
+        place: why
+        for place, why in record.returns.failed.items()
+        if place in record.awaited
+        and place[1] not in running
+        and record.team_of(service, place[1]) & running
+    }
+
+
+def missed_creature(
+    service: "MultiNodeTerrariumService", name: str, session_id: str
+) -> tuple[Place, str] | None:
+    """Where the one creature with that name or id ran that a team misses, and its id."""
+    team = record_of(service).team_of(service, session_id)
+    called = {
+        (place, info.creature_id)
+        for place, why in _missed(service).items()
+        if place[1] in team
+        for info in why.creatures
+        if name in (info.creature_id, info.name)
+    }
+    return called.pop() if len(called) == 1 else None
 
 
 def not_removed(
@@ -158,13 +199,14 @@ def _known(
 def absent_graphs(
     service: "MultiNodeTerrariumService", silent: Collection[str]
 ) -> list[dict[str, Any]]:
-    """The graphs of machines that are away or ``silent``, as a graph snapshot has them.
+    """The graphs of machines that are away or ``silent``, and those that did not come
+    back to their team, as a graph snapshot has them.
 
     Which outputs their creatures are wired to is not known.
     """
     record = record_of(service)
     away = {graph for _node, graph in record.away.values()}
-    rows = absent_rows(service, away)
+    rows = absent_rows(service, away | {graph for _node, graph in _missed(service)})
     unheard = set(silent) - set(record.left)
     rows += [{**row, "silent": True} for row in _known(service, unheard)]
     graphs: dict[tuple[str, str], list[dict[str, Any]]] = {}
@@ -175,7 +217,8 @@ def absent_graphs(
 
 def _graph(node: str, graph_id: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     on = {c for r in rows for c in (*r["listen_channels"], *r["send_channels"])}
-    absence = {key: rows[0][key] for key in ("away_since", "silent") if key in rows[0]}
+    kinds = ("away_since", "silent", "return_failed")
+    absence = {key: rows[0][key] for key in kinds if key in rows[0]}
     return {
         "graph_id": graph_id,
         "node_id": node,
@@ -194,5 +237,6 @@ __all__ = [
     "expect_back",
     "know_away",
     "known_row",
+    "missed_creature",
     "not_removed",
 ]

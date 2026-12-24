@@ -1,6 +1,7 @@
 """What would print over the UI goes to the Logs tab for as long as ktui runs."""
 
 import logging
+import subprocess
 import sys
 import threading
 import weakref
@@ -28,6 +29,13 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
             assert _in_a_thread(lambda: log.warning("from the %s thread", name))
             assert _in_a_thread(lambda: logging.shutdown([weakref.ref(tail)]))
         print("a stray print")
+        # a program that a plugin starts writes to the error output it inherits
+        said = "import os; os.write(2, '中文 from a child\\n'.encode())"
+        subprocess.run([sys.executable, "-c", said], stdout=subprocess.PIPE, check=True)
+        for _ in range(100):
+            if len(tail.snapshot(10)) == 4:
+                break
+            threading.Event().wait(0.02)
     finally:
         # a lock left behind would also stop the end of the test run
         tail.createLock()
@@ -40,5 +48,6 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
         "W probe: from the first thread",
         "W probe: from the second thread",
         "a stray print",
+        "中文 from a child",
     ]
     assert (sys.stdout, sys.stderr) == before

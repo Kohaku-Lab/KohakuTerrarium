@@ -28,19 +28,25 @@ def is_back(row: dict) -> bool:
 def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
     """Give those of ``rows`` that wait to be brought back ``stop_reason`` ``coming``.
 
-    They have the ``name`` of a session of ``folders`` (requires blocking).
+    Those that failed to say why in ``return_failed``. They have the ``name`` of a
+    session of ``folders`` (requires blocking).
     """
-    if not is_restoring(app):
-        return
     listed = {path_key(folder) for folder, _owner in folders.listed()}
-    waiting = {
-        normalize_session_stem(Path(row["path"]))
+    known = {
+        normalize_session_stem(Path(row["path"])): row
         for row in live_sessions().rows()
-        if path_key(row.get("session_dir") or "") in listed
-        and not is_back(row)
-        and not _failed_now(row)
+        if path_key(row.get("session_dir") or "") in listed and not is_back(row)
     }
+    failed = {name: row for name, row in known.items() if _failed_now(row)}
+    waiting = known.keys() - failed.keys() if is_restoring(app) else ()
     for row in rows:
+        why = failed.get(row.get("name"))
+        if why is not None and row.get("stop_reason"):
+            row["return_failed"] = {
+                "error": why["failed"],
+                "again_at": None,
+                "path": why["path"],
+            }
         left = row.get("stop_reason") in (run_state.STOP_CRASH, run_state.STOP_SHUTDOWN)
         if left and row.get("name") in waiting:
             row["stop_reason"] = run_state.STOP_COMING

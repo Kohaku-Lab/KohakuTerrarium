@@ -1,10 +1,35 @@
 """How a terminal says that a turn failed."""
 
+import re
 from datetime import datetime
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, NO_USABLE_MODEL
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.template import values_of
+
+# What a provider's library says without a connection.
+_UNREACHED = "Connection error."
+# What KT finds wrong with the settings of a creature.
+_KNOWN = (
+    "Model profile not found: {name}",
+    "Unknown built-in tool: '{name}'",
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?",
+    "{place}: `system_prompt_file` names {path}, which is not there",
+)
+_IN_FILE = re.compile(r"(?P<file>.+?\.ya?ml: )(?P<reason>.+)", re.DOTALL)
+
+
+def said_reason(error: str, say: Say | None = None) -> str:
+    """``error`` in the language of ``say``, else of the user, when it is a known one."""
+    say = say or Say(system_language())
+    for sentence in _KNOWN:
+        if (values := values_of(sentence, error)) is not None:
+            return say(sentence, **values)
+    # one that names the file first
+    if (named := _IN_FILE.fullmatch(error)) is not None:
+        return named["file"] + said_reason(named["reason"], say)
+    return error
 
 
 def returns_line(returns_at: str) -> str:
@@ -23,17 +48,20 @@ def said_error(
     Without a model it says what to do: ``setup`` is the command that connects one there.
     ``returns_at`` is when the model's service said that it answers again.
     """
-    if not error.startswith(NO_USABLE_MODEL):
-        return kind, f"{error}\n{returns_line(returns_at)}" if returns_at else error
     say = Say(system_language())
+    if error == _UNREACHED:
+        return say("The service of the model cannot be reached"), kind or error
+    if not error.startswith(NO_USABLE_MODEL):
+        said = said_reason(error, say)
+        return kind, f"{said}\n{returns_line(returns_at)}" if returns_at else said
     text = say(
         "Connect one with {command}, then send the message again. The conversation is kept.",
         command=setup,
     )
     reason = error.removeprefix(NO_USABLE_MODEL).partition(". Once ")[0].strip(": ")
     if reason and not reason.startswith(NO_MODEL_CHOSEN):
-        text = f"{text}\n{reason}"
+        text = f"{text}\n{said_reason(reason, say)}"
     return say("No model is connected"), text
 
 
-__all__ = ["returns_line", "said_error"]
+__all__ = ["returns_line", "said_error", "said_reason"]

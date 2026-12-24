@@ -3,9 +3,31 @@
 A wrapper names the table it stands for ``raw``.
 """
 
+import gc
 from typing import Any
 
 from kohakuvault import KVault, TextVault, VectorKVault
+
+from kohakuterrarium.session.vault.lenient import is_file_damage
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def _close(handle: KVault) -> None:
+    """Close a table; one of a damaged file, whose last flush fails, is let go."""
+    try:
+        handle.close()
+        return
+    except Exception as error:
+        if not is_file_damage(error):
+            raise
+        logger.warning("Table of a damaged file let go", error=str(error))
+    handle._closed = True
+    handle._inner = None
+    handle._stop_daemon_thread()
+    # The frames of errors met before hold the connection until they are collected.
+    gc.collect()
 
 
 def dispose(handle: Any) -> bool:
@@ -26,7 +48,7 @@ def dispose(handle: Any) -> bool:
             return True
         case KVault():
             daemon = getattr(handle, "_daemon_thread", None)
-            handle.close()
+            _close(handle)
             return not (daemon is not None and daemon.is_alive())
         case VectorKVault():
             handle.close()

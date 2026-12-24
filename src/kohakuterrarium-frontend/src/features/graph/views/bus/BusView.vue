@@ -253,7 +253,10 @@ function cellMenu(event, row, col) {
 
 function onKeydown(e) {
   if (e.target?.closest?.(".kt-graph-opened")) return
-  if (e.key === "Escape") props.view.select(null)
+  if (e.key === "Escape") {
+    if (props.view.selection) e.preventDefault()
+    props.view.select(null)
+  }
   if ((e.key === "Delete" || e.key === "Backspace") && props.view.selection) emit("request-delete")
   if (e.key === "Enter" && props.view.selection && !openNode()) showCard(null, { id: props.view.selection.id })
 }

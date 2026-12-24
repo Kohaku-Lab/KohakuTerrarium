@@ -14,7 +14,7 @@
             <button type="button" :class="BUTTON" :aria-label="closeLabel || t('common.close')" data-test="sheet-close" @click="$emit('close')"><span class="i-carbon-close kt-text-title" /></button>
           </header>
         </div>
-        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain" :class="bodyClass"><slot /></div>
+        <div class="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain" :class="bodyClass"><slot /></div>
         <footer v-if="$slots.footer" class="kt-v2-line shrink-0 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"><slot name="footer" /></footer>
         <div v-else class="shrink-0 h-[env(safe-area-inset-bottom)]" />
       </section>

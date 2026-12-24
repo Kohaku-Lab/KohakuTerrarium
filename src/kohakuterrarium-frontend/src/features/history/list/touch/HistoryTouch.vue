@@ -39,7 +39,7 @@
     </div>
 
     <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" />
-    <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" />
+    <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
 </template>
@@ -68,8 +68,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Every saved session on a phone or tablet: one line to search with the sheet
  * of order and filter beside it, then the sessions under the day they were
- * last active, or under their project. A tap opens the chat of a running one
- * and the reading view of any other; the rest is behind the three dots. The
+ * last active, or under their project. A tap opens the chat of a running one, what can be
+ * done with a damaged one, and the reading view of any other; the rest is behind the three dots. The
  * list grows at its end, is read again when pulled down, and is found as it
  * was left.
  */
@@ -119,7 +119,8 @@ const asksOfRow = (row) => (row.live ? asksOf(waiting.items.value, row.live.runt
 const isOpen = (row) => columns.value === 2 && [`session:${row.key}`, `attach:${row.live?.runtime_id}`].includes(tabs.activeId)
 
 function open(row) {
-  if (row.live) resume(row)
+  if (row.damage) chosenKey.value = row.key
+  else if (row.live) resume(row)
   else view(row)
 }
 

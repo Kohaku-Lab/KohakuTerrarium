@@ -191,7 +191,9 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
     session = SimpleNamespace(session_id="s1", post=AsyncMock(side_effect=answers))
     channel, notify = RemoteChannel(session, "news", []), Mock()
     view = SimpleNamespace(
-        _channel=lambda: channel, shell=SimpleNamespace(app=Mock(notify=notify))
+        _channel=lambda: channel,
+        focused=False,
+        shell=SimpleNamespace(app=Mock(notify=notify)),
     )
     await ChannelView.send(view, "hello")
     path, body = session.post.await_args.args

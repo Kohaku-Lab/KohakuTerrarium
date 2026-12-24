@@ -104,6 +104,8 @@ def add_login(subparsers: Any) -> None:
     parser = subparsers.add_parser("login", help="Authenticate with a provider")
     parser.add_argument(
         "provider",
+        nargs="?",
+        default="",
         help="The provider, for example codex, openai, anthropic or openrouter "
         "(kt config key list shows all)",
     )

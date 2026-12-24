@@ -5,7 +5,7 @@
       <button v-if="hunks.length" type="button" :class="[ACTION, wrap ? '!text-iolite dark:!text-iolite-light' : '']" :aria-pressed="wrap" :aria-label="t('touch.files.wrap')" data-test="diff-wrap" @click="wrap = !wrap"><span class="i-carbon-text-wrap text-lg" /></button>
       <button v-if="entry?.status !== 'deleted'" type="button" :class="ACTION" :aria-label="t('touch.files.whole')" data-test="diff-whole" @click="openWhole"><span class="i-carbon-document text-lg" /></button>
     </template>
-    <div ref="scroller" v-text-place="'fileText'" :style="textZoom('fileText')" class="kt-diff-page flex-1 min-h-0 overflow-auto overscroll-contain pb-4" :aria-busy="loading" data-test="diff-body">
+    <div ref="scroller" v-text-place="'fileText'" :style="textZoom('fileText')" :class="{ 'kt-diff-page--long': !wrap }" class="kt-diff-page flex-1 min-h-0 overflow-auto overscroll-contain pb-4" :aria-busy="loading" data-test="diff-body">
       <p v-if="counts && (counts.added || counts.removed)" class="kt-diff-note !pb-2 font-mono" :class="NOTE" data-test="diff-counts">
         <span v-if="counts.added" class="text-sage-ink">+{{ counts.added }}</span> <span v-if="counts.removed" class="text-coral-shadow dark:text-coral-light">−{{ counts.removed }}</span>
       </p>
@@ -203,7 +203,11 @@ const say = (text) => about.say(chosen(), text, asked.value)
 .kt-diff-page {
   container-type: inline-size;
 }
-.kt-diff-note {
+/* What is no line of code stays in view while long lines scroll sideways. */
+.kt-diff-page--long {
+  scrollbar-gutter: stable;
+}
+.kt-diff-page--long .kt-diff-note {
   position: sticky;
   left: 0;
   width: 100cqi;
