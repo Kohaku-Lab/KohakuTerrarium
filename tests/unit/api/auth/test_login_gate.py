@@ -423,8 +423,11 @@ class TestCredentials:
         for path in ("/api/ext/pkg/ui/forged/main.js", "/api/ext/pkg/data"):
             assert _ask(client, "GET", path)[0] == 401
 
-    def test_a_page_of_another_origin_can_ask_and_read_the_refusal(self, accounts):
-        client = _behind_the_gate(_app())
+    @pytest.mark.parametrize("auth", [{}, {"mode": "off", "host_token": "t"}])
+    def test_a_page_of_another_origin_can_ask_and_read_the_refusal(
+        self, accounts, auth
+    ):
+        client = _behind_the_gate(_app(**auth))
         origin = {"Origin": "http://elsewhere.test"}
         preflight = client.options(
             self.PATH,
