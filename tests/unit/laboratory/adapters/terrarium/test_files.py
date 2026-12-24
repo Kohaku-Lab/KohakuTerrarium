@@ -20,6 +20,11 @@ from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.file_limits import MAX_ONESHOT_BYTES
 from kohakuterrarium.session.occupancy import family
 from tests.unit.laboratory.file_mutation_enrollment_helpers import assert_idle
+from kohakuterrarium.laboratory.adapters.terrarium.files import (
+    _decode_wire_bytes,
+    _unpack_bundle_entry,
+)
+from kohakuterrarium.laboratory.adapters.file_scopes import ScopeError
 
 
 def _sha(data: bytes) -> str:
@@ -63,10 +68,44 @@ def adapter(monkeypatch, tmp_path):
     return TerrariumFilesAdapter(_FakeEngine(), node)
 
 
+class TestHelpers:
+
+    def test_decode_wire_bytes_invalid_b64(self):
+        with pytest.raises(ScopeError, match="not valid base64"):
+            _decode_wire_bytes({"x": "@@@"}, "x")
+
+    def test_decode_wire_bytes_wrong_type(self):
+        with pytest.raises(ScopeError, match="must be"):
+            _decode_wire_bytes({"x": 42}, "x")
+
+
+class TestUnpackBundleEntry:
+
+    def test_wrong_shape(self):
+        with pytest.raises(ScopeError, match="must be"):
+            _unpack_bundle_entry([1, 2, 3])
+
+    def test_non_str_hash(self):
+        with pytest.raises(ScopeError, match="sha256 must be"):
+            _unpack_bundle_entry([1, "aGk="])
+
+    def test_non_str_blob(self):
+        with pytest.raises(ScopeError, match="payload must be"):
+            _unpack_bundle_entry(["h", 1])
+
+    def test_invalid_b64(self):
+        with pytest.raises(ScopeError, match="not valid base64"):
+            _unpack_bundle_entry(["h", "@@@"])
+
+
 # ── error mapping ────────────────────────────────────────────────
 
 
 class TestErrorMapping:
+
+    async def test_scope_error_to_invalid(self, adapter):
+        out = await adapter._dispatch(_msg("read", {"scope": "noslash"}))
+        assert out["error"]["kind"] == "invalid"
 
     async def test_file_not_found(self, adapter):
         out = await adapter._dispatch(
@@ -147,6 +186,23 @@ class TestStatReadWriteDelete:
         assert not enrolled
         target = resolve_in_scope("recipe://eh", "f.txt", adapter._engine)
         assert target.read_bytes() == b"old"
+
+    async def test_read_on_directory_fails(self, adapter):
+        await adapter._dispatch(
+            _msg(
+                "write",
+                {
+                    "scope": "recipe://rd",
+                    "path": "sub/f.txt",
+                    "bytes_b64": _b64encode(b"x"),
+                },
+            )
+        )
+        # Read the directory itself.
+        out = await adapter._dispatch(
+            _msg("read", {"scope": "recipe://rd", "path": "sub"})
+        )
+        assert out["error"]["kind"] == "invalid"
 
     async def test_delete_file(self, adapter):
         await adapter._dispatch(
@@ -267,11 +323,23 @@ class TestPushBundle:
         assert out["error"]["kind"] == "invalid"
         assert "mismatched hash" in out["error"]["message"]
 
+    async def test_non_dict_files(self, adapter):
+        out = await adapter._dispatch(
+            _msg("push_bundle", {"scope": "recipe://nd", "files": []})
+        )
+        assert out["error"]["kind"] == "invalid"
+
 
 # ── error-mapping branches ───────────────────────────────────────
 
 
 class TestDispatchErrorTranslation:
+
+    async def test_missing_scope_key_is_not_found(self, adapter):
+        # ``_handle`` reads ``body["scope"]`` directly — a missing key
+        # is a KeyError, which the dispatcher maps to ``not_found``.
+        out = await adapter._dispatch(_msg("read", {"path": "x"}))
+        assert out["error"]["kind"] == "not_found"
 
     async def test_permission_error_maps_to_denied(self, adapter, monkeypatch):
         # A PermissionError surfaces as the ``denied`` error kind so the

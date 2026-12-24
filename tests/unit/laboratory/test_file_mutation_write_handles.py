@@ -14,6 +14,11 @@ from kohakuterrarium.session.occupancy.gate import (
 from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
+    replace_enrolled,
+    unlink_enrolled,
+)
+from tests.unit.laboratory.file_mutation_enrollment_helpers import plain_file
 
 
 class TestWriteCloseProof:
@@ -139,3 +144,32 @@ class TestUnknownOpenFactory:
         finally:
             for handle in leaked:
                 handle.close()
+
+
+class TestHandleFreeRelease:
+
+    def test_replace_error_still_releases(self, tmp_path, monkeypatch):
+        src = plain_file(tmp_path, "src.bin", b"new")
+        dst = plain_file(tmp_path, "dst.bin", b"old")
+
+        def boom_replace(*args, **kwargs):
+            raise PermissionError(13, "locked")
+
+        monkeypatch.setattr(mut.os, "replace", boom_replace)
+        with pytest.raises(PermissionError):
+            replace_enrolled(src, dst)
+        assert src.exists() and dst.exists()
+        assert_idle(src)
+        assert_idle(dst)
+
+    def test_unlink_error_still_releases(self, tmp_path, monkeypatch):
+        path = plain_file(tmp_path, "locked.bin")
+
+        def boom_unlink(*args, **kwargs):
+            raise PermissionError(13, "locked")
+
+        monkeypatch.setattr(mut.os, "unlink", boom_unlink)
+        with pytest.raises(PermissionError):
+            unlink_enrolled(path)
+        assert path.exists()
+        assert_idle(path)

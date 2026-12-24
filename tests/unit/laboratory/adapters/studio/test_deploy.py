@@ -68,6 +68,24 @@ class TestPushCreatureBundle:
         )
         assert out["error"]["kind"] == "invalid"
 
+    async def test_invalid_name_starts_with_dot(self, adapter):
+        out = await adapter._dispatch(
+            _msg(
+                "push_creature_bundle",
+                {"name": ".hidden", "files": {}},
+            )
+        )
+        assert out["error"]["kind"] == "invalid"
+
+    async def test_invalid_name_special_chars(self, adapter):
+        out = await adapter._dispatch(
+            _msg(
+                "push_creature_bundle",
+                {"name": "my$name", "files": {}},
+            )
+        )
+        assert out["error"]["kind"] == "invalid"
+
     async def test_files_not_dict(self, adapter):
         out = await adapter._dispatch(
             _msg(

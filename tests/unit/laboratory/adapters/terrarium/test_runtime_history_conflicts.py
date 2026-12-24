@@ -21,6 +21,7 @@ from tests.unit.laboratory.adapters.terrarium.test_runtime_ops import (
     _FakeNode,
     _msg,
 )
+from kohakuterrarium.errors import ConflictError
 
 
 async def _make_adapter():
@@ -54,6 +55,24 @@ class TestMutationBusyPolicyForwarding:
             )
             assert out["status"] == "completed"
             assert seen["on_busy"] == "clear"
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_regenerate_defaults_when_fields_absent(self):
+        adapter = await _make_adapter()
+        try:
+            creature = adapter._engine.get_creature("alice")
+            seen = {}
+
+            async def _regen(**kw):
+                seen.update(kw)
+
+            creature.agent = SimpleNamespace(
+                is_running=False, regenerate_last_response=_regen
+            )
+            await adapter._dispatch(_msg("regenerate", {"creature_id": "alice"}))
+            assert seen["on_busy"] == "reject"
+            assert "on_jobs" not in seen
         finally:
             await adapter._engine.shutdown()
 
@@ -106,6 +125,32 @@ class TestCodedConflictEnvelope:
             assert out["error"]["message"] == "jobs running"
             assert out["error"]["code"] == "jobs_running"
             assert out["error"]["data"] == {"jobs": [{"id": "j1"}]}
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_plain_conflict_omits_code_and_data(self):
+        adapter = await _make_adapter()
+        try:
+            creature = adapter._engine.get_creature("alice")
+
+            async def _edit(msg_idx, content, **kw):
+                raise ConflictError("busy")
+
+            creature.agent = SimpleNamespace(is_running=False, edit_and_rerun=_edit)
+            out = await adapter._dispatch(
+                _msg(
+                    "edit_message",
+                    {
+                        "creature_id": "alice",
+                        "msg_idx": 0,
+                        "content": "x",
+                    },
+                )
+            )
+            assert out["error"]["kind"] == "conflict"
+            assert out["error"]["message"] == "busy"
+            assert "code" not in out["error"]
+            assert "data" not in out["error"]
         finally:
             await adapter._engine.shutdown()
 

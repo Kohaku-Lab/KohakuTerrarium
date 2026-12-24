@@ -76,6 +76,50 @@ def _attacher(tmp_path):
     return WorkerSessionAttacher(engine, _FakeNotifier(), session_dir=tmp_path)
 
 
+class TestAttach:
+
+    async def test_attaches_new_store(self, _attacher, tmp_path):
+        c = _FakeCreature(cid="c1", gid="g1")
+        _attacher._engine._creatures["c1"] = c
+        await _attacher.attach("c1")
+        # Agent got a store attached.
+        assert c.agent.attached
+        # Tee was created.
+        assert "g1" in _attacher._graph_tees
+        # Store landed in the engine map.
+        assert "g1" in _attacher._engine._session_stores
+        # Cleanup
+        _attacher.close_all()
+        _attacher._engine._session_stores["g1"].close()
+
+    async def test_reuses_engine_store(self, _attacher, tmp_path):
+        from kohakuterrarium.session.store import SessionStore
+
+        existing = SessionStore(str(tmp_path / "exist.kohakutr"))
+        try:
+            c = _FakeCreature(cid="c1", gid="g1")
+            _attacher._engine._creatures["c1"] = c
+            _attacher._engine._session_stores["g1"] = existing
+            await _attacher.attach("c1")
+            # Reused — no new store, same instance attached to agent.
+            assert c.agent.attached[0] is existing
+        finally:
+            _attacher.close_all()
+            existing.close()
+
+    async def test_multiple_creatures_share_one_tee(self, _attacher):
+        c1 = _FakeCreature(cid="c1", gid="g1")
+        c2 = _FakeCreature(cid="c2", gid="g1")
+        _attacher._engine._creatures["c1"] = c1
+        _attacher._engine._creatures["c2"] = c2
+        await _attacher.attach("c1")
+        await _attacher.attach("c2")
+        # Same Tee shared.
+        assert len(_attacher._graph_tees) == 1
+        _attacher.close_all()
+        _attacher._engine._session_stores["g1"].close()
+
+
 class _SlowOpen:
     """Hold the worker's store opening until released."""
 
@@ -652,3 +696,15 @@ class TestTheEndOfASession:
         said = controller.said(graph_id, "one")
         assert "unsent" not in said
         assert ("elsewhere" in said) is (change == "continued")
+
+
+class TestCloseAll:
+
+    async def test_close_all_idempotent(self, _attacher):
+        c1 = _FakeCreature(cid="c1", gid="g1")
+        _attacher._engine._creatures["c1"] = c1
+        await _attacher.attach("c1")
+        _attacher.close_all()
+        _attacher.close_all()
+        assert _attacher._graph_tees == {}
+        _attacher._engine._session_stores["g1"].close()

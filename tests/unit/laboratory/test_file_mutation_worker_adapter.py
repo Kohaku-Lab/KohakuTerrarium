@@ -19,6 +19,9 @@ from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     msg,
     sha,
 )
+from pathlib import Path
+from types import SimpleNamespace
+from kohakuterrarium.session.occupancy import family
 
 
 @pytest.fixture
@@ -185,6 +188,77 @@ class TestCancellationHoldsLease:
 
 
 class TestAdapterOutputsUnchanged:
+
+    async def test_stream_commit_output(self, adapter, tmp_path):
+        payload = b"chunked-body"
+        begin = await adapter._dispatch(
+            msg(
+                "write_begin",
+                {
+                    "scope": "recipe://stream",
+                    "path": "sess.kohakutr",
+                    "total_size": len(payload),
+                    "sha256": sha(payload),
+                },
+            )
+        )
+        tid = begin["transfer_id"]
+        await adapter._dispatch(
+            msg(
+                "write_chunk",
+                {"transfer_id": tid, "seq": 0, "bytes_b64": b64(payload)},
+            )
+        )
+        commit = await adapter._dispatch(msg("write_commit", {"transfer_id": tid}))
+        assert commit == {"written": len(payload), "sha256": sha(payload)}
+        target = tmp_path / "kt-config" / "recipes" / "stream" / "sess.kohakutr"
+        assert target.read_bytes() == payload
+        assert_idle(target)
+
+    async def test_active_store_rejection_does_not_gate_saved_files(
+        self, adapter, monkeypatch, tmp_path
+    ):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        saved = tmp_path / "resume" / "saved.kohakutr"
+        saved.parent.mkdir()
+        saved.write_bytes(b"saved")
+        active = tmp_path / "resume" / "active.kohakutr"
+        active.write_bytes(b"active")
+        adapter._engine._session_stores["sid"] = SimpleNamespace(path=active)
+        enrolled: list[str] = []
+        real_acquire = family.acquire_legacy
+
+        def spy_acquire(target, operation):
+            enrolled.append(Path(target).name)
+            return real_acquire(target, operation)
+
+        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
+        out = await adapter._dispatch(
+            msg(
+                "write",
+                {
+                    "scope": "config://",
+                    "path": "resume/saved.kohakutr",
+                    "bytes_b64": b64(b"next"),
+                },
+            )
+        )
+        assert out == {"written": 4, "sha256": sha(b"next")}
+        assert enrolled == ["saved.kohakutr"]
+        denied = await adapter._dispatch(
+            msg(
+                "write",
+                {
+                    "scope": "config://",
+                    "path": "resume/active.kohakutr",
+                    "bytes_b64": b64(b"next"),
+                },
+            )
+        )
+        assert denied["error"]["kind"] == "invalid"
+        assert "active session store" in denied["error"]["message"]
+        assert enrolled == ["saved.kohakutr"]
+        assert_idle(saved)
 
     async def test_permissionerror_idempotent_commit_still_skips(
         self, adapter, monkeypatch, tmp_path

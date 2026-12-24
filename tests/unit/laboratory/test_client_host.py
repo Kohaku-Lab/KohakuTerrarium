@@ -272,3 +272,37 @@ class TestExtensionRegistry:
         finally:
             await client.stop()
             await host.stop()
+
+
+class TestMembership:
+
+    async def test_client_disconnect_drops_from_membership(self, _reset_inproc):
+        host = await _start_host(port=10)
+        try:
+            client = await _start_client(name="w-leave", port=10)
+            assert "w-leave" in host.alive_clients()
+            await client.stop()
+            # Give a moment for the host to notice.
+            for _ in range(20):
+                if "w-leave" not in host.alive_clients():
+                    break
+                await asyncio.sleep(0.05)
+            assert "w-leave" not in host.alive_clients()
+        finally:
+            await host.stop()
+
+    async def test_host_stop_disconnects_clients(self, _reset_inproc):
+        host = await _start_host(port=11)
+        client = await _start_client(name="w-h", port=11)
+        try:
+            assert client.is_connected
+        finally:
+            await host.stop()
+        # Stopping the host disconnects the client.
+        # Give it a moment.
+        for _ in range(20):
+            if not client.is_connected:
+                break
+            await asyncio.sleep(0.05)
+        await client.stop()
+        assert not client.is_connected

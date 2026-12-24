@@ -32,6 +32,7 @@ from kohakuterrarium.laboratory._internal.transport.inproc import (
     InProcTransport,
 )
 from tests.helpers.waiting import wait_until
+from kohakuterrarium.laboratory._internal.control import build_unregister_creature
 
 
 @pytest.fixture(autouse=True)
@@ -109,6 +110,31 @@ class TestControlUnsubUnregister:
             )
             await asyncio.sleep(0.05)
             assert "w1" not in host.addressing.listeners("chat")
+        finally:
+            await c1.stop()
+            await host.stop()
+
+    async def test_unregister_creature(self):
+        host, c1 = await _start_pair(port=2)
+        try:
+            await c1.send(
+                build_register_creature(
+                    from_node="w1",
+                    to_node="_host",
+                    ref="creature://alice",
+                )
+            )
+            await asyncio.sleep(0.05)
+            assert host.addressing.resolve_creature("creature://alice") == "w1"
+            await c1.send(
+                build_unregister_creature(
+                    from_node="w1",
+                    to_node="_host",
+                    ref="creature://alice",
+                )
+            )
+            await asyncio.sleep(0.05)
+            assert host.addressing.resolve_creature("creature://alice") is None
         finally:
             await c1.stop()
             await host.stop()

@@ -22,6 +22,7 @@ from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     msg,
     sha,
 )
+from kohakuterrarium.laboratory.adapters.terrarium import files as files_mod
 
 
 @pytest.fixture
@@ -131,6 +132,34 @@ class TestActiveStoreGuard:
         assert store_path.exists()
         assert_idle(store_path)
 
+    async def test_unrelated_file_is_writable_beside_open_store(
+        self, adapter, tmp_path
+    ):
+        live = tmp_path / "kt-config" / "resume" / "live.kohakutr"
+        live.parent.mkdir(parents=True)
+        store = _open_store(live)
+        try:
+            adapter._engine._session_stores["sid"] = store
+            sibling = tmp_path / "kt-config" / "resume" / "notes.txt"
+            sibling.write_bytes(b"old")
+            out = await adapter._dispatch(
+                msg(
+                    "write",
+                    {
+                        "scope": "config://",
+                        "path": "resume/notes.txt",
+                        "bytes_b64": b64(b"next"),
+                    },
+                )
+            )
+            assert out == {"written": 4, "sha256": sha(b"next")}
+            assert sibling.read_bytes() == b"next"
+            assert live.exists()
+            assert_idle(sibling)
+        finally:
+            store.close()
+        assert_idle(live)
+
     async def test_commit_discards_when_store_is_attached_after_begin(
         self, adapter, tmp_path
     ):
@@ -233,6 +262,94 @@ class TestCommitHashAndIdempotence:
         assert not staging.exists()
         assert_idle(transfer.target)
 
+    async def test_commit_hash_oserror_falls_through_to_replace(
+        self, adapter, monkeypatch, tmp_path
+    ):
+        payload = b"retry-hash"
+        target_dir = tmp_path / "kt-config" / "recipes" / "hasherr"
+        target_dir.mkdir(parents=True)
+        target = target_dir / "sess.kohakutr"
+        target.write_bytes(payload)
+        tid = await _begin_chunk(
+            adapter, scope="recipe://hasherr", path="sess.kohakutr", payload=payload
+        )
+        real_hash = files_mod._hash_file_async
+
+        async def fail_once(path):
+            if path == target:
+                raise OSError("temporarily unreadable")
+            return await real_hash(path)
+
+        monkeypatch.setattr(files_mod, "_hash_file_async", fail_once)
+        commit = await adapter._dispatch(msg("write_commit", {"transfer_id": tid}))
+        assert commit == {"written": len(payload), "sha256": sha(payload)}
+        assert target.read_bytes() == payload
+        assert tid not in adapter._transfers
+        assert_idle(target)
+
+
+class TestWriteBeginAndAbort:
+
+    async def test_write_begin_rejects_non_int_total_size(self, adapter):
+        out = await adapter._dispatch(
+            msg(
+                "write_begin",
+                {
+                    "scope": "recipe://begin",
+                    "path": "f.bin",
+                    "total_size": "8",
+                },
+            )
+        )
+        assert out["error"]["kind"] == "invalid"
+        assert "non-negative int total_size" in out["error"]["message"]
+        assert adapter._transfers == {}
+
+
+class TestMalformedBase64AndOneShot:
+
+    async def test_malformed_base64_write_rejected(self, adapter, tmp_path):
+        out = await adapter._dispatch(
+            msg(
+                "write",
+                {
+                    "scope": "recipe://b64",
+                    "path": "f.txt",
+                    "bytes_b64": "@@@",
+                },
+            )
+        )
+        assert out["error"]["kind"] == "invalid"
+        assert "not valid base64" in out["error"]["message"]
+        target = tmp_path / "kt-config" / "recipes" / "b64" / "f.txt"
+        assert not target.exists()
+
+    async def test_malformed_base64_chunk_leaves_transfer(self, adapter):
+        begin = await adapter._dispatch(
+            msg(
+                "write_begin",
+                {
+                    "scope": "recipe://chunk-b64",
+                    "path": "f.bin",
+                    "total_size": 4,
+                },
+            )
+        )
+        tid = begin["transfer_id"]
+        staging = adapter._transfers[tid].staging
+        out = await adapter._dispatch(
+            msg(
+                "write_chunk",
+                {"transfer_id": tid, "seq": 0, "bytes_b64": "not-base64!!"},
+            )
+        )
+        assert out["error"]["kind"] == "invalid"
+        assert "not valid base64" in out["error"]["message"]
+        assert tid in adapter._transfers
+        assert staging.exists()
+        await adapter._dispatch(msg("write_abort", {"transfer_id": tid}))
+        assert not staging.exists()
+
 
 class TestListAndBundleEdges:
     async def test_list_skips_entry_whose_stat_raises(
@@ -263,3 +380,16 @@ class TestListAndBundleEdges:
         names = [entry["name"] for entry in out["entries"]]
         assert "good.txt" in names
         assert "ghost.txt" not in names
+
+    async def test_bundle_malformed_base64_rejected(self, adapter):
+        out = await adapter._dispatch(
+            msg(
+                "push_bundle",
+                {
+                    "scope": "recipe://bundle-b64",
+                    "files": {"a.txt": [sha(b"hi"), "@@@"]},
+                },
+            )
+        )
+        assert out["error"]["kind"] == "invalid"
+        assert "not valid base64" in out["error"]["message"]

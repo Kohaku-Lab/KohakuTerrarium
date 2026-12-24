@@ -65,6 +65,37 @@ class TestStreamDemux:
         with pytest.raises(ValueError, match="already registered"):
             demux.register("abc")
 
+    def test_unregister(self):
+        node = _FakeNode()
+        demux = StreamDemux(node)
+        demux.register("abc")
+        demux.unregister("abc")
+        # Now we can register again.
+        demux.register("abc")
+
+    def test_detach(self):
+        node = _FakeNode()
+        demux = StreamDemux(node)
+        demux.register("abc")
+        demux.detach()
+        assert demux._queues == {}
+        assert StreamDemux.NAMESPACE in node.unregistered
+
+    async def test_dispatch_no_stream_id_dropped(self):
+        node = _FakeNode()
+        demux = StreamDemux(node)
+        # Body has no stream_id → drop quietly.
+        msg = AppMessage(
+            namespace=StreamDemux.NAMESPACE,
+            type="frame",
+            body={"token": "x"},
+            sender_node="w",
+            request_id=None,
+            in_reply_to=None,
+        )
+        out = await demux._dispatch(msg)
+        assert out is None
+
     async def test_dispatch_unknown_stream_id_dropped(self):
         node = _FakeNode()
         demux = StreamDemux(node)

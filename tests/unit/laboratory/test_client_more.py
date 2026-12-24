@@ -17,6 +17,10 @@ from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import (
     InProcTransport,
 )
+from kohakuterrarium.laboratory._internal.client import (
+    RequestFailedError,
+    ServiceNotAvailableError,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -63,6 +67,45 @@ class TestNameConflict:
                 await _start_client(name="dup", port=1)
         finally:
             await client1.stop()
+            await host.stop()
+
+
+class TestClientAppHandler:
+
+    async def test_unknown_namespace_is_refused(self):
+        host = await _start_host(port=3)
+        client = await _start_client(name="w-x", port=3)
+        try:
+            with pytest.raises(ServiceNotAvailableError):
+                await host.request(
+                    to_node="w-x",
+                    namespace="ghost-ns",
+                    type="x",
+                    timeout=0.3,
+                )
+        finally:
+            await client.stop()
+            await host.stop()
+
+    async def test_handler_exception_reaches_the_caller(self):
+        host = await _start_host(port=4)
+        client = await _start_client(name="w-bad", port=4)
+        try:
+
+            async def handler(msg):
+                raise RuntimeError("boom")
+
+            client.register_app_extension("api", handler)
+            await asyncio.sleep(0.05)
+            with pytest.raises(RequestFailedError):
+                await host.request(
+                    to_node="w-bad",
+                    namespace="api",
+                    type="x",
+                    timeout=0.3,
+                )
+        finally:
+            await client.stop()
             await host.stop()
 
 

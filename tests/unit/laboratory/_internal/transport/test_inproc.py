@@ -42,6 +42,11 @@ class TestServeAndConnect:
         finally:
             await server.close()
 
+    async def test_connect_unknown_addr(self):
+        t = InProcTransport()
+        with pytest.raises(ConnectionRefused):
+            await t.connect("not-bound")
+
     async def test_connect_after_close_refused(self):
         t = InProcTransport()
         addr = _addr()
@@ -114,6 +119,21 @@ class TestConnection:
         finally:
             await server.close()
 
+    async def test_peer_close_signals(self):
+        t = InProcTransport()
+        addr = _addr()
+        server = await t.serve(addr)
+        try:
+            client = await t.connect(addr)
+            server_iter = server.connections().__aiter__()
+            server_conn = await server_iter.__anext__()
+            await server_conn.close()
+            with pytest.raises(ConnectionClosed):
+                await client.recv_frame()
+            assert client.is_alive is False
+        finally:
+            await server.close()
+
 
 class TestServer:
     async def test_close_makes_connections_iterator_stop(self):
@@ -131,3 +151,10 @@ class TestServer:
         await server.close()
         await asyncio.wait_for(task, timeout=1.0)
         assert consumed == []  # no connection arrived before close
+
+    async def test_double_close_safe(self):
+        t = InProcTransport()
+        addr = _addr()
+        server = await t.serve(addr)
+        await server.close()
+        await server.close()  # no raise

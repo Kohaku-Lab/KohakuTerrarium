@@ -90,6 +90,60 @@ class TestMalformedMidStream:
             await host.stop()
 
 
+class TestHeartbeatLoop:
+
+    async def test_client_heartbeat_keeps_membership_alive(self, _reset_inproc):
+        # A tight heartbeat interval well under the host's timeout: the
+        # client's heartbeat pump must keep it in the membership set
+        # past the point a silent client would have been reaped.
+        host, client = await _start_pair(
+            port=24, heartbeat_interval=0.05, heartbeat_timeout=0.4
+        )
+        try:
+            assert "w1" in host.alive_clients()
+            # Wait longer than the heartbeat timeout — only the pump
+            # keeps it alive.
+            await asyncio.sleep(0.6)
+            assert "w1" in host.alive_clients()
+            assert client.is_connected
+        finally:
+            await client.stop()
+            await host.stop()
+
+
+class TestPendingRequestAbortOnStop:
+
+    async def test_host_stop_aborts_in_flight_request(self, _reset_inproc):
+        host, client = await _start_pair(port=25)
+
+        # Worker registers a handler that never returns, so the host's
+        # request stays pending.
+        async def _never(msg):
+            await asyncio.Event().wait()
+
+        client.register_app_extension("slow.ns", _never)
+        await asyncio.sleep(0.05)
+        try:
+            req = asyncio.create_task(
+                host.request(
+                    to_node="w1",
+                    namespace="slow.ns",
+                    type="hang",
+                    body={},
+                    timeout=30.0,
+                )
+            )
+            await asyncio.sleep(0.1)
+            # Stopping the host must fail the in-flight request fast
+            # rather than leaving the caller hung until the timeout.
+            await host.stop()
+            with pytest.raises(Exception):
+                await asyncio.wait_for(req, timeout=2.0)
+        finally:
+            client.unregister_app_extension("slow.ns")
+            await client.stop()
+
+
 # ── write loop on dead connection ───────────────────────────────
 
 

@@ -220,6 +220,21 @@ class TestStreamWriteOps:
         assert out["error"]["kind"] == "invalid"
         assert "overran" in out["error"]["message"]
 
+    async def test_abort_removes_staging(self, adapter, tmp_path):
+        begin = await adapter._dispatch(
+            _msg(
+                "write_begin",
+                {"scope": "recipe://r6", "path": "f.bin", "total_size": 3},
+            )
+        )
+        tid = begin["transfer_id"]
+        staging = adapter._transfers[tid].staging
+        assert staging.exists()
+        out = await adapter._dispatch(_msg("write_abort", {"transfer_id": tid}))
+        assert out == {}
+        assert tid not in adapter._transfers
+        assert not staging.exists()
+
     async def test_detach_cleans_orphan_transfers(self, adapter):
         begin = await adapter._dispatch(
             _msg(
@@ -233,6 +248,14 @@ class TestStreamWriteOps:
         # A never-committed transfer leaves no staging file behind.
         assert not staging.exists()
         assert adapter._transfers == {}
+
+    async def test_unknown_transfer_id_not_found(self, adapter):
+        out = await adapter._dispatch(
+            _msg("write_chunk", {"transfer_id": "ghost", "seq": 0, "bytes_b64": ""})
+        )
+        assert out["error"]["kind"] == "not_found"
+        out2 = await adapter._dispatch(_msg("write_commit", {"transfer_id": "ghost"}))
+        assert out2["error"]["kind"] == "not_found"
 
 
 # ── host-side driver ──────────────────────────────────────────────
@@ -438,6 +461,23 @@ class TestStreamWriteFile:
             )
         assert sender.calls == []
 
+    async def test_roundtrip_multi_chunk(self, adapter, tmp_path):
+        # A payload several chunks long — proves the driver slices and
+        # the ops reassemble byte-for-byte.
+        payload = bytes(range(256)) * 4000  # ~1 MiB, > STREAM_CHUNK_BYTES
+        assert len(payload) > STREAM_CHUNK_BYTES
+        sender = _FakeSender(adapter)
+        result = await stream_write_file(
+            sender, "worker-1", "recipe://big", "blob.bin", payload
+        )
+        assert result == {"written": len(payload), "sha256": _sha(payload)}
+        # More than one write_chunk RPC was issued — it really chunked.
+        assert sender.calls.count("write_chunk") > 1
+        assert sender.calls[0] == "write_begin"
+        assert sender.calls[-1] == "write_commit"
+        target = tmp_path / "kt-config" / "recipes" / "big" / "blob.bin"
+        assert target.read_bytes() == payload
+
     async def test_roundtrip_empty_payload(self, adapter, tmp_path):
         sender = _FakeSender(adapter)
         result = await stream_write_file(
@@ -447,6 +487,17 @@ class TestStreamWriteFile:
         assert "write_chunk" not in sender.calls  # zero chunks for empty
         target = tmp_path / "kt-config" / "recipes" / "empty" / "zero.bin"
         assert target.read_bytes() == b""
+
+    async def test_failure_aborts_transfer(self, adapter):
+        # A scope error on write_begin must propagate, and on a
+        # mid-stream failure the driver issues write_abort so the
+        # worker keeps no orphan staging file.
+        sender = _FakeSender(adapter)
+        with pytest.raises(RuntimeError, match="write_begin failed"):
+            await stream_write_file(
+                sender, "worker-1", "bad-scope-no-slashes", "x", b"data"
+            )
+        assert adapter._transfers == {}
 
     async def test_driver_aborts_on_chunk_failure(self, adapter, monkeypatch):
         # Force a mid-stream chunk failure and assert the driver fires

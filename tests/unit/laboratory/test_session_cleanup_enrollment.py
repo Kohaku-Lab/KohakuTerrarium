@@ -29,6 +29,7 @@ from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
     wait_pending,
 )
+from kohakuterrarium.session.occupancy.gate import REASON_LEGACY_ENROLLED
 
 
 class _FakeNode:
@@ -93,6 +94,78 @@ def _open_transfer_store(
 
 
 class TestDeleteTransferEnrollment:
+
+    def test_enrolls_explicit_main_wal_shm_before_unlink(self, tmp_path, monkeypatch):
+        adapter, _engine = _adapter(monkeypatch, tmp_path)
+        path = _transfer_file(tmp_path)
+        wal, shm = Path(f"{path}-wal"), Path(f"{path}-shm")
+        wal.write_bytes(b"wal")
+        shm.write_bytes(b"shm")
+        unknown = path.with_name(path.name + ".bak")
+        unknown.write_bytes(b"keep")
+        order: list[str] = []
+        real_acquire = sess_mod.acquire_family
+        real_unlink = Path.unlink
+
+        def spy_acquire(paths, operation):
+            order.append(f"enroll:{operation}")
+            lease = real_acquire(paths, operation)
+            assert GATE.snapshot(path).legacy_active >= 1
+            assert GATE.snapshot(wal).legacy_active >= 1
+            assert GATE.snapshot(shm).legacy_active >= 1
+            assert try_fast(path, eligible=True).reason == REASON_LEGACY_ENROLLED
+            return lease
+
+        def spy_unlink(self, *args, **kwargs):
+            target = Path(self)
+            if target in {path, wal, shm}:
+                order.append(f"unlink:{target.name}")
+                assert GATE.snapshot(target).legacy_active >= 1
+            return real_unlink(self, *args, **kwargs)
+
+        monkeypatch.setattr(sess_mod, "acquire_family", spy_acquire)
+        monkeypatch.setattr(Path, "unlink", spy_unlink)
+        result = adapter._op_delete_transfer({"session_path": str(path)})
+        assert result["ok"] is True
+        assert result["session_path"] == str(path.resolve())
+        assert order[0] == "enroll:delete_transfer"
+        assert any(item.startswith("unlink:") for item in order)
+        assert order.index("enroll:delete_transfer") < order.index(
+            f"unlink:{path.name}"
+        )
+        assert not path.exists() and not wal.exists() and not shm.exists()
+        assert unknown.read_bytes() == b"keep"
+        assert_idle(path)
+        assert_idle(wal)
+        assert_idle(shm)
+
+    def test_missing_wal_shm_still_succeeds(self, tmp_path, monkeypatch):
+        adapter, _engine = _adapter(monkeypatch, tmp_path)
+        path = _transfer_file(tmp_path)
+        result = adapter._op_delete_transfer({"session_path": str(path)})
+        assert result["ok"] is True
+        assert not path.exists()
+        assert not Path(f"{path}-wal").exists()
+        assert_idle(path)
+
+    def test_active_store_rejected_without_enroll(self, tmp_path, monkeypatch):
+        adapter, engine = _adapter(monkeypatch, tmp_path)
+        path, store = _open_transfer_store(tmp_path)
+        engine._session_stores["live"] = store
+        enrolled: list[object] = []
+
+        def boom_acquire(*args, **kwargs):
+            enrolled.append(args)
+            raise AssertionError("must not enroll an active transfer")
+
+        monkeypatch.setattr(sess_mod, "acquire_family", boom_acquire)
+        try:
+            with pytest.raises(ValueError, match="active session store"):
+                adapter._op_delete_transfer({"session_path": str(path)})
+            assert path.exists()
+            assert enrolled == []
+        finally:
+            store.close(update_status=False)
 
     def test_outside_transfer_directory_rejected_without_enroll(
         self, tmp_path, monkeypatch
