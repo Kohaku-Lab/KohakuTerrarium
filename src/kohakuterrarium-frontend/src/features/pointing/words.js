@@ -110,7 +110,6 @@ export const WORDS = {
   "machine.block": "cluster.settings.block",
   "seat.open": "computer.seat.open",
   "seat.sound": "computer.seat.sound",
-  "seat.go-on": "computer.seat.goOn",
   "seat.sign-out": "computer.seat.signOut",
   "people.name": "hosts.login.username",
   "people.password": "hosts.login.password",
