@@ -44,6 +44,7 @@ def open_store_tables(
     path: str,
     *,
     read_only: bool,
+    snapshot: bool = False,
     policy: dict[str, TablePolicy],
     writes: HeldWrites,
 ) -> None:
@@ -54,9 +55,9 @@ def open_store_tables(
     for name in TABLE_NAMES:
         options = policy[name].kvault_options()
         if read_only:
-            # A read-only store may outlive a writer's start, so it shares the WAL.
+            # One that may outlive a writer's start shares the WAL.
             table = open_read_table_or_absent(
-                Path(path), name, snapshot=False, **options
+                Path(path), name, snapshot=snapshot, **options
             )
         else:
             table = KVault(path, table=name, page_size=PAGE_SIZE, **options)

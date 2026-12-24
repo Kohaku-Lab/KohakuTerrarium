@@ -193,7 +193,7 @@ def _names_shown(session_dir: Path) -> set[str] | None:
 
 def _named_in(path: Path) -> set[str]:
     """The sessions whose files the records of the session at ``path`` name."""
-    store = SessionStore.open_readonly(path)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         events = (str(event) for _key, event in store.get_all_events())
         return {unquote(name) for text in events for name in _SHOWN.findall(text)}

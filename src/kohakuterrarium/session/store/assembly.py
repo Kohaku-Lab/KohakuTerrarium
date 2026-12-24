@@ -65,12 +65,14 @@ class SessionStore(
         flush_every_n_seconds: float | None = None,
         writer_lock: bool = False,
         read_only: bool = False,
+        snapshot: bool = False,
         table_policy: Mapping[str, TablePolicy] | None = None,
     ) -> None:
         self._init_affinity()
         self._init_handle(
             path,
             read_only=read_only,
+            snapshot=snapshot,
             writer_lock=writer_lock,
             table_policy=table_policy,
         )
@@ -109,9 +111,12 @@ class SessionStore(
             )
 
     @classmethod
-    def open_readonly(cls, path: "str | Path") -> "SessionStore":
-        """Open an existing session read-only: no writes, no sidecars on close.
+    def open_readonly(
+        cls, path: "str | Path", *, snapshot: bool = False
+    ) -> "SessionStore":
+        """Open an existing session read-only: no writes, and it stays as recent.
 
-        Listing and viewer consumers use this mode to preserve recency.
+        ``snapshot`` is for a read that is over at once, of many files: it leaves no
+        ``-wal`` and ``-shm`` beside a file at rest, and sees no writer that starts.
         """
-        return cls(path, read_only=True)
+        return cls(path, read_only=True, snapshot=snapshot)

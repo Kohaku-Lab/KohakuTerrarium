@@ -133,7 +133,7 @@ def recorded_in(path: Path, index: SessionIndex) -> list[Used]:
     kept = index.known_use(path.name)
     if kept is not None and kept.get("state") == state:
         return [Used(*row[:-2], tuple(row[-2]), tuple(row[-1])) for row in kept["rows"]]
-    store = SessionStore.open_readonly(path)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         rows = recorded(store)
     finally:
