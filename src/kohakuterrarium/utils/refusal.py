@@ -12,6 +12,7 @@ TITLES = {
     # the service of a model
     "key": "{service} does not accept the key",
     "sign_in": "{service} needs you to sign in",
+    "expired": "Your sign-in at {service} has expired",
     "credit": "The account at {service} has no credit left",
     "limit": "The limit of the account at {service} is used up",
     "model": "{service} does not offer {model} to this account",
@@ -39,8 +40,8 @@ TITLES = {
 }
 # What a turn can end with; the others are only met by tools, packages and searches.
 OF_A_MODEL = (
-    *("key", "sign_in", "program", "credit", "limit", "model", "region", "context"),
-    *("content", "picture", "size", "address", "busy", "away", "refused"),
+    *("key", "sign_in", "expired", "program", "credit", "limit", "model", "region"),
+    *("context", "content", "picture", "size", "address", "busy", "away", "refused"),
 )
 # Kinds that this computer noticed: the reason is not the words of the service.
 NOTICED_HERE = ("unreached", "program", "ended")

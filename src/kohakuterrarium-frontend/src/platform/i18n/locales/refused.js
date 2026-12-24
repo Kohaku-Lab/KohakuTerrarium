@@ -3,6 +3,7 @@ export default {
   en: {
     "chat.refused.title.key": "{service} does not accept the key",
     "chat.refused.title.sign_in": "{service} needs you to sign in",
+    "chat.refused.title.expired": "Your sign-in at {service} has expired",
     "chat.refused.title.credit": "The account at {service} has no credit left",
     "chat.refused.title.limit": "The limit of the account at {service} is used up",
     "chat.refused.title.model": "{service} does not offer {model} to this account",
@@ -28,6 +29,7 @@ export default {
     "chat.refused.title.repository": "{service} has no such repository, or it is private",
     "chat.refused.help.key": "Enter it again.",
     "chat.refused.help.sign_in": "Sign in in its settings.",
+    "chat.refused.help.expired": "Sign in again in its settings, or with {command} in a terminal.",
     "chat.refused.help.outside":
       "Sign in with this command, in a terminal on the computer where the creature works:",
     "chat.refused.help.program":
@@ -57,6 +59,7 @@ export default {
   "zh-TW": {
     "chat.refused.title.key": "{service} 不接受這把金鑰",
     "chat.refused.title.sign_in": "{service} 需要登入",
+    "chat.refused.title.expired": "你在 {service} 的登入已經過期",
     "chat.refused.title.credit": "{service} 的帳戶沒有餘額了",
     "chat.refused.title.limit": "{service} 帳戶的用量已經用完",
     "chat.refused.title.model": "{service} 不讓這個帳戶使用 {model}",
@@ -82,6 +85,7 @@ export default {
     "chat.refused.title.repository": "{service} 沒有這個儲存庫，或它是私人的",
     "chat.refused.help.key": "重新輸入一次。",
     "chat.refused.help.sign_in": "到它的設定裡登入。",
+    "chat.refused.help.expired": "到它的設定裡重新登入，或在終端機執行 {command}。",
     "chat.refused.help.outside": "在生物所在的電腦上打開終端機，用這個指令登入：",
     "chat.refused.help.program": "在生物所在的電腦上安裝或更新它，或換一個模型。",
     "chat.refused.help.credit": "到那裡儲值，或換一個模型。",
@@ -107,6 +111,7 @@ export default {
   "zh-CN": {
     "chat.refused.title.key": "{service} 不接受这把密钥",
     "chat.refused.title.sign_in": "{service} 需要登录",
+    "chat.refused.title.expired": "你在 {service} 的登录已经过期",
     "chat.refused.title.credit": "{service} 的账户没有余额了",
     "chat.refused.title.limit": "{service} 账户的用量已经用完",
     "chat.refused.title.model": "{service} 不让这个账户使用 {model}",
@@ -132,6 +137,7 @@ export default {
     "chat.refused.title.repository": "{service} 没有这个仓库，或它是私有的",
     "chat.refused.help.key": "重新输入一次。",
     "chat.refused.help.sign_in": "到它的设置里登录。",
+    "chat.refused.help.expired": "到它的设置里重新登录，或在终端运行 {command}。",
     "chat.refused.help.outside": "在生物所在的电脑上打开终端，用这个命令登录：",
     "chat.refused.help.program": "在生物所在的电脑上安装或更新它，或换一个模型。",
     "chat.refused.help.credit": "到那里充值，或换一个模型。",
@@ -157,6 +163,7 @@ export default {
   ja: {
     "chat.refused.title.key": "{service} がこのキーを受け付けません",
     "chat.refused.title.sign_in": "{service} へのサインインが必要です",
+    "chat.refused.title.expired": "{service} へのサインインの期限が切れました",
     "chat.refused.title.credit": "{service} のアカウントに残高がありません",
     "chat.refused.title.limit": "{service} のアカウントは利用上限に達しました",
     "chat.refused.title.model": "{service} ではこのアカウントで {model} を使えません",
@@ -183,6 +190,7 @@ export default {
     "chat.refused.title.repository": "{service} にそのリポジトリはないか、非公開です",
     "chat.refused.help.key": "もう一度入力してください。",
     "chat.refused.help.sign_in": "設定でサインインしてください。",
+    "chat.refused.help.expired": "設定か、端末の {command} でもう一度サインインしてください。",
     "chat.refused.help.outside":
       "クリーチャーが動いているコンピューターの端末で、このコマンドを使ってサインインしてください：",
     "chat.refused.help.program":
@@ -214,6 +222,7 @@ export default {
   ko: {
     "chat.refused.title.key": "{service}에서 이 키를 받아들이지 않습니다",
     "chat.refused.title.sign_in": "{service}에 로그인해야 합니다",
+    "chat.refused.title.expired": "{service} 로그인이 만료되었습니다",
     "chat.refused.title.credit": "{service} 계정에 잔액이 없습니다",
     "chat.refused.title.limit": "{service} 계정의 사용 한도를 다 썼습니다",
     "chat.refused.title.model": "{service}에서 이 계정으로는 {model}을(를) 쓸 수 없습니다",
@@ -239,6 +248,7 @@ export default {
     "chat.refused.title.repository": "{service}에 그런 저장소가 없거나 비공개입니다",
     "chat.refused.help.key": "다시 입력하세요.",
     "chat.refused.help.sign_in": "설정에서 로그인하세요.",
+    "chat.refused.help.expired": "설정이나 터미널의 {command}(으)로 다시 로그인하세요.",
     "chat.refused.help.outside": "크리처가 일하는 컴퓨터의 터미널에서 이 명령으로 로그인하세요:",
     "chat.refused.help.program":
       "크리처가 일하는 컴퓨터에 설치하거나 업데이트하거나, 다른 모델을 고르세요.",
@@ -268,6 +278,7 @@ export default {
   de: {
     "chat.refused.title.key": "{service} nimmt den Schlüssel nicht an",
     "chat.refused.title.sign_in": "{service} braucht deine Anmeldung",
+    "chat.refused.title.expired": "Deine Anmeldung bei {service} ist abgelaufen",
     "chat.refused.title.credit": "Das Konto bei {service} hat kein Guthaben mehr",
     "chat.refused.title.limit": "Das Limit des Kontos bei {service} ist aufgebraucht",
     "chat.refused.title.model": "{service} bietet diesem Konto {model} nicht an",
@@ -294,6 +305,8 @@ export default {
       "Dieses Repository gibt es bei {service} nicht, oder es ist privat",
     "chat.refused.help.key": "Gib ihn noch einmal ein.",
     "chat.refused.help.sign_in": "Melde dich in den Einstellungen an.",
+    "chat.refused.help.expired":
+      "Melde dich in den Einstellungen oder in einem Terminal mit {command} neu an.",
     "chat.refused.help.outside":
       "Melde dich mit diesem Befehl an, in einem Terminal auf dem Computer, auf dem die Kreatur arbeitet:",
     "chat.refused.help.program":

@@ -44,6 +44,7 @@ _HELP = {
     "key": _AGAIN,
     "no_sign_in": _SIGN_IN,
     "sign_in": _SIGN_IN,
+    "expired": _SIGN_IN,
     "credit": _PAY_THERE,
     "limit": _COMES_BACK,
     "busy": _WAIT,

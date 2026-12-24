@@ -330,8 +330,11 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         with client.websocket_connect("/ws/changes") as news:
             news.send_json({"watch": [f"session:{session}"]})
             assert news.receive_json()["type"] == "watching"
+            asked = len(chatgpt.issuer.requests)
             refusal = _refusal(ws, "and now?")
-            assert (refusal["kind"], refusal["service"]) == ("sign_in", "ChatGPT")
+            assert (refusal["kind"], refusal["service"]) == ("expired", "ChatGPT")
+            assert "note" not in refusal and "said" not in refusal
+            assert len(chatgpt.issuer.requests) == asked + 1
             cut_off = False
             while not cut_off:
                 assert news.receive_json()["type"] == "changed"
