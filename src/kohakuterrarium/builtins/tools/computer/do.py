@@ -53,7 +53,7 @@ _NOTES = {
     "path": "Points [x, y] to pass through",
     "dy": "Notches down",
     "dx": "Notches right",
-    "keys": "e.g. ctrl+s",
+    "keys": "e.g. ctrl+s, or a row of them: ctrl+a delete 7 shift+g",
     "text": "To type, to open, or to click on instead of x and y",
     "arguments": "For the program an open step starts",
 }
