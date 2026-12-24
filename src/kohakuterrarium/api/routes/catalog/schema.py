@@ -9,11 +9,12 @@ import asyncio
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.catalog.introspect import (
     builtin_schema,
     custom_schema,
@@ -23,7 +24,7 @@ from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.workspace.wiring import declared_class
 
-router = APIRouter()
+router = Router()
 
 
 class ModuleSchemaRequest(BaseModel):

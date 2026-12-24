@@ -190,6 +190,9 @@ chat sessions, tabs, and UI prefs are scoped to their account.
 Shared resources (LLM keys, profiles, MCP servers, installed
 packages) stay shared because the admin manages them once.
 
+**Settings** → **Account** → **Several people use this KT** does steps 1 and 2 in the page, without a restart: see
+[Switching accounts on in the page](../guides/authentication.md#switching-accounts-on-in-the-page). In files:
+
 ### Step 1: edit config.toml
 
 ```toml

@@ -17,7 +17,9 @@ run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 native_window_available = deferred(
     "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
 )
+installed_app = deferred("kohakuterrarium.cli.entry.window:installed_app")
 window_missing = deferred("kohakuterrarium.cli.entry.window:window_missing")
+open_cli = deferred("kohakuterrarium.cli.open_in_app:open_cli")
 launch_desktop_app = deferred(
     "kohakuterrarium.serving.desktop.desktop:launch_desktop_app"
 )
@@ -120,6 +122,8 @@ def app_command(args: argparse.Namespace) -> int:
     """``kt app``."""
     if args.quit:
         return _quit_app()
+    if installed_app():
+        return open_cli([])
     # Without a system webview the page opens in the browser, which needs no pywebview.
     if native_window_available() and (reason := window_missing()):
         print(reason, file=sys.stderr)

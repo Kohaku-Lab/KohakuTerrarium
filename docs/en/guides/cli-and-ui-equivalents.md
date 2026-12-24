@@ -39,6 +39,7 @@ Legend:
 | `kt config spawn show/set` | Settings → **Creature runtime** → Room for spawned creatures | ✅ |
 | `kt config node show/set` | Settings → **Creature runtime** → Where creatures run | ✅ |
 | `kt config logs show/set` | Settings → **Software** → Log files | ✅ |
+| `kt config moved` | **Library** → **Installed** marks a linked package whose folder is missing | CLI only |
 | `kt config show / path` | Settings → **Storage** → file table | ✅ |
 | `kt config edit <name>` | Settings → Storage → **Edit** on a file row | ✅ |
 | `kt setup` | Settings → **Setup and tutorial** | ✅ |

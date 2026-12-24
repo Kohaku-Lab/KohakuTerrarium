@@ -181,6 +181,9 @@ curl -X POST http://localhost:8001/api/settings/keys \
 分頁、UI 偏好都隔離到各自帳號。共用資源（LLM key、設定檔、MCP
 伺服器、已裝套件）繼續共用,因為管理員只需要管理一次。
 
+**設定** → **帳戶** → **這個 KT 有好幾個人用** 可以在網頁上完成步驟 1 和 2，不用重新啟動，見
+[在網頁上啟用帳戶](../guides/authentication.md#在網頁上啟用帳戶)。用檔案的做法：
+
 ### 步驟 1：編輯 config.toml
 
 ```toml

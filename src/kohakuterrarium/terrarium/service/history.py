@@ -72,7 +72,7 @@ class LocalHistoryServiceMixin:
             if tail := _live_tail(creature.agent):
                 envelope["live"] = tail
             envelope["questions"] = _open_questions(creature.agent)
-        read_waits = getattr(creature.agent.executor, "lock_waits", None)
+        read_waits = getattr(creature.agent.executor, "call_waits", None)
         if read_waits is not None and (waits := read_waits()):
             envelope["waits"] = waits
         return await store.run(

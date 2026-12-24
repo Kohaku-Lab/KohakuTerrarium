@@ -74,6 +74,8 @@ export const useAuthStore = defineStore("auth", {
     /** Pending L4 login prompt: { resolve, reject } when an interceptor is
      *  awaiting login. */
     pendingLoginPrompt: null,
+    /** Settles once the active host has turned accounts on or off, while it does. */
+    changing: null,
     /** True after the first check of a host — components can use this to
      *  hold UI until we know what's on. */
     ready: false,
@@ -133,6 +135,7 @@ export const useAuthStore = defineStore("auth", {
      *  ``"token"`` or ``"login"``; for another server also ``"page"`` (it does
      *  not know this website) or why it cannot be used (``"unreachable"``, ``"mixed"``, ``"notKt"``); else ``""``. */
     gate() {
+      if (this.changing) return ""
       const status = this.statusByHost[this._activeKey] || "ok"
       if (status === "ok") return ""
       if (status === "token" || status === "login") return status
@@ -281,16 +284,7 @@ export const useAuthStore = defineStore("auth", {
         { username, password, client_kind: clientKind },
         config,
       )
-      if (remote && data?.token) {
-        hosts.setUserSession(target.id, {
-          userToken: data.token,
-          user: data.user,
-        })
-      } else if (!remote && data?.user) {
-        // Same-origin: no host record to attach to — hold identity in
-        // the runtime store (cookie carries the actual session).
-        this.sameOriginUser = data.user
-      }
+      this._keepLogin(target, data)
       if (target.id === hosts.activeHostId) this._loggedIn()
       return data
     },
@@ -321,17 +315,34 @@ export const useAuthStore = defineStore("auth", {
       const config = { headers, timeout: 30000 }
       if (!remote) config.withCredentials = true
       const { data } = await axios.post(url, body, config)
-      if (remote && data?.token) {
-        hosts.setUserSession(target.id, {
-          userToken: data.token,
-          user: data.user,
-        })
-      } else if (!remote && data?.user) {
-        this.sameOriginUser = data.user
-      }
+      this._keepLogin(target, data)
       this.invitation = ""
       if (target.id === hosts.activeHostId) this._loggedIn()
       return data
+    },
+
+    /** Keep a login a server answered with: on the saved host, else here, where the cookie carries it. */
+    _keepLogin(target, data) {
+      if (target.id === null) this.sameOriginUser = data?.user || null
+      else if (data?.token)
+        useHostsStore().setUserSession(target.id, { userToken: data.token, user: data.user })
+    },
+
+    /** Turn accounts of the active host on or off with `turn(clientKind)`. Until it has
+     *  answered nobody is asked for a login: the page gets its own with the answer. */
+    async changeAccounts(turn) {
+      const hosts = useHostsStore()
+      const target = _addressed(hosts.loginHost)
+      let changed
+      this.changing = new Promise((resolve) => (changed = resolve))
+      try {
+        const data = await turn(target.id === null ? "browser" : "api")
+        if (data?.user) this._keepLogin(target, data)
+        else this._keepUser(hosts.activeHost, null)
+      } finally {
+        this.changing = null
+        changed()
+      }
     },
 
     /** Ask for the new account an invitation link is for. */
@@ -442,6 +453,7 @@ export const useAuthStore = defineStore("auth", {
 
     /** Open the login prompt (used by AuthGate / 401 interceptor). */
     requestLogin() {
+      if (this.changing) return this.changing
       // Accounts are new to this page, which then has to know how they are made.
       if (!this.multiUserEnabled) this.check()
       // Without a login nothing of this host works, so the gate asks for it.

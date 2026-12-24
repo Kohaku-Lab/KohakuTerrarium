@@ -178,18 +178,29 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
 
     # What it says it ran stands beside how that ended, the newest run of each.
     await talk.rests()
-    ran = ["git --version   # fine", "exit 3", "pytest -q", "false", "echo 'a; b'"]
+    ran = [
+        "git --version   # fine",
+        "exit 3",
+        "pytest -q",
+        "false",
+        "true && echo 'a; b'",
+        "echo once",
+    ]
     talk.llm.script += ScriptedLLM(
         [
-            # The exit code of a chain says nothing of what stood before a ";".
-            _bash("false; git --version && echo 'a; b'") + "\n" + _bash("exit 3"),
+            _bash("echo once"),
+            # The exit code of a chain says nothing of what stood before a ";", and
+            # one that failed not what failed in it, though it worked before.
+            _bash("false; git --version && true && echo 'a; b'"),
+            _bash("echo once && exit 4"),
+            _bash("exit 3"),
             _ask(title="Good enough?", ran=ran),
             "Handed in.",
         ]
     ).script
     await talk.say("prove it")
     spec = next(e for e in talk.open_events() if e.payload["title"] == "Good enough?")
-    assert spec.payload["ran_worked"] == [True, False, None, None, True]
+    assert spec.payload["ran_worked"] == [True, False, None, None, True, None]
     await talk.engine.shutdown()
 
 

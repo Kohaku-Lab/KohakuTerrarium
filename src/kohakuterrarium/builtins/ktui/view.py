@@ -613,7 +613,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if background:
             self._notice(
                 say(
-                    "⏵ {name}  {detail} · running in background (ctrl+b)",
+                    "⏵ {name}  {detail} · in the background (ctrl+b)",
                     name=name,
                     detail=detail,
                 ),

@@ -23,7 +23,9 @@
           <kbd v-if="entry.shortcut" class="shrink-0 kt-text-caption font-mono text-warm-500 dark:text-warm-400">{{ entry.shortcut }}</kbd>
         </button>
       </div>
-      <p v-if="looking || failed || !shown.length" class="m-0 px-3 py-4 kt-text-caption text-warm-500 dark:text-warm-400" :class="shown.length ? '' : 'text-center'" role="status" data-test="find-note">{{ note }}</p>
+      <p v-if="looking || failed || !shown.length" class="m-0 px-3 py-4 kt-text-caption text-warm-500 dark:text-warm-400" :class="shown.length ? '' : 'text-center'" role="status" data-test="find-note">
+        {{ note }}<span v-if="palette.query.trim() && !looking && !failed" class="block mt-1">{{ t("find.covers") }}</span>
+      </p>
     </div>
   </LaterDialog>
   <NewSession v-if="starting" @close="starting = false" />
@@ -163,6 +165,9 @@ function focusAfterTrap() {
   }
 }
 @media (pointer: coarse) {
+  .find-dialog .kt-find-list {
+    max-height: calc(100dvh - var(--kt-keyboard, 0px) - 90px);
+  }
   .find-dialog .kt-find-close {
     width: 44px;
     height: 44px;

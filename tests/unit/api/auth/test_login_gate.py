@@ -82,6 +82,8 @@ FOR_USERS = {
     "/api/gems/": "own Gems",
     "/api/looks": "own pictures",
     "/api/looks/": "own pictures",
+    # Only the one pack KT names, checked by its checksum.
+    "/api/stickers/": "own stickers",
     "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
     "/api/auth/first-admin": "own account",
@@ -127,13 +129,16 @@ FOR_USERS = {
     "/api/catalog/creatures/": "files",
     "/api/catalog/manifest/sync": "files",
     "/api/catalog/modules/": "files",
-    "/api/catalog/workspace/": "files",
+    "/api/catalog/workspace/open": "files",
+    "/api/catalog/workspace/close": "files",
     "/api/registry/x/copy": "files",
     "/api/catalog/packages/x/copy": "files",
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",
-    "/api/studio/workspace/": "files",
+    "/api/studio/workspace/open": "files",
+    "/api/studio/workspace/close": "files",
+    "/api/studio/workspace/manifest/sync": "files",
 }
 
 

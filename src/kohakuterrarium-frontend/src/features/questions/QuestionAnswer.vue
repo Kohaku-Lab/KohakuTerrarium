@@ -97,6 +97,10 @@ function onKey(event) {
   background: color-mix(in srgb, var(--kg-mark-iolite) 6%, transparent);
 }
 @media (pointer: coarse) {
+  .kt-question-option,
+  .el-button {
+    min-height: 44px;
+  }
   :deep(.el-textarea__inner) {
     min-height: 44px !important;
     padding-block: 0.625rem;

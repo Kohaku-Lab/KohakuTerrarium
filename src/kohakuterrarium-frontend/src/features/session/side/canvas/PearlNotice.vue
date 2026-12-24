@@ -44,6 +44,7 @@ const compareLabel = computed(() => t(props.comparing ? "pearl.compareOff" : "pe
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 .pearl-notice-icon {
   display: grid;

@@ -27,7 +27,11 @@ from kohakuterrarium.session.resume.target import (
 )
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.persistence.resume import resume_session
-from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
+from kohakuterrarium.studio.sessions.live.registry import (
+    hosted_by_another_server,
+    live_sessions,
+    path_key,
+)
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
@@ -124,12 +128,6 @@ async def restore_row(
         "session_id": session.session_id,
         **applied,
     }
-
-
-def hosted_by_another_server(row: dict) -> bool:
-    """Whether ``row`` belongs to a different server sharing this config dir."""
-    server = row.get("server")
-    return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
 
 
 def _held_elsewhere(path: str) -> bool:

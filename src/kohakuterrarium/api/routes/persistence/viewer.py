@@ -18,7 +18,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from fastapi.responses import Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
@@ -39,6 +39,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
     member_files_or_404,
     read_part,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.studio.persistence.session_index import (
@@ -51,7 +52,7 @@ from kohakuterrarium.utils.deferred import deferred
 raw_file = deferred("kohakuterrarium.studio.persistence.raw_file:raw_file")
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
-router = APIRouter()
+router = Router()
 
 
 async def session_view(

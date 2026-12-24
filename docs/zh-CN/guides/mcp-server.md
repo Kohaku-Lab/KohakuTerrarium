@@ -233,7 +233,7 @@ kt mcp-serve status --home-dir ./another-kt-home
 
 ### 区分本地就绪与公网就绪
 
-`start` 默认最多等待 30 秒；使用临时网址时最多 120 秒，因为新的名称要过几秒才查得到。可通过 `--wait` 指定 1–120 秒的等待时间。例如：
+公开地址一有响应，`start` 就会返回。固定地址没有响应时，它会在几次检查失败后返回：`external` 模式下只需几秒；由 KT 启动隧道程序时约 15 秒，因为程序需要先连上；如果该程序多次退出，则会更早返回。这时它会说明服务已在本机运行、但地址还没有响应；服务会继续运行并继续检查。不加 `--wait` 时最多等待 30 秒；使用临时网址时最多 120 秒，因为新的名称要过几秒才查得到。加上 `--wait`（1–120 秒）时，会用完这段时间等待地址响应。例如：
 
 ```powershell
 kt mcp-serve start --wait 60
@@ -249,7 +249,7 @@ kt mcp-serve status --json
 | `state` | `starting` 启动中；`ready` 本地已监听，且最近一次公网检查通过；`offline` 本地已运行，但公网检查未通过或隧道未运行；`degraded` 服务在运行，但本地管理通道异常，见 `management`；`failed` 启动或运行出错，原因见 `error`；`stopped` 未运行；`unresponsive` 进程仍持有实例锁，但运行状态超过 30 秒未更新或无法读取 |
 | `local_ready` / `public_ready` | 本地监听是否就绪 / 最近一次公网检查是否通过。在 `openai` 模式下，后者表示 `tunnel-client` 是否连到这个服务器并得到 OpenAI 的响应 |
 | `tunnel_state` | 在 `external` 以外的托管模式下为 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定为 `external` |
-| `public_checked_at` | 最近一次公网检查的 Unix 时间戳（秒）。检查通过后约每 10 秒复查一次，未通过时约每 2 秒重试 |
+| `public_checked_at` | 最近一次公网检查的 Unix 时间戳（秒）。检查通过后约每 10 秒复查一次，未通过时约每 2 秒重试，隧道程序启动后的前 15 秒内则每半秒一次 |
 | `public_origin` | 当前的公开网址；临时网址尚未取得时，以及在 `openai` 模式下，为 `null` |
 | `address_changed` | 只在使用临时网址时出现：启动之后网址是否换过 |
 | `address_shared` | 同一个 KT 文件夹的网页是否也开着这个网址，见[两个程序用同一个网址](#两个程序用同一个网址) |

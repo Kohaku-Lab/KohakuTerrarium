@@ -63,6 +63,7 @@ from kohakuterrarium.terrarium.events import (
     EventKind,
     RootAssignment,
 )
+from kohakuterrarium.terrarium.resume.restoring import RestoringStores
 from kohakuterrarium.terrarium.runtime_prompt import RuntimeGraphPrompt
 from kohakuterrarium.terrarium.session.precopy import (
     PreparedCopies,
@@ -92,6 +93,9 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.config import TerrariumConfig
 
 _logger = get_logger(__name__)
+
+# How many creatures the error about an unknown one names.
+_MOST_NAMED = 10
 
 # A few user-facing aliases so callers can refer to creatures and graphs
 # either by handle or by id.  The engine accepts both forms.
@@ -160,7 +164,7 @@ class Terrarium:
         self._node_jobs: Any = None
         self._session_stores: dict[str, "SessionStore"] = {}
         # Saved sessions of graphs whose creatures are still being restored.
-        self._restoring_stores: dict[str, "SessionStore"] = {}
+        self._restoring_stores = RestoringStores()
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.
@@ -547,10 +551,12 @@ class Terrarium:
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
-            raise KeyError(f"creature {cid!r} not in engine")
+            raise KeyError(self._no_creature(cid))
         ends_session = split
         if is_guest(c):
             split = False
+            if not c.agent.left:
+                c.agent.output_router.widgets.questions.cancel_all()
         ran = c.is_running
         if subtree:
             await c.stop(requested=False)
@@ -657,8 +663,12 @@ class Terrarium:
         """Return the creature with the given id.  Raises ``KeyError``."""
         c = self._creatures.get(creature_id)
         if c is None:
-            raise KeyError(f"creature {creature_id!r} not in engine")
+            raise KeyError(self._no_creature(creature_id))
         return c
+
+    def _no_creature(self, creature_id: str) -> str:
+        there = ", ".join([*self._creatures][:_MOST_NAMED]) or "none"
+        return f"creature {creature_id!r} not in engine; creatures there: {there}"
 
     def list_creatures(self) -> list[Creature]:
         """All currently-hosted creatures, those of a graph in the order they joined it."""
@@ -1108,10 +1118,21 @@ class Terrarium:
         Once the engine is shutting down nothing is started.
         """
         c = self._creature(creature)
+        await self.until_restored(c)
         if c.is_running or self._shutting_down:
             return False
         await self.start(c)
         return True
+
+    async def until_restored(self, creature: CreatureRef) -> None:
+        """Return once the session of ``creature`` is not being resumed.
+
+        Raises :class:`KeyError` when that failed, which took the creature away.
+        """
+        c = creature if isinstance(creature, Creature) else self._creature(creature)
+        if c.graph_id in self._restoring_stores:
+            await self._restoring_stores.until_over(c.graph_id)
+            self.get_creature(c.creature_id)
 
     async def wake_for_rerun(self, creature: CreatureRef) -> None:
         """Start a stopped ``creature`` so its history can be edited and run again.

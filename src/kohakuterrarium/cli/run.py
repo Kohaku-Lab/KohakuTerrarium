@@ -15,7 +15,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.builtins.prompt_line import prompt_line
@@ -25,7 +25,7 @@ from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
     PipedRun,
-    WaitNotes,
+    TaskNotes,
     open_engine_commands,
     read_lines,
     stdin_is_piped,
@@ -37,7 +37,6 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.task_notes import TaskNotes
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
@@ -165,16 +164,16 @@ def run_agent_cli(
         tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if not path.exists():
-        print(say("There is nothing at {path}.", path=agent_path))
+        print(say("There is nothing at {path}.", path=agent_path), file=sys.stderr)
         tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if task is not None:
         refusal = _task_refusal(task, str(path), io_mode)
         if refusal:
-            _print_error(refusal, sys.stderr)
+            _print_error(refusal)
             return 2
     elif task_foreground:
-        _print_error("--task-foreground needs --task or --task-file", sys.stderr)
+        _print_error("--task-foreground needs --task or --task-file")
         return 2
 
     try:
@@ -201,7 +200,7 @@ def run_agent_cli(
         print(say("\nInterrupted"))
         return 0
     except Exception as exc:
-        _print_error(exc, sys.stderr if task is not None else sys.stdout)
+        _print_error(exc)
         if log_stderr != "on":
             # it is on the terminal already; the log file gets the traceback too
             disable_stderr_logging()
@@ -209,8 +208,8 @@ def run_agent_cli(
         return 1
 
 
-def _print_error(error: object, to: TextIO | None = None) -> None:
-    print(say("Error: {error}", error=reason(error)), file=to)
+def _print_error(error: object) -> None:
+    print(say("Error: {error}", error=reason(error)), file=sys.stderr)
 
 
 def _warn(text: str) -> None:
@@ -271,7 +270,7 @@ async def _run_task(
         return 0
     if result.status == "timeout":
         limit = "No answer within {seconds} s (--task-timeout)."
-        _print_error(say(limit, seconds=f"{timeout or 0:g}"), sys.stderr)
+        _print_error(say(limit, seconds=f"{timeout or 0:g}"))
         return TASK_TIMED_OUT
     kind, text = said_error(
         "",
@@ -279,7 +278,7 @@ async def _run_task(
         refusal=result.error_details.get("refusal"),
         script=True,
     )
-    _print_error(f"{kind}\n{text}" if kind else text, sys.stderr)
+    _print_error(f"{kind}\n{text}" if kind else text)
     return TASK_FAILED
 
 
@@ -501,7 +500,8 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
-                agent.output_router.add_secondary(WaitNotes())
+                if from_recipe:
+                    agent.output_router.add_secondary(TaskNotes())
                 return await _run_task(agent, task, task_timeout, task_background_wait)
             if piped_run is not None:
                 return await piped_run.wait()

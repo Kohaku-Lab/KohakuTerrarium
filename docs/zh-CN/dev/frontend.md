@@ -106,9 +106,27 @@ src/kohakuterrarium-frontend/src/
 `scripts/page_lines/measure.py` 用 Chromium 打开页面，列出相差 2 到 12 px 的边缘，以及同一行里中线不一致的东西，
 并画在截图上。列出来的是值得看一眼的地方，不一定是错。
 
+圆的东西，眼睛看的是它的重量，不是外框。`--seen` 就照这样量：把笔画模糊，半径是高度的 3%，重量达到 20% 的地方当作
+看得到的边。以我们页面上的大小，结果就是几条简单的规则：
+
+| 东西 | 规则 | Class |
+| --- | --- | --- |
+| 圆形或整个圆端的药丸，上下是方的东西 | 超出线 1 px | `round-left`、`round-right` |
+| 按钮里单独一个指向右边的图标 | 往右 1 px | `points-right` |
+| 圆角里的圆角 | 内圆角 = 外圆角 - 间距，间距小于外圆角一半时才用 | |
+| 圆角小于高度三分之一的框、文字、竖排的图标 | 按笔画放在线上 | |
+
+文字不按重量移动，不然“gypsy”会站得比“limiter”高。
+
 ```bash
 python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
 ```
+
+## 放不下的名字和路径
+
+名字切掉后面、留下开头：用 `truncate` 或 `line-clamp-*`，从右往左写的名字也一样。一行里用箭头连着几个名字时，加上
+`dir="ltr"`。路径切掉前面、留下结尾：用 `design/PathText.vue`。被切掉的字，全文会是它的提示
+（`design/dom/cutWords.js`）。
 
 ## 几个里选一个
 
@@ -127,7 +145,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、token 用量、session info 与压缩事件。
 
-上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在回合结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入事件重放环，也不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
+上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在回合结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
 
 ### Logs（`/ws/logs`）
 

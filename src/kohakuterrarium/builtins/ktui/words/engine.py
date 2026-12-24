@@ -37,7 +37,7 @@ WORDS = {
         "enter absenden · alt+enter neue Zeile · esc {esc}",
     ),
     "no matches": (
-        "沒有相符的項目",
+        "沒有符合的項目",
         "没有匹配的项目",
         "一致するものがありません",
         "일치하는 항목 없음",

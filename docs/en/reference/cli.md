@@ -179,7 +179,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-Print name, description, model, tools, sub-agents, and files for a
+Print name, description, model, tools, sub-agents, plugins, and files for a
 creature config.
 
 ```
@@ -278,11 +278,15 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 
 ### `kt doctor`
 
-Check the setup: config folder, installed packages, terminal commands, desktop
-window support, and the default model. Exit code `0` only when every check
+Check the setup: config folder, installed packages, the libraries of KT itself, terminal
+commands, desktop window support, and the default model. Exit code `0` only when every check
 passed. After the checks it lists what is open: the same list as **Settings →
 Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
+
+A library of KT that is missing, does not fit or lacks files is named, with the one command
+that repairs this install. When more than one KT is on `PATH`, all are listed with the
+command that removes each; `kt --version` lists them too.
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
@@ -635,6 +639,17 @@ Show or set after how many days KT deletes its own log files
 
 ```
 kt config logs {show | set keep_days <days|default>}
+```
+
+### `kt config moved`
+
+Tell KT where a folder is that was moved, so that sessions, projects, kept memory, linked packages and MCP
+servers that name the old one find it ([Back up and move](../guides/back-up-and-move.md)). The old place may
+be a path of another system. Without arguments it lists what was told; the old place given twice forgets it.
+A running KT follows at once.
+
+```
+kt config moved [<old folder> <new folder>]
 ```
 
 ### `kt config drive`
@@ -1128,13 +1143,17 @@ kt extension info <name>
 
 ### `kt extension new`
 
-Create the skeleton of a new package.
+Make a small package that works at once, to change into your own: a tool, a plugin with a
+setting, a creature that uses both, and a test. It is the package of
+[Your first package](../tutorials/first-package.md). The command also says the next two: how to
+install it and how to talk to its creature.
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`: include a settings section and a side panel for the dashboard.
+- `--ui`: make one for the dashboard instead: a settings section and a side panel
+  ([UI extensions](../guides/ui-extensions.md)).
 - `--dir`: folder to create it in (default: the current one).
 
 ---
@@ -1175,8 +1194,8 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. `--download`: get `cloudflared` for it without asking. `--wait`: seconds to wait until the public address answers (1 to 120; default 30, with a temporary address 120). |
-| `kt mcp-serve restart [--download] [--wait 30]` | Applies changed settings. A temporary address becomes a new one. |
+| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. `--download`: get `cloudflared` for it without asking. `--wait`: seconds to wait until the public address answers (1 to 120). Without it, a fixed address that fails a few checks ends the wait, at most 30 seconds; a temporary address gets 120. Exits with 1 when the address does not answer, also when the server runs on this computer. |
+| `kt mcp-serve restart [--download] [--wait SECONDS]` | Applies changed settings. A temporary address becomes a new one. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. In the `openai` mode, the tunnel to choose in ChatGPT. |

@@ -229,6 +229,18 @@ describe("the phone's New session sheet", () => {
     expect($("new-folder-error").textContent).toContain("not allowed")
   })
 
+  it("keeps a path that is typed while the first folder is still being read", async () => {
+    let answer
+    filesAPI.browseDirectories.mockReturnValue(new Promise((done) => (answer = done)))
+    w = mount(FolderSheet, { props: { initial: "/srv" }, attachTo: document.body })
+    await flushPromises()
+    await type($("new-folder-path"), "/srv/other")
+    answer({ current: { path: "/srv", name: "srv" }, parent: "/", directories: [] })
+    await flushPromises()
+    await click($("new-folder-use"))
+    expect(w.emitted("pick")).toEqual([["/srv/other"]])
+  })
+
   it("looks into the folders of another machine", async () => {
     filesAPI.browseDirectories.mockImplementation(async (path, { node }) => {
       if (node !== "gpu-box") throw new Error("wrong machine")

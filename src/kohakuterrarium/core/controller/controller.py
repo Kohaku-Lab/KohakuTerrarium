@@ -57,9 +57,9 @@ from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadat
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
+from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
-from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -92,6 +92,7 @@ from kohakuterrarium.parsing import (
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
 # A larger attached file is named with its path, not read into the message.
@@ -124,9 +125,7 @@ def _file_ref_index(
         idx = int(digits)
         return idx if idx < n else None
     hits = list(dict.fromkeys([*names.get(ref, ()), *paths.get(ref, ())]))
-    if len(hits) > 1:
-        raise InvalidRequestError(f"Ambiguous file reference: {ref}")
-    return hits[0] if hits else None
+    return hits[0] if len(hits) == 1 else None
 
 
 def _schema_allowed(
@@ -271,6 +270,8 @@ class Controller:
         # the conversation holds the text that came before it.
         self.model_fault: Exception | None = None
         self.answer_broke_off = False
+        # The text of the answer that is being written.
+        self._open_answer = ""
         # The length of the conversation when a request without any answer is sent
         # again as it was: its round has begun already.
         self.round_begun_at: int | None = None
@@ -470,8 +471,14 @@ class Controller:
 
     async def _note_fault(self, content: str, exc: Exception) -> None:
         """Keep what an answer said before the request failed with ``exc``."""
-        self.model_fault = exc
+        self.model_fault, self._open_answer = exc, ""
         self.answer_broke_off = await record_incomplete_assistant(self, content, exc)
+
+    def keep_stopped_answer(self) -> None:
+        """Keep what an answer said before the turn was stopped."""
+        said, self._open_answer = self._open_answer, ""
+        if said.strip():
+            self.conversation.append("assistant", said)
 
     async def _run_native_completion(
         self, messages: list[dict], tool_schemas: "list[ToolSchema]"
@@ -503,6 +510,7 @@ class Controller:
                             _t.status = "interrupted"
                             break
                         assistant_content += chunk
+                        self._open_answer = assistant_content
                         if chunk:
                             yield TextEvent(text=chunk)
             except Exception as exc:
@@ -535,41 +543,37 @@ class Controller:
         append_kwargs: dict = {"extra_fields": extra_fields}
         pending_native_events: list[ParseEvent] = []
 
-        if native_calls:
-            tool_calls_data = []
-            known_subagents = set(self.registry.list_subagents())
-            for tc in native_calls:
-                tool_calls_data.append(
-                    {
-                        "id": tc.id,
-                        "type": "function",
-                        "function": {"name": tc.name, "arguments": tc.arguments},
-                    }
+        calls, append_kwargs["extra_fields"] = read_native_calls(
+            native_calls, self.conversation, self.registry, extra_fields
+        )
+        known_subagents = set(self.registry.list_subagents())
+        for call in calls:
+            logger.info(
+                "Native tool call",
+                tool_name=call.name,
+                tool_args=call.arguments[:100],
+            )
+            name, call_args = self.registry.current_call(
+                call.name, {**call.args, "_tool_call_id": call.id}
+            )
+            is_subagent = call.name in known_subagents
+            kind = SubAgentCallEvent if is_subagent else ToolCallEvent
+            pending_native_events.append(
+                kind(
+                    name=call.name if is_subagent else name,
+                    args=call_args,
+                    raw=call.arguments,
+                    fault=call.fault,
                 )
-                logger.info(
-                    "Native tool call",
-                    tool_name=tc.name,
-                    tool_args=tc.arguments[:100],
-                )
-                name, call_args = self.registry.current_call(
-                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
-                )
-                if tc.name in known_subagents:
-                    pending_native_events.append(
-                        SubAgentCallEvent(
-                            name=tc.name, args=call_args, raw=tc.arguments
-                        )
-                    )
-                else:
-                    pending_native_events.append(
-                        ToolCallEvent(name=name, args=call_args, raw=tc.arguments)
-                    )
-            append_kwargs["tool_calls"] = tool_calls_data
+            )
+        if calls:
+            append_kwargs["tool_calls"] = [call.announced() for call in calls]
 
         # Record the provider's complete call announcement before dispatching any
         # execution event. Background handlers may append a tool placeholder as
         # soon as the event is yielded, and provider protocols require that result
         # to follow the assistant message which introduced its tool_call_id.
+        self._open_answer = ""
         self._completed_assistant_message = self.conversation.append(
             "assistant", final_content, **append_kwargs
         )
@@ -638,6 +642,7 @@ class Controller:
                             _t.status = "interrupted"
                             break
                         assistant_content += chunk
+                        self._open_answer = assistant_content
 
                         for event in self._parser.feed(chunk):
                             if isinstance(event, CommandEvent):
@@ -869,7 +874,12 @@ class Controller:
 
             resolved_by_idx: dict[int, list[ContentPart]] = {}
             for idx, fp in enumerate(file_parts):
-                resolved_by_idx[idx] = await self._resolve_file_part(fp)
+                try:
+                    resolved_by_idx[idx] = await self._resolve_file_part(fp)
+                except Exception as exc:
+                    label = fp.name or fp.path or "attached file"
+                    note = f"[File could not be read: {label}: {fault_text(exc)}]"
+                    resolved_by_idx[idx] = [TextPart(text=note)]
 
             resolved_parts: list[ContentPart | dict[str, Any]] = []
             for i, item in enumerate(content):
@@ -934,6 +944,7 @@ class Controller:
             ParseEvents as they are detected in the LLM output
         """
         self.model_fault, self.answer_broke_off = None, False
+        self._open_answer = ""
         if not await self._take_events():
             return
 
@@ -944,7 +955,11 @@ class Controller:
         if self.before_send is not None:
             self.before_send()
         prompt_head = context_head(self.conversation)
-        messages = self.pinned.apply(self.conversation.to_messages(slips=True))
+        messages = self.pinned.apply(
+            self.conversation.to_messages(
+                slips=True, known_names=self.registry.known_names()
+            )
+        )
         messages = await self._resolve_message_files(messages)
 
         # They belong to this request only, so they stand beside its newest message.
@@ -974,6 +989,7 @@ class Controller:
                 yield event
             self._log_token_usage()
             structured = self._collect_structured_assistant_parts()
+            self._open_answer = self._last_assistant_content
             for part in structured:
                 if isinstance(part, ImagePart):
                     yield AssistantImageEvent(
@@ -983,6 +999,7 @@ class Controller:
                         source_name=part.source_name,
                         revised_prompt=getattr(part, "revised_prompt", None),
                     )
+            self._open_answer = ""
             self._completed_assistant_message = self.conversation.append(
                 "assistant",
                 _merge_text_and_parts(self._last_assistant_content, structured),
@@ -1004,6 +1021,21 @@ class Controller:
     async def take_pending_events(self) -> None:
         """Put events that wait for the next round into the conversation now."""
         if self.has_pending_events():
+            await self._take_events()
+
+    async def take_left_events(self, but_for: frozenset[int] = frozenset()) -> None:
+        """Put all events that no request took into the conversation.
+
+        Events whose ``id()`` is in ``but_for`` are dropped.
+        """
+        left = [*self._pending_events]
+        self._pending_events.clear()
+        while not self._event_queue.empty():
+            left.append(self._event_queue.get_nowait())
+        for event in left:
+            if id(event) not in but_for:
+                self._event_queue.put_nowait(event)
+        while self.has_pending_events():
             await self._take_events()
 
     async def _take_events(self) -> bool:
@@ -1069,7 +1101,11 @@ class Controller:
             return CommandResult(error=f"Unknown command: {event.command}")
 
         logger.info("Executing command: %s", event.command)
-        result = await command.execute(event.args, self._context)
+        try:
+            result = await command.execute(event.args, self._context)
+        except Exception as exc:
+            logger.warning("Command failed", command=event.command, exc_info=True)
+            return CommandResult(error=fault_text(exc))
         logger.debug(
             "Command result", command=event.command, has_content=bool(result.content)
         )

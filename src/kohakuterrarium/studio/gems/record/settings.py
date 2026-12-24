@@ -29,6 +29,8 @@ class GemSettings:
     worker: str = ""
     # Whether the app of the user shows a notification for a result.
     app_notices: bool = True
+    # Whether it may end an answer with a sticker, when there is a pack.
+    stickers: bool = True
     # Between these a result waits; it rings when they are over.
     quiet_from: str = "22:00"
     quiet_to: str = "08:00"
@@ -116,6 +118,7 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
     "own_ideas": _one_of(IDEAS),
     "worker": lambda value: isinstance(value, str),
     "app_notices": lambda value: isinstance(value, bool),
+    "stickers": lambda value: isinstance(value, bool),
     "quiet_from": is_clock_time,
     "quiet_to": is_clock_time,
     "unanswered_minutes": _number(0, _YEAR_MINUTES),

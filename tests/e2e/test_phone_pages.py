@@ -20,6 +20,7 @@ DOUBLE_TAP = 600
 
 LINE = "a line of the plan that is longer than any phone is wide " * 3
 PLAN = "\n".join(f"{number}. {LINE}" for number in range(60))
+JARS = "\n".join(f"{number}. Jar {number} is full." for number in range(60))
 TAGS = "creatures plugins tools skills chat-bot llm-backend external-creature".split()
 SAVED = [f"Letter {number}" for number in range(7)]
 
@@ -57,6 +58,33 @@ SHOWS_END = """(low) => {
   return shown.bottom < low && end <= shown.bottom && shown.bottom - end < shown.height / 2
 }"""
 
+# Whether a message of the user with these words stands in view.
+IN_VIEW = """(words) => {
+  const view = document.querySelector("[data-test=touch-main] .kt-transcript-viewport")
+  const { top, bottom } = view.getBoundingClientRect()
+  return [...view.querySelectorAll(".kt-conversation-list > *")].some((row) => {
+    const at = row.getBoundingClientRect()
+    return row.innerText.includes(words) && at.top < bottom && at.bottom > top
+  })
+}"""
+
+# The Enter that takes a Chinese word, as Safari sends it once the word stands in the field.
+TAKES_WORD = """(field) => field.dispatchEvent(new KeyboardEvent("keydown", {
+  key: "Enter", keyCode: 229, bubbles: true, cancelable: true
+}))"""
+
+# The icons a home screen may take, each with the size it says and the one it has.
+HOME_ICONS = """async () => {
+  const link = (rel) => document.querySelector(`link[rel=${rel}]`)
+  const manifest = await (await fetch(link("manifest").href)).json()
+  const touch = link("apple-touch-icon")
+  const icons = [...manifest.icons, { src: touch.href, sizes: touch.sizes.value }]
+  return Promise.all(icons.map(async ({ src, sizes }) => {
+    const { width, height } = await createImageBitmap(await (await fetch(src)).blob())
+    return [sizes, `${width}x${height}`]
+  }))
+}"""
+
 # Each page of the app: the place that a link names, and what shows that it stands.
 PLACES = {
     "history": "history-headline",
@@ -78,6 +106,7 @@ INSIDE = {
     "usage": (["inside-tool-usage"], "v2-widget-usage"),
     "a new drive": (["inside-tile-drives", "drive-new"], "drive-kind-goal"),
     "a new channel": (["inside-add-channel"], "add-submit"),
+    "a new creature": (["inside-add-creature", "add-wiring-toggle"], "add-new-channel"),
 }
 
 
@@ -87,6 +116,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             "match": "Write the plan",
             "response": f"[/write]\n@@path=plan.md\n{PLAN}\n[write/]",
         },
+        {"match": "Count the jars", "response": JARS},
         {"response": "It is done."},
     ]
     kt = Kt(tmp_path / "home", script)
@@ -190,6 +220,50 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                     tap(step)
                 look(name, mark)
 
+            # The key that takes a word of an input method does nothing else in the page.
+            channel = part("add-new-channel")
+            channel.fill("tea")
+            channel.evaluate(TAKES_WORD)
+            assert channel.input_value() == "tea"
+            channel.press("Enter")
+            assert channel.input_value() == ""
+
+            if screen == "finger":
+                # Without a network the page says so soon, and what is written stays.
+                page.goto(f"{server.url}/?open=history")
+                tap("touch-nav-dashboard")
+                tap("lab-headline")
+                words = page.locator("[data-test=touch-main] textarea")
+                send = page.locator(".kt-chat-composer__primary:visible").last
+                words.wait_for(timeout=SHOWN)
+                page.wait_for_function(IN_VIEW, arg="It is done.", timeout=SHOWN)
+                context.set_offline(True)
+                page.clock.fast_forward(2_000)
+                part("server-silent").wait_for(timeout=SHOWN)
+                words.fill("Count the jars")
+                send.click()
+                assert words.input_value() == "Count the jars"
+                context.set_offline(False)
+                part("server-silent").wait_for(state="detached", timeout=SHOWN)
+                page.clock.fast_forward(2_000)
+                part("strip").wait_for(timeout=SHOWN)
+                send.click()
+                page.wait_for_function(IN_VIEW, arg="Jar 59 is full", timeout=SHOWN)
+                gone = f"(words) => !({IN_VIEW})(words)"
+                page.wait_for_function(gone, arg="Write the plan", timeout=SHOWN)
+
+                # What the search of the session finds is shown where it was said.
+                tap("strip-jar")
+                tap("inside-tool-search")
+                field = page.locator("[data-test=v2-widget-search] input")
+                field.fill("Write the plan")
+                field.press("Enter")
+                hit = page.locator("[data-test=search-hit]", has_text="Write the plan")
+                hit.first.wait_for(timeout=SHOWN)
+                page.clock.fast_forward(DOUBLE_TAP)
+                hit.first.click()
+                page.wait_for_function(IN_VIEW, arg="Write the plan", timeout=SHOWN)
+
             assert (screen, wrong, errors) == (screen, {}, [])
             context.close()
 
@@ -199,6 +273,8 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         )
         page = context.new_page()
         page.goto(server.url)
+        icons = page.evaluate(HOME_ICONS)
+        assert len(icons) == 4 and all(said == real for said, real in icons), icons
         page.locator("[data-test=lab-headline]:visible").first.click()
         page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         page.locator("[data-test=touch-main] textarea").tap()
@@ -212,5 +288,12 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         headlines.first.wait_for(timeout=SHOWN)
         assert headlines.all_inner_texts() == [SAVED[-1]]
         assert page.locator("[data-test=touch-main] textarea").is_visible()
+        # A tap on a model opens it, and never the buttons a mouse finds on its row.
+        page.goto(f"{server.url}/?open=settings/models")
+        page.locator("[data-model-row]").first.wait_for(timeout=SHOWN)
+        assert not page.locator("[data-row-default]:visible").count()
+        page.locator("[data-model-row]").first.tap()
+        page.locator("[data-models-scroll]").wait_for(state="hidden", timeout=SHOWN)
+        assert not page.locator("[data-models-back]").count()
         context.close()
     market.close()

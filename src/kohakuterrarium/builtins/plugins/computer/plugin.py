@@ -7,11 +7,13 @@ starts again, since a panel of the user may show it.
 """
 
 import asyncio
+from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from kohakuterrarium.builtins.plugins.computer.browser import browser_of
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
-from kohakuterrarium.builtins.plugins.screens import TurnPictures
+from kohakuterrarium.builtins.plugins.screens import TurnPictures, wake_on_return
 from kohakuterrarium.builtins.tools.computer.common import PLACE_ARG
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
@@ -76,6 +78,7 @@ class ComputerPlugin(BasePlugin):
         self._context: PluginContext | None = None
         self._sessions: dict[tuple[str, str], ComputerSession] = {}
         self._pictures = TurnPictures()
+        self._answers = 0
         self._unsaved = f"unsaved-{uuid4().hex}"
         # the key of the desk while no session is saved that could remember it
         self._loose = ""
@@ -118,6 +121,7 @@ class ComputerPlugin(BasePlugin):
         session = self._sessions.get(key)
         if session is None:
             session = open_session(self.known()[place], self._desk())
+            session.round = self._answers
             self._sessions[key] = session
         elif not session.running:
             session.desk = self._desk()
@@ -178,12 +182,16 @@ class ComputerPlugin(BasePlugin):
     async def on_turn_end(self, event: Any, interrupted: bool) -> None:
         used = {place: session for (place, _), session in self._sessions.items()}
         await self._pictures.turn_ended(self._context, used.get)
+        for session in () if interrupted else self._sessions.values():
+            wake_on_return(self._context, session)
 
     async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
         """A new answer of the model starts: lists it writes know of earlier stops."""
         self._follow()
+        self._answers += 1
         for session in self._sessions.values():
-            session.round += 1
+            session.round = self._answers
+            session.control.on_return(None)
 
     # ── the desks ────────────────────────────────────────────────────
 
@@ -233,6 +241,7 @@ class ComputerPlugin(BasePlugin):
             folder=folder if settings.project_folder else None,
             network=settings.network,
             key=self._desk_key(),
+            browser=partial(browser_of, self._context) if self._context else None,
         )
 
     async def _stop(self) -> None:

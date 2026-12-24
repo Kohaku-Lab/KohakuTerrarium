@@ -473,6 +473,10 @@ pub fn install(app: &App) -> tauri::Result<()> {
             }
         })
         .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Enter { .. } = event {
+                let app = tray.app_handle().clone();
+                std::thread::spawn(move || crate::runtime::refresh_tray_line(&app));
+            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,

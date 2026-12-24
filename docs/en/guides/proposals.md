@@ -10,7 +10,8 @@ tags:
 
 A creature asks you with one tool, `ask`: a question, a choice between things you can look at, or finished
 work it hands in for your yes. All of them are one card in the chat, the same in the page, in ktui and in
-the plain terminal.
+the plain terminal. An agent outside KT asks you with the same card, through
+[`kt-link ask user`](symbionts.md#what-it-puts-to-you).
 
 A creature hands work in when the next step is yours to order: a change on a branch of its own that could
 go into main, a report or message somebody else will get, something to buy. What you asked it to change
@@ -29,6 +30,14 @@ for comes first. The row is there while something is open.
 
 Gems and outside agents that manage KT can answer plain questions for you. What is handed in for a yes is
 always yours to decide: what they say to it stands on the card under their name, and the card stays open.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui, terminal |
+|---|---|---|
+| See all that waits for you, in every session | **For you to decide** in the left column | |
+| Answer one | The card in the chat, beside it or in that list; that of an agent managing KT also on its page | The card in the chat |
+| Say whether creatures ask before they change something | See [Asking before changes](asking-before-changes.md) | The same page |
 
 ## Look and talk to a place
 

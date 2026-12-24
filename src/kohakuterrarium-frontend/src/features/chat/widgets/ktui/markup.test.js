@@ -19,6 +19,23 @@ describe("kt.ui markup conformance (shared with Python)", () => {
   })
 })
 
+describe("kt.ui markup that repeats itself", () => {
+  it.each([
+    ["cards", "<card>".repeat(20000)],
+    ["lists", "<ul><li>".repeat(20000)],
+    ["brackets", `<text>{${"(".repeat(9000)}1${")".repeat(9000)}}</text>`],
+    ["links", `<text>${"<a href=".repeat(5000)}</text>`],
+    ["braces", `<text>${"{ ".repeat(20000)}</text>`],
+    ["tags", `<text ${"<b ".repeat(20000)}</text>`],
+  ])("%s are shown soon", (_, inside) => {
+    const source = `<ui>${inside}</ui>`
+    splitMarkup(source)
+    const { spec } = readMarkup(source)
+    expect(Object.keys(spec)).toContain("root")
+    expect(() => validateSpec(spec)).not.toThrow()
+  })
+})
+
 describe("kt.ui markup of a reply that still comes", () => {
   const streaming = { streaming: true }
 

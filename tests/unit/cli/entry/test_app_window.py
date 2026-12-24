@@ -1,6 +1,7 @@
 """``kt app`` of a KT without pywebview: no window can come, and it says what to do."""
 
 import json
+import subprocess
 import sys
 
 import pytest
@@ -71,3 +72,19 @@ def test_without_pywebview_it_says_how_to_get_the_window(
     said = capsys.readouterr().err
     assert says in said
     assert "kt web" in said
+
+
+def test_the_kt_of_the_installed_app_opens_that_app(monkeypatch, tmp_path):
+    """Not a browser, which is what a Linux without GTK for Python would get."""
+    app = tmp_path / "KohakuTerrarium"
+    app.write_text("", encoding="utf-8")
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    record = json.dumps({"exe": str(app)})
+    (tmp_path / "desktop-shell.json").write_text(record, encoding="utf-8")
+    monkeypatch.setattr(window, "is_launcher_install", lambda: True)
+    started = []
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, **_kw: started.append(argv))
+
+    assert command.app_command(build_parser().parse_args(["app"])) == 0
+
+    assert started == [[str(app)]]

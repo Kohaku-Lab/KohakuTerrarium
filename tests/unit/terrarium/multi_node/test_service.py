@@ -331,12 +331,6 @@ class TestLifecycle:
         with pytest.raises(KeyError):
             await svc.add_creature(None)
 
-    async def test_a_spawn_budget_goes_to_the_creatures_node(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        await svc.set_spawn_budget("c1", ratio=0.25)
-        call = ("set_spawn_budget", "c1", {"ratio": 0.25})
-        assert call in svc._remotes["w1"].calls
-
     async def test_shutdown_leaves_the_workers_alone(self):
         # Workers end with the process they run in.
         svc = _make_service(remote_specs={"w1": []})

@@ -132,6 +132,11 @@ def cloudflared(folder: Path, args: list[str]) -> None:
         Path(_after(args, "--credentials-file")).write_text(secret, encoding="utf-8")
     elif "route" in args:
         assert args[-2] == TUNNEL_ID
+        if refused:
+            _say(
+                "Failed to add route: dial tcp: lookup api.cloudflare.com: no such host"
+            )
+            raise SystemExit(1)
         host = args[-1]
         if host.startswith("taken."):
             _say("An A, AAAA, or CNAME record with that host already exists.")

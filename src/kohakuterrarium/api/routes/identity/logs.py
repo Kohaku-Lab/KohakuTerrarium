@@ -3,13 +3,14 @@
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.log_files import load_settings, save_settings
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/logs")

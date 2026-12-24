@@ -11,7 +11,7 @@ from typing import Any
 from kohakuterrarium.bootstrap.packaged import from_package
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.core.config.check.creature import TRIGGERS_WITH_NEEDS
-from kohakuterrarium.core.config.check.notes import close_to, shared_names
+from kohakuterrarium.core.config.check.notes import shared_names
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import (
@@ -31,6 +31,7 @@ from kohakuterrarium.modules.trigger import (
 )
 from kohakuterrarium.packages.resolve import resolve_package_trigger
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.near_words import close_to
 
 logger = get_logger(__name__)
 

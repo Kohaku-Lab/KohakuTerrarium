@@ -1,0 +1,19 @@
+import asyncio
+
+from kohakuterrarium import Agent
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+
+async def reserve(quantity: int) -> str:
+    """What the model reads after it asked for so many ferns."""
+    call = ("reserve", {"item": "fern", "quantity": quantity})
+    model = ScriptedLLM([ScriptEntry(calls=[call]), "Done."])
+    clerk = await Agent.build("@{{name}}/creatures/clerk", llm=model, io="headless")
+    async with clerk:
+        await clerk.run("Ferns, please.")
+    return next(m["content"] for m in model.last_messages if m["role"] == "tool")
+
+
+def test_two_are_reserved_and_three_are_refused():
+    assert "Reserved 2 x fern." in asyncio.run(reserve(2))
+    assert "At most 2 in one call." in asyncio.run(reserve(3))

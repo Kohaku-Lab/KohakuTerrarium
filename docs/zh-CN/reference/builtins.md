@@ -23,14 +23,12 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
  **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr，并在达到上限时截断。直接执行。
 
-- 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）、
-  `allow_concurrent`（不等一次一个的锁）。
+- 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）。
 - 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的回合送达；给了
   `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
   没有后台可转，这种命令在 60 秒后结束。
-- `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个，在后台的命令也算。
-  等了 60 秒还轮不到的调用不会开始（等待不计入它的 `timeout`），并回答它在等哪个任务；生物可以继续等、用
-  `stop_task` 停掉它，或加上 `allow_concurrent=true` 重来。等待期间，网页与终端界面会显示在等哪个任务。
+- 同一次回答里的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按写下的顺序执行；等待不计入
+  `timeout`，期间网页与终端界面会显示在等哪个任务。在后台执行的不会挡住其他调用。
 
  **`python`**：执行 Python 子进程。在生物的工作目录执行。直接执行。
 
@@ -347,8 +345,9 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你正在对话的生物。插件与包会加入更多，
 例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#命令) 也有自己的命令。
 
-命令以网页界面的语言回答；在终端里则用电脑的语言（`LC_ALL`、`LC_MESSAGES`、`LANG`）：英文、繁体中文、
-简体中文、日文、德文或韩文。设置 `LC_ALL=en_US.UTF-8` 就会以英文回答。
+命令以网页界面的语言回答；在终端里则用电脑的语言：英文、繁体中文、简体中文、日文、德文或韩文。
+先看 `LC_ALL`、`LC_MESSAGES`、`LANG`，再看 Windows 或 macOS 的显示语言；显示语言不在这六种之内时，
+看地区设置的语言，都没有就用英文。设置 `LC_ALL=en_US.UTF-8` 就会以英文回答。
 
 | 命令 | 别名 | 用途 |
 |---|---|---|
