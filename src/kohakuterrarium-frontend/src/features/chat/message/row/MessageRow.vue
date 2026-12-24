@@ -156,7 +156,7 @@
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-answer-width max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
-      <NoModelRow v-if="noModel !== null" :reason="noModel" />
+      <NoModelRow v-if="noModel !== null" :reason="noModel" :machine="chat.machineOfTab?.(messageTab) || ''" />
       <RefusedRow v-else-if="refused" :message="message" />
       <div v-else-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
         <span v-if="message.stopped" class="i-carbon-stop-outline kt-text-body shrink-0 self-center" />

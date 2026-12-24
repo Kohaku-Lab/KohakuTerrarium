@@ -11,6 +11,8 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE, install_there
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
@@ -47,6 +49,7 @@ class InstallSpecRequest(BaseModel):
     name: str | None = None
     # Marketplace specs cannot be editable because they resolve to git clones.
     editable: bool = False
+    on_node: str = HOST_NODE
 
 
 def _entry_to_dict(entry: MarketplaceEntry) -> dict[str, Any]:
@@ -169,22 +172,33 @@ async def remove_source(target: str) -> dict[str, Any]:
 
 
 @router.post("/install", dependencies=[Depends(verify_admin_token)])
-async def install_by_spec(req: InstallSpecRequest) -> dict[str, Any]:
-    """Resolve and install a package spec, blocking until completion."""
+async def install_by_spec(
+    req: InstallSpecRequest, service: Any = Depends(get_service)
+) -> dict[str, Any]:
+    """Resolve and install a package spec, blocking until completion.
+
+    With ``on_node`` that machine gets the package, from the libraries it knows.
+    """
     spec = req.spec.strip()
     if not spec:
         raise HTTPException(400, "spec is required")
-    try:
-        name = await install_flight.run(
-            install_identity(spec, req.name),
-            spec,
-            lambda: run_in_io_executor(
-                install_package_op,
-                source=spec,
-                name=req.name,
-                editable=req.editable,
-            ),
+
+    async def install() -> str:
+        if req.on_node != HOST_NODE:
+            return await install_there(
+                service, req.on_node, spec, req.name, req.editable
+            )
+        return await run_in_io_executor(
+            install_package_op, source=spec, name=req.name, editable=req.editable
         )
+
+    identity = install_identity(spec, req.name)
+    if req.on_node != HOST_NODE:
+        identity = f"{req.on_node}:{identity}"
+    try:
+        name = await install_flight.run(identity, spec, install)
+    except HTTPException:
+        raise
     except InstallConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (MarketplaceNotFoundError, InvalidSpecError) as exc:

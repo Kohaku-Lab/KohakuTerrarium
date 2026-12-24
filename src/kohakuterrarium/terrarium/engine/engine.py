@@ -63,6 +63,7 @@ from kohakuterrarium.terrarium.events import (
     EventKind,
     RootAssignment,
 )
+from kohakuterrarium.terrarium.resume.restoring import RestoringStores
 from kohakuterrarium.terrarium.runtime_prompt import RuntimeGraphPrompt
 from kohakuterrarium.terrarium.session.precopy import (
     PreparedCopies,
@@ -163,7 +164,7 @@ class Terrarium:
         self._node_jobs: Any = None
         self._session_stores: dict[str, "SessionStore"] = {}
         # Saved sessions of graphs whose creatures are still being restored.
-        self._restoring_stores: dict[str, "SessionStore"] = {}
+        self._restoring_stores = RestoringStores()
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.
@@ -1115,10 +1116,21 @@ class Terrarium:
         Once the engine is shutting down nothing is started.
         """
         c = self._creature(creature)
+        await self.until_restored(c)
         if c.is_running or self._shutting_down:
             return False
         await self.start(c)
         return True
+
+    async def until_restored(self, creature: CreatureRef) -> None:
+        """Return once the session of ``creature`` is not being resumed.
+
+        Raises :class:`KeyError` when that failed, which took the creature away.
+        """
+        c = creature if isinstance(creature, Creature) else self._creature(creature)
+        if c.graph_id in self._restoring_stores:
+            await self._restoring_stores.until_over(c.graph_id)
+            self.get_creature(c.creature_id)
 
     async def wake_for_rerun(self, creature: CreatureRef) -> None:
         """Start a stopped ``creature`` so its history can be edited and run again.
