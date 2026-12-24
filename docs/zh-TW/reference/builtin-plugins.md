@@ -439,12 +439,12 @@ plugins:
 
 ## `ui.declarative`
 
-行內 UI：模型在一般回答裡用 `<ui>` 區塊寫出 `kt.ui` 元件（表格、圖表、示意圖、數據、分頁、輸入、按鈕）。實作：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 與 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
+行內 UI：模型在一般回答裡用 `<ui>` 區塊寫出 `kt.ui` 元件（表格、圖表、示意圖、數據、分頁、輸入、按鈕）。實作：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 與 `src/kohakuterrarium/builtins/kt_ui/markup/`。
 
 ### 行為
 
 - 連著的用戶端回報 `kt.ui` 時（送出 `client_hello` 後的網頁介面、Rich CLI 與 TUI），外掛在 `## Presenting your answer` 加入行內元件的部分：各元件何時使用、寫法、常用元件的屬性與一個範例。較少用的元件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名稱；`info("ui:<name>")` 回傳它們的屬性與範例。模型不能呼叫 `info` 時，每個元件都會完整寫出。無頭的生物不會得到這個部分。
-- 無法轉換或驗證的區塊會畫成錯誤框；下一次模型請求帶一則註記，寫明是哪個區塊與它的錯誤，並附上錯誤提到的每個元件的屬性（與一個範例）。
+- 區塊的讀法很寬容，一個錯誤只影響它所在的部分（見[區塊可以怎麼寫](../guides/chat-widgets.md#區塊可以怎麼寫)）。有部分沒有送達使用者，或區塊沒有 `</ui>` 時，下一次模型請求會帶一則註記說明，並附上相關元件的屬性（與一個範例）。
 - 按鈕或表單的 `send` 會把文字作為使用者的下一則訊息送出。
 
 這個外掛沒有選項（舊的 `default_surface` 選項會被接受並忽略）。見[聊天小工具指南](../guides/chat-widgets.md#行內-ui)。

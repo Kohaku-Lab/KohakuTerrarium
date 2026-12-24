@@ -73,7 +73,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit); below it with an engine that knows no keys |
 | `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
-| `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |
+| `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup.split_message`); lines that may open a block are held back until decided |
 | `ui/block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
 | `ui/slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change; only props and data that changed are sent |
 | `ui/components.py` | The terminal form of every kt.ui component, put together from the modules below |

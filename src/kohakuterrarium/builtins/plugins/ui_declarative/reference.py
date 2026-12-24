@@ -4,9 +4,10 @@ The component list is generated from ``kt_ui/components.py`` so the prompt
 cannot drift from what the validator accepts.
 """
 
-from kohakuterrarium.builtins.kt_ui.components import COMPONENTS, Prop
-from kohakuterrarium.builtins.kt_ui.markup_lex import RAW_CHILD, TEXT_CHILD
+from kohakuterrarium.builtins.kt_ui.components import COMPONENTS, ICONS, Prop
+from kohakuterrarium.builtins.kt_ui.markup.lex import RAW_CHILD, TEXT_CHILD
 
+TONES = COMPONENTS["badge"].props["tone"].choices
 _INTRO = """### Inline components
 
 This chat draws UI components that you write directly in your reply. Use them in your normal answers whenever the content has shape, so the user sees it instead of reading it:
@@ -34,16 +35,15 @@ _MIX_LINE = (
 )
 
 _SYNTAX = """#### Writing a block
-- A block starts with `<ui>` at the start of a line and ends with `</ui>`. Root attributes: `title="…"`, `layout="page"` for a wide view.
+- A block starts with `<ui>` at the start of a line. End every block with `</ui>` on a line of its own before you go on with Markdown. Root attributes: `title="…"`, `layout="page"` for a wide view.
 - `<state a={1} b="x"/>` declares values that inputs change; `<let total={a * 2}/>` declares computed values. Both go directly inside `<ui>`.
 - Attributes: `name="text"` (may contain `{expr}`), `name={expr}` (a number, `[list]`, `{key: value}` object, or an expression over state), or a bare `name` for true.
-- Text between tags is content: `<text>Markdown with {expr}</text>`, `<stat label="Each">{fmt(each, 2)}</stat>`, `<button send="…">Label</button>`. `code`, `diagram`, `math`, `copy` and `html` take raw text. Write `{{` for a literal brace.
-- List components take their entries as attributes, never as child tags: `items={[…]}` (`steps`, `timeline`, `tree`, `gallery`, `compare`, `list`), `fields={[…]}` (`kv`), `columns={[…]}` and `rows={[…]}` (`table`), `options={[…]}` (`select`, `radio`, `quiz`).
-- `src` is a file path in your working directory: a picture for `image` and `gallery`; CSV, TSV or JSON for `table` and `chart`, in place of `rows` or `series`.
-- Several top-level components stack vertically."""
+- Text between tags is content: `<text>Markdown with {expr}</text>`, `<stat label="Each">{fmt(each, 2)}</stat>`, `<button send="…">Label</button>`. `code`, `diagram`, `math`, `copy` and `html` take raw text; close `<html>` too.
+- Lists are attributes: `items={[…]}`, `fields={[…]}`, `rows={[…]}`, `options={[…]}`.
+- `src` is a file path in your working directory: a picture for `image` and `gallery`; CSV, TSV or JSON for `table` and `chart`, in place of `rows` or `series`."""
 
 _EXPRESSIONS = """#### Expressions
-Numbers, strings, `true false null`, `[lists]`, `{key: value}`; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `fmt(x, 2)` adds thousands separators; `pct(0.25)` is `25%`."""
+Numbers, strings, lists, objects; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `range(5).map(i => i * rate)` makes a list; `fmt(x, 2)` groups thousands; `pct(0.25)` is `25%`."""
 
 _EXAMPLE = """#### Example
 <ui title="Plan cost">
@@ -53,7 +53,8 @@ _EXAMPLE = """#### Example
   <slider label="Seats" bind="seats" min={1} max={50}/>
   <radio label="Plan" bind="plan" options={["team", "business"]}/>
 </grid>
-<stat label="Monthly">${fmt(seats * price)}</stat>
+<stat label="Monthly" tone={seats * price > 500 ? "warning" : "success"}>${fmt(seats * price)}</stat>
+<table columns={["plan", {key: "seat", label: "Per seat", format: "currency"}]} rows={[["Team", 29], ["Business", 49]]}/>
 <chart kind="bar" labels={["Team", "Business"]} series={[{name: "per month", data: [seats * 29, seats * 49]}]}/>
 <diagram>
 graph LR
@@ -83,12 +84,16 @@ _NODE_ITEM_HINTS = {
 _HIDDEN = {"button": {"send", "message", "data"}, "form": {"send", "message", "data"}}
 
 
-def _prop_text(component: str, name: str, prop: Prop) -> str | None:
+def _prop_text(component: str, name: str, prop: Prop, brief: bool) -> str | None:
     if name in _HIDDEN.get(component, ()):
         return None
     if prop.kind in ("children", "tabs", "child"):
         return None
-    if prop.kind == "enum":
+    if prop.choices == ICONS and component != "icon":
+        shown = "a name of `icon`"
+    elif prop.choices == TONES and brief:
+        shown = "TONE"
+    elif prop.kind == "enum":
         shown = "|".join(prop.choices)
     elif prop.kind in ("int", "num") and prop.low is not None:
         shown = f"{prop.low:g}-{prop.high:g}" if prop.high is not None else "num"
@@ -161,13 +166,14 @@ EXAMPLES = {
 }
 
 
-def component_line(name: str) -> str:
-    """One reference line for a component: its props, text child and children."""
+def component_line(name: str, brief: bool = False) -> str:
+    """One reference line for a component: its props, text child and children. ``brief``
+    names the tones instead of listing them."""
     component = COMPONENTS[name]
     parts = [
         text
         for key, prop in component.props.items()
-        if (text := _prop_text(name, key, prop)) is not None
+        if (text := _prop_text(name, key, prop, brief)) is not None
     ]
     if name in ("button", "form"):
         parts.append("send: text sent as the user's message")
@@ -183,10 +189,9 @@ def component_line(name: str) -> str:
     return f"- `{name}`" + (": " + "; ".join(parts) if parts else "")
 
 
-def component_lines(names: list[str] | None = None) -> list[str]:
-    """Reference lines for ``names`` (every component by default), in spec order."""
-    wanted = set(COMPONENTS) if names is None else set(names)
-    return [component_line(name) for name in COMPONENTS if name in wanted]
+def component_lines(names: list[str]) -> list[str]:
+    """Brief reference lines for ``names``, in spec order."""
+    return [component_line(name, brief=True) for name in COMPONENTS if name in names]
 
 
 def component_doc(name: str) -> str | None:
@@ -214,8 +219,8 @@ def inline_ui_section(on_demand: bool = True, html: bool = True) -> str:
     shown = [n for n in COMPONENTS if html or n != "html"]
     inline = [n for n in shown if not (on_demand and n in ON_DEMAND)]
     components = (
-        "#### Components (* required; every component also takes `visible`)\n"
-        + "\n".join(component_lines(inline))
+        "#### Components (* required; every component also takes `visible`; "
+        f"TONE is {'|'.join(TONES)})\n" + "\n".join(component_lines(inline))
     )
     if on_demand:
         names = ", ".join(f"`{n}`" for n in shown if n in ON_DEMAND)
@@ -228,7 +233,10 @@ def inline_ui_section(on_demand: bool = True, html: bool = True) -> str:
     syntax = (
         _SYNTAX
         if html
-        else _SYNTAX.replace("`math`, `copy` and `html`", "`math` and `copy`")
+        else _SYNTAX.replace(
+            "`math`, `copy` and `html` take raw text; close `<html>` too",
+            "`math` and `copy` take raw text",
+        )
     )
     return "\n\n".join([intro, syntax, components, _EXPRESSIONS, _EXAMPLE])
 

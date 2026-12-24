@@ -11,7 +11,7 @@ import { ElMessageBox } from "element-plus"
 
 import { installExternalLinkGuard } from "@/platform/links/openLinks.js"
 
-import { convertMarkup } from "./markup.js"
+import { readMarkup } from "./markup/index.js"
 import { dateText } from "./runtime.js"
 import UiTimer from "./UiTimer.vue"
 import UiTree from "./UiTree.vue"
@@ -59,9 +59,9 @@ describe("kt.ui html", () => {
 
   it("shows a placeholder while the html is still being written, never half a document", async () => {
     const source = "<ui><text>a</text><html><div>half"
-    const spec = convertMarkup(source, { holdOpenHtml: true })
+    const { spec } = readMarkup(source, { streaming: true })
     expect(spec.root.children[1]).toEqual({ type: "html", source: "" })
-    expect(convertMarkup(source).root.children[1].source).toBe("<div>half")
+    expect(readMarkup(source).spec.root.children[1].source).toBe("<div>half")
     const { w } = mountSpec(spec.root, {}, { streaming: true })
     await flushPromises()
     expect(w.find('[data-test="app-frame-iframe"]').exists()).toBe(false)
@@ -69,7 +69,7 @@ describe("kt.ui html", () => {
   })
 
   it("ends at its own matching close tag, so a whole document with html tags stays inside", () => {
-    const spec = convertMarkup(
+    const { spec } = readMarkup(
       "<ui><html><html><body>x</body></html></html><text>after</text></ui>",
     )
     expect(spec.root.children).toEqual([

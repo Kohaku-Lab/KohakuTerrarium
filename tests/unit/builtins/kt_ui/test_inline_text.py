@@ -34,13 +34,9 @@ def test_a_closed_block_renders_while_streaming():
     assert "Each: 40.00" in out and PLACEHOLDER not in out
 
 
-def test_a_broken_block_shows_a_short_reason():
-    out = inline_ui_text('<ui><stat label="x"/></ui>')
-    assert out.startswith("\n_[UI block could not be shown: ")
-    assert "value: is required" in out
-    long = "<ui><card>" + "".join(f"<slider bind='g{i}'/>" for i in range(30))
-    reason = inline_ui_text(long + "</card></ui>")
-    assert reason.endswith("…]_\n") and len(reason) < 260
+def test_a_part_that_says_nothing_leaves_a_mark_and_the_rest_is_there():
+    out = inline_ui_text('<ui><tree/><stat label="x" value="1"/></ui>')
+    assert "[tree: ?]" in out and "x: 1" in out
 
 
 def test_body_with_backticks_uses_a_tilde_fence():
