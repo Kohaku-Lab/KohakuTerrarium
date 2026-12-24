@@ -5,7 +5,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { formatTokens } from "@/features/session/model/status/statusModel"
+import { formatTokens } from "@/design/format/usage"
 import { costIn, hasCost } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
