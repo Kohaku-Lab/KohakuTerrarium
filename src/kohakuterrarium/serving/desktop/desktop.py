@@ -132,13 +132,15 @@ def _set_icon_windows(icon_path: Path) -> None:
         if not icon_path.exists():
             return
         user32 = ctypes.windll.user32
-        hicon = user32.LoadImageW(None, str(icon_path), 1, 0, 0, 0x00000010)
-        if not hicon:
-            return
         hwnd = user32.FindWindowW(None, "KohakuTerrarium")
-        if hwnd:
-            user32.SendMessageW(hwnd, 0x0080, 0, hicon)
-            user32.SendMessageW(hwnd, 0x0080, 1, hicon)
+        if not hwnd:
+            return
+        # WM_SETICON takes a small icon (title bar) and a large one (taskbar).
+        for kind, metric in ((0, 49), (1, 11)):
+            side = user32.GetSystemMetrics(metric)
+            hicon = user32.LoadImageW(None, str(icon_path), 1, side, side, 0x00000010)
+            if hicon:
+                user32.SendMessageW(hwnd, 0x0080, kind, hicon)
     except Exception:
         pass
 
@@ -400,8 +402,8 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     webview = _load_webview()
     configure_webview_settings(webview)
     icons_dir = Path(__file__).parents[2] / "app_icons"
-    icon_ico = icons_dir / "window.ico"
-    icon_png = icons_dir / "window.png"
+    icon_ico = icons_dir / "app.ico"
+    icon_png = icons_dir / "app.png"
     if sys.platform == "win32":
         _set_windows_app_id()
     own = _OwnServer()

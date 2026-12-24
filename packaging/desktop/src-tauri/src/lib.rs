@@ -58,7 +58,13 @@ fn deliver_deep_link(app: &tauri::AppHandle, url: String) {
     }
 }
 
+/// The id a Linux desktop knows the windows by; the desktop file carries the same name.
+#[cfg(target_os = "linux")]
+const LINUX_APP_ID: &str = "KohakuTerrarium";
+
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    glib::set_prgname(Some(LINUX_APP_ID));
     development::initialize().expect("invalid desktop development configuration");
     let headless = smoke::output_path().is_some();
     let mut builder = tauri::Builder::default();
