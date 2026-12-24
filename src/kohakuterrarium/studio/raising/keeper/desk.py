@@ -1,0 +1,158 @@
+"""What the tools of the keeper work with: the one creature it raises."""
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.loader import ModuleLoader
+from kohakuterrarium.errors import InvalidRequestError, KTError
+from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
+from kohakuterrarium.studio.editors.creature_files import own_files
+from kohakuterrarium.studio.manage.know import guide
+from kohakuterrarium.studio.raising.keeper.offers import offers
+
+DESK_KEY = "raising.keeper"
+SECTION = "raising.keeper"
+RESULT_CHARS = 600
+
+
+class KeeperDesk:
+    """The way of the keeper to its creature.
+
+    ``raising`` is the :class:`~kohakuterrarium.studio.raising.sessions.Raising` of it.
+    """
+
+    def __init__(self, raising: Any) -> None:
+        self._raising = raising
+
+    @property
+    def folder(self) -> Path:
+        return self._raising.folder
+
+    def section(self) -> str:
+        """The part of the system prompt that says which creature it is."""
+        return (
+            "## The creature you raise\n\n"
+            f"Its folder is `{self._shown()}/`; `config.yaml` is in there."
+        )
+
+    def _shown(self) -> str:
+        try:
+            return self.folder.relative_to(self._raising.workspace).as_posix()
+        except ValueError:
+            return self.folder.as_posix()
+
+    # ── looking ──────────────────────────────────────────────────
+
+    async def look(self) -> str:
+        """Its files, what it can do with them, and what is wrong with them."""
+        files = await asyncio.to_thread(own_files, self.folder)
+        lines = [f"Files in {self._shown()}/:"]
+        lines += [f"- {one.relative_to(self.folder).as_posix()}" for one in files]
+        try:
+            config = await asyncio.to_thread(load_agent_config, self.folder)
+        except KTError as exc:
+            return "\n".join([*lines, "", f"KT cannot load it: {exc}"])
+        await self._raising.open("trial")
+        fault = (await self._raising.look())["trial"]["fault"]
+        if fault:
+            return "\n".join([*lines, "", f"KT cannot load it: {fault}"])
+        agent = await self._trial_agent()
+        lines += ["", f"Name: {config.name}", f"Model: {agent.llm_identifier()}"]
+        lines.append(_listed("Tools", agent.registry.list_tools()))
+        lines.append(
+            _listed("Sub-agents", agent.subagent_manager.list_subagents() or [])
+        )
+        lines.append(
+            _listed("Triggers", [one.name or one.type for one in config.triggers])
+        )
+        notes = [f"- {one}" for one in agent.config_notes]
+        said = ["What KT could not use:", *notes] if notes else ["Nothing is wrong."]
+        return "\n".join([*lines, "", *said])
+
+    async def _trial_agent(self) -> Any:
+        record = await self._raising.record()
+        return self._raising.live(record.trial).agent
+
+    async def offers(self, kind: str, words: str) -> str:
+        return await asyncio.to_thread(offers, self._raising.workspace, kind, words)
+
+    # ── trying ───────────────────────────────────────────────────
+
+    async def say(self, text: str, *, fresh: bool) -> ToolResult:
+        """Give the trial one message, and tell what it did and answered."""
+        if fresh:
+            await self._raising.start_over("trial")
+        creature = await self._raising.open("trial")
+        trial = (await self._raising.look())["trial"]
+        if trial["fault"]:
+            return ToolResult(
+                error=f"KT cannot load the changed creature: {trial['fault']}"
+            )
+        if not trial["current"]:
+            return ToolResult(
+                error="The user is trying the creature right now, so it still has its "
+                "old files. Try again when it has answered."
+            )
+        result = await creature.run(text, raise_on_error=False)
+        lines = [f"[{_call(one)}]" for one in result.tool_calls]
+        lines.append(result.text.strip() or "(it said nothing)")
+        if not result.ok:
+            lines.append(f"The turn ended with {result.status}: {result.error or ''}")
+        return ToolResult(output="\n".join(lines), exit_code=0 if result.ok else 1)
+
+    async def use_tool(self, name: str, args: dict[str, Any]) -> ToolResult:
+        """Call a tool of the creature's own code once, without a model."""
+        config = await asyncio.to_thread(load_agent_config, self.folder)
+        entry = next((one for one in config.tools if one.name == name), None)
+        if entry is None or not entry.module:
+            own = [one.name for one in config.tools if one.module]
+            raise InvalidRequestError(
+                f"The config has no own tool {name!r}. It has: {', '.join(own) or 'none'}"
+            )
+        works_in = (await self._raising.look())["trial"]["works_in"]
+        return await asyncio.to_thread(
+            _use, self.folder, entry, args, Path(works_in), config.name
+        )
+
+    # ── its name ─────────────────────────────────────────────────
+
+    async def rename(self, name: str, description: str) -> str:
+        await self._raising.rename(name, description)
+        return f"It is {name} now, in {self._shown()}/. Use that path from here on."
+
+    # ── the guide ────────────────────────────────────────────────
+
+    async def guide(self, at: str, words: str) -> str:
+        if words:
+            found, _best = await asyncio.to_thread(guide.search, guide.ENGLISH, words)
+            return found
+        name = at.strip("/").removeprefix("guide/")
+        if not name or name == "guide":
+            return await asyncio.to_thread(guide.contents, guide.ENGLISH)
+        return await asyncio.to_thread(guide.read, guide.ENGLISH, name)
+
+
+def _listed(what: str, names: list[str]) -> str:
+    return f"{what}: {', '.join(sorted(names)) or 'none'}"
+
+
+def _call(activity: Any) -> str:
+    """One line for a tool call of a turn: what was called or how it ended."""
+    return f"{activity.kind} {' '.join(activity.detail.split())}"[:RESULT_CHARS]
+
+
+def _use(
+    folder: Path, entry: Any, args: dict[str, Any], works_in: Path, name: str
+) -> ToolResult:
+    """Load the tool as the creature would and call it in an event loop of its own."""
+    works_in.mkdir(parents=True, exist_ok=True)
+    tool = ModuleLoader(folder).load_instance(
+        entry.module, entry.class_name, entry.type, entry.options
+    )
+    context = ToolContext(agent_name=name, session=None, working_dir=works_in)
+    return asyncio.run(tool.execute(args, context))
+
+
+__all__ = ["DESK_KEY", "SECTION", "KeeperDesk"]
