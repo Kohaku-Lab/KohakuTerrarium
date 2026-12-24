@@ -5,7 +5,7 @@ import time
 
 from kohakuterrarium.builtins.plugins.browser import retired as retired_module
 from kohakuterrarium.builtins.plugins.browser.retired import RetiredSessions
-from tests.unit.browser.test_session import make
+from tests.helpers.browser_session import make
 
 
 async def launched(tmp_path, **kwargs):

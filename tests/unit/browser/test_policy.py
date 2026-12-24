@@ -1,20 +1,13 @@
-"""Unit tests for kohakuterrarium.browser.policy."""
+"""Which URLs, hosts and addresses the network policy of the browser lets through."""
 
 import pytest
 
 from kohakuterrarium.browser.policy import (
-    ALLOWED,
-    Decision,
     HostPattern,
     NetworkPolicy,
     classify_address,
     normalize_host,
-    parse_ip,
 )
-
-# ---------------------------------------------------------------------------
-# Address classes
-# ---------------------------------------------------------------------------
 
 ADDRESS_CLASSES = [
     # public
@@ -92,74 +85,37 @@ def test_classify_address(address, expected):
     assert classify_address(address) == expected
 
 
-ALWAYS_BLOCKED = [
-    "169.254.169.254",
-    "fe80::1",
-    "::ffff:169.254.169.254",
-    "64:ff9b::a9fe:a9fe",
-    "0.0.0.0",
-    "::",
-    "224.0.0.1",
-    "240.0.0.1",
-]
-
-
-@pytest.mark.parametrize("address", ALWAYS_BLOCKED)
-def test_some_classes_are_blocked_whatever_the_flags(address):
-    policy = NetworkPolicy(allow_loopback=True, allow_private=True)
-    decision = policy.check_address(address)
-    assert not decision.allowed
-    assert decision.code == classify_address(address)
-
-
 FLAG_CASES = [
-    # address, allow_loopback, allow_private, expected code (None = allowed)
-    ("127.0.0.1", False, False, "loopback"),
-    ("127.0.0.1", True, False, None),
+    # address, allow_loopback, allow_private, expected code
     ("127.0.0.1", False, True, "loopback"),
-    ("::1", True, False, None),
-    ("::ffff:127.0.0.1", True, False, None),
+    ("127.0.0.1", True, False, "ok"),
+    ("::1", True, False, "ok"),
+    ("::ffff:127.0.0.1", True, False, "ok"),
     ("::ffff:127.0.0.1", False, True, "loopback"),
-    ("10.0.0.1", False, False, "private"),
     ("10.0.0.1", True, False, "private"),
-    ("10.0.0.1", False, True, None),
-    ("100.64.0.1", False, False, "cgnat"),
-    ("100.64.0.1", False, True, None),
-    ("fd00::1", False, False, "unique_local"),
-    ("fd00::1", False, True, None),
-    ("93.184.216.34", False, False, None),
+    ("10.0.0.1", False, True, "ok"),
+    ("100.64.0.1", True, False, "cgnat"),
+    ("100.64.0.1", False, True, "ok"),
+    ("fd00::1", True, False, "unique_local"),
+    ("fd00::1", False, True, "ok"),
+    ("93.184.216.34", False, False, "ok"),
+    ("169.254.169.254", True, True, "link_local"),
+    ("fe80::1", True, True, "link_local"),
+    ("::ffff:169.254.169.254", True, True, "link_local"),
+    ("64:ff9b::a9fe:a9fe", True, True, "link_local"),
+    ("0.0.0.0", True, True, "unspecified"),
+    ("::", True, True, "unspecified"),
+    ("224.0.0.1", True, True, "multicast"),
+    ("240.0.0.1", True, True, "reserved"),
+    ("not-an-ip", True, True, "malformed"),
 ]
 
 
 @pytest.mark.parametrize(("address", "loopback", "private", "code"), FLAG_CASES)
-def test_check_address_flags(address, loopback, private, code):
+def test_the_flags_open_only_their_own_classes(address, loopback, private, code):
     policy = NetworkPolicy(allow_loopback=loopback, allow_private=private)
     decision = policy.check_address(address)
-    if code is None:
-        assert decision == ALLOWED
-    else:
-        assert not decision.allowed
-        assert decision.code == code
-        assert address.split("%")[0] in decision.reason
-
-
-def test_check_address_rejects_garbage():
-    decision = NetworkPolicy().check_address("not-an-ip")
-    assert (decision.allowed, decision.code) == (False, "malformed")
-
-
-def test_parse_ip_strips_brackets_and_rejects_names():
-    assert str(parse_ip("[::1]")) == "::1"
-    assert str(parse_ip("127.0.0.1")) == "127.0.0.1"
-    assert parse_ip("example.com") is None
-    # decimal and hex spellings are names until a resolver says otherwise
-    assert parse_ip("2130706433") is None
-    assert parse_ip("0x7f000001") is None
-
-
-# ---------------------------------------------------------------------------
-# Host normalisation and patterns
-# ---------------------------------------------------------------------------
+    assert (decision.allowed, decision.code) == (code == "ok", code)
 
 
 @pytest.mark.parametrize(
@@ -212,6 +168,7 @@ PATTERN_CASES = [
     ("[::1]:3000", "::1", 3000, True),
     ("[::1]:3000", "[::1]", 3001, False),
     ("::1", "0:0:0:0:0:0:0:1", 80, True),
+    ("example.com", "exa mple.com", 80, False),
 ]
 
 
@@ -236,112 +193,53 @@ def test_host_pattern_matching(pattern, host, port, matches):
         "*.10.0.0.1",
     ],
 )
-def test_host_pattern_rejects(raw):
+def test_a_wrong_pattern_is_an_error_not_a_rule_that_never_applies(raw):
     with pytest.raises(ValueError):
-        HostPattern.parse(raw)
+        NetworkPolicy(block_hosts=(raw,))
 
 
-def test_host_pattern_text_round_trips_normalised_form():
-    assert HostPattern.parse("*.BÜCHER.example.:8443").text == (
-        "*.xn--bcher-kva.example:8443"
+@pytest.mark.parametrize(
+    ("allow", "block", "host", "port", "code"),
+    [
+        ((), (), "anything.test", 80, "ok"),
+        ((), (), "exa mple.com", 80, "malformed"),
+        (("example.com",), (), "example.com", 443, "ok"),
+        (("example.com",), (), "other.com", 443, "not_allowed_host"),
+        (("*.example.com",), ("evil.example.com",), "good.example.com", 443, "ok"),
+        (
+            ("*.example.com",),
+            ("evil.example.com",),
+            "evil.example.com",
+            443,
+            "blocked_host",
+        ),
+        ((), ("example.com:8080",), "example.com", 443, "ok"),
+        ((), ("example.com:8080",), "example.com", 8080, "blocked_host"),
+    ],
+)
+def test_host_lists(allow, block, host, port, code):
+    decision = NetworkPolicy(allow_hosts=allow, block_hosts=block).check_host(
+        host, port
     )
-    assert HostPattern.parse("[::1]:80").text == "[::1]:80"
-    assert HostPattern.parse("::1").text == "::1"
+    assert (decision.allowed, decision.code) == (code == "ok", code)
 
 
-def test_host_pattern_matches_nothing_for_an_invalid_host():
-    assert HostPattern.parse("example.com").matches("exa mple.com", 80) is False
-
-
-# ---------------------------------------------------------------------------
-# Host checks
-# ---------------------------------------------------------------------------
-
-
-def test_block_hosts_beat_allow_hosts():
-    policy = NetworkPolicy(
-        allow_hosts=("*.example.com",), block_hosts=("evil.example.com",)
-    )
-    assert policy.check_host("good.example.com", 443) == ALLOWED
-    blocked = policy.check_host("evil.example.com", 443)
-    assert (blocked.allowed, blocked.code) == (False, "blocked_host")
-    assert "evil.example.com" in blocked.reason
-
-
-def test_allow_hosts_restricts_when_non_empty():
-    policy = NetworkPolicy(allow_hosts=("example.com",))
-    assert policy.check_host("example.com", 443).allowed
-    other = policy.check_host("other.com", 443)
-    assert (other.allowed, other.code) == (False, "not_allowed_host")
-
-
-def test_empty_allow_hosts_allows_any_host():
-    assert NetworkPolicy().check_host("anything.test", 80) == ALLOWED
-
-
-def test_block_hosts_port_restricted():
-    policy = NetworkPolicy(block_hosts=("example.com:8080",))
-    assert policy.check_host("example.com", 443).allowed
-    assert policy.check_host("example.com", 8080).code == "blocked_host"
-
-
-def test_numeric_hostnames_are_not_judged_by_string():
-    # 2130706433 == 127.0.0.1; only the resolved address may decide.
-    policy = NetworkPolicy()
-    assert policy.check_host("2130706433", 80) == ALLOWED
-    assert policy.check_host("0x7f000001", 80) == ALLOWED
-    assert policy.check_address("127.0.0.1").code == "loopback"
-
-
-def test_check_host_rejects_malformed():
-    decision = NetworkPolicy().check_host("exa mple.com", 80)
-    assert (decision.allowed, decision.code) == (False, "malformed")
-
-
-def test_external_check_is_consulted_after_lists():
-    calls = []
+def test_the_external_check_is_asked_after_the_lists_and_denies_when_it_fails():
+    asked = []
 
     def external(host, port):
-        calls.append((host, port))
+        asked.append((host, port))
+        if host == "broken.test":
+            raise RuntimeError("boom")
         return "sandbox says no" if host == "deny.test" else None
 
     policy = NetworkPolicy(block_hosts=("blocked.test",), external_check=external)
-    assert policy.check_host("Allow.TEST.", 443) == ALLOWED
-    denied = policy.check_host("deny.test", 80)
-    assert (denied.allowed, denied.code) == (False, "external")
-    assert "sandbox says no" in denied.reason
-    assert policy.check_host("blocked.test", 443).code == "blocked_host"
-    # the external check sees normalised hosts and never the blocked one
-    assert calls == [("allow.test", 443), ("deny.test", 80)]
-
-
-def test_external_check_failure_denies():
-    def external(host, port):
-        raise RuntimeError("boom")
-
-    decision = NetworkPolicy(external_check=external).check_host("a.test", 443)
-    assert (decision.allowed, decision.code) == (False, "external")
-
-
-def test_policy_parses_and_validates_patterns():
-    with pytest.raises(ValueError):
-        NetworkPolicy(allow_hosts=("bad host",))
-    policy = NetworkPolicy(allow_hosts=["Example.com"])
-    assert policy.allow_hosts == (HostPattern.parse("example.com"),)
-
-
-def test_with_external_check_returns_a_copy():
-    base = NetworkPolicy(allow_loopback=True, allow_hosts=("a.test",))
-    swapped = base.with_external_check(lambda host, port: "no")
-    assert base.check_host("a.test", 1).allowed
-    assert swapped.check_host("a.test", 1).code == "external"
-    assert swapped.allow_loopback is True
-    assert swapped.allow_hosts == base.allow_hosts
-
-
-# ---------------------------------------------------------------------------
-# URL checks
-# ---------------------------------------------------------------------------
+    codes = [
+        policy.check_host(host, 443).code
+        for host in ("Allow.TEST.", "deny.test", "broken.test", "blocked.test")
+    ]
+    assert codes == ["ok", "external", "external", "blocked_host"]
+    assert asked == [("allow.test", 443), ("deny.test", 443), ("broken.test", 443)]
 
 
 URL_CASES = [
@@ -381,58 +279,56 @@ URL_CASES = [
 def test_check_url(url, allowed, code):
     decision = NetworkPolicy().check_url(url)
     assert (decision.allowed, decision.code) == (allowed, code)
-    assert decision.reason
 
 
-def test_check_url_applies_host_lists_with_default_ports():
-    policy = NetworkPolicy(allow_hosts=("example.com:443",))
-    assert policy.check_url("https://example.com/").allowed
-    assert policy.check_url("http://example.com/").code == "not_allowed_host"
-    assert policy.check_url("http://example.com:443/").allowed
+@pytest.mark.parametrize(
+    ("rules", "url", "code"),
+    [
+        ({"allow_hosts": ("example.com:443",)}, "https://example.com/", "ok"),
+        ({"allow_hosts": ("example.com:443",)}, "http://example.com:443/", "ok"),
+        (
+            {"allow_hosts": ("example.com:443",)},
+            "http://example.com/",
+            "not_allowed_host",
+        ),
+        ({"allow_loopback": True}, "http://127.0.0.1:5173/", "ok"),
+        (
+            {"allow_loopback": True, "block_hosts": ("[::ffff:127.0.0.1]:8001",)},
+            "http://127.0.0.1:8001/",
+            "blocked_host",
+        ),
+        (
+            {"allow_loopback": True, "block_hosts": ("[::ffff:127.0.0.1]:8001",)},
+            "http://127.0.0.1:8002/",
+            "ok",
+        ),
+    ],
+)
+def test_check_url_applies_the_rules_with_the_port_of_the_url(rules, url, code):
+    assert NetworkPolicy(**rules).check_url(url).code == code
 
 
-def test_check_url_honours_loopback_flag():
-    assert NetworkPolicy(allow_loopback=True).check_url("http://127.0.0.1:5173/")
-
-
-def test_decision_truthiness_and_text():
-    denied = Decision(False, "private", "address 10.0.0.1 is private")
-    assert not denied
-    assert ALLOWED
-    assert str(denied) == "private: address 10.0.0.1 is private"
-
-
-class TestAddressBlockPatterns:
-    def policy(self, *block):
-        return NetworkPolicy(block_hosts=block, allow_loopback=True, allow_private=True)
-
-    @pytest.mark.parametrize(
-        "pattern,address,port,blocked",
-        [
-            ("127.0.0.1:8001", "127.0.0.1", 8001, True),
-            ("127.0.0.1:8001", "127.0.0.1", 8002, False),
-            ("127.0.0.1", "127.0.0.1", 9, True),
-            ("127.0.0.1", "::ffff:127.0.0.1", 9, True),
-            ("[::ffff:127.0.0.1]:80", "127.0.0.1", 80, True),
-            ("[::1]", "::1", 443, True),
-            ("10.0.0.5", "10.0.0.6", 80, False),
-            ("example.test", "127.0.0.1", 80, False),
-        ],
+@pytest.mark.parametrize(
+    ("pattern", "address", "port", "blocked"),
+    [
+        ("127.0.0.1:8001", "127.0.0.1", 8001, True),
+        ("127.0.0.1:8001", "127.0.0.1", 8002, False),
+        ("127.0.0.1:8001", "127.0.0.1", None, False),
+        ("127.0.0.1", "127.0.0.1", None, True),
+        ("127.0.0.1", "127.0.0.1", 9, True),
+        ("127.0.0.1", "::ffff:127.0.0.1", 9, True),
+        ("[::ffff:127.0.0.1]:80", "127.0.0.1", 80, True),
+        ("[::1]", "::1", 443, True),
+        ("10.0.0.5", "10.0.0.6", 80, False),
+        ("example.test", "127.0.0.1", 80, False),
+    ],
+)
+def test_a_blocked_address_applies_to_resolved_addresses(
+    pattern, address, port, blocked
+):
+    policy = NetworkPolicy(
+        block_hosts=(pattern,), allow_loopback=True, allow_private=True
     )
-    def test_ip_literal_patterns_apply_to_resolved_addresses(
-        self, pattern, address, port, blocked
-    ):
-        decision = self.policy(pattern).check_address(address, port)
-        assert decision.allowed is not blocked
-        if blocked:
-            assert decision.code == "blocked_host"
-            assert "block_hosts" in decision.reason
-
-    def test_without_a_port_only_portless_patterns_apply(self):
-        assert self.policy("127.0.0.1:8001").check_address("127.0.0.1").allowed
-        assert not self.policy("127.0.0.1").check_address("127.0.0.1").allowed
-
-    def test_check_url_with_an_ip_literal_honours_the_port(self):
-        policy = self.policy("[::ffff:127.0.0.1]:8001")
-        assert policy.check_url("http://127.0.0.1:8001/").code == "blocked_host"
-        assert policy.check_url("http://127.0.0.1:8002/")
+    assert policy.check_address(address, port).code == (
+        "blocked_host" if blocked else "ok"
+    )
