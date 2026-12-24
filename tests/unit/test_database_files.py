@@ -29,6 +29,8 @@ SQLITE = {
 VAULT = {
     "session/readonly/metadata.py",
     "session/repair/mend.py",
+    # A copy that is still being made.
+    "session/run_sync/leave_out.py",
     "session/search/index.py",
     "session/search/tables/inside.py",
     "session/search/tables/previous.py",
