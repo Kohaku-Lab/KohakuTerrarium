@@ -36,7 +36,7 @@ import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
-import { sessionStopRequest } from "@/features/graph/dock/details/deleteRequests"
+import { sessionStopRequest } from "@/features/graph/details/deleteRequests"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"
 

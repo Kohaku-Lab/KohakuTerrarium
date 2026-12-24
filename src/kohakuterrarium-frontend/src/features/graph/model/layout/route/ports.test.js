@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import { DIRECTIONS, portPoint, portSide, withPorts } from "@/features/graph/model/ports"
-import { portRoutes } from "./ports"
+import { groupBackdrops } from "@/features/graph/model/layout/place/elk"
+import { portRoutes, withHeadroom } from "./ports"
 
 const creature = (x, y, height = 76) => ({ x, y, width: 208, height })
 const channel = (x, y) => ({ x, y, width: 152, height: 34 })
@@ -100,4 +101,26 @@ describe("direct lines, which only say who may write to whom", () => {
     }
     expect(column("lead>x")).toBe(column("lead>y"))
   })
+})
+
+it("lines into a member of a group pass below the head of the group", () => {
+  const boxes = new Map([
+    ["lead", creature(300, 0)],
+    ["a", creature(0, 300)],
+    ["ch", channel(328, 220)],
+  ])
+  const team = [...boxes.keys()].map((id) => ({ id, kind: id === "ch" ? "channel" : "creature" }))
+  const edges = [
+    { id: "lead-ch", kind: "channel", mode: "listen", source: "lead", target: "ch" },
+    { id: "a-lead", kind: "wire", source: "a", target: "lead" },
+  ]
+  const own = { id: "g", creatureIds: ["lead"], channelIds: [] }
+  const groups = withHeadroom([own], "down")
+  const lines = withPorts({ nodes: team, edges }, boxes, "down")
+  const routes = portRoutes(lines, boxes, new Map(), "down", { groups })
+  const [frame] = groupBackdrops(groups, boxes)
+  const head = { ...frame, height: 36 }
+  for (const [id, points] of routes)
+    for (const [i, p] of points.slice(1).entries())
+      expect(through([points[i], p], head), `${id} over the head`).toBe(false)
 })

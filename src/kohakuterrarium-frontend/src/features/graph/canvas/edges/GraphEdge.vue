@@ -21,6 +21,7 @@ import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { floatingPath, nodeBox } from "@/features/graph/model/layout/route/floating"
 import { arrowHead, arrowSize, curvedPath, headsOf, straightPath } from "@/features/graph/model/layout/route/lines"
 import { roundedPath, routeMidpoint } from "@/features/graph/model/layout/route/route"
+import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -32,6 +33,7 @@ const props = defineProps({
   data: { type: Object, default: () => ({}) },
 })
 
+const { t } = useI18n()
 const PULSE_MS = 900
 const STRAIGHT_WIDTH = 5
 
@@ -99,9 +101,9 @@ const label = computed(() => {
   if (d.label) return d.label
   if (d.count > 1) return `×${d.count}`
   if (!(props.selected || d.lit) || d.told) return ""
-  if (d.kind === "wire") return d.prompt ? "wire · prompt" : d.withContent === false ? "wire · ping" : "wire"
+  if (d.kind === "wire") return [t("graph.edge.kind.wire"), d.prompt ? t("graph.edge.prompt") : d.withContent === false && t("graph.edge.ping")].filter(Boolean).join(" · ")
   if (d.kind === "via") return d.labels?.join(", ") || d.channelName || ""
-  if (d.kind === "direct") return "direct"
+  if (d.kind === "direct") return t("graph.edge.kind.direct")
   return ""
 })
 

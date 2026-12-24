@@ -12,7 +12,7 @@
     </header>
 
     <div class="flex flex-wrap gap-1.5">
-      <button class="kt-graph-action kt-graph-action--primary" @click="$emit('open-chat')"><span class="i-carbon-chat" />{{ t("graph.action.chat") }}</button>
+      <button v-if="opensChat" class="kt-graph-action kt-graph-action--primary" @click="$emit('open-chat')"><span class="i-carbon-chat" />{{ t("graph.action.chat") }}</button>
       <button class="kt-graph-action" @click="actions.openChatTab(channel.sessionId, `ch:${channel.name}`)"><span class="i-carbon-launch" />{{ t("graph.action.openTab") }}</button>
     </div>
 
@@ -50,7 +50,7 @@
 import { computed, ref } from "vue"
 
 import { statusStyle } from "@/features/graph/graphTheme"
-import { channelDeleteRequest } from "@/features/graph/dock/details/deleteRequests"
+import { channelDeleteRequest } from "@/features/graph/details/deleteRequests"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -58,6 +58,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   view: { type: Object, required: true },
   actions: { type: Object, required: true },
+  // Whether its conversation can open beside these details.
+  opensChat: { type: Boolean, default: true },
   channel: { type: Object, required: true },
 })
 defineEmits(["open-chat", "confirm"])

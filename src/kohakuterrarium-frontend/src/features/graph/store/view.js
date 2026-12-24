@@ -254,7 +254,7 @@ function setupView() {
 
   /** Store final positions for one or more nodes ({id: {x, y}}) in one write. */
   function rememberPositions(shown) {
-    const positions = view.value === "network" && placing ? placing(shown) : shown
+    const positions = placing ? placing(shown) : shown
     const key = overrideKey.value
     const bucket = { ...(overrides.value[key] || {}) }
     for (const [id, p] of Object.entries(positions)) bucket[id] = { x: p.x, y: p.y, parent: null }
@@ -262,7 +262,7 @@ function setupView() {
     writeLocalJsonPref(POSITIONS_KEY, overrides.value)
   }
 
-  // The network view turns a place as shown into the place of the closed node.
+  // The view on screen turns a place as shown into the place of the closed node.
   let placing = null
   function setPlacing(fn) {
     placing = fn

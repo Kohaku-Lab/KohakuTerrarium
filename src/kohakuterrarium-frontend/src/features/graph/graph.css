@@ -44,6 +44,9 @@ html.dark .kt-graph-surface {
   border-radius: 0.5rem;
   overflow: hidden;
 }
+.kt-graph-surface .vue-flow__controls.is-covered {
+  visibility: hidden;
+}
 .kt-graph-surface .vue-flow__controls-button {
   background: var(--kt-graph-panel);
   border-bottom: 1px solid var(--kt-graph-panel-border);
@@ -97,7 +100,7 @@ html.dark .kt-graph-menu-row:hover {
   background: var(--kt-color-warm-800);
 }
 
-/* Dock controls */
+/* Controls of the details and cards */
 .kt-graph-action {
   display: inline-flex;
   align-items: center;
@@ -358,7 +361,7 @@ html.dark .kt-graph-chip {
 
 /* An opened node: its head stays as it is, the rest grows out below it. */
 .kt-graph-creature.is-open > .kt-graph-head {
-  height: 76px;
+  flex: 0 0 76px;
 }
 .kt-graph-creature.is-open {
   display: flex;
@@ -741,13 +744,21 @@ html.dark .kt-bus-colheads {
   padding: 0 0.75rem 0.5rem;
   background: inherit;
 }
+.kt-bus-col {
+  flex-shrink: 0;
+  height: 60px;
+  padding: 4px;
+}
+/* An opened creature lies over its own column and the heads of the rows. */
+.kt-bus-col.is-open {
+  position: relative;
+  z-index: 5;
+}
 .kt-bus-colcard {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
   height: 52px;
-  justify-content: center;
-  padding: 0 0.5rem;
+  overflow: hidden;
   border-radius: 0.6rem;
   border: 1px solid var(--kt-color-warm-200);
   background: white;
@@ -765,6 +776,28 @@ html.dark .kt-bus-colcard {
 }
 .kt-bus-colcard--selected {
   box-shadow: 0 0 0 2px var(--kg-edge-iolite);
+}
+.kt-bus-colcard > .kt-graph-head {
+  flex: 0 0 50px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  justify-content: center;
+  padding: 0 0.5rem;
+}
+/* The room below the row of an opened channel. */
+.kt-bus-room {
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  padding: 0 0.75rem 0.5rem;
+}
+.kt-bus-room > .kt-graph-channel {
+  border-radius: 14px;
+  padding: 1.5px;
+}
+.kt-bus-room .kt-graph-channel-body {
+  border-radius: 12.5px;
 }
 .kt-bus-section {
   position: sticky;

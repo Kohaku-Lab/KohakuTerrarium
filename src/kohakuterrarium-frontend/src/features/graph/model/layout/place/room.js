@@ -62,3 +62,66 @@ export function closedPlace(nodes, id, shown) {
   }
   return shown
 }
+
+/** How far all nodes `ids` lie from their closed places; null when they moved apart or one is opened. */
+export function sharedShift(closed, shown, ids) {
+  let shift = null
+  for (const id of ids) {
+    const [a, b] = [closed.get(id), shown.get(id)]
+    if (!a || !b || a.width !== b.width || a.height !== b.height) return null
+    const own = { x: b.x - a.x, y: b.y - a.y }
+    if (shift && (own.x !== shift.x || own.y !== shift.y)) return null
+    shift = own
+  }
+  return shift
+}
+
+const close = (a, b) => Math.abs(a - b) < 0.5
+
+/** How far a point on the rim of a closed node goes with the side it lies on. */
+function rimShift(point, closed, shown) {
+  const along = (at, start, size) =>
+    close(point[at], closed[start] + closed[size])
+      ? shown[start] + shown[size] - closed[start] - closed[size]
+      : shown[start] - closed[start]
+  return { x: along("x", "x", "width"), y: along("y", "y", "height") }
+}
+
+/**
+ * A right-angled route laid out between two closed nodes, stretched to where
+ * they are shown: each end stays on its side and at its place, the stretches
+ * between keep their order. `ends`: [closed box, shown box] of the first and of
+ * the last node; `label`: a point on the route that goes with its stretch.
+ */
+export function stretched(points, label, [first, last]) {
+  const a = rimShift(points[0], ...first)
+  const b = rimShift(points[points.length - 1], ...last)
+  if (a.x === b.x && a.y === b.y) {
+    const by = (p) => ({ x: p.x + a.x, y: p.y + a.y })
+    return { points: points.map(by), label: label && by(label) }
+  }
+  const stretches = points
+    .slice(1)
+    .map((p, i) => ({ flat: close(points[i].y, p.y), from: points[i] }))
+  // Two ends on one line need a step between them once they lie apart.
+  if (stretches.length === 1) {
+    const [p, q] = points
+    const middle = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+    stretches.push(
+      { flat: !stretches[0].flat, from: middle },
+      { flat: stretches[0].flat, from: middle },
+    )
+  }
+  const lies = stretches.map(({ flat, from }, i) => {
+    const by = i === stretches.length - 1 ? b : a
+    return { flat, at: flat ? from.y + by.y : from.x + by.x }
+  })
+  const [start, end] = [points[0], points[points.length - 1]]
+  const out = [{ x: start.x + a.x, y: start.y + a.y }]
+  for (let i = 1; i < lies.length; i++) {
+    const [row, column] = lies[i].flat ? [lies[i], lies[i - 1]] : [lies[i - 1], lies[i]]
+    out.push({ x: column.at, y: row.at })
+  }
+  out.push({ x: end.x + b.x, y: end.y + b.y })
+  return { points: out, label: null }
+}

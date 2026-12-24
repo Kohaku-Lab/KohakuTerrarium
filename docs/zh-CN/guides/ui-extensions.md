@@ -41,7 +41,7 @@ tags:
 | `message-decorator` | 消息上方或下方的额外显示，在文字之外 | `package` | 整个主机 |
 | `file-view` | 工作区文件的只读视图，依文件名样式选用，和代码编辑器并存 | `package` | 整个主机 |
 | `graph-badge` | 图节点（生物、频道或分组）上的小组件 | `package` | 整个主机 |
-| `graph-panel` | 图 dock 里所选节点详细信息的一段 | `package` | 整个主机 |
+| `graph-panel` | 图节点详细信息的一段 | `package` | 整个主机 |
 | `tray-item` | 桌面应用系统托盘菜单的一项 | `package` | 整个主机 |
 | `notification-channel` | 有事需要用户时收到通知的处理函数 | `package` | 整个主机 |
 | `action` | 消息、输入框、标签页、侧栏项目、文件、图节点或连接上的按钮或菜单项 | `package` | 整个主机 |
@@ -462,7 +462,7 @@ kt.registerFileView("table", {
 
 ### 图的标记与面板
 
-`graph-badge` 是图节点上的小组件；`graph-panel` 是图 dock 里所选节点详细信息的一段。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
+`graph-badge` 是图节点上的小组件；`graph-panel` 是打开的生物或频道的**详细信息**里的一段，群组则在它的卡片里。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
 
 ```yaml
 - kind: graph-badge

@@ -1,29 +1,32 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 flex flex-col gap-1.5 px-3 py-2 transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '']">
-    <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
-    <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
-    <div class="flex items-center gap-1.5 min-w-0">
-      <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />
-      <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-      <span v-if="c.privileged" class="text-[10px] px-1.5 rounded-full bg-iolite/12 text-iolite shrink-0 flex items-center gap-0.5"><span class="i-carbon-security" />{{ t("graph.tiers.privileged") }}</span>
-      <GuestMark v-if="c.guest" class="text-xs" />
-      <span class="flex-1" />
-      <SiteChip v-if="data.showHost" :node-id="c.hostId" always-show class="shrink-0" />
-      <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
+    <div class="kt-graph-head relative h-full flex flex-col gap-1.5 px-3 py-2" :style="data.open ? { flexBasis: `${data.headHeight}px` } : null">
+      <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
+      <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />
+        <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+        <span v-if="c.privileged" class="text-[10px] px-1.5 rounded-full bg-iolite/12 text-iolite shrink-0 flex items-center gap-0.5"><span class="i-carbon-security" />{{ t("graph.tiers.privileged") }}</span>
+        <GuestMark v-if="c.guest" class="text-xs" />
+        <span class="flex-1" />
+        <SiteChip v-if="data.showHost" :node-id="c.hostId" always-show class="shrink-0" />
+        <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+      </div>
+      <div class="flex items-center gap-1.5 text-[11px] -mt-1">
+        <span class="min-w-0 truncate"
+          ><span :class="status.text">{{ statusText(c) }}</span
+          ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span
+        >
+        <FullBadge :creature="c" class="ml-auto" />
+      </div>
+      <div v-for="row in rows" :key="row.key" class="flex items-center gap-1 min-w-0 text-[10px]">
+        <span class="w-14 shrink-0 text-warm-400 uppercase tracking-wide">{{ row.label }}</span>
+        <button v-for="chip in row.chips.slice(0, 3)" :key="chip.key" class="nodrag kt-graph-chiplet" :class="chip.cls" :title="chip.title" @click.stop="select(chip, $event)">{{ chip.text }}</button>
+        <span v-if="row.chips.length > 3" class="text-warm-400 shrink-0">+{{ row.chips.length - 3 }}</span>
+        <span v-if="!row.chips.length" class="text-warm-300 dark:text-warm-600">—</span>
+      </div>
     </div>
-    <div class="flex items-center gap-1.5 text-[11px] -mt-1">
-      <span class="min-w-0 truncate"
-        ><span :class="status.text">{{ statusText(c) }}</span
-        ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span
-      >
-      <FullBadge :creature="c" class="ml-auto" />
-    </div>
-    <div v-for="row in rows" :key="row.key" class="flex items-center gap-1 min-w-0 text-[10px]">
-      <span class="w-14 shrink-0 text-warm-400 uppercase tracking-wide">{{ row.label }}</span>
-      <button v-for="chip in row.chips.slice(0, 3)" :key="chip.key" class="nodrag kt-graph-chiplet" :class="chip.cls" :title="chip.title" @click.stop="select(chip)">{{ chip.text }}</button>
-      <span v-if="row.chips.length > 3" class="text-warm-400 shrink-0">+{{ row.chips.length - 3 }}</span>
-      <span v-if="!row.chips.length" class="text-warm-300 dark:text-warm-600">—</span>
-    </div>
+    <OpenedNode v-if="data.open" class="rounded-b-xl" :node-id="id" kind="creature" :item="c" />
   </div>
 </template>
 
@@ -36,6 +39,7 @@ import SiteChip from "@/features/cluster/SiteChip.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { channelNodeId } from "@/features/graph/model/data/model"
+import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -77,7 +81,7 @@ const rows = computed(() => {
   ]
 })
 
-function select(chip) {
-  props.data.onSelect?.(chip.kind, chip.id)
+function select(chip, event) {
+  props.data.onSelect?.(chip.kind, chip.id, event)
 }
 </script>

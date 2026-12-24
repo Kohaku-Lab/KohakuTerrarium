@@ -44,7 +44,7 @@ This guide covers:
 | `message-decorator` | extra display above or below a message, outside its text | `package` | host-wide |
 | `file-view` | a read-only view of a workspace file, chosen by file name pattern, beside the code editor | `package` | host-wide |
 | `graph-badge` | a small component on a graph node (creature, channel or group) | `package` | host-wide |
-| `graph-panel` | a section in the graph dock's details for the selected node | `package` | host-wide |
+| `graph-panel` | a section in the details of a graph node | `package` | host-wide |
 | `tray-item` | an entry in the desktop app's tray menu | `package` | host-wide |
 | `notification-channel` | a handler told whenever something needs the user | `package` | host-wide |
 | `action` | a button or menu entry on a message, the composer, a tab, a rail item, a file or a graph node or edge | `package` | host-wide |
@@ -647,8 +647,8 @@ agent edit or the user's typing updates the view.
 ### Graph badges and panels
 
 A `graph-badge` is a small component on graph nodes; a `graph-panel` is a
-section in the graph dock's details for the selected node. Both read the node
-through `useGraphNode()` and name the node kinds they apply to.
+section under **Details** of an opened creature or channel, or in the card of
+a group. Both read the node through `useGraphNode()` and name the node kinds they apply to.
 
 ```yaml
 - kind: graph-badge

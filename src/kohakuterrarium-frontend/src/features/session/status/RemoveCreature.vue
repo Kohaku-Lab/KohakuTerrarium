@@ -6,8 +6,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted } from "vue"
 
-import ConfirmCard from "@/features/graph/dock/details/ConfirmCard.vue"
-import { creatureDeleteRequest } from "@/features/graph/dock/details/deleteRequests"
+import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
+import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useI18n } from "@/platform/i18n/i18n"

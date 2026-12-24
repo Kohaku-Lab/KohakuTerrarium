@@ -3,7 +3,8 @@
 ``kt serve`` runs a team of three. In a real Chromium the person pulls a line
 from port to port, changes and cuts one on its card, talks to a creature inside
 its node, moves it, zooms, loads the page again, does the same with a finger on
-a small screen and stops the session from the canvas. After every step each line on the page ends in the middle of two ports,
+a small screen, talks on in the other views and stops the session from the
+canvas. After every step each line on the page ends in the middle of two ports,
 and the server has exactly the connections the page draws.
 
 Needs what ``test_page.py`` needs.
@@ -284,15 +285,53 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         shows(now, "opened with a finger")
         opened = node("Otto").bounding_box()
         assert opened["x"] >= 0 and opened["x"] + opened["width"] <= 390, opened
+        zoom_buttons = page.locator(".vue-flow__controls")
+        assert not zoom_buttons.is_visible(), "the zoom buttons lie over the chat"
         words_px = page.evaluate(
             """() => { const e = document.querySelector(".kt-graph-opened textarea")
             const m = e.getBoundingClientRect().width / e.offsetWidth
             return parseFloat(getComputedStyle(e).fontSize) * m }"""
         )
         assert words_px > 11, "the chat is too small to read"
+        node("Otto").locator("[data-test=graph-opened-close]").tap()
+        zoom_buttons.wait_for(timeout=SHOWN)
         small.close()
         page = desk
         shows(now, "back on the desktop")
+
+        # In every other view a click opens the same conversation below the head
+        # of the creature, which stays as it is, and a line opens its card.
+        for view, place, line in (
+            ("Flow", '.vue-flow__node[data-id$="Otto"]', None),
+            (
+                "Spawn tree",
+                '.vue-flow__node[data-id$="Otto"]',
+                ".kt-graph-chiplet--wire",
+            ),
+            ("Bus", '[data-node$="Otto"]', ".kt-bus-wirechip"),
+        ):
+            page.get_by_role("radio", name=view).click()
+            head = page.locator(place).locator(".kt-graph-head")
+            head.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(500)
+            closed = head.bounding_box()
+            head.dblclick(position={"x": 40, "y": 12})
+            page.locator(place).get_by_text("One page is enough.").wait_for(
+                timeout=SHOWN
+            )
+            page.wait_for_timeout(300)
+            opened = head.bounding_box()
+            zoom = page.locator(place).evaluate(
+                "e => e.getBoundingClientRect().width / e.offsetWidth"
+            )
+            assert opened["height"] <= closed["height"] * max(zoom, 1) + 1, view
+            if line:
+                page.locator(line).first.click()
+                card.get_by_role("button", name="Disconnect").wait_for(timeout=SHOWN)
+            page.locator("[data-test=graph-opened-close]").click()
+        page.get_by_role("radio", name="Network").click()
+        node("Otto").wait_for(timeout=SHOWN)
+        shows(now, "back in the network view")
 
         # The session is stopped from the empty canvas, after a question.
         canvas = page.locator(".kt-graph-canvas").bounding_box()

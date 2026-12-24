@@ -1,6 +1,6 @@
 /**
  * The card on the canvas for what has no node to open: a line, a group of
- * nodes, or a question about the session. It closes when its subject is gone
+ * nodes, a channel the view does not draw, or a question about the session. It closes when its subject is gone
  * or something else is selected; a wire that was changed is a new wire between
  * the same two and keeps its card.
  */
@@ -13,8 +13,9 @@ const GONE_MS = 1200
 const isWireBetween = (e, a, b) =>
   e.kind === "wire" && ((e.source === a && e.target === b) || (e.source === b && e.target === a))
 
-export function usePlaceCard(view) {
-  // {at: canvas point, id: line or group | null, request: question | null}
+/** `lines()`: the edges of the drawing, those a view builds itself included. */
+export function usePlaceCard(view, lines = () => view.projection.edges) {
+  // {at: canvas point, id: line, group or channel | null, request: question | null}
   const card = shallowRef(null)
   // The subject as last seen: {kind, id, item}.
   const subject = shallowRef(null)
@@ -22,11 +23,13 @@ export function usePlaceCard(view) {
 
   function find() {
     if (!card.value?.id) return null
-    const { edges, groups } = view.projection
+    const edges = lines()
     const { id } = card.value
-    const group = groups.find((g) => g.id === id)
+    const group = view.projection.groups.find((g) => g.id === id)
     if (group) return { kind: "group", id, item: group }
-    let edge = edges.find((e) => e.id === id)
+    const entry = view.index.get(id)
+    if (entry?.kind === "channel") return { kind: "channel", id, item: entry.item }
+    let edge = edges.find((e) => e.id === id) || (entry?.kind === "edge" ? entry.item : null)
     const was = edge ? null : subject.value?.item
     if (was?.kind === "wire") edge = edges.find((e) => isWireBetween(e, was.source, was.target))
     return edge ? { kind: "edge", id: edge.id, item: view.index.get(edge.id)?.item || edge } : null

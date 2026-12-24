@@ -1,27 +1,24 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :in-place="inPlace" @hover="hoverId = $event" @hover-edge="onHoverEdge" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :elevate="false" :line-words="wordsOf" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
     <template #zoom>
       <svg v-if="pulled" class="kt-graph-pull" aria-hidden="true"><path class="vue-flow__connection-path" :d="pulled" fill="none" /></svg>
     </template>
     <div v-if="pullWords.length" class="kt-graph-pull-words" role="status" :style="pullWordsAt" data-test="graph-pull-words">
       <span v-for="line in pullWords" :key="line">{{ line }}</span>
     </div>
-    <div v-else-if="edgeWords.length" class="kt-graph-pull-words kt-graph-line-words" aria-hidden="true" :style="edgeWordsAt" data-test="graph-line-words">
-      <span v-for="line in edgeWords" :key="line">{{ line }}</span>
-    </div>
     <PlaceCard v-if="card && (subject || card.request)" :view="view" :actions="actions" :at="cardAt" :subject="subject" :request="card.request" @ask="ask" @close="closeCard" @went="goTo" />
   </FlowHost>
 </template>
 
 <script setup>
-import { computed, markRaw, provide, ref, shallowRef } from "vue"
+import { computed, markRaw, provide, ref } from "vue"
 
 import AggregateNode from "@/features/graph/canvas/nodes/AggregateNode.vue"
 import ChannelNode from "@/features/graph/canvas/nodes/ChannelNode.vue"
 import CreatureNode from "@/features/graph/canvas/nodes/CreatureNode.vue"
 import GroupNode from "@/features/graph/canvas/nodes/GroupNode.vue"
 import PlaceCard from "@/features/graph/canvas/opened/PlaceCard.vue"
-import { usePlaceCard } from "@/features/graph/canvas/opened/usePlaceCard"
+import { useInPlace } from "@/features/graph/canvas/opened/useInPlace"
 import { usePortPull } from "@/features/graph/canvas/ports/usePortPull"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
 import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
@@ -31,10 +28,9 @@ import { useGraphLiveStore } from "@/features/graph/store/live"
 import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { controlDock } from "@/features/graph/model/layout/place/dock"
 import { sizeOf } from "@/features/graph/model/layout/place/elk"
-import { closedPlace, withRoom } from "@/features/graph/model/layout/place/room"
 import { hoverNeighbourhood } from "@/features/graph/model/layout/route/edges"
 import { curvedPath, straightPath } from "@/features/graph/model/layout/route/lines"
-import { directionOf, portRoute, portRoutes, throughPorts } from "@/features/graph/model/layout/route/ports"
+import { directionOf, portRoute, portRoutes, throughPorts, withHeadroom } from "@/features/graph/model/layout/route/ports"
 import { orthogonalRoute, roundedPath } from "@/features/graph/model/layout/route/route"
 import { joinOf, joinedSessions } from "@/features/graph/model/join"
 import { lineWords } from "@/features/graph/model/line"
@@ -45,10 +41,8 @@ const props = defineProps({
   view: { type: Object, required: true },
   actions: { type: Object, required: true },
   flowId: { type: String, required: true },
-  // Chat and details open on the canvas; otherwise the page shows them beside it.
-  inPlace: { type: Boolean, default: true },
 })
-const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu"])
+const emit = defineEmits(["request-delete", "quick-add", "focus-search", "menu"])
 
 const { t } = useI18n()
 const live = useGraphLiveStore()
@@ -97,12 +91,22 @@ const {
 
 // Inputs and outputs lie on the edges the layout runs along; the lines join them.
 const direction = computed(() => directionOf(chosen.value))
+const groups = computed(() => withHeadroom(projection.value.groups, direction.value))
 const lines = computed(() => withPorts(projection.value, closedBoxes.value, direction.value))
 
-// An opened node is larger than its place; the others make room.
-const places = computed(() => [...closedBoxes.value].map(([id, box]) => ({ id, ...box, open: props.view.opened[id] || null })))
-const heldId = computed(() => Object.keys(props.view.dragPositions)[0] || null)
-const boxes = computed(() => withRoom(places.value, heldId.value))
+const nodeById = computed(() => new Map(projection.value.nodes.map((n) => [n.id, n])))
+const kindOf = (id) => {
+  const kind = nodeById.value.get(id)?.kind
+  return kind === "creature" || kind === "channel" ? kind : null
+}
+const { boxes, heldId, card, subject, cardAt, closeCard, ask, showCard, goTo, onOpen, exposed } = useInPlace({
+  view: props.view,
+  host,
+  closed: closedBoxes,
+  kindOf,
+  lines: () => projection.value.edges,
+  drawn: () => ({ nodes: nodes.value, edges: edges.value }),
+})
 
 const hoverLit = computed(() => (hoverId.value && !pull.state.from ? hoverNeighbourhood(hoverId.value, projection.value) : null))
 const multiHost = computed(() => projection.value.stats.hosts > 1 && projection.value.groupBy !== "host")
@@ -135,7 +139,7 @@ const litPorts = computed(() => {
 
 const nodes = computed(() => {
   const p = projection.value
-  const out = backdropElements(p.groups, boxes.value, props.view)
+  const out = backdropElements(groups.value, boxes.value, props.view)
   for (const n of p.nodes) {
     const box = boxes.value.get(n.id)
     if (!box) continue
@@ -166,7 +170,7 @@ const nodes = computed(() => {
 const ways = computed((before) => {
   if (props.view.edgeStyle !== "orthogonal") return new Map()
   const quick = !!heldId.value && !!before?.size
-  return portRoutes(lines.value, boxes.value, quick ? before : routes.value, direction.value, { quick, groups: projection.value.groups })
+  return portRoutes(lines.value, boxes.value, quick ? before : routes.value, direction.value, { quick, groups: groups.value })
 })
 
 const edges = computed(() =>
@@ -192,8 +196,6 @@ const edges = computed(() =>
 )
 
 // ── pulling a line ──────────────────────────────────────────────────
-
-const nodeById = computed(() => new Map(projection.value.nodes.map((n) => [n.id, n])))
 
 function pullNode(id) {
   const n = nodeById.value.get(id)
@@ -254,32 +256,13 @@ const pullWords = computed(() => {
   if (!bare || !NEW_AT[from.port]) return []
   return [t(`graph.join.new.${from.port}`, { name: from.node.creature.name })]
 })
-const WORDS_OFF = 16
-const WORDS_ROOM = { width: 260, height: 90 }
-const FINGER_OFF = 36
-/** Beside a point, on the side with room; above a finger, which would cover them. */
-const besidePoint = (point, finger = false) => {
-  const at = host.value.placeOf(point)
-  const { width, height } = host.value.size()
-  const left = at.x > width - WORDS_ROOM.width && at.x > width / 2
-  const above = finger || at.y > height - WORDS_ROOM.height
-  return {
-    ...(left ? { right: `${width - at.x + WORDS_OFF}px` } : { left: `${at.x + WORDS_OFF}px` }),
-    ...(above ? { bottom: `${height - at.y + (finger ? FINGER_OFF : WORDS_OFF)}px` } : { top: `${at.y + WORDS_OFF}px` }),
-  }
-}
 const pullWordsAt = computed(() => {
   const { from, to, point, finger } = pull.state
-  return from && besidePoint(point || middleOf(to || from), finger)
+  return from && host.value.beside(point || middleOf(to || from), finger)
 })
 
 // ── the line under the pointer ──────────────────────────────────────
 
-const hoverPoint = shallowRef(null)
-function onHoverEdge(id, point = null) {
-  hoverEdgeId.value = id
-  hoverPoint.value = point
-}
 const hoveredEdge = computed(() => (hoverEdgeId.value && projection.value.edges.find((e) => e.id === hoverEdgeId.value)) || null)
 const itemOf = (id) => props.view.index.get(id)?.item
 const nameOf = (id) => itemOf(id)?.name || groupName(id)
@@ -287,66 +270,11 @@ function groupName(id) {
   const group = projection.value.groups.find((g) => g.id === id)
   return group ? groupTitle(group, t) : id
 }
-const edgeWords = computed(() => {
-  const edge = hoveredEdge.value
-  if (!edge || !hoverPoint.value || pull.state.from || heldId.value || card.value?.id === edge.id) return []
+function wordsOf(id) {
+  const edge = projection.value.edges.find((e) => e.id === id)
+  if (!edge || pull.state.from || card.value?.id === id) return []
   return lineWords(edge, { nameOf, itemOf, t })
-})
-const edgeWordsAt = computed(() => hoverPoint.value && besidePoint(hoverPoint.value))
-
-// ── the card of a line, a group or a question ───────────────────────
-
-const { card, subject, show, close: closeCard, ask } = usePlaceCard(props.view)
-const cardAt = computed(() => host.value.placeOf(card.value.at))
-
-/** Canvas point a card without a click belongs to: the line's middle or the node's corner. */
-function anchorOf(id) {
-  const ends = edges.value.find((e) => e.id === id)?.data.ports
-  if (ends) return { x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2 }
-  const node = nodes.value.find((n) => n.id === id)
-  return node ? { ...node.position } : { x: 0, y: 0 }
 }
 
-function showCard(at = null, { id = props.view.selection?.id, request = null } = {}) {
-  show(at || anchorOf(id), { id, request })
-}
-
-/** The card led to another node: bring it into view. */
-function goTo(id) {
-  if (boxes.value.has(id)) void host.value.reveal(() => boxes.value.get(id))
-}
-
-// ── opening a node ──────────────────────────────────────────────────
-
-/** Open a creature or channel where it is, on the tab `tab`. */
-function openNode(id = props.view.selection?.id, tab = "chat") {
-  const kind = nodeById.value.get(id)?.kind
-  if (kind !== "creature" && kind !== "channel") return false
-  props.view.openNode(id, kind, tab, host.value.readableRoom())
-  void host.value.reveal(() => boxes.value.get(id))
-  return true
-}
-
-function onOpen(id = props.view.selection?.id) {
-  if (!props.inPlace) emit("open-chat")
-  else if (boxes.value.has(id) && nodeById.value.get(id)?.kind !== "aggregate") toggleNode(id)
-  else if (id) showCard()
-}
-
-function toggleNode(id) {
-  if (props.view.opened[id]) props.view.closeNode(id)
-  else openNode(id)
-}
-
-props.view.setPlacing((positions) => {
-  const [[id, at]] = Object.entries(positions)
-  return Object.keys(positions).length === 1 ? { [id]: closedPlace(places.value, id, at) } : positions
-})
-
-/** The card at a point of the window; a question alone has no `id`. */
-function cardAtWindow(at, what) {
-  showCard(at && host.value.toFlow(at), { id: null, ...what })
-}
-
-defineExpose({ fit: () => host.value?.fit(), openNode, showCard: cardAtWindow })
+defineExpose(exposed)
 </script>

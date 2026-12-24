@@ -22,6 +22,9 @@ const CROSSING = 160
 const SHARED = 4
 const TOGETHER = 0.95
 const TITLE = 36
+const OVER_TITLE = 3000
+/** Between the title of a group and its members: two lines that enter from above, side by side. */
+const HEADROOM = TITLE + STUB + LANE + 2
 
 const near = (a, b) => Math.abs(a - b) < 0.5
 
@@ -185,7 +188,7 @@ function scorer(from, to, boxes, others) {
     for (const [i, s] of segs.entries())
       for (const { box, title, mine } of walls) {
         if (!meets(s, box, NEXT_TO)) continue
-        if (meets(s, box, -INSIDE)) cost += title ? CLOSE : HIT
+        if (meets(s, box, -INSIDE)) cost += title ? OVER_TITLE : HIT
         else if (!title && !(mine && (i === 0 || i === segs.length - 1))) cost += CLOSE
         if (cost >= limit) return cost
       }
@@ -265,6 +268,10 @@ export function portRoutes(edges, boxes, routes, direction, { groups = [], quick
   return out
 }
 
+/** The groups with the room that lines into their members need in this `direction`. */
+export const withHeadroom = (groups, direction) =>
+  direction === "down" ? groups.map((g) => ({ ...g, top: HEADROOM })) : groups
+
 /** The way a chosen layout runs: "down" or "right". */
 export const directionOf = (chosen) => (/^layered-down/.test(chosen || "") ? "down" : "right")
 
@@ -276,7 +283,7 @@ export function throughPorts(projection, laid, { aspect } = {}) {
   const direction = directionOf(laid.chosen)
   const edges = withPorts(projection, laid.boxes, direction)
   const routes = portRoutes(edges, laid.boxes, laid.routes, direction, {
-    groups: projection.groups,
+    groups: withHeadroom(projection.groups, direction),
   })
   const drawn = edges
     .filter((e) => e.ends && laid.routes.has(e.id))

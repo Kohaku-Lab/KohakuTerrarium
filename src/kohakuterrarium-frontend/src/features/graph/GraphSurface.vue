@@ -2,16 +2,9 @@
   <div class="kt-graph-surface h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
     <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
 
-    <div class="flex-1 min-h-0 flex relative">
-      <div class="flex-1 min-w-0 relative">
-        <BusView v-if="view.view === 'bus'" :view="view" :actions="actions" @open-chat="openChat" @request-delete="requestDelete()" @menu="openMenu" />
-        <component :is="canvasView" v-else :key="view.view" ref="canvasEl" :view="view" :actions="actions" :flow-id="`${flowId}-${view.view}`" v-bind="view.view === 'network' ? { inPlace } : {}" @open-chat="openChat" @request-delete="requestDelete()" @quick-add="onCanvasQuickAdd" @focus-search="toolbarEl?.focusSearch()" @menu="openMenu" />
-        <button v-if="!dockOpen && !inPlace" class="absolute top-2 right-2 kt-graph-action bg-warm-50 dark:bg-warm-950" :title="t('graph.dock.open')" @click="dockOpen = true"><span class="i-carbon-side-panel-open" /></button>
-      </div>
-      <div v-if="dockOpen && !inPlace" class="border-l border-warm-200 dark:border-warm-700 min-h-0" :class="isCompact ? 'absolute inset-x-0 bottom-0 h-[65%] border-t z-20 shadow-lg' : 'shrink-0'" :style="isCompact ? null : { width: `${dockWidth}px` }">
-        <div v-if="!isCompact" class="absolute top-0 bottom-0 w-1.5 -ml-0.75 cursor-col-resize z-10 hover:bg-iolite/30" :style="{ right: `${dockWidth - 3}px` }" @pointerdown="startResize" />
-        <GraphDock ref="dockEl" :view="view" :actions="actions" @close="dockOpen = false" @quick-add="openQuickAdd" @new-session="newSessionOpen = true" />
-      </div>
+    <div class="flex-1 min-h-0 relative">
+      <BusView v-if="view.view === 'bus'" ref="canvasEl" :view="view" :actions="actions" @request-delete="requestDelete()" @menu="openMenu" />
+      <component :is="canvasView" v-else :key="view.view" ref="canvasEl" :view="view" :actions="actions" :flow-id="`${flowId}-${view.view}`" @request-delete="requestDelete()" @quick-add="onCanvasQuickAdd" @focus-search="toolbarEl?.focusSearch()" @menu="openMenu" />
     </div>
 
     <footer class="h-6 shrink-0 flex items-center gap-3 px-2 text-[10px] font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
@@ -42,8 +35,7 @@ import NetworkView from "@/features/graph/views/network/NetworkView.vue"
 import TiersView from "@/features/graph/views/tiers/TiersView.vue"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { menuItemsFor } from "@/features/graph/canvas/graphMenus"
-import GraphDock from "@/features/graph/dock/GraphDock.vue"
-import { deleteRequestForSelection, sessionStopRequest } from "@/features/graph/dock/details/deleteRequests"
+import { deleteRequestForSelection, sessionStopRequest } from "@/features/graph/details/deleteRequests"
 import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
@@ -55,17 +47,12 @@ import { graphNodeInfo } from "@/ext/kinds/graphSlots"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useGraphViewStore } from "@/features/graph/store/view"
 import { useI18n } from "@/platform/i18n/i18n"
-import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 const props = defineProps({
   storeKey: { type: String, required: true },
   sessionId: { type: String, default: null },
   lockSession: { type: Boolean, default: false },
-  embeddedChat: { type: Boolean, default: true },
 })
-const emit = defineEmits(["open-chat"])
-
-const DOCK_WIDTH_KEY = "kt.graph.dockWidth"
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
@@ -77,19 +64,11 @@ provide("ktGraphSpawnBudget", actions.setSpawnBudget)
 const flowId = `kt-graph-${props.storeKey}`
 const toolbarEl = ref(null)
 const canvasEl = ref(null)
-const dockEl = ref(null)
-const dockOpen = ref(!isCompact.value && props.embeddedChat)
-const DOCK_DEFAULT = 300
-const DOCK_MIN = 240
-const DOCK_MAX = 720
-const dockWidth = ref(readLocalJsonPref(DOCK_WIDTH_KEY, DOCK_DEFAULT) || DOCK_DEFAULT)
 const quickAdd = ref(null)
 const inviteOpen = ref(false)
 const newSessionOpen = ref(false)
 const menu = ref(null)
 const CANVAS_VIEWS = { network: NetworkView, flow: FlowView, tiers: TiersView }
-// The network view shows chat and details in its nodes, the others beside the canvas.
-const inPlace = computed(() => view.view === "network")
 const canvasView = computed(() => CANVAS_VIEWS[view.view] || NetworkView)
 
 if (props.sessionId || props.lockSession) view.setSession(props.sessionId, { lock: props.lockSession })
@@ -97,13 +76,6 @@ watch(
   () => props.sessionId,
   (id) => {
     if (props.lockSession || id) view.setSession(id, { lock: props.lockSession })
-  },
-)
-
-watch(
-  () => view.selection,
-  (sel) => {
-    if (sel && !isCompact.value) dockOpen.value = true
   },
 )
 
@@ -122,36 +94,18 @@ function fit() {
 
 // The question a removal asks, inside the node it is about.
 const asked = ref(null)
-provide("ktGraphParts", { view, actions, asked })
-
-function openChat() {
-  if (inPlace.value && canvasEl.value?.openNode()) return
-  if (!props.embeddedChat) {
-    emit("open-chat", view.selected)
-    return
-  }
-  dockOpen.value = true
-  requestAnimationFrame(() => dockEl.value?.openChat())
-}
+provide("ktGraphParts", { view, actions, asked, goTo: (id, at) => canvasEl.value?.goTo(id, at) })
 
 function askToStop(session, at) {
-  const request = sessionStopRequest(view, actions, t, session)
-  if (inPlace.value) return canvasEl.value?.showCard(at, { request })
-  dockOpen.value = true
-  requestAnimationFrame(() => dockEl.value?.ask(request))
+  canvasEl.value?.showCard(at, { request: sessionStopRequest(view, actions, t, session) })
 }
 
 function requestDelete(at = null) {
-  if (inPlace.value) {
-    const request = deleteRequestForSelection(view, actions, t)
-    if (!request) return
-    if (view.selection.kind === "group") return canvasEl.value?.showCard(at, { id: view.selection.id, request })
-    asked.value = { id: view.selection.id, request }
-    canvasEl.value?.openNode(view.selection.id, "details")
-    return
-  }
-  dockOpen.value = true
-  requestAnimationFrame(() => dockEl.value?.requestDelete())
+  const request = deleteRequestForSelection(view, actions, t)
+  if (!request) return
+  const { id } = view.selection
+  if (canvasEl.value?.openNode(id, "details")) asked.value = { id, request }
+  else canvasEl.value?.showCard(at, { id, request })
 }
 
 function openQuickAdd(kind) {
@@ -208,13 +162,9 @@ function openTabFor(target) {
   else if (target.kind === "pane") actions.openChatTab(target.item.id)
 }
 
-function showDetails(at) {
-  if (inPlace.value) {
-    if (!canvasEl.value?.openNode(view.selection?.id, "details")) canvasEl.value?.showCard(at, { id: view.selection?.id })
-    return
-  }
-  dockOpen.value = true
-  requestAnimationFrame(() => dockEl.value?.showDetails())
+function showDetails(at, tab = "details") {
+  const id = view.selection?.id
+  if (!canvasEl.value?.openNode(id, tab)) canvasEl.value?.showCard(at, { id })
 }
 
 function onMenuPick(id) {
@@ -226,7 +176,7 @@ function onMenuPick(id) {
   const item = target.item
   switch (id) {
     case "chat":
-      return openChat()
+      return showDetails(at, "chat")
     case "open-tab":
       return openTabFor(target)
     case "inspect":
@@ -269,21 +219,6 @@ function onMenuPick(id) {
     case "relayout":
       return view.relayout()
   }
-}
-
-function startResize(e) {
-  const startX = e.clientX
-  const startWidth = dockWidth.value
-  const move = (ev) => {
-    dockWidth.value = Math.min(DOCK_MAX, Math.max(DOCK_MIN, startWidth + (startX - ev.clientX)))
-  }
-  const up = () => {
-    window.removeEventListener("pointermove", move)
-    window.removeEventListener("pointerup", up)
-    writeLocalJsonPref(DOCK_WIDTH_KEY, dockWidth.value)
-  }
-  window.addEventListener("pointermove", move)
-  window.addEventListener("pointerup", up)
 }
 
 onMounted(() => live.acquire())

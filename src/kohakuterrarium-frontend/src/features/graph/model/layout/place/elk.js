@@ -23,6 +23,9 @@ export const NODE_SIZE = Object.freeze({
 
 export const GROUP_PAD = Object.freeze({ top: 44, side: 22, bottom: 22 })
 
+/** Room above the members of a group, its head included; `top` of the group says more. */
+export const groupTop = (group) => group?.top ?? GROUP_PAD.top
+
 let _elk = null
 
 export async function getElk() {
@@ -123,16 +126,18 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
   const ordered = variant.modelOrder
     ? [...projection.nodes].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
     : projection.nodes
-  const padding = `[top=${GROUP_PAD.top},left=${GROUP_PAD.side},bottom=${GROUP_PAD.bottom},right=${GROUP_PAD.side}]`
   const options = layeredOptions(direction, variant)
-  const inside = { "elk.padding": padding }
+  const inside = {}
   // ELK gives a container its own, closer spacing; lines between ports need as much room there as outside.
   if (projection.ports)
     for (const [key, value] of Object.entries(options))
       if (key.includes("spacing.")) inside[key] = value
   const containers = new Map()
   for (const g of projection.groups) {
-    if (!g.collapsed) containers.set(g.id, { id: g.id, layoutOptions: inside, children: [] })
+    if (g.collapsed) continue
+    const padding = `[top=${groupTop(g)},left=${GROUP_PAD.side},bottom=${GROUP_PAD.bottom},right=${GROUP_PAD.side}]`
+    const layoutOptions = { "elk.padding": padding, ...inside }
+    containers.set(g.id, { id: g.id, layoutOptions, children: [] })
   }
   // A container enters the input where its first member does, so model order
   // (and MODEL_ORDER cycle breaking) sees it at its members' rank.
@@ -219,7 +224,7 @@ export function groupBackdrops(groups, boxes) {
       .filter(Boolean)
     if (!members.length) continue
     const x0 = Math.min(...members.map((b) => b.x)) - GROUP_PAD.side
-    const y0 = Math.min(...members.map((b) => b.y)) - GROUP_PAD.top
+    const y0 = Math.min(...members.map((b) => b.y)) - groupTop(g)
     const x1 = Math.max(...members.map((b) => b.x + b.width)) + GROUP_PAD.side
     const y1 = Math.max(...members.map((b) => b.y + b.height)) + GROUP_PAD.bottom
     out.push({ group: g, x: x0, y: y0, width: x1 - x0, height: y1 - y0 })

@@ -30,6 +30,11 @@ function channelWords(edge, { nameOf, itemOf, t }) {
  */
 export function lineWords(edge, { nameOf, itemOf, t }) {
   const ends = { source: nameOf(edge.source), target: nameOf(edge.target) }
+  // An arrow a view draws for several channels, or for wires alone.
+  if (edge.kind === "channel" && edge.members)
+    return edge.labels.length
+      ? [t("graph.line.via", { ...ends, channels: list(edge.labels) })]
+      : [t("graph.line.ping", ends)]
   if (edge.count > 1) return [t("graph.line.bundle", { ...ends, n: edge.count })]
   switch (edge.kind) {
     case "channel":
@@ -43,6 +48,8 @@ export function lineWords(edge, { nameOf, itemOf, t }) {
     }
     case "via":
       return [t("graph.line.via", { ...ends, channels: list(edge.labels || []) })]
+    case "authority":
+      return [t("graph.line.lineage", ends)]
     default:
       return [t(`graph.line.${edge.kind}`, ends)]
   }
