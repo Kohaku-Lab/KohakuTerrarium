@@ -18,7 +18,13 @@ from kohakuterrarium.launcher.downloader import (
     extract_tarball,
     fetch_and_extract,
 )
-from kohakuterrarium.launcher.feeds import FeedError, ReleaseTarget, resolve_feed
+from kohakuterrarium.launcher.feeds import (
+    FeedError,
+    OtherPythonError,
+    ReleaseTarget,
+    newest_version,
+    resolve_feed,
+)
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
@@ -28,6 +34,7 @@ from kohakuterrarium.launcher.paths import (
     package_releases_dir,
     runtime_dir,
     site_packages_dir,
+    version_dir,
     versions_dir,
 )
 from kohakuterrarium.launcher.tree_ops import (
@@ -40,6 +47,8 @@ from kohakuterrarium.launcher.tree_ops import (
     read_manifest,
     remove_partial,
     revert_active_pointer,
+    runnable_versions,
+    runs_here,
     smoke_test_tree,
     sweep_stale_partials,
     write_active_pointer,
@@ -179,23 +188,29 @@ def _install_from_feed(
 ) -> UpdateResult:
     """Resolve and install a feed release unless an update is current.
 
-    First installation always proceeds. Update mode returns a successful
-    ``up-to-date`` result when the resolved version is already active, or is not
-    newer than it unless the user pinned a version.
+    First installation always proceeds, and so does an update when the active release
+    is for another Python, for which a pin that cannot be met is passed over. Otherwise
+    an update returns a successful ``up-to-date`` result when the resolved version is
+    already active, or is not newer than it unless the user pinned a version.
     """
     _safe_progress(progress, "resolve", 5.0, "Checking for updates")
+    current = read_active_pointer()
+    usable = current is not None and runs_here(version_dir(current.version))
     try:
-        target = resolve_feed(cfg)
+        try:
+            target = resolve_feed(cfg)
+        except OtherPythonError:
+            if usable or not cfg.pinned_version:
+                raise
+            target = resolve_feed(replace(cfg, pinned_version=None))
+    except OtherPythonError as e:
+        return UpdateResult(ok=False, error=str(e))
     except FeedError as e:
         return UpdateResult(ok=False, error=f"feed resolution failed: {e}")
 
-    if is_update:
-        current = read_active_pointer()
-        stale = current is not None and (
-            current.version == target.version
-            or (
-                not cfg.pinned_version and not is_newer(target.version, current.version)
-            )
+    if is_update and usable:
+        stale = current.version == target.version or (
+            not cfg.pinned_version and not is_newer(target.version, current.version)
         )
         if stale:
             _safe_progress(progress, "done", 100.0, f"Already on {target.version}")
@@ -296,6 +311,9 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
 def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult:
     """Activate the bundled release when it is newer than the active one.
 
+    An active release for another Python gives way to the newest one this Python runs,
+    bundled or installed.
+
     An installed shell carries a release; a runtime left by an earlier install
     must not hold the app on an older one.
     """
@@ -305,7 +323,11 @@ def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult
     if tarball is None or active is None:
         return UpdateResult(ok=True, skipped_reason="nothing-to-adopt")
     version = _bundled_version_from_filename(tarball)
-    if not is_newer(version, active.version):
+    if not runs_here(version_dir(active.version)):
+        active = next(iter(runnable_versions()), None)
+        if active is not None and not is_newer(version, active.version):
+            write_active_pointer(active.version, active.build_id)
+    if active is not None and not is_newer(version, active.version):
         return UpdateResult(ok=True, skipped_reason="active-is-current")
     try:
         with UpdateLock(lock_path()):
@@ -336,7 +358,7 @@ def package_release(
     if tarball is None:
         raise TreeOpError(f"the package {package.package} brings no release")
     final = package_releases_dir() / _bundled_version_from_filename(tarball)
-    if site_packages_dir(final).is_dir() and not fresh:
+    if site_packages_dir(final).is_dir() and runs_here(final) and not fresh:
         return final
     try:
         with UpdateLock(lock_path()):
@@ -381,7 +403,8 @@ def newer_than_package(
     """
     tree = package_release(package)
     cfg = package_channel(_settings.load(), tree)
-    newest = resolve_feed(cfg, force_refresh=force_refresh).version
+    # a package brings the Python its release needs
+    newest = newest_version(cfg, force_refresh=force_refresh)
     running = str(read_manifest(tree).get("version") or "")
     return newest if is_newer(newest, running) else None
 

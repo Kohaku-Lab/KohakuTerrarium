@@ -60,7 +60,7 @@ library() {
     PYTHONPATH=$home/bootstrap "$home/python/bin/python3" -c "
 from kohakuterrarium.launcher.interpreter_mode import activate_release
 activate_release('$home/release/site-packages')
-import iniconfig" || fail "the library of a KT package is gone"
+import ujson" || fail "the library of a KT package is gone"
 }
 offered() { holds "$(versions "$package")" "$(cat /srv-newer)"; }
 
@@ -88,9 +88,9 @@ holds "$(curl -fsS http://127.0.0.1:8001/)" '<title>' || fail "no page"
 echo "up after $(($(date +%s) - start)) s"
 kt serve stop
 
-step "a package of KT with a Python library of its own"
+step "a package of KT with a library compiled for this Python"
 mkdir -p /tmp/extra
-printf 'name: extra\nversion: 1.0.0\npython_dependencies: [iniconfig]\n' > /tmp/extra/kohaku.yaml
+printf 'name: extra\nversion: 1.0.0\npython_dependencies: [ujson]\n' > /tmp/extra/kohaku.yaml
 kt install /tmp/extra
 library
 

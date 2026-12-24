@@ -5,7 +5,8 @@ drives:
 
   settings → bundled first_install → run_update (no-op) → manifest
   fetch (urlopen monkeypatched) → run_update with full
-  download→extract→smoke→pointer-swap → rollback → reset
+  download→extract→smoke→pointer-swap → rollback
+  → KT moves to a newer Python, with releases for the old one → reset
   → the same home under a KT a package manager installed
   → what that KT no longer uses, listed and deleted.
 
@@ -28,6 +29,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import tarfile
 
@@ -99,9 +101,10 @@ class _Routes:
 # ── Tarball builder ─────────────────────────────────────────────────
 
 
-def _build_release_tarball(path, *, version: str) -> str:
+def _build_release_tarball(path, *, version: str, **said) -> str:
+    said = {"version": version, "build_id": "tb", **said}
     members = {
-        "manifest.json": json.dumps({"version": version, "build_id": "tb"}).encode(),
+        "manifest.json": json.dumps(said).encode(),
         "site-packages/kohakuterrarium/__init__.py": (
             f'__version__ = "{version}"\n'
         ).encode(),
@@ -248,6 +251,58 @@ class TestLauncherJourney:
         assert result.version == "1.0.0"
         assert _tree.read_active_pointer().version == "1.0.0"
 
+        # ── 5a. The app brings a newer Python: it runs what is there for that one, else
+        # the release it brings, even an older one; never one for the Python before.
+        former = _paths.version_dir("2.5.0")
+        (former / "site-packages" / "kohakuterrarium").mkdir(parents=True)
+        (former / "manifest.json").write_text(
+            json.dumps({"version": "2.5.0", "py_abi": "cp30"})
+        )
+        _tree.write_active_pointer("2.5.0")
+        assert _boot.prepare([]).version == "2.0.0"
+        assert _tree.read_active_pointer().version == "2.0.0"
+        for version in ("1.0.0", "2.0.0"):
+            shutil.rmtree(_paths.version_dir(version))
+        _tree.write_active_pointer("2.5.0")
+        assert _boot.prepare([]).version == "1.0.0"
+        assert _tree.read_active_pointer().version == "1.0.0"
+        assert _runner.rollback().ok is False
+
+        # ── 5b. The terminal shares the releases and brings none: what runs there is
+        # used, else one is fetched, whatever the pin and the update mode say.
+        monkeypatch.setattr(_paths, "_candidate_bundled_release_dirs", lambda: [])
+        _tree.write_active_pointer("2.5.0")
+        assert _boot.prepare([]).version == "1.0.0"
+        assert _tree.read_active_pointer().version == "2.5.0"
+        shutil.rmtree(_paths.version_dir("1.0.0"))
+        artifact = manifest["releases"][0]["artifacts"][0]
+        for_former = {
+            "version": "2.5.0",
+            "artifacts": [{**artifact, "py_abi": "cp30"}],
+        }
+        manifest["releases"].append(for_former)
+        routes.add(manifest_url, json.dumps(manifest).encode("utf-8"))
+        cfg = _settings.load()
+        cfg.pinned_version, cfg.update.mode = "2.5.0", "manual"
+        _settings.save(cfg)
+        assert _boot.prepare([]).version == "2.0.0"
+
+        # ── 5c. The newest release is only for another Python: KT starts as it is, and
+        # who asks for updates learns that it has to be installed anew.
+        cfg.pinned_version, cfg.update.mode = None, "auto-on-launch"
+        _settings.save(cfg)
+        newest = {**for_former, "version": "3.5.0"}
+        manifest["releases"].insert(0, newest)
+        routes.add(manifest_url, json.dumps(manifest).encode("utf-8"))
+        assert _boot.prepare([]).version == "2.0.0"
+        assert _runner.run_update().ok is False
+        with TestClient(app) as client:
+            answer = client.post("/api/app/feeds/probe")
+            assert answer.status_code == 409 and "3.5.0" in answer.json()["detail"]
+        monkeypatch.setattr(
+            _paths, "_candidate_bundled_release_dirs", lambda: [bundled]
+        )
+
         # ── 6. Reset wipes versions and re-runs first_install (bundled).
         result = _runner.reset()
         assert result.ok
@@ -278,8 +333,9 @@ class TestLauncherJourney:
             assert state["active"]["version"] == "1.5.0"
             assert (state["installed"], state["package"]["update"]) == ([], update)
             probe = client.post("/api/app/feeds/probe").json()
+            # a package brings the Python that its newest release needs
             assert (probe["latest_version"], probe["update_available"]) == (
-                "2.0.0",
+                "3.5.0",
                 True,
             )
             for refused in ("update", "rollback"):
@@ -305,7 +361,7 @@ class TestLauncherJourney:
         )
         assert self_update_cli(asked) == 2
         said = capsys.readouterr().out
-        assert update in said and home in said and "2.0.0" in said
+        assert update in said and home in said and "3.5.0" in said
         assert _settings.load().channel == "stable"
 
         # ── 10. Leaving it touches neither the package, nor the other install, nor data.

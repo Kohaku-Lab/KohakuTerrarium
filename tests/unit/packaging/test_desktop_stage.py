@@ -270,10 +270,14 @@ def test_release_staging_copies_archives_and_refuses_an_empty_directory(
     (source / "kohakuterrarium-2.3.0-win-x64-py3.13.tar.zst").write_bytes(b"tree")
     (source / "notes.txt").write_text("ignored", encoding="utf-8")
 
-    copied = stage.stage_release(source, tmp_path / "stage" / "bundled-release")
+    staged = tmp_path / "stage" / "bundled-release"
+    copied = stage.stage_release(source, staged, "3.13")
 
     assert [path.name for path in copied] == [
         "kohakuterrarium-2.3.0-win-x64-py3.13.tar.zst"
     ]
     with pytest.raises(FileNotFoundError):
-        stage.stage_release(tmp_path / "nothing", tmp_path / "stage2")
+        stage.stage_release(tmp_path / "nothing", tmp_path / "stage2", "3.13")
+    # a release for another Python than the one the app brings would not start
+    with pytest.raises(FileNotFoundError):
+        stage.stage_release(source, tmp_path / "stage3", "3.14")

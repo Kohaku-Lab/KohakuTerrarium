@@ -40,7 +40,7 @@ BOOTSTRAP_DEPENDENCIES = (
     "truststore; sys_platform == 'win32'",
 )
 LAUNCHER_EXCLUDED = frozenset({"android.py"})
-RELEASE_GLOBS = ("kohakuterrarium-*.tar.*",)
+RELEASE_GLOB = "kohakuterrarium-*-py{python}.tar.*"
 
 Fetch = Callable[[str], bytes]
 
@@ -236,17 +236,22 @@ def stage_bootstrap(
     return destination
 
 
-def stage_release(release_dir: Path, destination: Path) -> list[Path]:
-    """Copy the release-tree archive (and its manifest) the launcher installs."""
+def python_minor(pin: dict) -> str:
+    """``3.13`` of the pinned interpreter: the Python a release beside it is built for."""
+    return ".".join(pin["python"].split(".")[:2])
+
+
+def stage_release(release_dir: Path, destination: Path, python: str) -> list[Path]:
+    """Copy the release-tree archive (and its manifest) for ``python`` (``3.13``), which
+    the launcher installs."""
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir(parents=True)
     copied = []
-    for pattern in RELEASE_GLOBS:
-        for source in sorted(release_dir.glob(pattern)):
-            copied.append(Path(shutil.copy2(source, destination / source.name)))
+    for source in sorted(release_dir.glob(RELEASE_GLOB.format(python=python))):
+        copied.append(Path(shutil.copy2(source, destination / source.name)))
     if not copied:
-        raise FileNotFoundError(f"no release archive in {release_dir}")
+        raise FileNotFoundError(f"no release for Python {python} in {release_dir}")
     return copied
 
 
@@ -275,7 +280,8 @@ def main(argv: list[str] | None = None) -> int:
         compile_bytecode(
             shipped, args.stage / "python" / "lib", args.stage / "bootstrap"
         )
-    stage_release(args.release_dir, args.stage / "bundled-release")
+    bundled = args.stage / "bundled-release"
+    stage_release(args.release_dir, bundled, python_minor(pin))
     if args.stamp_version:
         print("installer version", stamp_version(TAURI_CONF, project_version()))
     return 0

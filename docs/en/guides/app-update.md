@@ -59,6 +59,14 @@ active too if it is newer than the one in use.
 Without a carried release, as in the one-line install, the first start downloads the newest release of
 the channel. Without network it stops with the message that the first launch needs it.
 
+### A newer Python
+
+A release is built for one version of Python, and the app or the one-line install brings that Python.
+KohakuTerrarium runs only releases for its own Python. When the newest release needs a newer one, the
+update says so: install KohakuTerrarium again, over the one you have. Sessions, settings and packages
+stay, and the libraries that packages need are installed again at the next start. With a system package
+(apt, dnf, brew, winget) the Python comes with the update.
+
 ## Updating
 
 | Surface | How |
