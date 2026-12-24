@@ -95,6 +95,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   只在連接埠上等候、沒有人連上、什麼都沒輸出，stderr 就會寫出它的名字，執行以 `0` 結束，伺服器也一起結束。
   加上 `--task-background-wait inf` 就連它也等，直到你停下它。其他不會自己結束的指令
   （例如監看檔案的）一律會等。
+- 以 `/` 開頭的輸入是指令或技能，和聊天裡一樣：`--task "/release 1.2"`。指令的輸出寫到 stdout。在 Git Bash 裡要先設 `MSYS_NO_PATHCONV=1`，否則 `/release` 會被改成路徑。
 - stdout 只輸出最後一段有內容的回覆。錯誤與工作階段提示輸出到 stderr。生物設定的輸入與
   預設輸出不會掛載。
 - 結束碼：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；
