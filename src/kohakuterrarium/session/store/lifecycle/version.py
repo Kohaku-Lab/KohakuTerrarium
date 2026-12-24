@@ -13,7 +13,7 @@ from kohakuterrarium.session.occupancy.gate import ResourceReleaseError
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.file.beside import using
-from kohakuterrarium.utils.file.names import names_in
+from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -72,7 +72,7 @@ def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:
     bare = source.with_name(lasting_path(name))
     pattern = re.compile(re.escape(bare.name) + r"(?:[.-]v([0-9]+))?$")
     result = []
-    for entry in names_in(bare.parent):
+    for entry in names_starting(bare.parent, bare.name):
         match = pattern.fullmatch(os.path.normcase(entry))
         if match:
             suffix = int(match[1]) if match[1] is not None else None

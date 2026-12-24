@@ -29,7 +29,7 @@ from kohakuterrarium.utils.drive_migration_lock import (
     drive_sidecar_path as drive_sidecar_path,
 )
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-from kohakuterrarium.utils.file.names import names_in
+from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -281,9 +281,7 @@ def _sweep_abandoned_migration_temps(sidecar_path: str) -> None:
     """Remove abandoned migration databases and their SQLite companions."""
     sidecar = Path(sidecar_path)
     prefix = sidecar.name + ".migrating."
-    for name in names_in(sidecar.parent):
-        if not name.startswith(prefix):
-            continue
+    for name in names_starting(sidecar.parent, prefix):
         tail = name[len(prefix) :]
         attempt_id = tail.split("-", 1)[0]
         if len(attempt_id) != 32 or any(

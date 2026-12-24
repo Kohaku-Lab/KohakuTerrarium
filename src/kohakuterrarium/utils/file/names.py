@@ -16,4 +16,10 @@ def names_in(folder: str | Path) -> list[str]:
         return []
 
 
-__all__ = ["names_in"]
+def names_starting(folder: str | Path, start: str) -> list[str]:
+    """What is in ``folder`` that starts like ``start``, in capitals or not."""
+    wanted = start.casefold()
+    return [name for name in names_in(folder) if name.casefold().startswith(wanted)]
+
+
+__all__ = ["names_in", "names_starting"]
