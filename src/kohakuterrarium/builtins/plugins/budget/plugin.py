@@ -16,6 +16,8 @@ from kohakuterrarium.modules.plugin.base import (
 )
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 
+_UNITS = {"turn": "model calls", "walltime": "seconds", "tool_call": "tool calls"}
+
 
 class BudgetPlugin(BasePlugin):
     """Self-contained multi-axis runtime budget enforcement."""
@@ -213,9 +215,8 @@ class BudgetPlugin(BasePlugin):
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> None:
         if self._budgets is not None and self._budgets.is_hard_walled():
-            axis = self._budgets.exhausted_axis() or "unknown"
             raise PluginBlockError(
-                f"Budget exhausted ({axis}). Tools are no longer available; "
+                f"{_used_up(self._budgets)}\nTools are no longer available; "
                 "return your final text answer."
             )
         return None
@@ -229,10 +230,20 @@ class BudgetPlugin(BasePlugin):
     async def pre_subagent_run(self, task: str, **kwargs: Any) -> str | None:
         if self._budgets is not None and self._budgets.is_hard_walled():
             raise PluginBlockError(
-                "Budget exhausted; sub-agent dispatch disabled. "
+                f"{_used_up(self._budgets)}\nSub-agent dispatch disabled. "
                 "Return your final text answer."
             )
         return task
+
+
+def _used_up(budgets: BudgetSet) -> str:
+    """Which budget ended the work, its number, and the option that sets it."""
+    name = budgets.exhausted_axis()
+    axis = getattr(budgets, name)
+    return (
+        f"Budget exhausted: the limit of {axis.hard:g} {_UNITS[name]} is reached "
+        f"(option {name}_budget of the plugin budget)."
+    )
 
 
 def _build_budget_set(opts: dict[str, Any]) -> BudgetSet | None:

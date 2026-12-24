@@ -84,6 +84,12 @@ export default {
     "chat.row.stopped": "Stopped",
     "chat.row.error": "Error",
     "chat.stopped.repeat_refused": "The same call was refused {count} times ({tool})",
+    "chat.stopped.budget.model_calls":
+      "The limit of model calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.budget.tool_calls":
+      "The limit of tool calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.budget.seconds":
+      "The limit of seconds ({count}) is reached (session → Settings → Tools & Plugins → budget)",
   },
   "zh-TW": {
     "chat.noModel.title": "還沒有連接模型",
@@ -163,6 +169,12 @@ export default {
     "chat.row.stopped": "已停止",
     "chat.row.error": "錯誤",
     "chat.stopped.repeat_refused": "同一個呼叫被拒絕了 {count} 次（{tool}）",
+    "chat.stopped.budget.model_calls":
+      "模型呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.tool_calls":
+      "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.seconds":
+      "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
   },
   "zh-CN": {
     "chat.noModel.title": "还没有连接模型",
@@ -241,6 +253,12 @@ export default {
     "chat.row.stopped": "已停止",
     "chat.row.error": "错误",
     "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
+    "chat.stopped.budget.model_calls":
+      "模型调用已达上限 {count} 次（会话的「设置」→ 工具与插件 → budget）",
+    "chat.stopped.budget.tool_calls":
+      "工具调用已达上限 {count} 次（会话的「设置」→ 工具与插件 → budget）",
+    "chat.stopped.budget.seconds":
+      "运行时间已达上限 {count} 秒（会话的「设置」→ 工具与插件 → budget）",
   },
   ja: {
     "chat.noModel.title": "モデルがつながっていません",
@@ -324,6 +342,12 @@ export default {
     "chat.row.stopped": "停止しました",
     "chat.row.error": "エラー",
     "chat.stopped.repeat_refused": "同じ呼び出しが {count} 回拒否されました（{tool}）",
+    "chat.stopped.budget.model_calls":
+      "モデル呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.budget.tool_calls":
+      "ツール呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.budget.seconds":
+      "実行時間が上限の {count} 秒に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
   },
   ko: {
     "chat.noModel.title": "연결된 모델이 없습니다",
@@ -406,6 +430,12 @@ export default {
     "chat.row.stopped": "중지됨",
     "chat.row.error": "오류",
     "chat.stopped.repeat_refused": "같은 호출이 {count}번 거부되었습니다({tool})",
+    "chat.stopped.budget.model_calls":
+      "모델 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.budget.tool_calls":
+      "도구 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.budget.seconds":
+      "실행 시간이 한도 {count}초에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
   },
   de: {
     "chat.noModel.title": "Kein Modell ist verbunden",
@@ -495,5 +525,11 @@ export default {
     "chat.row.stopped": "Gestoppt",
     "chat.row.error": "Fehler",
     "chat.stopped.repeat_refused": "Derselbe Aufruf wurde {count}-mal abgelehnt ({tool})",
+    "chat.stopped.budget.model_calls":
+      "Die Grenze von {count} Modellaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.budget.tool_calls":
+      "Die Grenze von {count} Werkzeugaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.budget.seconds":
+      "Die Grenze von {count} Sekunden ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
   },
 }

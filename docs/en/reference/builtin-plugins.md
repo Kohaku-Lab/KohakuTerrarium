@@ -369,8 +369,8 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
   requests never ends the turn. Any successful call and every new turn set all
   counts to 0; a call that ran and failed does not.
 - **End of the turn**: at `repeat_refusals` the model is not asked again. The
-  user reads `Stopped: the same call was refused 10 times (bash)`, `agent.run()`
-  returns a result with `status == "stopped"`, and the agent waits for the next
+  user reads `Stopped: the same call was refused 10 times (bash): ` and what refused it,
+  `agent.run()` returns a result with `status == "stopped"`, and the agent waits for the next
   input. The model reads the refused results together with that input. A
   sub-agent ends its run, and its parent reads the reason. `/persistent` pauses
   until the user's next message.

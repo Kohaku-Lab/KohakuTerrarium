@@ -29,13 +29,6 @@ def _seconds_between(start: str, end: str) -> float:
     return max(0.0, passed.total_seconds())
 
 
-def _why_stopped(metadata: dict, detail: str) -> str:
-    """The reason of the stop, and what the calls that led to it were told."""
-    reason = str(metadata.get("error") or detail)
-    told = (metadata.get("stop_parts") or {}).get("why")
-    return f"{reason}; each was told: {told}" if told else reason
-
-
 class TurnObserver(BaseOutputModule):
     """Track existing processing markers without emitting output.
 
@@ -118,7 +111,7 @@ class TurnObserver(BaseOutputModule):
         elif activity_type in ("processing_error", "turn_error"):
             if metadata.get("stopped") and self.outcome != "failed":
                 self.outcome = "stopped"
-                self.why = _why_stopped(metadata, detail)
+                self.why = str(metadata.get("error") or detail)
         elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 

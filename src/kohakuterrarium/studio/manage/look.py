@@ -115,9 +115,13 @@ def creature_state(creature: Any) -> str:
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
     if state in ("failed", "stopped") and creature.turn_problem:
-        return f"{state}: {cut(creature.turn_problem, PROBLEM)}"
+        limits = " (kt_look at='guide/cost' says where limits are set)"
+        more = limits if state == "stopped" else ""
+        return f"{state}: {cut(creature.turn_problem, PROBLEM)}{more}"
     if state == "interrupted" and turn.get("cut_off"):
         return "cut off when KT ended; goes on when somebody writes to it"
+    if state == "completed":
+        return "ready, its last turn is done"
     return f"runs {turn['job']}" if turn.get("job") else state
 
 

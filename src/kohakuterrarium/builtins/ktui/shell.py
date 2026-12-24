@@ -57,6 +57,7 @@ from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.words import say, tell
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.page_links import page_address
 
 logger = get_logger(__name__)
 
@@ -221,8 +222,9 @@ class KtuiShell(ShellInput):
         if not getattr(self.engine, "keeps_running", False):
             return None
         session = self.engine.session
-        tab = quote(f"attach:{session.session_id}", safe="")
-        return f"{session.base_url}/?tabs={tab}&active=0"
+        return session.base_url + page_address(
+            f"session/{quote(session.session_id, safe='')}"
+        )
 
     def sync_creatures(self) -> None:
         """Follows the focus creature's graph: creatures that joined it are attached, creatures

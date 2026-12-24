@@ -8,6 +8,7 @@ import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { awayActions } from "./away"
+import { guestWordsActions } from "./guestWords"
 import { secondTabActions } from "./secondTab"
 import { shownTabActions } from "./shownTabs"
 import { unansweredActions } from "./unanswered"
@@ -2488,6 +2489,8 @@ const _chatStoreOptions = {
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
     unreadCounts: {},
+    /** Conversations with agents outside KT. */
+    guestTabs: [],
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
     /** @type {?{tab: string, message?: string, answerTo?: string}} A chat being opened, at a message or at its answer to one */
@@ -2865,6 +2868,7 @@ const _chatStoreOptions = {
     ...chatNameActions,
     ...secondTabActions,
     ...shownTabActions,
+    ...guestWordsActions,
     ...awayActions,
     ...unansweredActions,
     isWorkspaceMovePending(runtimeId) {
@@ -3091,6 +3095,7 @@ const _chatStoreOptions = {
       this._addTab(tabKey)
       this._keepSecondTabApart(tabKey)
       this.activeTab = tabKey
+      delete this.unreadCounts[tabKey]
       this._saveTabs()
       this.ensureVisibleHistory(tabKey)
     },
@@ -3970,6 +3975,8 @@ const _chatStoreOptions = {
         // Promote queued user messages (agent is now processing them)
         this._promoteQueuedMessages(source)
       } else if (data.type === "processing_end") {
+        if (!onScreen && !data.replay && !data.history)
+          this.noteGuestWords(source, this._attentionStreamTextByTab[source])
         if (source) this.branchOperationByTab[source] = null
         // A confirmed queued follow-up starts its own turn right after this
         // frame; hold ``processingByTab`` true (and history snapshots

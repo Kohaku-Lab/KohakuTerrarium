@@ -4,6 +4,8 @@ import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 
 // How the server begins these errors (llm/deferred_provider.py).
 const NO_USABLE_MODEL = "This creature has no usable model yet"
+// How the plugin budget begins the refusal of a call (builtins/plugins/budget).
+const BUDGET = /^Budget exhausted: the limit of (\S+) (model calls|seconds|tool calls) is reached/
 const NO_MODEL_CHOSEN = "No LLM model configured and no default model set"
 
 /** Why a turn found no model ("" when none was ever chosen); null for any other error. */
@@ -37,7 +39,13 @@ export function errorText(t, message, content, locale) {
   return `${t("outage.returns", { time })}\n${text}`.trim()
 }
 
-/** Why a turn was stopped, or "" when only the server's own sentence says it. */
+/** What refused the calls, in the language of `t` when it was a budget. */
+function whyRefused(t, why) {
+  const [, count, unit] = why?.match(BUDGET) || []
+  return count ? t(`chat.stopped.budget.${unit.replace(" ", "_")}`, { count }) : why
+}
+
+/** Why a turn was stopped, its cause first, or "" when only the server's own sentence says it. */
 export function stopReason(t, message) {
   const reason = noModelReason(message.content)
   if (reason !== null) return [noModelText(t, true), reason].filter(Boolean).join("\n")
@@ -45,5 +53,5 @@ export function stopReason(t, message) {
   if (!parts?.code) return ""
   const key = `chat.stopped.${parts.code}`
   const text = t(key, parts)
-  return text === key ? "" : text
+  return text === key ? "" : [whyRefused(t, parts.why), text].filter(Boolean).join("\n")
 }

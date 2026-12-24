@@ -224,7 +224,8 @@ def test_every_page_a_link_can_open_is_told_of():
     pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
     told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
     told |= {control.place.split("/")[0] for control in controls().values()}
-    assert pages == told | {"guide"}
+    # One pearl belongs to the page of all; `tabs` are the addresses of older versions.
+    assert pages == told | {"guide", "pearl", "tabs"}
     rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
     assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
 
@@ -419,6 +420,11 @@ async def test_one_entry_a_section_and_a_search(tmp_path):
     assert [line.split(":")[0] for line in found.splitlines()[2:]] == ["modules"]
     assert "\nkeys: " in await show(here, search="OpenRouter")
     assert "No setting fits" in await show(here, search="zebra")
+    (tmp_path / "sessions" / "big.artifacts" / "videos").mkdir(parents=True)
+    (tmp_path / "sessions" / "big.artifacts" / "videos" / "a.mp4").write_bytes(
+        b"0" * 3_000_000
+    )
+    assert "On the disk: 3.0 MB. Largest: big 3.0 MB" in await show(here, "sessions")
     with pytest.raises(NotFoundError, match="there are: account"):
         await show(here, "nothing")
 
