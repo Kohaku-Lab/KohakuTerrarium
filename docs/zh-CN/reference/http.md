@@ -100,7 +100,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。 |
+| `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。`on_node` 那台机器在回答之前断线时返回 `502` 和 `{"code": "start_cut_off", "detail", "machine"}`：没有人知道它是否已经启动；如果启动了，机器回来后它就会出现在列表里。 |
 | `POST /api/sessions/active/terrarium` | 启动一份配方，内容相同。 |
 | `GET /api/sessions/active` | 所有运行中的会话：`[{"session_id", "name", "running", "creatures", "node_id"}]`，其中 `creatures` 是数量。机器没有回答时，它的会话以最后已知的状态列出，响应头 `X-KT-Unanswered-Nodes` 写出那台机器。 |
 | `GET /api/sessions/active/{session_id}` | 一个会话，用它的 id，或其中一只生物的 id。 |
@@ -108,7 +108,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用于可能没有在运行的对话；不会为此恢复它。 |
 | `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。 |
-| `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。 |
+| `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。断线时与启动相同，返回 `502`，code 为 `add_cut_off`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。 |

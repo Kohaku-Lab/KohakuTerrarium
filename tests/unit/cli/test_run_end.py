@@ -98,6 +98,10 @@ async def _add_a_creature(engine, host, store):
     await engine.add_creature(config, graph=host.graph_id, name="second", start=False)
 
 
+async def _remove_it(engine, host, store):
+    await engine.remove_creature(host)
+
+
 async def _add_a_channel(engine, host, store):
     await engine.add_channel(host.graph_id, "room")
 
@@ -153,6 +157,7 @@ def test_a_run_in_which_nothing_happened_leaves_no_file(
         _name,
         _write_in_a_channel,
         _add_a_creature,
+        _remove_it,
         _add_a_channel,
         _set_a_goal,
         _come_from_another,

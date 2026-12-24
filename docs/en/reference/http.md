@@ -124,7 +124,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 
 | Method + path | Purpose |
 |---|---|
-| `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. |
+| `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. When the connection to the machine of `on_node` breaks before it answers, `502` with `{"code": "start_cut_off", "detail", "machine"}`: nobody knows whether it started, and if it did it is in the list once the machine is back. |
 | `POST /api/sessions/active/terrarium` | Start a recipe, with the same body. |
 | `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id"}]`, with `creatures` as a number. Sessions of a machine that did not answer are listed as last known, and the header `X-KT-Unanswered-Nodes` names the machine. |
 | `GET /api/sessions/active/{session_id}` | One session, by its id or the id of a creature in it. |
@@ -132,7 +132,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
 | `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). |
-| `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). |
+| `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). `502` with the code `add_cut_off` as for a start. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
 | `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. |

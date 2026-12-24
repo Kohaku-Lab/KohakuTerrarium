@@ -587,6 +587,19 @@ class TestNodeProcessIntegration:
             _until(lambda: _keepers(client).count(None) == 1)
             assert client.delete("/api/gems/ruby").json() == {"status": "removed"}
             _until(lambda: not any(_keepers(client)))
+            # Without its last creature a session has stopped; a new process of the
+            # node does not bring it back, and the user can open it again.
+            members = f"/api/sessions/active/{sid}/creatures"
+            gone = client.delete(f"{members}/{one['creature_id']}")
+            assert gone.status_code == 200, gone.text
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: client.get("/api/node").json()["state"] == "ready")
+            listed = client.get("/api/sessions", params={"refresh": "true"}).json()
+            (row,) = [r for r in listed["sessions"] if r["name"] == saved]
+            assert (row["status"], row["stop_reason"]) == ("paused", "user")
+            assert client.get("/api/sessions/active").json() == []
+            opened = client.post(f"/api/sessions/{saved}/resume", json={})
+            assert opened.status_code == 200, opened.text
             # A session that runs over there ends before its files are deleted.
             assert file.exists()
             gone = client.delete(f"/api/sessions/{saved}")

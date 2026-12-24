@@ -27,6 +27,7 @@ _session_targets = deferred(
 _delete_session = deferred(
     "kohakuterrarium.studio.persistence.store:delete_session_files"
 )
+_saved_meta = deferred("kohakuterrarium.session.readonly.metadata:read_session_meta")
 _count_drives = deferred("kohakuterrarium.terrarium.drive.snapshot.saved:count_drives")
 
 _OWN_EVENTS = (EventType.STARTUP, EventType.SHUTDOWN)
@@ -64,7 +65,9 @@ class RunEnd:
         ``removable`` is a file this run named itself.
         """
         self._path = Path(store.path)
-        self._title = str(store.meta.get("name") or "")
+        # The engine closed it when the last creature was removed.
+        meta = _saved_meta(self._path) if store._closed else store.meta
+        self._title = str(meta.get("name") or "")
         unused = False
         try:
             unused = removable and await self._looks_unused(engine, graph_id, store)
