@@ -71,7 +71,7 @@ async def look(
     if search:
         return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
-        case "" | "running":
+        case "" | "running" | "sessions":
             views, unknown = await _others(service, caller)
             return Outcome(_running(views) + unknown)
         case "waiting":
