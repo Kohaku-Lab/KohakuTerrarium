@@ -27,6 +27,7 @@ from kohakuterrarium.computer.shared.reader_package import (
     ReaderPackage,
     runtime_for_here,
 )
+from kohakuterrarium.computer.windows.environment import of_a_shell_undone
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
 from kohakuterrarium.computer.windows.screen import WindowsScreen
 from kohakuterrarium.utils.config_dir import config_path
@@ -46,7 +47,8 @@ ABOUT = (
     "ask for it: computer_look with `window` and its title lays it on your screen. "
     "`run` is PowerShell in the project folder and reaches the user's files. Clicks, straight drags, typing and single "
     "keys work; shortcuts with Ctrl or Alt, the wheel and menus mostly do not, so use "
-    "buttons in the window or a script instead"
+    "buttons in the window or a script instead. A program may open with documents the "
+    "user had open in it; work only in your own"
 )
 NO_WORDS = ". Words cannot be read out"
 # Kept from the environment of KohakuTerrarium; the rest may hold keys.
@@ -220,7 +222,7 @@ class WindowsPlace:
         kept = {name: os.environ[name] for name in KEPT if name in os.environ}
         home = str(self.folder / "home")
         return {
-            **kept,
+            **of_a_shell_undone(kept),
             **SILENT,
             **dict.fromkeys(HOMES, home),
             FOR_WHOM: sys.executable,

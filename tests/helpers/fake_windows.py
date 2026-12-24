@@ -7,6 +7,9 @@ from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.documents import Document, Documents
 from kohakuterrarium.computer.windows.hand.driver import Answer
 
 USERS, OURS = 10, 77
@@ -46,6 +49,9 @@ class FakeApi:
     running: dict[int, int] = field(default_factory=lambda: {OURS: 1})
     bound: bool = True
     flashed: list[int] = field(default_factory=list)
+    # the file of a program and when it began, in seconds since 1970
+    files: dict[int, str] = field(default_factory=dict)
+    began: dict[int, float] = field(default_factory=dict)
 
     def open(self, window: int, *args: Any, **values: Any) -> FakeWindow:
         self.there[window] = FakeWindow(*args, **values)
@@ -61,6 +67,21 @@ class FakeApi:
 
     def unbind_children(self):
         self.bound = False
+
+    def rebind_children(self):
+        self.bound = True
+
+    def all_windows(self):
+        return list(self.there)
+
+    def program_of(self, window):
+        return self.there[window].process
+
+    def path(self, process):
+        return self.files.get(process, "")
+
+    def started(self, process):
+        return self.began.get(process, 0.0)
 
     def parents(self):
         return {**self.running, USERS: 1}
@@ -152,6 +173,31 @@ class FakeApi:
 
     def idle_ms(self):
         return self.idle
+
+
+@dataclass
+class FakeTabs:
+    """The tabs of windows; closing one that is ``unsaved`` leaves it there."""
+
+    there: dict[int, list[Document]] = field(default_factory=dict)
+    unsaved: set[str] = field(default_factory=set)
+    # windows of programs that do not answer
+    silent: set[int] = field(default_factory=set)
+
+    def read(self, window):
+        if window in self.silent:
+            return None
+        return list(self.there.get(window, []))
+
+    def close(self, window, document):
+        if document.name not in self.unsaved:
+            self.there[window].remove(document)
+        return True
+
+
+def desk_of(api: FakeApi, arrivals: Arrivals | None = None, tabs=None) -> WindowsDesk:
+    documents = Documents(tabs or FakeTabs())
+    return WindowsDesk(api, arrivals or Arrivals(api), documents)
 
 
 @dataclass

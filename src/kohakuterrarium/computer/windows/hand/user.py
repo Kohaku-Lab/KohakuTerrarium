@@ -30,18 +30,44 @@ class FrontGuard:
             self._open_again(front)
         if not front or front == self._users:
             return False
-        ours = self._desk.belongs(front) and not self._goes_with_the_users(front)
-        if not ours or self._api.idle_ms() < WANTED_MS:
+        called_up = self._desk.called_up(front)
+        ours = called_up or (
+            self._desk.belongs(front) and not self._goes_with_the_users(front)
+        )
+        if not ours or self._is_wanted(front):
             self._users = front
             return False
         if self._api.bring_front(self._users):
             return True
         # Windows allows that to a process once; a minimised window passes the front on
         if not self._desk.is_own(front):
+            if called_up:
+                self._put_away_again(front)
             return False
         self._api.minimise(front)
         self._stepped_back.add(front)
         return True
+
+    def _is_wanted(self, window: int) -> bool:
+        """Whether the user went to this window with a click or a key.
+
+        One that has just come took the front from under their hands, except when they
+        clicked on it.
+        """
+        if self._api.idle_ms() >= WANTED_MS:
+            return False
+        if not self._desk.just_came(window):
+            return True
+        left, top, width, height = self._api.frame(window)
+        x, y = self._api.pointer()
+        return left <= x < left + width and top <= y < top + height
+
+    def _put_away_again(self, window: int) -> None:
+        """A window of the user that a script called up goes back to where it was."""
+        if self._desk.was_put_away(window):
+            self._api.minimise(window)
+        else:
+            self._users = window
 
     def _open_again(self, front: int) -> None:
         """Show the windows that stepped back once more, behind all others."""

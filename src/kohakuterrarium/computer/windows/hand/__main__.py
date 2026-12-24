@@ -11,7 +11,9 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.documents import Documents
 from kohakuterrarium.computer.windows.hand.driver import Driver
 from kohakuterrarium.computer.windows.hand.hand import (
     Hand,
@@ -20,6 +22,7 @@ from kohakuterrarium.computer.windows.hand.hand import (
 )
 from kohakuterrarium.computer.windows.hand.leaving import close_programs
 from kohakuterrarium.computer.windows.hand.scripts import run_script
+from kohakuterrarium.computer.windows.hand.tabs import WindowTabs
 from kohakuterrarium.computer.windows.hand.user import (
     FrontGuard,
     UserWatch,
@@ -68,10 +71,12 @@ async def main() -> None:
     api.bind_children()
     driver = await Driver.start()
     stop, requests = threading.Event(), asyncio.Queue()
-    desk, user = WindowsDesk(api), UserWatch(api)
+    arrivals, user = Arrivals(api), UserWatch(api)
+    desk = WindowsDesk(api, arrivals, Documents(WindowTabs()))
     read = WordReader(Path(networks)).lines
-    hand = Hand(desk, user, driver, partial(run_script, api), stop, read)
-    keep_looking(FrontGuard(api, desk).look, user.look)
+    script = partial(run_script, api)
+    hand = Hand(desk, user, driver, script, stop, arrivals, read)
+    keep_looking(arrivals.look, FrontGuard(api, desk).look, user.look)
     reader = (asyncio.get_running_loop(), requests, stop)
     threading.Thread(target=_read, args=reader, daemon=True).start()
     left = None

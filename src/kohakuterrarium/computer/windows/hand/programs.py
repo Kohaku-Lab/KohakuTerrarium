@@ -8,7 +8,7 @@ from ctypes import wintypes
 _CLOAKED = 14
 _ALL_PROCESSES = 0x2
 _NO_HANDLE = 2**64 - 1
-_MAY_ASK = 0x1000
+MAY_ASK = 0x1000
 _LONGEST_PATH = 32_768
 
 
@@ -51,7 +51,7 @@ class Programs:
 
     def path(self, process: int) -> str:
         """The file of the program that runs as ``process``; empty when not told."""
-        handle = self._kernel.OpenProcess(_MAY_ASK, False, process)
+        handle = self._kernel.OpenProcess(MAY_ASK, False, process)
         if not handle:
             return ""
         text = ctypes.create_unicode_buffer(_LONGEST_PATH)
@@ -75,16 +75,23 @@ class Programs:
 
     def windows(self) -> Iterator[int]:
         """The visible windows of all programs, the front one first."""
+        return (
+            window
+            for window in self.all_windows()
+            if self._user.IsWindowVisible(window) and not self._cloaked(window)
+        )
+
+    def all_windows(self) -> list[int]:
+        """The windows of all programs, also those that are not to be seen."""
         found: list[int] = []
         kind = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
 
         def take(window: int, _: int) -> bool:
-            if self._user.IsWindowVisible(window) and not self._cloaked(window):
-                found.append(window)
+            found.append(window)
             return True
 
         self._user.EnumWindows(kind(take), 0)
-        return iter(found)
+        return found
 
     def process_of(self, window: int) -> int:
         number = wintypes.DWORD()

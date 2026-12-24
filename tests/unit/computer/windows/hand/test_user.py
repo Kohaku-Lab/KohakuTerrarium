@@ -2,9 +2,9 @@
 
 import pytest
 
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.user import FrontGuard, UserWatch
-from tests.helpers.fake_windows import USERS, FakeApi
+from tests.helpers.fake_windows import USERS, FakeApi, desk_of
 
 
 @pytest.fixture
@@ -16,7 +16,7 @@ def api():
 
 
 def guard_of(api, *taken) -> FrontGuard:
-    desk = WindowsDesk(api)
+    desk = desk_of(api)
     for window in taken:
         desk.take_in(window)
     return FrontGuard(api, desk)
@@ -27,8 +27,11 @@ def test_the_front_goes_back_to_the_user_unless_they_took_it(api):
     api.open(2, "Paint", (100, 50, 400, 300))
     api.front_window = 2
     assert guard.look() and api.front_window == 1
+    # what has just come took the front while they were typing
+    api.front_window, api.idle, api.may_set_front = 2, 20, 1
+    assert guard.look() and api.front_window == 1
     # a click of the user on the window is their own wish
-    api.front_window, api.idle = 2, 20
+    api.front_window, api.pointer_at = 2, (150, 90)
     assert not guard.look() and api.front_window == 2
 
 
@@ -101,3 +104,18 @@ def test_typing_and_clicking_is_work_in_a_window_and_moving_is_not(api):
     api.pointer_at, api.button = (9, 9), True
     watch.look()
     assert watch.works_in(1)
+
+
+@pytest.mark.parametrize("was_put_away", [True, False])
+def test_a_script_that_calls_up_a_window_of_the_user(api, was_put_away):
+    """Their Notepad was open; the file of the creature opens as a tab in it."""
+    arrivals = Arrivals(api)
+    guard = FrontGuard(api, desk_of(api, arrivals))
+    api.may_set_front, api.files[20] = 0, "C:/Notepad.exe"
+    api.open(5, "diary.txt - Notepad", (0, 0, 90, 70), 20, minimised=was_put_away)
+    arrivals.begin("notepad notes.txt")
+    api.there[5].minimised, api.front_window = False, 5
+    guard.look()
+    # put away again only if it was; one that was open is never minimised
+    assert api.is_minimised(5) == was_put_away
+    assert api.front_window == (1 if was_put_away else 5)

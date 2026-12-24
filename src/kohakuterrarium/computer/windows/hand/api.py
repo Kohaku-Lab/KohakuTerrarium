@@ -3,7 +3,7 @@
 import ctypes
 from ctypes import wintypes
 
-from kohakuterrarium.computer.windows.hand.programs import Programs
+from kohakuterrarium.computer.windows.hand.programs import MAY_ASK, Programs
 
 SHOW_NOT_ACTIVE = 4
 MINIMISE = 6
@@ -20,6 +20,9 @@ _ROOT_OWNER = 3
 _EXTENDED_STYLE, _TOOL_WINDOW = -20, 0x80
 _CLOSE, _COMMAND = 0x10, 0x111
 _DIALOG, _BUTTON = "#32770", "Button"
+_FRAME_OF_PACKAGED = "ApplicationFrameWindow"
+_INSIDE_OF_PACKAGED = "Windows.UI.Core.CoreWindow"
+_TICKS_A_SECOND, _FROM_1601_TO_1970_S = 10_000_000, 11_644_473_600
 _STYLE, _KIND_OF_BUTTON = -16, 0xF
 # the plain and the default one; boxes, choices and frames are buttons too
 _PUSH_BUTTONS = (0, 1)
@@ -89,6 +92,10 @@ class WindowsApi(Programs):
         user.GetShellWindow.restype = wintypes.HWND
         user.GetParent.restype = wintypes.HWND
         kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        user.FindWindowExW.restype = wintypes.HWND
+        user.FindWindowExW.argtypes = [
+            *(wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR),
+        ]
         user.SetWindowPos.argtypes = [
             *(wintypes.HWND, wintypes.HWND),
             *([ctypes.c_int] * 4),
@@ -106,6 +113,10 @@ class WindowsApi(Programs):
             ctypes.c_void_p,
         ]
         user.SetProcessDpiAwarenessContext(_AWARE_OF_EACH_MONITOR)
+        kernel.GetProcessTimes.argtypes = [
+            wintypes.HANDLE,
+            *([ctypes.POINTER(wintypes.FILETIME)] * 4),
+        ]
         self._job = None
 
     def bind_children(self) -> None:
@@ -121,6 +132,10 @@ class WindowsApi(Programs):
         """Let the programs started from here go on when this process ends."""
         self._limit(0)
 
+    def rebind_children(self) -> None:
+        """Let what still runs of them end together with this process after all."""
+        self._limit(_END_WITH_JOB)
+
     def children(self) -> set[int]:
         """The processes started here, and those that they started."""
         found = _Processes()
@@ -129,6 +144,26 @@ class WindowsApi(Programs):
             None,
         )
         return set(found.ids[: found.listed]) - {self._kernel.GetCurrentProcessId()}
+
+    def started(self, process: int) -> float:
+        """When a process began, in seconds since 1970; 0 when it is not told."""
+        times = [wintypes.FILETIME() for _ in range(4)]
+        handle = self._kernel.OpenProcess(MAY_ASK, False, process)
+        if not handle:
+            return 0.0
+        self._kernel.GetProcessTimes(handle, *map(ctypes.byref, times))
+        self._kernel.CloseHandle(handle)
+        ticks = times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
+        return ticks / _TICKS_A_SECOND - _FROM_1601_TO_1970_S
+
+    def program_of(self, window: int) -> int:
+        """The process of the program in a window. Windows keeps the frame of some
+        packaged programs in a process of its own."""
+        process = self.process_of(window)
+        if self._class_of(window) != _FRAME_OF_PACKAGED:
+            return process
+        inner = self._user.FindWindowExW(window, None, _INSIDE_OF_PACKAGED, None)
+        return self.process_of(inner) if inner else process
 
     def end(self, process: int) -> None:
         handle = self._kernel.OpenProcess(_MAY_END, False, process)
