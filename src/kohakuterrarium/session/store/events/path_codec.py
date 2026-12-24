@@ -80,6 +80,8 @@ class BranchPathCodec:
         self._last_pairs: tuple[Pair, ...] = ()
         self._last_path: list[list[int]] | None = None
         self._last_node = ROOT
+        # The path decoded last, as stored and as events carry it.
+        self._decoded: tuple[tuple[Pair, ...], list[list[int]]] = ((), [])
         self._paths: OrderedDict[int, tuple[Pair, ...]] = OrderedDict()
 
     def encode(self, value: Any) -> Any:
@@ -109,8 +111,7 @@ class BranchPathCodec:
         event whose node cannot be made out keeps no path.
         """
         shared: dict[int, list[list[int]]] = {}
-        pairs: tuple[Pair, ...] = ()
-        path: list[list[int]] = []
+        pairs, path = self._decoded
         for value in values:
             if (
                 not isinstance(value, dict)
@@ -130,6 +131,7 @@ class BranchPathCodec:
                 known = shared[node] = path
                 pairs = wanted
             value[PATH_FIELD] = known
+        self._decoded = pairs, path[:]
         return values
 
     def _node_for(self, path: Any) -> int | None:

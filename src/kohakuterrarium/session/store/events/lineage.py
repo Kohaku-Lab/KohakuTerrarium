@@ -24,9 +24,8 @@ class LineageTree:
             self._children[(parent, turn, branch)] = len(self.nodes)
             self.nodes.append([parent, turn, branch])
 
-    def node_for(self, path: Iterable[tuple[int, int]]) -> int:
-        """The lineage node of ``path``, created on first use."""
-        node = ROOT
+    def node_for(self, path: Iterable[tuple[int, int]], node: int = ROOT) -> int:
+        """The lineage node of ``path`` below ``node``, created on first use."""
         for turn, branch in path:
             key = (node, turn, branch)
             found = self._children.get(key)
