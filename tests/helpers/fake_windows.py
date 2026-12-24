@@ -248,6 +248,7 @@ class FakeDriver:
     on: dict[str, Callable[[], None]] = field(default_factory=dict)
     # windows that give no picture now
     silent: set[int] = field(default_factory=set)
+    pictures: int = 0
 
     async def act(self, tool, process, window, **values):
         assert self.api.process_of(window) == process
@@ -259,6 +260,7 @@ class FakeDriver:
 
     async def picture(self, process, window):
         assert self.api.process_of(window) == process
+        self.pictures += 1
         if window in self.silent:
             return None
         there = self.api.there[window]
@@ -294,3 +296,33 @@ class FakeScrolling:
                 self.api.there[window].colour = "green"
 
         return [partial(told, way) for way in range(3)]
+
+
+@dataclass
+class FakePrint:
+    """How a window looks, drawn by Windows: those in ``black`` are black inside, and
+    those in ``frozen`` stay as they were."""
+
+    api: FakeApi
+    window: int
+    black: set[int]
+    frozen: set[int]
+    asked: list[int]
+    freed: list[int]
+    last: tuple[Any, ...] | None = None
+
+    def take(self, frame):
+        self.asked.append(self.window)
+        there = self.api.there[self.window]
+        now = there.colour, frame[2:]
+        if now == self.last or (self.last and self.window in self.frozen):
+            return False, None
+        self.last = now
+        image = Image.new("RGB", frame[2:], there.colour)
+        if self.window in self.black:
+            image.paste("black", (0, 40, *frame[2:]))
+        return True, image
+
+    def free(self):
+        self.freed.append(self.window)
+        self.last = None

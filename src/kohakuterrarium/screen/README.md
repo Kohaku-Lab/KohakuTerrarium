@@ -22,7 +22,8 @@ The panel says how large it shows the screen (`view`) and when a picture was sho
 old ones. While something moves they are of quality 55, and once it rests a sharp one
 follows. Without a panel nothing is taken.
 
-A Linux desktop hears of changes from XDamage, a browser from Chromium's screencast.
+A Linux desktop hears of changes from XDamage, a browser from Chromium's screencast, a
+phone from its emulator. The windows of a Windows desk are compared.
 Chromium drops a change for good while two pictures are not acknowledged. After it may
 have, `browser/live/playwright.py` starts the screencast anew: the first picture of a
 screencast is the page as it is then.

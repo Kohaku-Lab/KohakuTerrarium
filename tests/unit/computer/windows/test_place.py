@@ -35,6 +35,8 @@ for line in sys.stdin:
         said["left"] = []
     if asked["op"] == "picture":
         said["data"] = "%s"
+    if asked["op"] == "view":
+        said |= {"number": 1, "data": None if asked["seen"] == 1 else "%s"}
     if asked["op"] == "words":
         word = {"text": "Save", "x": 7, "y": 8, "width": 30, "height": 9}
         said["words"] = [{**word, "parts": [word]}]
@@ -70,7 +72,9 @@ def place(tmp_path, monkeypatch, started, broken):
 
     async def start(folder: Path, environment):
         started.append((folder, environment))
-        return await HandConnection.start([sys.executable, "-c", HAND % PNG], folder)
+        return await HandConnection.start(
+            [sys.executable, "-c", HAND % (PNG, PNG)], folder
+        )
 
     return WindowsPlace(tmp_path / "windows", start)
 

@@ -44,6 +44,8 @@ STILL_S = 1.0
 # After this long without a change, a moving picture is sent once more, sharp.
 SETTLED_S = 0.15
 MOVING_EVERY_S = 1 / 30
+# A pause may last this much longer than asked for; the next one makes up for it.
+LATE_S = 0.016
 # Pictures on the way to a panel that says when it has shown one.
 AHEAD = 2
 # For a panel that does not say it.
@@ -119,7 +121,7 @@ class Panel:
     async def _follow(self, viewer: View) -> None:
         """Send pictures while the screen runs: quick ones while it moves, then a sharp one."""
         self._refit = True
-        last, blurred, settled = 0.0, False, False
+        last, due, blurred, settled = 0.0, 0.0, False, False
         while self._source.running and viewer is self._viewer:
             await self._room.wait()
             fresh, self._refit = self._refit or settled, False
@@ -144,7 +146,8 @@ class Panel:
             last, blurred, settled = time.monotonic(), moving, False
             await self._send_picture(picture)
             every = MOVING_EVERY_S if self._paced else UNPACED_EVERY_S
-            await asyncio.sleep(max(0.0, began + every - time.monotonic()))
+            due = max(due, began - LATE_S) + every
+            await asyncio.sleep(max(0.0, due - time.monotonic()))
 
     async def _withheld(self) -> bool:
         """Whether a card shows no picture now; the first one after that is a fresh one."""
