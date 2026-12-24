@@ -68,6 +68,8 @@ DEFAULT_KEEP_RECENT = 8  # keep last 8 turns raw (not summarized)
 # after it (long rounds outlive the cooldown). Within this window after
 # a splice, a trigger must be corroborated by the live conversation.
 STALE_USAGE_WINDOW_SECONDS = 900.0
+# The longest pause after summaries that could not be written, one after another.
+FAILED_PAUSE_SECONDS = 600.0
 # A context grows by this factor before it is compacted again.
 REGROWTH = 1.5
 
@@ -131,6 +133,9 @@ class CompactManager:
         # no longer be cancelled — ``cancel_compaction`` refuses then.
         self._splicing = False
         self._last_compact_time: float = 0
+        # Compactions in a row that ended without a summary, and until when they rest.
+        self._failures: int = 0
+        self._rests_until: float = 0
         # The smallest prompt since the last compaction, first the one before it.
         self._smallest: int = 0
         self._compact_count: int = 0
@@ -183,11 +188,17 @@ class CompactManager:
             if 0 <= elapsed < self.config.cooldown_seconds:
                 return False
 
-        if prompt_tokens <= 0:
+        if prompt_tokens <= 0 or time.monotonic() < self._rests_until:
             return False
         if prompt_tokens < self._next_start():
             return False
         return not self._usage_is_stale_after_splice()
+
+    def _rest_after_failure(self) -> None:
+        """Wait longer with every summary in a row that could not be written."""
+        pause = self.config.cooldown_seconds * 2 ** min(self._failures, 10)
+        self._failures += 1
+        self._rests_until = time.monotonic() + min(pause, FAILED_PAUSE_SECONDS)
 
     def _next_start(self) -> int:
         """Where compaction starts now: never before the context has grown again.
@@ -503,6 +514,7 @@ class CompactManager:
                 logger.warning(
                     "Compact summarization failed — aborting to preserve context"
                 )
+                self._rest_after_failure()
                 if self._output_router:
                     self._output_router.notify_activity(
                         "processing_error",
@@ -581,6 +593,7 @@ class CompactManager:
                 self._last_compact_time = time.time()
                 return
 
+            self._failures, self._rests_until = 0, 0
             self._smallest = self._prompt_tokens()
             noted.mark_seen(self._agent)
             self._compact_count += 1
@@ -655,6 +668,7 @@ class CompactManager:
             logger.info("Compact cancelled", agent=self._agent_name)
         except Exception as e:
             abort_reason = "error"
+            self._rest_after_failure()
             logger.error("Compact failed", agent=self._agent_name, error=str(e))
         finally:
             if not terminal_sent:
