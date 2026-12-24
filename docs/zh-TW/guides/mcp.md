@@ -88,7 +88,7 @@ kt config mcp delete sqlite
     Authorization: "Bearer ${SANDBOX_TOKEN}"
 ```
 
-每次把條目變成連線時（生物啟動、`mcp_connect` 指定已註冊的伺服器、Settings > MCP >
+每次把條目變成連線時（生物啟動、`mcp_connect` 指定已註冊的伺服器、設定 → **MCP 伺服器** →
 **Test connection**），都會用 KT 程序的環境變數展開這些標記。檔案和 `GET /api/settings/mcp`
 的回應保留原始的 `${VAR}` 文字，不會包含變數的值。沒有設定且沒有預設值的變數會讓該伺服器停下，
 並給出 `environment variable SANDBOX_TOKEN is not set (used in headers of server sandbox)`，
@@ -101,7 +101,7 @@ kt config mcp delete sqlite
 - **streamable_http**：對 `url`（通常以 `/mcp` 結尾）開一個現代 streamable HTTP 連線。目前的遠端伺服器都使用這種方式，包括 FastMCP 的 `streamable_http_app()`。
 - **sse**：對 `url`（通常以 `/sse` 結尾）開一個傳統 SSE 連線。`http` 是這個 transport 的舊名稱，仍然可用。
 
-所有編輯器提供同樣的三個選項：網頁介面（Settings > MCP 的 Add 表單和 Edit 對話框：
+所有編輯器提供同樣的三個選項：網頁介面（設定 → **MCP 伺服器**，新增與編輯都是：
 「stdio（子程序）」「Streamable HTTP（建議用於遠端）」「SSE（舊版）」）、`kt config mcp add`，
 以及 rich CLI 和 ktui 的設定畫面。既有的 `http` 條目會顯示為 SSE。HTTP API 接受 `stdio`、
 `streamable_http`、`sse` 和 `http`，其他值回傳 `422`。
@@ -135,7 +135,7 @@ disable_provider_tools: [mcp_read_resource]
 - `mcp_list(query="query sql")` 依伺服器名稱、工具名稱與完整描述跨伺服器（或用 `server=` 限定單台）搜尋。詞條做 Unicode casefold，所有詞都需匹配，工具名稱精確匹配優先；`offset`（預設 0）/ `limit`（預設 10，上限 50）分頁，並回傳總數與下一頁提示。
 - `mcp_list(server="sqlite", tool="query")` 檢視目標工具的參數與伺服器 instructions。
 
-執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個 prompt 區段。把生物的 `mcp_tool_listing` 設為 `full` 可恢復舊的啟動文件（列出每台 server、工具與參數），它與 `tool_doc_mode` 相互獨立。
+執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個 prompt 區段。把生物的 `mcp_tool_listing` 設為 `full` 會在 prompt 裡列出每台 server、工具與參數，它與 `tool_doc_mode` 相互獨立。
 
 接著用 `server`、`tool`、`args` 呼叫 `mcp_call`。在 bracket 格式下會長這樣：
 
@@ -211,7 +211,7 @@ Agent 執行時底層就是用這套機制。
 
 連線失敗時會拋出一個帶型別的錯誤（`kohakuterrarium.errors.MCPConnectionError`、
 `MCPTimeoutError` 或 `MCPCommandNotFoundError`，都屬於 `MCPError`），訊息裡寫明伺服器名稱、
-URL（不含查詢字串和憑證）以及原因。Settings > MCP 的 **Test connection** 按鈕、`mcp_connect`
+URL（不含查詢字串和憑證）以及原因。**測試連線**按鈕、`mcp_connect`
 和 agent 日誌顯示的是同一段文字。收到 HTTP 錯誤狀態碼或連線被拒時會立即結束，不會等到
 `connect_timeout`。header 的值不會出現在訊息或日誌裡。
 
@@ -232,7 +232,7 @@ URL（不含查詢字串和憑證）以及原因。Settings > MCP 的 **Test con
 - **伺服器連不上（streamable_http）。** 確認 URL 指向伺服器的 streamable HTTP 端點（例如 FastMCP 的 `streamable_http_app()` 路由），而不是舊式 SSE 路徑。
 - **找不到工具。** Meta-tool 清單是在連線當下計算的。如果伺服器在執行中熱新增了工具，請重新連線（`mcp_disconnect` + `mcp_connect`）。
 - **環境變數沒有替換。** MCP 設定支援 `${VAR}` 與 `${VAR:default}`，和生物設定一樣。變數必須設定在執行 KT 的程序環境裡（網頁介面對應 `kt serve` / `kt app` 程序），而不只是你的 shell。
-- **伺服器在工作階段中途崩潰。** Stdio 伺服器會在下一次 `mcp_call` 時重新啟動。也請查看伺服器自己的日誌。
+- **伺服器在工作階段中途崩潰。** 執行中的那次呼叫會失敗，不會重複執行；下一次呼叫會重新啟動伺服器。也請查看伺服器自己的日誌。
 
 ## 延伸閱讀
 

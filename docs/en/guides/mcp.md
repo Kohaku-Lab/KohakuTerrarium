@@ -90,7 +90,7 @@ Registry entries may use `${VAR}` and `${VAR:default}` in `command`, `args`,
 
 The markers are expanded from the KT process environment each time the entry
 is turned into a connection: when a creature starts, when `mcp_connect` names a
-registered server, and when Settings > MCP > **Test connection** runs. The file
+registered server, and when Settings → **MCP Servers** → **Test connection** runs. The file
 and the `GET /api/settings/mcp` response keep the raw `${VAR}` text, never the
 value. A variable that is not set and has no default stops that server with
 `environment variable SANDBOX_TOKEN is not set (used in headers of server
@@ -107,7 +107,7 @@ expanded.
 
 Pick stdio for local MCP servers (sqlite, filesystem, git), `streamable_http` for remote servers, and `sse` only when the server only exposes legacy SSE.
 
-Every editor offers the same three choices: the web UI (Settings > MCP, both the
+Every editor offers the same three choices: the web page (Settings → **MCP Servers**, both the
 Add form and the Edit dialog: "stdio (subprocess)", "Streamable HTTP
 (recommended for remote)", "SSE (legacy)"), `kt config mcp add`, and the rich
 CLI and ktui settings screens. An existing `http` entry is shown as SSE. The
@@ -153,8 +153,8 @@ demand:
   the server's instructions.
 
 Runtime `mcp_connect` / `mcp_disconnect` refresh the prompt section as
-connections change. Set `mcp_tool_listing: full` on the creature to restore
-the legacy startup listing of every server, tool, and parameter; it is
+connections change. Set `mcp_tool_listing: full` on the creature to list
+every server, tool, and parameter in the prompt; it is
 independent of `tool_doc_mode`.
 
 The LLM calls `mcp_call` with `server`, `tool`, and `args`. In the
@@ -239,7 +239,7 @@ marker); a server that sent none adds nothing.
 A failed connect raises one typed error (`kohakuterrarium.errors.MCPConnectionError`,
 `MCPTimeoutError` or `MCPCommandNotFoundError`, all `MCPError`) whose message
 names the server, its URL (without query string or credentials) and the cause.
-The Settings > MCP **Test connection** button, `mcp_connect` and the agent log
+The **Test connection** button, `mcp_connect` and the agent log
 show the same text. An HTTP error status or a refused connection ends the
 attempt at once instead of waiting for `connect_timeout`. Header values never
 appear in messages or logs.
@@ -261,7 +261,7 @@ appear in messages or logs.
 - **Server not connecting (streamable_http).** Verify the URL points at the server's streamable HTTP endpoint (for example FastMCP's `streamable_http_app()` route) rather than a legacy SSE path.
 - **Tool not found.** The meta-tools list is computed at connection time. Reconnect (`mcp_disconnect` + `mcp_connect`) if the server hot-added tools.
 - **Env vars not substituted.** MCP config supports `${VAR}` and `${VAR:default}`, same as creature configs. The variable must be set in the environment of the process that runs KT (the `kt serve` / `kt app` process for the web UI), not only in your shell.
-- **Server crashes mid-session.** Stdio servers respawn on next `mcp_call`. Check the server's own logs.
+- **Server crashes mid-session.** The call that was running fails and is not repeated. The next one starts the server again. Check the server's own logs.
 
 ## See also
 
