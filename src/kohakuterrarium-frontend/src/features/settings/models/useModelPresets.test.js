@@ -4,7 +4,11 @@ import { ElMessage } from "element-plus"
 
 vi.mock("@/platform/api/api", () => ({
   configAPI: { getModels: vi.fn() },
-  settingsAPI: { saveProfile: vi.fn(), deleteProfile: vi.fn() },
+  settingsAPI: {
+    saveProfile: vi.fn(),
+    deleteProfile: vi.fn(),
+    lookAtBackend: vi.fn(async () => null),
+  },
 }))
 
 vi.mock("@/platform/i18n/i18n", () => ({

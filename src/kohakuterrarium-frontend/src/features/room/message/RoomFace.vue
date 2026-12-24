@@ -10,12 +10,12 @@ import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
-import { findSessionV2 } from "@/features/session/model/sessionContext"
+import { useLookByName } from "@/features/looks/figure/lookByName"
 
 /** The face of a creature, or its first letter in a circle, with what it does now when `state` is given. */
 const props = defineProps({ name: { type: String, default: "" }, state: { type: String, default: "" } })
-const ctx = findSessionV2()
-const look = computed(() => (ctx?.instance.value?.creatures || []).find((one) => one.name === props.name)?.look || "")
+const lookOf = useLookByName()
+const look = computed(() => lookOf(props.name))
 </script>
 
 <style scoped>

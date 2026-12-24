@@ -308,6 +308,8 @@ def attach_cli(
         return 1
 
     async def main() -> int:
+        if url:
+            await asyncio.to_thread(require_scripted_server, server_url(url))
         chosen = await _choose(url, session_id)
         if not chosen:
             return 1

@@ -37,7 +37,7 @@ from kohakuterrarium.core.compact.manager import compact_config
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
-from kohakuterrarium.llm.base import BaseLLMProvider
+from kohakuterrarium.llm.base import BaseLLMProvider, ToolSchema
 from kohakuterrarium.llm.profiles.backend_registry import (
     bound_backend,
     ensure_unbound,
@@ -57,6 +57,16 @@ from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_TRIAL_TOOL = ToolSchema(
+    "note",
+    "Write a line into the notes. Use it when the user asks for a note.",
+    {
+        "type": "object",
+        "properties": {"line": {"type": "string"}},
+        "required": ["line"],
+    },
+)
 
 
 @dataclass
@@ -250,21 +260,26 @@ def _check_native_tool_support(cfg: AgentConfig, llm_binding: Any) -> None:
     )
 
 
-async def answers(selector: str, *, timeout: float = 20.0) -> str:
+async def answers(selector: str, *, timeout: float = 20.0, tool: bool = False) -> str:
     """Send one short request to ``selector`` and return the first text it says.
 
-    The request carries no tools and is not repeated on failure; the rest of the
-    reply is not awaited.
+    The request is not repeated on failure, and the rest of the reply is not awaited.
+    With ``tool`` it brings one, and a call of it counts as an answer without text.
     """
     provider = create_llm_provider(AgentConfig(name="_kt_answers"), selector)
     if isinstance(provider, BaseLLMProvider):
         provider.stop_retrying()
-    replies = provider.chat([{"role": "user", "content": "Reply with exactly: ok"}])
+    replies = provider.chat(
+        [{"role": "user", "content": "Reply with exactly: ok"}],
+        **({"tools": [_TRIAL_TOOL]} if tool else {}),
+    )
 
     async def first() -> str:
         async for piece in replies:
             if isinstance(piece, str) and piece.strip():
                 return piece
+        if tool and provider.last_tool_calls:
+            return ""
         raise UnusableResponseError("The model returned no text.", reason="empty")
 
     try:

@@ -7,9 +7,8 @@ export default {
     "overlays.showOnDesktop": "Show on the desktop, outside this window",
     "overlays.retryDesktop": "Retry desktop",
     "overlays.empty": "No installed extension provides an overlay.",
-    "overlays.desktopConfirmTitle": "Show on the desktop",
-    "overlays.desktopConfirm":
-      '"{label}" from {pkg} will draw its own always-on-top window on your desktop and can stay visible while this app is in the background. Allow it?',
+    "overlays.desktopNote":
+      "Draws a window of its own that stays on top, also while this app is in the background.",
     "overlays.pet.title": "Pet",
     "overlays.pet.type": "Pet type",
     "overlays.pet.show": "Show pet",
@@ -25,9 +24,7 @@ export default {
     "overlays.showOnDesktop": "在桌面显示（独立于此窗口之外）",
     "overlays.retryDesktop": "重试桌面模式",
     "overlays.empty": "已安装的扩展都没有提供悬浮窗。",
-    "overlays.desktopConfirmTitle": "在桌面显示",
-    "overlays.desktopConfirm":
-      "来自 {pkg} 的“{label}”将在桌面上绘制独立的置顶窗口，并且在本应用退到后台时也能保持显示。允许吗？",
+    "overlays.desktopNote": "会在桌面上画出独立的置顶窗口，本应用退到后台时也保持显示。",
     "overlays.pet.title": "宠物",
     "overlays.pet.type": "宠物类型",
     "overlays.pet.show": "显示宠物",
@@ -42,9 +39,7 @@ export default {
     "overlays.showOnDesktop": "在桌面顯示（獨立於此視窗之外）",
     "overlays.retryDesktop": "重試桌面模式",
     "overlays.empty": "已安裝的擴充功能都沒有提供懸浮視窗。",
-    "overlays.desktopConfirmTitle": "在桌面顯示",
-    "overlays.desktopConfirm":
-      "來自 {pkg} 的「{label}」將在桌面上繪製獨立的置頂視窗，並在本應用程式退到背景時也能保持顯示。允許嗎？",
+    "overlays.desktopNote": "會在桌面上畫出獨立的置頂視窗，本應用程式退到背景時也保持顯示。",
     "overlays.pet.title": "寵物",
     "overlays.pet.type": "寵物類型",
     "overlays.pet.show": "顯示寵物",
@@ -60,9 +55,8 @@ export default {
     "overlays.showOnDesktop": "このウィンドウの外、デスクトップに表示",
     "overlays.retryDesktop": "デスクトップ表示を再試行",
     "overlays.empty": "オーバーレイを持つ拡張機能はインストールされていません。",
-    "overlays.desktopConfirmTitle": "デスクトップに表示",
-    "overlays.desktopConfirm":
-      "{pkg} の「{label}」が、常に手前に出る専用のウィンドウをデスクトップに表示します。このアプリが後ろにあるときも表示されたままになります。許可しますか？",
+    "overlays.desktopNote":
+      "常に手前に出る専用のウィンドウを表示します。このアプリが後ろにあるときも表示されたままです。",
 
     "overlays.pet.title": "ペット",
     "overlays.pet.type": "ペットの種類",
@@ -79,9 +73,8 @@ export default {
     "overlays.showOnDesktop": "Auf dem Desktop zeigen, außerhalb dieses Fensters",
     "overlays.retryDesktop": "Desktop erneut versuchen",
     "overlays.empty": "Keine installierte Erweiterung bringt ein Overlay mit.",
-    "overlays.desktopConfirmTitle": "Auf dem Desktop zeigen",
-    "overlays.desktopConfirm":
-      "„{label}“ aus {pkg} zeigt auf deinem Desktop ein eigenes Fenster, das immer im Vordergrund liegt und auch sichtbar bleibt, wenn diese App im Hintergrund ist. Erlauben?",
+    "overlays.desktopNote":
+      "Zeigt ein eigenes Fenster, das immer im Vordergrund bleibt, auch wenn diese App im Hintergrund ist.",
 
     "overlays.pet.title": "Haustier",
     "overlays.pet.type": "Haustiertyp",
@@ -98,9 +91,8 @@ export default {
     "overlays.showOnDesktop": "이 창 밖, 바탕 화면에 표시",
     "overlays.retryDesktop": "바탕 화면 표시 다시 시도",
     "overlays.empty": "오버레이를 제공하는 확장이 설치되어 있지 않습니다.",
-    "overlays.desktopConfirmTitle": "바탕 화면에 표시",
-    "overlays.desktopConfirm":
-      '{pkg}의 "{label}"이(가) 바탕 화면에 항상 위에 있는 창을 띄우며, 이 앱이 뒤에 있을 때도 계속 보일 수 있습니다. 허용할까요?',
+    "overlays.desktopNote":
+      "항상 위에 있는 창을 따로 띄우며, 이 앱이 뒤에 있을 때도 계속 보입니다.",
 
     "overlays.pet.title": "펫",
     "overlays.pet.type": "펫 종류",

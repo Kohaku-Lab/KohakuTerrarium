@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="drive-row w-full text-left flex flex-col gap-1 px-3 py-2 border-l-3 transition-colors" :class="[selected ? 'bg-iolite/10 border-l-iolite' : `${TONE_BORDER[status.tone]} hover:bg-warm-100/60 dark:hover:bg-warm-800/60`]" @click="$emit('select', record.drive_id)">
+  <button type="button" class="drive-row w-full text-left flex flex-col gap-1 px-3 py-2 border-l-3 transition-colors" :class="[selected ? 'bg-iolite/10 border-l-iolite' : `${TONE_BORDER[status.tone]} hover:bg-warm-200/60 dark:hover:bg-warm-800/60`]" @click="$emit('select', record.drive_id)">
     <div class="flex items-center gap-2 min-w-0">
       <span :class="[status.icon, TONE_TEXT[status.tone], 'shrink-0 kt-text-body']" />
       <span class="font-medium kt-text-body text-warm-700 dark:text-warm-200 truncate flex-1">{{ record.title || record.drive_id }}</span>

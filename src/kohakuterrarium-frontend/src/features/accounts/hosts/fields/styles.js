@@ -13,6 +13,6 @@ export const HINT = "m-0 kt-text-caption leading-5 text-warm-500"
 export const ERROR = "m-0 kt-text-body leading-5 text-[var(--kg-ink-coral)]"
 
 /** Prints the token on the computer that runs the server. */
-export const TOKEN_COMMAND = "kt admin show-host-token --yes"
+export const TOKEN_COMMAND = "kt admin show-host-token"
 /** Makes an administrator on the computer that runs the server. */
 export const ADMIN_COMMAND = "kt admin users add NAME --role admin"

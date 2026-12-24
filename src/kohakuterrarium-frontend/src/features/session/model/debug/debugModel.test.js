@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { computed, reactive } from "vue"
 
-import { eventRows, filterRows, lineDiff, logRows, rowKinds, rowSources } from "./debugModel"
+import { eventRows, filterRows, logRows, rowKinds, rowSources } from "./debugModel"
+import { lineDiff } from "../../../../design/diff/lineDiff"
 import { _replayEvents } from "@/features/chat/store/chat"
 
 describe("debug rows", () => {

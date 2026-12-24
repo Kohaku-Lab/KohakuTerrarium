@@ -13,7 +13,7 @@
     <div class="flex-1 min-h-0 overflow-y-auto pb-2">
       <div v-if="!searched" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.search.hint") }}</div>
       <div v-else-if="!results.length && !loading" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.search.empty") }}</div>
-      <button v-for="(r, i) in results" :key="i" data-test="search-hit" class="w-full text-left px-3 py-2 enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60" :disabled="!conversationOf(r)" @click="open(r)">
+      <button v-for="(r, i) in results" :key="i" data-test="search-hit" class="w-full text-left px-3 py-2 enabled:hover:bg-warm-200/60 dark:enabled:hover:bg-warm-800/60" :disabled="!conversationOf(r)" @click="open(r)">
         <div class="flex items-center gap-1.5 kt-text-micro text-warm-400">
           <span class="i-carbon-bot" /><span class="font-medium text-warm-600 dark:text-warm-300">{{ r.agent || "—" }}</span>
           <span v-if="r.block_type">· {{ KINDS.has(r.block_type) ? t(`widget.search.kind.${r.block_type}`) : r.block_type }}</span>

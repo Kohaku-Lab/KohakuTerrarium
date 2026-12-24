@@ -6,9 +6,14 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.trigger.base import BaseTrigger
+from kohakuterrarium.utils.clock import LOOK_AGAIN_S, Clock, follow_time_zone
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_HOUR_S = 3600.0
+_DAY_S = 24 * _HOUR_S
+_DAY_MINUTES = 24 * 60
 
 
 class SchedulerTrigger(BaseTrigger):
@@ -65,7 +70,10 @@ class SchedulerTrigger(BaseTrigger):
         self.every_minutes = every_minutes
         self.daily_at = daily_at
         self.hourly_at = hourly_at
+        self.clock = Clock()
         self._stop_event: asyncio.Event | None = None
+        # The time after which the next one counts.
+        self._since = 0.0
 
     def to_resume_dict(self) -> dict[str, Any]:
         return {
@@ -100,21 +108,16 @@ class SchedulerTrigger(BaseTrigger):
     async def wait_for_trigger(self) -> TriggerEvent | None:
         if not self._running or not self._stop_event:
             return None
-
-        wait_seconds = self._seconds_until_next()
-        if wait_seconds <= 0:
-            wait_seconds = 1
-
-        try:
-            await asyncio.wait_for(self._stop_event.wait(), timeout=wait_seconds)
-            return None
-        except asyncio.TimeoutError:
-            pass
-
-        if not self._running:
+        self._since = max(self._since, self.clock.now())
+        while (left := self._next_time() - self.clock.now()) > 0:
+            await self.clock.wait(min(left, LOOK_AGAIN_S), self._stop_event)
+            if self._stop_event.is_set():
+                return None
+            follow_time_zone()
+        if self._stop_event.is_set():
             return None
 
-        now = datetime.now()
+        now = datetime.fromtimestamp(self.clock.now())
         return self._create_event(
             EventType.TIMER,
             content=self.prompt or f"Scheduled event at {now.strftime('%H:%M')}",
@@ -127,40 +130,36 @@ class SchedulerTrigger(BaseTrigger):
             },
         )
 
-    def _seconds_until_next(self) -> float:
-        now = datetime.now()
+    def _next_time(self) -> float:
+        """The first time of the schedule after the last one, by the clock as it is now."""
+        now = self.clock.now()
+        # A clock set back brings no time of day twice; shorter schedules follow it, but
+        # for the small corrections that every computer makes.
+        if self._since - now > (_DAY_S if self.daily_at else 60):
+            self._since = now
+        since = datetime.fromtimestamp(self._since)
 
         if self.every_minutes:
             # Minute intervals align to midnight rather than trigger start time.
-            minutes_today = now.hour * 60 + now.minute
-            next_slot = ((minutes_today // self.every_minutes) + 1) * self.every_minutes
-            if next_slot >= 1440:
-                target = (now + timedelta(days=1)).replace(
-                    hour=0, minute=0, second=0, microsecond=0
-                )
-            else:
-                target = now.replace(
-                    hour=next_slot // 60,
-                    minute=next_slot % 60,
-                    second=0,
-                    microsecond=0,
-                )
-            if target <= now:
-                target += timedelta(minutes=self.every_minutes)
-            return (target - now).total_seconds()
+            slot = (since.hour * 60 + since.minute) // self.every_minutes + 1
+            minutes = min(slot * self.every_minutes, _DAY_MINUTES)
+            passed = since.hour * 60 + since.minute
+            minute = self._since - since.second - since.microsecond / 1e6
+            return minute + (minutes - passed) * 60
 
         if self.daily_at:
             parts = self.daily_at.split(":")
             hour, minute = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
-            target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-            if target <= now:
-                target += timedelta(days=1)
-            return (target - now).total_seconds()
+            day = since.date()
+            while True:
+                at = datetime(day.year, day.month, day.day, hour, minute).timestamp()
+                if at > self._since:
+                    return at
+                day += timedelta(days=1)
 
         if self.hourly_at is not None:
-            target = now.replace(minute=self.hourly_at, second=0, microsecond=0)
-            if target <= now:
-                target += timedelta(hours=1)
-            return (target - now).total_seconds()
+            at = since.replace(minute=self.hourly_at, second=0, microsecond=0)
+            ahead = at.timestamp() - self._since
+            return self._since + (ahead if ahead > 0 else ahead + _HOUR_S)
 
-        return 60
+        return self._since + 60

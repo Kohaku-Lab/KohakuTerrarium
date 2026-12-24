@@ -7,10 +7,6 @@ import { registerBuiltinSections } from "@/features/settings/store/settingsSecti
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-const SetupSection = lazyView(() => import("@/features/setup/settings/SetupSection.vue"), {
-  prefetch: false,
-})
-
 const mayChangeHost = () => useAuthStore().mayChangeHost
 
 const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
@@ -147,16 +143,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-update-now",
     group: "system",
     order: 10,
-  },
-  {
-    id: "setup",
-    labelKey: "setup.section",
-    descriptionKey: "setup.sectionDesc",
-    icon: "i-carbon-education",
-    group: "system",
-    order: 5,
-    component: SetupSection,
-    visible: mayChangeHost,
   },
   {
     id: "storage",

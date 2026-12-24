@@ -12,7 +12,7 @@
         {{ t(rows.length ? "add.noConfigs" : auth.mayChangeHost ? "add.noneInstalled" : "add.askForInstall") }}
         <button v-if="!rows.length && auth.mayChangeHost" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none kt-text-body text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
       </div>
-      <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
+      <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
         <span class="kt-v2-b mt-0.5 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="modelValue === r.path ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
         <span class="min-w-0 flex-1">
           <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>

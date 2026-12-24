@@ -136,17 +136,18 @@ def _prompts(messages: list) -> list[tuple[int, Said]]:
     return [(i, said) for i, said in found if said.text]
 
 
+def _in_words(message: dict) -> Said:
+    said = said_by(message)
+    return replace(said, text=without_marks(said.text).strip())
+
+
 def first_words(messages: Iterable[Any] | None) -> Said:
     """The first words of the user that these messages still have, else the first
-    order of a creature or Gem; without words when there is neither. Stickers are no words.
+    order of a creature or Gem; without words when there is neither. A sticker is none.
     """
     order = Said("")
     for message in messages or []:
-        if not is_prompt(message):
-            continue
-        said = said_by(message)
-        said = replace(said, text=without_marks(said.text))
-        if said.text:
+        if is_prompt(message) and (said := _in_words(message)).text:
             if said.by_user:
                 return said
             if said.way == DIRECT and not order.text:

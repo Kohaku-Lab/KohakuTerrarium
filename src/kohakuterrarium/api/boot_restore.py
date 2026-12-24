@@ -44,10 +44,14 @@ from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.registry import hosted_by_another_server
 from kohakuterrarium.studio.sessions.live.restore import (
     drop_merged,
+    folder_is_away,
     restore_live_sessions,
 )
 
 logger = get_logger(__name__)
+
+# How often it is looked whether the folder of a session has come back.
+AWAY_LOOK_S = 5.0
 
 
 def service_resolver(app: Any):
@@ -203,7 +207,49 @@ async def restore_on_boot(app: Any) -> list[dict]:
         logger.info(
             "Boot session restore done", restored=len(restored), failed=len(failed)
         )
+    _wait_for_drives(app)
     return outcomes
+
+
+def _away(app: Any) -> set[str]:
+    """The files of the sessions that did not come back as their folder is not there."""
+    return {one["path"] for one in app.state.restore_outcomes if one.get("away")}
+
+
+def _wait_for_drives(app: Any) -> None:
+    task = getattr(app.state, "away_task", None)
+    if _away(app) and (task is None or task.done()):
+        app.state.away_task = asyncio.create_task(bring_when_there(app))
+
+
+async def bring_when_there(app: Any) -> None:
+    """Bring back the sessions whose drive was not connected, once it is."""
+    while waiting := _away(app):
+        await asyncio.sleep(AWAY_LOOK_S)
+        there = await asyncio.to_thread(_there_again, waiting)
+        app.state.restore_outcomes = [
+            one for one in app.state.restore_outcomes if one["path"] not in there
+        ]
+        # One that the user removed from the list or opened meanwhile is left alone.
+        back = [path for path, waits in sorted(there.items()) if waits]
+        for path in back:
+            live_sessions().update(path, claimed_by=None)
+        if back:
+            await _bring_over(app, back, None)
+
+
+def _there_again(waiting: Collection[str]) -> dict[str, bool]:
+    """Which files need no more waiting, and whether their sessions are still to come."""
+    waits = {path: _still_waits(live_sessions().get(path)) for path in waiting}
+    return {
+        path: still
+        for path, still in waits.items()
+        if not still or not folder_is_away(path)
+    }
+
+
+def _still_waits(row: dict | None) -> bool:
+    return row is not None and not run_state.is_this_boot(row.get("boot_id"))
 
 
 def _rows_of(user_ids: Collection[int]) -> list[str]:
@@ -264,6 +310,7 @@ async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -
         restored = [o for o in outcomes if o.get("status") == "restored"]
         await _rejoin_teams(resolve, restored)
     logger.info("Sessions came back to their account", restored=len(restored))
+    _wait_for_drives(app)
 
 
 async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> list[dict]:
@@ -278,8 +325,10 @@ async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> lis
             path_key(outcome["path"]): outcome
             for outcome in await ask_here(service, "sessions.brought_back")
         }
+        before = found.get(path_key(row["path"]))
         outcomes.append(
-            found.get(path_key(row["path"]))
-            or await ask_here(service, "sessions.bring_one_back", path=row["path"])
+            before
+            if before is not None and not before.get("away")
+            else await ask_here(service, "sessions.bring_one_back", path=row["path"])
         )
     return outcomes

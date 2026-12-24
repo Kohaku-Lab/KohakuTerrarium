@@ -28,8 +28,9 @@
       </div>
       <div v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 kt-text-caption" data-test="overlay-window-row">
         <span>{{ t("overlays.showOnDesktop") }}</span>
-        <el-switch :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => changeWindowAllowed(overlay, on)" />
+        <el-switch :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => setWindowAllowed(overlay.key, on)" />
       </div>
+      <p v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-1 kt-text-caption text-warm-500" data-test="overlay-window-note">{{ t("overlays.desktopNote") }}</p>
       <p v-if="windowFailure(overlay.key)" class="mt-2 kt-text-caption text-gem-amber" role="status">
         {{ windowFailure(overlay.key) }} <button type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>
       </p>
@@ -45,7 +46,6 @@
 <script setup>
 import { computed, reactive } from "vue"
 
-import { confirm } from "@/ext/sdk"
 import { isOverlayVisible, isWindowAllowed, overlays, resetOverlay, setWindowAllowed, toggleOverlay, isPetOverlay, petSelection, selectPet, showOverlay, hideOverlay } from "@/ext/overlay/overlays"
 import { resetNativeOverlay, retryOverlayWindow, wantsWindow, windowFailure } from "@/ext/overlay/overlayWindows"
 import { windowPreference } from "@/ext/overlay/overlays"
@@ -78,13 +78,5 @@ function reset(key) {
 
 function canUseWindow(overlay) {
   return wantsWindow(overlay) && overlayWindowsSupported()
-}
-
-async function changeWindowAllowed(overlay, on) {
-  if (on && !overlay.options.desktopPet) {
-    const approved = await confirm(t("overlays.desktopConfirm", { label: overlay.label, pkg: overlay.pkg }), t("overlays.desktopConfirmTitle"))
-    if (!approved) return
-  }
-  setWindowAllowed(overlay.key, on)
 }
 </script>

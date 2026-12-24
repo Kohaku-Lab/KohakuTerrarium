@@ -41,6 +41,7 @@ from kohakuterrarium.browser.protocol import (
     ProbeFrames,
 )
 from kohakuterrarium.browser.proxy import BLOCKED_HEADER
+from kohakuterrarium.browser.secrets import without_login
 from kohakuterrarium.browser.tasks import outlast
 from kohakuterrarium.utils.logging import get_logger
 
@@ -194,7 +195,7 @@ class _Download:
     def __init__(self, download: Any) -> None:
         self._download = download
         self.suggested_filename = download.suggested_filename
-        self.url = download.url
+        self.url = without_login(download.url)
 
     async def save_as(self, path: str) -> None:
         await self._download.save_as(path)
@@ -214,7 +215,8 @@ class PlaywrightPage:
 
     @property
     def url(self) -> str:
-        return self._page.url
+        """The page's address without a login that it was opened with."""
+        return without_login(self._page.url)
 
     def is_closed(self) -> bool:
         return self._page.is_closed()
@@ -275,15 +277,15 @@ class PlaywrightPage:
             )
         except DriverError as exc:
             if "Download is starting" in exc.detail:
-                return NavResponse(self._page.url, download=True)
+                return NavResponse(self.url, download=True)
             raise
         return self._response(response)
 
     def _response(self, response: Any) -> NavResponse:
         if response is None:
-            return NavResponse(self._page.url)
+            return NavResponse(self.url)
         blocked = response.headers.get(BLOCKED_HEADER.lower())
-        return NavResponse(self._page.url, response.status, blocked)
+        return NavResponse(self.url, response.status, blocked)
 
     async def history(self, step: str, timeout: float) -> NavResponse | None:
         options = {"timeout": timeout * 1000, "wait_until": "domcontentloaded"}
@@ -337,7 +339,7 @@ class PlaywrightPage:
                     doc = await frame.evaluate(DOCUMENT_ID_JS)
                 except self._owner.api.Error:
                     doc = None
-                return FrameView(frame.url, doc)
+                return FrameView(without_login(frame.url), doc)
             finally:
                 for handle in handles:
                     await handle.dispose()
@@ -467,7 +469,7 @@ class PlaywrightPage:
             handle = await self._ref(ref).element_handle(timeout=ms)
             try:
                 frame = await handle.owner_frame()
-                url = frame.url if frame is not None else ""
+                url = without_login(frame.url) if frame is not None else ""
                 if not allow(url):
                     return url
                 outcome = await handle.evaluate(_PLACE_JS, [text, url])
@@ -757,7 +759,7 @@ class PlaywrightBrowser:
         page.on(
             "request",
             lambda r: (
-                sink.navigation_started(wrapped, r.url)
+                sink.navigation_started(wrapped, without_login(r.url))
                 if r.is_navigation_request() and r.frame == page.main_frame
                 else None
             ),
@@ -769,7 +771,7 @@ class PlaywrightBrowser:
             if frame.url.startswith(_DOWNLOADS_PANEL):
                 sink.page_closed(wrapped)
             else:
-                sink.navigation_started(wrapped, frame.url)
+                sink.navigation_started(wrapped, without_login(frame.url))
 
         page.on("framenavigated", navigated)
         sink.page_opened(wrapped)

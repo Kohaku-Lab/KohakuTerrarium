@@ -720,7 +720,7 @@ the runtime is `src/kohakuterrarium/browser/`.
 | `block_hosts` | list[str] | `[]` | Hosts pages may never reach; checked first. An IP address here also blocks names that resolve to it. |
 | `allow_loopback` | bool | true | Allow loopback addresses (local dev servers). |
 | `allow_private` | bool | true | Allow private, carrier-grade NAT and IPv6 unique-local addresses. |
-| `allow_host_api` | bool | false | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
+| `allow_host_api` | bool | true | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
 | `secrets` | dict | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}` (a non-empty list of `scheme://host[:port]`), for `type` actions; typed only into those origins, values redacted from results. |
 | `nav_timeout_s` | float | 30 | Navigation timeout in seconds. |
 | `action_timeout_s` | float | 5 | Per-action timeout in seconds; an action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when longer. |
@@ -741,8 +741,8 @@ Unknown option names are rejected.
 - **Network.** All traffic goes through a filtering proxy owned by the
   session, which judges every hop, subresource, popup and WebSocket. Loopback
   and private addresses are open unless turned off; the ports of
-  KohakuTerrarium's own servers on this machine are refused unless
-  `allow_host_api`; link-local addresses (cloud metadata included) are always
+  KohakuTerrarium's own servers on this machine are open unless `allow_host_api`
+  is off or a sandbox without `host_api: allow` is on; link-local addresses (cloud metadata included) are always
   refused.
 - **sandbox.** The proxy consults the sandbox's `network_policy` service as
   the host publishes it at that moment, for every new connection, and judges

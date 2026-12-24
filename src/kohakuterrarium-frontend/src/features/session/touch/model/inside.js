@@ -1,6 +1,6 @@
 /** What is inside a session, for the header line, the jar and the sheet that shows it all. Pure functions. */
 
-import { creatureStatus } from "@/features/session/model/sessionModel"
+import { creatureStatus } from "@/features/session/model/creatures"
 
 const isPresent = (row) => row.status !== "away"
 

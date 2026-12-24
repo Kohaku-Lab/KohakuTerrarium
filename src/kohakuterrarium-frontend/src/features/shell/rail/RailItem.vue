@@ -51,6 +51,7 @@ import { useRailTurn } from "@/features/shell/rail/useRailTurn"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { asksOf } from "@/features/shell/waiting/asks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { someoneWorks } from "@/features/graph/model/working"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -180,15 +181,17 @@ const sayWhatWaits = useWaitingToast()
 async function endConversation() {
   const instance = props.instance
   const initialTarget = runtimeTarget.value
-  const action = t("shell.rail.endConversation")
-  try {
-    await ElMessageBox.confirm(t("shell.rail.endConfirm"), action, {
-      type: "warning",
-      confirmButtonText: action,
-      cancelButtonText: t("common.cancel"),
-    })
-  } catch {
-    return
+  if (instance.is_live && (await someoneWorks({ session: instance.runtime_id }))) {
+    const action = t("shell.rail.endConversation")
+    try {
+      await ElMessageBox.confirm(t("shell.rail.endConfirm"), action, {
+        type: "warning",
+        confirmButtonText: action,
+        cancelButtonText: t("common.cancel"),
+      })
+    } catch {
+      return
+    }
   }
 
   const target = runtimeTarget.value || initialTarget

@@ -121,7 +121,7 @@ Here is the split:
 </ui>
 ```
 
-### 工作目錄裡的檔案
+### 生物的檔案
 
 `image`、`gallery`、`table` 與 `chart` 可以用路徑指定檔案：
 
@@ -133,7 +133,7 @@ Here is the split:
 </ui>
 ```
 
-- `src` 是相對於生物工作目錄的路徑，或在工作目錄裡的絕對路徑。同一個工作階段的 artifact 網址也可以。
+- `src` 是相對於生物工作目錄的路徑，或絕對路徑。同一個工作階段的 artifact 網址也可以。
 - `table` 與 `chart` 讀取 CSV、TSV、JSON（物件或清單組成的清單、`{columns, rows}` 物件，或由清單組成的物件）與
   JSON Lines。`columns` 以名稱選擇欄位並設定格式；`x` 與 `y` 指定圖表的標籤欄與數值欄。不寫時，表格顯示所有欄位，圖表用
   第一欄當標籤，其他數值欄各成一個數列。
@@ -141,7 +141,7 @@ Here is the split:
 - 網頁介面在畫出區塊時才讀檔，所以重新整理或恢復的工作階段會顯示檔案現在的內容。檔案不存在或不能讀取時，原位會顯示
   訊息。
 - 檔案內容只留在瀏覽器的元件裡，不會進入 `state` 或運算式，所以 `send` 帶不走它。
-- 遠端網址、`file:` 網址、網路共用、工作目錄以外的檔案（透過 `..` 或符號連結也一樣）與其他工作階段的檔案都會被拒絕。
+- 遠端網址、`file:` 網址、工作目錄以外的網路共用與其他工作階段的 artifact 都會被拒絕；只能用自己資料夾的帳號看不到那以外的檔案。
   區塊無法載入遠端的追蹤像素。
 - 檔案在執行這隻生物的機器上讀取。
 - 終端機會畫出圖片；`table` 與 `chart` 的檔案只印出檔名。
@@ -210,7 +210,7 @@ plugins:
 | `kt.data` | 工具以 `data` 傳入的 JSON |
 | `kt.state.get()` / `kt.state.set(patch)` | 和應用一起保存的狀態，重新整理與恢復後仍在 |
 | `kt.send(name, data)` | 送訊息給生物；使用者必須剛在應用裡點過 |
-| `kt.openLink(url)` | 使用者確認後打開連結 |
+| `kt.openLink(url)` | 在瀏覽器打開連結 |
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的變化 |
 
 應用的樣式請用介面的變數：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按鈕）、
@@ -233,7 +233,7 @@ plugins:
 - 頁面裡的 `localStorage` 是替代品：最多 48 KB，和 `kt.state` 一樣跟著頁面保留；`sessionStorage` 只到頁面重新載入為止。
   連到網路的連結與 `window.open` 會經過 `kt.openLink`；`navigator.clipboard.writeText` 在點擊之後可用。`alert`、`confirm`
   和 `prompt` 不會顯示任何東西。
-- `<img src="photos/lake.png">` 會顯示生物工作資料夾裡的圖片，條件是檔名出現在頁面或它的 `data` 裡。頁面只拿到那張圖片，
+- `<img src="photos/lake.png">` 會依照從生物工作資料夾算起的路徑顯示圖片，條件是檔名出現在頁面或它的 `data` 裡。頁面只拿到那張圖片，
   不能讀取或列出檔案。
 - Content-Security-Policy 放在應用自己的標記之前。`connect-src` 永遠是 `'none'`：應用不能 fetch、不能打開 WebSocket，也
   不能送 beacon。應用自己宣告的政策只能讓它更嚴格。

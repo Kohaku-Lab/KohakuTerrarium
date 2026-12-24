@@ -7,7 +7,7 @@ import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
 import RailItem from "@/features/shell/rail/RailItem.vue"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { sessionAPI } from "@/platform/api/api"
+import { runtimeGraphAPI, sessionAPI } from "@/platform/api/api"
 import { CHOICE_EVENT } from "@/platform/desktop/nativeMenu"
 
 const liveInstance = {
@@ -19,14 +19,20 @@ const liveInstance = {
   status: "running",
 }
 
+const graphOf = (id, creature) => ({ graph_id: id, creatures: [{ running: true, ...creature }] })
+
 let wrapper
 let endSpy
 let detachSpy
+let snapshot
 
 beforeEach(() => {
   setActivePinia(createPinia())
   endSpy = vi.spyOn(useConversationsStore(), "endConversation").mockResolvedValue()
   detachSpy = vi.spyOn(useTabsStore(), "detach")
+  snapshot = vi
+    .spyOn(runtimeGraphAPI, "snapshot")
+    .mockResolvedValue({ graphs: [graphOf("graph-1", { is_processing: true })] })
 })
 
 afterEach(() => {
@@ -78,7 +84,7 @@ describe("RailItem endConversation", () => {
 
       expect(browserConfirm).not.toHaveBeenCalled()
       expect(confirm).toHaveBeenCalledWith(
-        "End this session? You can continue it later from History.",
+        "A creature is still working. End this session anyway? You can continue it later from History.",
         "End session",
         expect.objectContaining({
           type: "warning",
@@ -95,6 +101,23 @@ describe("RailItem endConversation", () => {
       }
     },
   )
+
+  it.each([
+    ["a turn", { is_processing: true }, true],
+    ["a command in the background", { helpers: { subagents: 0, commands: 1 } }, true],
+    ["nothing", {}, false],
+  ])("asks before the end only while a creature works: %s", async (_, creature, asks) => {
+    const confirm = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
+    // One that works in another session is not asked about.
+    const graphs = [graphOf("graph-1", creature), graphOf("other", { is_processing: true })]
+    snapshot.mockResolvedValue({ graphs })
+    wrapper = mount(RailItem, { props: { instance: liveInstance } })
+    await wrapper.trigger("contextmenu")
+    wrapper.getComponent(RailContextMenu).vm.$emit("end")
+    await flushPromises()
+    expect(confirm).toHaveBeenCalledTimes(asks ? 1 : 0)
+    expect(endSpy).toHaveBeenCalledTimes(asks ? 0 : 1)
+  })
 
   it("does not count the time in which the model's service was waited for", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })

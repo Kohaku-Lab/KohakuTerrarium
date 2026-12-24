@@ -4,7 +4,7 @@ import { computed, ref } from "vue"
 
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { absenceIn, channelMembers, creatureStatus } from "@/features/session/model/sessionModel"
+import { absenceIn, channelMembers, creatureStatus } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"

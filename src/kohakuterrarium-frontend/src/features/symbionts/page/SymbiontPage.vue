@@ -6,7 +6,7 @@
         <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</h1>
         <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400" data-test="symbiont-state">{{ stateText }}</p>
       </div>
-      <button v-if="symbiont?.here && !symbiont.left" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('guests.elsewhere')" data-test="symbiont-stop" @click="act(symbiontsAPI.say(id, t('guests.stopText')))">{{ t("guests.stop") }}</button>
+      <button v-if="symbiont?.here && !symbiont.left" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('guests.elsewhere')" data-test="symbiont-stop" @click="act(symbiontsAPI.say(id, t('guests.stopText')))">{{ t("guests.stop") }}</button>
       <button v-if="symbiont" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10 disabled:opacity-40" :disabled="ending" data-test="symbiont-end" @click="end">{{ t(symbiont.left ? "symbionts.forget" : "guests.remove") }}</button>
     </header>
     <div class="flex-1 min-h-0 flex">

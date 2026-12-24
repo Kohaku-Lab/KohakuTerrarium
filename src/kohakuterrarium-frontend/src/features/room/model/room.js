@@ -9,7 +9,7 @@ import { computed, inject, provide, reactive, ref, watch } from "vue"
 
 import { provideMentions } from "@/features/chat/markdown/mentions"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { isCreatureBusy } from "@/features/session/model/sessionModel"
+import { isCreatureBusy } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import {
   answerTo,

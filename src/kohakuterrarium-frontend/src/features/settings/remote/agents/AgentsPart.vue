@@ -4,7 +4,7 @@
 
     <SettingsGroup v-if="requests.length" data-place="agents-requests" data-test="agent-requests">
       <SettingsRow v-for="one in requests" :key="one.id" :title="t('remote.ask.waits', { name: one.name })" :hint="one.host" :data-request="one.id">
-        <KButton v-if="remote.self.at_computer" size="sm" variant="primary" data-action="answer-agent" @click="remote.answering = one.id">{{ t("remote.ask.answer") }}</KButton>
+        <KButton v-if="remote.mayAnswer" size="sm" variant="primary" data-action="answer-agent" @click="remote.answering = one.id">{{ t("remote.ask.answer") }}</KButton>
         <span v-else class="kt-text-caption text-warm-500">{{ t("remote.agents.ask.there") }}</span>
       </SettingsRow>
     </SettingsGroup>
@@ -32,7 +32,7 @@
     <template v-if="!active">
       <SettingsGroup data-place="agents-ways" :title="t('remote.agents.ways.title')" :description="t('remote.agents.ways.hint')" role="radiogroup">
         <div v-for="one in ways" :key="one.id" :data-agents-way="one.id">
-          <button type="button" role="radio" :aria-checked="chosen === one.id" class="w-full px-4 py-3 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-control="`agents.way:${one.id}`" @click="chosen = one.id">
+          <button type="button" role="radio" :aria-checked="chosen === one.id" class="w-full px-4 py-3 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :data-control="`agents.way:${one.id}`" @click="chosen = one.id">
             <span class="mt-0.5 shrink-0 kt-text-emphasis" :class="chosen === one.id ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" />
             <span class="flex-1 min-w-0">
               <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100"
@@ -64,7 +64,7 @@ import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import AddAgent from "@/features/settings/remote/agents/AddAgent.vue"
 import AgentRow from "@/features/settings/remote/agents/AgentRow.vue"
 import FolderChoice from "@/features/settings/remote/agents/FolderChoice.vue"
-import { agreesToDownload, megabytes } from "@/features/settings/remote/askDownload"
+import { aboutDownload, megabytes } from "@/features/settings/remote/program"
 import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -88,7 +88,7 @@ const used = computed(() => ways.value.find((one) => one.id === agents.value.way
 
 const chosen = ref(agents.value.way || ways.value.find((one) => one.address)?.id || "")
 const way = computed(() => ways.value.find((one) => one.id === chosen.value))
-/** The user pressed Open and agreed to fetch the program that is still missing. */
+/** The way that opens once its program, which is still missing, is there. */
 const opensAfter = ref("")
 
 const downloading = computed(() => typeof way.value?.download?.done === "number" && way.value.download)
@@ -102,6 +102,7 @@ const hint = computed(() => {
   if (problem.value) return problem.value
   if (!agents.value.folders.length) return t("remote.agents.folderFirst")
   if (!way.value) return t("remote.agents.wayFirst")
+  if (way.value.download) return aboutDownload(way.value.download, t)
   if (way.value.missing === "setup_needed") return t("remote.agents.setupFirst")
   return t(way.value.id === "openai" ? "remote.agents.openai.only" : "remote.agents.onlyAllowed")
 })
@@ -114,7 +115,6 @@ const stateText = computed(() => {
 
 async function open() {
   if (!way.value.download) return remote.openForAgents(chosen.value)
-  if (!(await agreesToDownload(way.value.download, t))) return
   opensAfter.value = chosen.value
   await remote.download(chosen.value)
 }

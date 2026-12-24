@@ -39,7 +39,7 @@ export default {
     "remote.agents.ask.host": "It says that it goes back to {host}. Only the number proves it.",
     "remote.agents.ask.means":
       "It can then change files and run commands on this computer. Refuse if you did not just add an agent.",
-    "remote.agents.ask.there": "Answer at the computer KT runs on.",
+    "remote.agents.ask.there": "Answer at the computer KT runs on, or on a paired device.",
     "remote.agents.address.title": "Address for agents",
     "remote.agents.open": "Open. An agent gets in only after you allowed it.",
     "remote.agents.checking": "Checking that nobody gets in without your permission…",
@@ -140,7 +140,7 @@ export default {
     "remote.agents.ask.host": "它自稱允許後會回到 {host}，只有數字能證明。",
     "remote.agents.ask.means":
       "允許後，它可以在這台電腦上修改檔案、執行指令。如果你剛才沒有加入 agent，請拒絕。",
-    "remote.agents.ask.there": "請到執行 KT 的那台電腦上回答。",
+    "remote.agents.ask.there": "請到執行 KT 的電腦或配對過的裝置上回答。",
     "remote.agents.address.title": "給 agent 的網址",
     "remote.agents.open": "已開啟。agent 要你允許過才進得來。",
     "remote.agents.checking": "正在確認沒有你允許就進不來…",
@@ -234,7 +234,7 @@ export default {
     "remote.agents.ask.host": "它自称允许后会回到 {host}，只有数字能证明。",
     "remote.agents.ask.means":
       "允许后，它可以在这台电脑上修改文件、执行命令。如果你刚才没有加入 Agent，请拒绝。",
-    "remote.agents.ask.there": "请到运行 KT 的那台电脑上回答。",
+    "remote.agents.ask.there": "请到运行 KT 的电脑或配对过的设备上回答。",
     "remote.agents.address.title": "给 Agent 的网址",
     "remote.agents.open": "已打开。Agent 要你允许过才进得来。",
     "remote.agents.checking": "正在确认没有你允许就进不来…",
@@ -333,7 +333,8 @@ export default {
       "許可すると {host} に戻ると名乗っています。証明になるのは数字だけです。",
     "remote.agents.ask.means":
       "許可すると、このコンピューターでファイルの変更とコマンドの実行ができます。いまエージェントを追加していないなら拒否してください。",
-    "remote.agents.ask.there": "KT が動いているコンピューターで答えてください。",
+    "remote.agents.ask.there":
+      "KT が動いているコンピューターかペアリング済みの端末で答えてください。",
     "remote.agents.address.title": "エージェント用のアドレス",
     "remote.agents.open": "開いています。許可したエージェントだけが入れます。",
     "remote.agents.checking": "許可なしでは入れないことを確認しています…",
@@ -442,7 +443,7 @@ export default {
     "remote.agents.ask.host": "허용하면 {host}(으)로 돌아간다고 합니다. 숫자만이 이를 증명합니다.",
     "remote.agents.ask.means":
       "허용하면 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다. 방금 에이전트를 추가하지 않았다면 거절하세요.",
-    "remote.agents.ask.there": "KT가 실행 중인 컴퓨터에서 답하세요.",
+    "remote.agents.ask.there": "KT가 실행 중인 컴퓨터나 페어링한 기기에서 답하세요.",
     "remote.agents.address.title": "에이전트용 주소",
     "remote.agents.open": "열려 있습니다. 허용한 에이전트만 들어올 수 있습니다.",
     "remote.agents.checking": "허용 없이는 들어올 수 없는지 확인하는 중…",
@@ -550,7 +551,8 @@ export default {
       "Nach eigener Angabe geht es danach zurück zu {host}. Nur die Zahl beweist es.",
     "remote.agents.ask.means":
       "Er kann dann auf diesem Computer Dateien ändern und Befehle ausführen. Lehne ab, wenn du nicht gerade einen Agenten hinzufügst.",
-    "remote.agents.ask.there": "Antworte an dem Computer, auf dem KT läuft.",
+    "remote.agents.ask.there":
+      "Antworte an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät.",
     "remote.agents.address.title": "Adresse für Agenten",
     "remote.agents.open": "Offen. Ein Agent kommt erst herein, wenn du ihn erlaubt hast.",
     "remote.agents.checking": "Es wird geprüft, dass niemand ohne deine Erlaubnis hineinkommt…",

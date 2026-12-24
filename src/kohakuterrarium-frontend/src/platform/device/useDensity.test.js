@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _resetDensityForTests, useDensity } from "./useDensity.js"
 import { settingsAPI } from "@/platform/api/api"
-import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded, keepPrefsOn } from "@/platform/prefs/uiPrefs"
 
 vi.mock("@/platform/api/api", () => ({
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn(async () => ({ values: {} })) },
@@ -18,6 +18,7 @@ function setViewportWidth(w) {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  keepPrefsOn(settingsAPI)
   settingsAPI.updateUIPrefs.mockClear()
   settingsAPI.getUIPrefs.mockResolvedValue({ values: {} })
   storage = new Map()

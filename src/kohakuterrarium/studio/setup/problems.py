@@ -22,6 +22,7 @@ from kohakuterrarium.llm.recovery.outage import told_time
 from kohakuterrarium.llm.recovery.refusal import (
     BAD_KEY,
     NO_MODEL,
+    NO_TOOLS,
     REGION,
     stated_refusal,
 )
@@ -115,7 +116,7 @@ def explain(
     """The problem behind ``error``, which happened while talking to ``provider``."""
     if isinstance(error, SetupProblem):
         return error.problem
-    chain = list(_chain(error))
+    chain = list(causes(error))
     raw = " ".join(dict.fromkeys(provider_error_text(e) for e in chain)).strip()
     raw = _MORE.sub("", raw)
     detail = without_secrets(raw or type(error).__name__, *secrets)
@@ -237,7 +238,13 @@ def _transport(
     return "unknown"
 
 
-def _chain(error: BaseException) -> Iterator[BaseException]:
+def cannot_call_tools(error: BaseException) -> bool:
+    """Whether a request failed because the model, or its server, takes no tools."""
+    return _has(provider_error_text(error).lower(), NO_TOOLS)
+
+
+def causes(error: BaseException) -> Iterator[BaseException]:
+    """``error`` and everything behind it."""
     seen: set[int] = set()
     current: BaseException | None = error
     while current is not None and id(current) not in seen:
@@ -318,6 +325,8 @@ __all__ = [
     "Problem",
     "SetupProblem",
     "action",
+    "cannot_call_tools",
+    "causes",
     "explain",
     "problem",
     "program_actions",

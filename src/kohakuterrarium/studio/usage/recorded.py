@@ -1,15 +1,16 @@
 """The recorded token use of one session file, each token once."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
+from kohakuterrarium import __version__
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.studio.persistence.session_index import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.costs import with_models
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     list_agent_namespaces,
@@ -17,7 +18,6 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 )
 
 _CHILD = frozenset({"subagent_token_usage", "subagent_result"})
-_KEPT_FILES = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,10 +111,6 @@ def recorded(store: SessionStore) -> list[Used]:
     return rows
 
 
-_kept: dict[str, tuple[tuple[int, ...], list[Used]]] = {}
-_lock = Lock()
-
-
 def _state_of(path: Path) -> tuple[int, ...]:
     """What changes when the file does, also while its writer is at work."""
     state = []
@@ -128,23 +124,21 @@ def _state_of(path: Path) -> tuple[int, ...]:
     return tuple(state)
 
 
-def recorded_in(path: Path) -> list[Used]:
-    """:func:`recorded` of a session file, read again only when it has changed."""
-    key, state = str(path), _state_of(path)
-    with _lock:
-        kept = _kept.get(key)
-    if kept is not None and kept[0] == state:
-        return kept[1]
-    store = SessionStore.open_readonly(path)
+def recorded_in(path: Path, index: SessionIndex) -> list[Used]:
+    """:func:`recorded` of a session file, read again only when it has changed.
+
+    ``index`` keeps it, for this KT, whose prices are in it.
+    """
+    state = [__version__, *_state_of(path)]
+    kept = index.known_use(path.name)
+    if kept is not None and kept.get("state") == state:
+        return [Used(*row[:-2], tuple(row[-2]), tuple(row[-1])) for row in kept["rows"]]
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         rows = recorded(store)
     finally:
         store.close(update_status=False)
-    with _lock:
-        _kept.pop(key, None)
-        _kept[key] = (state, rows)
-        while len(_kept) > _KEPT_FILES:
-            del _kept[next(iter(_kept))]
+    index.keep_use(path.name, {"state": state, "rows": [astuple(row) for row in rows]})
     return rows
 
 

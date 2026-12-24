@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -23,6 +24,7 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.near_words import close_to
@@ -48,6 +50,11 @@ def _force_rmtree(path: Path) -> None:
         shutil.rmtree(path, onerror=_on_error)
 
 
+@lru_cache(maxsize=512)
+def _manifest_at(path: str) -> ParsedFile:
+    return ParsedFile(yaml.safe_load)
+
+
 def _load_manifest(pkg_dir: Path) -> dict:
     """Load kohaku.yaml manifest from a package directory."""
     manifest_file = pkg_dir / "kohaku.yaml"
@@ -56,8 +63,7 @@ def _load_manifest(pkg_dir: Path) -> dict:
     if not manifest_file.exists():
         return {"name": pkg_dir.name}
 
-    with open(manifest_file, encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    return _manifest_at(str(manifest_file)).read(manifest_file) or {}
 
 
 # The parts that a manifest lists, and what it says about the package itself.

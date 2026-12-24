@@ -14,7 +14,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { readablePath, useUiFile } from "./fileSource.js"
+import { useUiFile } from "./fileSource.js"
+import { readablePath } from "./uiFiles.js"
 import { useKtUiText } from "./text.js"
 
 const props = defineProps({

@@ -52,6 +52,7 @@ TEXTS: dict[str, str] = {
     "check.program.running": "{program} に確認しています",
     "check.credentials.running": "ログイン情報を読み取っています",
     "check.service.running": "{provider} に接続しています",
+    "check.service.loading": "{provider} に接続しました。モデルを読み込み中です",
     "check.answer.running": "{model} の答えを待っています",
     "check.answer.loading": "{model} を待っています。最初に読み込みが必要なモデルは、1 分ほどかかることがあります。",
     # Sign-in
@@ -64,6 +65,14 @@ TEXTS: dict[str, str] = {
     "done.connected": "接続しました。新しいセッションでは {model} を使います。",
     "done.creature": "接続しました。新しいセッションはクリーチャー {creature} で始まります。",
     "note.small_context": "{model} は {tokens} トークン分の広さしかない状態で動いています。KT には 32,000 以上が向いています。Ollama では OLLAMA_CONTEXT_LENGTH=32768 を設定して再起動してください。",
+    "note.address": "アドレスは {address} です。",
+    "note.no_tools": "{model} はこのサーバーではツールを呼び出せないため、クリーチャーは会話しかできません。別のモデルを選ぶか、ツールを有効にしてサーバーを起動してください。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
+    # A look at a saved provider
+    "look.ok": "{provider} が応答しました。モデル数: {count}",
+    "look.no_list": "{provider} は応答しますが、モデルの一覧を出しません。プロバイダーの表記どおりにモデル名を入力してください。",
+    "look.no_model": "{provider} に {model} というモデルはありません",
+    "look.near": "あるもの: {models}",
+    "look.corrected": "アドレスを補いました: {address}",
     # Problems
     "problem.key_rejected.title": "{provider} がこのキーを受け付けません",
     "problem.key_rejected.cause": "多くの場合、数文字欠けているか、キーが削除されています。",
@@ -111,6 +120,8 @@ TEXTS: dict[str, str] = {
     "problem.login_missing.cause": "ログインファイルが空か、プログラムがログアウトしています。",
     "problem.address_invalid.title": "このアドレスは使えません",
     "problem.address_invalid.cause": "http://192.168.1.5:8000/v1 のような形で、名前やパスワードを含めずに入力してください。",
+    "problem.address_wrong.title": "{address} で応答するモデルサービスがありません",
+    "problem.address_wrong.cause": "何かが動いていますが、モデルへのリクエストを受け付けません。プロバイダーのページから base URL をコピーしてください。多くは /v1 で終わります。",
     "problem.port_in_use.title": "ポート {port} は使用中です",
     "problem.port_in_use.cause": "KT がすでにそこで動いているか、ほかのプログラムが使っています。",
     "problem.config_damaged.title": "設定ファイルを読めません",

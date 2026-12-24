@@ -28,7 +28,7 @@ import GuestMark from "@/design/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/sessionModel"
+import { conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 

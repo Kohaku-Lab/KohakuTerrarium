@@ -26,7 +26,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
 
-import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
 import { linesPlace, readPlace } from "@/features/canvas/pointing/pointing"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"

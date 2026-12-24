@@ -37,7 +37,7 @@ from kohakuterrarium.packages.manifest import _force_rmtree
 from kohakuterrarium.packages.manifest import _install_python_deps
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.manifest import _validate_package
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import replace_file, write_json
 from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
@@ -614,7 +614,7 @@ def _write_install_info(
         "written": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     try:
-        info_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        write_json(info_path, payload)
     except OSError as exc:
         # Non-fatal — install succeeded; we just lose the metadata
         # marker.  Log + move on.

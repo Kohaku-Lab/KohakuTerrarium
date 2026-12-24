@@ -24,7 +24,7 @@ from kohakuterrarium.browser.errors import (
 from kohakuterrarium.browser.launch import plan_launch
 from kohakuterrarium.browser.observe import Observation
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import ExternalCheck, NetworkPolicy
+from kohakuterrarium.browser.policy import ExternalCheck, NetworkPolicy, ReachNow
 from kohakuterrarium.browser.profiles import claim_profile, forget_if_released
 from kohakuterrarium.browser.protocol import (
     DialogDriver,
@@ -87,6 +87,7 @@ class SessionLifecycleMixin:
         self,
         driver: Driver,
         external_check: ExternalCheck | None,
+        reach: ReachNow | None,
         stage_timeout: float,
         downloads: Downloads,
         proxy_factory: ProxyFactory,
@@ -96,6 +97,7 @@ class SessionLifecycleMixin:
         self.public_only = False
         self._proxy_factory = proxy_factory
         self._external_check = external_check
+        self._reach = reach
         self._stage_timeout = stage_timeout
         self._lock = asyncio.Lock()
         self._state = NEW
@@ -139,7 +141,7 @@ class SessionLifecycleMixin:
     def policy(self) -> NetworkPolicy:
         """The network policy this session's proxy enforces."""
         return self.options.network_policy(
-            self._external_check, public_only=self.public_only
+            self._external_check, public_only=self.public_only, reach=self._reach
         )
 
     async def process_ids(self) -> list[int]:

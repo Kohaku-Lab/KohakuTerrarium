@@ -11,7 +11,7 @@
   </AppSheet>
   <div v-else ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="room.closeMenu()" @contextmenu.prevent.stop="room.closeMenu()">
     <div ref="menuEl" class="room-menu kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" role="menu" data-test="room-menu" @click.stop @contextmenu.prevent.stop>
-      <button v-for="action in actions" :key="action.id" type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left text-warm-800 dark:text-warm-100 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`room-act-${action.id}`" @click="run(action)">
+      <button v-for="action in actions" :key="action.id" type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left text-warm-800 dark:text-warm-100 hover:bg-warm-200/60 dark:hover:bg-warm-800" :data-test="`room-act-${action.id}`" @click="run(action)">
         <span :class="action.icon" class="w-4 text-center text-warm-500 shrink-0">{{ action.sign }}</span
         ><span class="truncate">{{ action.label }}</span>
       </button>

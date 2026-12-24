@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Card, Confirm, Node, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
@@ -147,6 +148,7 @@ class SignIn:
             return False
         if key.strip():
             shell.app.notify(say("{provider}: key saved", provider=provider), "success")
+            shell.spawn(tell_look(shell, provider))
             return True
         if get_existing_key(provider):
             # the stored key is gone, but the environment still provides one

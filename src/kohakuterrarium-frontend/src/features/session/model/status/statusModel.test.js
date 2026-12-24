@@ -2,14 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { V2_STRINGS } from "@/features/session/model/v2Strings"
 
-import {
-  STATE_TONE,
-  agentRows,
-  contextRows,
-  formatTokens,
-  formatUptime,
-  jobOwnerTab,
-} from "./statusModel"
+import { agentRows, contextRows, jobOwnerTab, STATE_TONE } from "./statusModel"
+import { formatTokens, formatUptime } from "../../../../design/format/usage"
 
 describe("what a creature does", () => {
   const outage = { service: "relay", who: "" }

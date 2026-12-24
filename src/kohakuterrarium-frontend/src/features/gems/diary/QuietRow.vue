@@ -18,7 +18,8 @@
 import { computed, ref } from "vue"
 
 import { plainLine, plainText } from "@/features/chat/message/plainText"
-import { quietText, whyText } from "@/features/gems/model/diary"
+import { quietText } from "@/features/gems/model/diary"
+import { whyText } from "@/features/gems/model/why"
 import { whenNext } from "@/features/gems/model/times"
 import { clockTime } from "@/platform/time/clockTime"
 import { useI18n } from "@/platform/i18n/i18n"

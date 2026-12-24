@@ -1,6 +1,6 @@
 ---
 title: Use from outside
-summary: Use the KT on your computer from a phone or tablet, or let an agent such as ChatGPT use the computer. A switch opens a guarded address, a QR code pairs the device, and you allow it at the computer.
+summary: Use the KT on your computer from a phone or tablet, or let an agent such as ChatGPT use the computer. A switch opens a guarded address, a QR code pairs the device, and you allow it by comparing a number.
 tags:
   - guides
   - deployment
@@ -31,7 +31,7 @@ was open opens again by itself.
 |---|---|---|---|
 | Open or close it | Settings → **Use from outside** | | `kt serve tunnel`, `kt serve tunnel close` |
 | Choose another way in | Settings → **Use from outside** | | `kt serve tunnel --way <way>` |
-| Allow a new device | The question on the computer | | The question of `kt serve tunnel` |
+| Allow a new device | The question on the computer or on a paired device | | The question of `kt serve tunnel` |
 | See and remove devices | Settings → **Use from outside** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
 | Let an agent such as ChatGPT in, see what it did, remove it | Settings → **Use from outside** → **Agents** | | [`kt mcp-serve`](mcp-server.md) |
 
@@ -40,8 +40,9 @@ was open opens again by itself.
 1. At the computer, open **Settings → Use from outside** and press **Open** next to
    **Home network**. KT checks that nobody gets in without pairing, then shows a QR code.
 2. Scan the code with the camera of the phone. The phone shows a number.
-3. The computer asks whether to allow the phone. Compare the number and allow it. If you
-   close the question, the phone keeps waiting for up to five minutes; answer it in the same
+3. The computer asks whether to allow the phone. Compare the number and allow it. A paired
+   device and the page of an administrator who signed in ask the same, so you can add one
+   while you are out. If you close the question, the phone keeps waiting for up to five minutes; answer it in the same
    place in the settings.
 
 In a terminal, for example over SSH:
@@ -91,7 +92,7 @@ the computer lets Python accept connections on private networks.
 **Temporary Cloudflare address** works from anywhere and needs no account. In a terminal:
 `kt serve tunnel --way cloudflare-quick`.
 
-- It needs `cloudflared`, a program by Cloudflare. KT asks before it downloads it from
+- It needs `cloudflared`, a program by Cloudflare. KT downloads it from
   Cloudflare's releases on GitHub (20 to 56 MB) and starts it only when its fingerprint is
   the published one. A `cloudflared` you installed yourself is used as it is.
 - The address is a new one every time. Closing it, a restart of KT, or the end of
@@ -140,8 +141,7 @@ For both fixed addresses:
 ## What a paired device can do
 
 Everything you do at the computer: the terminal, API keys, accounts, MCP servers, updates, and
-this switch itself. Only one thing stays at the computer: allowing a new device. So allow only
-devices you would hand your keyboard to.
+this switch itself, allowing a new device included. So allow only devices you would hand your keyboard to.
 
 A device that closes the address it uses, or opens another way, cuts itself off until somebody
 opens it again. A page that is still open says so when its address was closed; after a lost

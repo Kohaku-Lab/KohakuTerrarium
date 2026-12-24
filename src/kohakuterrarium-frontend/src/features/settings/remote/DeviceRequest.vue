@@ -1,6 +1,6 @@
 <template>
-  <DeviceRequestDialog v-if="remote.self.at_computer && remote.status?.request && remote.status.request.id !== remote.postponed" :request="remote.status.request" />
-  <AgentRequestDialog v-else-if="remote.self.at_computer && agent" :key="agent.id" :request="agent" />
+  <DeviceRequestDialog v-if="remote.mayAnswer && remote.status?.request && remote.status.request.id !== remote.postponed" :request="remote.status.request" />
+  <AgentRequestDialog v-else-if="remote.mayAnswer && agent" :key="agent.id" :request="agent" />
 </template>
 
 <script setup>
@@ -9,10 +9,10 @@ import { computed, onBeforeUnmount } from "vue"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-/** Follows the switch while the app runs and asks about a device or an agent on whatever page is open at the computer. */
+/** Follows the switch while the app runs and asks about a device or an agent on whatever page is open of somebody who may answer. */
 const remote = useRemoteAccessStore()
 
-const DeviceRequestDialog = lazyView(() => import("@/features/settings/remote/DeviceRequestDialog.vue"), { prefetch: () => remote.self.can_manage && remote.self.at_computer })
+const DeviceRequestDialog = lazyView(() => import("@/features/settings/remote/DeviceRequestDialog.vue"), { prefetch: () => remote.self.can_manage && remote.mayAnswer })
 const AgentRequestDialog = lazyView(() => import("@/features/settings/remote/agents/AgentRequestDialog.vue"))
 
 /** One comes forward by itself only while the user expects it, or after they chose to answer. */

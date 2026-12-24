@@ -141,7 +141,7 @@ form. Several panels are siblings:
 </ui>
 ```
 
-### Files from the working directory
+### Files of the creature
 
 `image`, `gallery`, `table` and `chart` take a file by its path:
 
@@ -153,8 +153,7 @@ form. Several panels are siblings:
 </ui>
 ```
 
-- `src` is relative to the creature's working directory, or absolute inside
-  it. An artifact URL of the same session also works.
+- `src` is relative to the creature's working directory, or absolute. An artifact URL of the same session also works.
 - `table` and `chart` read CSV, TSV, JSON (a list of objects or lists, a
   `{columns, rows}` object, or an object of lists) and JSON Lines. `columns`
   picks and formats table columns by name; `x` and `y` name a chart's label
@@ -168,9 +167,9 @@ form. Several panels are siblings:
   message in its place.
 - The file's content stays in the browser component. It does not enter
   `state` or expressions, so no `send` can carry it.
-- Remote URLs, `file:` URLs, network shares, files outside the working
-  directory (through `..` or a symlink too) and files of other sessions are
-  refused. A block cannot load a remote tracking pixel.
+- Remote URLs, `file:` URLs, network shares outside the working directory and
+  artifacts of other sessions are refused, and an account that is kept to its own
+  folders sees no file outside them. A block cannot load a remote tracking pixel.
 - Files are read on the machine that runs the creature.
 - Terminals draw images and print the file name of a `table` or `chart`.
 
@@ -256,7 +255,7 @@ A page is one HTML document. Inside it, `window.kt` gives:
 | `kt.data` | JSON the tool passed as `data` |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the app across reloads and resume |
 | `kt.send(name, data)` | a message to the creature; needs a recent user click in the app |
-| `kt.openLink(url)` | opens a link after the user confirms |
+| `kt.openLink(url)` | opens a link in the browser |
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
@@ -287,7 +286,7 @@ newest version, and marked as untrusted. Nobody is woken for them.
   `kt.state` is. `sessionStorage` lasts until the page loads again. Links to the
   web and `window.open` go through `kt.openLink`; `navigator.clipboard.writeText`
   works after a click. `alert`, `confirm` and `prompt` show nothing.
-- `<img src="photos/lake.png">` shows a picture of the creature's working folder,
+- `<img src="photos/lake.png">` shows a picture by its path from the creature's working folder,
   if the name of the file stands in the page or its `data`. The page gets the
   picture alone; it cannot read or list files.
 - A Content-Security-Policy is placed before the app's own markup.

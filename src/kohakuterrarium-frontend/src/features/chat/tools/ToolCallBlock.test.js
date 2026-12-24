@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { ref } from "vue"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { dragState, startFileDrag } = vi.hoisted(() => ({
   dragState: { supported: false },
@@ -24,6 +24,8 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => import("@/features/chat/subagent/SubagentConversationPanel.vue"))
 
 beforeEach(() => {
   const values = new Map()

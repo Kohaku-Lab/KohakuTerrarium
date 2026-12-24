@@ -29,6 +29,10 @@ _SIZE = "Send less at once; smaller pictures help most."
 _ADDRESS = (
     "Check the address with {command}. It is the one of the API, often ending in /v1."
 )
+_TOOLS = (
+    "Choose another model with {choose}. A server of your own may only have to be "
+    "started with tools: llama.cpp with --jinja, vLLM with --enable-auto-tool-choice."
+)
 _LATER = "Try again a little later, or choose another model with {choose}."
 _RUNS = "Check that it runs and that its address is right: {command}."
 _KEPT = "Your message is kept: write anything after that, and the creature goes on."
@@ -43,6 +47,7 @@ _HELP = {
     "limit": _LIMIT,
     "model": _MODEL,
     "region": _MODEL,
+    "tools": _TOOLS,
     "context": _CONTEXT,
     "content": _CONTENT,
     "picture": _PICTURE,
@@ -152,6 +157,26 @@ _WORDS = {
         "{service} ではこのアカウントで {model} を使えません",
         "{service}에서 이 계정으로는 {model}을(를) 쓸 수 없습니다",
         "{service} bietet diesem Konto {model} nicht an",
+    ),
+    TITLES["tools"]: (
+        "{service} 上的 {model} 不能呼叫工具",
+        "{service} 上的 {model} 不能调用工具",
+        "{service} の {model} はツールを呼び出せません",
+        "{service}의 {model}은(는) 도구를 호출할 수 없습니다",
+        "{model} bei {service} kann keine Werkzeuge aufrufen",
+    ),
+    _TOOLS: (
+        "用 {choose} 換一個模型。如果是自己的伺服器，可能只要在啟動時開啟工具："
+        "llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
+        "用 {choose} 换一个模型。如果是自己的服务器，可能只要在启动时打开工具："
+        "llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
+        "{choose} で別のモデルを選んでください。自分のサーバーなら、ツールを有効にして起動するだけで"
+        "済むことがあります。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
+        "{choose}(으)로 다른 모델을 고르세요. 직접 돌리는 서버라면 도구를 켜고 시작하기만 하면 될 수 "
+        "있습니다. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
+        "Wähle mit {choose} ein anderes Modell. Ein eigener Server muss vielleicht nur mit "
+        "Werkzeugen gestartet werden: llama.cpp mit --jinja, vLLM mit "
+        "--enable-auto-tool-choice.",
     ),
     TITLES["region"]: (
         "{service} 不在這個國家或地區提供服務",

@@ -236,6 +236,25 @@ async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
     return None, say("{names} stops once it is back", names=", ".join(parts))
 
 
+async def someone_works(url: str, session_id: str) -> bool:
+    """Whether a creature of a running session works now: a turn, a sub-agent or a command.
+    Also when the server does not say."""
+
+    def creatures() -> list[dict]:
+        with ask(url) as http:
+            path = f"/api/sessions/active/{quote(session_id, safe='')}"
+            return http.get(path).raise_for_status().json()["creatures"]
+
+    try:
+        listed = await asyncio.to_thread(creatures)
+    except (httpx.HTTPError, ValueError, KeyError):
+        return True
+    return any(
+        one.get("is_processing") or any((one.get("helpers") or {}).values())
+        for one in listed
+    )
+
+
 async def running_sessions(url: str) -> list[dict]:
     """The server's running sessions (``[]`` when it is not reachable)."""
     listed = await _rows(url, "/api/sessions/active")

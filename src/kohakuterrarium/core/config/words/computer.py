@@ -50,6 +50,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path}이(가) 있는 디스크에서 오류가 났습니다. 디스크가 정상인지 확인하세요.",
         "Der Datenträger von {path} meldete einen Fehler. Prüfen, ob er noch in Ordnung ist.",
     ),
+    "{path} is not there. It was moved or deleted, or the drive it is on is not connected.": (
+        "找不到 {path}。它可能被移動或刪除了，或是所在的磁碟沒有接上。",
+        "找不到 {path}。它可能被移动或删除了，或是所在的磁盘没有接上。",
+        "{path} が見つかりません。移動または削除されたか、保存先のドライブがつながっていません。",
+        "{path}을(를) 찾을 수 없습니다. 옮겨졌거나 지워졌거나, 파일이 있는 드라이브가 연결되어 있지 않습니다.",
+        "{path} ist nicht da. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht angeschlossen.",
+    ),
     "Cannot read {path}. Check the YAML and file permissions.": (
         "讀不了 {path}。請檢查它的 YAML 和檔案權限。",
         "读不了 {path}。请检查它的 YAML 和文件权限。",

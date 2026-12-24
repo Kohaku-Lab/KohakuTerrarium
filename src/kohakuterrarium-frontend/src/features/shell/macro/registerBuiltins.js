@@ -9,11 +9,12 @@
  */
 
 import { GemTab } from "@/features/gems/lazy"
+import { drawConversationsWith } from "@/features/graph/canvas/opened/nodeConversation"
 import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 import HomeTab from "@/features/shell/tabs/kinds/HomeTab.vue"
-import { loadSessionShell } from "@/features/shell/touch/lazyParts"
+import { loadSessionShell } from "@/features/session/loadShell"
 import { SymbiontTab } from "@/features/symbionts/lazy"
 
 const AttachTab = lazyView(async () => {
@@ -25,6 +26,7 @@ const AttachTab = lazyView(async () => {
   return tab
 })
 const GraphTab = lazyView(() => import("@/features/graph/GraphTab.vue"))
+const NodeChat = lazyView(() => import("@/features/graph/canvas/opened/NodeChat.vue"))
 const SavedSessionsTab = lazyView(() => import("@/features/shell/tabs/kinds/SavedSessionsTab.vue"))
 const PearlsPage = lazyView(() => import("@/features/canvas/everywhere/PearlsPage.vue"))
 const WaitingPage = lazyView(() => import("@/features/shell/waiting/WaitingPage.vue"))
@@ -82,5 +84,6 @@ export function registerBuiltinTabKinds() {
   // opens scoped to one session. `graph-editor` keeps persisted tabs alive.
   registerTabKind({ kind: "graph", component: GraphTab })
   registerTabKind({ kind: "graph-editor", component: GraphTab })
+  drawConversationsWith(NodeChat)
   registerTabKind({ kind: "symbiont", component: SymbiontTab })
 }

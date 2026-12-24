@@ -92,7 +92,7 @@ describe("DrivesWidget", () => {
     expect(wrapper.find("[data-test='drive-filters']").exists()).toBe(true)
 
     const { wrapper: floating } = await open("widget")
-    expect(titles(floating)).toEqual(["Drive d1", "Drive d2", "Drive d3"])
+    expect(titles(floating)).toEqual(["Drive d1", "Drive d3", "Drive d2"])
     expect(floating.find("[data-test='drive-filters']").exists()).toBe(false)
   })
 

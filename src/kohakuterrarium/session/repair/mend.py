@@ -59,6 +59,7 @@ from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -310,4 +311,8 @@ def _keep(file: Path, name: Path) -> None:
 def damaged_files(path: Path) -> list[Path]:
     """The files put aside when the session of ``path`` was mended."""
     start = f"{path.name}{ASIDE}"
-    return sorted(f for f in path.parent.iterdir() if f.name.startswith(start))
+    return sorted(
+        path.with_name(name)
+        for name in names_starting(path.parent, start)
+        if name.startswith(start)
+    )

@@ -112,9 +112,14 @@ async def test_a_turn_without_end_is_stopped_and_tried_again(life, ruby):
     start = life.clock.now()
     await _hang(life, ruby)
     limit = ruby.gem.settings.longest_turn_hours * HOUR
+    # The lid of the laptop is closed for a night and a day.
+    life.clock.sleep(2 * limit)
+    ruby._changed.set()
+    await asyncio.sleep(0.1)
+    assert ruby.state() == "working" and life.wakes(start) == []
     life.clock._now += limit
     ruby._changed.set()
-    await wait_until(lambda: ruby.gem.state.last_end >= start + limit)
+    await wait_until(lambda: ruby.gem.state.last_end >= start + 3 * limit)
     life.minds.release()
     await life.pass_time(6 * 60)
     stopped, again = life.wakes(start)

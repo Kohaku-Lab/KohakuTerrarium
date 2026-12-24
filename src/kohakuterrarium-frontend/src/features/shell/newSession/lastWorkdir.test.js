@@ -6,8 +6,10 @@ vi.mock("@/platform/api/api", () => ({ settingsAPI }))
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded, keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { lastWorkdir, rememberWorkdir } from "./lastWorkdir"
+
+keepPrefsOn(settingsAPI)
 
 beforeEach(() => {
   vi.useRealTimers()

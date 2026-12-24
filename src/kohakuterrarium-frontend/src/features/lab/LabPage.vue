@@ -1,5 +1,7 @@
 <template>
-  <LabTouch v-if="isCompact" :bench="bench" :recent="recent" :actions="actions" @new="openNew" />
+  <LabTouch v-if="isCompact" :bench="bench" :recent="recent" :actions="actions" @new="openNew">
+    <template #projects><RailProjects /></template>
+  </LabTouch>
   <LabDesktop v-else :bench="bench" :recent="recent" :actions="actions" @new="openNew" />
   <NewSession v-if="start" :key="start.key" :mode="start.kind" :initial-config="start.configPath" :initial-pwd="start.pwd" @close="start = null" />
 </template>
@@ -12,7 +14,7 @@ import { useRecentSessions } from "@/features/lab/composables/useRecentSessions"
 import { useSessionActions } from "@/features/lab/composables/useSessionActions"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
 import { LabDesktop } from "@/features/shell/macro/lazyParts"
-import { LabTouch } from "@/features/shell/touch/lazyParts"
+import { LabTouch, RailProjects } from "@/features/shell/touch/lazyParts"
 import { useDensity } from "@/platform/device/useDensity"
 
 /**
