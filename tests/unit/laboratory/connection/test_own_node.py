@@ -32,9 +32,9 @@ def _say(who):
 
 
 @asynccontextmanager
-async def _laboratory():
-    """A host, its node process and one worker; every one serves some names."""
-    host = HostEngine(HostConfig(heartbeat_timeout_seconds=0.4), InProcTransport())
+async def _laboratory(**limits):
+    """A host, its node process, which never beats, and the worker ``w1``."""
+    host = HostEngine(HostConfig(**limits), InProcTransport())
     host.expect_own_node(host.own_node_joined)
     await host.start(listen=False)
     transport = LoopbackTransport()
@@ -46,15 +46,16 @@ async def _laboratory():
     await own_door.open("127.0.0.1", 0)
     await door.open("127.0.0.1", 0)
 
-    async def join(name, at, **heart):
+    async def join(name, at, beat):
         server: LoopbackServer = at.server
-        config = ClientConfig(name, f"127.0.0.1:{server.port}", "", **heart)
+        address = f"127.0.0.1:{server.port}"
+        config = ClientConfig(name, address, "", heartbeat_interval_seconds=beat)
         client = ClientConnector(config, transport)
         await client.start()
         return client
 
-    node = await join(HOST_NODE_ID, own_door, heartbeat_interval_seconds=60)
-    worker = await join("w1", door, heartbeat_interval_seconds=0.1)
+    node = await join(HOST_NODE_ID, own_door, 60)
+    worker = await join("w1", door, limits.get("heartbeat_interval_seconds", 5))
     try:
         yield host, node, worker
     finally:
@@ -98,9 +99,19 @@ async def test_who_answers_for_the_name_of_the_host():
             await node.request(to_node=HOST_NODE_ID, namespace="nobody", type="x")
 
 
-async def test_the_node_is_no_member_and_never_too_late():
+async def test_the_node_is_never_too_late():
+    limits = {"heartbeat_timeout_seconds": 0.4, "heartbeat_interval_seconds": 60}
+    async with _laboratory(**limits) as (host, node, _worker):
+        node.register_app_extension("terrarium.broadcast", _say("node"))
+        # The worker is as silent as the node.
+        await wait_until(lambda: "w1" not in host.alive_clients(), timeout=10)
+        assert host.has_own_node
+        ask = {"to_node": HOST_NODE_ID, "namespace": "terrarium.broadcast"}
+        assert (await host.request(type="inject", **ask))["by"] == "node"
+
+
+async def test_the_node_is_no_member_and_is_waited_for():
     async with _laboratory() as (host, node, worker):
-        await asyncio.sleep(1.2)
         assert host.alive_clients() == {"w1"} and host.has_own_node
 
         async def forever(_msg):
