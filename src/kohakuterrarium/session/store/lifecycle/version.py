@@ -13,6 +13,7 @@ from kohakuterrarium.session.occupancy.gate import ResourceReleaseError
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.file.beside import using
+from kohakuterrarium.utils.file.names import names_in
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,16 +71,12 @@ def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:
     name = os.path.normcase(source.name)
     bare = source.with_name(lasting_path(name))
     pattern = re.compile(re.escape(bare.name) + r"(?:[.-]v([0-9]+))?$")
-    try:
-        entries = list(bare.parent.iterdir())
-    except FileNotFoundError:
-        return []
     result = []
-    for candidate in entries:
-        match = pattern.fullmatch(os.path.normcase(candidate.name))
+    for entry in names_in(bare.parent):
+        match = pattern.fullmatch(os.path.normcase(entry))
         if match:
             suffix = int(match[1]) if match[1] is not None else None
-            result.append((suffix, candidate))
+            result.append((suffix, bare.parent / entry))
     return result
 
 
@@ -93,7 +90,11 @@ def require_writable_format(path: str | Path) -> None:
             raise SessionFormatError(f"Missing session format target: {source}")
     else:
         _require_supported(source, detect_format_version(source))
-    families = dict.fromkeys(archive_family(source) + archive_family(source.resolve()))
+    families = dict.fromkeys(
+        member
+        for path in dict.fromkeys((source, source.resolve()))
+        for member in archive_family(path)
+    )
     for suffix, candidate in families:
         if suffix is not None:
             _require_supported(candidate, suffix)

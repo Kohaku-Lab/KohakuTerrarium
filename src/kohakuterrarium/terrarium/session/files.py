@@ -1,11 +1,13 @@
 """File names and removal of the session files the engine creates itself."""
 
+import re
 import shutil
 import time
 from pathlib import Path
 
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.names import names_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -15,6 +17,7 @@ logger = get_logger(__name__)
 PARTIAL_SUFFIX = ".copy.partial"
 
 _SIDECARS = ("-wal", "-shm")
+_BESIDE_A_COPY = (*_SIDECARS, re.escape(".lock"))
 
 # A finished copy is unlocked for the moment it takes to rename it.
 _RENAME_GRACE = 60.0
@@ -37,11 +40,13 @@ def sweep_partials(directory: Path) -> None:
     Only names :func:`partial_path` gives are touched. A copy that is being
     written stays: its writer holds the lock, or has just closed it to rename.
     """
-    found = set()
-    for ending in ("", *_SIDECARS, ".lock"):
-        for path in directory.glob(f"*.kohakutr{PARTIAL_SUFFIX}{ending}"):
-            found.add(path.with_name(path.name.removesuffix(ending)))
-    for partial in sorted(found):
+    copies = re.compile(
+        rf"(.+\.kohakutr{re.escape(PARTIAL_SUFFIX)})({'|'.join(_BESIDE_A_COPY)})?"
+    )
+    found = {
+        match[1] for name in names_in(directory) if (match := copies.fullmatch(name))
+    }
+    for partial in (directory / name for name in sorted(found)):
         try:
             _remove_stale(partial)
         except OSError:
