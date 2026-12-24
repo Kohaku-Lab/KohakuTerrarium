@@ -1,6 +1,7 @@
 """The place ``linux.docker``: one container for the desk of each creature."""
 
 import asyncio
+import contextlib
 import csv
 import io
 import json
@@ -31,6 +32,8 @@ from kohakuterrarium.computer.places.protocol import (
 LABEL = "kohakuterrarium.desk"
 WORK_FOLDER = "/work"
 SHARED_MEMORY = "1g"
+# Against 1024 of any other container: a desk may use every processor and gives way.
+CPU_SHARES = "128"
 START_S = 60.0
 STOP_S = 30.0
 SIZE_S = 120.0
@@ -124,6 +127,9 @@ class DockerPlace:
             if not (image := await self.image.usable()):
                 raise PlaceUnavailableError("the desktop is not set up yet")
             await docker(*self._create(name, desk, image), timeout=START_S)
+        else:
+            with contextlib.suppress(DockerError):
+                await docker("update", "--cpu-shares", CPU_SHARES, name)
         await docker(
             *("cp", "-", f"{name}:/opt"),
             input=packed({f"kt/{n}": data for n, data in hand_files().items()}),
@@ -135,7 +141,7 @@ class DockerPlace:
         command += ["--label", f"{LABEL}={home_name()}"]
         command += ["--label", f"{LABEL}.session={desk.session}"]
         command += ["--label", f"{LABEL}.creature={desk.creature}"]
-        command += ["--shm-size", SHARED_MEMORY]
+        command += ["--shm-size", SHARED_MEMORY, "--cpu-shares", CPU_SHARES]
         command += ["--network", "bridge" if desk.network else "none"]
         if desk.folder is not None:
             command += ["--mount", _mount(str(desk.folder))]
