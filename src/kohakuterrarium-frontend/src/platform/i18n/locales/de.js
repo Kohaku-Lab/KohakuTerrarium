@@ -1151,7 +1151,8 @@ export default {
   "software.status.available": "Version {version} ist verfügbar",
   "software.status.unmanaged":
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
-  "software.package.updates": "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
+  "software.package.updates":
+    "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
   "software.package.noSource": "{manager} kennt unsere Paketquelle noch nicht.",
   "software.package.addSource": "So fügst du sie hinzu",
   "software.status.unknown": "Noch nicht geprüft",
