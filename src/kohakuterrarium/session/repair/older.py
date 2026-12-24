@@ -11,19 +11,18 @@ from contextlib import ExitStack
 from datetime import datetime, timezone
 from glob import escape
 from pathlib import Path
-from uuid import uuid4
 
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.file_note import WENT_ON
-from kohakuterrarium.session.repair.note import add_file_note
-from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.session.migrations.artifacts import copy_artifacts
-from kohakuterrarium.session.migrations.v4.copying import (
-    BUILDING_SUFFIX,
-    copy_database,
+from kohakuterrarium.session.building import (
+    building_name,
+    copy_artifacts,
     discard,
     place,
 )
+from kohakuterrarium.session.file_note import WENT_ON
+from kohakuterrarium.session.repair.note import add_file_note
+from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.mark import (
     SOURCE_KEY,
@@ -131,7 +130,7 @@ def _copy_as_own(store: SessionStore, old: Path, target: Path) -> str:
 
     Like a fork it gets no Drives: two sessions must not work on the same ones.
     """
-    building = target.with_name(f".{uuid4().hex}{BUILDING_SUFFIX}")
+    building = building_name(target)
     with ExitStack() as cleanup:
         cleanup.callback(discard, building)
         copy_database(old, building)

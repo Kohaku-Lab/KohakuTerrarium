@@ -50,7 +50,6 @@ PLAIN = {
     "session/run_sync/receive.py": "a conversation still being received",
     "session/search/index.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
-    "session/store/fork.py": "pictures and other artifacts",
     "studio/persistence/raw_file.py": "writes into the archive that is sent",
     "studio/sessions/parts.py": "pictures and other artifacts",
     "studio/sessions/pearls/reading.py": "files of a pearl",

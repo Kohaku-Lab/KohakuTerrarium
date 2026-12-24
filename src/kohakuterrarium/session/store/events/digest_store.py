@@ -225,7 +225,11 @@ class EventDigestMixin:
     def _shared_digest(self, agent: str) -> EventDigest | None:
         """:meth:`_load_digest` once for all that read this file as it is."""
         digest = _SHARED.get(
-            self._path, agent, lambda: self._load_digest(agent), PERSIST_MIN_EVENTS
+            self._path,
+            agent,
+            lambda: self._load_digest(agent),
+            PERSIST_MIN_EVENTS,
+            self.event_sequence(agent),
         )
         if digest is not None:
             with self._digest_lock:

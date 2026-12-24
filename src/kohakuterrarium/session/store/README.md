@@ -16,7 +16,7 @@ store/
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
 ├── derived.py           StoreDerivedMixin       token usage, fork entry points
-├── fork.py              perform_fork            fork implementation
+├── fork.py              perform_fork            fork implementation; the file has its name once it is complete
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
 ├── token_views.py       token usage for agents and session trees
@@ -101,6 +101,11 @@ tables → restore counters → join record names (restores the event counters a
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
+
+The next event id is known from the last clean close without reading the events. The
+last event of each name is read all the same: events are committed before the counters
+that cover them, so after a kill the counters can be those of an earlier close, and
+then all events are read for their ids.
 
 ## One file, one writer
 

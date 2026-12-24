@@ -32,6 +32,8 @@ from kohakuterrarium.session.repair.damage import (
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.repair.words import UNREADABLE
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
+from kohakuterrarium.session.search.tables.stored_vectors import has_vectors
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -132,19 +134,8 @@ def _events_of(reader: SessionReadView, agent: str) -> Iterator[Any]:
     return (event for _, event in reader.items("events", prefix=f"{agent}:e"))
 
 
-def _has_vector_index(store: SessionStore) -> bool:
-    """Probe vector-index existence from the dimensions state row.
-
-    Avoiding ``HistoryIndex`` prevents three extra native SQLite handles per
-    session during reconciliation.
-    """
-    try:
-        if "vec_dimensions" in store.state:
-            v = store.state.get("vec_dimensions")
-            return isinstance(v, int) and v > 0
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("vector-index probe failed", error=str(exc), exc_info=True)
-    return False
+def _has_vector_index(reader: SessionReadView) -> bool:
+    return has_vectors(partial(reader.get, VECTORS))
 
 
 def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
@@ -180,12 +171,11 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 replayed = _replayed_conversations(path, meta)
                 conversation = replayed.get if replayed else conversation
             preview = first_said(meta, conversation, partial(_events_of, reader))
-            dimensions = reader.get("state", "vec_dimensions")
             return SessionIndexEntry.from_meta(
                 path=path,
                 meta=meta,
                 preview=preview,
-                has_vector_index=isinstance(dimensions, int) and dimensions > 0,
+                has_vector_index=_has_vector_index(reader),
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),

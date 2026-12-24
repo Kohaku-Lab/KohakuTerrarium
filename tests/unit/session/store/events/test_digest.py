@@ -1,6 +1,8 @@
 """Event digest: folding, selection, stand-ins, persistence and repair."""
 
+import os
 import random
+from contextlib import closing
 
 import pytest
 
@@ -500,6 +502,27 @@ def test_readers_of_a_file_see_what_was_written_between_them(monkeypatch, tmp_pa
                 range(1, turn + 1), 1
             )
             reader.close()
+
+
+def test_a_reader_sees_an_event_that_left_size_and_time_of_the_file_alone(
+    monkeypatch, tmp_path
+):
+    """Windows sets the time late, and a small event fits into the pages there are."""
+    monkeypatch.setattr(digest_store, "PERSIST_MIN_EVENTS", 1)
+    path = tmp_path / "s.kohakutr"
+    counts, stamps = [], []
+    with closing(SessionStore(path)) as writer:
+        for _ in range(2):
+            writer.append_event("a", "user_message", {"content": "hi"})
+            writer.checkpoint()
+            files = [path, tmp_path / "s.kohakutr-wal"]
+            for file in files:
+                os.utime(file, (1_000, 1_000))
+            stamps.append([(f.stat().st_size, f.stat().st_mtime) for f in files])
+            with closing(SessionStore.open_readonly(path)) as reader:
+                counts.append(reader.event_digest("a").count)
+    assert stamps[0] == stamps[1]
+    assert counts == [1, 2]
 
 
 def test_fork_does_not_carry_the_parents_digest(monkeypatch, tmp_path):
