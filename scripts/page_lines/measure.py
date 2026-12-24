@@ -39,9 +39,15 @@ GUIDES = """({ found, colours }) => {
 }"""
 
 
-def lines(page: Page, skip: str = "", near=2.0, far=12.0, off=1.0) -> list[dict]:
-    """The hits of the page as it is now. ``skip`` is a selector of parts to leave out."""
-    how = {"skip": skip, "near": near, "far": far, "off": off}
+def lines(
+    page: Page, skip: str = "", inside: str = "", near=2.0, far=12.0, off=1.0
+) -> list[dict]:
+    """The hits of the page as it is now.
+
+    ``inside`` selects the one part to look at (else an open dialog, or the page),
+    ``skip`` the parts to leave out.
+    """
+    how = {"skip": skip, "inside": inside, "near": near, "far": far, "off": off}
     return page.evaluate(DRAWN, how)["found"]
 
 
@@ -64,6 +70,7 @@ def main() -> None:
     parser.add_argument("url")
     parser.add_argument("--click", action="append", default=[], help="opened first")
     parser.add_argument("--skip", default="", help="CSS of parts to leave out")
+    parser.add_argument("--inside", default="", help="CSS of the one part to look at")
     parser.add_argument("--size", choices=SIZES, action="append")
     parser.add_argument("--light", action="store_true")
     parser.add_argument("--out", type=Path, default=Path("page-lines"))
@@ -84,7 +91,7 @@ def main() -> None:
             for one in args.click:
                 page.locator(one).first.click()
                 page.wait_for_timeout(600)
-            found = lines(page, args.skip)
+            found = lines(page, args.skip, args.inside)
             draw(page, found, args.out / f"{size}.png")
             text = json.dumps(found, ensure_ascii=False, indent=1)
             (args.out / f"{size}.json").write_text(text, encoding="utf-8")

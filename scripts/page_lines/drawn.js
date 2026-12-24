@@ -5,7 +5,7 @@
  * ground; the invisible room of a button or a line counts nowhere. Runs in the page and
  * returns { found, drawn }, all in CSS px.
  */
-async ({ skip, near, far, off }) => {
+async ({ skip, inside, near, far, off }) => {
   const TEXT_OFF = /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|OPTION)$/
   const pen = document.createElement("canvas").getContext("2d")
   const say = (e) => {
@@ -74,7 +74,8 @@ async ({ skip, near, far, off }) => {
   }
 
   const dialogs = [...document.querySelectorAll("[role=dialog],[role=menu],[role=listbox],.el-popper")].filter((e) => e.offsetWidth && visible(e))
-  const root = dialogs.at(-1) || document.body
+  const root = inside ? document.querySelector(inside) : dialogs.at(-1) || document.body
+  if (!root) throw new Error(`nothing on the page matches ${inside}`)
   const tasks = []
   for (const el of [root, ...root.querySelectorAll("*")]) {
     if (el.namespaceURI !== "http://www.w3.org/1999/xhtml" && el.tagName !== "svg") continue
