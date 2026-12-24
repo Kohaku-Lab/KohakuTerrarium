@@ -1,9 +1,12 @@
 """Providers that refuse a request because its messages bring tools."""
 
 from kohakuterrarium.llm.recovery.errors import ErrorClass, names_passing_fault
+from kohakuterrarium.llm.recovery.refusal import refusal_kind
 
 # Statuses of a request the server read and does not accept as it is.
 REFUSED_STATUSES = frozenset({400, 403, 404, 422})
+# Refusals that name another reason: the account or what was said.
+_OTHER_REASONS = frozenset({"key", "sign_in", "credit", "limit", "region", "content"})
 
 # Kind of provider, address and model, for as long as this process runs.
 _refused: set[tuple[str, str, str]] = set()
@@ -16,7 +19,10 @@ class AddedToolsRefused(Exception):
 def may_refuse_added_tools(exc: BaseException, cls: ErrorClass) -> bool:
     """Whether ``exc`` can come from added tools: a refusal with no other known reason."""
     if cls in (ErrorClass.USER_ERROR, ErrorClass.UNKNOWN):
-        return getattr(exc, "status_code", None) in REFUSED_STATUSES
+        return (
+            getattr(exc, "status_code", None) in REFUSED_STATUSES
+            and refusal_kind(exc) not in _OTHER_REASONS
+        )
     # An error event of a WebSocket often names no status.
     return (
         cls is ErrorClass.TRANSIENT

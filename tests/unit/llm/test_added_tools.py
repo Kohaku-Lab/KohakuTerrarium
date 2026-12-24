@@ -135,6 +135,24 @@ async def test_a_provider_that_refuses_it_gets_the_tool_in_the_list():
     assert anthropic_provider("claude-opus-9-2").takes_added_tools()
 
 
+@pytest.mark.parametrize(
+    ("model", "said"),
+    [
+        ("claude-opus-9-4", "Your credit balance is too low to access the API."),
+        ("claude-opus-9-5", "You have reached your specified API usage limits."),
+        ("claude-opus-9-6", "invalid x-api-key"),
+        ("claude-opus-9-7", "The request was flagged by our usage policy."),
+    ],
+)
+async def test_a_refusal_with_another_reason_says_nothing_about_them(model, said):
+    """It is told at once, and added tools stay on when the account is in order again."""
+    requests, provider = [], None
+    provider = anthropic_provider(model, requests, refuse=lambda *_: said)
+    with pytest.raises(Exception, match=said[:20]):
+        await _ask(provider)
+    assert len(requests) == 1 and provider.takes_added_tools()
+
+
 async def test_an_outage_says_nothing_about_added_tools():
     requests, breaks = [], [True]
 

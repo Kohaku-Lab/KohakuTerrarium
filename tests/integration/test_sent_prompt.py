@@ -9,10 +9,15 @@ import pytest
 from kohakuterrarium.builtins.user_commands.system_prompt import SystemPromptCommand
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, ImagePart, TextPart
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.modules.tool.function import tool
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm_seam import real_llm_providers
+from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.waiting import wait_until
 
 PLUGIN = """
@@ -281,3 +286,37 @@ async def test_a_new_tool_and_an_edited_prompt(tmp_path: Path, adds_tools: bool)
         assert await turn("five") == "five"
         assert "A PHOTO" in json.dumps(llm.call_log[-1][2])
         assert await turn("six") == "six" and _goes_on(llm)
+
+
+async def test_a_request_that_was_too_long_goes_again_with_the_tools_of_now(tmp_path):
+    """The new prompt of the shortened request and its tool list say the same."""
+    (tmp_path / "house.py").write_text(PLUGIN, encoding="utf-8")
+    text = (
+        f"{CONFIG}controller: {{llm: relay/one}}\ncompact: {{keep_recent_turns: 1}}\n"
+    )
+    (tmp_path / "config.yaml").write_text(text, encoding="utf-8")
+    with real_llm_providers(), fake_model_server() as server:
+        url = server.base_url
+        save_backend(LLMBackend("relay", "openai", base_url=url))
+        save_api_key("relay", "any")
+        save_profile(LLMPreset("one", "m", provider="relay", max_context=100_000))
+
+        def offered() -> list[list[str]]:
+            return [
+                [tool["function"]["name"] for tool in chat.get("tools") or ()]
+                for chat in server.chats
+            ]
+
+        async with Terrarium() as engine:
+            keeper = await engine.add_creature(str(tmp_path / "config.yaml"))
+            for text in ("one", "two"):
+                await keeper.run(text)
+            keeper.agent.set_tool_enabled("tree", False)
+            too_long = {"message": "Too long.", "code": "context_length_exceeded"}
+            server.script += [Answer(status=400, error=too_long), Answer("SUMMARY")]
+            asked = len(server.chats)
+            assert (await keeper.run("three")).text == "ok"
+            refused, again = offered()[asked], offered()[-1]
+            assert "tree" in refused
+            assert "tree" not in again and "read" in again
+            assert "SUMMARY" in json.dumps(server.chats[-1]["messages"])

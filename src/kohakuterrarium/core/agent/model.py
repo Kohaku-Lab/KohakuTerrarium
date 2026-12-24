@@ -182,13 +182,16 @@ class AgentModelMixin:
 
     async def _renew_refused_model(self) -> None:
         """Take over a key or an address that was corrected since the service failed."""
-        if self.controller.model_fault is None:
+        no_model = isinstance(self.llm, DeferredLLMProvider)
+        if no_model or self.controller.model_fault is None:
             return
         try:
             # Only a provider that was made from a profile has such settings.
             if hasattr(self.llm, "_profile_max_context"):
                 name = self.llm_identifier()
-                new_llm = create_llm_from_profile_name(name)
+                new_llm = create_llm_from_profile_name(
+                    name, **stated_knobs(self.config)
+                )
                 if _place_of(new_llm) != _place_of(self.llm):
                     self._adopt_llm(new_llm, name)
                     return
