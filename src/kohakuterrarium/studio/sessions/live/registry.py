@@ -101,6 +101,15 @@ class LiveSessions:
             self._kv[key] = row
         return row
 
+    def move(self, path: str | Path, to: Path) -> None:
+        """The file of a session was moved; the node of its new folder has it now."""
+        with _lock:
+            row = self._kv.get(path_key(path))
+            if isinstance(row, dict):
+                row = {**row, "path": str(to), "session_dir": str(to.parent)}
+                self._kv[path_key(to)] = row
+                self._kv.delete(path_key(path))
+
     def remove(self, path: str | Path) -> bool:
         key = path_key(path)
         with _lock:

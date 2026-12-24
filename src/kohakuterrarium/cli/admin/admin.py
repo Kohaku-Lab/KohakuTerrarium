@@ -32,10 +32,8 @@ SSH sessions / systemd journal grep / Docker exec.
 import argparse
 import getpass
 import secrets
-import shutil
 import sys
 from collections.abc import Sequence
-from pathlib import Path
 
 from kohakuterrarium.api.auth import invitations as invitations_db
 from kohakuterrarium.api.auth import users as users_db
@@ -48,15 +46,11 @@ from kohakuterrarium.api.auth.db import connection, ensure_migrated
 from kohakuterrarium.api.auth.kinds import LIMITED, TRUSTED
 from kohakuterrarium.api.auth.named_folders import checked_folders
 from kohakuterrarium.api.auth.namespace import (
-    shared_session_dir,
-    shared_ui_prefs_path,
     user_config_dir,
-    user_ui_prefs_path,
-    user_session_dir,
 )
 from kohakuterrarium.api.auth.sessions import delete_user_sessions
+from kohakuterrarium.cli.admin.migrate import migrate
 from kohakuterrarium.cli.admin.qr import show_host_qr
-from kohakuterrarium.studio.persistence.projects.store import projects_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -87,7 +81,8 @@ def admin_cli(args: argparse.Namespace) -> int:
     if verb == "invitations":
         return _dispatch_invitations(args)
     if verb == "migrate":
-        return _migrate(args)
+        _ensure_db()
+        return migrate(args)
     print(f"unknown admin verb: {verb}", file=sys.stderr)
     return 2
 
@@ -474,59 +469,6 @@ def _invitations_revoke(invite_id: int) -> int:
         print(f"invitation not found or already used: id={invite_id}", file=sys.stderr)
         return 1
     print(f"invitation revoked: id={invite_id}")
-    return 0
-
-
-def _migrate(args: argparse.Namespace) -> int:
-    """Move shared UI preferences, projects and sessions into a user namespace."""
-    if not args.from_shared_state:
-        print(
-            "this verb currently supports only --from-shared-state",
-            file=sys.stderr,
-        )
-        return 2
-    _ensure_db()
-    with connection() as conn:
-        target = users_db.get_user_by_username(conn, args.to_user)
-        if target is None:
-            print(f"user not found: {args.to_user}", file=sys.stderr)
-            return 1
-
-    src_ui_prefs = shared_ui_prefs_path()
-    src_sessions = shared_session_dir()
-    dst_ui_prefs = user_ui_prefs_path(target.id)
-    dst_sessions = user_session_dir(target.id)
-
-    projects = "projects.json", projects_path(), projects_path(target.id)
-    plan: list[tuple[str, Path, Path]] = []
-    if projects[1].is_file():
-        plan.append(projects)
-    if src_ui_prefs.is_file():
-        plan.append(("ui_prefs.json", src_ui_prefs, dst_ui_prefs))
-    if src_sessions.is_dir():
-        for path in sorted(src_sessions.iterdir()):
-            if ".kohakutr" not in path.name and path.suffix != ".artifacts":
-                continue
-            if path.name.endswith("lock"):
-                continue
-            plan.append((f"session: {path.name}", path, dst_sessions / path.name))
-
-    if not plan:
-        print(f"nothing to migrate from {shared_ui_prefs_path().parent}")
-        return 0
-
-    for label, src, dst in plan:
-        if dst.exists():
-            print(f"  skip {label}: target already exists at {dst}")
-            continue
-        if args.dry_run:
-            print(f"  would move {label}: {src} -> {dst}")
-        else:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dst))
-            print(f"  moved {label} -> {dst}")
-    if args.dry_run:
-        print("(dry-run; nothing actually changed)")
     return 0
 
 
