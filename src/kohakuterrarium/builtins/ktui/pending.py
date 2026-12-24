@@ -197,7 +197,7 @@ class Pending:
         return {**option, "label": say(said, tool=payload["tool"])} if said else option
 
     def hold_call(self, asks: bool) -> None:
-        """Whether the call it is about waits for the answer."""
+        """Whether the call it is about, or the one that asks it, waits for the answer."""
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
             job.now(asks=asks)
@@ -272,8 +272,16 @@ def _choices(options: list[dict], default: Any, multi: bool) -> list[dict]:
     return items
 
 
+def declining_first(options: list[dict]) -> list[dict]:
+    """``options`` in the order a dialog shows them."""
+    ids = [str(o.get("id", "")) for o in options]
+    declining = next((i for i in DECLINING if i in ids), None)
+    return sorted(options, key=lambda option: option.get("id") != declining)
+
+
 def _answers(options: list[dict], clipped: bool) -> list[dict]:
     """The rows of an approval: the declining option first, or "Later" when it has none."""
+    options = declining_first(options)
     ids = [str(o.get("id", "")) for o in options]
     declining = next((i for i in DECLINING if i in ids), None)
     rows = [
@@ -284,7 +292,6 @@ def _answers(options: list[dict], clipped: bool) -> list[dict]:
         }
         for value, option in zip(ids, options)
     ]
-    rows.sort(key=lambda row: row["value"] != declining)
     later = {"label": "…", "value": LATER, "detail": say("Later")}
     rows.insert(len(rows) if declining else 0, later)
     if clipped:

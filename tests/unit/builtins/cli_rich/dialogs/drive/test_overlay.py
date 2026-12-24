@@ -349,7 +349,7 @@ async def test_no_engine_shows_unavailable_message():
     assert h.overlay.render(80)  # renders without raising
 
 
-# ── new goal + creature cycling ─────────────────────────────────
+# ── new drive + creature cycling ─────────────────────────────────
 
 
 @pytest.mark.asyncio
@@ -373,7 +373,7 @@ async def test_new_goal_mode_creates_manual_goal_for_scoped_creature():
     assert request.assignee_creature_id == "c1"
     assert graph_id == "g1" and actor == USER and operator is True
     assert h.overlay.mode == "list"
-    assert "goal created: new1" in h.overlay._flash
+    assert "drive created: new1" in h.overlay._flash
     assert h.overlay.render(80)
 
 

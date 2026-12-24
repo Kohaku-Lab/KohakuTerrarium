@@ -58,8 +58,8 @@ TEXTS: dict[str, str] = {
     "check.answer.running": "Waiting for {model} to answer",
     "check.answer.loading": "Waiting for {model}. A model that has to load first can take a minute.",
     # Sign-in
-    "sign_in.code": "Open {url} and enter the code {code}. " + CODE_WARNING,
-    "sign_in.browser": "Open {url} and agree there.",
+    "sign_in.code": "Open {url}\nEnter the code {code}. " + CODE_WARNING,
+    "sign_in.browser": "Agree on this page: {url}",
     "sign_in.paste": "Then paste the code the page shows.",
     "sign_in.waiting": "Waiting for you to finish in the browser.",
     # Results
@@ -258,7 +258,7 @@ TEXTS: dict[str, str] = {
     "cli.yes_no": "[y/N] ",
     "cli.key": "Paste the key (it stays hidden): ",
     "cli.key_optional": "Paste the key (it stays hidden; Enter if there is none): ",
-    "cli.address": "Address: ",
+    "cli.address": "Address, such as http://127.0.0.1:11434: ",
     "cli.code": "Code: ",
     "cli.invalid": "Please enter one of the numbers.",
     "cli.later_connect": "kt setup opens this again",
