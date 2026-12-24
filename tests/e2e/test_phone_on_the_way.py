@@ -9,6 +9,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.helpers.lift import Lift
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -182,12 +183,21 @@ def test_a_question_answered_in_the_lift(tmp_path, browser):
         text("Blue it is.").wait_for(timeout=SHOWN)
         assert part("answer-out").count() == 0
 
+        # A second worker that the browser still holds goes; one shows the notifications.
+        page.evaluate(
+            "navigator.serviceWorker.register('/notices-sw.js', { scope: '/notices/' })"
+        )
         # The creature stopped asking meanwhile: the answer is not sent, and that is said.
         say("Paint the gate")
         answer_in_the_lift("Red")
         server.post(f"/api/sessions/{session}/creatures/{one}/interrupt", {})
         open_again()
         part("answer-ended").wait_for(timeout=SHOWN)
+        workers = "navigator.serviceWorker.getRegistrations()"
+        scopes = f"{workers}.then((all) => all.map((one) => one.scope))"
+        wait_until_sync(
+            lambda: page.evaluate(scopes) == [f"{lift.url}/"], what="one worker"
+        )
         assert "Red" in part("answer-out").inner_text()
         part("answer-out-back").click()
         part("answer-out").wait_for(state="detached", timeout=SHOWN)
