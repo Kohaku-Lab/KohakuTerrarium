@@ -8,10 +8,12 @@ import pytest
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.setup import command, prompts
 from kohakuterrarium.cli.setup.prompts import Left
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup import approvals, start, state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -110,6 +112,19 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert "kt-biome could not be installed" in printed and "no network" in printed
     assert opened == [(start.OWN_CREATURE, tmp_path)]
     assert answers == []
+
+
+def test_how_to_begin_is_not_asked_of_who_has_chosen_already(
+    server, answers, opened, capsys, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    state.update(begun=True, start="own")
+    assert _setup() == 1
+    answers += [_number(capsys, "Paste an API key"), KEY, "1", ""]
+    assert _setup() == 0
+    assert opened == [(start.OWN_CREATURE, tmp_path)] and answers == []
+    config = load_agent_config(resolve_package_path(start.OWN_CREATURE))
+    assert {"read", "write", "edit", "bash"} <= {tool.name for tool in config.tools}
 
 
 @pytest.mark.parametrize("typed", ["nas:8000", "x.example/v1"])

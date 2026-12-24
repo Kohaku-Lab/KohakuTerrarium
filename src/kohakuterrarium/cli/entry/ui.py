@@ -22,7 +22,7 @@ import os
 import sys
 from typing import Callable
 
-from kohakuterrarium.cli.entry.first import first_session, plain_session
+from kohakuterrarium.cli.entry.first import first_session, plain_session, ready_session
 from kohakuterrarium.cli.select.args import (
     add_attach_args,
     add_resume_like_args,
@@ -201,7 +201,7 @@ def main(
             print(say("You start with a plain creature for now."))
             print(say("`kt install {package}` adds it later.", package=chosen[1]))
             return _run(ns, plain_session(SetupFlow()))
-        if creature := first_session(SetupFlow()):
+        if creature := ready_session(SetupFlow()):
             return _run(ns, creature)
         chosen = asyncio.run(launch(ns.url))
     if chosen is None:

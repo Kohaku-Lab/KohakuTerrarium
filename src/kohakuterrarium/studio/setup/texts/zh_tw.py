@@ -182,6 +182,7 @@ TEXTS: dict[str, str] = {
     "ktui.back": "返回",
     "ktui.connecting": "正在連接",
     "ktui.esc": "按 esc 停止",
+    "ktui.lessons_later": "五堂短課帶你看 KT 能做什麼：/setup",
     "ktui.start_title": "現在就開始嗎？",
     "ktui.start_detail": "{creature} 會在新的工作階段裡回答。這個工作階段會關閉，並已儲存。",
     "ktui.start": "啟動 {creature}",
