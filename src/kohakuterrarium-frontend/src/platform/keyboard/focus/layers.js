@@ -1,18 +1,34 @@
 /**
  * What lies over the page: dialogs, sheets and menus, in the order they opened. The focus
  * goes into a new one, Tab stays in the topmost, Escape closes only that one, and the focus
- * goes back to where it was. An Element Plus popup over a layer keeps its own keys.
+ * goes back to where it was. A dialog or sheet also covers what lies behind it (`covers.js`).
+ * An Element Plus popup over a layer keeps its own keys.
+ *
+ * A `page` over the page covers too and gets the focus, but keeps no keys: Tab leaves it for
+ * what stands beside it, F6 goes round, and Escape is its own.
  */
 
+import { installCovers, openCover } from "@/platform/keyboard/focus/covers"
 import { openPopups, popupOpen } from "@/platform/keyboard/focus/popups"
-import { isShown, isTextField, tabStops } from "@/platform/keyboard/focus/stops"
+import {
+  giveBack,
+  isShown,
+  isTextField,
+  openedFrom,
+  tabStops,
+} from "@/platform/keyboard/focus/stops"
 
 const layers = []
 
 /** A field that uses Escape itself: an open list of suggestions, a name being edited. */
 const KEEPS_ESCAPE = 'input[aria-expanded="true"], [data-keeps-escape]'
 
-const topmost = () => layers.findLast(({ el }) => isShown(el))
+const MODAL = '[aria-modal="true"]'
+
+const topmost = () => {
+  const top = layers.findLast(({ el }) => isShown(el))
+  return top?.page ? undefined : top
+}
 
 /** Whether something lies over the page and keeps the focus. */
 export const layerOpen = () => Boolean(topmost()) || popupOpen()
@@ -46,10 +62,11 @@ function onTab(event) {
 /** The keyboard of a touch screen comes and goes with the focus of a field: it is left as it is. */
 const bringsKeyboard = (el) => isTextField(el) && window.matchMedia?.("(pointer: coarse)").matches
 
-/** Where the focus was before `layer`, or before the one it was opened from. */
+/** Where the focus was before `layer`, or before the one it was opened from; one that is gone, when nothing else is left. */
 function origin(layer) {
-  if (layer.before?.isConnected && layer.before !== document.body) return layer.before
-  return layer.from ? origin(layer.from) : null
+  const before = layer.before === document.body ? null : layer.before
+  if (before?.isConnected) return before
+  return (layer.from && origin(layer.from)) || before
 }
 
 function enter({ el, menu }) {
@@ -66,27 +83,33 @@ let installed = false
 export function installLayers() {
   if (installed) return
   installed = true
+  installCovers()
   window.addEventListener("keydown", onEscape, true)
   window.addEventListener("keydown", onTab)
 }
 
 /**
  * Put `el` on top. `close` is what Escape does, without it nothing; a `menu` gets the focus
- * on its first row, everything else as a whole. Returns the function that takes it away again.
+ * on its first row, everything else as a whole. A `page` may leave what `beside` selects in
+ * reach. Returns the function that takes it away again.
  */
-export function openLayer({ el, close = null, menu = false }) {
+export function openLayer({ el, close = null, menu = false, page = false, beside = "" }) {
   installLayers()
-  const before = document.activeElement
+  const at = document.activeElement
+  const before = openedFrom(at)
   const from = layers.findLast((one) => one.el.contains(before))
-  const layer = { el, close, menu, before, from, below: new Set(openPopups()) }
+  const layer = { el, close, menu, page, before, from, below: new Set(openPopups()) }
   layers.push(layer)
+  const covers = page || el.matches(MODAL) || el.querySelector(MODAL)
+  const uncover = covers && openCover(el, { beside, field: bringsKeyboard(at) ? at : null })
   queueMicrotask(() => layers.includes(layer) && enter(layer))
   return () => {
     const at = document.activeElement
     const held = !at || at === document.body || el.contains(at)
+    if (uncover) uncover()
     const wasTop = layers.at(-1) === layer
     layers.splice(layers.indexOf(layer), 1)
     const back = held && wasTop && origin(layer)
-    if (back && !bringsKeyboard(back)) back.focus({ preventScroll: true })
+    if (back && !bringsKeyboard(back)) giveBack(back)
   }
 }

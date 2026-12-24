@@ -285,9 +285,16 @@ class ForkMutationPayload(BaseModel):
 
 
 class ForkRequest(BaseModel):
-    """Request body for ``POST /sessions/{id}/fork``."""
+    """Request body for ``POST /sessions/{id}/fork``.
 
-    at_event_id: int
+    ``at_turn`` stands for the last event of that turn of ``agent``, in the version
+    ``branch`` when it has several.
+    """
+
+    at_event_id: int | None = None
+    at_turn: int | None = None
+    agent: str | None = None
+    branch: int | None = None
     mutate: ForkMutationPayload | None = None
     name: str | None = None
 
@@ -298,3 +305,5 @@ class ForkResponse(BaseModel):
     session_id: str
     fork_point: int
     path: str
+    # What the new session is opened by.
+    name: str

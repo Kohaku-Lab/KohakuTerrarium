@@ -123,12 +123,15 @@ async def http_error_handler(request: Request, exc: HTTPException) -> Response:
 
 async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
-    _ = request
     exc = unanswered.told(exc) or exc
     content = exc.payload() if isinstance(exc, _WITH_CODE) else _content(str(exc))
     if isinstance(exc, ComputerRefusedError):
         content["code"] = exc.code
-    return JSONResponse(status_code=kt_error_status(exc), content=content)
+    status = kt_error_status(exc)
+    if status == 500:
+        asked = f"{request.method} {request.url.path}"
+        logger.error("Request failed", asked=asked, error=str(exc), exc_info=exc)
+    return JSONResponse(status_code=status, content=content)
 
 
 async def file_error_handler(request: Request, exc: OSError) -> JSONResponse:

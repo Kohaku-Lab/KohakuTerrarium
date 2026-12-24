@@ -155,7 +155,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {creature}/input/{event_id}` | 收回一則。已經送出時 `withdrawn` 是 false。 |
 | `POST {creature}/command` | 執行 [slash 指令](builtins.md#使用者命令)。內容：[`SlashCommand`](#slashcommand)。 |
 | `GET {creature}/command-inventory` | 這隻生物有的指令與 skill，描述也有其他語言（`description_i18n`）。 |
-| `POST {creature}/interrupt` | 停止目前這一輪，生物仍在。寫上 `{"send_now": true}` 表示這一輪讓給使用者的訊息，模型會知道哪些請求被中斷。返回 `{"status": "interrupted"}`。 |
+| `POST {creature}/interrupt` | 停止目前這一輪，生物仍在。寫上 `{"send_now": true}` 表示這一輪讓給使用者的訊息，模型會知道哪些請求被中斷；把 `true` 換成一則排隊訊息的 `event_id`，只送出那一則，其他繼續排隊。返回 `{"status": "interrupted"}`。 |
 | `POST {creature}/start`、`POST {creature}/stop` | 啟動或停止生物本身。 |
 
 ### 重新回答、修改、退回
@@ -254,7 +254,11 @@ Query 參數：
 |---|---|---|---|
 | `limit` | int | `20` | 最多回傳幾個。 |
 | `offset` | int | `0` | 跳過 N 個。 |
-| `search` | str |（無）| 依名字、config、代理、preview 過濾 (不分大小寫)。 |
+| `search` | str |（無）| 標題、摘要、路徑、生物和說過的話裡的字。 |
+| `read` | bool | `false` | 搭配 `search`：花大約一秒，讀還沒有搜尋過的工作階段裡說過的話。 |
+| `after`、`before` | str |（無）| ISO 時間：最後活動在 `after` 當時或之後、`before` 之前。 |
+| `creature` | str |（無）| 只列有這個名字的生物的工作階段。 |
+| `gems` | bool | `true` | `false` 會略過 Gems 自己住的工作階段。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
 | `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
@@ -280,15 +284,40 @@ Response：
 
 Side effect：索引在第一次請求或 30 秒過後會重建。
 
-每一列還帶 `"project": {"id", "name"}`（該工作階段所屬的專案，見 [專案](#專案-projects)）
+每一列還帶 `"project": {"id", "name", "above"}`（該工作階段所屬的專案，見 [專案](#專案-projects)）
 或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的工作階段目錄。
+
+有 `search` 時，回應帶有 `unread`：還有幾個工作階段說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
+
+### `GET /api/sessions/choices`
+
+清單可以縮小到哪些範圍：`{"oldest": "<ISO 時間>" 或 null, "creatures": [{"name", "count"}]}`，出現在最多工作階段的生物排在前面。
+
+### `POST /api/sessions/import`
+
+存下別人給你的工作階段。Body 就是檔案本身：工作階段檔案，或 `GET .../file?whole=true` 做出的 zip。Query：`name`，檔案原本的名字。
+
+- Response：`{"name"}`，新的工作階段。
+- 狀態碼：`200`、`400`（檔案不是工作階段）。
+
+### `GET /api/sessions/{session_name}/file`
+
+以單一檔案取得工作階段，執行中也可以；損壞的檔案照原樣提供。加上 `whole=true` 時以標題命名，圖片和其他檔案會一起放進 zip。
+
+### `POST /api/sessions/{session_name}/fork`
+
+把工作階段到某一處為止的內容複製成新的工作階段。
+
+- Body：`at_turn`，搭配 `agent`（預設是主要生物）和 `branch`（那一輪有多個版本時選哪一個）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
+- Response：`{"session_id", "fork_point", "path", "name"}`；用 `name` 打開新的工作階段。
+- 狀態碼：`200`、`400`（沒有這個位置）、`404`、`409`（有工作正跨過那一處）。
 
 ### `GET /api/sessions/open`
 
 對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
-（`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
+（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
 Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
@@ -384,7 +413,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
-傳回存在工作階段旁邊 `<session>.artifacts/` 目錄裡的檔案，例如 `image_gen` 產生的圖片。
+傳回存在工作階段旁邊 `<session>.artifacts/` 目錄裡的檔案，例如 `image_gen` 產生的圖片。加上 `small=true` 時，靜態圖片以每邊最多 720 px 的 WebP 傳回；本來就小或無法縮小的照原樣傳回。
 
 - `filepath` 相對於那個目錄（例如 `generated_images/cat.png`）。
 - 絕對路徑與 `..` 會以 `400` 拒絕。
@@ -528,7 +557,7 @@ job 不存在時回傳 404。
 - Query：`include_hidden`（bool，預設 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
   "running_count", "last_active"}}`。順序：釘選在前；每一組裡先是沒有指定位置的專案
-  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。
+  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。專案的 `above` 是能與同名專案區分的上層資料夾（或它的機器），沒有同名專案時為空。
 
 ### `PUT /api/projects/order`
 

@@ -8,6 +8,8 @@
 
 import { watch } from "vue"
 
+import { moveFor } from "@/platform/device/motion"
+
 const PAD = 12
 
 /**
@@ -53,7 +55,7 @@ export function useTyping({ el, size, open, getViewport, setViewport }) {
   function goBack() {
     const now = getViewport()
     const still = moved && ["x", "y", "zoom"].every((k) => Math.abs(now[k] - moved[k]) < 0.5)
-    if (still) setViewport(before, { duration: 200 })
+    if (still) setViewport(before, { duration: moveFor(200) })
     before = moved = null
   }
 

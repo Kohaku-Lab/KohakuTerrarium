@@ -25,12 +25,14 @@ def config_folders(module: Path) -> list[Path]:
     return folders[:1]
 
 
-def with_found_files(data: dict[str, Any], folders: Sequence[Path]) -> dict[str, Any]:
+def with_found_files(
+    data: dict[str, Any], folders: Sequence[Path], *, keep_own: bool = True
+) -> dict[str, Any]:
     """``data`` with the full path of each file that only an inherited folder has.
 
     ``folders`` go from the creature's own to the one ``data`` was read from; the
     first that has a file counts. What the creature's own folder has, or none of
-    them, stays as it is written.
+    them, stays as it is written; without ``keep_own`` only the latter does.
     """
 
     def found(value: Any) -> Any:
@@ -39,7 +41,8 @@ def with_found_files(data: dict[str, Any], folders: Sequence[Path]) -> dict[str,
         for folder in folders:
             path = folder / Path(value).expanduser()
             if path.is_file():
-                return value if folder == folders[0] else str(path.resolve())
+                own = keep_own and folder == folders[0]
+                return value if own else str(path.resolve())
         return value
 
     result = dict(data)

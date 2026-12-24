@@ -252,6 +252,18 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 - `--ping`：另外进行一次真实（会计费）的模型调用。
 - `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
+### `kt validate`
+
+分享之前检查包、生物或配方，不需要模型。
+
+```
+kt validate [target]
+```
+
+- `target`：包（默认是当前文件夹）、生物或配方的文件夹，或 `@包`、`@包/creatures/名称` 这样的引用。不必先安装。
+
+每个错误一行：`文件:行号: 哪里不对`。写着“提醒：”的不是错误。没有错误时退出码是 `0`，否则是 `1`。包的代码会被导入。`kt doctor 包` 除了检查这台电脑，也做同样的检查。见[检查包](../guides/packages.md#检查包)。
+
 ### `kt open`
 
 在桌面 app 打开目录或 `.kohakutr` 会话文件。这台机器上必须启动过该 app 一次。
@@ -638,7 +650,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`、`kt memory rebuild`
 
-离线重建整个会话的搜索索引，并压缩文件。旧名 `kt memory rebuild` 仍可使用。
+离线重建整个会话的搜索索引（在旁边的 `.kt-search` 里），并压缩会话文件，去掉旧版写在里面的索引。旧名 `kt memory rebuild` 仍可使用。
 
 ```bash
 kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]

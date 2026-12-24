@@ -267,7 +267,7 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |
 | `on_session_attach` | `async on_session_attach() -> None` | A session store is attached while the event loop runs (the engine may attach one after `start()`). |
 | `on_task_promoted` | `async on_task_promoted(job_id: str, tool_name: str) -> None` | A direct task is promoted to background. |
-| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | Before compaction. Return `False` to veto this compaction cycle. |
+| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | Before a compaction, of a sub-agent too for its own plugins. Return `False` to veto this one. |
 | `on_compact_end` | `async on_compact_end(summary: str, messages_removed: int) -> None` | After compaction finishes. |
 
 ---

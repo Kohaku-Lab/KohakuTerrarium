@@ -1,6 +1,5 @@
 <template>
   <aside ref="panelEl" class="kt-v2-panel kt-v2-edge shrink-0 border-l flex flex-col min-h-0" :style="collapsed ? null : { width: `${width}px` }" :class="[collapsed ? 'w-12' : '', floating ? 'absolute inset-y-0 right-0 z-5 max-w-full shadow-lg' : 'relative']" data-test="lab-recent">
-    <div v-if="!collapsed" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="t('shell.rail.resize')" data-test="lab-recent-grip" @pointerdown="startDrag" @dblclick="resetWidth" />
     <template v-if="collapsed">
       <div class="flex flex-col items-center gap-1 py-2">
         <button type="button" class="w-8 h-8 rounded-md flex items-center justify-center text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.expand')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-open" /></button>
@@ -26,6 +25,7 @@
       </div>
       <footer v-if="recent.rows.value.length" class="kt-v2-edge shrink-0 border-t px-3.5 py-2"><LabStatsLine /></footer>
     </template>
+    <div v-if="!collapsed" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="t('shell.rail.resize')" :aria-label="t('grip.width', { name: t('lab.recent') })" :aria-description="t('grip.hint')" data-test="lab-recent-grip" v-bind="grip" />
   </aside>
 </template>
 
@@ -50,7 +50,7 @@ const props = defineProps({ recent: { type: Object, required: true } })
 /** In rem: the running sessions keep one tile of their smallest width beside it. */
 const ROOM = 42
 const { t } = useI18n()
-const { width, dragging, startDrag, reset: resetWidth } = useResizableWidth({ key: "kt.lab.recent.width", min: 240, max: 560, initial: 320, edge: "left" })
+const { width, dragging, grip } = useResizableWidth({ key: "kt.lab.recent.width", min: 240, max: 560, initial: 320, edge: "left" })
 const panelEl = ref(null)
 const { collapsed, floating, toggle } = useSidePanel({ key: "kt.lab.recent.collapsed", panel: panelEl, room: ROOM })
 const openKey = ref(null)

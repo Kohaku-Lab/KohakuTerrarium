@@ -3,7 +3,7 @@
  *
  * Consecutive plain tool calls become one accordion only when the run
  * reaches the threshold. Sub-agents and every non-tool part break the run,
- * while shorter runs remain flat. Each batch ID comes from its first tool,
+ * while shorter runs remain flat. A blank text between two calls is left out. Each batch ID comes from its first tool,
  * so the batch ID stays stable as streaming appends later tool calls and the
  * renderer can preserve expansion state.
  */
@@ -15,6 +15,7 @@ export function computeRenderGroups(parts, options = {}) {
   if (!parts || parts.length === 0) return groups
 
   let run = []
+  let blank = null
   function flushRun() {
     if (run.length === 0) return
     if (run.length >= threshold) {
@@ -23,6 +24,8 @@ export function computeRenderGroups(parts, options = {}) {
       for (const tool of run) groups.push({ type: "part", part: tool })
     }
     run = []
+    if (blank) groups.push(blank)
+    blank = null
   }
 
   for (const part of parts) {
@@ -31,6 +34,9 @@ export function computeRenderGroups(parts, options = {}) {
     if (!part || typeof part !== "object" || !part.type) continue
     if (part.type === "tool" && part.kind === "tool") {
       run.push(part)
+      blank = null
+    } else if (run.length && !blank && isBlank(part)) {
+      blank = { type: "part", part }
     } else {
       flushRun()
       groups.push({ type: "part", part })
@@ -39,6 +45,8 @@ export function computeRenderGroups(parts, options = {}) {
   flushRun()
   return groups
 }
+
+const isBlank = (part) => part.type === "text" && !String(part.content ?? part.text ?? "").trim()
 
 /** The tool of a call without the id a running one carries: `bash` for `bash[ff6427]`. */
 export const toolName = (name) => String(name || "").replace(/\[[0-9a-f]{6}\]$/i, "")

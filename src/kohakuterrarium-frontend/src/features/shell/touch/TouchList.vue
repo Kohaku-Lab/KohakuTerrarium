@@ -1,5 +1,5 @@
 <template>
-  <aside class="kt-v2 kt-v2-edge min-w-0 flex flex-col overflow-hidden border-r pl-[env(safe-area-inset-left)] box-border" data-test="touch-list">
+  <aside :aria-label="t(rootOf(page.id).label)" class="kt-v2 kt-v2-edge min-w-0 flex flex-col overflow-hidden border-r pl-[env(safe-area-inset-left)] box-border" data-beside-pages data-test="touch-list">
     <TouchHeader v-if="page.id !== HOME" :title="t(rootOf(page.id).label)" root test-id="touch-list-header" />
     <div class="flex-1 min-h-0 flex flex-col overflow-hidden"><TabContent :tab="page" /></div>
     <slot />

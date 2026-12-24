@@ -4,6 +4,7 @@ import { onMounted, reactive, ref } from "vue"
 
 import { gemsAPI } from "@/features/gems/api"
 import { nameOf } from "@/features/gems/model/diary"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { configAPI, projectsAPI, settingsAPI } from "@/platform/api/api"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
@@ -38,7 +39,7 @@ export function useChoices() {
       ask(projectsAPI.list(), ({ projects }) => {
         choices.projects = (projects || [])
           .filter((one) => !one.hidden && (one.node || LOCAL) === LOCAL)
-          .map((one) => ({ path: one.path, name: one.name || nameOf(one.path) }))
+          .map((one) => ({ path: one.path, name: projectLabel(one) || nameOf(one.path) }))
       }),
       ask(gemsAPI.options(), ({ rhythms, everywhere, git }) => {
         choices.git = git === true

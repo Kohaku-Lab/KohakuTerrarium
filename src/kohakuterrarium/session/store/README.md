@@ -57,6 +57,7 @@ store/
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
+    ├── pearls.py        PearlDeletionsMixin     whether the log records that a pearl was deleted
     ├── plugin_state.py                          what plugins keep: keys, and what a fork takes along
     ├── state_rows.py    StateRowsMixin          tells of written rows; which go to a host's copy
     ├── artifacts.py     session-local binary artifacts
@@ -149,8 +150,12 @@ order: branch paths, events, then the rest, so that a checkpoint is never ahead 
 events. Rows put together with `put_many` are committed together. One table keeps at
 most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
 and raises when it fails; `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
-(`session/output/saving.py`). What waits is lost when the store is closed
-or the process ends before that.
+(`session/output/saving.py`). A store that is closed before that writes what waits to a
+file of its own (`vault/aside.py`), in `unsaved/` of KT's folder or in the user's folder
+for temporary files. The next store that opens the session to write puts these rows into
+it before it reads its counters; a server does so for every session when it starts. They
+stay aside when another event took the place of one of them. Only a process that is
+killed, or a computer where no folder takes a file, loses them.
 
 A file that is not there (its drive was pulled out, its folder renamed) is held in the
 same way, and reads of what is not in memory fail at once with the sentence of

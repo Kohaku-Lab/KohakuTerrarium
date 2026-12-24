@@ -30,6 +30,7 @@ import { computed } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { plainLine } from "@/features/chat/message/plainText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
+import { EXPORTS } from "@/features/history/list/exports"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import { machineText } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
@@ -70,5 +71,5 @@ const note = computed(() => {
 })
 const DELETE = { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true }
 const OF_DAMAGED = [{ id: "download", icon: "i-carbon-download", text: "history.damage.download" }, DELETE]
-const entries = computed(() => (props.row.damage ? OF_DAMAGED : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, DELETE]))
+const entries = computed(() => (props.row.damage ? OF_DAMAGED : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, ...EXPORTS, DELETE]))
 </script>

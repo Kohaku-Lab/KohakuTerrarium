@@ -14,8 +14,8 @@ from kohakuterrarium.session.typed_inputs import leave_unsent, left_waiting
 from kohakuterrarium.terrarium.creature import kept_inputs
 
 
-@pytest.mark.parametrize("now, told", [(True, [{"send_now": True}]), (False, [])])
-async def test_only_send_now_interrupts_and_says_so(now, told):
+@pytest.mark.parametrize("now", [True, False])
+async def test_only_send_now_interrupts_and_names_its_message(now):
     interrupts, sent, queued = [], [], []
 
     async def inject_input(content, source, pending_id):
@@ -47,8 +47,8 @@ async def test_only_send_now_interrupts_and_says_so(now, told):
     )
     ShellInput.deliver(shell, target, "B", "B", now)
     await turns[0]
-    assert interrupts == told
     assert sent == queued and sent[0][0] == "B"
+    assert interrupts == ([{"send_now": sent[0][1]}] if now else [])
 
 
 async def test_an_attached_session_tells_the_server():
@@ -62,10 +62,10 @@ async def test_an_attached_session_tells_the_server():
     session.post, session.spawn = post, turns.append
     agent = RemoteCreature(session, {"creature_id": "c", "name": "c"}).agent
     agent.interrupt()
-    agent.interrupt(send_now=True)
+    agent.interrupt(send_now="p1")
     for turn in turns:
         await turn
-    assert calls == [("interrupt", None), ("interrupt", {"send_now": True})]
+    assert calls == [("interrupt", None), ("interrupt", {"send_now": "p1"})]
 
 
 def test_ctrl_x_puts_a_message_that_was_not_sent_back_into_the_input():

@@ -59,6 +59,5 @@ def _remap_live_references(agent: Any, ids: EventIdMap) -> None:
         if getattr(message, "metadata", None):
             message.metadata = remap_references(message.metadata, ids)
     manager = getattr(agent, "compact_manager", None)
-    pending = getattr(manager, "_pending_metadata", None)
-    if isinstance(pending, dict):
-        pending.update(remap_references(pending, ids))
+    if manager is not None:
+        manager.renumber(lambda metadata: remap_references(metadata, ids))
