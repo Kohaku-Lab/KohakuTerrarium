@@ -1173,8 +1173,9 @@ class TestWorkerSessionResume:
             title = {"title": "Meeting notes"}
             renamed = await http.put(f"/sessions/{sid}/title", json=title)
             assert renamed.json() == title
-            # Renaming the creature renames it, and the session it is alone in, for good.
-            for title, called in (("Meeting notes", "own"), ("Other", "Other")):
+            # A creature that gets another name leaves the session its own.
+            title = "Meeting notes"
+            for called in ("own", "Other"):
                 moved = await http.post(
                     f"/sessions/{sid}/resume", json={"on_node": "w1"}
                 )
@@ -1202,7 +1203,7 @@ class TestWorkerSessionResume:
                 status = await lifecycle.rename_creature(service, creature_id, "Other")
                 assert status["name"] == "Other"
                 assert workers["w1"][1].get_creature(creature_id).name == "Other"
-                assert lifecycle.get_session(service, graph_id).name == "Other"
+                assert lifecycle.get_session(service, graph_id).name == title
                 await lifecycle.stop_session(service, graph_id)
 
             # It goes on on the other worker and then here, and knows where it was.

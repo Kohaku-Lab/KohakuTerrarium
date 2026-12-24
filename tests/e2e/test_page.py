@@ -796,6 +796,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             {"config_path": str(clerk), "pwd": str(kt.work), "watched": True},
         )
         at = f"{made['session_id']}/creatures/{made['creatures'][0]['creature_id']}"
+        title = f"/api/sessions/{made['session_id']}/title"
+        server.http.put(title, json={"title": "The clerk"})
 
         def tell_clerk(text):
             body = {"content": text, "event_id": text}

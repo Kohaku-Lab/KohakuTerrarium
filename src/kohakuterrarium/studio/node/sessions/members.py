@@ -16,6 +16,7 @@ from kohakuterrarium.studio.sessions.store_attach import (
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.shown_name import shown_name
 
 
 async def add_creature(
@@ -63,9 +64,10 @@ async def add_creature(
 def rename_creature(
     service: Any, creature_id: str, name: str, *, in_team: bool = False
 ) -> dict[str, Any]:
-    """Rename a creature and return its status; alone in its session, that too.
+    """Rename a creature and return its status.
 
-    With ``in_team`` it has teammates on other machines, so it is not alone.
+    A session it is alone in follows while that is called like it, but not one with a
+    name of its own. With ``in_team`` it has teammates on other machines.
     """
     name = (name or "").strip()
     if not name:
@@ -80,29 +82,24 @@ def rename_creature(
         name=name,
         exclude_id=creature.creature_id,
     )
+    meta = meta_for(engine).get(session_id)
+    called = shown_name(engine, session_id, (meta or {}).get("name") or "")
+    alike = called == creature.name
     _naming.show_creature_as(engine, creature, name)
-    if not in_team and len(engine.get_graph(session_id).resident_ids) == 1:
-        meta = meta_for(engine).get(session_id)
+    alone = not in_team and len(engine.get_graph(session_id).resident_ids) == 1
+    if alone and alike:
         if meta is not None:
             meta["name"] = name
         _naming.persist_session_name(service, session_id, name)
     return creature.get_status()
 
 
-def rename_session(
-    service: Any, session_id: str, name: str, *, in_team: bool = False
-) -> Session:
-    """Show a session under ``name``; a creature alone in it takes the name too.
-
-    With ``in_team`` there are more creatures of it on other machines.
-    """
+def rename_session(service: Any, session_id: str, name: str) -> Session:
+    """Show a session under ``name``; its creatures keep theirs."""
     engine = service.engine
     if not has_session(engine, session_id):
         raise KeyError(f"session {session_id!r} not found")
     meta_for(engine).setdefault(session_id, {})["name"] = name
-    creature_ids = list(engine.get_graph(session_id).resident_ids)
-    if not in_team and len(creature_ids) == 1 and creature_ids[0] in engine:
-        _naming.show_creature_as(engine, engine.get_creature(creature_ids[0]), name)
     _naming.persist_session_name(service, session_id, name)
     return session_handle(engine, session_id)
 
@@ -134,9 +131,8 @@ async def add_creature_op(
 async def rename_session_op(
     service: Any, *, session_id: str, name: str, in_team: bool = False
 ) -> dict[str, Any]:
-    renamed = await asyncio.to_thread(
-        rename_session, service, session_id, name, in_team=in_team
-    )
+    """Rename a session; ``in_team`` is what a host with an older KT may add."""
+    renamed = await asyncio.to_thread(rename_session, service, session_id, name)
     service.engine._runtime_prompt.name_changed(session_id)
     return renamed.to_dict()
 

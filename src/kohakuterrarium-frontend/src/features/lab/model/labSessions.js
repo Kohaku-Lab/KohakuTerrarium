@@ -57,6 +57,11 @@ export function buildSessions(model, nameOf = (_id, name) => name) {
   })
 }
 
+/** What stands beside `summary` on a card: the session's name, or its creatures where that says the same. */
+export function nameBeside(session, summary) {
+  return session.name === summary ? session.creatures.map((c) => c.name).join(", ") : session.name
+}
+
 /** Columns of tiles in a region `width` wide. */
 export function tileColumns(width) {
   return Math.max(1, Math.floor((width + TILE.gap) / (TILE.minWidth + TILE.gap)))

@@ -50,6 +50,12 @@ async def test_names_persist_on_create_and_rename_and_drive_resume(
             service, unnamed.creatures[0]["creature_id"], "renamed-probe"
         )
         assert stores[unnamed.session_id].meta.get("name") == "renamed-probe"
+        # A session with a name of its own and the creature alone in it are apart.
+        solo = named.creatures[0]["creature_id"]
+        await lifecycle.rename_session(service, named.session_id, "Night watch")
+        assert engine.get_creature(solo).name == "scout"
+        await lifecycle.rename_creature(service, solo, "owl")
+        assert stores[named.session_id].meta.get("name") == "Night watch"
         member = team.creatures[0]["creature_id"]
         await lifecycle.rename_creature(service, member, "gamma-2")
         assert stores[team.session_id].meta.get("name") == "Pair night run"

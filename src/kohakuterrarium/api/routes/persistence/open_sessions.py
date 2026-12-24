@@ -36,6 +36,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.teams import parts_of
@@ -53,6 +54,29 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()
+
+
+def _called(title: Any, summary: Any, source: Any) -> dict[str, str]:
+    """What the lists call a session: its title, and what it is about."""
+    return {
+        "title": str(title or ""),
+        "summary": str(summary or ""),
+        "summary_source": str(source or ""),
+    }
+
+
+def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
+    """Name the running sessions that did not tell a name by their saved rows."""
+    for row in rows:
+        saved = indexed.get(str(row.get("saved_name") or ""))
+        if saved and not (row["title"] or row["summary"]):
+            row.update(
+                _called(
+                    saved.get("title"),
+                    saved.get("summary"),
+                    saved.get("summary_source"),
+                )
+            )
 
 
 def _live_rows(
@@ -118,6 +142,7 @@ def _live_rows(
             or session.has_root
             or len(session.creatures) > 1
         )
+        about = saved_summary(meta)
         movement = fact.get("move")
         pwd = (
             movement["pwd"]
@@ -134,6 +159,7 @@ def _live_rows(
                 "conversation_id": conversation_id,
                 "runtime_id": listing.session_id,
                 "saved_name": saved_name,
+                **_called(meta.get("name"), about["text"], about["source"]),
                 "config_name": session.name,
                 "type": "terrarium" if is_terrarium else "creature",
                 "status": "running",
@@ -169,7 +195,7 @@ def _dormant_row(
         "conversation_id": conversation_id,
         "runtime_id": None,
         "saved_name": saved_name,
-        "title": str(row.get("title") or ""),
+        **_called(row.get("title"), row.get("summary"), row.get("summary_source")),
         "config_name": display_name,
         "type": ("terrarium" if row.get("config_type") == "terrarium" else "creature"),
         "status": str(row.get("status", "") or "paused"),
@@ -253,7 +279,9 @@ def _open_rows(
     folder = file_key(session_dir)
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
-    for indexed in index.iter_entries():
+    entries = list(index.iter_entries())
+    _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
+    for indexed in entries:
         if indexed.get("conversation_open") is not True:
             continue
         if indexed.get("status") == "completed":

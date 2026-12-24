@@ -572,7 +572,7 @@ async def _present_session(service: "TerrariumService", session_id: str) -> Sess
 async def rename_session(
     service: "TerrariumService", session_id: str, name: str
 ) -> Session:
-    """Change the display name of a session; a creature alone in it takes it too."""
+    """Change the display name of a session; its creatures keep theirs."""
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
@@ -582,7 +582,6 @@ async def rename_session(
             "sessions.rename",
             session_id=session_id,
             name=name,
-            **of_team(service, graph_id=session_id),
         )
         return Session(**renamed)
     await rename_remote_session(service, session_id, name)
@@ -592,7 +591,9 @@ async def rename_session(
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature and return its status; a solo one's session goes with it.
+    """Rename a creature and return its status.
+
+    A session it is alone in goes with it while that is called like the creature.
 
     The name of its machine follows when a teammate on another one has it already.
     """

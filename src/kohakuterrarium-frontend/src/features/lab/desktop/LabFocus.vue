@@ -7,7 +7,7 @@
         <CreatureMark v-if="s.outage" state="outage" />
         <span v-else-if="s.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine" />
         <span v-else class="w-2 h-2 rounded-full" :class="statusStyle(s.status).dot" />
-        {{ s.name }}
+        <span class="max-w-56 truncate" :title="s.name">{{ s.name }}</span>
       </button>
       <span class="flex-1" />
       <button type="button" class="kt-v2-edge kt-v2-panel shrink-0 h-7 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5" data-test="lab-focus-inspector" @click="$emit('inspector', session)"><span class="i-carbon-radar" />{{ t("lab.menu.inspector") }}</button>

@@ -2,7 +2,7 @@
   <ModalShell @close="$emit('close')">
     <template #title>{{ t("stopDialog.title") }}</template>
     <p class="kt-text-body text-warm-700 dark:text-warm-300">
-      {{ question.before }}<span class="font-medium">{{ instance.config_name }}</span
+      {{ question.before }}<span class="font-medium">{{ name }}</span
       >{{ question.after }}
     </p>
     <template #footer>
@@ -22,6 +22,7 @@ import { ElMessage } from "element-plus"
 
 import ModalShell from "@/design/ModalShell.vue"
 import { stopRuntime } from "@/features/shell/store/runtimeLifecycle"
+import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -31,6 +32,7 @@ const props = defineProps({ instance: { type: Object, required: true } })
 const emit = defineEmits(["close", "stopped"])
 
 const { t } = useI18n()
+const { name } = useSessionTitle({ target: () => props.instance.id, given: () => [props.instance.config_name] })
 const question = computed(() => around(t, "stopDialog.question"))
 const tabs = useTabsStore()
 const stopping = ref(false)
@@ -43,7 +45,7 @@ async function onStop() {
     await tabs.detach(props.instance.id)
     emit("stopped")
   } catch (err) {
-    ElMessage.error(t("stopDialog.failed", { name: props.instance.config_name, error: apiErrorDetail(err) }))
+    ElMessage.error(t("stopDialog.failed", { name: name.value, error: apiErrorDetail(err) }))
   } finally {
     stopping.value = false
   }
