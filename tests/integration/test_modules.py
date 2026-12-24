@@ -31,7 +31,6 @@ import json
 import re
 import shutil
 import time
-from collections import deque
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -1947,7 +1946,7 @@ class TestModulesIntegration:
             with pytest.raises(RendererUnavailable):
                 await router.widgets.open("kt.ui", {})
             web_frames = asyncio.Queue()
-            web = StreamOutput("modules_agent", web_frames, [])
+            web = StreamOutput("modules_agent", web_frames)
             router.add_secondary(web)
             web.set_client_renderers({"kt.ui": 1})
             assert router.ui_renderers() == {"kt.ui": 1}
@@ -2058,7 +2057,7 @@ class TestModulesIntegration:
             # kt.confirm widget, answers with widget_msg, and sees the close;
             # the plain recorder keeps receiving the legacy-typed event.
             web_q: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("web", web_q, deque(maxlen=20))
+            web = StreamOutput("web", web_q)
             ibus.add_secondary(web)
             web_agent = SimpleNamespace(output_router=ibus)
             acks: list[dict] = []
@@ -2516,7 +2515,7 @@ class TestModulesIntegration:
             assert "canvas" in agent.registry.list_tools()
             assert "Full-page apps" not in agent.get_system_prompt(), "no client yet"
             web_q: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("web", web_q, deque(maxlen=20), agent)
+            web = StreamOutput("web", web_q, agent=agent)
             agent.output_router.add_secondary(web)
             web.set_client_renderers({"kt.app": 1})
             assert "Full-page apps" in agent.get_system_prompt()
@@ -2591,7 +2590,7 @@ class TestModulesIntegration:
             await agent.add_plugin(ViewPlugin())
             assert "adjust_view" not in agent.get_system_prompt(), "no client yet"
             view_q: asyncio.Queue = asyncio.Queue()
-            view_web = StreamOutput("web", view_q, deque(maxlen=50), agent)
+            view_web = StreamOutput("web", view_q, agent=agent)
             agent.output_router.add_secondary(view_web)
             view_web.set_client_renderers({"kt.view": 1})
             assert "adjust_view" in agent.get_system_prompt()
@@ -3328,7 +3327,7 @@ class TestModulesIntegration:
             assert "### Inline components" not in agent.get_system_prompt()
 
             frames: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("modules_agent", frames, deque(maxlen=50), agent)
+            web = StreamOutput("modules_agent", frames, agent=agent)
             agent.output_router.add_secondary(web)
             web.set_client_renderers({"kt.ui": 1})
             prompt = agent.get_system_prompt()

@@ -391,6 +391,8 @@ kt resume --last
 
 ## 复制或归档会话
 
+整个 KT，包括项目、Gems 和设置：[备份与搬家](back-up-and-move.md)。
+
 ```bash
 # Backup
 cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)

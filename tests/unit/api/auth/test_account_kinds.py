@@ -31,6 +31,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
     _user_session_dir,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -130,6 +131,7 @@ def _app(mode="required", **auth):
         admin_resolver=user_is_admin,
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
+        shut_resolver=is_shut,
     )
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
@@ -990,13 +992,8 @@ class TestAnotherMachine:
             assert "No folder on laptop is open" in (refused.value.detail["message"])
         assert machine.asked == []
 
-    async def test_a_machine_that_cannot_judge_starts_nothing(self, host):
-        old = _Machine({"error": {"kind": "unknown_type", "message": "judge"}})
+    async def test_a_machine_that_is_away_starts_nothing(self, host):
         work = self._work("laptop: /srv")
-        with pytest.raises(HTTPException) as refused:
-            await work.start_in(None, service=old, node="laptop")
-        assert refused.value.status_code == 409
-
         away = SimpleNamespace(host=HostEngine(HostConfig(), WebSocketTransport()))
         with pytest.raises(HTTPException) as refused:
             await work.start_in("/srv", service=away, node="laptop")

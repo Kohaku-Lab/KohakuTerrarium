@@ -23,7 +23,7 @@ from kohakuterrarium.builtins.ktui.asked import (
     said,
 )
 from kohakuterrarium.builtins.ktui.change import Line, change_lines
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.format import headed, one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -124,7 +124,20 @@ class Pending:
         payload = self.event.payload or {}
         if self.spec is not None:
             return brief(self.spec)
-        return str(payload.get("detail") or payload.get("body") or "").strip("\n")
+        said = str(payload.get("detail") or payload.get("body") or "").strip("\n")
+        if self.event.type != "card":
+            return said
+        rows = [
+            headed(str(row.get("label") or ""), str(row.get("value") or ""))
+            for row in payload.get("fields") or []
+        ]
+        parts = (
+            payload.get("subtitle"),
+            said.replace("**", ""),
+            *rows,
+            payload.get("footer"),
+        )
+        return "\n".join(str(part) for part in parts if part)
 
     def change(self, context: int | None = None) -> list[Line] | None:
         """The change of a file it asks about, if it is that (see :func:`change_lines`)."""

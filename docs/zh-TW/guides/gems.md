@@ -229,6 +229,7 @@ kt gems connect Ruby --app telegram
 | `own_ideas` | `branch` | `in_place`：自己想到的修改可以直接進專案。 |
 | `worker` | 通用生物 | 開啟工作階段而沒有指定生物時使用。 |
 | `app_notices` | `on` | `off`：不跳出應用程式的通知，只用聊天軟體。 |
+| `stickers` | `on` | KT 有貼圖時，它可以在回答最後加一張[貼圖](stickers.md)。`off`：不加。 |
 | `quiet_from`、`quiet_to` | `22:00`、`08:00` | 這段時間結果不響鈴。兩個時間相同就沒有安靜時間。 |
 | `unanswered_minutes` | 30 | 未回答的問題多久後關閉；0 表示一直開著。 |
 | `compact_at` | 200000 | 對話到這個 Token 數就壓縮，因為每次醒來都會重讀整段對話。裝不下這麼多的模型會更早壓縮。0 表示只在模型需要時壓縮。 |

@@ -159,11 +159,12 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/logs` | The newest log lines. |
 | `/invite` | Invite an agent from outside KT. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
+| `/sticker` | Choose a [sticker](stickers.md) by its words; with words after it, send the one that fits. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
 ## Language
 
-ktui speaks the language of the computer. To choose another one, open **Look** → **Language** on the
+ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Look** → **Language** on the
 Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
 thing has the same name as on the web page.
 

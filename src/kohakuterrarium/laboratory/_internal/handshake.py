@@ -11,7 +11,6 @@ from kohakuterrarium.laboratory._internal.protocol import (
     ProtocolError,
     RejectPayload,
     build_reject,
-    host_can_serve,
     parse_hello,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
@@ -24,7 +23,7 @@ _log = get_logger(__name__)
 
 
 async def read_hello(conn: Connection) -> HelloPayload | None:
-    """The Hello of a client this version can serve, or None after refusing it."""
+    """The Hello of a client, or None after closing a connection that sent none."""
     try:
         env = Envelope.decode(await conn.recv_frame())
         if env.kind is not EnvelopeKind.HELLO:
@@ -51,10 +50,14 @@ async def read_hello(conn: Connection) -> HelloPayload | None:
         framework_version=hello.framework_version,
         capabilities=list(hello.capabilities),
     )
-    if host_can_serve(hello.protocol_version):
-        return hello
+    return hello
+
+
+async def refuse_newer(conn: Connection, hello: HelloPayload) -> None:
+    """Refuse a client whose laboratory is newer than the one here."""
     _log.warning(
-        "a worker is newer than this host: update KohakuTerrarium here",
+        "a worker is newer than this host: update KohakuTerrarium here with "
+        "`kt self-update`, then start it again",
         client_name=hello.client_name,
         worker_laboratory=hello.protocol_version,
         host_laboratory=LAB_PROTOCOL_VERSION,
@@ -69,7 +72,6 @@ async def read_hello(conn: Connection) -> HelloPayload | None:
             f"of this machine {hello.protocol_version}"
         ),
     )
-    return None
 
 
 async def refuse(
@@ -102,4 +104,11 @@ async def refuse_token(conn: Connection, hello: HelloPayload) -> None:
     await refuse(conn, hello, reason="auth_failed", detail="token validation failed")
 
 
-__all__ = ["NotYetError", "put_off", "read_hello", "refuse", "refuse_token"]
+__all__ = [
+    "NotYetError",
+    "put_off",
+    "read_hello",
+    "refuse",
+    "refuse_newer",
+    "refuse_token",
+]

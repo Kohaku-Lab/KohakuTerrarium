@@ -16,6 +16,7 @@ export const gemRow = (values = {}) => ({
     own_ideas: "branch",
     steady_minutes: 60,
     app_notices: true,
+    stickers: true,
     compact_at: 200_000,
     quiet_from: "22:00",
     quiet_to: "08:00",

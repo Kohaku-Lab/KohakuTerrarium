@@ -148,11 +148,12 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 | `/logs` | 最新的日志。 |
 | `/invite` | 邀请 KT 外面的代理。 |
 | `/gems` | 怎么设置一只 [Gems](gems.md)：照看你整个 KT 的生物。 |
+| `/sticker` | 用文字选一张[贴纸](stickers.md)；后面写了字，就发出最匹配的一张。 |
 | `/exit` | 离开。在 KT 服务器里的会话会继续运行；`/stop` 才会在那里停止它。 |
 
 ## 语言
 
-ktui 使用这台电脑的语言。要选另一种，请到设置页面的**外观** → **语言**：English、繁體中文、简体中文、日本語、Deutsch 或 한국어。
+ktui 使用[这台电脑的语言](../reference/builtins.md#用户命令)。要选另一种，请到设置页面的**外观** → **语言**：English、繁體中文、简体中文、日本語、Deutsch 或 한국어。
 整个画面立刻改变，名称与网页相同。
 
 ## 存在哪里

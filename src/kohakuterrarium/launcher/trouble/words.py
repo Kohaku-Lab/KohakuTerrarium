@@ -1,9 +1,9 @@
 """The sentences of the launcher, in the language of the system.
 
-The English sentence is the key; its translations follow the order of ``LANGUAGES``.
+The English sentence is the key; its translations follow the order of ``TRANSLATED``.
 """
 
-from kohakuterrarium.launcher.trouble.language import LANGUAGES, system_language
+from kohakuterrarium.launcher.trouble.language import TRANSLATED, system_language
 
 NO_RELEASE = (
     "KohakuTerrarium cannot run as it is installed here. Install it again from {site}. "
@@ -129,8 +129,8 @@ WORDS: dict[str, tuple[str, ...]] = {
 def say(sentence: str, /, **values: str) -> str:
     """``sentence`` in the language of the system, filled in with ``values``."""
     language = system_language()
-    if language in LANGUAGES:
-        sentence = WORDS[sentence][LANGUAGES.index(language)]
+    if language in TRANSLATED:
+        sentence = WORDS[sentence][TRANSLATED.index(language)]
     return sentence.format(**values)
 
 
