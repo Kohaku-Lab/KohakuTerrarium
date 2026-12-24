@@ -1,8 +1,7 @@
 """Write the winget manifests of one release, ready for ``winget validate``.
 
 ``KohakuLab.KohakuTerrarium``  the desktop app, from the setup .exe: it installs for one
-                               user without administrator rights, and ``/WINGET`` lets it
-                               note that winget updates it (``nsis-hooks.nsh``)
+                               user without administrator rights, and updates itself
 ``KohakuLab.kt``               the terminal commands, from ``packaging/terminal/build_portable.py``
 
 Writes ``<out>/<id>/<version>/`` with three files for each package.
@@ -41,7 +40,6 @@ def desktop(version: str) -> tuple[str, dict, dict]:
     installer = {
         "InstallerType": "nullsoft",
         "Scope": "user",
-        "InstallerSwitches": {"Custom": "/WINGET"},
         "UpgradeBehavior": "install",
         "ProductCode": "KohakuTerrarium",
         "AppsAndFeaturesEntries": [

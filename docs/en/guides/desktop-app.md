@@ -51,8 +51,8 @@ stable release, and **Install and restart** downloads it, verifies its signature
 against the key built into the app, installs it and restarts. Shell updates are
 rare; most releases only change the runtime.
 
-An app installed with a [package manager](package-managers.md), and every `.deb` and `.rpm`, is updated by
-that package manager as a whole. The app then shows the command instead of installing updates itself.
+Every `.deb` and `.rpm` is updated as a whole by [apt or dnf](package-managers.md). The app then shows the
+command instead of installing updates itself.
 
 ## Terminal command
 

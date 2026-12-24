@@ -1,8 +1,6 @@
 //! The shell's own updater: the latest stable release by default, the nightly shell manifest when
 //! the nightly channel is chosen.
 
-use std::path::Path;
-
 use semver::Version;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Updater, UpdaterExt};
@@ -30,36 +28,17 @@ pub fn follows_nightly(channel: Option<&str>, own: Option<&Version>) -> bool {
     channel == Some("nightly") && own.is_some()
 }
 
-/// Whether the shell can replace itself: everywhere except where a package manager does it, and
-/// a Linux install that is not an AppImage.
+/// Whether the shell can replace itself: everywhere except a Linux install that is not an
+/// AppImage, which its package manager (or a manual download) updates.
 pub fn installs_in_place() -> bool {
-    let own = std::env::current_exe().unwrap_or_default();
     can_install_in_place(
         cfg!(target_os = "linux"),
         std::env::var_os("APPIMAGE").is_some(),
-        installed_by_package(&own, &CASKROOMS.map(Path::new)),
     )
 }
 
-fn can_install_in_place(linux: bool, appimage: bool, package: bool) -> bool {
-    !package && (!linux || appimage)
-}
-
-/// The names of `launcher/package_install.py`; a Python test compares the two.
-const INSTALLED_BY: &str = "installed-by.json";
-const CASKROOMS: [&str; 2] = [
-    "/opt/homebrew/Caskroom/kohakuterrarium",
-    "/usr/local/Caskroom/kohakuterrarium",
-];
-
-/// Whether the app at `exe` belongs to winget, which our setup notes in a file beside it, or to a
-/// Homebrew cask, of which only Homebrew's own folder tells.
-fn installed_by_package(exe: &Path, caskrooms: &[&Path]) -> bool {
-    let Some(folder) = exe.parent() else {
-        return false;
-    };
-    let in_app = folder.ends_with("Contents/MacOS");
-    folder.join(INSTALLED_BY).is_file() || (in_app && caskrooms.iter().any(|room| room.is_dir()))
+fn can_install_in_place(linux: bool, appimage: bool) -> bool {
+    !linux || appimage
 }
 
 /// The updater for the chosen channel.
@@ -109,26 +88,9 @@ mod tests {
 
     #[test]
     fn only_an_appimage_replaces_itself_on_linux() {
-        assert!(can_install_in_place(false, false, false));
-        assert!(can_install_in_place(true, true, false));
-        assert!(!can_install_in_place(true, false, false));
-    }
-
-    #[test]
-    fn what_a_package_manager_installed_does_not_replace_itself() {
-        assert!(!can_install_in_place(false, false, true));
-
-        let folder = std::env::temp_dir().join(format!("kt-package-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let exe = folder.join("KohakuTerrarium.exe");
-        assert!(!installed_by_package(&exe, &[&folder]));
-        std::fs::write(folder.join(INSTALLED_BY), "{}").unwrap();
-        assert!(installed_by_package(&exe, &[]));
-
-        let app = Path::new("/Applications/KohakuTerrarium.app/Contents/MacOS/kohakuterrarium");
-        assert!(installed_by_package(app, &[&folder]));
-        assert!(!installed_by_package(app, &[&folder.join("absent")]));
-        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(can_install_in_place(false, false));
+        assert!(can_install_in_place(true, true));
+        assert!(!can_install_in_place(true, false));
     }
 
     #[test]

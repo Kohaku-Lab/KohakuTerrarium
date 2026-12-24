@@ -11,9 +11,12 @@ them is in `docs/en/guides/package-managers.md`; this page is about making and p
 | Homebrew | formula `kt` | as winget's `kt` | `terminal/build_portable.py` |
 | Homebrew | cask `kohakuterrarium` | the `.dmg` of the release | Tauri |
 
-A package manager is the only one that updates its packages: `installed-by.json` tells the launcher
-(`src/kohakuterrarium/launcher/package_install.py`). No package has a script that runs at install or
-removal, and none touches `~/.kohakuterrarium`.
+The package manager alone updates `kt`, and on Linux the desktop app: `installed-by.json` tells the
+launcher (`src/kohakuterrarium/launcher/package_install.py`). The desktop app from winget and from the
+cask is the file of the release and updates itself: the cask says `auto_updates`, and winget reads the
+version the setup writes. When only the release in the home folder is newer, winget still offers the
+newer app around it. No package has a script of ours that runs at install or removal, and none touches
+`~/.kohakuterrarium`.
 
 ## Where things lie
 

@@ -39,6 +39,8 @@ said=$(PYTHONPATH="$resources/bootstrap" KT_PYTHON="$resources/python/bin/python
     KT_BOOTSTRAP_DIR="$resources/bootstrap" \
     "$resources/python/bin/python3" -m kohakuterrarium.launcher --version)
 echo "$said"
-[[ $said == *"brew package kohakuterrarium"* ]]
+# the app installs and updates its release itself, as the one from the download does
+[[ $said == *"$version"* && $said != *"brew package"* ]]
+[ -s "$KT_CONFIG_DIR/runtime/active" ]
 brew uninstall --cask kohakuterrarium
 [ -d "$KT_CONFIG_DIR/runtime" ]

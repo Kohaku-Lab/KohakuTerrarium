@@ -371,21 +371,11 @@ def test_commands_the_frontend_calls_exist_in_the_shell():
     assert called and called <= shell
 
 
-def test_the_shell_sees_the_same_package_installs_as_the_launcher():
-    updater_rs = _text(TAURI / "src" / "updater.rs")
-    assert _rust_const(updater_rs, "INSTALLED_BY") == package_install.MARK
-    rooms = re.search(r"const CASKROOMS: .*?= \[(.*?)\];", updater_rs, re.S)[1]
-    assert re.findall(r'"([^"]+)"', rooms) == [
-        (room / package_install.CASK).as_posix() for room in package_install.CASKROOMS
-    ]
-
-
 def test_every_package_names_a_manager_the_launcher_knows():
     """A mark the launcher does not read makes it update a package behind its back."""
     marks = [
         (ROOT / "packaging" / "linux" / "build_packages.py", 2),
         (ROOT / "packaging" / "terminal" / "build_portable.py", 2),
-        (TAURI / "nsis-hooks.nsh", 1),
     ]
     for path, count in marks:
         named = re.findall(r'"manager": "([a-z]+)"', _text(path))

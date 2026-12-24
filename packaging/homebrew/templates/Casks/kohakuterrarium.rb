@@ -7,6 +7,7 @@ cask "kohakuterrarium" do
   desc "Build and run teams of AI agents"
   homepage "https://terrarium.kohaku-lab.org/"
 
+  auto_updates true
   depends_on arch: :arm64
   depends_on :macos
 

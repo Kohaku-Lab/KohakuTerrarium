@@ -123,10 +123,9 @@ The AppImage updates itself like the Windows and macOS builds. The `.deb` that T
 not released: `../linux/build_packages.py` makes the `.deb` and the `.rpm` from it, with the
 release unpacked, and apt or dnf updates them as a whole ([`../linux/README.md`](../linux/README.md)).
 
-An app that a package manager installed (`installed-by.json` beside `python/`, or a Homebrew
-Caskroom) never installs shell updates; the launcher runs the release of the package and leaves the
-versions of the home folder alone (`launcher/package_install.py`). winget passes `/WINGET` to the
-setup, which then writes that file (`nsis-hooks.nsh`); a setup started by hand deletes it.
+Those two carry `installed-by.json` beside `python/`: the launcher then runs the release of the
+package and leaves the versions of the home folder alone (`launcher/package_install.py`). The app
+from winget or the Homebrew cask is the setup or `.dmg` of the release and updates itself.
 
 Limits on Linux: the system-wide summon shortcut is unavailable under Wayland; close-to-tray
 needs a desktop that shows tray icons (GNOME needs the AppIndicator extension). Windows-only

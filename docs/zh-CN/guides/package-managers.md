@@ -69,7 +69,9 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 ## 更新与卸载
 
-用哪个包管理器安装，就由它更新。KT 不会改动包的文件：`kt self-update` 与 设置 → **软件** 会告诉你有没有新版本，以及该运行哪一行命令。
+`kt` 用哪个包管理器安装，就由它更新；Linux 上的桌面应用也一样。`kt self-update` 与 设置 → **软件** 会告诉你有没有新版本，以及该运行哪一行命令。
+
+用 winget 或 Homebrew 安装的桌面应用和发布页面上的是同一个，会[自己更新](app-update.md)；`winget upgrade` 与 `brew upgrade` 不会把它换回较旧的版本。
 
 | | 更新 | 卸载 |
 |---|---|---|

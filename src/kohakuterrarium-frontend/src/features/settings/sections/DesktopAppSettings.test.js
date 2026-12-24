@@ -414,10 +414,10 @@ describe("DesktopAppSettings", () => {
 
   it("leaves updates and repairs of a KT from a package manager to that manager", async () => {
     shimsApi.status.mockResolvedValue(status())
-    const repair = "winget install --force --id KohakuLab.KohakuTerrarium"
+    const repair = "sudo apt install --reinstall kohakuterrarium"
     runtimeApi.getRuntime.mockResolvedValue({
       active: { version: "3.0.0" },
-      package: { manager: "winget", repair },
+      package: { manager: "apt", repair },
     })
     const answers = {
       get_desktop_capabilities: { surface: "desktop", protocol: 1, sourceDevelopment: false },

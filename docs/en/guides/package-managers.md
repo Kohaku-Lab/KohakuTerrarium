@@ -70,9 +70,11 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 ## Update and remove
 
-The package manager that installed KT also updates it. KT never changes the files of a package:
-`kt self-update` and Settings → **Software** tell you whether there is a newer version and which command
-installs it.
+The package manager that installed `kt` also updates it, and on Linux the desktop app too: `kt self-update`
+and Settings → **Software** tell you whether there is a newer version and which command installs it.
+
+The desktop app from winget or Homebrew is the same as the one from the release page: it
+[updates itself](app-update.md), and `winget upgrade` or `brew upgrade` does not take it back to an older version.
 
 | | Update | Remove |
 |---|---|---|

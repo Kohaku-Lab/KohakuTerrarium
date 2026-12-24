@@ -2,8 +2,8 @@
 
 Such an install is updated and removed by that package manager alone: the launcher runs
 the release the package brought and never the ones in the home folder. The package says
-who installed it in ``installed-by.json`` beside its ``python/`` folder. A Homebrew cask
-cannot add a file to a signed app, there Homebrew's own Caskroom tells it.
+who installed it in ``installed-by.json`` beside its ``python/`` folder. The desktop app
+from winget or a Homebrew cask says nothing: it is the app of the download and updates itself.
 """
 
 import json
@@ -16,9 +16,6 @@ from kohakuterrarium.launcher.paths import site_packages_dir
 
 MARK = "installed-by.json"
 HOW_TO_ADD_SOURCE = "https://terrarium.kohaku-lab.org/en/docs/guides/package-managers"
-
-CASK = "kohakuterrarium"
-CASKROOMS = (Path("/opt/homebrew/Caskroom"), Path("/usr/local/Caskroom"))
 
 # where the lists of package sources lie, for the managers that need ours
 SOURCE_FILES = {
@@ -96,7 +93,7 @@ def package_install(python: str | Path | None = None) -> PackageInstall | None:
     # a venv links to its base interpreter: only the folder is resolved, not the link
     folder = Path(python or sys.executable).parent.resolve()
     for root in (folder.parent.parent, folder.parent, folder):
-        if (found := _marked(root)) or (found := _cask(root)):
+        if (found := _marked(root)) is not None:
             return found
     return None
 
@@ -112,14 +109,6 @@ def _marked(root: Path) -> PackageInstall | None:
     if manager not in UPDATE or not isinstance(package, str):
         return None
     return PackageInstall(manager, package, root)
-
-
-def _cask(root: Path) -> PackageInstall | None:
-    if root.name != "Resources" or not root.parents[1].name.endswith(".app"):
-        return None
-    if any((room / CASK).is_dir() for room in CASKROOMS):
-        return PackageInstall("brew", CASK, root)
-    return None
 
 
 __all__ = ["HOW_TO_ADD_SOURCE", "MARK", "PackageInstall", "package_install"]
