@@ -153,6 +153,8 @@ def test_a_window_opens_the_server_it_started_and_ends_it(window, servers, tmp_p
         "get_desktop_capabilities",
         "request_desktop_attention",
         "open_external",
+        "save_picture",
+        "open_picture_window",
         "set_closing_question",
         "quit_app",
     }

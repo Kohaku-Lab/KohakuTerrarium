@@ -2,6 +2,7 @@
 
 import asyncio
 import shutil
+import sqlite3
 from pathlib import Path
 from collections import deque
 
@@ -12,6 +13,7 @@ from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.gems.host import session as gem_session
 from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
@@ -38,6 +40,10 @@ from tests.unit._fakes.package_backend import (
     install_harness_package,
     kt_home,  # noqa: F401
 )
+
+
+async def _own(ruby) -> list[str]:
+    return [view.id for view in await ruby.watcher.own_sessions()]
 
 
 async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
@@ -211,6 +217,75 @@ async def test_news_of_a_failed_wake_is_told_again_but_does_not_hurry(life, ruby
     assert len(life.wakes(start)) == 2
 
 
+async def _wake(life) -> dict:
+    """Wake it now; what the diary says of that."""
+    life.ruby.wake_now()
+    await life.settled()
+    return life.wakes()[-1]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        PermissionError(13, "in use by another program"),
+        OSError(28, "No space left on device"),
+        sqlite3.OperationalError("database is locked"),
+    ],
+    ids=["held", "full", "busy"],
+)
+async def test_a_file_that_cannot_be_opened_now_is_no_lost_past(
+    life, ruby, monkeypatch, fault
+):
+    async def refuse(*_args, **_options):
+        raise fault
+
+    own_file = ruby.gem.state.session_path
+    await ruby.session.reload()
+    with monkeypatch.context() as held:
+        held.setattr(gem_session, "resume_session", refuse)
+        for _ in range(6):
+            wake = await _wake(life)
+            assert wake["outcome"] == "failed" and str(fault) in wake["error"]
+    wake = await _wake(life)
+    assert wake["outcome"] == "done" and "new_session" not in wake
+    assert ruby.gem.state.session_path == own_file
+
+
+async def test_only_a_damaged_file_ends_its_conversation_after_some_tries(life, ruby):
+    own_file = Path(ruby.gem.state.session_path)
+    await ruby.session.reload()
+    for file in own_file.parent.glob(f"{own_file.name}*"):
+        file.write_bytes(b"no session " * 500)
+    for _ in range(3):
+        wake = await _wake(life)
+        assert wake["outcome"] == "failed" and wake["error"]
+        assert ruby.gem.state.session_path == str(own_file)
+    wake = await _wake(life)
+    assert wake["outcome"] == "done" and wake["new_session"]
+    assert "Your earlier conversation is lost" in life.minds.read[-1]
+    assert ruby.gem.state.session_path != str(own_file)
+
+
+async def test_without_its_folder_it_goes_on_in_another_one(life, tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    await life.host.create(
+        {
+            "name": "Ruby",
+            "creature": str(tmp_path / "jewel"),
+            "looks_after": [str(project)],
+        }
+    )
+    await life.settled()
+    own_file = life.ruby.gem.state.session_path
+    await life.ruby.session.reload()
+    project.rename(tmp_path / "away")
+    assert [(await _wake(life))["outcome"] for _ in range(3)] == ["failed"] * 3
+    wake = await _wake(life)
+    assert wake["outcome"] == "done" and "new_session" not in wake
+    assert life.ruby.gem.state.session_path == own_file
+
+
 async def test_a_wake_outlasts_a_silent_service(life, ruby):
     """The time without an answer is none of the longest time a turn may take."""
     ruby.session.creature.agent.outage.own = {"tries": 0}
@@ -343,7 +418,7 @@ async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
     assert creature.agent.plugins.is_enabled(
         "permgate"
     ), "the user's is asked as before"
-    assert ruby.watcher.own_sessions() == []
+    assert await _own(ruby) == []
     start = life.clock.now()
     ruby.wake_now()
     await life.settled()
@@ -367,8 +442,8 @@ async def test_a_fork_of_its_session_and_of_its_work_is_the_users(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    assert len(ruby.watcher.own_sessions()) == 2
-    for session_id in ruby.watcher.own_sessions():
+    assert len(await _own(ruby)) == 2
+    for session_id in await _own(ruby):
         store = life.engine._session_stores[session_id]
         fork = store.fork(str(life.folder / f"{session_id}.kohakutr"), at_event_id=1)
         try:
@@ -382,7 +457,7 @@ async def test_a_part_that_splits_off_is_still_its_own(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    (work,) = set(ruby.watcher.own_sessions()) - {ruby.session.id}
+    (work,) = set(await _own(ruby)) - {ruby.session.id}
     (worker,) = life.members(work)
     parts = []
     for creature in (worker, ruby.session.creature):
@@ -393,7 +468,7 @@ async def test_a_part_that_splits_off_is_still_its_own(life, ruby):
         await life.engine.disconnect(creature, part, channel="talk")
         assert part.graph_id != creature.graph_id
         parts.append(part)
-    assert len(ruby.watcher.own_sessions()) == 4
+    assert len(await _own(ruby)) == 4
     asked = "[direct from me] ask first"
     turns = [asyncio.create_task(part.agent.run(asked)) for part in parts]
     await wait_until(lambda: all(question_of(part) for part in parts))
@@ -428,7 +503,7 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    (work,) = set(ruby.watcher.own_sessions()) - {ruby.session.id}
+    (work,) = set(await _own(ruby)) - {ruby.session.id}
     (worker,) = life.members(work)
     assert worker.agent.limits is not None
     assert worker.agent.registry.get_tool("bash") is None
@@ -448,8 +523,7 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     creature = life.ruby.session.creature
     assert creature.creature_id == own and creature.agent.limits is not None
     # Its own folder is closed to it: it works on its ideas in that of the account.
-    words = str(creature.agent.controller.conversation.get_system_message().content)
-    assert str(life.folder / "work" / ".gems" / "ruby") in words
+    assert str(life.folder / "work" / ".gems" / "ruby") in life.minds.read[-1]
 
 
 async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):

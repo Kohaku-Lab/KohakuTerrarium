@@ -21,7 +21,7 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `connect/` | one attempt: reach, ask, save |
 | `programs.py` | programs with their own login, through a package |
 | `problems.py` | a failure as title, cause and actions |
-| `providers.py` | names, key pages, known key shapes |
+| `llm/profiles/companies.py` | names, key pages, known key shapes |
 | `memory.py` | a local model that fits this computer |
 | `texts/` | every sentence in English, Traditional and Simplified Chinese, Japanese, Korean and German |
 | `tutorial/` | the practice folder, its two creatures and the five lessons |

@@ -1,6 +1,6 @@
 """Who hears of sessions: a Gem, or an agent outside KT that manages it."""
 
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class ListenerState(Protocol):
@@ -10,6 +10,9 @@ class ListenerState(Protocol):
     session_path: str
     # Lasting paths of the sessions it hears from: "always", or "once" until the next end.
     follows: dict[str, str]
+    # What it was told of those on other machines, which go on while KT is away: by
+    # path the last end and the last question of each creature.
+    told_elsewhere: dict[str, dict[str, Any]]
 
 
 class ListenerSettings(Protocol):

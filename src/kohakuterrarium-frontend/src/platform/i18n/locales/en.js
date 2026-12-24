@@ -213,7 +213,8 @@ export default {
     "Window, startup, shortcuts and terminal integration of the desktop app.",
   "settings.desc.providers": "API keys, sign-in with a subscription, and custom providers.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
-  "settings.desc.mcp": "MCP servers that creatures can call.",
+  "settings.desc.mcp":
+    "MCP servers that creatures can call. Creatures that run now keep the servers they started with.",
   "settings.desc.runtime": "How sessions are summarised and which Drives creatures may hold.",
   "settings.desc.account": "Your account and provider usage.",
   "settings.desc.sites": "Other computers whose creatures work together with the ones here.",
@@ -453,6 +454,9 @@ export default {
   "settings.mcp.usageNone": "Not referenced by any installed creature or terrarium.",
   "settings.mcp.saved": ({ name }) => `MCP server "${name}" saved`,
   "settings.mcp.saveFailed": "Failed to save MCP server",
+  "settings.mcp.newer":
+    "This server was changed elsewhere since you opened it. Saving overwrites that change.",
+  "settings.mcp.loadNewer": "Load the newer settings",
   "settings.mcp.removeFailed": "Failed to remove",
   "settings.mcp.transportStdio": "stdio (subprocess)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP (recommended for remote)",

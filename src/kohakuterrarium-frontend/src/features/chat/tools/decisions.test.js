@@ -66,6 +66,14 @@ it("an answered approval is one row with its tool call, which names the answer",
   expect(wrapper.find("[data-message-id='ui-a']").exists()).toBe(true)
 })
 
+it("a call that was allowed and then failed says why, not that it was allowed", () => {
+  const failed = call("a")
+  Object.assign(failed.parts[0], { status: "error", result: "ERROR: No such file\nTry another." })
+  const wrapper = transcript([failed, approval("a", answered("allow_once"))])
+  expect(wrapper.text()).toContain("No such file")
+  expect(notes(wrapper)).toEqual([])
+})
+
 it.each([
   [answered("deny"), "Deny"],
   [answered("allow_once", "Ruby"), "Allow once · Ruby"],

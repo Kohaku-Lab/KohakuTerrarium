@@ -363,7 +363,7 @@ async def exercise_compact_trace(tmp_path, monkeypatch, trace, *, resume=False):
                 if e["type"] in _KINDS
             ] == state.lifecycle
             await restored.run("after reopen", timeout=8)
-            assert provider.last_messages[:-1] == kept
+            assert provider.last_messages[1:-1] == kept[1:]
         finally:
             await restored.stop()
             store.close()

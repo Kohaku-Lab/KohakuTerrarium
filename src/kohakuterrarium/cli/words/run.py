@@ -211,4 +211,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 설정이 있는 곳",
         "Wo KT seine Einstellungen hat",
     ),
+    # a team in a terminal without an interface
+    "Nothing starts this team by itself. Talk to it with: {command}": (
+        "這個團隊不會自己開始。用它和團隊對話：{command}",
+        "这个团队不会自己开始。用它和团队对话：{command}",
+        "このチームは自分では動き始めません。これで話しかけられます: {command}",
+        "이 팀은 스스로 시작하지 않습니다. 이것으로 대화하세요: {command}",
+        "Dieses Team beginnt nicht von selbst. Damit mit ihm sprechen: {command}",
+    ),
+    "You are talking to {name} (/exit to leave). See the whole team with: {command}": (
+        "你正在和 {name} 對話（/exit 離開）。用它看整個團隊：{command}",
+        "你正在和 {name} 对话（/exit 离开）。用它看整个团队：{command}",
+        "{name} と話しています（/exit で終了）。チーム全体はこれで見られます: {command}",
+        "{name} 와 대화 중입니다 (/exit 로 나가기). 팀 전체는 이것으로 보세요: {command}",
+        "Du sprichst mit {name} (/exit zum Verlassen). Das ganze Team zeigt: {command}",
+    ),
 }

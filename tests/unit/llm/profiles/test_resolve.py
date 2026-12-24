@@ -360,6 +360,33 @@ class TestResolveControllerLlm:
         profile = resolve_controller_llm({"llm": "codex/gpt-6-sol", "temperature": 0.3})
         assert profile.temperature == 0.3
 
+    @pytest.mark.parametrize(
+        ("config", "picked", "effort", "named"),
+        [
+            ({}, None, "low", "low"),
+            ({"reasoning_effort": "medium"}, None, "medium", "medium"),
+            ({"reasoning_effort": "high"}, "codex/gpt-6-sol", "high", "high"),
+            (
+                {"reasoning_effort": "high"},
+                "codex/gpt-6-sol@reasoning=xhigh",
+                "xhigh",
+                "xhigh",
+            ),
+            (
+                {"llm": "codex/gpt-6-sol@reasoning=low", "reasoning_effort": "high"},
+                None,
+                "high",
+                "high",
+            ),
+        ],
+        ids=["default model", "config", "pick without", "pick with", "own selector"],
+    )
+    def test_the_more_special_word_wins(self, config, picked, effort, named):
+        set_default_model("codex/gpt-6-sol@reasoning=low")
+        profile = resolve_controller_llm(config, llm=picked)
+        assert profile.reasoning_effort == effort
+        assert profile.selected_variations == {"reasoning": named}
+
     def test_max_tokens_override_maps_to_max_output(self):
         profile = resolve_controller_llm({"llm": "codex/gpt-6-sol", "max_tokens": 4096})
         assert profile.max_output == 4096

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 from weakref import ReferenceType, ref
 
-from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name, stated_knobs
 from kohakuterrarium.core.agent.history.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
@@ -211,7 +211,7 @@ class AgentCompactMixin:
         name = getattr(self.llm, "_llm_identifier", "")
         if name and not self._llm_is_given:
             try:
-                return create_llm_from_profile_name(name)
+                return create_llm_from_profile_name(name, **stated_knobs(self.config))
             except Exception as e:
                 logger.warning(
                     "Failed to build a separate LLM; falling back to active provider",

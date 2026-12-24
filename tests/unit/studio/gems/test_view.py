@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -16,6 +17,7 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     trouble,
     why,
 )
+from kohakuterrarium.studio.gems.talk.kinds import TROUBLE, WORDS
 from kohakuterrarium.studio.gems.view import diary_entry
 
 DAY = 86400.0
@@ -81,6 +83,14 @@ def test_news_is_told_by_what_happened_and_where():
 )
 def test_an_error_of_the_model_has_a_kind_and_keeps_its_words(error, kind):
     assert trouble(error) == {"kind": kind, "text": error}
+
+
+def test_every_refusal_of_its_model_has_words_for_the_user():
+    for refused in ("key", "credit", "limit", "model", "address", "context", "content"):
+        said = Refusal(refused, "Acme", model="m", said="No.").plain()
+        found = trouble(said)
+        assert found["text"] == "No."
+        assert TROUBLE[found["kind"]] in WORDS
 
 
 def test_what_stopped_a_wake_is_told_as_its_kind():

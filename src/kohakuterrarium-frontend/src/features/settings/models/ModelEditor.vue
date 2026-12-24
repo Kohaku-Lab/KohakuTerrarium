@@ -27,14 +27,14 @@
         <ModelIdentity v-model:model="form.model" v-model:name="form.name" :provider="form.provider" :backends="backends" :provider-label="backendLabel" @provider="changeProvider" />
       </SettingsGroup>
 
-      <SettingsGroup :title="t('settings.models.usual.title')" :description="t('settings.models.usual.hint')">
+      <SettingsGroup :title="t('settings.models.usual.title')" :description="saved ? `${t('settings.models.usual.hint')} ${t('settings.models.fromWhen')}` : t('settings.models.usual.hint')">
         <SettingsRow v-for="{ group, chosen, silent } in usual" :key="group.name" :title="groupTitle(group.name)" wraps :data-usual="group.name">
           <Segments :model-value="chosen" :options="[...(silent ? [] : [{ id: '', label: t('settings.models.usual.none') }]), ...group.options.map((option) => ({ id: option.name, label: option.name }))]" :label="groupTitle(group.name)" @update:model-value="pickUsual(group, $event)" />
         </SettingsRow>
         <SettingsRow wraps :title="t('settings.models.field.context')" :hint="contextWindow ? t('settings.models.contextWindow', { size: formatContext(contextWindow) }) : ''" :status="contextOver ? t('settings.models.contextOver', { size: formatContext(contextWindow) }) : ''" tone="warn">
           <el-input-number v-model="form.max_context" size="small" :min="1024" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.context')" data-field="max_context" @change="(value) => keepNumber('max_context', value)" />
         </SettingsRow>
-        <SettingsRow wraps :title="t('settings.models.field.output')">
+        <SettingsRow v-if="sends('max_output')" wraps :title="t('settings.models.field.output')">
           <el-input-number v-model="form.max_output" size="small" :min="1" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.output')" data-field="max_output" @change="(value) => keepNumber('max_output', value)" />
         </SettingsRow>
       </SettingsGroup>
@@ -49,15 +49,15 @@
 
         <SettingsGroup :title="t('settings.models.section.defaults')" :description="t('settings.models.section.defaultsHint')">
           <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] max-md:grid-cols-1">
-            <label class="flex flex-col gap-1">
+            <label v-if="sends('temperature')" class="flex flex-col gap-1" data-field="temperature">
               <span :class="LABEL">{{ t("settings.models.field.temperature") }}</span>
               <el-input-number v-model="form.temperature" size="small" :min="0" :max="2" :step="0.1" :precision="2" controls-position="right" class="!w-full" :placeholder="t('settings.models.field.apiDefault')" />
             </label>
-            <label class="flex flex-col gap-1">
+            <label v-if="sends('reasoning_effort')" class="flex flex-col gap-1" data-field="reasoning_effort">
               <span :class="LABEL">{{ t("settings.models.field.effort") }}</span>
               <el-input v-model="form.reasoning_effort" size="small" placeholder="low / medium / high" />
             </label>
-            <label class="flex flex-col gap-1">
+            <label v-if="sends('service_tier')" class="flex flex-col gap-1" data-field="service_tier">
               <span :class="LABEL">{{ t("settings.models.field.tier") }}</span>
               <el-input v-model="form.service_tier" size="small" placeholder="default / priority / flex" />
             </label>
@@ -65,7 +65,7 @@
           </div>
         </SettingsGroup>
 
-        <VariationEditor v-model:groups="form.variation_groups" :base="previewBase" :provider="form.provider" :name="form.name" />
+        <VariationEditor v-model:groups="form.variation_groups" :base="previewBase" :sends="sends" :provider="form.provider" :name="form.name" />
 
         <SettingsGroup title="extra_body" :description="t('settings.models.advancedHint')">
           <template #action>
@@ -162,6 +162,11 @@ function isOpenAIBackend(provider) {
   return backendType(provider) === "openai"
 }
 
+/** Whether a request to the chosen provider carries `field`. */
+function sends(field) {
+  return backendOf(form.provider)?.model_fields?.includes(field) ?? true
+}
+
 function changeProvider(provider) {
   if (!isOpenAIBackend(form.provider) || !isOpenAIBackend(provider)) form.api_dialect = null
   form.provider = provider
@@ -199,10 +204,9 @@ const previewBase = computed(() => {
   } catch {
     extra = {}
   }
-  const base = { model: form.model, provider: form.provider, max_context: form.max_context, max_output: form.max_output }
-  if (form.temperature !== null && form.temperature !== undefined) base.temperature = form.temperature
-  if (form.reasoning_effort) base.reasoning_effort = form.reasoning_effort
-  if (form.service_tier) base.service_tier = form.service_tier
+  const base = { model: form.model, provider: form.provider, max_context: form.max_context }
+  const given = (value) => value !== null && value !== undefined && value !== ""
+  for (const field of ["max_output", "temperature", "reasoning_effort", "service_tier"]) if (sends(field) && given(form[field])) base[field] = form[field]
   if (extra && Object.keys(extra).length) base.extra_body = extra
   return base
 })

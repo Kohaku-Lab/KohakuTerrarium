@@ -954,6 +954,17 @@ class TestApiIntegration:
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
             assert probe["ok"] is False
+            # A second window saves what it made from the row before that change.
+            late = {"url": "http://late/mcp", "based_on": sandbox}
+            resp = client.patch("/api/settings/mcp/sandbox", json=late)
+            assert resp.status_code == 409
+            rows = client.get("/api/settings/mcp").json()["servers"]
+            [now] = [row for row in rows if row["name"] == "sandbox"]
+            assert (now["url"], now["transport"]) == (sandbox["url"], "sse")
+            again = {"transport": "sse", "based_on": now}
+            resp = client.patch("/api/settings/mcp/sandbox", json=again)
+            assert resp.status_code == 200, resp.text
+            assert "based_on" not in client.get("/api/settings/mcp").text
             assert probe["error"] == (
                 f"MCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
                 "may speak streamable HTTP: try the streamable_http transport"
@@ -1868,6 +1879,15 @@ class TestApiIntegration:
             m for m in resp.json()["modules"] if m["name"] == "sandbox"
         )
         assert sandbox_entry["enabled"] is False
+        # Two windows that ask for the same state do not undo each other.
+        for wanted in (True, True, False, False):
+            resp = client.post(
+                f"{base}/modules/plugin/sandbox/toggle", json={"enabled": wanted}
+            )
+            assert resp.json()["enabled"] is wanted
+            rows = client.get(f"{base}/modules").json()["modules"]
+            [entry] = [m for m in rows if m["name"] == "sandbox"]
+            assert entry["enabled"] is wanted
 
         resp = client.get(f"{base}/plugins")
         assert resp.status_code == 200
@@ -3324,6 +3344,17 @@ terrarium:
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "sent"
+        # Sent again under the same id, because the answer was lost.
+        for _ in range(2):
+            resp = client.post(
+                f"/api/sessions/topology/{session_id}/channels/team/send",
+                json={"content": "said once", "message_id": "msg_once"},
+            )
+            assert resp.json()["message_id"] == "msg_once"
+        said = client.get(
+            f"/api/sessions/{session_id}/creatures/ch:team/history"
+        ).json()
+        assert [m["content"] for m in said["messages"]].count("said once") == 1
 
         # Sending to a channel that does not exist → 400.
         resp = client.post(

@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import init_branch_state, wire_memory
+from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.startup import AgentStartupMixin
@@ -25,6 +26,7 @@ from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
 from kohakuterrarium.core.agent.tools.plugin_tools import AgentPluginToolsMixin
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
+from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
 from kohakuterrarium.core.agent.turn.drive import AgentDriveMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.turn.handlers import AgentHandlersMixin
@@ -60,12 +62,14 @@ class Agent(
     AgentRequestsMixin,
     AgentConstructMixin,
     AgentTurnMixin,
+    AgentPromptMixin,
     AgentExtensionsMixin,
     AgentInitMixin,
     AgentEventLoopMixin,
     AgentWaitingMixin,
     AgentHandlersMixin,
     AgentCallEndsMixin,
+    AgentEndingMixin,
     AgentMessagesMixin,
     AgentModelMixin,
     AgentCompactMixin,
@@ -178,6 +182,7 @@ class Agent(
         self._explicit_pwd = pwd
 
         self._init_session_state()
+        self._init_prompt_state()
         self._init_interrupt_state()
         self._init_requests_state()
         self._init_call_ends_state()

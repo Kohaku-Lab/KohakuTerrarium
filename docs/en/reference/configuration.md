@@ -95,11 +95,11 @@ All fields may also be set at the top level for backward compatibility.
 | `auth_mode` | str | `""` | Blank (auto), `codex-oauth`, etc. |
 | `api_key_env` | str | `""` | Env var holding the key, for an inline `model` that no preset describes. A profile has its own. |
 | `base_url` | str | `""` | Endpoint URL, for an inline `model` that no preset describes. A profile has its own. |
-| `temperature` | float | `0.7` | Sampling temperature. |
+| `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
-| `reasoning_effort` | str | `"medium"` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
-| `service_tier` | str | `null` | `priority`, `flex`. |
+| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use a `@reasoning=` option or `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
+| `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format` | | | Mirror top-level fields. |
 
@@ -111,7 +111,7 @@ Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`)
 2. Otherwise `controller.llm` (preset name + optional `@group=option` selector).
 3. Otherwise `controller.model`: matched against the built-in and user preset registry by model id. `controller.provider` disambiguates cross-backend collisions; a `name@group=option` selector is also parsed out.
 4. If neither `llm` nor `model` was set, fall back to `default_model` from `llm_profiles.yaml`.
-5. After a profile is resolved, the controller's `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`), and `extra_body` are layered on top. `extra_body` is deep-merged, every other override is a scalar replace.
+5. The more special word wins for `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`) and `extra_body`: an option the user picked for this creature or session (`--llm`, `/model`, the model picker), then what the controller block writes, then what the config's own selector or the saved default model brings along, then the model's own default. A pick without an option for a value leaves the config's in force; when the model is switched while the creature runs, that holds for `temperature` and `reasoning_effort`, and the other values stay with the model they were written for. `extra_body` is deep-merged, every other value is replaced.
 
 ### Variation selector
 
@@ -253,6 +253,11 @@ reasoning handling, including HTTP fallback. Set it on the target preset;
 when switching to a target that rejects plaintext reasoning, use `false`.
 Programmatic `with_model()` preserves `extra_body`, so update the setting
 when the new model has different capabilities.
+
+OpenAI does not cache the top-level `instructions` of a Responses request from GPT-6.2
+on. For these models KT sends the system prompt as the first `developer` message of the
+input, where it is cached like the rest. With a ChatGPT subscription (`codex` without an
+API key) it stays in `instructions`.
 
 ### Responses WebSocket transport
 
@@ -411,7 +416,7 @@ Dict fields: `{type, module?, class?, options?, ...type-specific keys}`.
 | `module` | str | (none) | For `custom` (e.g. `./custom/input.py`) or `package` (e.g. `pkg.mod`). |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
 | `options` | dict | `{}` | Module-specific options. |
-| `prompt` | str | `"> "` | CLI prompt (plain `cli` input only; ignored by the Rich CLI and TUI). |
+| `prompt` | str | the name of the creature and `> ` | CLI prompt (plain `cli` input only; ignored by the Rich CLI and TUI). |
 | `exit_commands` | list[str] | `[]` | Lines that end the input, beside `/exit`; upper and lower case count the same (`cli` and `cli_nonblocking`; ignored by the Rich CLI and TUI). |
 
 ### Output
@@ -441,7 +446,7 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `doc_mode` | str | the creature's `tool_doc_mode` | `brief`, `standard` or `full`, for this tool alone. |
 | `doc` | str | — | No effect. An older config that sets it loads with a warning. Documentation of your own for a tool goes into `prompts/tools/<name>.md` of the creature's folder. |
-| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; remaining keys stay in `config.extra`. |
+| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; remaining keys stay in `config.extra`. |
 
 Tool types:
 
@@ -496,7 +501,9 @@ On a built-in name, and on an entry with a `module` and `config`, each field giv
 replaces that field of the preset or module; the rest stays. `system_prompt` or
 `prompt_file` replaces the whole role text, `extra_prompt` or `extra_prompt_file` is
 added after it, and a list such as `tools` or `plugins` replaces the whole list. An
-empty field changes nothing; `model:` left empty means the parent's model.
+empty field changes nothing; `model:` left empty means the parent's model. A relative
+prompt file named by the module's own object is looked for in the creature's folder,
+then beside the module and in the folders above it, up to the one with the config.
 
 A field that means nothing is named in a warning when the creature loads, in a line
 above the chat, by `kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
@@ -616,9 +623,11 @@ Entry fields:
 Available template variables (both formats): `source`, `target`,
 `content`, `turn_index`, `source_event_type`, `with_content`.
 
-When the source's turn was stopped by a plugin or interrupted, a note such
+When the source's turn failed, was stopped by a plugin or interrupted, a note such
 as `[Note: the sender did not finish this turn. It was interrupted.]`
-follows the rendered text, with any template. A finished turn has no note.
+follows the rendered text, with any template. A finished turn has no note. Creatures
+wired in a circle do not keep waking each other: one that fails again because of a
+failure it reported itself tells nobody.
 
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 
@@ -647,15 +656,16 @@ Notes:
 
 ### Termination
 
-Any non-zero threshold is enforced. Keyword match stops the agent
-when the output contains the keyword.
+Any non-zero threshold is enforced, counted since the creature started. When one is
+reached, the creature ends and says which one; starting it again counts from zero.
+Keyword match stops the agent when the output contains the keyword.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `max_turns` | int | `0` | |
-| `max_tokens` | int | `0` | |
+| `max_turns` | int | `0` | How many turns it takes. |
+| `max_tokens` | int | `0` | Input and output tokens of all model calls since the start, with those of sub-agents and compaction. Checked before each model call, so the last one may go past it. |
 | `max_duration` | float | `0` | Seconds, without the time spent waiting for a person's answer. |
-| `idle_timeout` | float | `0` | Seconds with no events. |
+| `idle_timeout` | float | `0` | Seconds in which it only waits: no turn, no background job or sub-agent running, no question open, no service it waits for, not paused. |
 | `keywords` | list[str] | `[]` | Case-sensitive substring match. |
 
 Built-in termination checks run first. Plugins may then contribute additional
@@ -907,7 +917,7 @@ Terrarium field summary:
 |---|---|---|---|
 | `name` | str | (none) | Terrarium name. |
 | `max_creatures` | int | `0` | How many creatures the graph may hold before spawning is refused. `0`: no cap. |
-| `root` | object | `null` | Optional inline agent config promoted to the privileged user-facing node, with the standard `report_to_root` wiring. |
+| `root` | object | `null` | Optional inline agent config promoted to the privileged user-facing node, with the standard `report_to_root` wiring. Takes `output_log` and `output_log_size` like a creature. |
 | `creatures` | list | `[]` | Creatures that run inside the terrarium. |
 | `channels` | dict | `{}` | Shared channel declarations. |
 

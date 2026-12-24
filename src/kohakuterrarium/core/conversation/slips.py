@@ -161,6 +161,19 @@ def slips_message(slips: list[list[Any]]) -> dict[str, Any]:
     return {"role": "user", "content": "\n\n".join(texts)}
 
 
+def beside_newest(
+    messages: list[dict[str, Any]], rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """A request with ``rows`` before its newest message, or behind newest tool results.
+
+    What stands before them stays as the provider's cache knows it.
+    """
+    if not rows:
+        return messages
+    last = len(messages) - (bool(messages) and messages[-1].get("role") == "user")
+    return [*messages[:last], *rows, *messages[last:]]
+
+
 def summary_slips(slips: list[list[Any]] | None) -> list[list[Any]]:
     """Those of ``slips`` that a compaction may use."""
     return [e for e in slips or [] if len(e) < 3 or e[2].get("in_summary")]

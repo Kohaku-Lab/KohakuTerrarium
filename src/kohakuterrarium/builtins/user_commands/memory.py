@@ -62,8 +62,10 @@ class MemoryCommand(BaseUserCommand):
                 name = quoted or plain or ""
                 return await _change(say, context.agent, verb, name, text)
             case "set" | "delete" | "keep" | "share":
-                usage = "set <name> <text>" if verb == "set" else f"{verb} <name>"
-                return UserCommandResult(error=say.usage(f"/{self.name} {usage}"))
+                usage = f"/{self.name} {verb} {say('<name>')}"
+                if verb == "set":
+                    usage += f" {say('<text>')}"
+                return UserCommandResult(error=say.usage(usage))
             case "clear" if not rest.strip():
                 names = list(notes.current())
                 for name in names:

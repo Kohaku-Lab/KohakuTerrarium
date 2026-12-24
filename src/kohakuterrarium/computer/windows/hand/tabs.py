@@ -24,6 +24,7 @@ _KIND, _TAB, _BUTTON, _TEXT = 30003, 50019, 50000, 50020
 _CLASS, _FRAMEWORK = 30012, 30024
 # What tabs for documents are made of; others are also the pages of settings.
 _WITH_DOCUMENTS = {("XAML", "ListViewItem"), ("XAML", "TabViewItem")}
+_BROWSER = "Chrome"
 _FILE = re.compile(r"\.\w{1,5}\b")
 _INVOKE, _SELECTION = 10000, 10010
 _NUMBER, _STRING = 3, 8
@@ -148,7 +149,14 @@ class WindowTabs:
             or self._made_of(tab) in _WITH_DOCUMENTS
             for tab, (document, buttons) in zip(tabs, found)
         )
-        return found if for_documents else []
+        if not for_documents:
+            return []
+        # beside those of documents a browser underneath has some for its own parts
+        parts = any(buttons for _, buttons in found) and [
+            not buttons and self._text(tab, _FRAMEWORK) == _BROWSER
+            for tab, (_, buttons) in zip(tabs, found)
+        ]
+        return [one for at, one in enumerate(found) if not (parts and parts[at])]
 
     def _label(self, tab: _Object) -> str:
         """The text on a tab; its name can also say whether it is saved."""

@@ -277,7 +277,7 @@ startup_trigger:
 termination:
   max_turns: 20
   max_duration: 300          # 秒
-  idle_timeout: 60           # 多少秒没有事件
+  idle_timeout: 60           # 只在等待的秒数
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
@@ -337,7 +337,7 @@ session_key: shared_workspace
 ```yaml
 input:
   type: cli                  # 或：cli_nonblocking、tui、none、custom、package
-  prompt: "> "
+  prompt: "> "               # 纯文本终端；默认是 creature 的名字
   exit_commands: ["exit", "quit"]
 
 output:

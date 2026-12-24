@@ -6,9 +6,10 @@ from kohakuterrarium.builtins.plugins.gems.specs import TOOL_SPECS
 from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
-from kohakuterrarium.studio.manage.change import change
+from kohakuterrarium.studio.manage.change.change import change
 from kohakuterrarium.studio.manage.look import look
 from kohakuterrarium.studio.manage.point.point import point
+from kohakuterrarium.studio.manage.record.entries import named_session
 from kohakuterrarium.studio.manage.send import send
 from kohakuterrarium.studio.manage.start import start
 from kohakuterrarium.studio.manage.targets import Targets
@@ -88,7 +89,8 @@ class Manage:
             case "kt_point":
                 return await point(service, reach, args)
             case "kt_work":
-                return book.work(args)
+                named = await named_session(service, args, caller.home)
+                return book.work(args, named)
         return Outcome(f"There is no operation {name!r}", failed=True)
 
 

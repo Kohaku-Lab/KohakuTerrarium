@@ -22,6 +22,7 @@ _CLOSE, _COMMAND = 0x10, 0x111
 _DIALOG, _BUTTON = "#32770", "Button"
 _FRAME_OF_PACKAGED = "ApplicationFrameWindow"
 _INSIDE_OF_PACKAGED = "Windows.UI.Core.CoreWindow"
+_PAGE = "Chrome_RenderWidgetHostHWND"
 _TICKS_A_SECOND, _FROM_1601_TO_1970_S = 10_000_000, 11_644_473_600
 _STYLE, _KIND_OF_BUTTON = -16, 0xF
 # the plain and the default one; boxes, choices and frames are buttons too
@@ -257,6 +258,15 @@ class WindowsApi(Programs):
         kind = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
         self._user.EnumChildWindows(window, kind(take), 0)
         return [part for _, part in sorted(found)]
+
+    def page_box(self, window: int) -> Box | None:
+        """Where in a window its page lies, if a browser underneath draws one."""
+        page = self._user.FindWindowExW(window, None, _PAGE, None)
+        box, (left, top, _, _) = wintypes.RECT(), self.frame(window)
+        if not page or not self._user.GetWindowRect(page, ctypes.byref(box)):
+            return None
+        width, height = box.right - box.left, box.bottom - box.top
+        return box.left - left, box.top - top, width, height
 
     def flash(self, window: int) -> None:
         """Let the button in the task bar blink until the user goes there."""

@@ -108,6 +108,10 @@ its own. The desktop app has more ways, see [its guide](desktop-app.md#session-w
 The same pages in a shell made for touch: one page at a time, a strip of creatures above the composer,
 and a header with a way back.
 
+The first page shows what waits for you and what runs, then the projects used last and a few recent
+sessions, each with a row to all of them. A project opens its own sessions; the plus beside it starts a
+new one in its folder.
+
 History lists every saved session under the day it was last active. A tap opens the chat of a running
 session, and any other one for reading, with **Resume** below it. The three dots hold everything else.
 Order, project and the machine to resume on are behind the button beside the search line; pulling the

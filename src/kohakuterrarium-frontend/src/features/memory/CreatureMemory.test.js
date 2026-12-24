@@ -262,3 +262,18 @@ it("keeps what the user typed when saving fails", async () => {
   expect(page.find('[role="alert"]').text()).toBe("machine is away")
   expect(row(page, "plan").find("textarea").element.value).toBe("mine")
 })
+
+it("carries neither a half-written note nor its failure to another creature", async () => {
+  const page = await open()
+  let fail
+  memoryAPI.write.mockReturnValue(new Promise((_done, reject) => (fail = reject)))
+  await row(page, "plan").find('[data-test="memory-edit"]').trigger("click")
+  await row(page, "plan").find("textarea").setValue("for ada")
+  await row(page, "plan").find('[data-test="memory-save"]').trigger("click")
+  await page.setProps({ creature: "bob" })
+  fail(new Error("no room"))
+  await flushPromises()
+  expect(row(page, "plan").text()).toContain("one")
+  expect(row(page, "plan").find("textarea").exists()).toBe(false)
+  expect(page.find('[role="alert"]').exists()).toBe(false)
+})

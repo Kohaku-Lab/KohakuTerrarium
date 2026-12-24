@@ -9,9 +9,16 @@ Work with the creatures of [KohakuTerrarium](https://github.com/Kohaku-Lab/Kohak
 - **Everything of the page**: chat, the graph of your creatures, canvas, files, terminal, history and settings.
 - **Creatures know what you look at**: a message says which file is open and which lines are marked. It is said once, and again only when it changed. A press on the cross beside "Looking at" leaves it out.
 - **Ask about lines**: mark lines, open the context menu and choose `KohakuTerrarium` > `Ask About This`, `Fix This` or `Explain This`. The quick fixes of a reported problem hold `KohakuTerrarium: fix this problem`.
+- **See what they make**: a page, document or picture a creature made (a Pearl) opens in the view and works there. A creature that uses a computer shows its screen beside your code.
 - **See and undo changes**: lines a creature changed are marked in the editor, with `Undo` and `What stood here` above them. What you typed yourself stays.
 - **Files open in the editor**: a file named in the chat opens in VS Code at its lines.
 - **Know what waits for you**: the status bar shows how many creatures work and turns yellow when one needs your answer. A message says so when the view is hidden. The notification settings of the page turn it off.
+
+![Marked lines with the menu Ask About This, Fix This and Explain This, and an answer about them in the chat](https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/extensions/vscode/media/store/ask.png)
+
+![A page a creature made, in use beside the code](https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/extensions/vscode/media/store/pearl.png)
+
+![The screen of a creature that tries something in a terminal](https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/extensions/vscode/media/store/screen.png)
 
 ![A creature asks something while its view is hidden: a message, and a number in the status bar](https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/extensions/vscode/media/store/question.png)
 

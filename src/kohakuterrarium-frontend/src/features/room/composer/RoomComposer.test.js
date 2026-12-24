@@ -18,7 +18,6 @@ function show(options = {}) {
     labels: ref({}),
     send: vi.fn(),
     onInputChanged: vi.fn(),
-    onAttachmentsChanged: vi.fn(),
     onAttachmentError: vi.fn(),
   }
   const host = mountInRoom(RoomComposer, { props: { composer, tabKey: "ch:tasks" }, ...options })

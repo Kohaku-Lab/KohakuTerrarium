@@ -55,6 +55,14 @@ def tool_turned_off_message(name: str) -> str:
     )
 
 
+def tool_unavailable_message(name: str) -> str:
+    """The result an agent gets for calling a tool that it does not have now."""
+    return (
+        f"'{name}' is not available to this agent now, so it did not run. "
+        "Use another way."
+    )
+
+
 def enabled_visibility(registry: Any) -> ToolVisibility | None:
     """Restriction hiding turned-off tools; None when every registered tool is on."""
     disabled = getattr(registry, "disabled_tools", None)

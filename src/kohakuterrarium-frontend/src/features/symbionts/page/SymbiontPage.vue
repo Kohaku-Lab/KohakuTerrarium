@@ -96,11 +96,12 @@ async function loadOlder() {
 const text = ref("")
 const sending = ref(false)
 async function send() {
-  const words = text.value.trim()
+  const typed = text.value
+  const words = typed.trim()
   if (!words || sending.value) return
   sending.value = true
   atEnd = true
-  if (await act(symbiontsAPI.say(props.id, words))) text.value = ""
+  if ((await act(symbiontsAPI.say(props.id, words))) && text.value.startsWith(typed)) text.value = text.value.slice(typed.length).trimStart()
   sending.value = false
 }
 function enter(event) {

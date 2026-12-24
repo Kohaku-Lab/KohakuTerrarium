@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
+from kohakuterrarium.core.config.files import config_folders
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLoadError
 from kohakuterrarium.errors import ConfigError
@@ -75,6 +76,28 @@ def _with_entry(config: SubAgentConfig, item: Any) -> SubAgentConfig:
         config.system_prompt = ""
     for key, value in given.items():
         setattr(config, key, value)
+    return config
+
+
+def _with_found_prompts(
+    config: SubAgentConfig, item: Any, loader: ModuleLoader
+) -> SubAgentConfig:
+    """``config`` with the prompt files that only the folders of its module have."""
+    own = loader.agent_path
+    named = {
+        key: name
+        for key in ("prompt_file", "extra_prompt_file")
+        if (name := getattr(config, key, None)) and not (own and (own / name).is_file())
+    }
+    file = loader.module_file(item.module, item.type) if named else None
+    if file is None:
+        return config
+    config = copy.copy(config)
+    folders = config_folders(file)
+    for key, name in named.items():
+        found = next((f / name for f in folders if (f / name).is_file()), None)
+        if found is not None:
+            setattr(config, key, str(found.resolve()))
     return config
 
 
@@ -205,6 +228,7 @@ def create_subagent_config(
                         object_name=item.config_name,
                         module_type=item.type,
                     )
+                    config = _with_found_prompts(config, item, loader)
                 except CodeLeftOutError as e:
                     logger.info(
                         "Sub-agent left out", subagent_name=item.name, reason=str(e)

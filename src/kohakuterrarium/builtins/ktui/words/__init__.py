@@ -28,6 +28,7 @@ from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
+from kohakuterrarium.session import machine_words
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
@@ -51,6 +52,7 @@ TABLES = (
     damage_words,
     node_words,
     unanswered_words,
+    machine_words,
 )
 # what the server says by itself
 OF_THE_SERVER = (

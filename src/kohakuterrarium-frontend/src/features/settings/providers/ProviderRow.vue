@@ -1,5 +1,5 @@
 <template>
-  <div class="provider-row">
+  <div class="provider-row" :data-place="identifier ? `provider:${identifier}` : undefined">
     <div class="provider-row-main">
       <div class="provider-row-heading">
         <span class="provider-row-name" :title="identifier || name">{{ name }}</span>

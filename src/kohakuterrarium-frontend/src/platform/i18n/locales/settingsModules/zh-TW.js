@@ -103,9 +103,9 @@ export default {
   "settings.moduleField.syscall.label": "子程序能力",
   "settings.moduleField.syscall.doc": "子程序操作的能力範圍標記。",
   "settings.moduleField.env.label": "環境變數",
-  "settings.moduleField.env.doc": "子程序使用環境變數的方式。",
+  "settings.moduleField.env.doc": "目前只會記錄：無論這裡怎麼選，指令都會取得全部環境變數。",
   "settings.moduleField.tmp.label": "暫存目錄",
-  "settings.moduleField.tmp.doc": "子程序暫存目錄的處理方式。",
+  "settings.moduleField.tmp.doc": "目前只會記錄：指令使用系統的暫存目錄。",
   "settings.moduleField.fs_deny.label": "禁止存取的路徑",
   "settings.moduleField.fs_deny.doc": "即使允許更廣的檔案存取，仍禁止存取這些路徑。",
   "settings.moduleField.network_allowlist.label": "允許存取的主機",
@@ -122,9 +122,9 @@ export default {
   "settings.moduleField.blocked_tools.doc": "在執行前攔截這些工具名稱。",
   "settings.moduleField.turn_budget.label": "輪次預算",
   "settings.moduleField.turn_budget.doc":
-    "填寫 {soft, hard}，hard > 0 時啟用。YAML 也支援 [soft, hard]，此編輯器使用物件格式。",
+    "以 {soft, hard} 設定模型呼叫次數：soft 只提醒，到 hard 就不能再用工具。沒有 hard 時只提醒。",
   "settings.moduleField.walltime_budget.label": "時間預算（秒）",
-  "settings.moduleField.walltime_budget.doc": "以 {soft, hard} 設定執行時間上限；留空停用。",
+  "settings.moduleField.walltime_budget.doc": "以 {soft, hard} 設定模型呼叫所花的秒數；留空停用。",
   "settings.moduleField.tool_call_budget.label": "工具呼叫預算",
   "settings.moduleField.tool_call_budget.doc":
     "以 {soft, hard} 設定累計工具呼叫次數上限；留空停用。",
@@ -137,6 +137,9 @@ export default {
   "settings.moduleField.surface.label": "確認顯示位置",
   "settings.moduleField.surface.doc": "確認請求出現的位置。",
   "settings.moduleField.size.placeholder": "auto 或 寬x高",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "回答時間（秒）",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "提議等待你回答的時間，5 到 600 秒。留空為 120 秒。",
   "settings.moduleInfo.plugin.sandbox.backend.label": "執行模式",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "自動：阻止違規操作；稽核：僅記錄；關閉：完全停用。",

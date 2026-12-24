@@ -70,7 +70,7 @@ Drag a divider to change a width; ktui remembers it.
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
 | `esc` | One step back: close, leave a page, clear the draft. |
 | `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
-| `ctrl+c` | Clear the draft, otherwise stop at once. Twice when nothing runs: leave. |
+| `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
 
@@ -98,7 +98,7 @@ lesson you go on to opens as well.
 
 Every creature has a conversation, a draft and a queue of its own.
 
-- `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to one.
+- `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to a creature.
 - `@name message` sends one message to another creature and keeps you where you are.
 - In a channel, what you write is sent to it as `human`.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.

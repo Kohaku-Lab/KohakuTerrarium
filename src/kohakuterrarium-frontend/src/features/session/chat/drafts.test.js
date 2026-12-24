@@ -1,9 +1,9 @@
-import { beforeEach, expect, it } from "vitest"
+import { beforeEach, expect, it, vi } from "vitest"
 
 import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { keepWork, readKept } from "@/platform/prefs/keptWork"
 
-import { draftKeyFor, moveDrafts } from "./drafts"
+import { draftKeyFor, dropDrafts, moveDrafts } from "./drafts"
 
 const FILES = (id) => `kt.v2.files.drafts.${id}`
 const all = (key) => readKept(key, () => true)
@@ -41,4 +41,30 @@ it("takes what is open along, and unsaved work without losing any", () => {
     c_1: { tab: "alice", ...said },
     c_2: { tab: "far", ...said },
   })
+})
+
+it("drops everything of a deleted session and nothing of another one", () => {
+  const keys = (id) => [
+    draftKeyFor(id, "root"),
+    `kt.v2.tab.${id}`,
+    `kt.v2.ws.${id}.files`,
+    `chat-tabs-${id}`,
+    `kt:recent-cwds:${id}:root`,
+  ]
+  for (const key of [...keys("graph_a"), ...keys("graph_a2")]) localStorage.setItem(key, "x")
+  keepWork(FILES("graph_a"), "one.md", { content: "typed" })
+  dropDrafts("graph_a")
+  expect(Object.keys(localStorage).sort()).toEqual(keys("graph_a2").sort())
+})
+
+it("loses no text when the browser has no room for the new place", () => {
+  localStorage.setItem(draftKeyFor("graph_a", "root"), "half a thought")
+  const set = Storage.prototype.setItem
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (key, value) {
+    if (key.includes("graph_b")) throw new DOMException("full", "QuotaExceededError")
+    return set.call(this, key, value)
+  })
+  moveDrafts("graph_a", "graph_b")
+  full.mockRestore()
+  expect(localStorage.getItem(draftKeyFor("graph_a", "root"))).toBe("half a thought")
 })

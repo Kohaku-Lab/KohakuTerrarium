@@ -52,7 +52,8 @@ needs no such step.
 KT shows each creature as a small dragon girl that acts out what it does: at work,
 waiting for you, idle, asleep. A creature gets one at random and keeps it. For a
 [Gems](gems.md#a-picture-of-your-own) you choose one, or use pictures of your own. An
-axolotl beside her is a sub-agent, a fish a command in the background.
+axolotl beside her is a sub-agent, a fish a command in the background. Settings →
+**Appearance** → **Pictures of creatures and Gems** hides them all.
 
 ## Files
 

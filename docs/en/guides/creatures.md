@@ -313,7 +313,7 @@ startup_trigger:
 termination:
   max_turns: 20
   max_duration: 300          # seconds
-  idle_timeout: 60           # seconds without events
+  idle_timeout: 60           # seconds in which it only waits
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
@@ -375,7 +375,7 @@ Commands of your own come from a [package](packages.md) (`user_commands:` in its
 ```yaml
 input:
   type: cli                  # or: cli_nonblocking, tui, none, custom, package
-  prompt: "> "
+  prompt: "> "               # plain terminal; default: the name of the creature
   exit_commands: ["exit", "quit"]
 
 output:

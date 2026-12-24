@@ -14,7 +14,7 @@ agent/
 ├── construct.py           AgentConstructMixin   Agent.build / Agent.from_path
 ├── extensions.py          AgentExtensionsMixin  add_tool / add_plugin at runtime
 ├── startup.py             AgentStartupMixin     start(), module wiring, MCP, compaction, plugins
-├── session.py             AgentSessionMixin     attach_session_store, session_info, prompt, state
+├── session.py             AgentSessionMixin     attach_session_store, session_info, prompt edits, state
 ├── lifecycle.py           AgentLifecycleMixin   stop / pause / resume / hold_turns
 ├── restore_hold.py        plugin state while the saved session is not attached yet
 ├── model.py               AgentModelMixin       switch_model, llm_identifier
@@ -24,6 +24,10 @@ agent/
 ├── mcp.py                 MCP connections + prompt wiring
 ├── mcp_start.py           McpStart              servers connect beside the start; the first turn waits
 ├── helpers.py             attach_session_helpers
+├── prompt/                the system prompt and what the model hears of its changes
+│   ├── mixin.py           AgentPromptMixin      compose, settle before a request, build anew
+│   ├── change.py          PromptChange          the difference and its words
+│   └── tools.py           the tool list that was sent, and what differs from it
 ├── turn/                  driving turns
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
 │   ├── drive.py           AgentDriveMixin       run_forever, inject_input / inject_event
@@ -32,6 +36,7 @@ agent/
 │   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
+│   ├── ending.py          AgentEndingMixin      ends the creature at a `termination` limit, watches `idle_timeout`
 │   ├── mid_turn.py        takes queued events into the running turn at a round boundary
 │   ├── pictures.py        pictures in waiting events become files of the session
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
@@ -64,8 +69,14 @@ Runtime prompt refreshes compose the generated base, owner-managed sections
 (including MCP and graph context), and public `update_system_prompt()` appends.
 Updating an owner replaces its section without duplicating it. A public
 `replace=True` replaces the whole prompt and clears existing sections/appends;
-subsequent owner updates and appends compose with that replacement. Both the
-active conversation and the configuration used for new controllers stay in sync.
+subsequent owner updates and appends compose with that replacement.
+
+A prompt that a request has carried stays byte for byte, with its pins and tool list.
+The system message keeps a record of it (`core/conversation/sent_prompt.py`), and
+`settle_system_prompt()` puts what changed since into a slip of the source `prompt`
+beside the newest message. What the model was told is read from the conversation
+itself, so it is right after a rewind, on a branch and in a resumed session.
+`renew_system_prompt()` drops the record; the next request then carries a new prompt.
 
 ## Rules
 

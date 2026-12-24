@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const api = vi.hoisted(() => ({ getSessionSummary: vi.fn(), saveSessionSummary: vi.fn() }))
 const message = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ settingsAPI: api }))
-vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
+const feed = vi.hoisted(() => ({}))
+vi.mock("@/platform/ws/serverChanges/feed", () => ({
+  watchKind: (_kind, watcher) => {
+    feed.changed = watcher.changed
+    return () => {}
+  },
+}))
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
 }))
@@ -75,6 +81,18 @@ describe("SessionSummaryPanel", () => {
       model: "openai/gpt-x",
     })
     expect(message.success).toHaveBeenCalledTimes(3)
+  })
+
+  it("keeps the model that is being typed when the settings change elsewhere", async () => {
+    const w = mount(SessionSummaryPanel, { global: { stubs } })
+    await flushPromises()
+    const model = () => w.findAllComponents(stubs.ElInput).at(-1)
+    model().vm.$emit("update:modelValue", "openai/g")
+    api.getSessionSummary.mockResolvedValue({ ...stored, every_n_turns: 9, model: "other/m" })
+    await feed.changed()
+    await flushPromises()
+    expect(w.find("input[type='number']").element.value).toBe("9")
+    expect(w.findAll("input")[1].element.value).toBe("openai/g")
   })
 
   it("shows the environment override and reports a rejected save", async () => {

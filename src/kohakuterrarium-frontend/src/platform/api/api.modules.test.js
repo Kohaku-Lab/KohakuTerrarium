@@ -34,23 +34,26 @@ describe("moduleAPI", () => {
     expect(await moduleAPI.list("s", "a")).toEqual([])
   })
 
-  it("posts a tool toggle without a body and returns the warning", async () => {
+  it("posts the state a tool shall have and returns the warning", async () => {
     post.mockResolvedValue({ data: { name: "info", enabled: false, warning: "Docs stop." } })
-    const result = await moduleAPI.toggle("s", "a", "tool", "info")
-    expect(post).toHaveBeenCalledWith("/sessions/s/creatures/a/modules/tool/info/toggle")
-    expect(post.mock.calls[0]).toHaveLength(1)
+    const result = await moduleAPI.toggle("s", "a", "tool", "info", false)
+    expect(post).toHaveBeenCalledWith("/sessions/s/creatures/a/modules/tool/info/toggle", {
+      enabled: false,
+    })
     expect(result).toEqual({ name: "info", enabled: false, warning: "Docs stop." })
   })
 
   it("routes native tools and encoded names to their own toggle path", async () => {
     post.mockResolvedValue({ data: { name: "a/b", enabled: true, warning: "" } })
-    await moduleAPI.toggle("s", "a", "native_tool", "a/b")
-    expect(post).toHaveBeenCalledWith("/sessions/s/creatures/a/modules/native_tool/a%2Fb/toggle")
+    await moduleAPI.toggle("s", "a", "native_tool", "a/b", true)
+    expect(post).toHaveBeenCalledWith("/sessions/s/creatures/a/modules/native_tool/a%2Fb/toggle", {
+      enabled: true,
+    })
   })
 
   it("rejects a toggle for a missing tool so the caller can revert", async () => {
     post.mockRejectedValue({ response: { status: 404, data: { detail: "not found" } } })
-    await expect(moduleAPI.toggle("s", "a", "tool", "gone")).rejects.toMatchObject({
+    await expect(moduleAPI.toggle("s", "a", "tool", "gone", true)).rejects.toMatchObject({
       response: { status: 404 },
     })
   })

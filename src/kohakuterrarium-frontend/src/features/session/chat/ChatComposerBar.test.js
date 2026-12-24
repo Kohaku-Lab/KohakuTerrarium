@@ -15,6 +15,7 @@ vi.mock("@/platform/i18n/locale", async (importOriginal) => ({
 import ChatComposerBar from "./ChatComposerBar.vue"
 
 function makeComposer() {
+  const inputText = ref("")
   return {
     slash: {
       open: ref(false),
@@ -25,7 +26,13 @@ function makeComposer() {
       activeDescendant: ref(null),
       reopen: vi.fn(),
     },
-    inputText: ref(""),
+    inputText,
+    /** What went back into the draft of each conversation; the open one is `alice`. */
+    drafts: {},
+    takeBack(tab, content) {
+      this.drafts[tab] = [this.drafts[tab], content].filter(Boolean).join("\n")
+      if (tab === "alice") inputText.value = this.drafts[tab]
+    },
     attachments: ref([]),
     composerEl: ref(null),
     processing: ref(true),
@@ -304,72 +311,14 @@ describe("what can be added to a message on a phone", () => {
 })
 
 describe("ChatComposerBar — cancelled queued message returns to the draft", () => {
-  it("puts a cancelled message text into an empty draft and focuses the caret at the end", async () => {
+  it("puts a cancelled message into the draft with the caret at its end", async () => {
     const chat = queuedChat([{ id: "u_1", eventId: "c_1", content: "rephrase me" }])
     const { wrapper, composer, textarea } = mountBar({ chat })
-
     await clickCancel(wrapper)
-
     expect(chat.cancelQueuedMessage).toHaveBeenCalledWith("alice", "c_1")
     expect(composer.inputText.value).toBe("rephrase me")
-    expect(composer.onInputChanged).toHaveBeenCalledOnce()
     expect(textarea.focus).toHaveBeenCalledOnce()
     expect(textarea.setSelectionRange).toHaveBeenCalledWith(11, 11)
-    wrapper.unmount()
-  })
-
-  it("appends a cancelled message on a new line when the draft already has text", async () => {
-    const composer = makeComposer()
-    composer.inputText.value = "draft"
-    const chat = queuedChat([{ id: "u_1", eventId: "c_1", content: "second" }])
-    const { wrapper, textarea } = mountBar({ chat, composer })
-
-    await clickCancel(wrapper)
-
-    expect(composer.inputText.value).toBe("draft\nsecond")
-    expect(textarea.setSelectionRange).toHaveBeenCalledWith(12, 12)
-    wrapper.unmount()
-  })
-
-  it("stacks consecutively cancelled messages in the order they were cancelled", async () => {
-    const chat = queuedChat([
-      { id: "u_1", eventId: "c_1", content: "a" },
-      { id: "u_2", eventId: "c_2", content: "b" },
-    ])
-    const { wrapper, composer } = mountBar({ chat })
-
-    await clickCancel(wrapper, 0)
-    await clickCancel(wrapper, 1)
-
-    expect(composer.inputText.value).toBe("a\nb")
-    expect(chat.cancelQueuedMessage.mock.calls.map((call) => call[1])).toEqual(["c_1", "c_2"])
-    wrapper.unmount()
-  })
-
-  it("does not add a blank line when the draft already ends with a newline", async () => {
-    const composer = makeComposer()
-    composer.inputText.value = "draft\n"
-    const chat = queuedChat([{ id: "u_1", eventId: "c_1", content: "text" }])
-    const { wrapper } = mountBar({ chat, composer })
-
-    await clickCancel(wrapper)
-
-    expect(composer.inputText.value).toBe("draft\ntext")
-    wrapper.unmount()
-  })
-
-  it("leaves the draft untouched when the cancelled message has no text", async () => {
-    const composer = makeComposer()
-    composer.inputText.value = "keep"
-    const chat = queuedChat([{ id: "u_1", eventId: "c_1", content: "" }])
-    const { wrapper, textarea } = mountBar({ chat, composer })
-
-    await clickCancel(wrapper)
-
-    expect(chat.cancelQueuedMessage).toHaveBeenCalledWith("alice", "c_1")
-    expect(composer.inputText.value).toBe("keep")
-    expect(composer.onInputChanged).not.toHaveBeenCalled()
-    expect(textarea.focus).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -384,7 +333,6 @@ describe("ChatComposerBar — cancelled queued message returns to the draft", ()
     await clickCancel(wrapper)
 
     expect(composer.inputText.value).toBe("keep")
-    expect(composer.onInputChanged).not.toHaveBeenCalled()
     expect(textarea.focus).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -400,7 +348,6 @@ describe("ChatComposerBar — cancelled queued message returns to the draft", ()
     await clickCancel(wrapper)
 
     expect(composer.inputText.value).toBe("")
-    expect(composer.onInputChanged).not.toHaveBeenCalled()
     expect(textarea.focus).not.toHaveBeenCalled()
 
     resolveCancel(true)
@@ -408,27 +355,21 @@ describe("ChatComposerBar — cancelled queued message returns to the draft", ()
     await nextTick()
 
     expect(composer.inputText.value).toBe("late")
-    expect(composer.onInputChanged).toHaveBeenCalledOnce()
     expect(textarea.focus).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
 
-  it("does not restore text after the tab changes while cancelling", async () => {
+  it("goes to the draft of its own conversation when another one is open by then", async () => {
     let resolveCancel
-    const pending = new Promise((resolve) => {
-      resolveCancel = resolve
-    })
+    const pending = new Promise((resolve) => (resolveCancel = resolve))
     const chat = queuedChat([{ id: "u_1", eventId: "c_1", content: "late" }], () => pending)
-    const { wrapper, composer } = mountBar({ chat })
-
+    const { wrapper, composer, textarea } = mountBar({ chat })
     await clickCancel(wrapper)
     await wrapper.setProps({ tabKey: "bob" })
     resolveCancel(true)
     await flushPromises()
-    await nextTick()
-
-    expect(composer.inputText.value).toBe("")
-    expect(composer.onInputChanged).not.toHaveBeenCalled()
+    expect(composer.drafts).toEqual({ alice: "late" })
+    expect(textarea.focus).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

@@ -52,8 +52,10 @@ WORDS = {
     "Show available commands": "显示可用命令",
     "List running jobs for the focused creature": "列出当前聚焦的生物正在运行的作业",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "显示或修改记忆：[name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "显示或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | delete <名称> | clear"
     ),
+    "<name>": "<名称>",
+    "<text>": "<内容>",
     "List models or switch: /model [name]": "列出模型或切换：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "在运行时列出、查看、启用/停用或编辑模块选项（插件 + 工具 + 供应商原生工具）。/module enable|disable|set|edit|reset <name> …"
@@ -209,6 +211,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "无法读取系统提示：{error}",
     "(system prompt is empty)": "（系统提示为空）",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "模型已随消息得知以下部分。下次压缩时，它们会写进发送的提示本身：{parts}"
+    ),
     # /help
     "Available commands:": "可用的命令：",
     "Commands": "命令",

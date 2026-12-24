@@ -1441,7 +1441,8 @@ class TestPackagesIntegration:
                     assert result.error is None and body in (result.output or "")
         for name, agent in zip(("general", "reviewer"), agents):
             inject_skill_path_hint(agent)
-            hint = agent.controller._skill_path_hint or ""
+            waiting = agent.waiting_slip("skills", "paths")
+            hint = waiting.text if waiting else ""
             assert ("external-only" in hint) == (name == "reviewer")
         assert uninstall_package("example") is True
 

@@ -106,6 +106,20 @@ async def test_a_given_picture_is_in_every_copy_of_its_session(tmp_path):
     assert picture in await _sees(alone, "asked")
 
 
+class Answers:
+    """The end of a page's connection that keeps what comes."""
+
+    def __init__(self) -> None:
+        self.frames: list[dict] = []
+
+    def put_nowait(self, frame: dict) -> None:
+        self.frames.append(frame)
+
+    def of(self, input_id: str) -> list[dict]:
+        acks = [one for one in self.frames if one.get("type") == "input_cancel_ack"]
+        return [one for one in acks if one["event_id"] == input_id]
+
+
 class HeldLLM(ScriptedLLM):
     """Writes nothing from the second call on until ``go`` is set."""
 
@@ -130,12 +144,13 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
         )
         page = chat.ChatConnection(
             service,
-            chat.NoClient(),
+            answers := Answers(),
             asked,
             session_id=asked.graph_id,
             called="asked",
             authority=CommandAuthority(),
         )
+        page.open()
         store = asked.agent.session_store
         turns = []
 
@@ -143,12 +158,15 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
             waiting = creature.agent.waiting_events
             return creature.agent.is_processing and len(waiting) == count
 
+        def pictures() -> set[str]:
+            files = artifacts_folder(Path(store.path)).rglob("*.png")
+            return {base64.b64encode(p.read_bytes()).decode("ascii") for p in files}
+
         async def left() -> set[str]:
             """The pictures beside the session after what was asked for is done."""
             await asyncio.sleep(0)
             await store.run(lambda: None)
-            files = artifacts_folder(Path(store.path)).rglob("*.png")
-            return {base64.b64encode(p.read_bytes()).decode("ascii") for p in files}
+            return pictures()
 
         await asked.agent.run(_given("What is this?", shown))
         await other.agent.run("Hello.")
@@ -173,10 +191,17 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
         everything = {shown, once, twice, changed, shared}
         assert await left() == everything
 
-        def take_back(input_id: str) -> None:
-            page.handle({"type": "input_cancel", "event_id": input_id})
+        def take_back(input_id: str, **more) -> None:
+            page.handle({"type": "input_cancel", "event_id": input_id, **more})
 
-        take_back("p1")
+        # A page that was loaded again does not know what the message said.
+        take_back("p1", give_back=True)
+        await wait_until(lambda: answers.of("p1"))
+        [answer] = answers.of("p1")
+        assert answer["status"] == "cancelled"
+        assert [part["type"] for part in answer["content"]] == ["text", "image_url"]
+        assert once in answer["content"][1]["image_url"]["url"]
+        await wait_until(lambda: once not in pictures())
         assert await left() == everything - {once}
         take_back("p2")
         assert await left() == everything - {once}, "p3 has the same picture"
@@ -199,6 +224,7 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
         for creature in (asked, other):
             creature.agent.llm.go.set()
         await asyncio.gather(*turns)
+        await page.close()
         assert shared in json.dumps(other.agent.llm.last_messages)
         assert shared not in json.dumps(asked.agent.llm.last_messages)
 

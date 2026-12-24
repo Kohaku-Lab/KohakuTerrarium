@@ -62,6 +62,9 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
             choices = " | ".join(entry.get("choices") or ())
             options = f" [{choices}]" if choices else ""
             return _address(entry), name, f"asks {entry['question']}: {text}{options}"
+        case "gone":
+            ended = "ended with KT on its machine. A message resumes it there"
+            return entry["session"], name, ended
         case "stopped":
             return entry["session"], name, "was stopped by the user"
         case _ if kind in _NEWS:

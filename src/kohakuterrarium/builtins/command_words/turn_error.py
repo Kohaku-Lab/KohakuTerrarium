@@ -1,10 +1,13 @@
 """How a terminal says that a turn failed."""
 
 from datetime import datetime
+from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.command_words.refused import said_in_result, said_refusal
 from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, NO_USABLE_MODEL
+from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
@@ -29,13 +32,23 @@ def returns_line(returns_at: str) -> str:
 
 
 def said_error(
-    kind: str, error: str, setup: str = "kt setup", returns_at: str | None = None
+    kind: str,
+    error: str,
+    setup: str = "kt setup",
+    returns_at: str | None = None,
+    refusal: dict[str, Any] | None = None,
+    script: bool = False,
 ) -> tuple[str, str]:
     """The heading and the text for a failed turn.
 
     Without a model it says what to do: ``setup`` is the command that connects one there.
-    ``returns_at`` is when the model's service said that it answers again.
+    ``returns_at`` is when the model's service said that it answers again, ``refusal``
+    what it said no to, and ``script`` whether nobody can go on with the conversation.
     """
+    told = Refusal.of(refusal or {})
+    if told is not None and not error.startswith(NO_USABLE_MODEL):
+        title, text = said_refusal(told, Say(system_language()), setup, script)
+        return title, f"{returns_line(returns_at)}\n{text}" if returns_at else text
     say = Say(system_language())
     if error == _UNREACHED:
         return say("The service of the model cannot be reached"), kind or error
@@ -52,4 +65,9 @@ def said_error(
     return say("No model is connected"), text
 
 
-__all__ = ["returns_line", "said_error", "said_reason"]
+def said_subagent_error(text: str) -> str:
+    """The error of a sub-agent, with a refusal of its model's service translated."""
+    return said_in_result(text, Say(system_language()))
+
+
+__all__ = ["returns_line", "said_error", "said_reason", "said_subagent_error"]

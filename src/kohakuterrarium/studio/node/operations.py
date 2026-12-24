@@ -74,6 +74,17 @@ _MODULES: tuple[ModuleType, ...] = (
 # another one imports stands before it.
 LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.manage.point.pages": ((), ("manage.page",)),
+    "kohakuterrarium.studio.manage.afar.there": (
+        (
+            "manage.answer",
+            "manage.graphs",
+            "manage.heard",
+            "manage.letter",
+            "manage.ungate",
+            "manage.write",
+        ),
+        (),
+    ),
     "kohakuterrarium.studio.gems.ops": (
         (
             "gems.add_link",

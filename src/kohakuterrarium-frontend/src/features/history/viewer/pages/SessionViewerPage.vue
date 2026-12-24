@@ -99,7 +99,7 @@ const detail = useSessionDetailStore(sessionName.value)
 /** The session as History lists it. */
 const row = computed(() => {
   const meta = detail.meta || {}
-  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, terrarium_name: meta.terrarium_name || meta.config_name })
+  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, preview: detail.firstSaid, terrarium_name: meta.terrarium_name || meta.config_name })
 })
 const displayName = useSavedSessionTitle(
   () => sessionName.value,
