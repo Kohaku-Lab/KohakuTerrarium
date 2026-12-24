@@ -1,7 +1,10 @@
 """Every creature and recipe under ``examples/`` builds with the strict loader."""
 
 import ast
+import itertools
+import shutil
 import sys
+import textwrap
 import types
 from importlib.util import find_spec
 from pathlib import Path
@@ -10,7 +13,9 @@ import pytest
 import yaml
 
 from kohakuterrarium import validate
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.packages.locations import write_link
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -134,3 +139,39 @@ async def test_recipe_builds_with_every_member(folder):
             assert named <= set(member.agent.subagent_manager.list_subagents())
         privileged = [member for member in members if member.is_privileged]
         assert len(privileged) == (config.root is not None)
+
+
+def _printed_parts(kind: str, page: Path) -> list[dict]:
+    """The entries under ``kind:`` in the config that ``page`` prints."""
+    lines = page.read_text("utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == f"{kind}:")
+    block = itertools.takewhile(
+        lambda line: not line.startswith(("```", '"""')), lines[start:]
+    )
+    return yaml.safe_load(textwrap.dedent("\n".join(block)))[kind]
+
+
+@pytest.mark.parametrize(
+    "plugin", sorted((EXAMPLES / "plugins").glob("*.py")), ids=lambda path: path.stem
+)
+def test_a_plugin_loads_with_the_config_it_prints(plugin, tmp_path):
+    (tmp_path / "plugins").mkdir()
+    shutil.copy(plugin, tmp_path / "plugins")
+    printed = _printed_parts("plugins", plugin)
+    manager = init_plugins(printed, ModuleLoader(tmp_path), strict=True)
+    assert {entry["name"] for entry in printed} <= {
+        entry["name"] for entry in manager.list_plugins()
+    }
+
+
+def test_the_json_tools_load_with_the_config_they_print(tmp_path):
+    source = EXAMPLES / "plugins" / "json_tools"
+    shutil.copytree(source, tmp_path / "json_tools")
+    config = {
+        "name": "json",
+        "system_prompt": "x",
+        "tools": _printed_parts("tools", source / "README.md"),
+    }
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(config), "utf-8")
+    report = validate.creature(tmp_path, llm_binding=ScriptedLLM(["ok"]))
+    assert {"json_read", "json_write"} <= set(report.tools)

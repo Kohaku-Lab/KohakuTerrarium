@@ -10,7 +10,7 @@ Usage in config.yaml:
     plugins:
       - name: subagent_tracker
         type: custom
-        module: examples.plugins.subagent_tracker
+        module: ./plugins/subagent_tracker.py
         class: SubagentTrackerPlugin
         options:
           max_concurrent: 5    # Warn when active jobs exceed this threshold.
@@ -32,10 +32,10 @@ class SubagentTrackerPlugin(BasePlugin):
     name = "subagent_tracker"
     priority = 10
 
-    def __init__(self, options: dict[str, Any] | None = None):
-        opts = options or {}
-        self._max_concurrent = int(opts.get("max_concurrent", 5))
-        self._log_tasks = bool(opts.get("log_tasks", True))
+    def __init__(self, max_concurrent: int = 5, log_tasks: bool = True):
+        super().__init__()
+        self._max_concurrent = max_concurrent
+        self._log_tasks = log_tasks
         self._active: dict[str, dict] = {}  # Job IDs correlate pre/post hooks.
         self._completed = 0
         self._total_tokens = 0
