@@ -169,6 +169,9 @@ should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
 
+A value is plain data: texts, numbers, lists, dicts, and also sets, dates, paths and arrays
+of numpy. An object of a class of your own cannot be read back; save its fields.
+
 The state goes along when the session is opened on another machine. A path or a
 process number in it may mean nothing there, or something else: check that it is
 yours before you use it.
@@ -408,7 +411,7 @@ plugins do. Full reference:
 | `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
 | `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
 | `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
-| `goal` | plugin | `contribute_user_commands`, `get_prompt_content` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
+| `goal` | plugin | `contribute_user_commands` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
 | `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
 | `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
 

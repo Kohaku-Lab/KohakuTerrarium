@@ -33,7 +33,7 @@ export default {
     "overlay.unavailable": "This overlay is not available.",
     "budget.title": "Budget",
     "budget.noLimits": "The budget plugin has no limits configured on this creature.",
-    "budget.blocked": "Hard wall reached: tools are blocked.",
+    "budget.blocked": "The limit is reached: tools are blocked.",
     "editor.tab.unsaved": "unsaved",
     "editor.tab.close": "Close {name}",
     "settings.codex.done": "Codex login successful",

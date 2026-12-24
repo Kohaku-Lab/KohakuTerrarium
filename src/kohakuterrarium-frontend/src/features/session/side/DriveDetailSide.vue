@@ -16,7 +16,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useDriveActions } from "@/features/drives/store/useDriveActions"
-import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
+import { createChangePoller, oneDriveKind } from "@/platform/ws/serverChanges/poller"
 import { TERMINAL_STATUSES } from "@/features/drives/store/drives"
 
 /** One drive's detail beside the chat (`payload.driveId`): readiness, progress, deliveries, and its actions. The dock keeps the record live; its progress and deliveries are read again while it is shown. */
@@ -62,7 +62,11 @@ watch(
   },
 )
 // Progress and deliveries change without a new revision; a drive that ended gets no more of either.
-const beat = createVisibilityInterval(() => (TERMINAL_STATUSES.includes(record.value?.status) ? undefined : reload()), DETAIL_BEAT_MS)
+const beat = createChangePoller(
+  () => oneDriveKind(store.sessionId, driveId.value),
+  () => (TERMINAL_STATUSES.includes(record.value?.status) ? undefined : reload()),
+  DETAIL_BEAT_MS,
+)
 onMounted(() => beat.start())
 onActivated(() => beat.start())
 onDeactivated(() => beat.stop())

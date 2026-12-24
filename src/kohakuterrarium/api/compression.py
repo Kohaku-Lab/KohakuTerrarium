@@ -19,7 +19,8 @@ PLAIN_PREFIXES = ("/api/auth/", "/api/lab/")
 class JsonCompressionMiddleware:
     """Gzips a JSON body that is sent in one piece to a client that accepts it.
 
-    Streams, files, socket traffic and short answers pass through unchanged.
+    Streams, files, socket traffic and short answers pass through unchanged, and so
+    does a body that is promised byte for byte (a strong ``ETag``).
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -65,7 +66,7 @@ def _is_json(start: Message) -> bool:
         kind == "application/json"
         and "content-encoding" not in headers
         and "content-range" not in headers
-        and "etag" not in headers
+        and headers.get("etag", "W/").startswith("W/")
     )
 
 
