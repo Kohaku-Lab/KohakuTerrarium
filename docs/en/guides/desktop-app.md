@@ -251,6 +251,17 @@ Release builds are not signed with a paid developer certificate.
 
 Release assets list SHA-256 sums so you can verify the download.
 
+## Uninstalling
+
+Remove the app the way your system removes apps. On Windows its uninstaller also takes
+away the terminal commands and the releases the app unpacked, unless the one-line
+installer put commands of its own there; elsewhere that is the folder
+`~/.kohakuterrarium/runtime/versions`.
+
+Your sessions, settings, keys and packages stay in `~/.kohakuterrarium`, also when the
+Windows uninstaller deletes "the application data": that is only what the window itself
+remembers. Installed again, the app finds them. To remove them too, delete that folder.
+
 ## `kt app` on Linux
 
 `kt app` needs a webview backend: GTK with WebKit2GTK, or Qt. Without one it opens

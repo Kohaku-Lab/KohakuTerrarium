@@ -4,6 +4,25 @@ Automated tests and the headless self-check cover the shell's logic and its wiri
 
 Each section names the milestone that added it and the surface to look at.
 
+## A computer that never had it
+Use a computer or a virtual machine without developer tools. A clean Windows matters: without the Visual C++ Redistributable, without git, and with the few root certificates it comes with.
+
+Windows:
+- Run the installer: SmartScreen shows "Windows protected your PC"; More info -> Run anyway; the installer needs no administrator.
+- First start: the bar moves while the release is unpacked, the line below says that this happens once, and the page opens within about three minutes.
+- Choose the demo without a key and finish its first lesson.
+- Library -> install a package: it installs although there is no git.
+- Give a session a PDF and ask what is in it: the creature reads it. In a terminal, `kt doctor` names no package that does not load.
+- Close the window and open the app again: the session is there.
+- Uninstall while the app runs: the app folder, the `kt` commands and `%USERPROFILE%\.kohakuterrarium\runtime\versions` are gone; sessions and settings in `.kohakuterrarium` stay, and a new installation finds them.
+
+macOS (Apple silicon):
+- Download the `.dmg` with Safari, so that Gatekeeper checks it, open it and drag the app to Applications.
+- A notarized build opens after one "downloaded from the internet" question. One without the signing secrets is blocked: System Settings -> Privacy & Security -> Open Anyway, once.
+- Then as on Windows from "First start" on, the uninstaller left out: move the app to the Trash and delete `~/.kohakuterrarium/runtime/versions` by hand.
+- Install a newer build over it: the session is there and nothing is asked twice.
+- In a terminal: `codesign --verify --deep --strict /Applications/KohakuTerrarium.app` and `spctl -a -vv /Applications/KohakuTerrarium.app`, once after the install and once after a day of use. The first prints nothing both times.
+
 ## Native dialogs (M1)
 - New session -> Browse...: the operating system's folder dialog opens, starts in the path typed in the field, and the chosen folder lands in the field.
 - Cancelling the dialog leaves the field unchanged and shows no second picker.
@@ -21,7 +40,7 @@ Each section names the milestone that added it and the surface to look at.
 - Right-click a session in the left rail -> "Open in new window": the window opens and the rail item stays.
 - Drag a session tab out of the main window and release it over the desktop: a window opens under the pointer and the tab closes.
 - Drop a tab on another tab: it reorders as before and no window opens.
-- In a session window, "Return to main window" closes it and the session shows in the main window.
+- Close a session window: the session shows in the main window.
 - Quit with a session window open, start again: the window comes back; close it first and it does not.
 
 ## Finding the desktop settings (M4)
@@ -39,7 +58,7 @@ Each section names the milestone that added it and the surface to look at.
 - Search (Ctrl+K): "Desktop: settings / restart backend / export diagnostics / open backend log".
 
 ## Operating-system integration (M7)
-- Settings -> Desktop app -> "Keep the computer awake": with "While agents work" start a long turn and check `powercfg /requests` (Windows) lists the app under SYSTEM; it disappears about 20 seconds after the turn ends. "Never" holds nothing; on battery with "on mains power" it holds nothing.
+- Settings -> Desktop app -> "Keep the computer awake": with "While creatures work" start a long turn and check `powercfg /requests` (Windows) lists the app under SYSTEM; it disappears about 20 seconds after the turn ends. "Never" holds nothing; on battery with "on mains power" it holds nothing.
 - Double-click a `.kohakutr` and a `.kohakutr-v4` file, then right-click the taskbar icon: it appears under "Recent" in the jump list.
 - Settings -> Explorer: turn "Open folders from Explorer" on; right-click a folder (Windows 11: "Show more options") -> "Open with KohakuTerrarium" opens the new-session dialog in it; turn it off and the entry is gone. After uninstalling with the NSIS installer the entry is gone too.
 - In a terminal with the `kt` command installed: `kt open <folder>` raises the running app on that folder; `kt open file.txt` refuses.
@@ -51,21 +70,21 @@ Each section names the milestone that added it and the surface to look at.
 - Right-click a tab: the operating system's own menu opens (refresh, move to new window, the close commands, then extension actions); Close left/right/others are greyed when nothing applies; Escape closes it without doing anything. In a browser the in-page menu still appears.
 - Ctrl+P (or "Desktop: print this conversation" in the search): the print preview shows the conversation without the tab strip, rail and message box, and long chats continue onto further pages.
 
-- Right-click a session in the left rail: the operating system's menu opens (open or close chat, open or close inspector, open in new window, detach all tabs, end conversation, then extension actions); Detach is greyed while nothing is open for the session.
+- Right-click a session in the left rail: the operating system's menu opens (open or close chat, open or close inspector, open in new window, detach all tabs, end session, then extension actions); Detach is greyed while nothing is open for the session.
 - Right-click a saved session's row under its project in the left rail: the menu offers Delete; confirming removes the session data (generated artifacts retained) and the row disappears at once without a manual refresh. On a remote node's project no menu opens. In a browser the in-page menu appears.
 - Right-click empty page areas, chat messages and images: the WebView's stock Back / Refresh / Save as / Print menu does not open; right-click a text field or selected text and the native menu with Copy / Paste still does.
 - Settings -> Desktop app -> Window material (Windows 11 22H2 or later): choose Mica, restart the app: the left sidebar shows a faint translucent tint of the wallpaper, every other surface stays solid, and dark mode follows the theme. "Off" restores the solid sidebar after a restart. Before Windows 11 22H2 nothing changes.
 
-## Notifications and the agents HUD (M8, M10)
+## Notifications and the creatures window (M8, M10)
 - Settings -> Desktop app -> "Answer approvals from notifications" (Windows only): turn it on, make a session ask to run a gated tool while the window is in the background: the toast shows the question and an "Allow once" and a "Deny" button but no "Always allow". Pressing a button answers the prompt without bringing the window forward; clicking the toast body opens the session on the prompt. With the switch off, or on macOS, the toast has no buttons.
-- Search (Ctrl+K), "Agents HUD: show or hide" (or the tray entry "Show or hide agents HUD"): a small always-on-top window lists running sessions with their creatures and token counts, working ones first; clicking a session raises the main window on it; hiding it closes the window. In a browser the same list floats inside the page.
+- Search (Ctrl+K), "Running creatures: show or hide the overlay" (or the tray entry "Show or hide the creatures window"): a small always-on-top window lists running sessions with their creatures and token counts, working ones first; clicking a session raises the main window on it; hiding it closes the window. In a browser the same list floats inside the page.
 
 ## Dragging inside the window
 - Left rail, Projects view: drag a project above another and a session into another project. An insertion line follows the pointer, the cursor is not the "forbidden" one, and the new order survives a restart. Check this on Windows in the packaged app; a browser does not show whether the shell lets the drag through.
 
 ## Files (M7)
 - Drag files and a folder from the file manager onto the message box: their paths appear at the caret, also for names with spaces or non-ASCII characters, and nothing is attached. Escape during the drag removes the drop hint.
-- Settings -> Workspace file tree (local backend only): drag a file row out of the window onto the desktop or into another application: a copy of the file lands there with its name. Folders cannot be dragged, and with a remote host selected nothing drags.
+- File tree of a session's workspace (local backend only): drag a file row out of the window onto the desktop or into another application: a copy of the file lands there with its name. Folders cannot be dragged, and with a remote host selected nothing drags.
 
 ## Updates (M9)
 - With the runtime channel set to nightly (Settings -> Updates), "Check for updates" in Settings -> Desktop app finds a newer nightly shell when one exists and says "up to date" when the installed build is the newest nightly; on the stable channel it only ever offers stable releases. Needs two nightlies published after this change.

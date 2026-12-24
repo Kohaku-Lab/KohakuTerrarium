@@ -1076,6 +1076,9 @@ kt self-uninstall [--purge] [-y|--yes]
   `~/.kohakuterrarium`).
 - `-y`, `--yes`: do not ask.
 
+A KohakuTerrarium that pip or pipx installed stays; remove it with
+`pip uninstall kohakuterrarium` or `pipx uninstall kohakuterrarium`.
+
 ---
 
 ## Extensions

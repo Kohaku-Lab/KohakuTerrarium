@@ -74,6 +74,11 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
         get_logger().debug("progress callback raised: %s", e)
 
 
+# Where the bar stands while the release that came with the app is unpacked.
+UNPACK_FROM = 5.0
+UNPACK_TO = 70.0
+
+
 def _pick_bundled_tarball() -> Path | None:
     """Return the newest-version release archive in the bundled-release dir."""
     root = bundled_release_dir()
@@ -121,16 +126,26 @@ def _install_from_bundled(progress: ProgressCallback) -> UpdateResult:
             ok=False, error="no bundled release tarball found in the briefcase shell"
         )
     version = _bundled_version_from_filename(tarball)
-    _safe_progress(progress, "extract", 20.0, f"Unpacking bundled {version}")
+    message = f"Unpacking {version}, once. This may take a minute or two."
+    _safe_progress(progress, "extract", UNPACK_FROM, message)
+    shown = UNPACK_FROM
+
+    def unpacked(done: int, total: int) -> None:
+        nonlocal shown
+        percent = UNPACK_FROM + (UNPACK_TO - UNPACK_FROM) * done / max(total, 1)
+        if percent - shown >= 1:
+            shown = percent
+            _safe_progress(progress, "extract", percent, message)
+
     partial = partial_dir_for(version)
     if partial.exists():
         shutil.rmtree(partial, ignore_errors=True)
     try:
-        extract_tarball(tarball, partial)
+        extract_tarball(tarball, partial, progress=unpacked)
     except DownloadError as e:
         remove_partial(version)
         return UpdateResult(ok=False, error=f"bundled extract failed: {e}")
-    _safe_progress(progress, "smoke", 70.0, "Smoke testing")
+    _safe_progress(progress, "smoke", UNPACK_TO, "Trying it out")
     try:
         smoke_test_tree(partial)
     except TreeOpError as e:

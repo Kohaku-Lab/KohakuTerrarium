@@ -24,6 +24,7 @@ from urllib.parse import urlsplit, urlunsplit
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import git_backend
 from kohakuterrarium.packages.marketplace import marketplace
+from kohakuterrarium.packages.fingerprint import fingerprint
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.locations import is_local_project
@@ -306,11 +307,18 @@ def untried_note(name: str) -> str:
     """The note for an installed package whose author has not tried it with this KohakuTerrarium."""
     root = get_package_root(name)
     info = _read_install_info(root) if root is not None else None
-    if not info or not info.get("framework"):
+    if not info:
         return ""
-    return marketplace.untried_note(
-        name, info.get("version") or "it", info["framework"]
-    )
+    manifest = {} if info.get("framework") else _load_manifest(root)
+    tried = info.get("framework") or manifest.get("framework")
+    if not tried:
+        return ""
+    version = info.get("version") or manifest.get("version") or "it"
+    note = marketplace.untried_note(name, version, str(tried))
+    # What a build brings unchanged was tried with that build.
+    if note and info.get("brought") and info["brought"] == fingerprint(root):
+        return ""
+    return note
 
 
 def update_package(name: str, *, deps: str = "auto") -> str:

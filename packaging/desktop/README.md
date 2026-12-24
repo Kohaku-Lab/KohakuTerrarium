@@ -42,7 +42,7 @@ platform validation.
 | `src-tauri/capabilities/main.json` | the loopback origin and the commands it may invoke |
 | `shell/index.html` | loading and error page shown before the backend is ready |
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
-| `python-runtime.json` | pinned python-build-standalone release |
+| `python-runtime.json` | pinned python-build-standalone release, and the wheel with the C++ libraries of Microsoft that go beside the Windows interpreter |
 | `macos/` | signing and notarizing of the macOS app, with the entitlements |
 | `../icons/` | every icon and the script that makes them (`../icons/README.md`) |
 

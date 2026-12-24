@@ -29,6 +29,7 @@ from kohakuterrarium.cli.select.args import (
     add_resume_like_args,
     add_run_like_args,
 )
+from kohakuterrarium.launcher.trust import trust_as_windows_does
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import system_language, text
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
@@ -170,6 +171,7 @@ def main(
     and a ``preset`` that maps the remembered renderer to the one they open in."""
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
+    trust_as_windows_does()
     keep_log_folder_small()
     ns = parse(sys.argv[1:] if argv is None else argv, prog)
     mark_startup("parser_ready", surface="ktui")

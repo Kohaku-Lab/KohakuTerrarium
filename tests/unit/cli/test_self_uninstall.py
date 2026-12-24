@@ -63,4 +63,20 @@ def test_a_path_that_cannot_be_changed_does_not_stop_the_rest(
     assert _uninstall(monkeypatch, tmp_path) == 0
     out = capsys.readouterr().out
     assert f"{folder} is still on your PATH: denied" in out
-    assert "KohakuTerrarium is uninstalled." in out
+    assert "pip uninstall kohakuterrarium" in out
+
+
+def test_all_data_stays_while_the_server_that_uses_it_does_not_end(
+    monkeypatch, tmp_path
+):
+    """Deleted under a running server, the folder would come back half empty."""
+    _here(monkeypatch, tmp_path)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "web.json").write_text('{"python": "/usr/bin/python3"}', encoding="utf-8")
+    monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [home])
+    monkeypatch.setattr(self_uninstall, "state_path", lambda: home / "web.json")
+    monkeypatch.setattr(self_uninstall, "serve_stop_cli", lambda _args: 1)
+    order = argparse.Namespace(purge=True, yes=True)
+    assert self_uninstall.self_uninstall_cli(order) == 1
+    assert (home / "web.json").exists()
