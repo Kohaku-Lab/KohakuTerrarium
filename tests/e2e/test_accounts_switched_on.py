@@ -127,6 +127,24 @@ def _gem_rests(server) -> dict:
     return gem
 
 
+def _agent_joins(server) -> str:
+    """An agent from outside manages this KT from now on; its key."""
+    code = server.post("/api/symbionts/invitations", {})["code"]
+    return server.post("/api/link/join", {"code": code, "name": "claude"})["key"]
+
+
+def _agent(server, key: str, verb: str, **body) -> dict:
+    """What the agent with that key is answered."""
+    answer = httpx.post(
+        f"{server.url}/api/link/call",
+        json={"verb": verb, "body": body},
+        headers={"X-KT-Link-Key": key},
+        timeout=60,
+    )
+    assert answer.is_success, answer.text
+    return answer.json()
+
+
 def _kept(kt) -> set[str]:
     """The files of the sessions, the Gem and the agent from before."""
     found = kt.sessions(".kohakutr")
@@ -152,21 +170,12 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         assert _drives(server, "first") == [("watch deploy", "active")]
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
         gem = _gem_rests(server)
-        code = server.post("/api/symbionts/invitations", {})["code"]
-        key = server.post("/api/link/join", {"code": code, "name": "claude"})["key"]
+        key = _agent_joins(server)
         before = _kept(kt)
     assert len(before) >= 5
 
     def agent_sees(server) -> str:
-        look = {"verb": "call", "body": {"tool": "kt_look", "args": {}}}
-        answer = httpx.post(
-            f"{server.url}/api/link/call",
-            json=look,
-            headers={"X-KT-Link-Key": key},
-            timeout=60,
-        )
-        assert answer.is_success, answer.text
-        return answer.text
+        return _agent(server, key, "call", tool="kt_look", args={})["text"]
 
     kt.env["KT_AUTH_MULTI_USER"] = "true"
     account = {"username": "mira", "password": "garden-pass-1"}
@@ -240,6 +249,8 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         server.post("/api/projects", {"path": str(kt.work), "name": "My work"})
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
         gem = _gem_rests(server)
+        key = _agent_joins(server)
+        _agent(server, key, "listen", channel="one", on=True)
     assert _as_an_older_kt_left_it(kt) == 2
 
     kt.env.update(KT_AUTH_MULTI_USER="true", KT_AUTH_REGISTRATION="open")
@@ -292,7 +303,10 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         assert sorted({*running} - {"Ruby"}) == ["one", "other", "own"]
         assert len(running) == len({*running}), "what was joined came back twice"
         assert _failed(server) == []
+        heard = _agent(server, key, "wait", cursor={"seq": 0})["cursor"]
         assert _says(server, "one", "are you still there") == "Still here."
+        news = _agent(server, key, "wait", cursor=heard, timeout=30)["messages"]
+        assert "Still here." in str(news), "the agent still listens to it"
         assert _gem_rests(server)["id"] == gem["id"]
         [project] = server.get("/api/projects")["projects"]
         assert (project["name"], project["saved"]) == ("My work", True)
