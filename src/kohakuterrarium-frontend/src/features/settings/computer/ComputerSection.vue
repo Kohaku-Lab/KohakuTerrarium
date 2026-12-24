@@ -55,7 +55,7 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Settings: the browser of the creatures, the places where they work at a screen, what a new desktop reaches, and the desktops that are kept. */
 /** A place of another system than this machine's can never be used here. */
-const FOREIGN = new Set(["not_linux", "not_windows"])
+const FOREIGN = new Set(["not_linux", "not_windows", "not_macos"])
 
 const { t } = useI18n()
 const node = ref("_host")
@@ -68,7 +68,7 @@ const {
   run,
 } = usePolled(
   () => computerAPI.read(node.value),
-  (now) => now.known.some((place) => place.status === "setting_up"),
+  (now) => now.known.some((place) => place.status === "setting_up" || (place.chosen && place.reason === "permissions_missing")),
 )
 const desks = ref([])
 /** The place whose licences the user is reading, and these. */
