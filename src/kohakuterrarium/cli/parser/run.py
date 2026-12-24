@@ -4,6 +4,7 @@ import argparse
 import math
 from typing import Any
 
+from kohakuterrarium.cli.parser.base import help_with
 from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
@@ -47,9 +48,12 @@ def add_run(subparsers: Any) -> None:
         nargs="?",
         const="__auto__",
         default="__auto__",
-        help="Save the session in this file (default: a new one in %(folder)s)",
     )
-    to_file.folder = saved_sessions_dir()
+    help_with(
+        to_file,
+        "Save the session in this file (default: a new one in %(folder)s)",
+        folder=saved_sessions_dir(),
+    )
     session_group.add_argument(
         "--no-session",
         action="store_true",

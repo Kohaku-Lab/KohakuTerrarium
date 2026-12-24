@@ -6,6 +6,7 @@ answers must be the same. Every operation a node offers takes part, so a new
 one that is not called here fails the test.
 """
 
+import asyncio
 import json
 import re
 from dataclasses import asdict
@@ -23,6 +24,7 @@ from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
+from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
@@ -133,6 +135,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     alice = started["creatures"][0]["creature_id"]
     engine.get_creature(alice).agent.plugins.register(_Counter())
     assert [t async for t in script.service.chat(alice, _LONG)]
+    # The summary is written after the answer has been given.
+    while not read_summary(engine._session_stores[sid]):
+        await asyncio.sleep(0.01)
     await engine._session_stores[sid].run(engine._session_stores[sid].flush)
 
     # What is running, and where.
