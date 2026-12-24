@@ -9,9 +9,10 @@
         <p v-if="row.damage" class="m-0 kt-text-caption leading-4" :class="row.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="lab-recent-damage">{{ t(`history.damage.${row.damage}`) }}</p>
         <p v-else-if="row.asked && !open" class="m-0 truncate kt-text-caption leading-4 text-warm-500" data-test="lab-recent-asked">{{ row.asked }}</p>
         <p v-if="resuming === row.key && resumeNote(t, resuming)" class="m-0 kt-text-caption leading-4 text-warm-500" role="status" data-test="lab-recent-note">{{ resumeNote(t, resuming) }}</p>
-        <div v-if="title || chip || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
+        <div v-if="title || chip || machine || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
           <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${row.status}`) }}</span>
           <KeptFromChip v-if="row.keptFrom" :machine="row.keptFrom" />
+          <span v-if="machine" class="shrink-0 kt-text-caption text-warm-500" data-test="lab-recent-machine">{{ machine }}</span>
           <span v-if="title" class="truncate kt-text-caption text-warm-500" data-test="lab-recent-title">{{ title }}</span>
         </div>
       </div>
@@ -35,7 +36,7 @@ import { computed } from "vue"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { whenLabel } from "@/features/history/list/historyRows"
+import { machineText, whenLabel } from "@/features/history/list/historyRows"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -58,6 +59,7 @@ const STATUS_CHIP = {
   coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 const { t } = useI18n()
+const machine = computed(() => machineText(props.row, t))
 
 const headline = computed(() => recentHeadline(props.row))
 const title = computed(() => recentTitle(props.row))

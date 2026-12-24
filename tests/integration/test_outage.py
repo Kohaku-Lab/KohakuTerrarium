@@ -182,7 +182,7 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             assert [t for t in tries if t] == [1, 2, 3] and tries[-1] is None
 
             # A message of the user goes at once, and the tries count anew.
-            script += [DOWN, DOWN, DOWN, Answer("both")]
+            script += [DOWN, DOWN, DOWN, DOWN, Answer("both"), Answer("done too")]
             turn = world.say("first thing")
             await world.waiting(1)
             await world.pass_time(34)
@@ -190,9 +190,15 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             await world.agent.inject_input("second thing", source="chat")
             await world.waiting(1)
             assert "second thing" in json.dumps(server.chats[-1]["messages"])
+            # So does one that a program sends with ``run``, for a turn of its own.
+            asked = len(server.chats)
+            also = world.say("and this")
+            await wait_until(lambda: len(server.chats) == asked + 1, timeout=20)
+            await world.waiting(1)
             # "Try now", then the answer.
             assert await world.press()
             assert (await turn).text == "both"
+            assert (await also).text == "done too"
             assert not await world.press()
 
             # "Stop trying" lets the turn fail with its error and offers to go on.

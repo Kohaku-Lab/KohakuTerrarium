@@ -224,9 +224,10 @@ class Panel:
         return self._source.control.holder == USER or not self._source.doing
 
     def _count(self, step: dict[str, Any]) -> None:
-        """Note what the user does; a pointer that only passes over takes nothing."""
+        """Note what the user does; a pointer that only passes over takes nothing, and
+        keeps nothing that was not taken over."""
         control = self._source.control
-        if step["do"] == "move" and control.holder != USER:
+        if step["do"] == "move" and not (control.taken_over or control.pressed):
             return
         control.use(step["do"], looking=step["do"] in LOOKING)
         if step["do"] in ("down", "up"):

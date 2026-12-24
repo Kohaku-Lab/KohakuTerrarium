@@ -11,7 +11,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs import is_builtin_output
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.compact.manager import compact_config
+from kohakuterrarium.core.compact.config import compact_config
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.errors import KTError

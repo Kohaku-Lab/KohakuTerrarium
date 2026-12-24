@@ -14,6 +14,7 @@ import ast
 import importlib.util
 from pathlib import Path
 
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.packages.resolve import (
     ensure_package_importable,
     resolve_package_path,
@@ -57,12 +58,13 @@ def builtin_schema(kind: str) -> dict:
                 {
                     "name": "max_output",
                     "type_hint": "int",
-                    "default": 262144,
+                    "default": int(DEFAULT_MAX_OUTPUT),
                     "required": False,
                     "description": (
-                        "Central UTF-8 byte cap for tool text output/text parts. "
-                        "Left alone, bash and python return 32768 bytes: the "
-                        "beginning and the end. 0 = unlimited."
+                        "Bytes of text an answer may hold; what is cut lies in a "
+                        "file the answer names. Left alone, bash and python "
+                        "return 32768 bytes: the beginning and the end. "
+                        "0 = unlimited."
                     ),
                 },
                 {

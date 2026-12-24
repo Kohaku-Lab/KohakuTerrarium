@@ -3,6 +3,8 @@
 import asyncio
 from typing import Awaitable, Callable
 
+from kohakuterrarium.utils.clock import SET_BACK_S
+
 
 class FakeClock:
     """Stands still until :meth:`advance`; stops at every time somebody waits for."""
@@ -10,6 +12,8 @@ class FakeClock:
     def __init__(self, start: float) -> None:
         self._now = start
         self._stood = 0.0
+        # How far the clock was moved by those who set it.
+        self._moved = 0.0
         self._waiting: dict[int, tuple[float, asyncio.Event]] = {}
         # The waits for so long, whatever the clock says then.
         self._lasting: set[int] = set()
@@ -19,7 +23,7 @@ class FakeClock:
         return self._now
 
     def elapsed(self) -> float:
-        return self._now
+        return self._now - self._moved
 
     def stood_still(self) -> float:
         return self._stood
@@ -39,7 +43,7 @@ class FakeClock:
             self._lasting.discard(key)
 
     async def wait_until(self, at: float, changed: asyncio.Event) -> None:
-        """Return when the clock has reached ``at`` or ``changed`` is set."""
+        """Return at ``at``, when ``changed`` is set or when the clock was set back."""
         if at <= self._now or changed.is_set():
             await asyncio.sleep(0)
             return
@@ -71,9 +75,12 @@ class FakeClock:
     def set(self, now: float) -> None:
         """Somebody sets the clock; what lasts a while lasts as long as before."""
         moved, self._now = now - self._now, now
-        for key in self._lasting & self._waiting.keys():
-            at, reached = self._waiting[key]
-            self._waiting[key] = (at + moved, reached)
+        self._moved += moved
+        for key, (at, reached) in list(self._waiting.items()):
+            if key in self._lasting:
+                self._waiting[key] = (at + moved, reached)
+            elif moved < -SET_BACK_S:
+                reached.set()
 
     def sleep(self, seconds: float) -> None:
         """The computer sleeps so long: nobody runs before it is over."""

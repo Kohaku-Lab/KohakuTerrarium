@@ -45,8 +45,8 @@ KINDS: dict[str, Kind] = {
     "picture": Kind(may=("region",), acts=False),
     "run": Kind(("code",), ("language", "timeout")),
 }
-# Those of a whole desktop, where every menu opens under the pointer and a script
-# opens programs.
+# Those of every whole screen, where a menu opens under the pointer; a script opens
+# programs where a place has no ``open``.
 OF_A_DESKTOP = frozenset(KINDS) - {"menu", "open"}
 # Steps this package does itself; the rest go to the screen.
 OWN = frozenset({"wait", "check", "hold", "repeat", "picture"})

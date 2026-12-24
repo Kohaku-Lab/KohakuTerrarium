@@ -42,7 +42,7 @@ def not_there(text: str, old: str, name: str = "old", of: str = "the file") -> s
 def numbered_lines(lines: list[str], first: int) -> str:
     """``lines`` as ``read`` shows them, long ones cut."""
     return "\n".join(
-        f"{number:6}→{shown(cut(line, _SHOWN_CHARS))}"
+        f"{number}\t{shown(cut(line, _SHOWN_CHARS))}"
         for number, line in enumerate(lines, start=first)
     )
 

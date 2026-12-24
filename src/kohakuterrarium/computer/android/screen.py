@@ -31,7 +31,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 DRAG_MS, MOVE_MS = 500, 300
-SCRIPT_S = 60
 OUTPUT_BYTES = 20_000
 HOME = "/sdcard"
 RGBA, HEAD_BYTES = 1, 16
@@ -173,8 +172,10 @@ class PhoneScreen:
                 return _words(said[start : end + len(b"</hierarchy>")], region)
         raise ScreenError("the words cannot be read while the screen keeps moving")
 
-    async def exists(self, path: str) -> bool:
-        said = await self._read(f"[ -e {shlex.quote(path)} ] && echo there")
+    async def exists(self, path: str, text: str = "") -> bool:
+        path = shlex.quote(path)
+        there = f"grep -qF -e {shlex.quote(text)} {path}" if text else f"[ -e {path} ]"
+        said = await self._read(f"{there} && echo there")
         return bool(said.strip())
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
@@ -312,7 +313,7 @@ class PhoneScreen:
     async def _run(self, step: dict[str, Any]) -> dict[str, Any]:
         if step.get("language", "bash") != "bash":
             raise ScreenError("the phone has no Python; write the script for its shell")
-        seconds = step.get("timeout", SCRIPT_S)
+        seconds = step["timeout"]
         code = shlex.quote(step["code"])
         # the phone ends the script itself, a little after nobody waits any more
         command = f"cd {HOME}; timeout -s KILL {seconds + 1:g} sh -c {code}"

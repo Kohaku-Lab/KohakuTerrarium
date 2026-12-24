@@ -22,6 +22,9 @@
           ><span class="i-carbon-help shrink-0" /><span class="shrink-0" data-test="lab-asked">{{ t("question.list") }}</span></template
         >
         <span v-else class="shrink-0" data-test="lab-rested">{{ rested || t("touch.lab.idle") }}</span>
+        <template v-if="machine"
+          ><span>·</span><span class="min-w-0 truncate" data-test="lab-machine">{{ machine }}</span></template
+        >
         <template v-if="row?.started_by"
           ><span>·</span><span class="min-w-0 truncate" data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></template
         >
@@ -36,7 +39,7 @@ import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import { nameBeside } from "@/features/lab/model/labSessions"
-import { whenLabel } from "@/features/history/list/historyRows"
+import { machineText, whenLabel } from "@/features/history/list/historyRows"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { isPatient } from "@/features/shell/waiting/model"
 import { useLongPress } from "@/platform/navigation/useLongPress"
@@ -44,7 +47,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * One running session: what it is about, its name, and that it waits for the
- * user (`asks`, told in full above), what is being done now, or when it last was at work. `row` is its entry in the open-sessions list. A tap emits
+ * user (`asks`, told in full above), what is being done now, or when it last was at work, and on which other machine. `row` is its entry in the open-sessions list. A tap emits
  * `open`, a held finger `more`.
  */
 const props = defineProps({
@@ -62,6 +65,7 @@ const name = computed(() => props.session.name)
 const beside = computed(() => nameBeside(props.session, props.digest?.summary))
 const waits = computed(() => props.asks.filter((ask) => !isPatient(ask)).map((ask) => ask.who))
 const rested = computed(() => whenLabel(props.row?.turn?.ended_at || props.digest?.lastActive, t))
+const machine = computed(() => machineText({ parts: (props.session.hosts || []).map((node_id) => ({ node_id })) }, t))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))
 const silent = computed(() => {

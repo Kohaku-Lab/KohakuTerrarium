@@ -347,11 +347,14 @@ class _Builder:
     def _put(self, row: dict[str, Any], kind: str, **fields: Any) -> int:
         event_id = row["event_id"]
         turn = row.get("turn_index")
+        if not isinstance(turn, int):
+            # Such as a change of a kept note, which belongs to no turn of a branch.
+            turn = self.records[-1].turn if self.records else 0
         self.records.append(
             ConversationRecord(
                 event_id=event_id,
                 time=float(row.get("ts") or 0.0),
-                turn=turn if isinstance(turn, int) else 0,
+                turn=turn,
                 kind=kind,
                 visible=event_id > self._cleared and event_id not in self._covered,
                 **fields,

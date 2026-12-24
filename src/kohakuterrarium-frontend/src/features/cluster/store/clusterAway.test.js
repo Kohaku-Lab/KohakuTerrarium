@@ -14,7 +14,12 @@ vi.mock("@/platform/time/useVisibilityInterval", () => ({
 vi.mock("@/platform/api/api", () => ({
   attachAPI: {},
   nodesAPI: { list: vi.fn(), labStatus: vi.fn() },
-  sessionAPI: { preflightResume: vi.fn(), resume: vi.fn(), getActive: vi.fn() },
+  sessionAPI: {
+    preflightResume: vi.fn(),
+    resume: vi.fn(),
+    getActive: vi.fn(),
+    listOpen: vi.fn(async () => []),
+  },
 }))
 
 import { nodesAPI, sessionAPI } from "@/platform/api/api"
@@ -107,6 +112,23 @@ describe("cluster store: machines that are not there", () => {
     nodesAPI.labStatus.mockResolvedValue(status(["desk", "lab-pc"], []))
     await cluster.refreshAway()
     expect(cluster.awayOf("g1", "desk")).toBeNull()
+  })
+
+  it("says that a machine is back only once its sessions are known to run", async () => {
+    const cluster = await lab(["lab-pc"], [DESK])
+    const conversations = useConversationsStore()
+    const row = { id: "g1", saved_name: "g1", runtime_id: "g1", node_id: "desk" }
+    conversations.rows = [{ ...row, is_live: false }]
+    const isShown = () => conversations.rows.some((one) => one.is_live) || !!cluster.awayOf("g1")
+    let answer
+    sessionAPI.listOpen.mockReturnValueOnce(new Promise((done) => (answer = done)))
+    nodesAPI.labStatus.mockResolvedValue(status(["desk", "lab-pc"], []))
+    const asked = cluster.refreshAway()
+    await vi.waitFor(() => expect(sessionAPI.listOpen).toHaveBeenCalled())
+    expect(isShown()).toBe(true)
+    answer([{ ...row, is_live: true }])
+    await asked
+    expect([isShown(), cluster.awayOf("g1")]).toEqual([true, null])
   })
 
   it("asks again when the running sessions change, and tells by its key", async () => {

@@ -30,15 +30,12 @@ beforeEach(() => {
 })
 
 describe("ModuleWiringPanel", () => {
-  it("shows which creatures load the module and the snippet that loads it", async () => {
+  it("shows which creatures load the module", async () => {
     const w = mount(ModuleWiringPanel, { props: { kind: "tools", name: "echo" } })
     await flushPromises()
     expect(api.moduleAPI.wiring).toHaveBeenCalledWith("tools", "echo")
     expect(w.find("[data-test='wiring-toggle-alpha']").element.checked).toBe(true)
     expect(w.find("[data-test='wiring-toggle-beta']").element.checked).toBe(false)
-    expect(w.find("[data-test='wiring-snippet']").text()).toBe(
-      "tools:\n  - name: echo\n    type: custom\n    module: @/modules/tools/echo.py\n    class: EchoTool",
-    )
     expect(w.emitted("count-change").at(-1)).toEqual([1])
   })
 

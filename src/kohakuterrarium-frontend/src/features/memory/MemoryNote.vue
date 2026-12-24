@@ -1,11 +1,10 @@
 <template>
   <div class="rounded-md kt-v2-line border px-2 py-1.5" :data-note="note.name" :data-where="note.where">
     <div class="flex items-center gap-1.5">
-      <span class="font-mono kt-text-body text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
+      <span class="min-w-0 font-mono kt-text-body text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
       <span v-if="note.secret" class="shrink-0 i-carbon-warning-alt kt-text-body text-amber-shadow dark:text-amber-light" :title="t(`memory.secret.${note.secret}`)" :aria-label="t(`memory.secret.${note.secret}`)" role="img" data-test="memory-secret" />
       <span v-if="note.after_web" class="shrink-0 i-carbon-link kt-text-body text-warm-400" :title="t('memory.afterWeb')" :aria-label="t('memory.afterWeb')" role="img" data-test="memory-web" />
       <span class="flex-1" />
-      <span class="shrink-0 kt-text-micro text-warm-400">{{ facts }}</span>
       <template v-if="!editing">
         <button v-if="canShare" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.share')" :aria-label="t('memory.share')" data-test="memory-share" @click="move('team', note)"><span class="block i-carbon-user-multiple" /></button>
         <button v-if="canKeep" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.keep')" :aria-label="t('memory.keep')" data-test="memory-keep" @click="move('kept', note)"><span class="block i-carbon-bookmark" /></button>
@@ -13,6 +12,7 @@
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-coral" :title="t('memory.delete')" :aria-label="t('memory.delete')" data-test="memory-delete" @click="remove(note)"><span class="block i-carbon-trash-can" /></button>
       </template>
     </div>
+    <div v-if="facts" class="kt-text-micro text-warm-400 break-words" data-test="memory-facts">{{ facts }}</div>
     <template v-if="editing">
       <textarea ref="field" v-model="draft" :rows="rows" :aria-label="note.name" class="kt-memory-field mt-1" @keydown.ctrl.enter.prevent="save()" @keydown.meta.enter.prevent="save()" @keydown.esc.stop.prevent="stop" />
       <MemoryConflict v-if="newer" :note="newer" @mine="save(newer)" @theirs="stop" />

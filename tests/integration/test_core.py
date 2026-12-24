@@ -50,6 +50,7 @@ from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.requests import cut_off_slip
 from kohakuterrarium.core.compact.words import with_words
+from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
@@ -1875,7 +1876,7 @@ class TestCoreIntegration:
             assert "elided" in convo7
             # The huge tool's output was byte-capped — the truncation
             # note landed and the full 5000-char blob did not.
-            assert "truncated to 100 bytes" in convo7
+            assert "output truncated: " in convo7
             assert "A" * 5000 not in convo7
             # The executor's job_store recorded the truncation metadata.
             huge_status = next(
@@ -2313,8 +2314,7 @@ class TestCoreIntegration:
 
         Mirrors: long-running creature behaviour — ``Agent.start`` builds
         the compact manager and termination checker; the controller loop
-        fires ``_maybe_trigger_compact`` and ``_check_termination`` every
-        iteration.
+        asks for both after every iteration.
         """
         counted = {"prompt_tokens": 10, "completion_tokens": 2}
         creature, recorder = make_creature(
@@ -2346,19 +2346,26 @@ class TestCoreIntegration:
             assert agent._termination_checker.is_active is True
             pin_message(agent, "persona", "user", "PINNED-PERSONA")
             summarizer_inputs: list[str] = []
-            real_summarize = agent.compact_manager._summarize
 
-            async def spy_summarize(text):
-                summarizer_inputs.append(text)
-                summary = await real_summarize(text)
-                if "K12179" in str(conversation_now()) or not summary:
-                    return summary
-                return f"{summary}\n\n### Key Facts\n- Valve serial number K12179"
+            class Summarizer(ScriptedLLM):
+                async def chat(self, messages, **kwargs):
+                    summarizer_inputs.append(messages[-1]["content"])
+                    yield "What was said."
+                    if "K12179" not in str(conversation_now()):
+                        yield "\n\n### Key Facts\n- Valve serial number K12179"
 
             def conversation_now():
                 return agent.controller.conversation.snapshot_messages()
 
-            agent.compact_manager._summarize = spy_summarize
+            def answered(agent, tokens):
+                """The last message answered a request of ``tokens``."""
+                host = agent.controller
+                note_request(host)
+                reply = host.conversation.get_last_message()
+                record_prompt_usage(host, reply, {"prompt_tokens": tokens})
+                agent.compact_manager.compact_if_due()
+
+            agent.compact_manager._llm = Summarizer([])
 
             # Run several turns to build a conversation long enough for
             # the compact manager to have something to summarize.
@@ -2437,11 +2444,9 @@ class TestCoreIntegration:
             assert len(summarizer_inputs) == summaries_before
             assert not manager.is_compacting
 
-            # Force the controller's recorded usage above the 50-token
-            # compact threshold, then fire the turn-end hook.
-            agent.controller._last_usage = {"prompt_tokens": 5000}
+            # A request above the 50-token compact threshold.
             compacts_before = agent.compact_manager._compact_count
-            agent._maybe_trigger_compact(agent.controller)
+            answered(agent, 5000)
             # The compact job runs as a background task — await it.
             await agent.compact_manager.wait_for_current()
             assert agent.compact_manager._compact_count == compacts_before + 1
@@ -2463,7 +2468,6 @@ class TestCoreIntegration:
             # A second trigger right after a successful compaction with
             # usage still high fires another compaction (cooldown is 0s),
             # proving the compact path is re-entrant within a session.
-            agent.controller._last_usage = {"prompt_tokens": 5000}
             count_after_first = agent.compact_manager._compact_count
             event_offset = len(compact_events())
             entered, release = asyncio.Event(), asyncio.Event()
@@ -2471,7 +2475,7 @@ class TestCoreIntegration:
 
             async def gated_flush(function, *args, **kwargs):
                 if (
-                    asyncio.current_task() is manager._compact_task
+                    manager.is_compacting
                     and manager._compact_count == count_after_first + 1
                 ):
                     entered.set()
@@ -2480,15 +2484,14 @@ class TestCoreIntegration:
 
             with monkeypatch.context() as patch:
                 patch.setattr(store, "run", gated_flush)
-                agent._maybe_trigger_compact(agent.controller)
-                compact_task = manager._compact_task
+                answered(agent, 5000)
                 try:
                     await asyncio.wait_for(entered.wait(), 3)
                     assert manager.is_compacting
                     await manager.cancel()
                 finally:
                     release.set()
-                    await asyncio.gather(compact_task, return_exceptions=True)
+                    await manager.wait_for_current()
             await store.run(lambda: None)
             assert [
                 (e["type"], e["round"]) for e in compact_events()[event_offset:]
@@ -2524,8 +2527,7 @@ class TestCoreIntegration:
                     ],
                 )
                 conversation.append("tool", "app w_1 shown", tool_call_id=call_id)
-            agent.controller._last_usage = {"prompt_tokens": 5000}
-            agent._maybe_trigger_compact(agent.controller)
+            answered(agent, 5000)
             await agent.compact_manager.wait_for_current()
             app_args = {
                 call["id"]: json.loads(call["function"]["arguments"])
@@ -2536,13 +2538,9 @@ class TestCoreIntegration:
             assert app_args["app_new"]["html"] == "<b>"
             assert app_args["app_old"]["html"].startswith("[canvas content")
 
-            # With usage BELOW the threshold, the turn-end hook is a
-            # no-op — the compact count stays put.
-            agent.controller._last_usage = {"prompt_tokens": 10}
-            steady = agent.compact_manager._compact_count
-            agent._maybe_trigger_compact(agent.controller)
-            await asyncio.sleep(0.05)
-            assert agent.compact_manager._compact_count == steady
+            # A request below the threshold starts none.
+            answered(agent, 10)
+            assert not agent.compact_manager.is_compacting
 
             # The setting for all creatures counts from the next compaction on:
             # its model writes the summary, and the session keeps whose tokens
@@ -2717,34 +2715,35 @@ class TestCoreIntegration:
             s_conversation = s_agent.controller.conversation
             entered, release = asyncio.Event(), asyncio.Event()
 
-            async def stubborn_summarize(text):
-                entered.set()
-                while not release.is_set():
-                    try:
-                        await release.wait()
-                    except asyncio.CancelledError:
-                        continue
-                return "ABANDONED_SUMMARY"
+            class Stubborn(ScriptedLLM):
+                async def chat(self, messages, **kwargs):
+                    entered.set()
+                    while not release.is_set():
+                        try:
+                            await release.wait()
+                        except asyncio.CancelledError:
+                            continue
+                    yield "ABANDONED_SUMMARY"
 
-            s_manager._summarize = stubborn_summarize
+            s_manager._llm = Stubborn([])
             await s_store.run(lambda: None)
             persisted_before = s_store.load_conversation(s_agent.config.name)
             history_before = s_conversation.snapshot_messages()
             assert persisted_before
-            s_agent.controller._last_usage = {"prompt_tokens": 5000}
-            s_agent._maybe_trigger_compact(s_agent.controller)
-            stubborn_task = s_manager._compact_task
-            assert stubborn_task is not None
+            reads = LocalTerrariumService(engine_s)
+            page = await reads.chat_history_page(sealed_creature.creature_id)
+            assert not page["compacting"]
+            answered(s_agent, 5000)
             await asyncio.wait_for(entered.wait(), 5)
+            page = await reads.chat_history_page(sealed_creature.creature_id)
+            assert page["compacting"]
             with pytest.raises(ShutdownIncompleteError) as sealed_info:
                 await s_agent.stop(grace=0.3)
             assert sealed_info.value.report.abandoned
             assert s_conversation.sealed
             assert s_agent.output_router.revoked
             release.set()
-            await asyncio.wait_for(
-                asyncio.gather(stubborn_task, return_exceptions=True), 5
-            )
+            await asyncio.wait_for(s_manager.wait_for_current(), 5)
             await wait_until(
                 lambda: not s_agent._shutdown_state.live_abandoned(), timeout=5
             )
@@ -2760,7 +2759,6 @@ class TestCoreIntegration:
             )
             assert s_manager._compact_count == 0
             assert not s_manager.is_compacting
-            assert s_manager._compact_task is None
             with pytest.raises(ShutdownIncompleteError) as settled:
                 await s_agent.stop()
             assert settled.value.report.terminated

@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
@@ -23,7 +22,7 @@ def prepare_clean_checkpoint(agent: Any, store: Any, namespace: str) -> dict | N
         return None
     router = agent.output_router
     if (
-        type(router.default_output) is not NoneOutput
+        not getattr(router.default_output, "discards", False)
         or router.named_outputs
         or router._secondary_outputs
     ):

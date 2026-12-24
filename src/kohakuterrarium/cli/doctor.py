@@ -12,9 +12,9 @@ import importlib.util
 
 from kohakuterrarium import validate
 from kohakuterrarium.cli.entry.window import installed_app
-from kohakuterrarium.cli.installs import several_lines
+from kohakuterrarium.cli.install.shims import shims_summary
+from kohakuterrarium.cli.install.told import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
-from kohakuterrarium.cli.shims import shims_summary
 from kohakuterrarium.cli.validate import fault_line, summary
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells

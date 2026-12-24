@@ -33,7 +33,6 @@ import { contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMen
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
@@ -99,7 +98,6 @@ async function remove() {
   const name = props.session.name
   const { deleteSession } = await loadPart(() => import("@/features/history/list/deletion/deleteSession"))
   if (!(await deleteSession(t, name, knownBy(row.value)))) return
-  useSessionDeleteStore().completed = { name }
   emit("deleted", name)
 }
 

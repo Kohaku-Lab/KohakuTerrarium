@@ -88,6 +88,7 @@
                 {{ itemSubtitle(item) }}
               </span>
               <span v-if="itemDescription(item)" class="text-warm-500 ml-2"> — {{ itemDescription(item) }} </span>
+              <button v-if="slot.mode && itemRef(pkg, slot.key, item) && !pkg.missing && !elsewhere" type="button" class="ml-2 inline-flex items-center gap-1 text-iolite dark:text-iolite-light hover:underline" :data-test="`package-run-${itemName(item)}`" @click="$emit('run', { mode: slot.mode, config: itemRef(pkg, slot.key, item) })"><span class="i-carbon-play" aria-hidden="true" />{{ t("studioApp.run.label") }}</button>
             </li>
           </ul>
         </div>
@@ -99,7 +100,7 @@
 </template>
 
 <script setup>
-import { reactive, ref } from "vue"
+import { reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
@@ -111,6 +112,7 @@ import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 const props = defineProps({
   packages: { type: Array, required: true },
@@ -119,9 +121,12 @@ const props = defineProps({
   updatingSet: { type: Object, required: true }, // Set<string>
   /** They are on another machine: nothing of them is opened or shown in this page. */
   elsewhere: { type: Boolean, default: false },
+  /** The name of a package that was just installed: it is shown open. */
+  fresh: { type: String, default: "" },
 })
 
-defineEmits(["update", "uninstall", "edit-files", "open-studio"])
+/** `run` carries `{mode, config}`: what to start and where it is. */
+defineEmits(["update", "uninstall", "edit-files", "open-studio", "run"])
 
 const auth = useAuthStore()
 // The compact shell has no Studio.
@@ -132,13 +137,21 @@ const { t } = useI18n()
 // the default for el-collapse without :accordion="true", so users can
 // have several packages open at once for side-by-side comparison.
 const expanded = ref([])
+watch(
+  () => props.packages.find((pkg) => props.fresh && pkg.name === props.fresh),
+  (pkg) => {
+    const key = pkg && (pkg.path || pkg.name)
+    if (key && !expanded.value.includes(key)) expanded.value = [...expanded.value, key]
+  },
+  { immediate: true },
+)
 
 // Manifest slots we surface in the accordion body, in the order users
 // most often care about.  ``key`` matches the field in the package
 // dict returned by ``packages.walk.list_packages``.
 const SLOTS = [
-  { key: "creatures", icon: "i-carbon-bot" },
-  { key: "terrariums", icon: "i-carbon-network-3" },
+  { key: "creatures", icon: "i-carbon-bot", mode: "creature" },
+  { key: "terrariums", icon: "i-carbon-network-3", mode: "terrarium" },
   { key: "tools", icon: "i-carbon-tools" },
   { key: "plugins", icon: "i-carbon-plug" },
   { key: "subagents", icon: "i-carbon-flow" },
@@ -169,6 +182,12 @@ function itemName(item) {
   if (typeof item === "string") return item
   if (item && typeof item === "object") return item.name || item.id || ""
   return ""
+}
+/** The `@package/…` address of a creature or terrarium, "" when its entry names none. */
+function itemRef(pkg, kind, item) {
+  const place = item?.path || itemName(item)
+  if (!place) return ""
+  return `@${pkg.name}/${place.includes("/") ? place : `${kind}/${place}`}`
 }
 function itemSubtitle(item) {
   if (!item || typeof item !== "object") return ""

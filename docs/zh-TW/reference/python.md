@@ -39,10 +39,10 @@ kt.__version__    # the version of KT
 `from kohakuterrarium.compose import agent, factory, pure`、
 `from kohakuterrarium.testing.llm import ScriptedLLM`)。
 
-走讀式的說明在：[程式化使用](../guides/programmatic-usage.md)、
+走讀式的說明在：[從 Python 使用](../guides/programmatic-usage.md)、
 [組合](../guides/composition.md)、[工作階段](../guides/sessions.md)、
 [套件](../guides/packages.md)。`Studio` 的說明在
-[guides/studio](../guides/studio.md) 與 [concepts/studio](../concepts/studio.md)。
+[Studio](../guides/studio.md) 與 [Studio](../concepts/studio.md)。
 
 ---
 
@@ -64,10 +64,10 @@ kt.__version__    # the version of KT
   - `PackageNotInstalledError(PackageError, FileNotFoundError)`：`@<pkg>/...` 指到未安裝的套件。
   - `PackagePathNotFoundError(PackageError, FileNotFoundError)`：套件存在，但子路徑不存在。
 - LLM：
-  - `LLMError(KTError)`：provider 建構或呼叫失敗。
+  - `LLMError(KTError)`：供應商建構或呼叫失敗。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM (缺金鑰、profile 不存在)。
-  - `ProviderMissingError(LLMNotConfiguredError)`：模型指明的 provider 沒有設定。
-  - `UnusableResponseError(LLMError)`：provider 拒絕了請求，或回傳了該輪無法使用的回應（始終不符合 schema，或在輸出上限內沒有寫出回答）；帶有 `reason`、`category`、`declined` 與 `keep_text`。
+  - `ProviderMissingError(LLMNotConfiguredError)`：模型指明的供應商沒有設定。
+  - `UnusableResponseError(LLMError)`：供應商拒絕了請求，或回傳了該輪無法使用的回應（始終不符合 schema，或在輸出上限內沒有寫出回答）；帶有 `reason`、`category`、`declined` 與 `keep_text`。
   - `ResponseStreamError(LLMError)`：回應失敗，或沒有確認完成就結束；`code` 是 `response_unconfirmed`、`response_failed` 或 `response_incomplete`。
   - `ForeignAnswerError(LLMError)`：那個位址回答的不是模型服務；帶有 `address`、`body` 與 `status_code`。
   - `MediaReferenceError(LLMError)`：請求需要的圖片或檔案無法讀取。
@@ -79,12 +79,12 @@ kt.__version__    # the version of KT
   - `SessionLockedError(SessionError, ConflictError, RuntimeError)`：另一個寫入者開著這個檔案；知道是誰時有 `holder_pid`。
   - `GraphManifestError(SessionNotResumableError)`：儲存的圖無法使用。底下有 `GraphManifestVersionError` 與 `GraphManifestPersistenceError`。
 - 輪次執行：
-  - `TurnError(KTError)`：輪次失敗 (provider 錯誤、工具無法復原的崩潰)。
+  - `TurnError(KTError)`：輪次失敗 (供應商錯誤、工具無法復原的崩潰)。
   - `TurnTimeoutError(TurnError, TimeoutError)`：輪次超出 `timeout=` 預算並被取消。
   - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
   - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已啟動的 agent。
-  - `WrongLoopError(KTError, RuntimeError)`：從 agent 所在的 event loop 以外的 loop 要求一輪。
+  - `WrongLoopError(KTError, RuntimeError)`：在另一個 event loop 裡要求 agent 做一輪。
   - `ShutdownIncompleteError(KTError, TimeoutError)`：`stop` 在所有 task 結束之前就回傳；`report` 是 `ShutdownReport`。
   - `ConversationSealedError(KTError, RuntimeError)`：這樣停止之後還有東西要寫進對話。
   - `HistoryMutationConflictError(ConflictError)`：現在不能編輯、重新產生或切換分支，例如輪次正在進行；帶有 `code` 與 `data`。
@@ -92,7 +92,7 @@ kt.__version__    # the version of KT
   - `MCPError(KTError)`：MCP 伺服器條目與連線錯誤的基底類別。
   - `MCPConfigError(MCPError, ConfigError)`：條目無效（未知 transport、未設定的 `${VAR}`）。
   - `MCPConnectionError(MCPError, ConnectionError)`：伺服器無法連上或拒絕握手；帶有 `server`、`url`、`status`。
-  - `MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError)`：stdio 伺服器的命令無法啟動。
+  - `MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError)`：stdio 伺服器的指令無法啟動。
   - `MCPTimeoutError(MCPConnectionError, TimeoutError)`：握手沒有在 `connect_timeout` 內完成。
 - 請求形 (給 studio 層用；HTTP adapter 會對應到狀態碼)：
   `NotFoundError(KTError, KeyError)`、
@@ -105,7 +105,7 @@ kt.__version__    # the version of KT
 - 外部生物 (由另一個程式執行的生物)：`ExternalCreatureError(KTError)`；底下有
   `ExternalCreatureUnsupportedError` (它做不到這件事)、
   `ExternalBackendBindingError(ExternalCreatureError, LLMNotConfiguredError)`
-  (它的 provider 被拿去當別的生物的模型) 與 `ModelSelectionRestrictedError` (它不允許這個模型)。
+  (它的供應商被拿去當別的生物的模型) 與 `ModelSelectionRestrictedError` (它不允許這個模型)。
 - 輸出：`RendererUnavailable(KTError, RuntimeError)`：沒有任何接上的輸出能畫出要求的 renderer。
 - 外掛用來拒絕呼叫的 `PluginBlockError` 在 `kohakuterrarium.modules.plugin`。
 
@@ -139,7 +139,7 @@ except kt.errors.KTError as e:
   標準的程式化建構子。
   - `config`：設定資料夾路徑、`@pkg/...` 參照，或一個
     `AgentConfig` 實例。
-  - `llm`：provider 實例 (例如 `ScriptedLLM`)、選擇器字串
+  - `llm`：供應商實例 (例如 `ScriptedLLM`)、選擇器字串
     (profile / preset 名稱、`provider/model[@variations]`，或代表使用者
     預設模型的 `default`)、
     `LLMProfile`，或 `None` (從設定解析)。
@@ -182,10 +182,10 @@ except kt.errors.KTError as e:
 
 執行期擴充 (模型從下一次請求起知道每一項)：
 
-- `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；對 `tool_name` 冪等（重新加入會取代工具及其來源）。`origin` 是 `ToolOrigin`，預設為 `runtime`。
+- `agent.add_tool(tool, origin=None)`：registry + executor + 提示詞一次搞定；對 `tool_name` 冪等（重新加入會取代工具及其來源）。`origin` 是 `ToolOrigin`，預設為 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：為此 agent 關閉或開啟工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存）；回傳狀態是否改變。未註冊的名稱會拋出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 與 `agent.disabled_tools` 讀取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之後加入，也會觸發外掛的 `on_load`。
-- `agent.add_subagent(config)`：註冊一個 `SubAgentConfig`；模型從下一回合起即可呼叫。同名設定會被取代。
+- `agent.add_subagent(config)`：註冊一個 `SubAgentConfig`；模型從下一輪起即可呼叫。同名設定會被取代。
 - `agent.remove_subagent(name) -> bool`：移除一個子代理；執行中的任務會繼續完成。回傳該子代理先前是否已註冊。
 - `await agent.add_trigger(trigger, trigger_id=None) -> str` / `await agent.remove_trigger(id_or_trigger) -> bool`：加入並啟動一個觸發器，或停止並移除它。
 - `agent.set_system_prompt_section(owner, content)`：由 `owner` 管理的一段提示詞；`content` 為空就移除。`agent.update_system_prompt(content, replace=False)` 加進提示詞，或取代全部。
@@ -195,13 +195,13 @@ except kt.errors.KTError as e:
 
 其他執行期控制：
 
-- `agent.post_event(event) -> asyncio.Future | None`：立刻把一個 `TriggerEvent` 排進佇列，可從 agent 事件迴圈中的任何 task 呼叫。取用該事件的回合結束時，future 隨之完成；agent 不再接受事件時為 `None`。
+- `agent.post_event(event) -> asyncio.Future | None`：立刻把一個 `TriggerEvent` 排進佇列，可從 agent 事件迴圈中的任何 task 呼叫。取用該事件的一輪結束時，future 隨之完成；agent 不再接受事件時為 `None`。
 - `agent.waiting_events -> list[dict]`：正在等待執行中（或已暫停）agent 的事件，由舊到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`：推入輸入但不消費輸出。由執行中的輪次一併帶走、沒有自己的輪次時為 `False`。
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`：修改或丟棄還在等待的訊息。
 - `await agent.regenerate_last_response(...)`、`await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`、`await agent.rewind_to(message_idx)`、`await agent.select_branch(turn_index=None, branch_id=None) -> int`：在新分支上重新回答、改一則訊息再重跑、丟掉之後的內容、從記錄過的分支繼續。agent 忙碌時會拋出 `HistoryMutationConflictError`。
 - `await agent.conversation_records() -> list[ConversationRecord]`：目前分支上發生的事，由舊到新（[欄位](plugin-hooks.md#外掛可以向生物要什麼)）。
-- `agent.turn_input_ids -> tuple[str, ...]`：目前回合已領取的新使用者輸入的 pending id，由舊到新排列；回合中途併入的輸入從被領取起就列出，即使它最後是空的。沒有回合在執行時為 `()`。重跑（regenerate / edit）與沒有字串 id 的輸入不計入。
+- `agent.turn_input_ids -> tuple[str, ...]`：目前這一輪已領取的新使用者輸入的 pending id，由舊到新排列；輪次中途併入的輸入從被領取起就列出，即使它最後是空的。沒有輪次在執行時為 `()`。重跑（regenerate / edit）與沒有字串 id 的輸入不計入。
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
 - `agent.attach_session_store(store, *, capture_activity=True)`：接上一個 `SessionStore` sink。
 - `agent.set_output_handler(handler, replace_default=False)`
@@ -221,10 +221,10 @@ finally:
 
 ### 上下文快照
 
-- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它擷取有效對話分支的獨立、不可變快照，不改變父代理。未完成的原生工具呼叫組會排除在外，讓擷取的前綴對 provider 有效。
+- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它擷取有效對話分支的獨立、不可變快照，不改變父代理。未完成的原生工具呼叫組會排除在外，讓擷取的前綴對供應商有效。
 - `creature.capture_context() -> ContextSnapshot` 與 `engine.capture_context(creature) -> ContextSnapshot` 同步轉交給該生物的 agent。
 - `ContextSnapshot` 由 `kohakuterrarium` 匯出。`messages` 與 `provenance` 回傳新解碼的容器，改動它們不會影響快照或父代理。`to_dict()` / `ContextSnapshot.from_dict(data)` 提供可序列化的往返。`conversation()` 建立另一個獨立的 `Conversation`。
-- provenance 記錄來源 agent、分支路徑與檢視、回合與分支 ID、事件水位、工作階段路徑，以及可取得時的模型。它說明上下文從哪裡來，不是指向來源分支的即時參照。
+- provenance 記錄來源 agent、分支路徑與檢視、輪次與分支 ID、事件水位、工作階段路徑，以及可取得時的模型。它說明上下文從哪裡來，不是指向來源分支的即時參照。
 
 ```python
 from kohakuterrarium import ContextSnapshot
@@ -235,7 +235,7 @@ restored = ContextSnapshot.from_dict(serialized)
 side_context = restored.conversation()
 ```
 
-擷取快照本身不呼叫 LLM。預設啟用的 `fork` 子代理在派發時使用一份快照，並要求隔離的 provider（沿用的模型以 `fork()` 回傳不同實例）；沒有這種隔離的 provider 會被拒絕，不會重用。`/btw` 開啟一個保留下來、給使用者看的旁支對話；問題與回答都不會進入父代理的 LLM 輸入。限制、接續、持久化與 `fork_enabled: false` 見[子代理指南](../guides/sub-agents.md#上下文-fork-與-btw)。
+擷取快照本身不呼叫 LLM。預設啟用的 `fork` 子代理在派發時使用一份快照，並要求隔離的供應商（沿用的模型以 `fork()` 回傳不同實例）；沒有這種隔離的供應商會被拒絕，不會重用。`/btw` 開啟一個保留下來、給使用者看的旁支對話；問題與回答都不會進入父代理的 LLM 輸入。限制、接續、持久化與 `fork_enabled: false` 見[子代理指南](../guides/sub-agents.md#fork-與-btw)。
 
 ### `@kt.tool` / `FunctionTool`
 
@@ -279,10 +279,10 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
     `"rejected"`（這一輪沒有執行：agent 已停止或暫停）。
   - `ok: bool`：property，等於 `status == "ok"`。
   - `text: str`：生物說的全部文字，工具呼叫前後的話之間空一行。串流裡的 `TextChunk` 則是模型寫出來的原樣。
-  - `error: str | None`：status 非 ok 時的失敗細節。
+  - `error: str | None`：`status` 不是 ok 時，出了什麼錯。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活動。
   - `activities: list[Activity]`：該輪次的所有非文字事件。
-  - `usage: dict | None`：provider 有回報時的 token 用量。
+  - `usage: dict | None`：供應商有回報時的 Token 用量。
   - `duration_s: float`
   - `error_details: dict`：失敗時除了 `error` 之外知道的事。`refusal` 是模型的服務拒絕了什麼：
     `kind`（`key`、`credit`、`model`、`context` 等）與它的原話 `said`。
@@ -328,8 +328,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
 ## Terrarium 引擎
 
 模組：`kohakuterrarium.terrarium.engine.engine` (re-export 為
-`kohakuterrarium.Terrarium`)。多代理執行期引擎：托管行程內
-所有運行中的生物 (creature)；獨立 agent 就是一張單生物圖。
+`kohakuterrarium.Terrarium`)。多代理執行期引擎：托管程序內
+所有執行中的生物 (creature)；獨立 agent 就是一張單生物圖。
 
 建構：
 
@@ -338,7 +338,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
     命名 (`<creature_id>.kohakutr`)；配方的圖，以及合併或分割產生的圖，以圖命名 (`<graph_id>.kohakutr`)。
   - `data_dir`：其中生物的外掛存放檔案的地方，這些檔案比工作階段活得久；沒有時使用設定目錄。
   - `drive_config`、`drive_registrations`、`drive_store`：見
-    [程式化 Drive](../guides/programmatic-drive.md)。`from_recipe`、`resume` 與 `with_creature` 也接受它們。
+    [從 Python 使用驅力](../guides/programmatic-drive.md)。`from_recipe`、`resume` 與 `with_creature` 也接受它們。
   - `host_resources=False`：其中的生物不能使用屬於整台電腦的東西，例如已安裝的瀏覽器
     (見 [UI 擴充](../guides/ui-extensions.md))。
   - `limits`：一個 `kohakuterrarium.utils.limits.Limits`，也就是帳號可以做什麼。`None` 表示沒有限制。
@@ -348,7 +348,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   參數與 `apply_recipe` 相同。
 - `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None) -> Terrarium`：
   新引擎 + 認領一個已儲存的工作階段 (`SessionStore` 或路徑；
-  `llm` 是選擇器字串或 provider)。`io` 與 `add_creature` 相同；預設不啟動
+  `llm` 是選擇器字串或供應商)。`io` 與 `add_creature` 相同；預設不啟動
   已儲存設定裡的輸入。`workspace_overrides` 給個別生物另一個資料夾，不能和 `pwd` 一起用
   (見[工作階段](../guides/sessions.md))。圖片檔案不見時的做法由 `missing_images` 決定：
   `"warn"`、`"ignore"` 或 `"error"`。
@@ -362,7 +362,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   - `config`：路徑 / `@pkg/...` 參照、`AgentConfig`、`CreatureConfig`，
     或一個已建好的 `Creature` (對已建好的生物傳建構期 kwargs 會拋錯)。
   - `session`：持久化控制：傳路徑就在那個檔案建立 store；
-    `True` 在預設 session 目錄建立
+    `True` 在預設工作階段目錄建立
     (`session_dir`，否則 `KT_SESSION_DIR`，否則設定目錄裡的 `sessions`)；`False` 即使在 autosession 下
     也停用持久化；傳 `SessionStore` 直接掛上；`None` (預設)
     跟隨引擎 (autosession / 圖既有的 store / 不持久化)。
@@ -376,7 +376,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   - `llm` / `strict` / `tools` / `plugins`：契約同 `Agent.build`。
   - `name`：生成時的顯示名稱覆寫。
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`：停止 + 移除；可能觸發
-  圖的自動分割 (`split=False` 讓它保持一張圖)。它的孩子與頻道交給它的創建者；`subtree=True`
+  圖的自動分割 (`split=False` 讓它保持一張圖)。它的孩子與頻道交給它的建立者；`subtree=True`
   會把它底下的全部一起移除。
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`：變更它
   底下可以活著多少生物 (`limit`)，或整條線每一隻的規則 (`first`、`ratio`)。
@@ -388,11 +388,11 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 - `await engine.add_channel(graph, name, description="", *, direct=False, creator=None, closed=None) -> ChannelInfo`
 - `await engine.update_channel(graph, name, *, description=None, closed=None) -> ChannelInfo`：
-  `None` 表示不變。關閉的頻道只有創建者那一方與特權生物能加入成員。
+  `None` 表示不變。關閉的頻道只有建立者那一方與特權生物能加入成員。
 - `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能觸發自動分割。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
-  跨圖連接會自動合併 (環境取聯集、session store 合併)。
+  跨圖連接會自動合併 (環境取聯集、工作階段儲存合併)。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：
   可能觸發自動分割 (兩側各拿到一份 store 副本)。
 - `engine.environment(graph) -> Environment`：圖的即時環境公開
@@ -412,7 +412,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
   生態瓶型的 store。
 - `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`：
-  把已儲存的工作階段恢復進這個運行中的引擎；回傳 `graph_id`。儲存的 id 只要
+  把已儲存的工作階段恢復進這個執行中的引擎；回傳 `graph_id`。儲存的 id 只要
   沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
 - `await engine.attach_session(graph, store)`：把一個
   `SessionStore` 掛到圖上 (傳路徑則就地建立)。
@@ -430,7 +430,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`
 - `engine.list_output_wiring(creature) -> list[dict]`
 - `engine.set_limits(limits)` / `engine.set_host_resources(allowed)`：變更建構時的設定。
-- `engine.drives`：它的 [Drive 執行環境](../guides/programmatic-drive.md)；Drive 關閉時為 `None`。
+- `engine.drives`：它的 [從 Python 使用驅力](../guides/programmatic-drive.md)；Drive 關閉時為 `None`。
 - `await engine.wire_output_sink(creature, sink) -> str` / `await engine.unwire_output_sink(creature, sink_id) -> bool`
 
 可觀測性：
@@ -487,7 +487,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 ## Creature
 
 模組：`kohakuterrarium.terrarium.creature.host` (re-export 為
-`kohakuterrarium.Creature`)。引擎對一隻運行中 agent 的 handle。
+`kohakuterrarium.Creature`)。引擎對一隻執行中 agent 的 handle。
 由 `add_creature` / `with_creature` 回傳；不直接建構。
 
 屬性：`creature_id`、`name`、`agent: Agent`、`graph_id`、
@@ -553,7 +553,8 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 - `reader.search(query, *, mode="fts", k=10, agent=None) -> list[SearchResult]`：
   `mode` 是 `"fts"` (文字)、`"semantic"` (向量，建過才有)、`"hybrid"` (兩者) 或
   `"auto"`；沒有索引的工作階段不會有結果。
-- `reader.index() -> int`：臨時替 `search` 建 FTS 索引。
+- `reader.index() -> int`：臨時替 `search` 建 FTS 索引，寫在工作階段旁邊
+  `.kt-search` 裡單獨的檔案。
 - `reader.close()`：或用 `with SessionReader(...) as r:`。
 
 ```python
@@ -577,7 +578,7 @@ with kt.SessionReader("runs/student-42.kohakutr") as r:
 - `await Terrarium.resume(store_or_path, ...)`：
   從已儲存的工作階段建一個新引擎。
 - `await engine.adopt_session(store_or_path, ...) -> str`：
-  恢復進運行中的引擎。
+  恢復進執行中的引擎。
 - `await engine.shutdown()` 會關閉引擎建立的每個 store
   (檔案不會再卡在 `status: "running"`)。
 
@@ -652,9 +653,9 @@ for pkg in packages.list_packages():
 ## Browser
 
 模組：`kohakuterrarium.browser`，惰性門面 (PEP 562)：import 它不會載入任何
-子模組，也絕不會 import Playwright。它是 `browser` 插件背後的執行環境，可以
+子模組，也絕不會 import Playwright。它是 `browser` 外掛背後的執行環境，可以
 單獨使用；見
-[guides/browser](../guides/browser.md#在你自己的工具或程式碼裡使用瀏覽器)。
+[瀏覽器](../guides/browser.md#在你自己的工具或程式碼裡使用瀏覽器)。
 
 工作階段與讀取：
 
@@ -668,7 +669,7 @@ for pkg in packages.list_packages():
   `reach() -> Reach` 說明網頁以外還能打開什麼；不給時全部可以。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：
   在一個工作階段其他操作看不到的暫時分頁中載入 `url`，以資料形式回傳。
-  URL 檢查、代理與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與工作階段共用
+  URL 檢查、agent 與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與工作階段共用
   cookie、儲存空間、快取與 service worker。
 - `await read_page(url, options=None, *, external_check=None, max_chars=1_000_000, driver=None) -> PageRead`：
   同上，但用自己的瀏覽器，並在回傳前關閉它。和 `BrowserSession` 一樣，除了 `external_check`
@@ -685,20 +686,20 @@ for pkg in packages.list_packages():
   `text`（`document.body.innerText`）、`html_truncated`、`text_truncated`。
   `options.secrets` 中設定的密鑰以及頁面密碼欄位的值會從每一項中遮蔽；除此之外內容都是不受信任的
   頁面文字。
-- `BrowserOptions`：插件 options 的凍結 dataclass；
+- `BrowserOptions`：外掛 options 的凍結 dataclass；
   `BrowserOptions.from_mapping(dict)` 驗證一般資料。
 - `BrowserResult`：面向 agent 的操作（`navigate`、`snapshot`、`act`、
   `screenshot`、`evaluate`、`tab_*`）的回傳值；`text` 是替模型排好的文字。
 
 Agent 共用的工作階段：
 
-- `BROWSER_SERVICE`：插件發布時用的 `runtime_services` 鍵（`"browser"`）。
+- `BROWSER_SERVICE`：外掛發布時用的 `runtime_services` 鍵（`"browser"`）。
 - `BrowserAccess`：具有 `session` 與
   `await prepare(context) -> BrowserSession` 的協定，`prepare` 會執行發布者
   的逐次呼叫檢查。
 - `browser_access(context) -> BrowserAccess | None`
 - `await agent_session(context) -> BrowserSession | None`：一次工具呼叫所用的
-  agent 工作階段；沒有載入 browser 插件時為 `None`。
+  agent 工作階段；沒有載入 browser 外掛時為 `None`。
 
 型別化錯誤（都是 `BrowserError(KTError)`）：`BrowserUnavailableError`
 （缺少 Playwright 或 Chromium）、`BrowserLaunchError`、`BrowserClosedError`、
@@ -740,7 +741,7 @@ Agent 包裝器：
   短命版：每次呼叫一個全新的 agent，用完即毀。
   兩者也接受 `Terrarium` 的 `drive_*` 參數，用於私有的引擎。
 - `step(creature) -> ResidentStep`：生態瓶裡的一隻生物。不會被關閉，
-  保有自己的對話和 session。
+  保有自己的對話和工作階段。
 - `.returns(kind, *, tries=3)`：這三種和以它們結尾的 sequence 都有。答案讀成
   `kind`，也就是 pydantic 模型或 pydantic 能檢查的型別。格式不對時請生物重答；
   答了 `tries` 次還不行就拋 `TurnError`。
@@ -774,7 +775,7 @@ Agent 包裝器：
 帶紀錄的執行：
 
 - `await flow.trace(x) -> Trace`：`value` (失敗時拋出原因)、`ok`、`error`、
-  `steps`、`tokens`、`usage` (token 與花費，含子代理)、`duration_s`；
+  `steps`、`tokens`、`usage` (Token 與花費，含子代理)、`duration_s`；
   `str(trace)` 每一步一行。
 - `flow.stream(x)`：產出 `StepEvent(step, event)`，`event` 是 `TurnEvent`，
   最後是 `FlowEnded(trace)`。
@@ -802,7 +803,7 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `validate.terrarium_config(path) -> TerrariumConfig`：terrarium
   配方能解析。
 - `validate.llm(selector=None) -> str`：選擇器能解析且
-  provider 能建構 (檢查憑證，不碰網路)；回傳標準的
+  供應商能建構 (檢查憑證，不碰網路)；回傳標準的
   `provider/name[@variations]` 識別字。會拋
   `LLMNotConfiguredError` / `ValueError`。
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
@@ -836,7 +837,7 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 模組：`kohakuterrarium.testing`。
 
 - `ScriptedLLM(script: list[ScriptEntry] | list[str] | None = None)`
-  (模組 `kohakuterrarium.testing.llm`)，確定性的 provider。
+  (模組 `kohakuterrarium.testing.llm`)，確定性的供應商。
   **優先直接注入**：每個建構入口都接受實例的 `llm=`：
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。
@@ -852,7 +853,7 @@ await kt.validate.ping("openai/gpt-6.2-sol")
   `with_session`、`with_output`、`with_named_output`、`with_ephemeral`、`build()`)。
   `TestTerrariumBuilder` 對引擎做同樣的事。
 - `install_llm_seam`、`real_llm_providers`、`LLM_FACTORY_TARGETS`、`RealProviderBlocked`：
-  把測試裡的每個 provider 換成 `ScriptedLLM`。
+  把測試裡的每個供應商換成 `ScriptedLLM`。
 
 `bootstrap.llm.create_llm_provider` +
 `bootstrap.agent_init.create_llm_provider` 這個 monkeypatch 縫
@@ -873,13 +874,13 @@ await agent.stop()
 
 ## 另見
 
-- 使用指南：[程式化使用](../guides/programmatic-usage.md)、
+- 使用指南：[從 Python 使用](../guides/programmatic-usage.md)、
   [組合](../guides/composition.md)、
   [工作階段](../guides/sessions.md)、[套件](../guides/packages.md)、
-  [studio](../guides/studio.md)、[自訂模組](../guides/custom-modules.md)、
+  [Studio](../guides/studio.md)、[自訂模組](../guides/custom-modules.md)、
   [外掛](../guides/plugins.md)。
-- 教學：[第一次 Python 嵌入](../tutorials/first-python-embedding.md)。
-- 參考：[cli](cli.md)、[http](http.md)、
+- 教學：[第一次從 Python 使用](../tutorials/first-python-embedding.md)。
+- 參考：[命令列參考](cli.md)、[HTTP API](http.md)、
   [設定檔](configuration.md)、[內建模組](builtins.md)、
   [外掛 hook](plugin-hooks.md)。
 - 可執行腳本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)，

@@ -17,7 +17,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 - ✅：已在 UI 提供，無須離開桌面 app。
 - ⚠️：部分支援；UI 涵蓋常用路徑，少數邊緣場景仍需 CLI（見 *備註*）。
-- 🔧：刻意保持 CLI-only（部署 / 維運）。UI 刻意不暴露。
+- 🔧：只有命令列有（部署、維運用），網頁不提供。
 
 ## 身份 / 設定
 
@@ -33,14 +33,14 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt login <openai/anthropic/...>` | 設定 → 供應商 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |
-| `kt config spawn show/set` | 設定 → **生物執行** → 生成生物的空間 | ✅ |
-| `kt config node show/set` | 設定 → **生物執行** → 生物在哪裡執行 | ✅ |
-| `kt config logs show/set` | 設定 → **軟體** → 記錄檔 | ✅ |
+| `kt config spawn show/set` | 設定 → **行為** → 生物能生成多少生物 | ✅ |
+| `kt config node show/set` | 設定 → **行為** → **進階** → 生物在哪裡執行 | ✅ |
+| `kt config logs show/set` | 設定 → **檔案** → 日誌檔案 | ✅ |
 | `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
-| `kt config show / path` | 設定 → **儲存** → 檔案表格 | ✅ |
-| `kt config edit <name>` | 設定 → 儲存 → 列 **編輯** | ✅ |
-| `kt setup` | 設定 → **設定與導覽** | ✅ |
-| `kt config drive` | 設定 → 生物執行 → **驅力種類** | ✅ |
+| `kt config show / path` | 設定 → **檔案** → 檔案表格 | ✅ |
+| `kt config edit <name>` | 設定 → 檔案 → 列 **編輯** | ✅ |
+| `kt setup` | 設定 → **認識 KT** | ✅ |
+| `kt config drive` | 設定 → 行為 → **進階** → **驅力** | ✅ |
 
 ## 工作階段（Sessions）
 
@@ -77,23 +77,23 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt self-update` | 設定 → **軟體** | ✅ |
-| `kt self-update --channel/--feed-url/--pin` | 設定 → 軟體 → 發佈來源 | ✅ |
-| `kt self-update --check-only / --dry-run` | 設定 → 軟體 → **檢查更新** | ⚠️（無 dry-run UI；罕見到保留 CLI-only） |
+| `kt self-update` | 設定 → **版本與更新** | ✅ |
+| `kt self-update --channel/--feed-url/--pin` | 設定 → 版本與更新 → 發佈來源 | ✅ |
+| `kt self-update --check-only / --dry-run` | 設定 → 版本與更新 → **檢查更新** | ⚠️（無 dry-run UI；罕見到保留 CLI-only） |
 | `kt self-uninstall` | 沒有：它會結束顯示頁面的伺服器 | 🔧 |
 
 ## 關於 / 診斷
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt --version --verbose` | 設定 → **軟體** → 詳細資訊 | ✅ |
-| `kt serve logs --follow --lines` | 設定 → 軟體 → **檢視伺服器日誌** | ✅ |
-| `kt serve status` | 設定 → 軟體 → 詳細資訊 | ✅ |
+| `kt --version --verbose` | 設定 → **版本與更新** → 詳細資訊 | ✅ |
+| `kt serve logs --follow --lines` | 設定 → 版本與更新 → **查看日誌** | ✅ |
+| `kt serve status` | 設定 → 版本與更新 → 詳細資訊 | ✅ |
 | `kt serve start/stop/restart` | app **本身就是** daemon；隱式執行 | ✅ |
-| `kt doctor` | 設定 → **檢查** 列出對外開放和不問就執行的事；模型與資料夾的檢查只在 CLI | ⚠️ |
+| `kt doctor` | 設定 → **安全檢查** 列出對外開放和不問就執行的事；模型與資料夾的檢查只在 CLI | ⚠️ |
 | `kt serve at-login` | 設定 → **啟動** | ✅ |
-| `kt serve tunnel` | 設定 → **在外面使用** | ✅ |
-| `kt mcp-serve` | 設定 → 在外面使用 → **agent** | ✅ |
+| `kt serve tunnel` | 設定 → **手機與遠端** | ✅ |
+| `kt mcp-serve` | 設定 → 手機與遠端 → **agent** | ✅ |
 | `kt shims` | 設定 → 桌面應用程式 → **終端機指令** | ✅ |
 
 ## Lab / 多節點
@@ -119,6 +119,6 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 ## 另請參閱
 
 - [前端版面](frontend-layout.md)：工作階段的各個頁面，以及可以在聊天旁邊打開的內容。
-- [App update](app-update.md)：完整更新流程內部細節。
-- [Serving 指南](serving.md)：daemon 的串接方式。
+- [應用更新](app-update.md)：完整更新流程內部細節。
+- [用伺服器提供 KT](serving.md)：daemon 的串接方式。
 - [`kt --help`](../reference/cli.md)：終端機側參考。

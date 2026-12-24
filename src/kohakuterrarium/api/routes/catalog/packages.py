@@ -31,7 +31,6 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
     install_identity,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import (
     is_package_name,
@@ -56,6 +55,8 @@ from kohakuterrarium.utils.logging import get_logger
 _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 

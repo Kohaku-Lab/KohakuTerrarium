@@ -2,7 +2,14 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
-import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
+import {
+  endLeftOpen,
+  noneRuns,
+  readSummary,
+  rowFor,
+  runningRow,
+  writerOf,
+} from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
@@ -1613,6 +1620,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
       status,
+      over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
     }
     const existing = rowFor(result, round, status)
@@ -2276,6 +2284,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // them as "running" rather than "done with no result". A missing
   // terminal means *still running*; the backend emits a terminal (real
   // or synthetic) once the job is actually done or interrupted.
+
+  endLeftOpen(result)
 
   // Clean up empty parts
   for (const msg of result) {
@@ -3719,10 +3729,15 @@ const _chatStoreOptions = {
       if (generation !== this._instanceGeneration) return
       this._historyLoaded = true
       if (this._wsBuffer) {
-        for (const data of this._wsBuffer) {
-          this._onMessage(data)
-        }
+        const frames = this._wsBuffer
         this._wsBuffer = []
+        for (const data of frames) {
+          try {
+            this._onMessage(data)
+          } catch (err) {
+            console.error("A frame could not be shown:", err)
+          }
+        }
       }
       this._askQueueAgain()
       // A message that comes before the answer would leave what was asked to the background.
@@ -7570,6 +7585,7 @@ const _chatStoreOptions = {
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
       if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
+      if (controller.kind === "saved" || payload.compacting === false) noneRuns(records || [])
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)
       }

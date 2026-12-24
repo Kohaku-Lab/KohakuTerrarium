@@ -1,47 +1,51 @@
 ---
-title: 撰写生物
-summary: 提示词设计、工具与子代理选择、LLM 配置文件选用，以及把生物发布为可重用包。
+title: 做一只生物
+summary: 一只生物由哪些文件组成：提示词、工具、子代理、模型，怎么从现成的生物改起，以及怎么给别人用。
 tags:
   - guides
   - creature
   - authoring
 ---
 
-# 生物
+# 做一只生物
 
-给想要撰写、自定义或封装独立 agent 的读者。
+这一页说明怎么做一只自己的生物，或修改现成的，再分享给别人。
 
-**生物**是一个自包含的 agent：拥有自己的控制器、工具、子代理、触发器、提示词与 I/O。一只生物可以独立运行（`kt run path/to/creature`）、继承自另一只生物，或封装在包中发布。它永远不会知道自己是否身处某个生态瓶中。
+**生物**是一只独立的 Agent，有自己的模型、工具、子代理、触发器、提示词和输入输出。它可以单独运行（`kt run path/to/creature`），可以从另一只生物改起，也可以放进包给别人。同一只生物放进生态瓶也不用改。
 
-概念预习：[什么是 agent](../concepts/foundations/what-is-an-agent.md)、[组合 agent](../concepts/foundations/composing-an-agent.md)、[模块索引](../concepts/modules/README.md)。
+相关的概念：[什么是 Agent](../concepts/foundations/what-is-an-agent.md)、[组合 Agent](../concepts/foundations/composing-an-agent.md)、[模块索引](../concepts/modules/README.md)。
 
 ## 在哪里设置
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 做一只新生物 | **Studio** → **新建** → **一个生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
+| 做一只新生物 | **Studio** → **新建** → **一只生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
 | 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
 | 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
 | 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的设置（`alt+5`）的 **这个会话** 部分 | |
 
-## 结构
+<a id="结构"></a>
 
-一只生物存在于一个文件夹中：
+## 有哪些文件
+
+一只生物就是一个文件夹：
 
 ```
 creatures/my-agent/
-  config.yaml            # 必填
+  config.yaml            # 一定要有
   prompts/
-    system.md            # 由 system_prompt_file 引用
-    context.md           # 由 prompt_context_files 引用
-  tools/                 # 可选的自定义工具模块 (惯例)
-  subagents/             # 可选的自定义子代理设置 (惯例)
-  memory/                # 可选的文字 / Markdown 记忆文件 (惯例)
+    system.md            # 写在 system_prompt_file
+    context.md           # 写在 prompt_context_files
+  tools/                 # 自己写的工具（可以没有）
+  subagents/             # 自己写的子代理设置（可以没有）
+  memory/                # 文字或 Markdown 的记忆文件（可以没有）
 ```
 
-查找顺序为：`config.yaml` → `config.yml` → `config.json` → `config.toml`。环境变量插值（`${VAR}` 或 `${VAR:default}`）可在 YAML 任意位置使用。子文件夹名称只是惯例：loader 会依每个 `module:` 路径相对于代理文件夹解析，但并不会自动扫 `tools/` 或 `subagents/`。
+配置文件依次找 `config.yaml`、`config.yml`、`config.json`、`config.toml`。任何地方都可以用环境变量（`${VAR}` 或 `${VAR:default}`）。子文件夹的名称只是习惯：KT 不会自动加载 `tools/` 或 `subagents/` 里的东西，要在设置里用 `module:` 写出路径，路径从生物的文件夹算起。
 
-### 最小设置
+<a id="最小设置"></a>
+
+### 最简单的设置
 
 ```yaml
 name: my-agent
@@ -54,11 +58,13 @@ tools:
   - bash
 ```
 
-每个字段都对应到 `AgentConfig` dataclass。任务导向索引请见[设置](configuration.md)；完整字段请见 [reference/configuration](../reference/configuration.md)。
+照要做的事找，看[配置文件](configuration.md)；每个字段的说明在[配置文件参考](../reference/configuration.md)。
 
-## 继承
+<a id="继承"></a>
 
-可将既有生物作为基底重用：
+## 从另一只生物改起
+
+用 `base_config` 写出要从哪一只改起：
 
 ```yaml
 name: my-swe
@@ -66,40 +72,42 @@ base_config: "@kt-biome/creatures/swe"
 controller:
   reasoning_effort: high
 tools:
-  - name: my_tool          # 新工具，会附加进去
+  - name: my_tool          # 新的工具，会加进去
     type: custom
     module: ./tools/my_tool.py
     class: MyTool
 ```
 
-规则：所有字段都遵循同一套统一模型：
+你写的和原来的这样合在一起：
 
-- **纯量**：子层覆盖父层。
-- **字典**（`controller`、`input`、`output`、`history`、`compact`……）：浅层合并。
-- **以识别键为准的列表**（`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：依 `name` 做 union。若名称冲突，**子层胜出**，并原地取代基底项目。没有 `name` 的项目则直接串接。
-- **提示词文件**：`system_prompt_file` 会沿着继承链串接；行内 `system_prompt` 最后附加。
-- `base_config` 可解析 `@pkg/...`、`creatures/<name>`（往上寻找项目根目录），或相对路径。
+- **单一的值**：用你写的。
+- **一组设置**（`controller`、`input`、`output`、`history`、`compact`……）：只换掉你写到的字段。
+- **列表**（`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：加在一起。`name` 相同的用**你写的**，位置不变；没有 `name` 的接在后面。
+- **提示词**：每一层的 `system_prompt_file` 依次接起来，直接写的 `system_prompt` 放在最后。
+- `base_config` 可以是 `@pkg/...`、`creatures/<name>`（往上找项目的根目录），或相对路径。
 
-有两个命令可用来退出默认继承：
+不想要原来的内容时，有两种写法：
 
 ```yaml
-# 1. 完全丢弃某个继承字段，然后从头定义
+# 1. 不要原来的某个字段，自己从头写
 no_inherit: [tools, plugins]
 tools:
   - { name: read, type: builtin }
 
-# 2. 取代整条继承来的提示词链（是
-#    no_inherit: [system_prompt, system_prompt_file] 的语法糖）
+# 2. 不要原来的提示词（等于
+#    no_inherit: [system_prompt, system_prompt_file]）
 prompt_mode: replace
 system_prompt_file: prompts/brand_new.md
 ```
 
-### 何时使用 `prompt_mode: replace`
+<a id="何时使用-prompt_mode-replace"></a>
 
-这对**生态瓶中的生物**特别有用：它们可能继承同一个基底 persona，但需要完全不同的语气。
+### 什么时候用 `prompt_mode: replace`
+
+好几只生物从同一只改起，但说话方式和职责完全不同时，例如团队里的专家：
 
 ```yaml
-# 生态瓶中的生物，把 OOTB 生物重新用途化为团队专家
+# 把现成的生物改成团队里的专家
 creatures:
   - name: reviewer
     base_config: "@kt-biome/creatures/swe"
@@ -108,11 +116,13 @@ creatures:
       You are the team's lead reviewer. Speak only to approve or reject, with one-line reasoning.
 ```
 
-默认值（`prompt_mode: concat`）适合用在：你想扩展基底提示词，而不是取代它，尤其当它代表的是某种通用契约时。
+默认是 `prompt_mode: concat`，接在原来的提示词后面，适合只想多加几句的时候。
 
-### 覆盖与扩展列表项目
+<a id="覆盖与扩展列表项目"></a>
 
-以 `name` 发生冲突时，子层项目会胜出：
+### 换掉或加上一项
+
+`name` 相同时，用你写的：
 
 ```yaml
 base_config: "@kt-biome/creatures/general"
@@ -120,11 +130,11 @@ tools:
   - { name: bash, type: custom, module: ./tools/safe_bash.py, class: SafeBash }
 ```
 
-子层的 `bash` 会原地取代基底的 `bash`；其他继承来的工具则会保留。
+这里换掉的只有 `bash`，其他工具都还在。
 
 ## 提示词文件
 
-请将 system prompt 放在 Markdown 中。里面只放**人格与指引**；工具栏表、调用语法与完整工具文档都会自动聚合。
+系统提示词写在 Markdown 文件里，只写**它是谁、怎么做事**。工具列表、调用的写法和说明，KT 会自己加上。
 
 ```markdown
 <!-- prompts/system.md -->
@@ -132,7 +142,7 @@ You are a focused SWE agent. Use tools immediately rather than narrating.
 Prefer minimal diffs. Validate before declaring done.
 ```
 
-模板变量来自 `prompt_context_files`：
+可以用变量，内容来自 `prompt_context_files`：
 
 ```yaml
 prompt_context_files:
@@ -140,7 +150,7 @@ prompt_context_files:
   today:       memory/today.md
 ```
 
-在 `system.md` 中：
+在 `system.md` 里这样用：
 
 ```
 ## Style guide
@@ -150,28 +160,28 @@ prompt_context_files:
 {{ today }}
 ```
 
-KT 会自动加上生物需要知道的事：它的工具、运行方式与工作文件夹。请不要自行重复这些内容。KT 不会读取 `AGENTS.md` 或 `CLAUDE.md`；需要时请开启 kt-biome 的 `context_files` 插件。
+生物该知道的运行方式、工具和工作文件夹，KT 都会加上，不要自己再写一次。KT 不会读 `AGENTS.md` 或 `CLAUDE.md`；需要的话，打开 kt-biome 的插件 `context_files`。
 
 ## 提示词里放多少工具说明
 
-- `tool_doc_mode: standard`（默认）：模型看到每个工具的名称、一行说明与参数 schema；需要时由控制器用 `info` 工具加载完整文档。
-- `tool_doc_mode: full`：每个工具的用法都先放进提示词（提示词较大，来回较少）。只想对一个工具这样做时，在那个 `tools:` 条目写 `doc_mode: full`。
+- `tool_doc_mode: standard`（默认）：模型看到每个工具的名称、一行说明和参数，需要时再用 `info` 工具读完整的说明。
+- `tool_doc_mode: full`：把每个工具的用法都写进提示词，提示词比较长，但不用再查。只想对一个工具这样做，在它的 `tools:` 项目写 `doc_mode: full`。
 
-除非你要把每个工具的说明都写在提示词里，否则用 `standard`。
+一般用 `standard` 就好。
 
-程序性的 skill 和工具文档是分开的。找到的包 skill 默认停用，由生物用 `skills:` 打开；提示词只得到一份有字节上限的 skill 索引，不会放入每份 `SKILL.md` 的全文。
+技能（skill）和工具说明是两回事。包里的技能默认不打开，要在生物的 `skills:` 写出来。提示词里只有一份简短的列表，不会放进整份 `SKILL.md`。
 
-skill 是一个放着 `SKILL.md` 的文件夹：两行 `---` 之间写 `name` 和 `description`，接着是正文。模型靠 `description` 决定要不要用，所以什么时候该用要写在那里。skill 可以放在生物的 `prompts/skills/`、项目或用户的 [skill 文件夹](configuration.md#怎么选择生物会扫描哪些-skill-目录)，或包里（[例子](../tutorials/first-package.md#第-5-步技能)）。
+技能是一个放着 `SKILL.md` 的文件夹：两行 `---` 之间写 `name` 和 `description`，接着是正文。模型靠 `description` 决定要不要用，所以什么时候该用要写在那里。技能可以放在生物的 `prompts/skills/`、项目或用户的 [技能文件夹](configuration.md#怎么选择从哪些文件夹找技能)，或包里（[例子](../tutorials/first-package.md#第-5-步技能)）。
 
-用 `skill`、`info` 或 `/<skill-name>` 加载从文件读取的 skill 时，会附上它的绝对目录。它附带的参考资料、脚本与素材以那个目录为准，工具调用请用绝对路径。明确写出的项目相对路径仍指项目；加载 skill 不会改变工作目录。`/skill show <name>` 显示同样的说明。附带文件只在需要时读取。
+加载技能时，KT 会附上它所在的文件夹。它带的参考数据、脚本和素材都从那个文件夹算起，用工具打开时请写完整路径；工作文件夹不会改变。`/skill show <name>` 显示同样的内容。
 
-`skill` 工具也能不加载内文就找 skill。`skill()` 浏览已启用且模型看得到的 skill；`skill(query="...")` 要求每个以空白分开的字都出现在完整名称或说明里（不分大小写，名称完全相同的排最前）。隐藏与停用的 skill 不列出；每个条目一行，完整名称加上截短的说明，并附总数与下一页的调用；`offset`（默认 0）与 `limit`（默认 10，最多 50）分页。加上 `name` 与选用的 `arguments` 就是使用一个 skill。提示词里的索引放不下时，会提示改用浏览与搜索。
+生物也可以先找再用：`skill()` 列出打开的技能，`skill(query="...")` 找名称或说明里有这些字的，每个字都要出现，不分大小写。每个一行，用 `offset`（默认 0）和 `limit`（默认 10，最多 50）翻页。隐藏和没打开的不会列出。写上 `name` 就是使用它，还可以加 `arguments`。列表太长、提示词放不下时，会提示生物用这个方法找。
 
-`paths` 条件符合的 skill 还会在用户的消息旁边加入一段关于工作文件夹的简短提示。模型只收到一次：上下文里还有同样的提示时，不会再加入。
+技能写了 `paths`，而工作文件夹符合时，会在你的消息旁边加一小段提示。同样的提示还在对话里时，不会再加一次。
 
 ### 技能的按语言描述
 
-`SKILL.md` 的 front matter 可用 `description_i18n` 提供按界面语言的描述（键为界面 locale，例如 `zh-CN`、`zh-TW`）：
+`SKILL.md` 开头可以用 `description_i18n` 写各种语言的说明，例如 `zh-CN`、`zh-TW`：
 
 ```yaml
 ---
@@ -183,46 +193,46 @@ description_i18n:
 ---
 ```
 
-`/` 菜单按当前界面语言挑选项目；该语言缺少（或整个字段缺少）时退回 `description`。任意字符串 locale 键都会保留；格式不正确的值（`description_i18n` 不是映射、值不是字符串、空键或空值）会被忽略。此字段只由命令列表（command inventory）返回：技能索引与模型看到的内容仍使用 `description`。
+`/` 菜单会用你的界面语言；没有那个语言时用 `description`。格式不对的会略过。这只影响菜单，模型看到的一直是 `description`。
 
 ## 工具格式
 
-它控制 LLM 输出工具调用（以及框架命令调用）时所用的语法。这会同时影响 parser 与 system prompt 中的 framework-hints 块。
+模型怎么写出工具调用，由 `tool_format` 决定。KT 会依它解读，也会把对应的写法告诉模型。
 
-以下是 `bash` 调用、`command=ls` 的具体例子：
+以 `bash` 运行 `ls` 为例：
 
-- `bracket`：以 `[/name]` 开始、`[name/]` 结束，参数用 `@@key=value` 行表示：
+- `bracket`：用 `[/name]` 开始、`[name/]` 结束，参数写成 `@@key=value`：
   ```
   [/bash]
   @@command=ls
   [bash/]
   ```
-- `xml`：标准的带属性标签形式：
+- `xml`：和 XML 标签一样：
   ```
   <bash command="ls"></bash>
   ```
-- `native`（默认）：供应商原生 function calling（OpenAI / Anthropic tool use）。LLM 不输出文字块，而由 API 以结构化方式携带调用。
-- dict：自定义分隔符（见 [configuration reference：`tool_format`](../reference/configuration.md)）。
+- `native`（默认）：用供应商自己的工具调用（OpenAI、Anthropic 等），模型不用写出特别的文字。
+- 自己定义开头和结尾，见[配置文件参考：`tool_format`](../reference/configuration.md)。
 
-三种格式可以互换，选择最适合你模型的即可。`native` 在主流供应商上通常最稳定；`bracket` 则几乎到处都能用，包括本机模型。
+大多数模型用 `native` 最稳定。模型或供应商不支持时（例如某些本机模型），用 `bracket`。
 
 ## 工具与子代理
 
 ```yaml
 tools:
-  - read                              # 简写 = 内置
+  - read                              # 只写名称 = 内置的
   - bash
-  - name: my_tool                     # 自定义 / 包工具
+  - name: my_tool                     # 自己写的，或包里的
     type: custom
     module: ./tools/my_tool.py
     class: MyTool
   - name: web_search
     options:
       backend: duckduckgo
-  # 把通用触发器暴露成 setup 工具：LLM 可以在运行中调用这个
-  # 工具名称来安装它。框架用 `CallableTriggerTool` 包装触发器
-  # 类；说明前面会加上「**Trigger**: 」，让 LLM 知道这是安装
-  # 长期存在的东西，而不是立即做一件事。
+  # 让生物可以在运行中自己装上这个触发器：
+  # 它会多一个这个名称的工具，说明前面写着
+  # “**Trigger**: ”，表示装上之后会一直在，
+  # 而不是做一次就结束。
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }
@@ -239,11 +249,11 @@ subagents:
       budget_inherit: true
 ```
 
-可安装的触发器由每只生物自己打开：没有任何 `type: trigger` 项目的生物，无法在运行中安装触发器。每个通用 `BaseTrigger` 子类都声明自己的 `setup_tool_name`（例如 `add_timer`）、`setup_description` 与 `setup_param_schema`。要自己写，见[自定义模块](custom-modules.md)的触发器一节。
+要像这样写了 `type: trigger`，生物才能在运行中装上触发器。每种触发器都说明自己的工具名称（`setup_tool_name`，例如 `add_timer`）、说明和参数。要自己写，见[自定义模块](custom-modules.md)。
 
-完整的工具与子代理目录见 [reference/builtins](../reference/builtins.md)；自己写见[自定义模块](custom-modules.md)。
+所有内置的工具和子代理，见[内置功能参考](../reference/builtins.md)；自己写，见[自定义模块](custom-modules.md)。
 
-供应商有原生工具时，有些工具不列在这里也会出现。例如使用 Codex 的生物会自动得到 `image_gen`，除非用 `disable_provider_tools` 关掉。
+有些供应商自己带着工具，没有写在这里也会有。例如用 Codex 的生物会有 `image_gen`；不想要，就写在 `disable_provider_tools`。
 
 ## 触发器
 
@@ -262,84 +272,90 @@ triggers:
     class: WebhookTrigger
 ```
 
-内置类型：`timer`、`context`、`channel`、`custom`、`package`。需要时钟对齐的 scheduler 时，请改用 `add_schedule` setup 工具 (见 [工具与子代理](#工具与子代理))。模块文档：[concepts/modules/trigger](../concepts/modules/trigger.md)。
+可以用的种类：`timer`、`context`、`channel`、`custom`、`package`。要在固定的钟点运行，用 `add_schedule`（见[工具与子代理](#工具与子代理)）。触发器怎么运作，见[概念：触发器](../concepts/modules/trigger.md)。
 
 ## 启动触发器
 
-会在生物启动时触发一次：
+生物启动时运行一次：
 
 ```yaml
 startup_trigger:
   prompt: "Review the project status and plan today's work."
 ```
 
-## 终止条件
+<a id="终止条件"></a>
+
+## 什么时候停止
 
 ```yaml
 termination:
   max_turns: 20
-  max_duration: 300          # 秒
-  idle_timeout: 60           # 只在等待的秒数
+  max_duration: 300          # 最多运行几秒
+  idle_timeout: 60           # 没事做时等几秒
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
-只要任一条件达成，代理就会停止。`keywords` 会对控制器输出做子字符串比对。
+只要符合一项，生物就会停止。`keywords` 是在模型的回答里找这些字。
 
-如果要的不是停止条件，而是父代理与子代理共享的轮次上限，在生物上用 `max_iterations`，在子代理上用 `budget_*` 选项。
+想限制的是轮数，而且要和子代理合起来算，用生物的 `max_iterations`，和子代理的 `budget_*`。
 
 ## Session key
 
-在同一个程序里用 `Agent.build` 创建的生物，写了同一个 `session_key` 就共用同一个 `Session`（memory 笔记 + 频道）：
+在同一个程序里用 `Agent.build` 创建的生物，写了相同的 `session_key`，就共用同一个 `Session`（记忆和频道）：
 
 ```yaml
 session_key: shared_workspace
 ```
 
-没有设置时，生物用自己的 `Session`；`kt run`、网页与应用里的生物不论设置什么，一律用自己的。在生态瓶中，每只生物都有自己的私有 `Session` 与共享 `Environment`；见 [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md)。
+没有写时各用各的。用 `kt run`、网页或应用运行的生物，不管怎么写都是各用各的。在生态瓶里，每只生物有自己的 `Session`，大家共用一个 `Environment`；见[概念：会话与 Environment](../concepts/modules/session-and-environment.md)。
 
-## 框架命令
+<a id="框架命令"></a>
 
-控制器可以输出内嵌命令直接与框架沟通（不需工具来回）。这些命令写在提示词的 framework-hints 块。
+## 模型可以用的命令
 
-它们存在于文本形式的 `tool_format`（bracket、XML），与它共享语法；`native` 的生物改用 `info` 与 `skill` 工具。以下是 bracket 例子，占位处以裸识别字表示：
+用 bracket 或 XML 格式时，模型可以在回答里直接写命令给 KT。有哪些，KT 会写在提示词里。
 
-- `[/info]tool_or_subagent[info/]`：需要时加载完整文档。
-- `[/read_job]job_id[read_job/]`：读取后台作业的输出（内文接受 `--lines N` 与 `--offset M`）。
-- `[/jobs][jobs/]`：列出运行中的作业与其 ID。
-- `[/wait]job_id[wait/]`：这一轮等到后台作业完成。
-- `[/skill]skill_name [args][skill/]`：明确使用一个 skill。
+用 `native` 时没有这些，改用 `info` 和 `skill` 工具。以 bracket 格式为例：
 
-命令名称与工具名称共享同一个命名空间；读取作业输出的命令叫 `read_job`，就是为了不和读文件工具 `read` 冲突。
+- `[/info]tool_or_subagent[info/]`：读完整的说明。
+- `[/read_job]job_id[read_job/]`：读后台任务的输出（可以加 `--lines N` 和 `--offset M`）。
+- `[/jobs][jobs/]`：列出正在运行的工作。
+- `[/wait]job_id[wait/]`：等后台任务做完再继续这一轮。
+- `[/skill]skill_name [args][skill/]`：使用一个技能。
 
-代理用这些命令读取流式传输的工具输出、查询没记住的文档，以及和自己的后台工作同步。
+读后台任务的命令叫 `read_job`，因为 `read` 已经是读文件的工具。
 
-## 用户命令
+Agent 用这些命令读取流式传输的工具输出、查询没记住的文档，以及和自己的后台工作同步。
 
-由**用户**在 CLI/TUI 提示字符输入的斜线命令。最常用的（[全部](../reference/builtins.md)）：
+<a id="用户命令"></a>
 
-| 命令 | 别名 | 效果 |
+## 你可以用的命令
+
+在终端的输入框里输入。最常用的（[完整列表](../reference/builtins.md)）：
+
+| 命令 | 别名 | 做什么 |
 |---|---|---|
-| `/help` | `/h`, `/?` | 列出命令 |
-| `/status` | `/info` | 模型、消息、工具、作业、压缩状态 |
+| `/help` | `/h`, `/?` | 列出所有命令 |
+| `/status` | `/info` | 模型、消息、工具、工作和压缩的状态 |
 | `/clear` | | 清除对话 |
-| `/model [name]` | `/llm` | 列出或切换 LLM 配置文件 |
-| `/compact` | | 手动压缩 |
-| `/regen` | `/regenerate`, `/retry` | 重新运行上一轮 assistant 响应 |
-| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 管理生命周期插件 |
-| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 管理 skill |
-| `/<skill-name> [args]` | （无） | 用户直接使用一个已启用的 skill |
-| `/exit` | `/quit`, `/q` | 正常结束 |
+| `/model [name]` | `/llm` | 列出或更换模型 |
+| `/compact` | | 现在就压缩 |
+| `/regen` | `/regenerate`, `/retry` | 重新生成上一次的回答 |
+| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 看插件，打开或关掉 |
+| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 看技能，打开或关掉 |
+| `/<skill-name> [args]` | （无） | 使用一个打开的技能 |
+| `/exit` | `/quit`, `/q` | 结束 |
 
-自己的命令来自[包](packages.md)（`kohaku.yaml` 的 `user_commands:`）或[插件](plugins.md)（`contribute_user_commands`）。
+也可以加上自己的命令：写在[包](packages.md)（`kohaku.yaml` 的 `user_commands:`）或[插件](plugins.md)（`contribute_user_commands`）里。
 
-`/model` 接受带供应商的名称，例如 `codex/gpt-6.2-sol` 或 `openai/gpt-6.2-sol`；设置了多个供应商时，这样写最明确。
+有好几个供应商时，`/model` 最好连供应商一起写，例如 `codex/gpt-6.2-sol` 或 `openai/gpt-6.2-sol`。
 
 ## 输入与输出
 
 ```yaml
 input:
   type: cli                  # 或：cli_nonblocking、tui、none、custom、package
-  prompt: "> "               # 纯文本终端；默认是 creature 的名字
+  prompt: "> "               # 终端的提示符号；默认是生物的名称
   exit_commands: ["exit", "quit"]
 
 output:
@@ -352,9 +368,11 @@ output:
       options: { webhook_url: "${DISCORD_WEBHOOK}" }
 ```
 
-`named_outputs` 让工具或子代理能路由到特定输出端（例如 Discord webhook、TTS、文件）。详见 [concepts/modules/output](../concepts/modules/output.md)。
+`named_outputs` 让工具或子代理把内容送到特定的地方，例如 Discord、语音或文件。见[概念：输出](../concepts/modules/output.md)。
 
-## 每只生物的 MCP server
+<a id="每只生物的-mcp-server"></a>
+
+## MCP 服务器
 
 ```yaml
 mcp_servers:
@@ -367,24 +385,24 @@ mcp_servers:
     url: https://mcp.example.com/mcp
 ```
 
-生物也会得到你设置里的服务器（`kt config mcp`）；这里同样 `name` 的条目优先。控制器通过 meta-tool（`mcp_list`、`mcp_call`）使用 MCP 工具。完整说明见 [MCP](mcp.md)。
+生物也会得到你在设置里加入的服务器（`kt config mcp`）；`name` 相同时用这里的。见 [MCP](mcp.md)。
 
 ## 压缩
 
 ```yaml
 compact:
   enabled: true
-  threshold: 0.8             # 达到 max_tokens 的这个比例时触发
-  target: 0.5                # 压缩后的目标
+  threshold: 0.8             # 用到 max_tokens 的这个比例时开始
+  target: 0.5                # 压缩到这个比例
   keep_recent_turns: 5
-  compact_model: openai/gpt-6-luna  # 摘要用的模型；`inherit` 是它自己的模型
+  compact_model: openai/gpt-6-luna  # 写摘要的模型；`inherit` 是用生物自己的
 ```
 
-压缩在后台运行，不会挡住控制器。见[会话](sessions.md)与 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)。
+压缩在后台进行，生物照常工作。见[会话](sessions.md)和[概念：历史与压缩](../concepts/modules/history-and-compaction.md)。
 
 ## 插件
 
-只为这只生物加上插件：
+只给这只生物加上插件：
 
 ```yaml
 plugins:
@@ -393,14 +411,16 @@ plugins:
     module: ./plugins/tool_timer.py
     class: ToolTimer
   - name: project_rules
-    type: package             # 来自已安装包的 manifest
+    type: package             # 来自已安装的包
 ```
 
 见[插件](plugins.md)。
 
-## 封装生物给别人用
+<a id="封装生物给别人用"></a>
 
-把生物文件夹放进一个包：
+## 给别人用
+
+把生物的文件夹放进一个包：
 
 ```
 my-creatures/
@@ -421,7 +441,7 @@ creatures:
   - name: my-agent
 ```
 
-安装在本机（可编辑），或用 git 发布：
+装在自己的电脑上（可以继续修改），或用 git 发布：
 
 ```bash
 kt install ./my-creatures -e
@@ -429,19 +449,19 @@ kt install ./my-creatures -e
 kt run @my-creatures/creatures/my-agent
 ```
 
-把仓库推上 git 之后，任何人都能 `kt install <url>`。完整流程见[包](packages.md)。
+推上 git 之后，别人就能用 `kt install <url>` 安装。完整的做法见[包](packages.md)。
 
 ## 疑难排解
 
-- **代理不理会工具调用语法。** 检查 `tool_format`。设成 `native` 时，底层供应商必须支持。
-- **system prompt 里有两份工具栏表。** 你在 `system.md` 里写了一份。删掉它；聚合器会自动加入。
-- **继承后子层盖掉了全部。** 纯量就是这样。要保留父层的列表，就不要在子层重新声明。
-- **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 确认包已安装；包参照位于 `~/.kohakuterrarium/packages/`。
+- **模型写了工具调用，但没有运行。** 检查 `tool_format`。用 `native` 时，供应商要支持工具调用。
+- **提示词里有两份工具列表。** 你在 `system.md` 里也写了一份。删掉它，KT 会自己加上。
+- **原来的设置不见了。** 单一的值会换成你写的。列表会加在一起，除非你写了 `no_inherit`。
+- **找不到 `base_config: "@pkg/..."`。** 用 `kt list` 看包装了没有。它们在 `~/.kohakuterrarium/packages/`。
 
 ## 延伸阅读
 
-- [设置](configuration.md)：依任务整理的做法。
-- [自定义模块](custom-modules.md)：自己写工具、输入、输出、触发器与子代理。
-- [插件](plugins.md)：不 fork 模块就能加上行为。
-- [包](packages.md)：发布生物给别人用。
-- [Reference / configuration](../reference/configuration.md)：每个字段。
+- [配置文件](configuration.md)：依要做的事整理的写法。
+- [自定义模块](custom-modules.md)：自己写工具、输入、输出、触发器和子代理。
+- [插件](plugins.md)：不改原来的代码，加上新的行为。
+- [包](packages.md)：分享生物。
+- [配置文件参考](../reference/configuration.md)：每个字段。

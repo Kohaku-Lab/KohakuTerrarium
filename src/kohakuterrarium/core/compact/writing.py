@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.core.compact.carry import carry_over
 from kohakuterrarium.core.compact.text import (
     EARLIER_SUMMARY_PREFIX,

@@ -17,7 +17,6 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.core.compact.manager import CompactManager
-from kohakuterrarium.core.compact.window import rescue_overflow
 from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
@@ -187,20 +186,12 @@ class AgentCompactMixin:
         if getattr(self, "compact_manager", None) is None:
             return
         try:
-            self.llm._overflow_rescue = self._compact_overflow_rescue
+            self.llm._overflow_rescue = self.compact_manager.rescue_overflow
         except (AttributeError, TypeError):
             logger.debug(
                 "Provider does not accept the overflow-rescue hook; skipping",
                 provider=type(self.llm).__name__,
             )
-
-    async def _compact_overflow_rescue(self) -> list[dict[str, Any]] | None:
-        """Compact (starting a round if none is running) and retry with the
-        spliced conversation instead of dropping tool data."""
-        manager = getattr(self, "compact_manager", None)
-        if manager is None:
-            return None
-        return await rescue_overflow(manager, getattr(self, "controller", None))
 
     def _build_own_llm(self) -> Any:
         """A separate instance of the live model, for work beside the creature's turns.

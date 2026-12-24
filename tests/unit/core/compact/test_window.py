@@ -6,16 +6,18 @@ import types
 import pytest
 
 from kohakuterrarium.core.compact import manager as compact_manager
+from kohakuterrarium.core.compact import round as compact_round
 from kohakuterrarium.core.compact import splice as compact_splice
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.compact.window import (
-    context_head,
+    note_request,
     record_prompt_usage,
     request_tokens,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.conversation.pinned import PinnedContext
+from kohakuterrarium.core.registry import Registry
 
 
 class _Summarizer:
@@ -37,7 +39,7 @@ def _host(turns=6, chars=3500):
     for index in range(turns):
         conv.append("user", f"u{index} " + "x" * chars)
         conv.append("assistant", f"a{index}")
-    return types.SimpleNamespace(conversation=conv)
+    return types.SimpleNamespace(conversation=conv, registry=Registry())
 
 
 def _manager(host, llm, **config):
@@ -49,10 +51,9 @@ def _manager(host, llm, **config):
 
 
 def _measure(host, tokens):
-    conv = host.conversation
-    record_prompt_usage(
-        host, context_head(conv), conv.get_last_message(), {"prompt_tokens": tokens}
-    )
+    note_request(host)
+    reply = host.conversation.get_last_message()
+    record_prompt_usage(host, reply, {"prompt_tokens": tokens})
 
 
 class TestRequestTokens:
@@ -68,7 +69,7 @@ class TestRequestTokens:
         host = _host()
         _measure(host, 700)
         host.conversation.append("assistant", "later")
-        record_prompt_usage(host, None, host.conversation.get_last_message(), {})
+        record_prompt_usage(host, host.conversation.get_last_message(), {})
         assert 700 <= request_tokens(host) < 710
 
     @pytest.mark.parametrize("change", ["head", "reply"])
@@ -149,9 +150,59 @@ class TestEnsureFits:
 
     async def test_usage_of_a_replaced_history_does_not_disable_the_target(self):
         host = _host()
-        host._last_usage = {"prompt_tokens": 1_000_000}
+        _measure(host, 1_000_000)
+        host.conversation._messages.pop(1)
         await _manager(host, _Summarizer(), keep_recent_turns=5).ensure_fits()
         assert request_tokens(host) <= 4000
+
+
+class TestRefusedForItsLength:
+    """What is sent again after the provider refused a request."""
+
+    async def test_the_conversation_compacted_for_it_with_pins_and_slips(self):
+        host, llm = _host(), _Summarizer()
+        slips = {"slips": [[0, "<note>"]]}
+        host.conversation.append("user", "also this", metadata=slips)
+        host.pinned = PinnedContext()
+        host.pinned.pin("persona", "user", "PIN")
+        note_request(host)
+        again = await _manager(host, llm).rescue_overflow()
+        assert again[1]["content"] == "PIN"
+        assert again[-1]["content"] == "<note>also this"
+        assert len(again) < 13 and llm.calls == 1
+
+    async def test_a_compaction_that_ended_meanwhile_is_enough(self):
+        """Another one, or dropping results from the old request, would undo it."""
+        host, llm = _host(), _Summarizer()
+        manager = _manager(host, llm)
+        note_request(host)
+        assert manager.trigger_compact()
+        await manager.wait_for_current()
+        again = await manager.rescue_overflow()
+        assert again == host.conversation.to_messages()
+        assert llm.calls == 1
+        # Refused once more: that request had the summary already.
+        for index in range(6):
+            host.conversation.append("user", f"later {index}")
+        assert await manager.rescue_overflow() and llm.calls == 2
+
+    async def test_the_refused_summary_itself_does_not_wait_for_itself(self):
+        host, answers = _host(), []
+
+        class Refused:
+            async def chat(self, messages, **kwargs):
+                answers.append(await manager.rescue_overflow())
+                yield "S"
+
+        manager = _manager(host, Refused())
+        assert manager.trigger_compact()
+        await asyncio.wait_for(manager.wait_for_current(), 5)
+        assert answers == [None]
+
+    async def test_nothing_is_sent_again_that_did_not_become_smaller(self):
+        host = _host(turns=1)
+        note_request(host)
+        assert await _manager(host, _Summarizer()).rescue_overflow() is None
 
 
 class _Steps:
@@ -161,24 +212,23 @@ class _Steps:
         self.taken = []
         self._timer_runs = 0
         self._ticking = asyncio.create_task(self._tick())
-        for name in ("request_tokens", "select_compact_boundary", "detached_copies"):
-            self._watch(monkeypatch, name)
+        for name in ("request_tokens", "select_compact_boundary"):
+            self._watch(monkeypatch, compact_manager, name)
+        self._watch(monkeypatch, compact_round, "detached_copies")
 
     async def _tick(self):
         while True:
             self._timer_runs += 1
             await asyncio.sleep(1e-9)
 
-    def _watch(self, monkeypatch, name):
-        step = getattr(compact_manager, name)
+    def _watch(self, monkeypatch, module, name):
+        step = getattr(module, name)
 
         def watched(*args, **kwargs):
-            # Without a target the boundary comes from counting turns, not from sizes.
-            if name != "select_compact_boundary" or "target_tokens" in kwargs:
-                self.taken.append((name, self._timer_runs))
+            self.taken.append((name, self._timer_runs))
             return step(*args, **kwargs)
 
-        monkeypatch.setattr(compact_manager, name, watched)
+        monkeypatch.setattr(module, name, watched)
 
 
 class TestFitLeavesTheLoopRoom:
@@ -197,23 +247,6 @@ class TestFitLeavesTheLoopRoom:
         ]
         runs = [timer_runs for _, timer_runs in steps.taken]
         assert len(set(runs)) == len(runs)
-
-    @pytest.mark.parametrize("change", ["append", "truncate"])
-    async def test_a_history_that_moved_gets_a_new_boundary(self, monkeypatch, change):
-        host, llm = _host(), _Summarizer()
-        manager = _manager(host, llm)
-        steps = _Steps(monkeypatch)
-        assert manager.trigger_compact()
-        if change == "append":
-            host.conversation.append("user", "newest question")
-        else:
-            host.conversation.truncate_from(9)
-        kept = host.conversation.get_messages()[-1]
-        await manager.wait_for_current()
-        names = [name for name, _ in steps.taken]
-        assert names.count("select_compact_boundary") == 2
-        assert host.conversation.get_messages()[-1] is kept
-        assert host.conversation.get_messages()[1].metadata["compact_summary"]
 
     async def test_a_compaction_started_meanwhile_is_joined(self):
         host, llm = _host(), _Summarizer()

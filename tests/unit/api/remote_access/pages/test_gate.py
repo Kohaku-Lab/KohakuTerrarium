@@ -106,7 +106,7 @@ def test_the_refusal_can_be_read_and_says_what_to_do(make):
         assert answer.headers["access-control-allow-origin"] == "*"
         assert "access-control-allow-credentials" not in answer.headers
         text = answer.json()["detail"]["message"]
-        for part in (SITE, "Use from outside", "Allow another page", "host token"):
+        for part in (SITE, "Phone and remote", "Allow another page", "host token"):
             assert part in text
         assert "I protect it myself" in text
         plain = client.get("/", headers={**PAGE, "Accept": "text/html"})
