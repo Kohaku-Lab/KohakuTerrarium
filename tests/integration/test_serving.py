@@ -791,7 +791,7 @@ class TestServingIntegration:
             assert kt_serve("start", "--dev", "--port", port)[0] == 0
             first = serve._load_state()
             assert answers(first["url"])
-            assert "daemon: running" in kt_serve("status")[1]
+            assert "KT server is running" in kt_serve("status")[1]
 
             made = httpx.post(
                 f"{first['url']}/api/sessions/active/creature",
@@ -829,7 +829,7 @@ class TestServingIntegration:
                 deaf.setattr(serve, "_ask_to_end", lambda *_args: None)
                 code, out = kt_serve("stop", "--timeout", "0")
             assert "did not end within 0 seconds" in out
-            assert code == 0 and f"Stopped daemon pid {second['pid']}" in out
+            assert code == 0 and f"(process {second['pid']})" in out
             assert match(second["pid"], second["process"], None).ended
             assert not answers(second["url"])
         finally:
@@ -842,7 +842,7 @@ class TestServingIntegration:
             serve._save_state({**second, "pid": stranger.pid})
             code, out = kt_serve("stop")
             assert code == 0 and "left alone" in out
-            assert stranger.poll() is None and "stopped" in kt_serve("status")[1]
+            assert stranger.poll() is None and "not running" in kt_serve("status")[1]
         finally:
             stranger.kill()
             stranger.wait()

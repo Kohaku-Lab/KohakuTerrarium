@@ -253,6 +253,8 @@ TEXTS: dict[str, str] = {
     "cli.address": "Address: ",
     "cli.code": "Code: ",
     "cli.invalid": "Please enter one of the numbers.",
+    "cli.later_connect": "kt setup opens this again",
+    "cli.later_start": "kt starts one whenever you like",
     "cli.leave": "Leave setup",
     "cli.left": "Setup is not finished. Continue with: kt setup",
     "cli.already": "KT already works with {model}. Set up again?",

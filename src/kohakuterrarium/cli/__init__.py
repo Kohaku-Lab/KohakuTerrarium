@@ -4,6 +4,7 @@ import argparse
 import sys
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.interpreter import executable_is_stub
@@ -49,7 +50,7 @@ def _run(args: argparse.Namespace) -> int:
     except (EOFError, KeyboardInterrupt):
         if args.command not in PROMPTING_COMMANDS:
             raise
-        print("\nCancelled: no answer was given.", file=sys.stderr)
+        print(say("\nCancelled: no answer was given."), file=sys.stderr)
         return 1
 
 

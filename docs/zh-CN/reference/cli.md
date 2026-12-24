@@ -63,7 +63,7 @@ Positional：
 
 - `@package/...` 会解析到 `~/.kohakuterrarium/packages/<pkg>/...`，遇到 `.link` 指标会跟 (给 editable 安装用)。
 - 除非有 `--no-session`，会在 `~/.kohakuterrarium/sessions/` 自动建一个 `.kohakutr` 会话。
-- 离开时会印 `kt resume <name>` 提示。什么都没发生的会话不会保留，也就没有提示。
+- 离开时会打印恢复这个会话的命令，有标题就用标题。什么都没发生的会话不会保留，也就没有提示。
 - 在 Rich CLI 模式下，Ctrl+C 会中断当前 turn；空闲时按两次 Ctrl+C（或 Ctrl+D / `/exit`）会干净退出。
 
 没有终端时（脚本、定时任务、管道）：
@@ -110,7 +110,7 @@ kt resume [session] [flags]
 
 Positional：
 
-- `session`：名字前缀、完整档名、或完整路径。不给就进互动式选单 (显示最近 10 个)。
+- `session`：标题（没有标题的，就是列表上显示的那句）、文件名、其中一部分，或完整路径。不给就进互动式选单 (显示最近 10 个)。
 
 旗标：
 
@@ -127,7 +127,7 @@ Positional：
 行为：
 
 - `.kohakutr` 与旧的 `.kt` 扩展名都接受、会自动去掉。
-- 前缀比对有歧义时会弹选单。
+- 有好几个符合时（例如两个同名的），会全部列出来让你选。
 
 ### `kt list`
 
@@ -755,7 +755,7 @@ kt serve restart [--timeout 30] [flags of start]
 
 #### `kt serve status`
 
-印出 `running` / `stopped` / `stale` / `unknown`、PID、URL、started_at、版本、git commit。
+打印服务器是否在运行，以及地址、进程编号、版本、git commit 和日志文件。上一个服务器没有收尾就结束时会说明，并以 1 结束。
 
 #### `kt serve at-login`
 
@@ -1049,7 +1049,7 @@ kt mcp logout <name> [--agent <path>]
 
 这些指令可能会进入互动式 prompt：
 
-- `kt resume` 没给引数或前缀有歧义。
+- `kt resume` 没给参数，或有好几个符合。
 - `kt login`。
 - `kt config` 下面所有 `... add` 子指令。
 - `kt config key set` 没给值。

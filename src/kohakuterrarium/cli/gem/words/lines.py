@@ -127,6 +127,22 @@ WORDS = {
         "끝내지 못했습니다: {error}",
         "nicht fertig geworden: {error}",
     ),
+    "To change something of it: {command}": (
+        "要改它的設定：{command}",
+        "要改它的设置：{command}",
+        "変えるには: {command}",
+        "바꾸려면: {command}",
+        "Etwas daran ändern: {command}",
+    ),
+    "(default)": ("（預設）", "（默认）", "（既定）", "(기본값)", "(Standard)"),
+    "(the whole KT alike)": (
+        "（整個 KT 都看）",
+        "（整个 KT 都看）",
+        "（KT 全体）",
+        "(KT 전체)",
+        "(das ganze KT)",
+    ),
+    "none": ("沒有", "没有", "なし", "없음", "keine"),
     "Nothing yet.": (
         "還沒有。",
         "还没有。",

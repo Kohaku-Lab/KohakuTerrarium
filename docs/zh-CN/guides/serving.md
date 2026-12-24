@@ -76,7 +76,7 @@ kt app --port 8002
 ```bash
 kt serve start                  # 分离式 daemon
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
-kt serve status                 # running/stopped/stale、PID、URL、uptime
+kt serve status                 # 是否在运行、地址、进程编号
 kt serve logs --follow          # 持续 tail daemon log
 kt serve logs --lines 200
 kt serve stop                   # 有序结束，30 秒后强制结束
@@ -95,7 +95,7 @@ kt serve at-login on            # 登录时自动启动；默认关闭
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-如果这些文件是已经结束的 server 留下的 (例如崩溃或重新开机之后)，`kt serve status` 会回报 `stale`。`kt serve start`、`stop` 和 `restart` 会清理它们。
+如果这些文件是已经结束的 server 留下的 (例如崩溃或重新开机之后)，`kt serve status` 会说上一个服务器没有收尾就结束了。`kt serve start`、`stop` 和 `restart` 会清理它们。
 
 这时系统可能已经把旧的 process id 分配给别的程序。`kt serve` 会比对进程的创建时间，不会结束不是自己 server 的程序。无法判断时，`status` 会回报 `unknown`，`stop`、`start` 和 `restart` 则不动那个进程，只印出它的 id 和手动结束它的命令。
 
@@ -169,8 +169,8 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ## 疑难排解
 
 - **`kt web` 打印 "frontend not built"**。 请先做上面的 build，或用 `kt web --dev` 并另外跑 `vite dev`。
-- **`kt serve status` 显示 `stale`**。 server 没有清理就结束了 (崩溃、`kill -9`、重新开机)。再跑一次 `kt serve start`，它会删除旧文件。
-- **`kt serve status` 显示 `unknown`**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
+- **`kt serve status` 说上一个服务器没有收尾就结束了**。 它来不及清理 (崩溃、`kill -9`、重新开机)。再跑一次 `kt serve start`，它会删除旧文件。
+- **`kt serve status` 说无法确定服务器是否在运行**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
 - **两个实例在抢 port 8001**。 `kt web` 会自动递增；`kt serve` 若设置的 port 被占用则会失败。请改用 `--port`。
 - **`kt web` 没有自动打开浏览器**。 它只会打印 URL，请自己打开。
 - **从另一台主机连不到 daemon**。 你绑的是 `127.0.0.1`。请先设置登录（见[身份验证](authentication.md)），再用 `--host 0.0.0.0` 重启。启动信息会列出其他设备可用的地址；未设置登录时会警告：能连到服务器的任何人都能在这台电脑上执行命令。

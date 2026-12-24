@@ -48,9 +48,9 @@ export default {
     "symbionts.kind": "整個 KT",
     "symbionts.kind.hint":
       "從外面管理 KT，位置和 Gem 相同：它開工作階段、和每隻生物說話，並得知結果。",
-    "symbionts.invite": "請外面的代理來管理 KT",
+    "symbionts.invite": "請外面的 agent（如 Claude Code）來管理 KT",
     "symbionts.intro":
-      "Claude Code、Codex 或任何能跑指令的代理都能從自己的程式管理 KT，就像 Gem 一樣：開工作階段、和每隻生物說話、得知結果。",
+      "Claude Code、Codex 或任何能跑指令的 agent 都能從自己的程式管理 KT，就像 Gem 一樣：開工作階段、和每隻生物說話、得知結果。",
     "symbionts.manages": "在 KT 外面管理 KT",
     "symbionts.startedBy": "由 {name} 開的",
     "symbionts.unread": "{n} 則新的",
@@ -91,7 +91,7 @@ export default {
   "zh-CN": {
     "symbionts.kind": "整个 KT",
     "symbionts.kind.hint": "从外面管理 KT，位置和 Gem 相同：它开会话、和每个生物说话，并得知结果。",
-    "symbionts.invite": "请外面的 Agent 来管理 KT",
+    "symbionts.invite": "请外面的 Agent（如 Claude Code）来管理 KT",
     "symbionts.intro":
       "Claude Code、Codex 或任何能跑命令的 Agent 都能从自己的程序管理 KT，就像 Gem 一样：开启会话、和每个生物说话、得知结果。",
     "symbionts.manages": "在 KT 外面管理 KT",
