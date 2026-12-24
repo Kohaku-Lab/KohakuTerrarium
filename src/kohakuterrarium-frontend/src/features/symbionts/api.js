@@ -6,7 +6,7 @@ import { OUTLIVES_PAGE } from "@/platform/api/outlivesPage"
 const one = (id, path = "") => `/symbionts/${encodeURIComponent(id)}${path}`
 
 export const symbiontsAPI = {
-  /** `{symbionts: [{id, name, left, here, waiting, last_seen, unread, open_work}], invitations: [{guest_id, expires_at}]}` */
+  /** `{symbionts: [{id, name, left, here, waiting, last_seen, unread, open_work, questions}], invitations: [{guest_id, expires_at}]}` */
   async list() {
     return (await api.get("/symbionts")).data
   },
@@ -31,6 +31,11 @@ export const symbiontsAPI = {
   },
   async say(id, text) {
     return (await api.post(one(id, "/messages"), { text })).data
+  },
+  /** Answer the version `question` of something it asked. */
+  async answer(id, question, action, values) {
+    const path = `/questions/${encodeURIComponent(question)}`
+    return (await api.post(one(id, path), { action, values })).data
   },
   /** The user has seen everything up to the entry `seq`. */
   async read(id, seq) {

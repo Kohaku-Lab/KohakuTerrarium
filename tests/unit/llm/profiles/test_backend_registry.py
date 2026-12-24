@@ -159,7 +159,7 @@ class TestLoadBackendClass:
         assert callable(cls.from_profile)
 
     def test_unknown_backend(self, kt_home):
-        with pytest.raises(PackageBackendError, match="No installed package"):
+        with pytest.raises(PackageBackendError, match="none that is"):
             load_backend_class("ghost")
 
     def test_missing_class(self, kt_home):

@@ -11,15 +11,13 @@ import importlib
 import importlib.util
 
 from kohakuterrarium import validate
+from kohakuterrarium.cli.entry.window import installed_app
 from kohakuterrarium.cli.installs import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.errors import KTError, PackageError
-from kohakuterrarium.serving.desktop.webview_probe import (
-    describe as describe_native_window,
-)
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     package_backend,
@@ -33,6 +31,7 @@ from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.locations import missing_links, shown_name
 from kohakuterrarium.packages.resolve import link_missing, resolve_any_path
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.desktop.webview_probe import WINDOW, describe
 from kohakuterrarium.studio.persistence.moved import note_home
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
@@ -166,7 +165,7 @@ def doctor_cli(
 
     # Shim status is informational and never raises for missing installations.
     run(say("terminal shims"), shims_summary)
-    run(say("desktop window"), describe_native_window)
+    run(say("desktop window"), lambda: WINDOW if installed_app() else describe())
     run(say("compiled packages"), _compiled_packages)
 
     selector = llm or get_default_model() or None

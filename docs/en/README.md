@@ -36,6 +36,7 @@ Step-by-step learning paths.
 - [First Custom Tool](tutorials/first-custom-tool.md)
 - [First Plugin](tutorials/first-plugin.md)
 - [First Package](tutorials/first-package.md)
+- [First Package in Studio](tutorials/first-package-in-studio.md)
 - [Locking down your host](tutorials/locking-down-your-host.md)
 
 ### Guides

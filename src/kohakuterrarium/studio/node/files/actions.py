@@ -40,13 +40,15 @@ async def tree(
 async def browse(
     service: LocalTerrariumService, *, path: str | None, private_closed: bool
 ) -> dict[str, Any]:
-    """The folders in ``path``, or where to begin: the drives, or the open folders."""
+    """The folders in ``path``, or where to begin: home and the drives, or the open folders."""
     if path:
         await access.check(path, private_closed=private_closed)
     judge = access.judge_for(private_closed)
     limits = current_limits()
     if limits is None or limits.scope.everywhere:
         found = await files.browse_directories(path)
+        home = files.root_entry(Path.home())
+        found["roots"] = [home, *(one for one in found["roots"] if one != home)]
     else:
         found = await files.browse_open_folders(
             path, limits.scope.named, lambda one: bool(judge(one, "read"))

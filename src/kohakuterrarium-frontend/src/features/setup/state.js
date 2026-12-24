@@ -115,6 +115,14 @@ export function keepView(view) {
 /** Whether `view` has a first run that is not over. */
 export const unfinished = (view) => Boolean(view && (view.needed || view.fresh))
 
+/** In a first run, have the creatures that come with KT put in place; whether there may be some now. */
+export async function bringCreatures() {
+  if (!setup.view) await loadSetup()
+  if (!unfinished(setup.view) || setup.view.audience !== "owner") return false
+  if (!setup.view.searched) keepView(await setupAPI.detect())
+  return true
+}
+
 /** Whether setup was over when this browser last asked. */
 export const wasFine = () => readLocalPref(accountKey(FINE)) === "1"
 

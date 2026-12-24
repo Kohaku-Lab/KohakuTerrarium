@@ -20,6 +20,7 @@ from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.machines import HOST_NODE, TEAM_KEY, is_of_worker
 from kohakuterrarium.session.parts import is_part
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.sync import SESSION_ENDED
 from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.node.sessions.here import (
@@ -27,6 +28,7 @@ from kohakuterrarium.studio.node.sessions.here import (
     is_session_here,
     paths_here,
 )
+from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.running import ask_workers, where_running
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle, topology
@@ -224,15 +226,20 @@ class ManagedAfar:
         )
         own = there[0] if there else first
         folders = (
-            *(parts[graph].get("folder") for graph in there),
-            *((meta.get(graph) or {}).get("pwd") for graph in sorted(team)),
+            *((parts[graph].get("folder"), places[graph]) for graph in there),
+            *(
+                (about.get("pwd"), normalize_node(about.get("on_node")))
+                for about in (meta.get(graph) or {} for graph in sorted(team))
+            ),
         )
+        folder, folder_on = next((one for one in folders if one[0]), ("", ""))
         return {
             "id": first,
             "word": normalize_session_stem(Path(self._path_of(own))),
             "title": next(filter(None, titles), first),
             "path": self._path_of(own),
-            "folder": next(filter(None, folders), ""),
+            "folder": folder,
+            "folder_on": folder_on,
             "graphs": sorted(team),
             "words": [
                 normalize_session_stem(Path(self._path_of(one))) for one in there
@@ -397,8 +404,9 @@ class ManagedAfar:
                 await lifecycle.stop_session(service, running[0])
             await self._open_saved(service, file, HOST_NODE)
             return
-        meta = await asyncio.to_thread(
-            read_session_meta, file, keys=("on_node", TEAM_KEY)
+        keys = ("on_node", TEAM_KEY)
+        meta = await once_open(
+            lambda: asyncio.to_thread(read_session_meta, file, keys=keys)
         )
         owner = meta["on_node"] if is_of_worker(meta) else HOST_NODE
         if owner != HOST_NODE and owner not in service.connected_nodes():

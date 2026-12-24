@@ -6,6 +6,7 @@ import { symbiontsAPI } from "@/features/symbionts/api"
 import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
 import { UNDO_MS } from "@/features/attention/deleteWithUndo"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { wantedQuestions } from "@/features/questions/wanted"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 vi.mock("@/features/symbionts/api", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/features/symbionts/api", () => ({
     read: vi.fn(),
     end: vi.fn(),
     forget: vi.fn(),
+    answer: vi.fn(),
   },
 }))
 
@@ -117,6 +119,47 @@ describe("SymbiontPage", () => {
     await flushPromises()
     expect(by(wrapper, "symbiont-text").element.value).toBe("again")
     expect(wrapper.find('[role="alert"]').text()).toBe("it is gone")
+  })
+
+  it("shows a question as a card, answers it, and shows it whole when it was chosen elsewhere", async () => {
+    const asks = (seq, number, extra) => ({
+      seq,
+      at: NOW,
+      kind: "question",
+      id: `q_00000a-${number}`,
+      type: "ask_text",
+      spec: {
+        question_id: "q_00000a",
+        number,
+        title: "The fix",
+        takes_yes: true,
+        wait: false,
+        ...extra,
+      },
+    })
+    const first = asks(5, 1)
+    // The first one lies before the page that is loaded.
+    row.questions = [{ ...asks(0, 1), id: "q_00000b-1", spec: { ...first.spec, title: "Older" } }]
+    all.push(first, { seq: 6, at: NOW, kind: "closed", question: first.id, reason: "replaced" })
+    all.push(asks(7, 2, { number: 2 }))
+    symbiontsAPI.answer.mockImplementation(async (_id, question, action, values) => {
+      const text = '[answer to q_00000a "The fix"] yes'
+      all.push({ seq: 8, at: NOW, kind: "answered", question, action, values, text })
+    })
+    wantedQuestions["symbiont:s1"] = { id: "q_00000a-2", show: "" }
+    await open()
+    const cards = wrapper.findAll('[data-test="symbiont-question-row"]')
+    expect(cards.map((card) => card.text().includes("Older"))).toEqual([true, false, false])
+    expect(cards[1].find('[data-test="question-yes"]').exists()).toBe(false)
+    const whole = by(wrapper, "symbiont-question")
+    expect(whole.text()).toContain("The fix")
+    await vi.advanceTimersByTimeAsync(1000)
+    await whole.find('[data-test="question-yes"]').trigger("click")
+    await flushPromises()
+    expect(symbiontsAPI.answer.mock.calls[0].slice(0, 3)).toEqual(["s1", "q_00000a-2", "yes"])
+    expect(wrapper.findAll('[data-test="symbiont-user"]').at(-1).text()).toMatch(/^The fix→ yes/i)
+    await by(wrapper, "symbiont-question-close").trigger("click")
+    expect(by(wrapper, "symbiont-question").exists()).toBe(false)
   })
 
   it("marks what is on the screen as read", async () => {

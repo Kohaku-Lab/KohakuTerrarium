@@ -7,8 +7,9 @@
       {{ catalog.error.message || t("studio.common.error") }}
     </div>
     <div v-else class="flex flex-col py-1">
-      <PoolGroup v-if="ownModules.length" :title="t('studioApp.pool.workspace')" :count="ownModules.length" :expanded="expanded.workspace" data-test="pool-workspace" @toggle="expanded.workspace = !expanded.workspace">
+      <PoolGroup :title="t('studioApp.pool.workspace')" :count="ownModules.length" :expanded="expanded.workspace" data-test="pool-workspace" @toggle="expanded.workspace = !expanded.workspace">
         <PoolItem v-for="m in ownModules" :key="`${m.kind}/${m.name}`" :label="m.name" :description="t(`studioApp.kind.${m.kind}.noun`)" :wired="(m.users || []).includes(creature.name)" :icon="kindMeta(m.kind).icon" source="workspace" :data-test="`pool-own-${m.kind}-${m.name}`" @hover="() => {}" @leave="() => {}" @click="toggleOwn(m)" />
+        <button type="button" class="w-full px-5 py-1.5 flex items-center gap-2 text-left kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="pool-make-own" @click="makeOwn"><span class="i-carbon-add" />{{ t("studioApp.pool.own") }}</button>
       </PoolGroup>
       <PoolGroup v-for="g in groups" :key="g.key" :title="g.label" :count="g.items.length" :empty-hint="g.emptyHint" :expanded="expanded[g.key]" @toggle="expanded[g.key] = !expanded[g.key]">
         <PoolItem v-for="item in g.items" :key="item.name" :label="item.name" :description="item.description" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @hover="onHover(g.key, item.name)" @leave="onLeave" @click="onClick(g.key, item)" />
@@ -22,6 +23,7 @@ import { computed, onMounted, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import { kindMeta, workspaceModules } from "@/features/studio/app/studioKinds"
+import { goStudio } from "@/features/studio/app/useStudioRoute"
 import ItemPool from "@/features/studio/frame/ItemPool.vue"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
@@ -52,6 +54,12 @@ const expanded = reactive({
 onMounted(() => catalog.fetchAll())
 
 const ownModules = computed(() => filter(workspaceModules(ws.summary)))
+
+/** Make a module for this creature; the page changes, so its edits are saved first. */
+function makeOwn() {
+  if (creature.dirty) ElMessage.warning(t("studioApp.pool.saveFirst"))
+  else goStudio({ view: "new", into: creature.name })
+}
 
 /**
  * A workspace module is plugged in on disk (any kind, I/O included), so the

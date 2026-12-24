@@ -49,6 +49,11 @@ def test_arguments_are_one_per_line_and_long_ones_are_indented():
     )
 
 
+def test_the_file_stands_before_a_long_content_however_the_call_was_written():
+    text = detail_of({"mode": "w", "content": "line\n" * 40, "path": "a.py"})
+    assert text.startswith("path: a.py\nmode: w\ncontent:\n")
+
+
 def test_a_value_or_name_cannot_pass_for_another_argument():
     lines = detail_of({"command": "x\n\ny", "a\nb": 1}).split("\n")
     assert lines == ["command:", "  x", "  ", "  y", "a\\nb: 1"]

@@ -53,7 +53,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         return done.stdout
 
     assert "All checks passed" in said("doctor")
-    assert "not installed" in said("run", "@helpers/creatures/helper", ends=1)
+    missing = kt.run("run", "@helpers/creatures/helper")
+    assert missing.returncode == 1 and "kt install @helpers" in missing.stderr
 
     # From the marketplace to an answer.
     assert "helps with meetings" in said("marketplace", "search", "meetings")

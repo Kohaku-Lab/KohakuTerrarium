@@ -92,7 +92,7 @@ class DirectPlace:
         if missing:
             packages = " ".join(dict.fromkeys(PROGRAMS[name] for name in missing))
             detail = (
-                f"programs are missing: {', '.join(missing)}. On Debian and Ubuntu: "
+                f"{', '.join(missing)}. Debian, Ubuntu: "
                 f"sudo apt-get install -y {packages}"
             )
             return PlaceState(NOT_HERE, "programs_missing", detail)

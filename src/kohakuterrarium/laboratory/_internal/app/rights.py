@@ -78,7 +78,13 @@ _CHANNELS: dict[str, Rule] = {
 _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
     HOST: {
         "studio.identity": dict.fromkeys(
-            ("get_api_key", "get_profile", "get_codex_token", "get_compact_model"),
+            (
+                "get_api_key",
+                "get_profile",
+                "get_codex_token",
+                "get_compact_model",
+                "get_default_model",
+            ),
             always,
         ),
         "terrarium.broadcast": _CHANNELS,

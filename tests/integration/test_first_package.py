@@ -2,9 +2,10 @@
 part of it is wrong."""
 
 import asyncio
-import json
 import re
+import shlex
 import shutil
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -12,12 +13,13 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium import Agent, Terrarium, errors, validate
+from kohakuterrarium.cli.extension.scaffold import scaffold_package
 from kohakuterrarium.core.turn import Activity
-from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.manifest import manifest_notes
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.kt_here import kt_here
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
 CLERK = "@shopkit/creatures/clerk"
@@ -28,31 +30,6 @@ MANIFEST = "kohaku.yaml"
 RESULT = 'return ToolResult(output=f"Reserved {quantity} x {item}.")'
 
 _FILE = re.compile(r"^`(shopkit/[^`]+)`[:：]\n\n```\w+\n(.*?)^```$", re.M | re.S)
-
-
-class _Caller(ScriptedLLM):
-    """Reserves ``quantities`` one after the other, then says that it is done."""
-
-    last_tool_calls: list = []
-
-    def __init__(self, *quantities: int):
-        super().__init__(["Done."])
-        self._quantities = list(quantities)
-
-    async def chat(self, messages, **kwargs):
-        self.last_tool_calls = []
-        answer = "".join([part async for part in super().chat(messages, **kwargs)])
-        if not self._quantities:
-            yield answer
-            return
-        wanted = {"item": "fern", "quantity": self._quantities.pop(0)}
-        call = NativeToolCall(f"call-{self.call_count}", "reserve", json.dumps(wanted))
-        self.last_tool_calls = [call]
-
-    @property
-    def results(self) -> list[str]:
-        """What the model read as results of its calls."""
-        return [m["content"] for m in self.call_log[-1] if m["role"] == "tool"]
 
 
 def _write_tutorial(folder: Path, language: str = "en") -> Path:
@@ -93,7 +70,9 @@ def _change(root: Path, name: str, old: str, new: str) -> None:
 
 async def _reserve(*quantities: int) -> tuple[list[str], list[dict], list[str]]:
     """The results the model reads, the notes of the session and those of the config."""
-    model = _Caller(*quantities)
+    wanted = [{"item": "fern", "quantity": quantity} for quantity in quantities]
+    calls = [ScriptEntry(calls=[("reserve", one)]) for one in wanted]
+    model = ScriptedLLM([*calls, "Done."])
     notes = []
 
     async def listen(events):
@@ -108,7 +87,8 @@ async def _reserve(*quantities: int) -> tuple[list[str], list[dict], list[str]]:
             await clerk.run("Three ferns, please.", timeout=30)
             await asyncio.sleep(0)
         listener.cancel()
-        return model.results, notes, list(clerk.agent.config_notes)
+        read = [m["content"] for m in model.last_messages if m["role"] == "tool"]
+        return read, notes, list(clerk.agent.config_notes)
 
 
 @pytest.mark.parametrize("language", ["en", "zh-TW", "zh-CN"])
@@ -129,6 +109,31 @@ async def test_the_tutorial_works_as_it_is_written(package, language):
     _change(package, TOOL, "Reserved {quantity}", "Put aside {quantity}")
     results, _, _ = await _reserve(3)
     assert "Put aside 3 x fern." in results[0]
+
+
+@pytest.mark.parametrize("language", ["en", "zh-TW", "zh-CN"])
+def test_the_command_writes_the_files_of_the_tutorial(tmp_path, language):
+    page = (DOCS / language / "tutorials" / "first-package.md").read_text("utf-8")
+    written = scaffold_package("shopkit", tmp_path, ui=False)
+    assert {
+        path.relative_to(tmp_path).as_posix(): path.read_text("utf-8")
+        for path in written
+    } == dict(_FILE.findall(page))
+
+
+def test_a_new_package_works_at_once(package, monkeypatch, capsys):
+    """Under any name: what the command says next installs it, and its own test passes."""
+    kt = kt_here(monkeypatch, capsys)
+    said = kt("extension", "new", "json")
+    install, run = [line.split(maxsplit=1)[1] for line in said.splitlines()[-2:]]
+    kt(*shlex.split(install))
+    creature = shlex.split(run)[1]
+    assert "order_limit" in kt("info", creature)
+    assert validate.creature(creature, llm_binding=ScriptedLLM(["ok"])).tools
+
+    tests = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "json"]
+    done = subprocess.run(tests, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 # What is wrong -> file, the right text, the wrong one, and what the error has to name.

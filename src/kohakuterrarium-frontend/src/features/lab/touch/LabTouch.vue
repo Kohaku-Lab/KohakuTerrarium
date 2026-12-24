@@ -165,7 +165,12 @@ const sessions = useUsedOrder(
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
-const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)).slice(0, SAVED_SHOWN))
+/** Whether the session is listed under its machine, which is away. */
+function isUnderItsMachine(row) {
+  const machine = cluster.awayOf(row.key)
+  return Boolean(machine && !machine.returning)
+}
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !isUnderItsMachine(r)).slice(0, SAVED_SHOWN))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
 
 /** Every saved session, or those of one project. */

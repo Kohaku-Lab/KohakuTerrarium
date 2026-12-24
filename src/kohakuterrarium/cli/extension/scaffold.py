@@ -1,21 +1,33 @@
 """``kt extension new <name> [--ui]``: scaffold a package directory.
 
-Without ``--ui`` it writes a minimal ``kohaku.yaml`` + README. With
-``--ui`` it writes a package-wide settings section and a plugin-owned
-chat side panel, both talking to their owners through ``useOwner()``,
-plus the SDK test double and an optional Vite preset.
+Without ``--ui`` it writes the package of the tutorial ``first-package.md``: a tool, a
+plugin with a setting, a creature that uses both, and a test. With ``--ui`` it writes a
+package-wide settings section and a plugin-owned chat side panel, both talking to their
+owners through ``useOwner()``, plus the SDK test double and an optional Vite preset.
 """
 
-import re
+import importlib.util
 import shutil
 from importlib import resources
 from pathlib import Path
 
 import kohakuterrarium
+from kohakuterrarium.packages.locations import checked_new_name
 
-_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+# The creature of a new package without ``--ui``, and what to ask it.
+CREATURE = "clerk"
+FIRST_TASK = "Please reserve three ferns."
 
 # template file -> path inside the new package ("{module}" is substituted)
+PACKAGE_FILES: dict[str, str] = {
+    "kohaku.yaml.tmpl": "kohaku.yaml",
+    "reserve.py.tmpl": "{module}/tools/reserve.py",
+    "order_limit.py.tmpl": "{module}/plugins/order_limit.py",
+    "config.yaml.tmpl": f"creatures/{CREATURE}/config.yaml",
+    "system.md.tmpl": f"creatures/{CREATURE}/prompts/system.md",
+    "test_clerk.py.tmpl": "tests/test_clerk.py",
+}
+
 UI_FILES: dict[str, str] = {
     "kohaku.yaml.tmpl": "kohaku.yaml",
     "README.md.tmpl": "README.md",
@@ -31,14 +43,19 @@ UI_FILES: dict[str, str] = {
     "package.json.tmpl": "package.json",
 }
 
-_PLAIN_MANIFEST = """name: {name}
-version: 0.1.0
-description: "{name}: a KohakuTerrarium package."
-"""
+
+def _is_library(module: str) -> bool:
+    """Whether Python finds code of that name already, which would hide the package's."""
+    spec = importlib.util.find_spec(module)
+    return spec is not None and spec.origin is not None
 
 
 def module_name(name: str) -> str:
-    return name.replace("-", "_")
+    """The folder of the package's Python code: a name that no library here has."""
+    module = name.replace("-", "_")
+    if module[0].isdigit():
+        module = f"kt_{module}"
+    return f"{module}_kt" if _is_library(module) else module
 
 
 def sdk_testing_dir() -> Path:
@@ -46,8 +63,8 @@ def sdk_testing_dir() -> Path:
     return Path(kohakuterrarium.__file__).parent / "web_dist" / "ext-shared" / "testing"
 
 
-def _render(text: str, name: str) -> str:
-    return text.replace("{{name}}", name).replace("{{module}}", module_name(name))
+def _render(text: str, name: str, module: str) -> str:
+    return text.replace("{{name}}", name).replace("{{module}}", module)
 
 
 def scaffold_package(name: str, target_dir: Path, *, ui: bool) -> list[Path]:
@@ -57,8 +74,7 @@ def scaffold_package(name: str, target_dir: Path, *, ui: bool) -> list[Path]:
         ValueError: ``name`` is not a valid package name.
         FileExistsError: the destination exists and is not empty.
     """
-    if not _NAME_RE.match(name):
-        raise ValueError(f"invalid package name {name!r} (use a-z, 0-9, - and _)")
+    checked_new_name(name)
     root = target_dir / name
     if root.exists() and any(root.iterdir()):
         raise FileExistsError(f"{root} already exists and is not empty")
@@ -67,19 +83,17 @@ def scaffold_package(name: str, target_dir: Path, *, ui: bool) -> list[Path]:
     def write(rel: str, text: str) -> None:
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(text.encode("utf-8"))
         written.append(path)
 
-    if not ui:
-        write("kohaku.yaml", _PLAIN_MANIFEST.format(name=name))
-        write("README.md", f"# {name}\n")
-        return written
-
-    templates = resources.files("kohakuterrarium.cli") / "scaffold" / "ui_extension"
+    folder, files = ("ui_extension", UI_FILES) if ui else ("package", PACKAGE_FILES)
+    templates = resources.files("kohakuterrarium.cli") / "scaffold" / folder
     module = module_name(name)
-    for template, rel in UI_FILES.items():
+    for template, rel in files.items():
         text = (templates / template).read_text(encoding="utf-8")
-        write(rel.replace("{module}", module), _render(text, name))
+        write(rel.replace("{module}", module), _render(text, name, module))
+    if not ui:
+        return written
     write(f"{module}/__init__.py", "")
     testing = sdk_testing_dir()
     if testing.is_dir():

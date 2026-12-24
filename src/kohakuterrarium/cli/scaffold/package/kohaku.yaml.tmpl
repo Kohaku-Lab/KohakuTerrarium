@@ -1,0 +1,16 @@
+name: {{name}}
+version: "0.1.0"
+description: "A clerk for a plant shop"
+
+creatures:
+  - name: clerk
+
+tools:
+  - name: reserve
+    module: {{module}}.tools.reserve
+    class: ReserveTool
+
+plugins:
+  - name: order_limit
+    module: {{module}}.plugins.order_limit
+    class: OrderLimit

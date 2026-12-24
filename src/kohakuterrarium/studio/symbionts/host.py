@@ -142,6 +142,7 @@ class SymbiontHost:
             one = self._seated.pop(symbiont_id, None)
             if one is None:
                 return
+            one.questions.cancel_all()
             one.symbiont.state.left = True
             one.folder.timeline.append({"at": self._clock.now(), "kind": "left"})
             await one.stop()

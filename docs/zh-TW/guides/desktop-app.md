@@ -144,4 +144,4 @@ WebView 自帶的右鍵選單（返回、重新整理、另存新檔、列印）
 
 ## Linux 上的 `kt app`
 
-`kt app` 需要 webview 後端：附 WebKit2GTK 的 GTK，或 Qt WebEngine。沒有時，它會改用預設瀏覽器開啟介面，`kt doctor` 會列出缺少的系統套件。
+`kt app` 需要 webview 後端：附 WebKit2GTK 的 GTK，或 Qt WebEngine。沒有時，它會改用預設瀏覽器開啟介面，`kt doctor` 會列出缺少的系統套件。已安裝的應用程式所帶的 `kt` 則會直接打開那個應用程式。

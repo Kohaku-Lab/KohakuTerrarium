@@ -5,6 +5,8 @@ import unicodedata
 from textwrap import indent
 from typing import Any
 
+from kohakuterrarium.core.jobs.label import SUBJECT_ARGS
+
 # The most of one value that a question carries, in UTF-8 bytes.
 MAX_VALUE_BYTES = 64 * 1024
 # Call bookkeeping the framework adds beside the tool's own arguments.
@@ -14,7 +16,7 @@ _HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 
 def shown_args(args: dict[str, Any], within: bool = False) -> list[dict[str, Any]]:
-    """The call's arguments in order, each as ``{"name", "value"}`` text.
+    """The call's arguments, each as ``{"name", "value"}`` text: its command or file, then the rest in order.
 
     Characters that a display would hide or act on are written as escapes. A
     value over ``MAX_VALUE_BYTES`` holds its start only and has ``truncated``
@@ -22,7 +24,7 @@ def shown_args(args: dict[str, Any], within: bool = False) -> list[dict[str, Any
     whole has ``items`` too: the arguments of each of them (``within``: not so).
     """
     shown = []
-    for key, value in args.items():
+    for key, value in sorted(args.items(), key=lambda arg: arg[0] not in SUBJECT_ARGS):
         if key in _FRAMEWORK_KEYS:
             continue
         text, size = _cut(_as_text(value))

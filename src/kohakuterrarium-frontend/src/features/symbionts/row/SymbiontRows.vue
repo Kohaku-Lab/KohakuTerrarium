@@ -31,8 +31,11 @@ const store = useSymbiontsStore()
 const tabs = useTabsStore()
 const { t } = useI18n()
 
-const says = (one) => (one.unread ? t("symbionts.unread", { n: one.unread }) : presenceText(one, t))
-const tone = (one) => (one.unread ? "text-sage-ink" : "text-warm-600 dark:text-warm-400")
+const says = (one) => {
+  if (one.questions?.length) return t("touch.ask.asksYou")
+  return one.unread ? t("symbionts.unread", { n: one.unread }) : presenceText(one, t)
+}
+const tone = (one) => (one.unread || one.questions?.length ? "text-sage-ink" : "text-warm-600 dark:text-warm-400")
 
 onBeforeUnmount(store.watch())
 </script>

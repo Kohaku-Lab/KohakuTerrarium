@@ -1,0 +1,13 @@
+name: clerk
+version: "1.0"
+system_prompt_file: prompts/system.md
+
+tools:
+  - name: reserve
+    type: package
+
+plugins:
+  - name: order_limit
+    type: package
+    options:
+      most: 2

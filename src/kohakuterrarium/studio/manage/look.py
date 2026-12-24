@@ -30,10 +30,12 @@ from kohakuterrarium.studio.manage.views import (
     Member,
     SessionView,
     find_running,
+    places_elsewhere,
     read_again,
     sessions,
 )
 from kohakuterrarium.studio.persistence.projects import session_scope
+from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.direct import Question
@@ -84,7 +86,8 @@ async def look(
         case "catalog":
             return Outcome(await asyncio.to_thread(_catalog))
         case "projects":
-            return Outcome(await asyncio.to_thread(_projects, reach))
+            live = places_elsewhere(await sessions(service))
+            return Outcome(await asyncio.to_thread(_projects, reach, live))
     session, rest = split_address(at)
     view = await find_running(service, session)
     if rest.startswith("#"):
@@ -96,7 +99,8 @@ async def look(
     path = await saved_file(reach, session)
     if path is not None:
         return Outcome(await asyncio.to_thread(_file, path, rest, last))
-    project = await asyncio.to_thread(_project_id, reach, at)
+    live = places_elsewhere(await sessions(service))
+    project = await asyncio.to_thread(_project_id, reach, at, live)
     if project is not None:
         return Outcome(await asyncio.to_thread(_saved, reach, "", project, own))
     raise NotFoundError(
@@ -172,7 +176,11 @@ async def _others(service: Any, caller: Caller) -> tuple[list[SessionView], str]
 
 def _place(view: SessionView) -> str:
     """Where a session works, when that is known."""
-    return f" in {view.folder}" if view.folder else ""
+    return f" in {view.folder}{_on(view.folder_on)}" if view.folder else ""
+
+
+def _on(machine: str | None) -> str:
+    return f" on {machine}" if machine else ""
 
 
 def _running(views: list[SessionView]) -> str:
@@ -370,7 +378,8 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
         if damage := row.get("damage"):
             about = f"{ROWS[damage]}. {about}".rstrip()
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
-        where = f" [{place['name']}]" if place.get("name") else ""
+        on = _on(normalize_node(row.get("node_id")))
+        where = f" [{place['name']}{on}]" if place.get("name") else ""
         when = _local_minute(str(row.get("last_active") or ""))
         lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
@@ -395,17 +404,17 @@ def _catalog() -> str:
     return "\n".join(lines) or "Nothing is installed; kt_start without 'with' works."
 
 
-def _projects(reach: Reach) -> str:
+def _projects(reach: Reach, live: list[tuple[str, str]]) -> str:
     lines = [
-        f"{row['name']}: {row['path']}{' on ' + row['node'] if row['node'] else ''}, "
-        f"{row['session_count']} sessions"
-        for row in projects(reach)
+        f"{row['name']}: {row['path']}{_on(row['node'])}, "
+        f"{max(row['session_count'], row['running_count'])} sessions"
+        for row in projects(reach, live)
     ]
     return "\n".join(lines) or "No project is known yet."
 
 
-def _project_id(reach: Reach, name: str) -> str | None:
-    for row in projects(reach):
+def _project_id(reach: Reach, name: str, live: list[tuple[str, str]]) -> str | None:
+    for row in projects(reach, live):
         if name in (row["name"], row["id"], row["path"]):
             return row["id"]
     return None

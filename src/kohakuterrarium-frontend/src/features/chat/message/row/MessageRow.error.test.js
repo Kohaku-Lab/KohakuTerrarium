@@ -1,9 +1,10 @@
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { activeSection } from "@/features/settings/store/settingsNav"
+import { registryAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -166,6 +167,27 @@ describe("an error in the chat", () => {
       const row = mounted(said("No LLM model configured and no default model set"))
       expect(row.find("[data-action=connect-model]").exists()).toBe(false)
       expect(row.text()).toContain("Ask whoever runs this KT")
+    })
+
+    it("installs the package that its machine lacks, and says why when that fails", async () => {
+      // The reason as llm/profiles/backend_registry.py writes it.
+      const lacks =
+        "Model 'tide' needs the package 'harbour', which is not installed on this machine. Install it there in the Library, or with: kt install @harbour"
+      expect(mounted(said(lacks)).find("[data-action=install-package]").exists()).toBe(false)
+
+      useChatStore()._machineByTab = { main: "desk" }
+      const bring = vi.spyOn(registryAPI, "bring").mockRejectedValueOnce(new Error("no answer"))
+      const row = mounted(said(lacks))
+      const button = () => row.find("[data-action=install-package]")
+      await button().trigger("click")
+      await flushPromises()
+      expect(row.get("[role=alert]").text()).toBe("no answer")
+      bring.mockResolvedValueOnce({})
+      await button().trigger("click")
+      await flushPromises()
+      expect(bring.mock.lastCall).toEqual(["harbour", "desk"])
+      expect([button().exists(), row.find("[role=alert]").exists()]).toEqual([false, false])
+      bring.mockRestore()
     })
   })
 

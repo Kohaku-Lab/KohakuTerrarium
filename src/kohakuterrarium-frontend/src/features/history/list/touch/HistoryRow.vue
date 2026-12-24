@@ -40,6 +40,7 @@ import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 

@@ -20,6 +20,12 @@ export function noModelReason(content) {
   return reason.startsWith(NO_MODEL_CHOSEN) ? "" : reason
 }
 
+// How the server names it (llm/profiles/backend_registry.py).
+const MISSING_PACKAGE = / needs the package '([^']+)', which is not installed on this machine/
+
+/** The package that the machine of a creature lacks for its model, "" when that is not why. */
+export const missingPackage = (reason) => reason?.match(MISSING_PACKAGE)?.[1] || ""
+
 /** What to do without a model, for somebody who may connect one or not. */
 export function noModelText(t, mayConnect) {
   return t(mayConnect ? "chat.noModel.text" : "chat.noModel.ask")

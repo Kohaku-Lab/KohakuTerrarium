@@ -44,7 +44,8 @@ const groups = computed(() =>
   bySession(waiting.all.value).map(({ id, items }) => {
     const said = waiting.sessionName(id)
     const name = items.every((item) => item.who === said) ? "" : said
-    return { id, items, name, titled: !!name || items.some((item) => item.message) }
+    // An agent outside KT has no session to open.
+    return { id, items, name, titled: !items[0].symbiont && (!!name || items.some((item) => item.message)) }
   }),
 )
 

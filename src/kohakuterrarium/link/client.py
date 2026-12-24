@@ -5,6 +5,7 @@ One file that needs only Python, so a machine without KT can run it too:
 """
 
 import argparse
+import base64
 import glob
 import json
 import math
@@ -43,6 +44,10 @@ _STILL_WORKS = 20.0
 _ENDS_LATER = {"kt_start", "kt_send", "group_add_node", "group_send", "send_channel"}
 # Without any waiting, the whole KT also returns events that wake nobody.
 _LOOK = 0.1
+# The files of one question together; KT refuses a request of more than 16 MB.
+_SENDS = 10 * 1024 * 1024
+# What `ask user` can say beside the question itself.
+_ASKS = ("say", "show", "option", "yes", "undo", "until", "ran", "id", "close")
 
 SKILL = """\
 ---
@@ -59,12 +64,25 @@ person watches it in KT and can write to you there.
     kt-link send '#channel' "text" --reply '#1a2b3c'    answer that message of a
                                  channel; its id is printed behind the sender
     kt-link ask NAME "text"      message one creature and wait for its answer
+    kt-link ask user "text"      put a question or finished work to the user, as a card
     kt-link wait                 end as soon as somebody writes to you, and print it
     kt-link read --last 20       read what was said, also while you were away
     kt-link leave                go
 
 - The user reads your answer in KT, not in the chat you run in: when they write to you
   there, answer with `kt-link send user "text"`, in the language the user writes.
+- What the user has to decide, put to them as a card with buttons, not as a message: a
+  question, a choice, or work that is ready for their yes. Not what you can decide.
+    kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
+    kt-link ask user "The login is repaired" --show fix.diff --show new.png \\
+        --yes "I merge it" --undo "git revert"
+  --show takes a file or picture of yours, a link or a pearl, --text says more, --until
+  when it is too late, --undo how to take it back once it is done, --ran a command that
+  proves it. It prints an id and ends at once:
+  go on with the rest. The card stays open until they answer, which comes through
+  `kt-link wait`, with remarks on lines and pictures. Changed as they said, hand in the
+  next version with `--id ID`. If they answered in a message, end the card with
+  `--id ID --close "what they said"`.
 - Each creature works in a folder of its own, not in yours: ask it about its files.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
   It ends when a message arrives. The message is in its output: read that, or run
@@ -583,7 +601,10 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
         print(f"Also looking after KT: {', '.join(here['managers'])}")
     for session in here["sessions"]:
         states = "; ".join(f"{c['name']} {c['state']}" for c in session["creatures"])
-        print(f'"{session["title"]}" in {session["folder"]}: {states}')
+        place = session["folder"]
+        if machine := session.get("machine"):
+            place += f" on {machine}"
+        print(f'"{session["title"]}" in {place}: {states}')
         print(f"    in commands: {session['name']}")
     if not here["sessions"]:
         print("No session is running.")
@@ -615,14 +636,19 @@ def decide_cmd(args: argparse.Namespace) -> None:
 
 
 def _patiently(request: Callable[[], dict], until: float | None) -> dict[str, Any]:
-    """Repeat a request while KT is down or its session is closed, for an hour."""
-    pause, told = 2.0, False
+    """Repeat a request while KT is down or its session is closed, for an hour.
+
+    A KT that ends may answer 500 to what it cuts off; a second 500 in a row is a fault.
+    """
+    pause, told, before = 2.0, False, 0
     until = min(until or math.inf, time.time() + _GIVES_UP)
     while True:
         try:
             return request()
         except LinkError as exc:
             waits = isinstance(exc, Unreachable) or exc.status in (409, 502, 503, 504)
+            waits = waits or (exc.status == 500 and before != 500)
+            before = exc.status
             if not waits or time.time() + pause > until:
                 raise
             if not told:
@@ -765,15 +791,83 @@ def _prompt_codex(program: str, thread: str, text: str) -> None:
 
 
 def ask_cmd(args: argparse.Namespace) -> None:
+    said = {name: value for name in _ASKS if (value := getattr(args, name))}
+    if args.to.removeprefix("@") == "user":
+        _ask_user(args, said)
+        return
+    if said:
+        raise LinkError("Only the user gets a card: kt-link ask user ...")
     place = my_place(args.as_name)
     data = place.load()
-    until = time.time() + args.seconds
+    until = time.time() + (100.0 if args.seconds is None else args.seconds)
     sent = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), ask=True)
-    asked, cursor, others = sent["id"], data["cursor"], 0
     if held := sent.get("text"):
         # The machine of the creature is away, so nobody answers soon.
         _note(held)
         until = 0.0
+    if not _print_answer(args, place, data, sent["id"], until):
+        _note("No answer yet. It will come through `kt-link wait`.")
+        raise SystemExit(3)
+
+
+def _ask_user(args: argparse.Namespace, said: dict[str, Any]) -> None:
+    if not (args.text or args.id):
+        raise LinkError('The question is missing: kt-link ask user "Which colour?"')
+    more = said.pop("say", "")
+    if more == "-":
+        more = sys.stdin.buffer.read().decode("utf-8")
+    options = [_option(one) for one in said.pop("option", ())]
+    card = {**said, "title": args.text or "", "text": more, "options": options}
+    card["show"], too_large = _shown(args.show)
+    place = my_place(args.as_name)
+    data = place.load()
+    sent = place.ask("ask_user", **card)
+    asked = sent["id"]
+    if sent.get("closed"):
+        print(json.dumps(sent) if args.json else f"{asked} is closed.")
+        return
+    for name in too_large:
+        _note(f"{name} is too large to send; the user sees only its name.")
+    until = time.time() + (args.seconds or 0.0)
+    if _print_answer(args, place, data, asked, until):
+        return
+    told = f"Asked, id {asked}. The answer comes through `kt-link wait`."
+    print(json.dumps(sent) if args.json else as_typed(told))
+    _warn_if_deaf(place)
+    if args.seconds:
+        raise SystemExit(3)
+
+
+def _option(text: str) -> dict[str, str]:
+    name, *note = re.split(r": |：", text, maxsplit=1)
+    return {"name": name, "note": "".join(note)}
+
+
+def _shown(words: list[str]) -> tuple[list[Any], list[str]]:
+    """What goes along with a question, and the names of the files that do not fit."""
+    shown, too_large, left = [], [], _SENDS
+    for word in words:
+        path = Path(os.path.abspath(word))
+        if "://" in word or not path.is_file():
+            shown.append(word)
+            continue
+        inside = path.is_relative_to(Path.cwd())
+        name = path.relative_to(Path.cwd()).as_posix() if inside else str(path)
+        file: dict[str, Any] = {"name": name, "size": path.stat().st_size}
+        if file["size"] <= left:
+            left -= file["size"]
+            file["data"] = base64.b64encode(path.read_bytes()).decode("ascii")
+        else:
+            too_large.append(name)
+        shown.append(file)
+    return shown, too_large
+
+
+def _print_answer(
+    args: argparse.Namespace, place: Place, data: dict, asked: str, until: float
+) -> bool:
+    """Print the message that answers ``asked``; whether it came in time."""
+    cursor, others = data["cursor"], 0
     while time.time() < until:
         news = _next(place, cursor, until)
         cursor = news["cursor"]
@@ -785,9 +879,8 @@ def ask_cmd(args: argparse.Namespace) -> None:
             place.update(seen=[*place.load().get("seen", []), message["id"]])
             if others:
                 _note(f"{others} other new messages: kt-link wait --for 0")
-            return
-    _note("No answer yet. It will come through `kt-link wait`.")
-    raise SystemExit(3)
+            return True
+    return False
 
 
 def _time(text: str) -> float:
@@ -977,12 +1070,37 @@ def _parser() -> argparse.ArgumentParser:
     add("who", who_cmd, "Show who is here and which channels or sessions there are.")
     for name, run, about in (
         ("send", send_cmd, "Write to a creature, '#channel', session or user."),
-        ("ask", ask_cmd, "Write to one creature and print its answer."),
+        (
+            "ask",
+            ask_cmd,
+            "Write to one creature and print its answer, or ask the user.",
+        ),
     ):
         sub = add(name, run, about)
         sub.add_argument("to", type=_name)
         sub.add_argument("text", nargs="?", help="standard input when left out")
-    sub.add_argument("--for", dest="seconds", type=float, default=100.0)
+    sub.add_argument(
+        "--for",
+        dest="seconds",
+        type=float,
+        help="seconds to wait for the answer: 100, for the user 0",
+    )
+    card = sub.add_argument_group("for the user, who gets a card with buttons")
+    card.add_argument("--text", dest="say", help="more about it; - for standard input")
+    for name, about in (
+        ("--show", "file, picture, link or pearl to look at"),
+        ("--option", "'NAME: note' to choose; each one its own --option"),
+        ("--ran", "command you ran, as proof"),
+    ):
+        card.add_argument(name, action="append", default=[], help=about)
+    for name, about in (
+        ("--yes", "what a yes means"),
+        ("--undo", "how to take it back once it is done"),
+        ("--until", "when it is too late"),
+        ("--id", "question this is the next version of"),
+        ("--close", "what the user said to it elsewhere; ends --id"),
+    ):
+        card.add_argument(name, default="", help=about)
     commands.choices["send"].add_argument(
         "--reply",
         type=_name,

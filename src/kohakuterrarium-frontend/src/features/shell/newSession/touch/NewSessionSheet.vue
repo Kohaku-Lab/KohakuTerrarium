@@ -83,7 +83,8 @@ const attachments = ref([])
 const naming = ref(false)
 const composerEl = ref(null)
 const nameEl = ref(null)
-const starts = ref([])
+const recent = ref([])
+const starts = computed(() => quickStarts(recent.value, 4, onNode.value))
 const catalog = ref([])
 const loading = ref(true)
 const preset = ref("")
@@ -95,13 +96,11 @@ const labels = computed(() => ({
   send: t("lab.new.start"),
 }))
 
-// On another machine only packages are sure to be the same.
-const usable = (start) => onNode.value === "_host" || start?.configPath?.startsWith("@")
 const who = computed(() =>
   whoChips({
     picked: configPath.value ? { configPath: configPath.value, kind: kind.value } : null,
     last: lastConfig(onNode.value),
-    starts: starts.value.filter(usable),
+    starts: starts.value,
     catalog: catalog.value,
   }).map((chip) => ({ ...chip, key: chip.configPath, icon: chip.kind === "terrarium" ? "i-carbon-network-4" : "i-carbon-bot" })),
 )
@@ -175,23 +174,27 @@ function close() {
 async function loadChoices() {
   try {
     const data = await sessionAPI.list({ limit: 12, sort: "last_active" })
-    const own = data?.sessions?.filter((s) => !s.kept_by)
-    starts.value = quickStarts(own, 4)
+    recent.value = data?.sessions?.filter((s) => !s.kept_by) || []
   } catch {
     /* the catalog still offers some */
   }
   await loadCatalog()
-  loading.value = false
 }
 
+/** What the machine has, for one that nothing was started on yet. */
 async function loadCatalog() {
-  if (who.value.length) return
+  const node = onNode.value
+  catalog.value = []
+  loading.value = true
   try {
-    catalog.value = (await configAPI.listCreatures({ onNode: onNode.value })) || []
+    const found = node && !who.value.length ? await configAPI.listCreatures({ onNode: node }) : []
+    if (node === onNode.value) catalog.value = found || []
   } catch {
     /* "All" says what went wrong */
   }
+  if (node === onNode.value) loading.value = false
 }
+watch(onNode, loadCatalog)
 useServerChanged(["packages"], loadCatalog)
 onMounted(() => {
   composerEl.value?.focus?.()

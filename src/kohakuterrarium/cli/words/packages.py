@@ -313,7 +313,44 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하위 에이전트",
         "Sub-Agenten",
     ),
+    "plugins": ("外掛", "插件", "プラグイン", "플러그인", "Plugins"),
     "files": ("檔案", "文件", "ファイル", "파일", "Dateien"),
+    # kt extension new
+    "{folder} is there, with {count} files.": (
+        "{folder} 建好了，裡面有 {count} 個檔案。",
+        "{folder} 建好了，里面有 {count} 个文件。",
+        "{folder} を作りました（ファイル {count} 個）。",
+        "{folder}을(를) 만들었습니다(파일 {count}개).",
+        "{folder} ist angelegt, mit {count} Dateien.",
+    ),
+    "Install it, then start:": (
+        "安裝它，然後開始：",
+        "安装它，然后开始：",
+        "インストールして、始めます:",
+        "설치한 다음 시작하세요:",
+        "Installieren und starten:",
+    ),
+    "invalid package name {name} (use a-z, 0-9, - and _)": (
+        "{name} 不能當套件名稱（只用 a-z、0-9、- 和 _）",
+        "{name} 不能作为包名称（只用 a-z、0-9、- 和 _）",
+        "{name} はパッケージ名に使えません（a-z、0-9、-、_ だけを使ってください）",
+        "{name}은(는) 패키지 이름으로 쓸 수 없습니다(a-z, 0-9, -, _만 쓰세요)",
+        "{name} geht nicht als Paketname (nur a-z, 0-9, - und _)",
+    ),
+    "{path} already exists and is not empty": (
+        "{path} 已經存在，而且裡面有東西",
+        "{path} 已经存在，而且里面有东西",
+        "{path} はすでにあり、空ではありません",
+        "{path}이(가) 이미 있고 비어 있지 않습니다",
+        "{path} gibt es schon, und der Ordner ist nicht leer",
+    ),
+    "{file} names the user's own project (`@/…`), which is not there on another computer; Studio → Make a package writes one that works anywhere": (
+        "{file} 用到了自己專案裡的東西（`@/…`），換一台電腦就沒有了；Studio → 做成套件 會寫出一份到哪裡都能用的",
+        "{file} 用到了自己项目里的东西（`@/…`），换一台电脑就没有了；Studio → 做成包 会写出一份到哪里都能用的",
+        "{file} は自分のプロジェクト（`@/…`）のものを使っていて、別のコンピューターにはありません。Studio → パッケージを作る を使うと、どこでも動くものができます",
+        "{file}이(가) 자신의 프로젝트(`@/…`)에 있는 것을 씁니다. 다른 컴퓨터에는 없습니다. Studio → 패키지 만들기로 어디서나 되는 것을 만들 수 있습니다",
+        "{file} benutzt etwas aus dem eigenen Projekt (`@/…`), das es auf einem anderen Computer nicht gibt; Studio → Paket machen schreibt eins, das überall geht",
+    ),
     # kt marketplace search
     "Nothing fits.": (
         "沒有符合的。",

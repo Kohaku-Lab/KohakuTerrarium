@@ -79,8 +79,26 @@ _ABOUT = (
 )
 
 
+# A reference to the local project, in quotes: YAML has no word that begins with ``@``.
+_OF_THE_PROJECT = re.compile(r"""["']@/\w""")
+
+
+def _uses_the_project(pkg_dir: Path) -> list[str]:
+    """The configs of the package that name parts of the user's own project."""
+    configs = [
+        *sorted(pkg_dir.glob("creatures/*/config.y*ml")),
+        *sorted(pkg_dir.glob("terrariums/*/terrarium.y*ml")),
+    ]
+    return [
+        config.relative_to(pkg_dir).as_posix()
+        for config in configs
+        if _OF_THE_PROJECT.search(config.read_text("utf-8", errors="replace"))
+    ]
+
+
 def manifest_notes(pkg_dir: Path) -> list[str]:
-    """What the package in ``pkg_dir`` says in vain: keys with a slip, or nothing to use."""
+    """What the package in ``pkg_dir`` says in vain: keys with a slip, nothing to use, or
+    parts that only the computer it was made on has."""
     manifest = _load_manifest(pkg_dir)
     known = (*_PARTS, *_ABOUT)
     notes = [
@@ -94,6 +112,11 @@ def manifest_notes(pkg_dir: Path) -> list[str]:
             f"KT finds nothing to use in {pkg_dir}: a package has a kohaku.yaml that "
             "lists its tools and plugins, or a folder creatures/ or terrariums/"
         )
+    notes += [
+        f"{file} names the user's own project (`@/…`), which is not there on another "
+        "computer; Studio → Make a package writes one that works anywhere"
+        for file in _uses_the_project(pkg_dir)
+    ]
     return notes
 
 

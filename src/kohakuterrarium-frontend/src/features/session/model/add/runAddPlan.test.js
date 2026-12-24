@@ -19,6 +19,11 @@ function fakeClient({ failOn } = {}) {
     addChannel: record("addChannel", { status: "created" }),
     addCreature: record("addCreature", { creature_id: "cid-rev" }),
     addOutput: record("addOutput", { status: "wired" }),
+    startThere: record("startThere", {
+      session_id: "there",
+      creatures: [{ creature_id: "cid-rev" }],
+    }),
+    join: record("join", { status: "joined" }),
     wire: record("wire", { status: "wired" }),
     applyRecipe: record("applyRecipe", { creature_ids: ["c1", "c2"] }),
   }
@@ -76,6 +81,23 @@ describe("runAddPlan", () => {
     expect(retry.calls).toEqual([
       ["wire", "sid", "cid-rev", "t", "listen"],
       ["addOutput", "sid", "cid-rev", "root"],
+    ])
+  })
+
+  it("joins the creature it started on another machine, also when tried again", async () => {
+    const steps = [
+      { op: "startThere", body: { name: "rev", on_node: "desk" } },
+      { op: "join", creature: NEW, channel: "team", direction: "listen" },
+      { op: "wire", creature: NEW, channel: "team", direction: "send" },
+    ]
+    let failure = null
+    await runAddPlan("sid", steps, fakeClient({ failOn: "join" })).catch((e) => (failure = e))
+    const retry = fakeClient()
+    const res = await runAddPlan("sid", steps.slice(failure.index), retry, failure)
+    expect(res.createdId).toBe("cid-rev")
+    expect(retry.calls).toEqual([
+      ["join", "sid", "there", "cid-rev", "team", "listen"],
+      ["wire", "sid", "cid-rev", "team", "send"],
     ])
   })
 

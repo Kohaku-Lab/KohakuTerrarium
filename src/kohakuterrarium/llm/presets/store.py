@@ -61,6 +61,21 @@ def clear_remote_presets() -> None:
     _remote_presets.clear()
 
 
+# On a worker: the default model of its host, empty while it has none.
+_remote_default = ""
+
+
+def set_remote_default(model: str) -> None:
+    """Use ``model`` where this machine has chosen no default model itself."""
+    global _remote_default
+    _remote_default = model
+
+
+def remote_default() -> str:
+    """The default model of the host this machine works for, empty without one."""
+    return _remote_default
+
+
 def _unreadable_entry(location: str) -> None:
     # Read-only callers can still use the other presets. Editing a partial
     # inventory would permanently discard the entry on the next rewrite.

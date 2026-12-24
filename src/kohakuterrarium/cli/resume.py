@@ -36,6 +36,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.math_threads import import_numpy
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
@@ -138,6 +139,7 @@ def resume_cli(
             print(say(empty, folder=session_dir()), file=sys.stderr)
         return 1
 
+    import_numpy()
     row = None if here else row_of(path)
     if row is not None and row.machines:
         code = resume_there(

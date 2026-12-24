@@ -1,11 +1,13 @@
 """Scripted LLM provider for deterministic testing."""
 
 import asyncio
+import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
-from kohakuterrarium.llm.base import ChatResponse
+from kohakuterrarium.llm.base import ChatResponse, NativeToolCall
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
 from kohakuterrarium.llm.media.reference import (
@@ -19,19 +21,24 @@ class ScriptEntry:
     """Configure one response, optional user-text match, stream timing, and the
     provider usage (``prompt_tokens`` / ``completion_tokens`` / …) the call reports.
     With ``breaks`` the connection breaks after the response. ``find`` is a pattern:
-    what its group finds in the last user message takes the place of ``{found}``."""
+    what its group finds in the last user message takes the place of ``{found}``.
+    ``calls`` are the tools the model calls: ``("name", {"argument": value})``."""
 
-    response: str
+    response: str = ""
     match: str | None = None
     delay_per_chunk: float = 0
     chunk_size: int = 10
     usage: dict[str, int] | None = None
     breaks: bool = False
     find: str | None = None
+    calls: Sequence[tuple[str, dict[str, Any]]] = ()
 
 
 class ScriptedLLM:
     """Return deterministic scripted responses and retain every call for assertions."""
+
+    # The tools that the last answer calls, as every provider tells them.
+    last_tool_calls: Sequence[NativeToolCall] = ()
 
     def __init__(self, script: list[ScriptEntry] | list[str] | None = None):
         """Initialize from entries or strings, defaulting to one ``"OK"`` response."""
@@ -132,6 +139,11 @@ class ScriptedLLM:
         entry = self._find_entry(normalized)
         self.call_count += 1
         self.last_usage = dict(entry.usage) if entry.usage else {}
+        if any(one.calls for one in self.script):
+            self.last_tool_calls = [
+                NativeToolCall(f"call-{self.call_count}-{at}", name, json.dumps(args))
+                for at, (name, args) in enumerate(entry.calls)
+            ]
 
         response = entry.response
         if entry.find:

@@ -56,12 +56,18 @@ pub fn classify(path: &Path) -> Option<Value> {
 
 /// Targets named by command-line `arguments` (without the program name).
 ///
-/// Flags and `kt://` links are not paths; relative paths are taken from `directory`.
+/// Flags and `kt://` links are not paths; relative paths are taken from `directory`. A Linux
+/// desktop names a file by its `file://` address.
 pub fn from_arguments(arguments: &[String], directory: &Path) -> Vec<Value> {
     arguments
         .iter()
-        .filter(|argument| !argument.starts_with('-') && !argument.contains("://"))
-        .filter_map(|argument| classify(&directory.join(argument)))
+        .filter(|argument| !argument.starts_with('-'))
+        .filter_map(|argument| match url::Url::parse(argument) {
+            Ok(address) if address.scheme() == "file" => address.to_file_path().ok(),
+            _ if argument.contains("://") => None,
+            _ => Some(directory.join(argument)),
+        })
+        .filter_map(|path| classify(&path))
         .collect()
 }
 
@@ -217,6 +223,8 @@ mod tests {
 
         assert_eq!(targets.len(), 1);
         assert_eq!(targets[0]["kind"], "session");
+        let arguments = [file.to_string(), web.to_string(), "kt://new".into()];
+        assert_eq!(from_arguments(&arguments, &dir), targets);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

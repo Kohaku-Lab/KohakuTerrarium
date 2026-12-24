@@ -38,6 +38,31 @@ def last_persisted_turn_branch(
     return indexed or (None, None, None)
 
 
+def cut_off_texts(store: Any) -> list[str]:
+    """The namespaces whose text a program that ended did not make an event of."""
+    return [
+        name for name in store.event_ends() if store.state.get(f"{name}:{_SLOT_SUFFIX}")
+    ]
+
+
+def record_cut_off_texts(store: Any) -> None:
+    """Make an event of each such text, in the turn it belongs to."""
+    for name in cut_off_texts(store):
+        segment = OpenTextSegment(store, name)
+        if not (text := segment.recover()):
+            continue
+        turn, branch, path = last_persisted_turn_branch(store, name)
+        store.append_event(
+            name,
+            "text_chunk",
+            {"content": text, "chunk_seq": 0, "finalize": "recovered"},
+            turn_index=turn,
+            branch_id=branch,
+            parent_branch_path=path,
+        )
+        segment.clear()
+
+
 def _turn_branch(
     event: dict,
 ) -> tuple[int, int | None, list[tuple[int, int]] | None] | None:

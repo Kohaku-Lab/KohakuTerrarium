@@ -1,6 +1,7 @@
 """Importing a session file from outside the session folder."""
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -42,6 +43,19 @@ def test_a_session_from_elsewhere_arrives_with_its_content_and_a_fresh_name(tmp_
     third = import_session_file(source, sessions)
     assert (second, third) == ("plan-2", "plan-3")
     assert _rows(sessions / "plan-3.kohakutr") == ["a", "b"]
+
+
+def test_nothing_is_left_beside_a_file_of_the_user(tmp_path):
+    """Reading a file in WAL mode makes two more, which a reader cannot remove."""
+    source = tmp_path / "downloads" / "plan.kohakutr"
+    source.parent.mkdir()
+    _database(source)
+    with closing(sqlite3.connect(source)) as connection:
+        connection.execute("PRAGMA journal_mode=WAL")
+
+    import_session_file(source, tmp_path / "sessions")
+
+    assert [path.name for path in source.parent.iterdir()] == ["plan.kohakutr"]
 
 
 def test_a_versioned_session_of_the_same_name_is_not_overwritten(tmp_path):

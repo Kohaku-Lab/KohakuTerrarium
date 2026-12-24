@@ -46,8 +46,11 @@ export const useConversationsStore = defineStore("conversations", {
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
-    /** Without the sessions a Gem lives in: its own row stands for those. */
-    ownRows: (state) => state.rows.filter((row) => !row.kept_by),
+    /**
+     * Without the sessions a Gem lives in, whose own row stands for those, and without the parts
+     * of a running team on machines that are away: the row of the team shows them.
+     */
+    ownRows: (state) => state.rows.filter((row) => !row.kept_by && !row.part_of),
     ownLiveRows: (state) => state.rows.filter((row) => row.is_live && !row.kept_by),
     keptRuntimeIds: (state) =>
       new Set(state.rows.filter((row) => row.is_live && row.kept_by).map((row) => row.runtime_id)),
@@ -421,6 +424,7 @@ function mapConversation(data, hostScope) {
     last_active: data.last_active || null,
     project: data.project || null,
     kept_by: data.kept_by || null,
+    part_of: data.part_of || null,
     started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],

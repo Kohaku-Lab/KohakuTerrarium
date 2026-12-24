@@ -11,6 +11,7 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.math_threads import import_numpy
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.persistence.listed.rows import Row
@@ -60,6 +61,7 @@ def resolve_session(
     if not session_root.exists():
         return None
 
+    import_numpy()
     sessions = (saved_files if elsewhere else files_here)(session_root)
 
     if not sessions:

@@ -12,7 +12,7 @@
           <span class="truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
         </span>
-        <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name)) }}</span>
+        <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name), away) }}</span>
       </button>
       <WaitingLine :asks="asks" :name="shownName" class="w-full kt-text-micro" @pick="waiting.show" />
     </div>

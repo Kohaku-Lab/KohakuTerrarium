@@ -1,0 +1,23 @@
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+STOCK = {"fern": 8, "moss": 12}
+
+
+class ReserveTool(BaseTool):
+    tool_name = "reserve"
+    description = "Reserve plants for a customer."
+    parameters = {
+        "type": "object",
+        "properties": {
+            "item": {"type": "string", "description": "fern or moss"},
+            "quantity": {"type": "integer", "description": "How many"},
+        },
+        "required": ["item", "quantity"],
+    }
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        item, quantity = args["item"], args["quantity"]
+        if quantity > STOCK.get(item, 0):
+            return ToolResult(error=f"Only {STOCK.get(item, 0)} x {item} in stock.")
+        STOCK[item] -= quantity
+        return ToolResult(output=f"Reserved {quantity} x {item}.")

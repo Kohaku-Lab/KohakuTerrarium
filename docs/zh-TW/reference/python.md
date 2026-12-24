@@ -837,7 +837,7 @@ await kt.validate.ping("openai/gpt-5.5")
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。
   斷言介面：`call_count`、`call_log`、`last_messages`、`last_user_message`。
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`。
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`。
 - `OutputRecorder` (`testing.output`)：捕捉 `writes` (整段文字)、`streams`
   (串流的片段) 與 `activities`；`all_text` 與 `stream_text` 把它們接起來。
   `reset()` / `clear_all()`、`assert_text_contains(...)`、`assert_no_text()`、`assert_activity_count(...)`。

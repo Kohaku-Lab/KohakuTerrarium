@@ -210,7 +210,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   /** What resuming this row on the picked machine means while its own is away, or "". */
   function takeoverOf(row) {
     const machine = cluster.awayOf(row.key, row.status === "away" ? row.node : "")
-    if (!machine || !resumeOn.value || resumeOn.value === machine.nodeId) return ""
+    if (!machine || machine.returning || !resumeOn.value || resumeOn.value === machine.nodeId)
+      return ""
     return `${awaySentence(machine)} ${onReturn(machine)}`
   }
 

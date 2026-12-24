@@ -10,6 +10,7 @@ symbionts/
 ├── tools.py      the `kt_*` operations as it gets them
 ├── book.py       its list and its words to the user (the `Book` of `studio/manage/`)
 ├── approvals.py  allow or deny what a creature asks the user for
+├── questions.py  what it asks the user, and the copies of files it shows
 ├── symbiont.py   one of them: every request of `kt-link`, and the news it waits for
 ├── host.py       all of one engine
 └── view.py       what HTTP clients are shown
@@ -18,8 +19,8 @@ symbionts/
 - It comes and goes like a user. After `AWAY_AFTER` seconds without contact it is not
   shown and cannot be written to; the next request brings it back. Its timeline goes on
   meanwhile, so it reads what it missed.
-- The timeline is the one ordered record: the user's words, its words, what it did, and
-  what the sessions it follows did. `wait` returns what came after a number (the
+- The timeline is the one ordered record: the user's words, its words, its questions and
+  their answers, what it did, and what the sessions it follows did. `wait` returns what came after a number (the
   cursor), so nothing is delivered twice or lost over a restart.
 - The key belongs to `api/link/`; the server keeps one `SymbiontHost` per account engine
   (`api/symbionts/keeper.py`).

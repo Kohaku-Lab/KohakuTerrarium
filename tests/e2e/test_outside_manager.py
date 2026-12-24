@@ -1,7 +1,8 @@
 """E2E journey: an agent from outside manages KT for a person who has the page open.
 
 It changes the model of a creature, has it ask before it changes something and stops the
-session; its page tells that in the words of the page. Asked to delete two sessions, it
+session; its page tells that in the words of the page. It hands in work, which the person
+remarks on and then takes. Asked to delete two sessions, it
 frames one menu after the other in History, where the person deletes them.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
@@ -79,6 +80,35 @@ def test_an_outside_agent_changes_a_session_and_shows_how_to_delete(tmp_path, br
                 in " ".join(page.locator("main, body").first.inner_text().split()),
                 what=f"the page to say: {words}",
             )
+
+        diff = agent.folder / "fix.diff"
+        diff.write_text("--- a/x\n+++ b/x\n@@ -1 +1 @@\n-one\n+two\n")
+        said = kt_link(
+            *("ask", "user", "The fix is ready", "--show", "fix.diff"),
+            *("--yes", "I merge it"),
+        )
+        [fix_id] = re.findall(r"q_[0-9a-f]{6}", said)
+        page.locator("[data-test=rail-nav-waiting]").click(timeout=SHOWN)
+        whole = page.locator("[data-test=symbiont-question]")
+        page.locator("[data-test=question-show-0]").first.click(timeout=SHOWN)
+        added = whole.locator(".kt-diff__line--added")
+        added.first.click(timeout=SHOWN)
+        whole.locator("[data-test=question-remark-words]").fill("say why")
+        whole.locator("[data-test=question-remark-add]").click()
+        whole.locator("[data-test=question-send]").click()
+        assert "say why" in kt_link("wait", "--for", "30")
+        diff.write_text("--- a/x\n+++ b/x\n@@ -1 +1 @@\n-one\n+three\n")
+        kt_link("ask", "user", "--id", fix_id, "--show", "fix.diff")
+        added.get_by_text("three").wait_for(timeout=SHOWN)
+        yes = whole.locator("[data-test=question-yes]")
+        while yes.is_visible():
+            yes.click()
+            page.wait_for_timeout(200)
+        assert "yes" in kt_link("wait", "--for", "30")
+        page.locator("[data-test=rail-nav-waiting]").wait_for(
+            state="detached", timeout=SHOWN
+        )
+        whole.locator("[data-test=symbiont-question-close]").click()
 
         steps = [
             step

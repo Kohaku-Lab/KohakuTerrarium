@@ -282,4 +282,4 @@ remembers. Installed again, the app finds them. To remove them too, delete that 
 
 `kt app` needs a webview backend: GTK with WebKit2GTK, or Qt. Without one it opens
 the interface in your default browser instead, and `kt doctor` names the missing
-system packages.
+system packages. The `kt` of the installed app opens that app instead.

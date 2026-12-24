@@ -46,7 +46,7 @@ studio/
 │                              projects (working-folder groups)
 ├── editors/                   creature / module / workspace editing
 │   ├── codegen/               common, init, io, pending, plugin, subagent, tool, trigger
-│   ├── workspace/             fs, manifest, wiring
+│   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)

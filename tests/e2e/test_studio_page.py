@@ -5,10 +5,14 @@ would replace their changes, and take a copy. What they had typed is in the copy
 they save and can choose for a new session. They copy a tool of it too, and on a phone,
 in the files of the Library, the creature once more. The package stays as installed.
 
+Another one makes a creature with a tool of its own in the page, and takes both to a
+second computer as a package.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
 import json
+import shutil
 
 import pytest
 
@@ -147,3 +151,46 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         assert (helper / "config.yaml").read_text("utf-8") == CONFIG
         assert tool.read_text("utf-8") == TOOL
         assert not errors
+
+
+def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
+    kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
+    errors = []
+    with kt.serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=studio")
+
+        def click(name: str) -> None:
+            page.locator(f"[data-test={name}]").first.click(timeout=SHOWN)
+
+        click("studio-starter-blank")
+        page.locator("[data-test=create-name]").fill("clerk")
+        click("create-submit")
+
+        # From the creature: the new tool is plugged into it without being asked.
+        click("pool-make-own")
+        click("create-kind-tools")
+        page.locator("[data-test=create-name]").fill("reserve")
+        assert page.locator("[data-test=create-plug-clerk]").is_checked()
+        click("create-submit")
+        page.get_by_text("module: @/modules/tools/reserve.py").wait_for(timeout=SHOWN)
+
+        click("studio-rail-overview")
+        click("studio-make-package")
+        page.locator("[data-test=package-name]").fill("plant-shop")
+        page.locator("[data-test=package-folder-input]").fill(str(kt.work))
+        click("package-submit")
+        click("package-open")
+        page.get_by_text("@plant-shop/creatures/clerk").first.wait_for(timeout=SHOWN)
+        assert not errors
+
+    wanted = {"response": "", "calls": [["reserve", {"text": "three ferns"}]]}
+    other = Kt(tmp_path / "other", [wanted, {"response": "Reserved."}])
+    shutil.copytree(kt.work / "plant-shop", other.work / "plant-shop")
+    installed = other.run("install", "./plant-shop")
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    done = other.run("run", "@plant-shop/creatures/clerk", "--task", "Three ferns.")
+    assert done.returncode == 0 and "Reserved." in done.stdout, (
+        done.stdout + done.stderr
+    )

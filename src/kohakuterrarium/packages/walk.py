@@ -68,31 +68,27 @@ def _conventional_entries(root: Path, kind: str, marker: tuple[str, ...]) -> lis
 
 
 def _local_project_record() -> dict | None:
-    """The local project as a package record, or None until it exists.
-
-    Its creatures and terrariums need no manifest entries: every folder under
-    ``creatures/`` / ``terrariums/`` counts, unless the manifest lists them.
-    """
+    """The local project as a package record, or None until it exists."""
     root = get_package_root(LOCAL_PROJECT_NAME)
     if root is None:
         return None
     manifest = _load_manifest(root)
     record = _package_record(LOCAL_PROJECT_NAME, root, manifest, editable=True)
     record["local"] = True
-    if not record["creatures"]:
-        record["creatures"] = _conventional_entries(
-            root, "creatures", ("config.yaml", "config.yml")
-        )
-    if not record["terrariums"]:
-        record["terrariums"] = _conventional_entries(
-            root, "terrariums", ("terrarium.yaml", "terrarium.yml")
-        )
     return record
 
 
 def _package_record(
     name: str, pkg_dir: Path, manifest: dict, *, editable: bool
 ) -> dict:
+    """What a package has. Without a list of them in the manifest, every folder below
+    ``creatures/`` and ``terrariums/`` counts."""
+    creatures = manifest.get("creatures") or _conventional_entries(
+        pkg_dir, "creatures", ("config.yaml", "config.yml")
+    )
+    terrariums = manifest.get("terrariums") or _conventional_entries(
+        pkg_dir, "terrariums", ("terrarium.yaml", "terrarium.yml")
+    )
     return {
         # The install-dir name is the identity every lookup keys on; ``manifest_name`` is display only.
         "name": name,
@@ -103,8 +99,8 @@ def _package_record(
         "path": str(pkg_dir),
         "editable": editable,
         "local": False,
-        "creatures": manifest.get("creatures") or [],
-        "terrariums": manifest.get("terrariums") or [],
+        "creatures": creatures,
+        "terrariums": terrariums,
         "tools": manifest.get("tools") or [],
         "plugins": manifest.get("plugins") or [],
         "llm_presets": manifest.get("llm_presets") or [],

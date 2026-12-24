@@ -179,20 +179,26 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(
                 made = client.post("/active/agents", json=body).json()
                 return f"/{made['session_id']}/creatures/{made['agent_id']}/chat"
 
+            told = []
+
             def ask(chat):
                 with suppress(httpx.HTTPError):
-                    client.post(chat, json={"message": "work"})
+                    told.append(client.post(chat, json={"message": "work"}).status_code)
 
             watched, asked = begin(), begin()
             pages = f"ws://{site}/ws/sessions"
             with connect(pages + watched) as browser, connect(pages + asked) as page:
                 browser.send(json.dumps({"type": "input", "content": "work"}))
-                threading.Thread(target=ask, args=(asked,), daemon=True).start()
+                asking = threading.Thread(target=ask, args=(asked,), daemon=True)
+                asking.start()
                 heard = [_hears_it_work(browser), _hears_it_work(page)]
                 _cut_off(browser)
                 server.end()
                 server.process.wait(MAY_TAKE)
             assert server.process.returncode == 0
+            asking.join(10)
+            # Whoever still waits is told to come back, not that something broke.
+            assert told == [503]
         finally:
             if server.process.poll() is None:
                 server.process.kill()

@@ -924,7 +924,7 @@ Module: `kohakuterrarium.testing`.
   `engine.add_creature(path, llm=...)`, `compose.agent(cfg, llm=...)`.
   Assertion surface: `call_count`, `call_log`,
   `last_messages`, `last_user_message`.
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`.
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`.
 - `OutputRecorder` (`testing.output`): captures `writes` (whole texts), `streams`
   (streamed pieces) and `activities`; `all_text` and `stream_text` join them.
   `reset()` / `clear_all()`, `assert_text_contains(...)`, `assert_no_text()`,

@@ -147,7 +147,14 @@ and `kohaku.yaml` count from the next start of KT's process: with `kt run` the n
 for a server `kt serve restart`; when the creatures have a process of their own also
 Settings → **Creature runtime** → **Restart the creatures**.
 
-[Your first package](../tutorials/first-package.md) goes through all of it once.
+Without `creatures:` or `terrariums:` in the manifest, every folder below `creatures/` and
+`terrariums/` counts.
+
+[Your first package](../tutorials/first-package.md) goes through all of it once;
+`kt extension new <name>` writes that package for you. In the page,
+[Studio makes a package](../tutorials/first-package-in-studio.md) of what you built there. A
+folder copied by hand out of your project does not work elsewhere: its configs say `@/…`,
+which is the project of whoever runs them. `kt install` warns of that.
 
 `python_dependencies` (plus a `requirements.txt`, if present) are
 installed by `kt install` via `sys.executable -m pip`, i.e. into the

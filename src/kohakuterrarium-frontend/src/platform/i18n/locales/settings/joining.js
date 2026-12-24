@@ -61,9 +61,12 @@ export default {
     "joining.add.firewall":
       "Nothing happens there? The firewall of this computer may block port {port}.",
     "joining.none": "No other machine is here yet.",
+    "joining.none.ask":
+      "To bring a machine of your own in, ask an administrator of this KT for its command.",
     "joining.command.title": "Command for another machine",
     "joining.command.name": "Name of the machine",
     "joining.command.name.empty": "The name of that computer",
+    "joining.command.install": "KT is not installed there yet?",
   },
   "zh-TW": {
     "joining.title": "讓別台機器加入",
@@ -116,9 +119,11 @@ export default {
     "joining.add.for.hint": "它只替這個帳號工作；指令裡是這個帳號的通行碼。",
     "joining.add.firewall": "那邊一直連不上？這台電腦的防火牆可能擋住了連接埠 {port}。",
     "joining.none": "還沒有別台機器。",
+    "joining.none.ask": "想讓自己的機器加入，請向這個 KT 的管理員要一行指令。",
     "joining.command.title": "給另一台機器的指令",
     "joining.command.name": "機器名稱",
     "joining.command.name.empty": "那台電腦的名稱",
+    "joining.command.install": "那台電腦還沒有 KT？",
   },
   "zh-CN": {
     "joining.title": "让别的机器加入",
@@ -170,9 +175,11 @@ export default {
     "joining.add.for.hint": "它只为这个账号工作；命令里是这个账号的通行码。",
     "joining.add.firewall": "那边一直连不上？这台电脑的防火墙可能挡住了端口 {port}。",
     "joining.none": "还没有别的机器。",
+    "joining.none.ask": "想让自己的机器加入，请向这个 KT 的管理员要一行命令。",
     "joining.command.title": "给另一台机器的命令",
     "joining.command.name": "机器名称",
     "joining.command.name.empty": "那台电脑的名称",
+    "joining.command.install": "那台电脑还没有 KT？",
   },
   ja: {
     "joining.title": "ほかのマシンの参加を許可",
@@ -235,9 +242,11 @@ export default {
     "joining.add.firewall":
       "接続できませんか？ このコンピューターのファイアウォールがポート {port} を止めているかもしれません。",
     "joining.none": "ほかのマシンはまだありません。",
+    "joining.none.ask": "自分のマシンを加えるには、この KT の管理者にコマンドをもらってください。",
     "joining.command.title": "ほかのマシン用のコマンド",
     "joining.command.name": "マシンの名前",
     "joining.command.name.empty": "そのコンピューターの名前",
+    "joining.command.install": "そのコンピューターにまだ KT がありませんか？",
   },
   ko: {
     "joining.title": "다른 컴퓨터가 참여하도록 허용",
@@ -299,9 +308,11 @@ export default {
     "joining.add.firewall":
       "연결되지 않나요? 이 컴퓨터의 방화벽이 포트 {port}를 막고 있을 수 있습니다.",
     "joining.none": "아직 다른 컴퓨터가 없습니다.",
+    "joining.none.ask": "내 컴퓨터를 연결하려면 이 KT의 관리자에게 명령을 요청하세요.",
     "joining.command.title": "다른 컴퓨터용 명령",
     "joining.command.name": "컴퓨터 이름",
     "joining.command.name.empty": "그 컴퓨터의 이름",
+    "joining.command.install": "그 컴퓨터에 아직 KT가 없나요?",
   },
   de: {
     "joining.title": "Andere Maschinen beitreten lassen",
@@ -363,8 +374,11 @@ export default {
     "joining.add.firewall":
       "Dort passiert nichts? Vielleicht sperrt die Firewall dieses Computers Port {port}.",
     "joining.none": "Noch keine andere Maschine.",
+    "joining.none.ask":
+      "Um einen eigenen Computer hinzuzufügen, frage einen Administrator dieses KT nach dem Befehl.",
     "joining.command.title": "Befehl für eine andere Maschine",
     "joining.command.name": "Name der Maschine",
     "joining.command.name.empty": "Der Name jenes Computers",
+    "joining.command.install": "Ist KT dort noch nicht installiert?",
   },
 }

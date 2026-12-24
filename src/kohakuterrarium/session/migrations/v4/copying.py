@@ -20,6 +20,7 @@ from kohakuterrarium.session.vault.apart.process import (
 )
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
+from kohakuterrarium.session.vault.read import is_snapshot_target
 from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
@@ -97,13 +98,16 @@ def is_being_built(target: Path) -> bool:
     return any(target.parent.glob(f".{_mark(target)}-*{BUILDING_SUFFIX}"))
 
 
-def copy_database(source: Path, target: Path) -> None:
-    """Copy ``source`` with what a live store of this process has still in memory."""
+def copy_database(source: Path, target: Path, *, snapshot: bool = False) -> None:
+    """Copy ``source`` with what a live store of this process has still in memory.
+
+    A ``snapshot`` leaves no write-ahead files beside a source that has none.
+    """
     live = live_store_for(source)
     if live is not None:
         live.flush()
     with occupied(source, "migration_source_copy"):
-        database_copy(source, target)
+        database_copy(source, target, is_snapshot_target(source, snapshot))
 
 
 def copy_drives(source: Path, building: Path) -> Path | None:
