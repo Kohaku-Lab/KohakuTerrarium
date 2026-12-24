@@ -48,12 +48,34 @@ async def go_on(
     creature_id: str,
     service: TerrariumService = Depends(get_service),
 ):
-    """Have a creature go on with the turn that a crash cut off."""
+    """Have a creature go on with a turn that a crash or a silent service cut off."""
     cid = await resolve_creature_id(service, creature_id, session_id)
     going = await service.node_call(
         "creatures.go_on", {"creature_id": cid}, creature=cid
     )
     return {"going": going}
+
+
+class OutageBody(BaseModel):
+    """``stop``: give up instead of asking the service again now."""
+
+    stop: bool = False
+
+
+@router.post("/{session_id}/creatures/{creature_id}/outage")
+async def end_wait_for_service(
+    session_id: str,
+    creature_id: str,
+    body: OutageBody | None = None,
+    service: TerrariumService = Depends(get_service),
+):
+    """End the wait of a creature for the service of its model."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    stop = body is not None and body.stop
+    waited = await service.node_call(
+        "creatures.outage", {"creature_id": cid, "stop": stop}, creature=cid
+    )
+    return {"waited": waited}
 
 
 @router.post("/{session_id}/creatures/{creature_id}/start")

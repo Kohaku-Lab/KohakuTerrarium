@@ -21,6 +21,7 @@ concerns stay at the top level.
 | `events.py`           | `TriggerEvent`, `EventType`, constructors (`create_tool_complete_event`, …)                              |
 | `event_inbox.py`      | Unbounded single-consumer ingress queue for agent events                                                 |
 | `pending_input.py`    | Stable identities and edit/cancel helpers for queued input                                               |
+| `outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
 | `turn.py`             | `TurnResult` / `TextChunk` / `Activity` / `TurnEnded`: typed turn events + capture                       |
 | `channel.py`          | `AgentChannel`, `ChannelMessage`, `ChannelRegistry`: named pub/sub channels                              |
 | `session.py`          | `Session`: keyed shared state registry (channels, scratchpad, TUI, extras)                               |

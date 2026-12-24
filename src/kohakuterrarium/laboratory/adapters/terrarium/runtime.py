@@ -20,6 +20,7 @@ from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import set_remote_backend
+from kohakuterrarium.llm.profiles.outage import set_remote_outage
 from kohakuterrarium.llm.presets.store import (
     forget_remote_preset,
     preset_from_data,
@@ -363,6 +364,7 @@ class TerrariumRuntimeAdapter:
         except Exception:  # pragma: no cover - defensive
             return
         set_remote_backend(backend)
+        set_remote_outage(provider, profile.get("backend_outage"))
         set_remote_preset(provider, name_part, preset)
 
     def _local_service(self) -> LocalTerrariumService:

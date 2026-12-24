@@ -2,7 +2,9 @@
 
 import json
 import threading
+from collections import deque
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from typing import Any
 
@@ -70,6 +72,33 @@ def _chunks(path: str, model: Any, reply: str) -> list[dict[str, Any]]:
     ]
 
 
+@dataclass(frozen=True)
+class Answer:
+    """One answer to a chat over ``/completions``.
+
+    With ``status`` it is refused with ``error``; otherwise it is ``text`` and the
+    ``call`` (name, arguments), and with ``cut`` the connection breaks after them.
+    """
+
+    text: str = ""
+    call: tuple[str, dict[str, Any]] | None = None
+    cut: bool = False
+    status: int = 0
+    error: dict[str, Any] = field(default_factory=dict)
+    headers: dict[str, str] = field(default_factory=dict)
+
+    def lines(self, model: Any) -> list[dict[str, Any]]:
+        rows = _chunks("/completions", model, self.text)
+        if self.call is not None:
+            name, args = self.call
+            function = {"name": name, "arguments": json.dumps(args)}
+            call = {"index": 0, "id": f"call_{name}", "type": "function"}
+            choice = {"index": 0, "finish_reason": "tool_calls"}
+            choice["delta"] = {"tool_calls": [{**call, "function": function}]}
+            rows[-1] = {**rows[-1], "choices": [choice]}
+        return rows[:1] if self.cut else rows
+
+
 class FakeModelServer:
     """Answers model lists and chats; keeps every request it got."""
 
@@ -84,6 +113,8 @@ class FakeModelServer:
         self.headers: dict[str, str] = {}
         self.key: str | None = None
         self.reply = "ok"
+        # What the next chats get, one each; after them it is ``reply`` again.
+        self.script: deque[Answer] = deque()
         self.loaded_context = 0
         self.hold: threading.Event | None = None
         self.requests: list[tuple[str, str, dict[str, Any] | None]] = []
@@ -145,6 +176,10 @@ class _Handler(BaseHTTPRequestHandler):
             auth = f"Bearer {own}"
         fake.requests.append((self.path, auth, body))
         status, data = fake.answer(self.path, auth)
+        chat = data is None and body is not None
+        planned = fake.script.popleft() if chat and fake.script else None
+        if planned is not None and planned.status:
+            status, data = planned.status, {"error": planned.error}
         if data is None and body is None:
             status, data = 404, {"error": {"message": "not found"}}
         if data is None:
@@ -157,9 +192,15 @@ class _Handler(BaseHTTPRequestHandler):
                     if "type" in row
                     else f"data: {json.dumps(row)}"
                 )
-                for row in _chunks(self.path, model, fake.reply)
+                for row in (
+                    planned.lines(model)
+                    if planned is not None
+                    else _chunks(self.path, model, fake.reply)
+                )
             ]
             last = ["data: [DONE]"] if self.path.endswith("/completions") else []
+            if planned is not None and planned.cut:
+                last = []
             payload = "\n\n".join([*lines, *last, ""]).encode()
             kind = "text/event-stream"
         else:
@@ -167,8 +208,13 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             self.send_response(status)
             self.send_header("Content-Type", kind)
-            self.send_header("Content-Length", str(len(payload)))
-            for name, value in fake.headers.items():
+            missing = 1000 if planned is not None and planned.cut else 0
+            self.close_connection = self.close_connection or bool(missing)
+            self.send_header("Content-Length", str(len(payload) + missing))
+            for name, value in {
+                **fake.headers,
+                **(planned.headers if planned is not None else {}),
+            }.items():
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(payload)

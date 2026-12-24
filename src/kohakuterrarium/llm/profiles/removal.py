@@ -21,6 +21,7 @@ from kohakuterrarium.llm.profiles.backends import (
     profile_update,
     write_yaml_locked,
 )
+from kohakuterrarium.llm.profiles.outage import without_outage
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     get_profile,
@@ -114,7 +115,7 @@ def delete_backend(
             elif use.kind in tables:
                 del tables[use.kind][use.name]
         store = serialize_user_data(saved, backends, **settings)
-    write_yaml_locked(store)
+    write_yaml_locked(without_outage(store, name))
     save_api_key(name, "")
     return DeletedProvider(
         name,

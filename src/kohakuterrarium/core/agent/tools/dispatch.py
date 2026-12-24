@@ -780,3 +780,5 @@ class _TurnResult:
     text_output: list[str] = field(default_factory=list)
     native_mode: bool = False
     native_tool_call_ids: dict[str, str] = field(default_factory=dict)
+    # The error that ended the model request before its answer was whole.
+    fault: Exception | None = None

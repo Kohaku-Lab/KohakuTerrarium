@@ -14,7 +14,7 @@ from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
-from kohakuterrarium.modules.output.router.turn import fails_turn
+from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, fails_turn
 from kohakuterrarium.session.file_note import FILE_NOTE, SAVED_AGAIN
 from kohakuterrarium.utils.logging import get_logger
 
@@ -58,6 +58,7 @@ class SessionActivityMixin:
         "tool_waiting": "_skip_activity",
         "tool_window": "_skip_activity",
         "event_queue": "_skip_activity",
+        OUTAGE_ACTIVITY: "_skip_activity",
         SAVED_AGAIN: "_skip_activity",
     }
 

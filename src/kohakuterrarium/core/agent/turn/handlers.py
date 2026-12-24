@@ -35,6 +35,7 @@ from kohakuterrarium.core.events import (
     create_tool_complete_event,
 )
 from kohakuterrarium.core.memory.store import notes_of
+from kohakuterrarium.core.outage import Tries, Woken, service_back_event
 from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.cost import cost_fields
@@ -205,6 +206,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if capture is not None:
                 self._attach_folded_capture(capture)
             self._event_inbox.put(EventEnvelope(event, capture=capture))
+            if event.type == EventType.USER_INPUT:
+                self.outage.user_spoke()
             logger.info(
                 "Event folded into running turn",
                 event_type=event.type,
@@ -256,6 +259,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self, controller: Controller, all_round_text: list[str]
     ) -> None:
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
+        tries = self.outage.tries()
         while True:
             if self._interrupt_requested:
                 self.output_router.notify_activity(
@@ -269,6 +273,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._reset_output_state()
 
             round_result = await self._run_single_turn(controller)
+            if round_result.fault is not None:
+                await self._wait_for_service(controller, round_result, tries)
+                all_round_text.extend(round_result.text_output)
+                continue
+            tries.answered()
             all_round_text.extend(round_result.text_output)
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
@@ -312,6 +321,31 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             # compact jobs while one is already in progress.
             self._maybe_trigger_compact(controller)
 
+    async def _wait_for_service(
+        self, controller: Controller, broken: "_TurnResult", tries: Tries
+    ) -> None:
+        """Wait after a request that failed, and leave the next one prepared.
+
+        Raises the fault when waiting does not help or is over.
+        """
+        woken = await tries.again(broken.fault, controller.llm)
+        if woken is None:
+            raise broken.fault
+        if controller.answer_broke_off and woken is not Woken.USER:
+            told = [EventEnvelope(service_back_event())]
+            self._join_claimed(told)
+            await self._fold_claimed(controller, told, working=True)
+        if broken.handles and await self._collect_and_push_feedback(
+            controller,
+            broken.handles,
+            broken.handle_order,
+            broken.native_tool_call_ids,
+            broken.native_mode,
+        ):
+            return
+        await self._drain_mid_turn_pending_inputs(controller)
+        await controller.push_event(TriggerEvent(type="tool_complete", content=""))
+
     async def _run_single_turn(self, controller: Controller) -> "_TurnResult":
         """Run one LLM turn, dispatching tools and sub-agents as they appear.
 
@@ -323,40 +357,46 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         native_mode = getattr(controller.config, "tool_format", None) == "native"
         native_tool_call_ids: dict[str, str] = {}
 
-        async for parse_event in controller.run_once():
-            if self._interrupt_requested:
-                break
+        fault: Exception | None = None
+        try:
+            async for parse_event in controller.run_once():
+                if self._interrupt_requested:
+                    break
 
-            if isinstance(parse_event, ToolCallEvent):
-                await self._dispatch_tool_event(
-                    parse_event,
-                    controller,
-                    handles,
-                    handle_order,
-                    native_tool_call_ids,
-                    native_mode,
-                )
-            elif isinstance(parse_event, SubAgentCallEvent):
-                await self._dispatch_subagent_event(
-                    parse_event,
-                    controller,
-                    handles,
-                    handle_order,
-                    native_tool_call_ids,
-                    native_mode,
-                )
-            elif isinstance(parse_event, CommandResultEvent):
-                self._notify_command_result(parse_event)
-                self._await_command_reading(parse_event)
-            else:
-                if isinstance(parse_event, TextEvent):
-                    round_text.append(parse_event.text)
-                    if parse_event.text.strip():
-                        self._commands_answered = []
-                await self.output_router.route(parse_event)
-                if isinstance(parse_event, AssistantImageEvent):
-                    title = parse_event.revised_prompt or ""
-                    await keep_generated(self, [parse_event.url], title)
+                if isinstance(parse_event, ToolCallEvent):
+                    await self._dispatch_tool_event(
+                        parse_event,
+                        controller,
+                        handles,
+                        handle_order,
+                        native_tool_call_ids,
+                        native_mode,
+                    )
+                elif isinstance(parse_event, SubAgentCallEvent):
+                    await self._dispatch_subagent_event(
+                        parse_event,
+                        controller,
+                        handles,
+                        handle_order,
+                        native_tool_call_ids,
+                        native_mode,
+                    )
+                elif isinstance(parse_event, CommandResultEvent):
+                    self._notify_command_result(parse_event)
+                    self._await_command_reading(parse_event)
+                else:
+                    if isinstance(parse_event, TextEvent):
+                        round_text.append(parse_event.text)
+                        if parse_event.text.strip():
+                            self._commands_answered = []
+                    await self.output_router.route(parse_event)
+                    if isinstance(parse_event, AssistantImageEvent):
+                        title = parse_event.revised_prompt or ""
+                        await keep_generated(self, [parse_event.url], title)
+        except Exception as exc:
+            if exc is not controller.model_fault:
+                raise
+            fault = exc
 
         return _TurnResult(
             handles=handles,
@@ -364,6 +404,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             text_output=round_text,
             native_mode=native_mode,
             native_tool_call_ids=native_tool_call_ids,
+            fault=fault,
         )
 
     def _await_command_reading(self, event: CommandResultEvent) -> None:

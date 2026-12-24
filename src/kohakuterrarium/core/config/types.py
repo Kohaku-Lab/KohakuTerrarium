@@ -152,6 +152,8 @@ class AgentConfig:
         default_factory=dict
     )  # extra fields merged into API request body
     retry_policy: dict[str, Any] | None = None
+    # What this creature changes of its provider's setting for a silent service.
+    outage: dict[str, Any] | bool | None = None
 
     # System prompt (loaded from file or inline)
     system_prompt: str = "You are a helpful assistant."
