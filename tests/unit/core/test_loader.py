@@ -186,7 +186,12 @@ class TestLoadInstance:
 
     @pytest.mark.parametrize(
         "signature",
-        ["options=None", "options=None, **kwargs", "*, a=None, options=None"],
+        [
+            "options=None",
+            "options=None, **kwargs",
+            "*, a=None, options=None",
+            "**options",
+        ],
     )
     @pytest.mark.parametrize("nested", [True, False], ids=["in", "beside"])
     def test_a_class_with_options_gets_its_settings_there(
