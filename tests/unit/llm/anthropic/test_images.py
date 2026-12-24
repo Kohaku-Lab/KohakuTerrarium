@@ -15,6 +15,17 @@ from kohakuterrarium.llm.anthropic.images import (
 )
 
 
+def encoded(data, media_type):
+    return {
+        "type": "image",
+        "source": {
+            "type": "base64",
+            "media_type": media_type,
+            "data": base64.b64encode(data.getvalue()).decode("ascii"),
+        },
+    }
+
+
 def image_block(size, *, format="PNG", mode="RGB"):
     color = (80, 120, 160, 0) if mode == "RGBA" else (80, 120, 160)
     with Image.new(mode, size, color) as image:
@@ -22,14 +33,7 @@ def image_block(size, *, format="PNG", mode="RGB"):
             image.paste((80, 120, 160, 255), (size[0] // 2, 0, *size))
         data = io.BytesIO()
         image.save(data, format=format)
-    return {
-        "type": "image",
-        "source": {
-            "type": "base64",
-            "media_type": Image.MIME[format],
-            "data": base64.b64encode(data.getvalue()).decode("ascii"),
-        },
-    }
+    return encoded(data, Image.MIME[format])
 
 
 def remote_images(count):
@@ -161,14 +165,7 @@ def test_oversized_animation_uses_first_frame():
             duration=100,
             loop=0,
         )
-    block = {
-        "type": "image",
-        "source": {
-            "type": "base64",
-            "media_type": "image/gif",
-            "data": base64.b64encode(data.getvalue()).decode("ascii"),
-        },
-    }
+    block = encoded(data, "image/gif")
     prepared = prepare_anthropic_images(
         [{"role": "user", "content": [block, *remote_images(20)]}]
     )
@@ -184,14 +181,7 @@ def test_resized_jpeg_applies_exif_orientation():
         exif[274] = 6
         data = io.BytesIO()
         image.save(data, format="JPEG", exif=exif)
-    block = {
-        "type": "image",
-        "source": {
-            "type": "base64",
-            "media_type": "image/jpeg",
-            "data": base64.b64encode(data.getvalue()).decode("ascii"),
-        },
-    }
+    block = encoded(data, "image/jpeg")
     prepared = prepare_anthropic_images(
         [{"role": "user", "content": [block, *remote_images(20)]}]
     )
@@ -222,23 +212,32 @@ def test_invalid_sources_pass_through_unchanged(source):
     assert messages == saved
 
 
-def test_image_shaped_tool_arguments_and_metadata_are_not_media_blocks():
-    image = image_block((8001, 2))
-    messages = [
-        {
-            "role": "assistant",
-            "content": [
-                {"type": "tool_use", "id": "write1", "name": "write", "input": image}
-            ],
-            "metadata": image,
-        }
-    ]
+@pytest.mark.parametrize(
+    "messages",
+    [
+        [],
+        [{"role": "user", "content": "text"}],
+        [
+            {
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "write1",
+                        "name": "write",
+                        "input": image_block((8001, 2)),
+                    }
+                ],
+                "metadata": image_block((8001, 2)),
+            }
+        ],
+    ],
+)
+def test_a_request_without_images_is_sent_as_it_is(messages):
     assert prepare_anthropic_images(messages) is messages
-
-
-def test_text_only_and_empty_messages_are_unchanged():
-    for messages in ([], [{"role": "user", "content": "text"}]):
-        assert prepare_anthropic_images(messages) is messages
+    request = {"messages": messages}
+    prepared, measure = prepare_anthropic_request(request)
+    assert prepared is request and measure.image_count == 0
 
 
 def test_request_budget_keeps_all_individually_small_images_and_json_overhead():
@@ -246,14 +245,7 @@ def test_request_budget_keeps_all_individually_small_images_and_json_overhead():
     pixels = random.Random(4).randbytes(384 * 384 * 3)
     Image.frombytes("RGB", (384, 384), pixels).save(data, "PNG")
     assert len(data.getvalue()) < 512_000
-    block = {
-        "type": "image",
-        "source": {
-            "type": "base64",
-            "media_type": "image/png",
-            "data": base64.b64encode(data.getvalue()).decode(),
-        },
-    }
+    block = encoded(data, "image/png")
     body = {
         "model": "test",
         "system": "界" * 10_000,
@@ -317,27 +309,6 @@ def test_budget_preserves_uncompressible_content_and_ignores_transport_options()
     assert kwargs["messages"] == []
 
 
-def test_text_only_request_identity_and_tool_argument_images_are_preserved():
-    kwargs = {
-        "messages": [
-            {
-                "role": "assistant",
-                "content": [
-                    {
-                        "type": "tool_use",
-                        "id": "a",
-                        "name": "store",
-                        "input": image_block((8001, 2)),
-                    }
-                ],
-            }
-        ]
-    }
-    prepared, measure = prepare_anthropic_request(kwargs)
-    assert prepared is kwargs
-    assert measure.image_count == 0
-
-
 def _tinted_photo(size, tint, seed):
     noise = random.Random(seed).randbytes(size[0] * size[1] * 3)
     base = Image.frombytes("RGB", size, noise)
@@ -349,14 +320,7 @@ def mpo_block(size):
     with _tinted_photo(size, (255, 0, 0), 1) as first:
         with _tinted_photo(size, (0, 255, 0), 2) as second:
             first.save(data, "MPO", save_all=True, append_images=[second])
-    return {
-        "type": "image",
-        "source": {
-            "type": "base64",
-            "media_type": "image/jpeg",
-            "data": base64.b64encode(data.getvalue()).decode("ascii"),
-        },
-    }
+    return encoded(data, "image/jpeg")
 
 
 def test_many_image_request_resizes_camera_mpo_photo_to_jpeg():

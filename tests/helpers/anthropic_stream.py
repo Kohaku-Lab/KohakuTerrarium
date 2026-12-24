@@ -85,15 +85,18 @@ def anthropic_provider(
     model: str,
     requests: list[dict[str, Any]] | None = None,
     answer: str = ANSWER,
-    refuse: Callable[[httpx2.Request, dict[str, Any]], str | None] | None = None,
+    refuse: (
+        Callable[[httpx2.Request, dict[str, Any]], str | httpx2.Response | None] | None
+    ) = None,
     outcome: dict[str, Any] | None = None,
     **provider_kwargs: Any,
 ) -> AnthropicProvider:
     """Build an ``AnthropicProvider`` that answers every request with ``answer``.
 
     Request bodies are appended to ``requests`` when given. A message returned
-    by ``refuse`` answers that request with a 400 error. ``outcome`` replaces
-    fields of the answered message, such as ``content`` and ``stop_reason``.
+    by ``refuse`` answers that request with a 400 error, a response is sent as it
+    is. ``outcome`` replaces fields of the answered message, such as ``content``
+    and ``stop_reason``.
     """
 
     def respond(request: httpx2.Request) -> httpx2.Response:
@@ -101,6 +104,8 @@ def anthropic_provider(
         if requests is not None:
             requests.append(body)
         if refuse and (message := refuse(request, body)):
+            if isinstance(message, httpx2.Response):
+                return message
             error = {"type": "invalid_request_error", "message": message}
             return httpx2.Response(400, json={"type": "error", "error": error})
         content = [{"type": "text", "text": answer}]
