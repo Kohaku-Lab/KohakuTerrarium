@@ -6,7 +6,12 @@
 import { computed } from "vue"
 
 import { needsWay, shapeOf } from "@/features/graph/model/layout/route/lines"
-import { directionOf, labelsOn, portRoutes } from "@/features/graph/model/layout/route/ports"
+import {
+  directionOf,
+  heldRoutes,
+  labelsOn,
+  portRoutes,
+} from "@/features/graph/model/layout/route/ports"
 import { orthogonalRoute, routeMidpoint } from "@/features/graph/model/layout/route/route"
 import { portRoute } from "@/features/graph/model/layout/route/way"
 import { portPoint, withPorts } from "@/features/graph/model/ports"
@@ -47,14 +52,18 @@ export function useLines({ view, drawing, closed, boxes, heldId, routes, chosen 
     return before?.key === key ? before : { ...now, nodes, key }
   })
 
-  // A route laid out with the nodes holds while its two ends lie where they were and nothing lies on it.
-  // While a node is dragged only the lines it touches are led anew.
-  const ways = computed((before) => {
-    if (!needsWay(view.edgeStyle)) return new Map()
-    const quick = !!heldId.value && !!before?.size
-    const { lines: led, boxes: at, groups } = geometry.value
-    return portRoutes(led, at, quick ? before : routes.value, direction.value, { quick, groups })
+  // Lines are led anew with a new arrangement; until then each keeps the way it has.
+  const led = computed((before) => {
+    if (!needsWay(view.edgeStyle)) return null
+    const { lines: edges, boxes: at, groups } = geometry.value
+    const now = { from: routes.value, direction: direction.value, boxes: at }
+    const holds = before && before.from === now.from && before.direction === now.direction
+    now.ways = holds
+      ? heldRoutes(edges, at, before.ways, before.boxes, now.direction, { groups })
+      : portRoutes(edges, at, now.from, now.direction, { groups })
+    return now
   })
+  const ways = computed(() => led.value?.ways || new Map())
 
   // During a drag a label stays while its line does, and else rides on the middle of it.
   let settled = { ways: new Map(), labels: new Map() }
