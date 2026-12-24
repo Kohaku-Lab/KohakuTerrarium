@@ -118,9 +118,22 @@ def read_json(path: Path) -> Any:
         return None
 
 
+def read_json_to_change(path: Path) -> Any:
+    """The JSON of ``path`` for who writes it back; ``None`` when it is missing or broken.
+
+    Raises ``OSError`` when it cannot be opened, so that it is not written over then.
+    """
+    try:
+        with open_to_read(path, encoding="utf-8") as file:
+            return json.load(file)
+    except (FileNotFoundError, ValueError):
+        return None
+
+
 __all__ = [
     "open_to_read",
     "read_json",
+    "read_json_to_change",
     "replace_file",
     "write_atomic",
     "write_json",

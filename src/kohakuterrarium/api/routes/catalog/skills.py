@@ -15,8 +15,8 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.skills import discover_skills
 from kohakuterrarium.studio.editors.skills_state import (
     load_state,
-    save_state,
     serialize,
+    set_enabled,
 )
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 
@@ -48,11 +48,9 @@ def _toggle_skill_sync(cwd: Path, name: str) -> dict:
     matching = next((s for s in skills if s.name == name), None)
     if matching is None:
         raise FileNotFoundError(name)
-    state = load_state()
-    current = state.get(name, matching.enabled)
-    state[name] = not current
-    save_state(state)
-    return {"name": name, "enabled": state[name]}
+    enabled = not load_state().get(name, matching.enabled)
+    set_enabled(name, enabled)
+    return {"name": name, "enabled": enabled}
 
 
 @router.post("/{name}/toggle", dependencies=[Depends(require_operator)])

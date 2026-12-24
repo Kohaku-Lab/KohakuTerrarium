@@ -12,7 +12,10 @@ from typing import Any, Callable
 
 import yaml
 
-from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
+from kohakuterrarium.core.mcp_registry import (
+    load_global_mcp_servers,
+    read_global_mcp_servers,
+)
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, parse_transport
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import write_private_text
@@ -35,7 +38,11 @@ def load_servers() -> list[dict[str, Any]]:
 
 
 def save_servers(servers: list[dict[str, Any]]) -> None:
-    """Persist the global registry, creating its parent directory as needed."""
+    """Persist the global registry, creating its parent directory as needed.
+
+    Raises ``ConfigError`` when the file there cannot be read: it is not written over.
+    """
+    read_global_mcp_servers()
     path = mcp_config_path()
     text = yaml.dump(servers, default_flow_style=False, sort_keys=False)
     write_private_text(path, text)
@@ -45,7 +52,7 @@ def upsert_server(server: dict[str, Any]) -> dict[str, Any]:
     """Add or replace a server by name and return the persisted record."""
     if not server.get("name"):
         raise ValueError("Name is required")
-    servers = load_servers()
+    servers = read_global_mcp_servers()
     servers = [s for s in servers if s.get("name") != server["name"]]
     servers.append(server)
     save_servers(servers)
@@ -54,7 +61,7 @@ def upsert_server(server: dict[str, Any]) -> dict[str, Any]:
 
 def delete_server(name: str) -> bool:
     """Remove a server by name and report whether it existed."""
-    servers = load_servers()
+    servers = read_global_mcp_servers()
     filtered = [s for s in servers if s.get("name") != name]
     if len(filtered) == len(servers):
         return False
