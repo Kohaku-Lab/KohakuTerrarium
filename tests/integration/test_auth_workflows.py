@@ -41,6 +41,7 @@ composition; unit tier covers each cell independently.
 
 import asyncio
 import base64
+import json
 import os
 import socket
 import time
@@ -84,6 +85,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.packages import bundled
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
@@ -1407,6 +1409,33 @@ def _a_page_of_another_website_is_let_in(client):
     assert client.get(read, headers=known).status_code == 403
 
 
+def _the_creatures_of_the_build_are_there(client, tmp_path) -> None:
+    """KT ships kt-biome with one creature; uninstalled, it does not come back."""
+    build = tmp_path / "build"
+    general = build / "kt-biome" / "creatures" / "general"
+    general.mkdir(parents=True)
+    (general / "config.yaml").write_text("name: general\n", encoding="utf-8")
+    (build / "kt-biome" / "kohaku.yaml").write_text(
+        "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
+        encoding="utf-8",
+    )
+    pin = {"repository": "https://x.test/b", "version": "v1.0.0", "commit": "ab"}
+    (build / "index.json").write_text(json.dumps({"kt-biome": pin}), encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(bundled, "BUNDLE", build)
+        patch.setattr(_pkg_locations, "PACKAGES_DIR", tmp_path / "packages")
+        patch.setenv("PATH", str(tmp_path))
+        assert client.get("/api/configs/creatures").json() == []
+        assert client.post("/api/setup/detect").status_code == 200
+        [general] = client.get("/api/configs/creatures").json()
+        assert general["path"] == "@kt-biome/creatures/general"
+        gone = client.post("/api/registry/uninstall", json={"name": "kt-biome"})
+        assert gone.status_code == 200
+        assert client.post("/api/setup/reopen").status_code == 200
+        assert client.post("/api/setup/detect").status_code == 200
+        assert client.get("/api/configs/creatures").json() == []
+
+
 class TestAuthIntegrationOffMode:
     """A second workflow — all auth off → behaviour preserves the
     pre-1.5.0 single-user open-host contract.  This pins the
@@ -1434,8 +1463,10 @@ class TestAuthIntegrationOffMode:
                 r = client.get("/api/auth/me")
                 assert r.status_code == 401
                 assert r.json()["detail"]["error"] == "multi_user_disabled"
-                # Whoever opens a host without accounts may set it up.
+                # Whoever opens a host without accounts may set it up; who leaves
+                # setup has the creatures of this build all the same, until they go.
                 assert client.get("/api/setup").json()["needed"] is True
+                _the_creatures_of_the_build_are_there(client, tmp_path)
                 assert client.post("/api/setup/dismiss").status_code == 200
                 assert client.get("/api/setup").json()["needed"] is False
                 _a_page_of_another_website_is_let_in(client)
