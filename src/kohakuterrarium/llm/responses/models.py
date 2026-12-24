@@ -15,3 +15,12 @@ def model_takes_added_tools(model: str | None) -> bool:
     """Whether an OpenAI model takes tools within its input: GPT-5.4 and later."""
     version = gpt_version(model)
     return version is not None and version >= (5, 4)
+
+
+def model_caches_only_input(model: str | None) -> bool:
+    """Whether top-level ``instructions`` stay out of the cache: GPT-6.2 and later.
+
+    Such a model reads them behind the input, at the full price of every request.
+    """
+    version = gpt_version(model)
+    return version is not None and version >= (6, 2)

@@ -91,7 +91,7 @@ class FakeClient:
 
 
 def make_provider(**kwargs) -> OpenAIProvider:
-    provider = OpenAIProvider(api_key="sk-test", model="gpt-x", **kwargs)
+    provider = OpenAIProvider(api_key="sk-test", **{"model": "gpt-x", **kwargs})
     provider._client = FakeClient()
     return provider
 
@@ -203,6 +203,26 @@ class TestBuildWsRequest:
 
         assert event["instructions"] == "PRIMARY\n\nSECONDARY\n\nLATE"
         assert [i["role"] for i in items] == ["user"]
+
+    @pytest.mark.parametrize("model", ["gpt-6.2-sol", "gpt-7", "openai/gpt-6.2"])
+    def test_a_model_that_caches_no_instructions_has_them_in_the_input(self, model):
+        """Else the whole system prompt costs the full price with every request."""
+        provider = make_provider(extra_body={"websocket_mode": True}, model=model)
+        messages = [
+            {"role": "system", "content": "PRIMARY"},
+            {"role": "user", "content": "hi"},
+            {"role": "system", "content": [{"type": "text", "text": "LATE"}]},
+            {"role": "system", "content": " "},
+        ]
+
+        event, items = build_ws_request(provider, messages, None, {})
+
+        assert "instructions" not in event
+        assert [(i["role"], i["content"][0]["text"]) for i in items] == [
+            ("developer", "PRIMARY"),
+            ("user", "hi"),
+            ("developer", "LATE"),
+        ]
 
     def test_blank_system_messages_send_no_instructions(self):
         provider = make_provider(extra_body={"websocket_mode": True})
