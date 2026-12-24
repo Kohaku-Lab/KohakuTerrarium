@@ -20,6 +20,7 @@ from kohakuterrarium.bootstrap.llm import (
 )
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import ExternalBackendBindingError, LLMNotConfiguredError
+from kohakuterrarium.llm import create
 from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.grok.auth import GrokToken
@@ -127,7 +128,7 @@ class TestCreateFromProfile:
         def _no_key(*args):
             raise AssertionError("a package backend must not look up an API key")
 
-        monkeypatch.setattr(llm_mod, "usable_key", _no_key)
+        monkeypatch.setattr(create, "usable_key", _no_key)
         profile = LLMProfile(
             name="echo-1",
             model="echo-model",
@@ -184,7 +185,7 @@ class TestCreateFromProfile:
         assert provider._profile_max_context == 256000
 
     def test_anthropic_backend_builds_anthropic_provider(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "k")
+        monkeypatch.setattr(create, "usable_key", lambda *args: "k")
         profile = LLMProfile(
             name="p",
             model="claude-x",
@@ -196,7 +197,7 @@ class TestCreateFromProfile:
         assert provider.config.model == "claude-x"
 
     def test_litellm_backend_imports_provider_lazily(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "k")
+        monkeypatch.setattr(create, "usable_key", lambda *args: "k")
 
         class _StubLiteLLMProvider:
             def __init__(self, **kwargs):
@@ -236,8 +237,8 @@ class TestCreateFromProfile:
         assert provider._api_key == "env-key"
 
     def test_missing_api_key_raises_with_login_hint(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "")
-        monkeypatch.setattr(llm_mod._api_keys, "_resolver", None)
+        monkeypatch.setattr(create, "usable_key", lambda *args: "")
+        monkeypatch.setattr(create._api_keys, "_resolver", None)
         profile = LLMProfile(
             name="needy", model="gpt-4", provider="openai", backend_type="openai"
         )
@@ -247,8 +248,8 @@ class TestCreateFromProfile:
     def test_missing_api_key_worker_mode_raises_identity_hint(self, monkeypatch):
         # When a resolver is installed (worker mode), the error names the
         # host identity store, NOT the generic kt-login hint.
-        monkeypatch.setattr(llm_mod, "usable_key", lambda *args: "")
-        monkeypatch.setattr(llm_mod._api_keys, "_resolver", lambda *a: None)
+        monkeypatch.setattr(create, "usable_key", lambda *args: "")
+        monkeypatch.setattr(create._api_keys, "_resolver", lambda *a: None)
         profile = LLMProfile(
             name="worker", model="gpt-4", provider="openai", backend_type="openai"
         )
@@ -318,11 +319,10 @@ class TestFakeTestBackend:
     """
 
     def test_builds_provider_when_key_present(self, monkeypatch, tmp_path):
-        from kohakuterrarium.bootstrap import llm as boot_llm
         from kohakuterrarium.llm.profiles.types import LLMProfile
         from kohakuterrarium.testing.fake_llm_provider import FakeLLMProvider
 
-        monkeypatch.setattr(boot_llm, "backend_api_key", lambda *args: "sk-real")
+        monkeypatch.setattr(create, "backend_api_key", lambda *args: "sk-real")
         script = tmp_path / "script.json"
         script.write_text('{"script": ["hi from fake"]}', encoding="utf-8")
 
@@ -333,7 +333,7 @@ class TestFakeTestBackend:
             backend_type="fake_test",
             extra_body={"script_path": str(script)},
         )
-        provider = boot_llm._create_from_profile(profile)
+        provider = _create_from_profile(profile)
 
         assert isinstance(provider, FakeLLMProvider)
         assert provider.api_key == "sk-real"
@@ -427,7 +427,7 @@ class TestResolvedBaseUrl:
     def test_default_used_when_unset(self, monkeypatch):
         monkeypatch.delenv("KT_BU_MISSING", raising=False)
         assert (
-            llm_mod._resolved_base_url(self._P("${KT_BU_MISSING:https://fb/v1}"))
+            create._resolved_base_url(self._P("${KT_BU_MISSING:https://fb/v1}"))
             == "https://fb/v1"
         )
 

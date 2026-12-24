@@ -34,6 +34,7 @@ try:
 except ImportError:  # Windows
     pwd = None
 
+import kohakuterrarium
 from kohakuterrarium.cli.login_service import login_service_cli, starts_at_login
 from kohakuterrarium.serving.at_login.entries import UserUnits, login_entries
 from kohakuterrarium.utils.logging import get_logger
@@ -55,7 +56,7 @@ DEFAULT_HOME_ALL = "/var/lib/kohakuterrarium"
 # Below it systemd itself makes the folder of a service and gives it its owner.
 STATE_ROOT = "/var/lib/"
 
-_TEMPLATES = Path(__file__).resolve().parents[1] / "packaging" / "systemd"
+_TEMPLATES = Path(kohakuterrarium.__file__).resolve().parent / "packaging" / "systemd"
 
 
 def _is_supported_platform() -> bool:
