@@ -13,11 +13,11 @@ from kohakuterrarium.llm.message import ContentPart, TextPart
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.tool.identity import own_schema, takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
+from kohakuterrarium.modules.tool.mistakes import mistake_metadata, tool_fault_text
 from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
 
@@ -457,7 +457,8 @@ class BaseTool(UIOwnerMixin):
                 result = await result
             return _as_result(type(self).__name__, result)
         except (Exception, SystemExit) as e:
-            return ToolResult(error=fault_text(e), metadata=refusal_metadata(e))
+            about = {**refusal_metadata(e), **mistake_metadata(e)}
+            return ToolResult(error=tool_fault_text(e), metadata=about)
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
