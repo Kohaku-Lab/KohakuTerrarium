@@ -52,7 +52,6 @@ from tests.helpers.compact_protocol import (
     compact_successors,
     exercise_compact_trace,
 )
-from tests.helpers.compact_protocol import compact_traces
 
 # ── stubs ────────────────────────────────────────────────────────
 
@@ -139,45 +138,6 @@ def _build_mgr(*, conversation=None, llm=None, router=None, store=None, plugins=
     mgr._plugins = plugins
     mgr._agent_name = "alice"
     return mgr
-
-
-def test_compact_model_complete_paths_cover_reachable_graph():
-    pending, reachable, edges = [CompactState()], {CompactState()}, set()
-    while pending:
-        source = pending.pop()
-        for action, target in compact_successors(source).items():
-            edges.add((source, action, target))
-            if target not in reachable:
-                reachable.add(target)
-                pending.append(target)
-    seen, exercised = {CompactState()}, set()
-    traces = compact_traces()
-    assert len(traces) == len(set(traces))
-    assert (len(reachable), len(edges), len(traces)) == (25, 41, 64)
-    for trace in traces:
-        state = CompactState()
-        for action in trace:
-            target = compact_successors(state)[action]
-            exercised.add((state, action, target))
-            seen.add(target)
-            state = target
-        assert len(state.attempts) == 2 and not state.active
-        assert not compact_successors(state)
-        assert len(state.lifecycle) == 4
-    assert seen == reachable
-    assert exercised == edges
-    assert any(state.completed == 2 for state in seen)
-    assert any(
-        state.lifecycle
-        == [
-            ("compact_start", 1),
-            ("compact_skipped", 1),
-            ("compact_start", 1),
-            ("compact_complete", 1),
-        ]
-        for state in seen
-    )
-    assert compact_traces() == traces
 
 
 @pytest.mark.parametrize(

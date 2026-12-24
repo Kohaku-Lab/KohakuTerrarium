@@ -533,11 +533,6 @@ class TestResolvedBaseUrl:
             llm_mod._resolved_base_url(self._P("${KT_BU_HOST}/v1")) == "host.example/v1"
         )
 
-    class _P:
-        def __init__(self, base_url, name="p"):
-            self.base_url = base_url
-            self.name = name
-
     def test_default_used_when_unset(self, monkeypatch):
         monkeypatch.delenv("KT_BU_MISSING", raising=False)
         assert (
