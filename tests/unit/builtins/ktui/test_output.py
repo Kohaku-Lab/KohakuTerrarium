@@ -12,7 +12,8 @@ from kohakuterrarium.builtins.ktui.view_state import Job
 
 class _View:
     def __init__(self):
-        self.jobs = {"bash_6ebd80": object(), "read_fbce44": object(), "keep_1": 1}
+        names = ("bash_6ebd80", "read_fbce44", "keep_1")
+        self.jobs = {name: Job(name, name, "tool") for name in names}
         self.rendered = []
         self.usage = Usage()
 
@@ -36,7 +37,7 @@ def test_background_results_clear_every_delivered_job_and_show_counts():
             "jobs": [{"job_id": "bash_6ebd80"}, {"job_id": "read_fbce44"}],
         },
     )
-    assert view.jobs == {"keep_1": 1}
+    assert list(view.jobs) == ["keep_1"]
     assert view.rendered == [
         (
             "notice",

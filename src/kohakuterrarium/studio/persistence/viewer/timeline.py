@@ -11,10 +11,7 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
-from kohakuterrarium.studio.persistence.viewer.rollups import (
-    _event_failed,
-    _event_turn_index,
-)
+from kohakuterrarium.session.store.events.tally import event_failed, event_turn
 
 #: Fields copied onto each span. Everything else (content, output, …) is
 #: dropped so the payload stays proportional to event count, not bytes.
@@ -43,11 +40,11 @@ def _span_from_event(evt: dict) -> dict[str, Any]:
         "type": evt.get("type"),
         "ts": evt.get("ts"),
         "dur": duration,
-        "turn": _event_turn_index(evt),
+        "turn": event_turn(evt),
         # Ordinary tool failures keep type ``tool_result`` and encode the
         # failure in ``error``/``exit_code`` — honour that, not just the
         # dedicated error event types.
-        "err": _event_failed(evt),
+        "err": event_failed(evt),
     }
     label = evt.get("tool") or evt.get("name") or evt.get("tool_name")
     if label:
@@ -104,11 +101,11 @@ def _pair_durations(paired: list[tuple[dict, dict]]) -> None:
                 else:
                     _set_span_dur(start, evt.get("ts"))
         elif etype == "processing_start":
-            turn = _event_turn_index(evt)
+            turn = event_turn(evt)
             if turn is not None:
                 pending_processing[turn] = span
         elif etype == "processing_end":
-            turn = _event_turn_index(evt)
+            turn = event_turn(evt)
             start = pending_processing.pop(turn, None)
             if start is not None:
                 _set_span_dur(start, evt.get("ts"))

@@ -563,12 +563,12 @@ WORDS = {
         "한 단계 뒤로. 초안도 지웁니다(↑로 되돌리기)",
         "einen Schritt zurück; leert auch den Entwurf (↑ holt ihn zurück)",
     ),
-    "stop the creature you see": (
-        "停止畫面上的生物",
-        "停止画面上的生物",
-        "表示中のクリーチャーを停止",
-        "화면의 크리처 중지",
-        "die Kreatur stoppen, die du siehst",
+    "stop what runs last: the creature you see or your ! command": (
+        "停止最後開始的：畫面上的生物，或你的 ! 指令",
+        "停止最后开始的：画面上的生物，或你的 ! 命令",
+        "最後に始まったものを停止：表示中のクリーチャーか、あなたの ! コマンド",
+        "마지막에 시작된 것을 중지: 화면의 크리처 또는 내 ! 명령",
+        "stoppen, was zuletzt begann: die Kreatur, die du siehst, oder dein !-Befehl",
     ),
     "go to anything: a creature, channel, command, model, setting": (
         "前往任何地方：生物、頻道、命令、模型、設定",

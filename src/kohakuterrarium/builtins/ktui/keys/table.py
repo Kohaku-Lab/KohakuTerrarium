@@ -165,7 +165,7 @@ def _step_back(s: KeyState) -> str:
 
 def _stop(s: KeyState) -> str:
     base = s.typing and not (s.opened or s.editing or s.draft)
-    return "stop" if base and s.working else ""
+    return "stop" if base and s.stops else ""
 
 
 # in the order the key line fills up: what fits is shown from the first on
@@ -506,7 +506,7 @@ KEYS = (
     ),
     Key(
         ESC_STOP,
-        "stop the creature you see",
+        "stop what runs last: the creature you see or your ! command",
         EVERYWHERE,
         hint=_stop,
         right=True,

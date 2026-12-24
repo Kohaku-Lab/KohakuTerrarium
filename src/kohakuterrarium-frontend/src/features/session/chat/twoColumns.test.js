@@ -265,6 +265,16 @@ describe("two conversations in the Chat tab", () => {
     await settle()
     expect(at("side").exists()).toBe(false)
     expect(at("v2-second-column").text()).toContain("carol")
+
+    // So it does with a pinned window below that side view.
+    session.pinWidget("usage")
+    session.openSide("file", { path: "c.py" })
+    await settle()
+    expect(at("v2-second-column").exists()).toBe(false)
+    await at("beside-alice").trigger("click")
+    await settle()
+    expect(at("side").exists()).toBe(false)
+    expect(at("v2-second-column").text()).toContain("alice")
     wrapper.unmount()
 
     await show(1920)

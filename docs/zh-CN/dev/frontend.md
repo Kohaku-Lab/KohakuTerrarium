@@ -66,7 +66,7 @@ src/kohakuterrarium-frontend/src/
 负责，组件在第一次使用时才加载：
 
 - `TABS`：会话的一整页。
-- `WIDGETS`：工具栏的浮动小工具；钉住后占满侧边视图。
+- `WIDGETS`：工具栏的窗口，浮在聊天上；钉住后放在侧边视图。
 - `SIDES`：聊天旁边的视图。
 
 `provideSessionV2` 把会话的 context (`features/session/model/sessionContext.js`) 交给每个部分：instance、当前页面，以及打开

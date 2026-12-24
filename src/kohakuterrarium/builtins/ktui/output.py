@@ -101,6 +101,7 @@ class KtuiOutput(BaseOutputModule):
     async def on_processing_start(self) -> None:
         self._take_held(self._held.keys() - self.view.waiting_ids)
         self.view.processing = True
+        self.view.turn_began = time.monotonic()
         self.view.render("status_on")
         self.shell.refresh()
 
@@ -226,7 +227,7 @@ class KtuiOutput(BaseOutputModule):
         if new is None:
             view.usage = Usage(**known)
             view.reset(self.shell.chrome.chatting)
-            view.jobs.clear()
+            view.jobs = {i: job for i, job in view.jobs.items() if job.by_user}
             self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             return True

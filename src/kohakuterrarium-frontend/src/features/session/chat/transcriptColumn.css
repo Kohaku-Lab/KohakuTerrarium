@@ -5,12 +5,23 @@
 .kt-v2-transcript :deep(.kt-conversation-list) {
   width: 100%;
   max-width: var(--kt-v2-read-width);
-  margin-inline: auto;
+  --slide-most: -1.25rem;
+  margin-right: auto;
+  /* In the middle, or as far left of it as an open window needs (`useWindowPlace.js`). */
+  margin-left: clamp(
+    var(--slide-most),
+    100% - min(100%, var(--kt-v2-read-width)) - var(--kt-v2-covered, -1rem),
+    50% - min(100%, var(--kt-v2-read-width)) / 2
+  );
+  /* Room to scroll the last lines out from under a window (`roomBelow` of the column). */
+  margin-bottom: var(--kt-v2-room-below, 0);
+  transition: margin-left 0.18s ease;
   padding-inline: 1rem;
 }
 /* A narrow chat keeps its width for the words. */
 @container (max-width: 25rem) {
   .kt-v2-transcript :deep(.kt-conversation-list) {
+    --slide-most: -0.25rem;
     padding-inline: 0;
   }
 }

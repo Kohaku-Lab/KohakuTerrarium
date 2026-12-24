@@ -26,7 +26,7 @@ from kohakuterrarium.builtins.ktui.trace import (
 from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
-    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+    from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 
 class Board:
@@ -187,7 +187,7 @@ class Board:
         holder = job.holder
         if holder:
             actions.insert(0, {"id": "holder", "label": say("Stop what it waits for")})
-        if not job.background:
+        if not (job.background or job.by_user):
             actions.append({"id": "background", "label": say("Move to background")})
         actions.append({"id": "back", "label": say("Back")})
         runs = say("running {time}", time=duration(time.monotonic() - job.started))
@@ -199,7 +199,7 @@ class Board:
             case "holder":
                 entry.agent._cancel_job(holder, entry.view.job_name(holder))
             case "stop":
-                entry.agent._cancel_job(job_id, job.name)
+                stop_job(entry, job_id, job.name)
             case "background":
                 if not entry.agent._promote_handle(job_id):
                     shell.app.notify(
@@ -254,6 +254,15 @@ class Board:
             return await self.shell.panel(spec, on_open=opened)
         finally:
             stop()
+
+
+def stop_job(entry: "Entry", job_id: str, name: str) -> None:
+    """Stops a call or sub-agent of the creature, or a ``!`` command of the user."""
+    job = entry.view.jobs.get(job_id)
+    if job is not None and job.by_user:
+        job.by_user.stop()
+    else:
+        entry.agent._cancel_job(job_id, name)
 
 
 def trace_height() -> int:
