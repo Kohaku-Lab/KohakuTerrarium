@@ -47,6 +47,13 @@ Everything else on the settings pages belongs to KT and is the same everywhere.
 A browser shows notifications only after you allowed them there. The desktop app
 needs no such step.
 
+## The pictures of creatures
+
+KT shows each creature as a small dragon girl that acts out what it does: at work,
+waiting for you, idle, asleep. A creature gets one at random and keeps it. For a
+[Gems](gems.md#a-picture-of-your-own) you choose one, or use pictures of your own. An
+axolotl beside her is a sub-agent, a fish a command in the background.
+
 ## Files
 
 The settings are files in `~/.kohakuterrarium/`, or in the folder that
