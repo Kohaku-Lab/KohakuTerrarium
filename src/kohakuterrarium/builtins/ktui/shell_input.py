@@ -20,6 +20,17 @@ if TYPE_CHECKING:
 
 # messages of which the typed text is kept until they are surely taken
 KEEP_TYPED = 20
+# seconds after which a message whose turn has not begun is shown as waiting
+SHOWN_AFTER = 0.4
+
+
+def _show_waiting(
+    turn: asyncio.Task, target: "Entry", pending_id: str, content: Any
+) -> None:
+    """Shows a message in the queue when no turn has begun with it."""
+    command = isinstance(content, str) and content.startswith("/")
+    if not turn.done() and not command:
+        target.output.hold(pending_id, content)
 
 
 class ShellInput:
@@ -147,8 +158,13 @@ class ShellInput:
             else inject_typed(target.creature, content, "cli", pending_id)
         )
         self._turns.add(turn)
+        # a session file that is locked holds the turn up for some seconds
+        late = asyncio.get_running_loop().call_later(
+            SHOWN_AFTER, _show_waiting, turn, target, pending_id, content
+        )
 
         def _sent(task: asyncio.Task) -> None:
+            late.cancel()
             self._turns.discard(task)
             self._sending[cid] = max(0, self._sending.get(cid, 1) - 1)
             self.refresh()

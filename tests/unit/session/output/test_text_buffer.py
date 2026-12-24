@@ -151,7 +151,7 @@ class _Memory:
         self.state = _Rows()
         self.flushes = 0
 
-    def flush(self):
+    def flush_or_hold(self):
         self.flushes += 1
 
 

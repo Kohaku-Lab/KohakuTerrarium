@@ -124,6 +124,9 @@ def publish_successors(engine, graph_id: str) -> None:
         name, view, checkpoint = idle
         destination.save_branch_snapshot(name, **checkpoint)
         persist_branch_view(destination, name, view)
+    if pending:
+        # A source is not given up for rows that are only in memory.
+        destination.flush()
     destination.checkpoint()
     if not pending:
         return

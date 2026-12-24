@@ -74,8 +74,8 @@ class EventAppendMixin:
         self._global_event_id: int | None = 0
         # Subscribers observe events once they are buffered for persistence.
         self._event_subscribers: list[Callable[[str, dict], None]] = []
-        # Told of buffered events that could not be written.
-        self._saving_watchers: list[Callable[[Exception], None]] = []
+        # Told when rows begin to wait for the file, and when all are written.
+        self._saving_watchers: list[Callable[[Exception | None], None]] = []
 
     def _restore_event_counters(self) -> None:
         """Restore event sequence counters; a clean-close counter skips the value scan.
@@ -206,7 +206,7 @@ class EventAppendMixin:
                 if placed is not None:
                     placed(row, event_id)
             if commit:
-                self._flush.flush()
+                self._flush.flush_or_hold()
         for key, data in written:
             self.publish_event(key, data)
         if not commit:
@@ -234,11 +234,11 @@ class EventAppendMixin:
                     )
 
     def event_ends(self) -> dict[str, int]:
-        """Commit buffered rows; return each namespace's next sequence number."""
+        """Commit what is buffered; return each namespace's next sequence number."""
         if self._flush is None:
             return dict(self._event_seq)
         with self._flush.lock:
-            self._flush.flush()
+            self._flush.flush_or_hold()
             return dict(self._event_seq)
 
     def written_namespaces(self) -> list[str] | None:
@@ -342,15 +342,17 @@ class EventAppendMixin:
         return 0 if self._flush is None else self._flush.unflushed
 
     def _flush_events_cache(self) -> None:
-        """Commit buffered events so reads observe them."""
-        if self._flush is None:
-            return
-        self._flush.flush()
+        """Commit buffered events; reads of this store see them either way."""
+        if self._flush is not None:
+            self._flush.flush_or_hold()
 
-    def watch_saving(self, told: Callable[[Exception], None]) -> Callable[[], None]:
-        """Call ``told`` when buffered events cannot be written; return how to end it.
+    def watch_saving(
+        self, told: Callable[[Exception | None], None]
+    ) -> Callable[[], None]:
+        """Call ``told`` with each failed write to the file; return how to end it.
 
-        The call comes on any thread. The events stay buffered and are tried again.
+        What was to be written waits in memory and is tried again; ``told`` gets
+        None once all of it is in the file. The calls come on any thread.
         """
         self._saving_watchers.append(told)
 
@@ -360,7 +362,7 @@ class EventAppendMixin:
 
         return end
 
-    def _saving_failed(self, error: Exception) -> None:
+    def _saving_changed(self, error: Exception | None) -> None:
         for told in list(self._saving_watchers):
             told(error)
 

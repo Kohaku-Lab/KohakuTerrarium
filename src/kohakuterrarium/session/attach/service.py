@@ -249,8 +249,8 @@ def detach_agent_from_session(agent: "Agent") -> None:
     output.stop_watching()
 
     try:
-        if hasattr(store, "flush"):
-            store.flush()
+        if hasattr(store, "flush_or_hold"):
+            store.flush_or_hold()
     except Exception as e:  # pragma: no cover - detachment must still complete
         logger.warning("Store flush on detach failed", error=str(e), exc_info=True)
 

@@ -270,6 +270,9 @@ async def _prepare(
     }
     if not sources:
         return
+    # A file that cannot be written now ends the change before anything is copied.
+    for source in sources:
+        await source.run(source.flush)
     # A merge has one target; a split gives each child its own.
     if delta.kind == "merge":
         targets = [(gid, store_path_for(engine, gid)) for gid in delta.new_graph_ids]

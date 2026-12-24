@@ -16,6 +16,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     discard_partial_open,
     release_writer_lock,
 )
+from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
@@ -29,6 +30,7 @@ class StoreResourceMixin:
     _writer_lock: Any
     _resource_lease: ResourceLease | None
     _companion_closers: list[Callable[[], None]]
+    _writes: HeldWrites
     _hold: FileHold | None
 
     def _enroll_resources(self, *, writer_lock: bool) -> None:
@@ -49,6 +51,7 @@ class StoreResourceMixin:
     def _discard_failed_open(self) -> None:
         """Drop partial native handles and finish occupancy with proven release."""
         released = False
+        self._writes.close()
         self._release_hold()
         try:
             released = discard_partial_open(
@@ -87,6 +90,7 @@ class StoreResourceMixin:
         """Close tables, companions, and the writer lock, then finish occupancy."""
         unregister_open_store(self._path, self)
         released = False
+        self._writes.close()
         self._release_hold()
         try:
             tables = tuple(getattr(self, name) for name in TABLE_ATTRS)

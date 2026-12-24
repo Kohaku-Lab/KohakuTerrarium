@@ -133,8 +133,12 @@ source is. Damaged rows are left out the same way.
 A session file that is damaged is found when the session is opened to be continued.
 It is put aside as `<name>.damaged-<n>` and a new one is made from everything that
 can still be read. A file that is only locked or cannot be reached is left as it is.
-When a message cannot be saved, for example because the disk is full, the chat says
-so at once.
+
+While the file cannot be written, because the disk is full or another program has
+it locked, the conversation goes on in memory: messages are shown and answered, and
+one line in the chat says what is wrong. KT tries again every second and then writes
+everything. Only what was said since is lost if the session or KT is closed before that. A locked file
+holds up the first message for about five seconds, the ones after it not at all.
 
 The source stays for KohakuTerrarium 2.x. That is why the name ends in `-v4` and
 not in `.v4`: 2.2 refuses a session with a `.vN` file it does not know. The new

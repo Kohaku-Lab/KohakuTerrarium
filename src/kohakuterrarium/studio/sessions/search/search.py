@@ -109,7 +109,7 @@ def _search_session_sync(
             # Reuse the live store and its agent configuration when the session is running.
             if live_store:
                 store = live_store
-                store.flush()
+                store.flush_or_hold()
             else:
                 store = SessionStore(path)
                 # Close owned SQLite handles promptly so Windows can delete stopped sessions;

@@ -69,7 +69,7 @@ class SessionReadView:
                     raise SessionNotReadyError(
                         f"Session is still opening: {self._source}"
                     )
-                live.flush()
+                live.flush_or_hold()
         except BaseException as primary:
             try:
                 self.close()

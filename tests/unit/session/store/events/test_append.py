@@ -60,8 +60,8 @@ def test_append_events_lets_a_row_refer_to_an_earlier_one(store):
 
 def test_append_events_is_one_commit_and_notifies_each_row(store, monkeypatch):
     commits, seen = [], []
-    flush = store._flush.flush
-    monkeypatch.setattr(store._flush, "flush", lambda: (commits.append(1), flush())[1])
+    commit = store._flush._commit
+    monkeypatch.setattr(store._flush, "_commit", lambda: (commits.append(1), commit()))
     store.subscribe(lambda key, data: seen.append((key, data["n"])))
     store.append_events("a", [{"type": "x", "n": n} for n in range(100)])
     assert commits == [1]
