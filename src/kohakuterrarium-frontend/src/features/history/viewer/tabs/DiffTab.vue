@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
+  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 tight:px-0">
     <!-- Picker row -->
     <div class="flex flex-wrap items-center gap-2 kt-text-caption">
       <span class="text-warm-400">{{ t("sessionViewer.diff.pickOther") }}:</span>
@@ -21,7 +21,7 @@
 
       <div v-else class="flex flex-col gap-3">
         <!-- Summary -->
-        <div class="card p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 kt-text-caption">
+        <div class="card p-3 grid grid-cols-4 tight:grid-cols-2 gap-3 kt-text-caption">
           <Stat :label="t('sessionViewer.diff.shared')" :value="String(result.shared_prefix_length)" />
           <Stat :label="`${result.a.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.a.total_messages })" />
           <Stat :label="`${result.b.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.b.total_messages })" />

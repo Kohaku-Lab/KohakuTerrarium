@@ -78,7 +78,7 @@
               <div class="flex flex-wrap items-center gap-2 mb-2">
                 <span class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ server.name }}</span>
                 <span class="kt-text-caption px-1.5 py-0.5 rounded bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
-                <div class="ml-auto max-md:ml-0 max-md:basis-full flex gap-2 [&>.el-button]:!ml-0">
+                <div class="ml-auto tight:ml-0 tight:basis-full flex gap-2 [&>.el-button]:!ml-0">
                   <el-button size="small" plain @click="openMCPEdit(server)">
                     <span class="i-carbon-edit mr-1" />
                     {{ t("common.edit") }}
@@ -99,8 +99,8 @@
             <div v-if="mcpServers.length === 0" class="text-warm-400 kt-text-body py-4 text-center">{{ t("settings.mcp.none") }}</div>
 
             <div class="kt-v2-card p-4">
-              <div class="font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="kt-text-body font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
+              <div class="grid grid-cols-2 tight:grid-cols-1 gap-3">
                 <div>
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
                   <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
@@ -120,7 +120,7 @@
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
                   <el-input v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
-                <div v-if="mcpForm.transport !== 'stdio'" class="sm:col-span-2" data-test="mcp-add-url">
+                <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2 tight:col-span-1" data-test="mcp-add-url">
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
                   <el-input v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>

@@ -1,5 +1,5 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-r" :class="collapsed ? 'w-12' : ''" :style="collapsed ? null : { width: `${width}px` }" data-test="conversation-rail">
+  <aside ref="panelEl" class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-test="conversation-rail">
     <div v-if="!collapsed" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': dragging }" data-test="conversation-rail-grip" @pointerdown="startDrag" />
     <header class="h-10 shrink-0 flex items-center px-2" :class="collapsed ? 'justify-center' : 'justify-end'">
       <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
@@ -56,6 +56,7 @@ import CreatureMark from "@/design/CreatureMark.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
+import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { configNameOf, conversationOptions, creatureState, creatureWork } from "@/features/session/model/sessionModel"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -69,8 +70,10 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
  * waiting marks, and under a waiting agent what it asks; each header's + opens the "Add to session" dialog. A row's button,
  * or Ctrl/Cmd+click, opens it beside the active conversation (`beside` is
  * the one there now). Resizable by its grip, or collapsed to an icon column; both choices are remembered.
+ * A chat of little width has the icon column.
  */
-const COLLAPSED_KEY = "kt.v2.rail.collapsed"
+/** In rem: the conversation keeps its smallest width beside it. */
+const ROOM = 32
 const WIDTH_KEY = "kt.v2.rail.width"
 const MIN_PX = 140
 const MAX_PX = 360
@@ -83,7 +86,8 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const t = useV2T()
 
-const collapsed = ref(readLocalPref(COLLAPSED_KEY) === "1")
+const panelEl = ref(null)
+const { collapsed, floating, fold, toggle } = useSidePanel({ key: "kt.v2.rail.collapsed", panel: panelEl, room: ROOM })
 const clamp = (v) => Math.max(MIN_PX, Math.min(MAX_PX, v))
 const width = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || 176))
 const dragging = ref(false)
@@ -123,15 +127,11 @@ const groups = computed(() =>
   ].filter((g) => g.items.length || !collapsed.value),
 )
 
-function toggle() {
-  collapsed.value = !collapsed.value
-  writeLocalPref(COLLAPSED_KEY, collapsed.value ? "1" : "0")
-}
-
 const canPair = (o) => props.canOpenBeside && o.key !== chat.activeTab && o.key !== props.beside
 function pick(o, event) {
   if ((event.ctrlKey || event.metaKey) && canPair(o)) emit("open-beside", o.key)
   else chat.openTab(o.key)
+  fold()
 }
 const labelOf = (o) => o.name
 const configOf = (o) => configNameOf(o.creature)

@@ -1,7 +1,7 @@
 <template>
   <TouchSession v-if="isCompact" :machine="machine" :session-name="sessionName" @stop="$emit('stop')" />
   <div v-else class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
-    <SessionBar @stop="$emit('stop')" />
+    <div class="kt-pane shrink-0"><SessionBar @stop="$emit('stop')" /></div>
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice />
     <div class="flex-1 min-h-0 relative overflow-hidden">

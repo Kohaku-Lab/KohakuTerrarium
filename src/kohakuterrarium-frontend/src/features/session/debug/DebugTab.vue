@@ -39,29 +39,37 @@
     </template>
   </div>
 
-  <div v-else class="kt-v2-canvas h-full flex flex-col min-h-0" data-test="v2-debug-tab">
-    <div class="kt-v2-line min-h-11 shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1 py-1 px-4 border-b">
-      <nav class="shrink-0 flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist">
-        <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-7 px-3 rounded-md kt-text-body flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
+  <div v-else ref="rootEl" class="kt-v2-canvas kt-pane h-full flex flex-col min-h-0" data-test="v2-debug-tab">
+    <div class="kt-v2-line min-h-11 shrink-0 flex flex-wrap items-center gap-x-2 tight:gap-x-1 gap-y-1 py-1 px-4 tight:px-3 border-b">
+      <nav class="shrink-0 max-w-full overflow-x-auto scrollbar-none flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist" @wheel="wheelAlong">
+        <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="shrink-0 h-7 px-3 tight:px-2 rounded-md kt-text-body flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span class="tight:hidden" :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
       </nav>
+      <span v-if="view !== 'prompt'" class="hidden tight:block basis-full -mt-1" />
       <template v-if="view !== 'prompt'">
-        <el-input v-model="query" size="small" class="!w-64 min-w-24" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
-        <el-select v-model="kind" size="small" class="!w-36 shrink-0" :placeholder="t('debug.allKinds')" clearable>
+        <el-input v-model="query" size="small" class="!w-64 tight:flex-1 min-w-24 tight:min-w-16" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
+        <el-select v-model="kind" size="small" class="!w-36 tight:!w-24 shrink-0" :placeholder="t('debug.allKinds')" clearable>
           <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
         </el-select>
-        <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
+        <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40 tight:!w-24 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
           <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
         </el-select>
-        <span class="shrink-0 whitespace-nowrap kt-text-caption font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
-        <span v-if="view === 'logs'" class="shrink-0 whitespace-nowrap flex items-center gap-1 kt-text-caption text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
+        <div class="shrink-0 flex items-center gap-2 tight:gap-1">
+          <span class="shrink-0 whitespace-nowrap kt-text-caption font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
+          <span v-if="view === 'logs'" class="shrink-0 whitespace-nowrap flex items-center gap-1 kt-text-caption text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
+        </div>
         <span v-if="view === 'trace'" class="kt-text-caption text-warm-500 truncate">{{ t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }) }}</span>
       </template>
-      <span class="flex-1" />
-      <template v-if="view !== 'prompt'">
-        <button class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" />{{ paused ? t("debug.resume") : t("debug.pause") }}</button>
-        <button v-if="view === 'logs'" class="h-7 px-2 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" @click="logs.clear()">{{ t("debug.clear") }}</button>
-      </template>
-      <button class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" />{{ t("debug.download") }}</button>
+      <div class="ml-auto shrink-0 flex items-center gap-2 tight:gap-1">
+        <template v-if="view !== 'prompt'">
+          <button class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" :title="paused ? t('debug.resume') : t('debug.pause')" @click="togglePause">
+            <span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" /><span class="tight:hidden">{{ paused ? t("debug.resume") : t("debug.pause") }}</span>
+          </button>
+          <button v-if="view === 'logs'" class="h-7 px-2 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" @click="logs.clear()">{{ t("debug.clear") }}</button>
+        </template>
+        <button class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" :title="t('debug.download')" @click="download">
+          <span class="i-carbon-download" /><span class="tight:hidden">{{ t("debug.download") }}</span>
+        </button>
+      </div>
     </div>
 
     <div v-if="view === 'prompt'" class="flex-1 min-h-0">
@@ -69,11 +77,12 @@
       <EventDetail v-else mode="prompt" :prompt-text="promptFor === promptTarget ? promptText : ''" :previous-text="promptFor === promptTarget ? previousPrompt : ''" :prompt-target="promptTarget" :prompt-fetched-at="promptFetchedAt" :prompt-loading="promptLoading" :prompt-error="promptError" @refresh="loadPrompt" />
     </div>
     <div v-else class="flex-1 min-h-0 flex">
-      <div class="kt-v2-panel kt-v2-edge flex-1 min-w-0 border-r">
+      <div v-show="!narrow || !selectedRow" class="kt-v2-panel kt-v2-edge flex-1 min-w-0" :class="narrow ? '' : 'border-r'">
         <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : t(`debug.none.${view}`)" @select="selectedKey = $event" />
       </div>
-      <div class="kt-v2-canvas w-[44%] min-w-80 shrink-0">
-        <EventDetail :row="selectedRow" />
+      <div v-if="!narrow || selectedRow" class="kt-v2-canvas flex flex-col min-h-0" :class="narrow ? 'flex-1 min-w-0' : 'w-[44%] min-w-80 shrink-0'">
+        <button v-if="narrow" type="button" class="kt-v2-line shrink-0 h-9 px-3 flex items-center gap-1.5 border-0 border-b kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" data-test="v2-debug-back" @click="selectedKey = null"><span class="i-carbon-arrow-left" />{{ t(`debug.${view}`) }}</button>
+        <EventDetail :row="selectedRow" class="flex-1 min-h-0" />
       </div>
     </div>
   </div>
@@ -83,6 +92,7 @@
 import { computed, ref, shallowRef, watch } from "vue"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
+import { useNarrow } from "@/design/split/useNarrow"
 import EventDetail from "@/features/session/debug/EventDetail.vue"
 import EventList from "@/features/session/debug/EventList.vue"
 import { eventRows, filterRows, logRows, rowKinds, rowPayload, rowSources, safeJson, traceRows } from "@/features/session/model/debug/debugModel"
@@ -101,8 +111,8 @@ import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
  * The v2 Debug tab: Events (every conversation's messages), Logs (the
  * log of the server and of its creatures), Prompt (the focused agent's system prompt) and
  * Trace (the focused conversation's tool calls), each a windowed list
- * beside a detail pane. Rows are built only for the view on screen. Phones
- * show the list full width and a row's detail on its own page.
+ * beside a detail pane. Rows are built only for the view on screen. Phones and
+ * narrow panes show the list full width and a row's detail in its place.
  */
 const VIEWS = [
   { id: "events", icon: "i-carbon-event" },
@@ -115,6 +125,8 @@ const ctx = useSessionV2()
 const t = useV2T()
 const chat = ctx.chat
 const { isCompact } = useDensity()
+const rootEl = ref(null)
+const narrow = useNarrow(rootEl, 40)
 const logs = useLogStream({ autoConnect: false })
 
 const access = useAccessStore()
