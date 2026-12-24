@@ -187,10 +187,10 @@ async def test_autonomous_turns_remain_enabled_and_observable(runtime_of):
     model = ScriptedLLM(
         [
             ScriptEntry("initial answer", match="hello"),
-            ScriptEntry("autonomous work", delay_per_chunk=60),
+            ScriptEntry("autonomous work", delay_per_chunk=0.4),
         ]
     )
-    timer = {"type": "timer", "interval": 0.05, "prompt": "autonomous"}
+    timer = {"type": "timer", "interval": 0.3, "prompt": "autonomous"}
     async with runtime_of("creature", model, triggers=[timer]) as runtime:
         first = await runtime.delegation.submit("worker", "hello")
         done = await runtime.wait(first["job_id"], 20)
@@ -210,7 +210,7 @@ async def test_autonomous_turns_remain_enabled_and_observable(runtime_of):
         assert busy["error"] == "Session is busy" and busy["job_id"] is None
         await runtime.delegation.close_session(first["session_id"])
         calls = model.call_count
-        await asyncio.sleep(0.15)
+        await asyncio.sleep(0.35)
         assert model.call_count == calls
 
 
