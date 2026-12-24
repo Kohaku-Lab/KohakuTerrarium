@@ -115,7 +115,7 @@ const { isCompact, byFinger } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)
 const session = findSessionV2()
 const guestCall = (work) => work.catch((err) => ElMessage.error(apiErrorDetail(err)))
-const stopGuest = () => guestCall(props.chat.send(it("guests.stopText"), { tab: props.tabKey }))
+const stopGuest = () => guestCall(props.chat.send(it("guests.stopText"), { tab: props.tabKey, beside: true }))
 const removeGuest = () =>
   guestCall(
     (async () => {

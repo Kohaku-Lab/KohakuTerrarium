@@ -120,18 +120,26 @@ def _called(path: Path) -> str:
 
 
 def saved_name(session: str) -> str:
-    """The name of the one saved session that is called ``session``, by its name or its title;
-    "" when there is none. Blocking."""
+    """The name of the one saved session that is called ``session``: by its name, its title,
+    or what the lists show in place of a title; "" when there is none. Blocking."""
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if session in map(normalize_session_stem, files):
         return session
-    wanted, found = session.strip().casefold(), []
+    wanted, titled, shown = _plain(session), [], []
     for path in files:
-        saved = read_entry_from_disk(path)
-        if saved is not None and saved.title.strip().casefold() == wanted:
-            found.append(normalize_session_stem(path))
+        if (saved := read_entry_from_disk(path)) is None:
+            continue
+        if wanted == _plain(saved.title):
+            titled.append(normalize_session_stem(path))
+        elif not saved.title.strip() and wanted == _plain(saved.shown):
+            shown.append(normalize_session_stem(path))
+    found = titled or shown
     return found[0] if len(found) == 1 else ""
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.split()).casefold()
 
 
 def damage_in(path: str) -> str:

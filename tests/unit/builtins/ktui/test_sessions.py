@@ -4,7 +4,11 @@ import os
 import time
 
 from kohakuterrarium.builtins.ktui.palette.rank import found
-from kohakuterrarium.builtins.ktui.sessions import recent_sessions, saved_sessions
+from kohakuterrarium.builtins.ktui.sessions import (
+    recent_sessions,
+    saved_name,
+    saved_sessions,
+)
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -49,6 +53,11 @@ def test_a_session_says_what_it_is_about_who_and_how_far_then_when(
     )
     assert (none.name, none.about) == ("s-none", "coder · nothing said yet")
     assert none.action == str(empty)
+
+    # each is found by what the list calls it, and by its file
+    called = {"Limiter Bug": "s-old", new.name: "s-new", mid.name: "s-mid"}
+    assert {said: saved_name(said) for said in called} == called
+    assert saved_name("s-none") == "s-none" and saved_name("fix it") == ""
 
     # words said in it find a session whose name does not have them
     assert found([new, mid, old, none], "window.py") == [old]
