@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.session.store.events.carried import CARRIED
 from kohakuterrarium.session.store.events.digest import (
+    CHILD_TYPES,
     CHUNK_ROWS,
     VERSION,
     EventDigest,
@@ -32,6 +33,7 @@ _TABLES = (
     "pearls",
     "notes",
     "answers",
+    "children",
 )
 _FOLDED_FIELDS = (
     "event_id",
@@ -261,6 +263,7 @@ class EventDigestMixin:
                 "pearls": digest.pearls,
                 "notes": digest.notes,
                 "answers": digest.answers,
+                "children": digest.children,
             }
             writes: list[tuple[str, Any]] = []
             for table, rows in tables.items():
@@ -381,6 +384,16 @@ class EventDigestMixin:
                 and event.get("turn_index") == turn
                 and event.get("branch_id") == branch
             ]
+        found = self.get_events_at_seqs(agent, seqs)
+        return [found[seq] for seq in sorted(found)]
+
+    def subagent_events(self, agent: str) -> list[dict]:
+        """The calls, token counts and results of ``agent``'s sub-agents, in order."""
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            seqs = [seq for (seq,) in digest.children] if digest.complete else None
+        if seqs is None:
+            return [e for e in self.get_events(agent) if e.get("type") in CHILD_TYPES]
         found = self.get_events_at_seqs(agent, seqs)
         return [found[seq] for seq in sorted(found)]
 

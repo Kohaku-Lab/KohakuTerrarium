@@ -2500,6 +2500,10 @@ class TestApiIntegration:
         # The summary names the saved creature and carries a totals block.
         assert "alice" in summary["agents"]
         assert "tool_calls" in summary["totals"]
+        resp = client.get(
+            f"/api/sessions/{saved_name}/summary", params={"only": "subagents"}
+        )
+        assert resp.json()["totals"] == {"subagents": summary["totals"]["subagents"]}
         # Summary scoped to a specific agent still reports that agent.
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"agent": "alice"}
