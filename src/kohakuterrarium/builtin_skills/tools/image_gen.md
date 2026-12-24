@@ -16,8 +16,8 @@ image model (option `model`).
 | --- | --- | --- | --- |
 | prompt | string | yes | A scene to create, or the changes to make |
 | title | string | no | A new image's short name, also of its file |
-| pearl | string | no | The image to change, by the id its result gave |
-| referenced_image_paths | array | no | Images to work from: files or ids, `i_...@1` for version 1 |
+| pearl | string | no | The image to change, by the id its result gave; `i_...@1` goes back to version 1 |
+| referenced_image_paths | array | no | Images to work from: files or ids |
 | num_last_images_to_include | integer | no | How many recent conversation images to work from, newest first |
 | transparent_background | boolean | no | For cutouts and stickers; default false |
 | gif | object | no | Looping GIF: `frame_count` 2-16, `frame_duration_ms` 20-2000; only with the `gif` option on |

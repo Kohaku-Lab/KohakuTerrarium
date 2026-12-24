@@ -280,7 +280,7 @@ Response：
 
 Side effect：索引在第一次請求或 30 秒過後會重建。
 
-每一列還帶 `"project": {"id", "name"}`（該工作階段所屬的專案，見 [專案](#專案-projects)）
+每一列還帶 `"project": {"id", "name", "above"}`（該工作階段所屬的專案，見 [專案](#專案-projects)）
 或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的工作階段目錄。
 
 ### `GET /api/sessions/open`
@@ -288,7 +288,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 對話欄：正在執行的 runtime，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
-（`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
+（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
 Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
@@ -384,7 +384,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
-傳回存在工作階段旁邊 `<session>.artifacts/` 目錄裡的檔案，例如 `image_gen` 產生的圖片。
+傳回存在工作階段旁邊 `<session>.artifacts/` 目錄裡的檔案，例如 `image_gen` 產生的圖片。加上 `small=true` 時，靜態圖片以每邊最多 720 px 的 WebP 傳回；本來就小或無法縮小的照原樣傳回。
 
 - `filepath` 相對於那個目錄（例如 `generated_images/cat.png`）。
 - 絕對路徑與 `..` 會以 `400` 拒絕。
@@ -528,7 +528,7 @@ job 不存在時回傳 404。
 - Query：`include_hidden`（bool，預設 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
   "running_count", "last_active"}}`。順序：釘選在前；每一組裡先是沒有指定位置的專案
-  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。
+  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。專案的 `above` 是能與同名專案區分的上層資料夾（或它的機器），沒有同名專案時為空。
 
 ### `PUT /api/projects/order`
 

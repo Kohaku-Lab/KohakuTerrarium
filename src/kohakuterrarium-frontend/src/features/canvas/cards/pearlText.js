@@ -35,7 +35,8 @@ const codeExtension = (title) => /\.([a-z]\w*)$/i.exec(title)?.[1] || ""
 
 /** The language id of a pearl's text; that of code follows from a title like "rate.py". */
 export function pearlLanguage(pearl) {
-  if (pearl.kind !== "code") return { page: "html", doc: "markdown" }[pearl.kind] || "plaintext"
+  if (pearl.kind !== "code")
+    return { page: "html", doc: "markdown", image: "xml" }[pearl.kind] || "plaintext"
   const known = languageOf(pearl.title)
   return known === "plaintext" ? codeExtension(pearl.title) || known : known
 }

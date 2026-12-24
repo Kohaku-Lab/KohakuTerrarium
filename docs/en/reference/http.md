@@ -320,7 +320,7 @@ Response:
 
 Side effects: the index is rebuilt on first request or after 30 seconds.
 
-Each row also has `"project": {"id", "name"}` (the session's project, see
+Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. Under multi-user auth
 the list reads the calling user's session folder only.
@@ -331,7 +331,7 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
+(`{"id", "name", "above"}` or `null`, by the same rule as `GET /api/sessions`), and
 `kept_by` as there. A list calls the session by the first of `title`, `summary` and
 `preview` (what was said first) that has text, as in `GET /api/sessions`, else by
 `config_name`; without a title a running one may have only one of the other two. A live
@@ -482,7 +482,8 @@ Stop a running job. Returns its last state.
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
 Serve a binary artifact stored under the session's sibling
-`<session>.artifacts/` directory.
+`<session>.artifacts/` directory. With `small=true` a still picture comes as WebP of at
+most 720 px a side; what is small already or cannot be made small comes as it is.
 
 - `filepath` is relative to that artifacts root (for example
   `generated_images/cat.png`).
@@ -658,7 +659,8 @@ the last folder segment. `exists` is whether the folder exists on this host
 - Response: `{"projects": [P, ...], "unassigned": {"session_count",
   "running_count", "last_active"}}`. Order: pinned first; in each group the projects
   without a place of their own (most recent `last_active`, then name), then the others in
-  the order that was saved.
+  the order that was saved. `above` of a project holds the folders around it that tell it
+  from others of the same name (or its machine), and is empty when no other has the name.
 
 ### `PUT /api/projects/order`
 

@@ -82,7 +82,8 @@ class VideoGenTool(BaseTool):
                     "type": "string",
                     "description": (
                         "Public image URL, readable local path, id of an image you "
-                        "made (i_...), KT artifact URL, or 'latest' for the latest attached image. Never encode "
+                        "made (i_...), KT artifact URL, or 'latest' for the latest "
+                        "attached image. Never encode "
                         "the image yourself; the tool handles it internally"
                     ),
                 },

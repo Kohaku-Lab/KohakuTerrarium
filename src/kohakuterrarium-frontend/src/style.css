@@ -1102,5 +1102,5 @@ html.kt-tab-dragging * {
 
 /* The ground of a picture, seen through where the picture is transparent. */
 .kt-see-through {
-  background: repeating-conic-gradient(#d9d5cf 0 25%, #efece8 0 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(#b3aea6 0 25%, #c3beb6 0 50%) 0 0 / 16px 16px;
 }

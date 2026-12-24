@@ -41,7 +41,8 @@ _GUIDANCE = (
     "you made, pass its id as pearl and say only what changes: that is its next "
     "version. Other images, such as a logo or a style to keep to, go into "
     "referenced_image_paths; use num_last_images_to_include only for conversation "
-    "images without id or file. If you have not seen a local image yet, read it first. Each image takes a minute or more: generate directly, without "
+    "images without id or file. If you have not seen a local image yet, read it "
+    "first. Each image takes a minute or more: generate directly, without "
     "asking to confirm. Always edit images with image_gen, never with python or bash."
 )
 _NO_IMAGE_HINT = (
@@ -110,7 +111,10 @@ class ImageGenTool(BaseTool):
             },
             "pearl": {
                 "type": "string",
-                "description": "The image to change, by the id its result gave (i_...)",
+                "description": (
+                    "The image to change, by the id its result gave (i_...; "
+                    "i_...@1 from version 1)"
+                ),
             },
             "transparent_background": {
                 "type": "boolean",
@@ -201,10 +205,13 @@ class ImageGenTool(BaseTool):
         pearl = str(args.get("pearl") or "").strip()
         paths = args.get("referenced_image_paths") or []
         last = args.get("num_last_images_to_include")
+        paths = list(dict.fromkeys(str(path) for path in paths))
+        if len(paths) > MAX_EDIT_IMAGES:
+            raise ImageInputError(f"an edit takes at most {MAX_EDIT_IMAGES} images")
         found: list[tuple[str, str]] = []
         if pearl:
             found.append(await pearl_picture(pearl, context))
-        for path in [str(path) for path in paths]:
+        for path in paths:
             if is_pearl(path):
                 found.append(await pearl_picture(path, context))
                 continue

@@ -161,7 +161,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 ### Provider-native 媒體
 
-**`image_gen`**：以 Codex 訂閱的 Images 端點產生或編輯圖片（預設 `gpt-image-2.6-sunburst`，可用工具選項 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物會自動加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下時，任何模型都能用。它是一般的工具：結果帶有圖片，session store 會把產生的檔案存進工作階段的 artifacts 目錄。
+**`image_gen`**：以 Codex 訂閱的 Images 端點產生或編輯圖片（預設 `gpt-image-2.6-sunburst`，可用工具選項 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物會自動加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下時，任何模型都能用。它是一般的工具：結果帶有圖片，session store 會把產生的檔案存進工作階段的 artifacts 目錄。`title` 也是檔案的名稱；`pearl` 指定要修改的圖片，結果是它的下一個版本；`referenced_image_paths` 是參考用的圖片（本機檔案或圖片的 id），與 `num_last_images_to_include` 合計最多 5 張。
 
 - 參數：`prompt`；`transparent_background`；編輯時用 `referenced_image_paths`（最多 5 個本機檔案）或 `num_last_images_to_include`（對話中最近的 1 到 5 張圖片）；工具選項設了 `gif: true` 時另有 `gif`（`frame_count`、`frame_duration_ms`）。
 - 尺寸、品質與靜態圖片的格式由後端決定。

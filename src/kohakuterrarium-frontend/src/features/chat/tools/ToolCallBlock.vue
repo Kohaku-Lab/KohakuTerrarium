@@ -324,6 +324,7 @@ const statusIcon = computed(() => {
 <style scoped>
 .tool-inline-image {
   display: block;
+  align-self: flex-start;
   max-width: min(65%, 42vw);
   max-height: 35vh;
   width: auto;

@@ -3,10 +3,10 @@
     <div v-if="error" class="flex-1 flex items-center justify-center px-6 text-center kt-text-caption text-coral" role="alert" data-test="pearl-error">{{ t("pearl.loadFailed", { error }) }}</div>
     <div v-else-if="!shown" class="flex-1 flex items-center justify-center kt-text-caption text-warm-400">{{ t("pearl.loading") }}</div>
     <div v-else-if="PICTURES.includes(pearl.kind)" class="flex-1 min-h-0 overflow-auto p-4 bg-warm-100 dark:bg-warm-950" :class="shown.other ? 'grid gap-4 content-start grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]' : 'flex'">
-      <figure v-for="side in sides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'm-auto max-w-full max-h-full flex'">
+      <figure v-for="side in sides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'pearl-picture'">
         <figcaption v-if="shown.other" class="pb-1 kt-text-caption text-warm-500">{{ t("pearl.version", { n: side.number }) }}</figcaption>
         <video v-if="pearl.kind === 'video'" :src="side.detail.url" controls playsinline class="max-w-full rounded shadow-sm" :class="shown.other ? '' : 'max-h-full'" data-test="pearl-video" />
-        <img v-else :src="side.detail.url" :alt="pearl.title" class="kt-see-through max-w-full rounded shadow-sm object-contain" :class="[shown.other ? '' : 'max-h-full', isDrawing ? 'pearl-drawing' : '']" data-test="pearl-image" />
+        <img v-else :src="side.detail.url" :alt="pearl.title" class="kt-see-through max-w-full rounded shadow-sm object-contain" :class="[shown.other ? '' : 'max-h-full', isDrawing ? 'pearl-drawing' : '']" :style="{ '--ratio': ratio }" data-test="pearl-image" @load="ratio = $event.target.naturalWidth / $event.target.naturalHeight || 1" />
       </figure>
     </div>
     <div v-else-if="shown.other && pearl.kind === 'page' && !source" class="pearl-sides" data-test="pearl-sides">
@@ -75,6 +75,8 @@ let request = 0
 
 // An SVG has no size of its own to speak of: it is shown as large as there is room.
 const isDrawing = computed(() => shown.value.version.media_type === "image/svg+xml")
+// Its width by its height.
+const ratio = ref(1)
 const live = computed(() => shown.value.version.version_id === props.pearl.latest.version_id)
 const pageErrors = canvas.errorsOf(props.pearl, () => (live.value ? shown.value.version.version_id : ""))
 const host = canvas.pageHost(props.pearl, { pageErrors })
@@ -179,8 +181,18 @@ defineExpose({
   color: var(--color-text-muted);
   font-size: var(--kt-fs-caption);
 }
+.pearl-picture {
+  display: grid;
+  flex: 1;
+  grid-template: 100% / 100%;
+  place-items: center;
+  container-type: size;
+}
 .pearl-drawing {
   width: min(100%, 40rem);
+}
+.pearl-picture > .pearl-drawing {
+  width: min(100cqw, 100cqh * var(--ratio), 40rem);
 }
 .pearl-doc :deep(.md-content > :first-child) {
   margin-top: 0;

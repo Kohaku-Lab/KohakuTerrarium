@@ -81,7 +81,7 @@ OPTIONS = {
     "max_document_kb": 256,
 }
 # Files that a page shows in ``<img>``.
-PICTURES = frozenset(
+PICTURE_FILES = frozenset(
     (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".bmp")
 )
 NOBODY = "nobody is looking at the canvas right now"
@@ -144,7 +144,7 @@ class CanvasTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Put a page (HTML app), document, code or image on the canvas. Use it for "
+            "Put a page (HTML app), document, code, image or SVG logo on the canvas. Use it for "
             "what the user will keep, use or change. Not for project files - use write."
         )
 
@@ -184,8 +184,8 @@ class CanvasTool(BaseTool):
             "in your own look set each ground with its words. Before your first "
             "page read `info` on `canvas` (how much is enough) and `canvas:gems`. "
             "Begin with the work, no slogan or banner; say each thing once. "
-            "A `doc` is Markdown with Mermaid and formulas; an `image` a file, or SVG "
-            "as `content` (logos, icons). Change a pearl with `edits`."
+            "A `doc` is Markdown with Mermaid and formulas; a logo or icon is an "
+            "`image` with SVG as `content`. Change a pearl with `edits`."
         )
 
     def compact_arguments(self, args: dict[str, Any]) -> dict[str, Any] | None:
@@ -268,7 +268,9 @@ class CanvasTool(BaseTool):
             if context is None:
                 return False
             try:
-                return self._file(unquote(name), context).suffix.lower() in PICTURES
+                return (
+                    self._file(unquote(name), context).suffix.lower() in PICTURE_FILES
+                )
             except (OSError, ValueError):
                 return False
 
@@ -381,7 +383,7 @@ class CanvasTool(BaseTool):
             # A layout with cards shows the picture there and not with the call.
             preview["version_id"] = version["version_id"]
             if not call.path:
-                said += f"\nFile: {(store.artifacts_dir / artifact).as_posix()}"
+                said += f"\nFile, for other tools: {(store.artifacts_dir / artifact).as_posix()}"
         if missing:
             said += f"; not found and so not shown in it: {', '.join(missing)}"
         return ToolResult(

@@ -13,7 +13,7 @@
       <span class="i-carbon-chevron-down text-warm-400 transition-transform kt-text-micro shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
-    <div v-if="!expanded && mediaParts.length" class="tool-batch-media p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6">
+    <div v-if="!expanded && mediaParts.length" class="tool-batch-media p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" :class="mediaParts.length > 1 ? 'tool-batch-many' : ''">
       <template v-for="({ part, title }, i) in mediaParts" :key="i">
         <figure v-if="part.type === 'image_url'">
           <MediaImage :src="part.image_url.url" :alt="title" image-class="tool-batch-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url.url)" />
@@ -98,7 +98,7 @@ const statusIcon = computed(() => {
 
 <style scoped>
 /* What a row of calls made stands side by side, small; a click shows one large. */
-.tool-batch-media {
+.tool-batch-many {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(9rem, 28%), 1fr));
   gap: 0.5rem;
@@ -112,9 +112,9 @@ const statusIcon = computed(() => {
 }
 .tool-batch-media :deep(.tool-batch-image) {
   display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: contain;
+  align-self: flex-start;
+  max-width: 100%;
+  max-height: 35vh;
   border-radius: 0.5rem;
 }
 </style>

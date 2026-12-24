@@ -101,6 +101,7 @@ class TestList:
                 "path": str(repo),
                 "node": None,
                 "name": "repo-x",
+                "above": "",
                 "pinned": False,
                 "hidden": False,
                 "saved": False,

@@ -1,6 +1,6 @@
 ---
 name: canvas
-description: 'Put a page (HTML app), document, code or image on the canvas. Use it for what the user will keep, use or change. Not for project files - use write.'
+description: 'Put a page (HTML app), document, code, image or SVG logo on the canvas. Use it for what the user will keep, use or change. Not for project files - use write.'
 category: builtin
 tags: [interaction, ui, media]
 ---

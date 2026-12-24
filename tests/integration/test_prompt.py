@@ -375,7 +375,7 @@ class TestPromptIntegration:
             assert "`canvas`" not in agent.get_system_prompt(), "no hello yet"
             web.set_client_renderers({"kt.app": 1})
             live = agent.get_system_prompt()
-            assert "- `canvas`: Put a page (HTML app), document, code or image" in live
+            assert "- `canvas`: Put a page (HTML app), document, code, image" in live
             assert "load only from esm.sh" in live
             guidance = live.index("`kt.send(name, data)`")
             assert live.index("## Available Functions") < guidance

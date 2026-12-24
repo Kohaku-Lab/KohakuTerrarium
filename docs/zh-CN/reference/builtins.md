@@ -158,7 +158,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### Provider-native 媒体
 
-**`image_gen`**：以 Codex 订阅的 Images 端点生成或编辑图片（默认 `gpt-image-2.6-sunburst`，可用工具选项 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物会自动加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下时，任何模型都能用。它是一般的工具：结果带有图片，session store 会把生成的文件存进会话的 artifacts 目录。
+**`image_gen`**：以 Codex 订阅的 Images 端点生成或编辑图片（默认 `gpt-image-2.6-sunburst`，可用工具选项 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物会自动加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下时，任何模型都能用。它是一般的工具：结果带有图片，session store 会把生成的文件存进会话的 artifacts 目录。`title` 也是文件的名称；`pearl` 指定要修改的图片，结果是它的下一个版本；`referenced_image_paths` 是参考用的图片（本机文件或图片的 id），与 `num_last_images_to_include` 合计最多 5 张。
 
 - 参数：`prompt`；`transparent_background`；编辑时用 `referenced_image_paths`（最多 5 个本机文件）或 `num_last_images_to_include`（对话中最近的 1 到 5 张图片）；工具选项设了 `gif: true` 时另有 `gif`（`frame_count`、`frame_duration_ms`）。
 - 尺寸、质量与静态图片的格式由后端决定。

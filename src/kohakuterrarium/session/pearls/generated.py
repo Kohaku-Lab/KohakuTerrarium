@@ -48,6 +48,8 @@ class Place:
     title: str
     pearl_id: str = ""
     number: int = 1
+    # The file of the version before it.
+    before: str = ""
 
 
 def content_digest(url: str) -> str:
@@ -85,7 +87,8 @@ async def place_of(agent: Any, made: Made) -> Place:
         if len(held) == 1:
             [pearl] = held
             number = len(pearl["versions"]) + 1
-            return Place(title or pearl["title"], pearl["pearl_id"], number)
+            before = pearl["versions"][-1]["artifact"] or ""
+            return Place(title or pearl["title"], pearl["pearl_id"], number, before)
     return Place(title or short_title(made.prompt))
 
 
@@ -108,11 +111,12 @@ async def keep_generated(
         return ""
     if len(artifacts) > 1:
         place = Place(place.title)
-    try:
-        kept = [await _keep(agent, store, path, place, kind) for path in artifacts]
-    except Exception as e:  # noqa: BLE001 - the picture itself is already delivered
-        logger.warning("Generated picture not kept as a pearl", error=str(e))
-        return ""
+    kept = []
+    for path in artifacts:
+        try:
+            kept.append(await _keep(agent, store, path, place, kind))
+        except Exception as e:  # noqa: BLE001 - the picture itself is already delivered
+            logger.warning("Generated picture not kept as a pearl", error=str(e))
     return "\n".join(kept)
 
 
@@ -134,8 +138,11 @@ async def _keep(agent: Any, store: Any, artifact: str, place: Place, kind: Kind)
         surface="chat",
     )
     await publish_version(agent, version)
-    said = f'{kind} {pearl_id} "{title}" version {place.number}'
-    return f"{said}\nFile: {file.as_posix()}"
+    if artifact == place.before:
+        said = f'{kind} {pearl_id} "{title}" came out the same as version {place.number - 1}'
+    else:
+        said = f'{kind} {pearl_id} "{title}" version {place.number}, shown to the user'
+    return f"{said}\nFile, for other tools: {file.as_posix()}"
 
 
 def stored_path(url: str) -> str:
