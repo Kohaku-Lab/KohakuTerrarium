@@ -152,7 +152,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {creature}/input/{event_id}` | 收回一条。已经发送时 `withdrawn` 是 false。 |
 | `POST {creature}/command` | 运行 [slash 命令](builtins.md#用户命令)。内容：[`SlashCommand`](#slashcommand)。 |
 | `GET {creature}/command-inventory` | 这只生物有的命令与 skill，描述也有其他语言（`description_i18n`）。 |
-| `POST {creature}/interrupt` | 停止当前这一轮，生物仍在。写上 `{"send_now": true}` 表示这一轮让给用户的消息，模型会知道哪些请求被中断。返回 `{"status": "interrupted"}`。 |
+| `POST {creature}/interrupt` | 停止当前这一轮，生物仍在。写上 `{"send_now": true}` 表示这一轮让给用户的消息，模型会知道哪些请求被中断；把 `true` 换成一条排队消息的 `event_id`，只发送那一条，其他继续排队。返回 `{"status": "interrupted"}`。 |
 | `POST {creature}/start`、`POST {creature}/stop` | 启动或停止生物本身。 |
 
 ### 重新回答、修改、退回
@@ -251,7 +251,11 @@ Query 参数：
 |---|---|---|---|
 | `limit` | int | `20` | 最多返回几个。 |
 | `offset` | int | `0` | 跳过 N 个。 |
-| `search` | str |（无）| 依名字、config、代理、preview 过滤 (不分大小写)。 |
+| `search` | str |（无）| 标题、摘要、路径、生物和说过的话里的字。 |
+| `read` | bool | `false` | 配合 `search`：花大约一秒，读还没有搜索过的会话里说过的话。 |
+| `after`、`before` | str |（无）| ISO 时间：最后活动在 `after` 当时或之后、`before` 之前。 |
+| `creature` | str |（无）| 只列有这个名字的生物的会话。 |
+| `gems` | bool | `true` | `false` 会略过 Gems 自己住的会话。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
@@ -277,15 +281,40 @@ Response：
 
 Side effect：索引在第一次请求或 30 秒过后会重建。
 
-每一行还带 `"project": {"id", "name"}`（该会话所属的项目，见 [项目](#项目-projects)）
+每一行还带 `"project": {"id", "name", "above"}`（该会话所属的项目，见 [项目](#项目-projects)）
 或 `null`。启用多用户验证时，列表只读取当前用户自己的会话目录。
+
+有 `search` 时，回应带有 `unread`：还有几个会话说过的话没有读过；用 `read=true` 再问，直到它是 0。因为说过的话而找到的行带有 `said`：`{"text", "agent", "turn"}`，也就是那个地方，否则是 `null`。
+
+### `GET /api/sessions/choices`
+
+列表可以缩小到哪些范围：`{"oldest": "<ISO 时间>" 或 null, "creatures": [{"name", "count"}]}`，出现在最多会话的生物排在前面。
+
+### `POST /api/sessions/import`
+
+存下别人给你的会话。Body 就是文件本身：会话文件，或 `GET .../file?whole=true` 做出的 zip。Query：`name`，文件原本的名字。
+
+- Response：`{"name"}`，新的会话。
+- 状态码：`200`、`400`（文件不是会话）。
+
+### `GET /api/sessions/{session_name}/file`
+
+以单个文件取得会话，运行中也可以；损坏的文件照原样提供。加上 `whole=true` 时以标题命名，图片和其他文件会一起放进 zip。
+
+### `POST /api/sessions/{session_name}/fork`
+
+把会话到某一处为止的内容复制成新的会话。
+
+- Body：`at_turn`，配合 `agent`（默认是主要生物）和 `branch`（那一轮有多个版本时选哪一个）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
+- Response：`{"session_id", "fork_point", "path", "name"}`；用 `name` 打开新的会话。
+- 状态码：`200`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处）。
 
 ### `GET /api/sessions/open`
 
 会话栏：正在运行的运行时，加上仍标记为打开的已存对话。返回 JSON 数组；每行有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
-（`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
+（`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
 Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
@@ -381,7 +410,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
-传回存在会话旁边 `<session>.artifacts/` 目录里的文件，例如 `image_gen` 产生的图片。
+传回存在会话旁边 `<session>.artifacts/` 目录里的文件，例如 `image_gen` 产生的图片。加上 `small=true` 时，静态图片以每边最多 720 px 的 WebP 传回；本来就小或无法缩小的照原样传回。
 
 - `filepath` 相对于那个目录（例如 `generated_images/cat.png`）。
 - 绝对路径与 `..` 会以 `400` 拒绝。
@@ -525,7 +554,7 @@ job 不存在时返回 404。
 - Query：`include_hidden`（bool，默认 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
   "running_count", "last_active"}}`。顺序：置顶在前；每一组里先是没有指定位置的项目
-  （按 `last_active` 由新到旧，再按名字），然后是其他项目，按保存的顺序。
+  （按 `last_active` 由新到旧，再按名字），然后是其他项目，按保存的顺序。项目的 `above` 是能与同名项目区分的上层文件夹（或它的机器），没有同名项目时为空。
 
 ### `PUT /api/projects/order`
 

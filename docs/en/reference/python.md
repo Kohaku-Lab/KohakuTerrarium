@@ -180,7 +180,8 @@ Lifecycle:
   to force something or something did not end.
 - `agent.interrupt()`: cancel the active turn (non-blocking). With
   `send_now=True` the user's next message tells the model which requests that
-  cut off, so that it returns to them.
+  cut off, so that it returns to them. `send_now="<pending_id>"` sends that queued
+  message alone; the others stay queued.
 - `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`: the same, and wait
   until the turn has ended.
 - `agent.pause()` / `agent.resume()`, read with `agent.paused`: a paused agent starts no

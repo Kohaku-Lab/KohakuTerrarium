@@ -104,7 +104,7 @@ export default {
   "sessions.failedTitle": "加载会话失败",
   "sessions.noSaved": "没有已保存的会话",
   "sessions.noSavedHint": "KT 会自动保存每个会话。用“新会话”开始一个。",
-  "sessions.searchPlaceholder": "按名称、设置、生物、预览内容搜索会话...",
+  "sessions.searchPlaceholder": "标题、摘要、文件夹、生物，以及说过的话",
   "sessions.noMatch": '找不到符合 "{query}" 的会话',
   "sessions.agentCount": ({ count }) => `${count} 只生物`,
   "sessions.resuming": "正在恢复...",

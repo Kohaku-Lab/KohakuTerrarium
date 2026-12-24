@@ -541,10 +541,10 @@ export const terrariumAPI = {
     return withBranchPaths(data)
   },
 
-  /** `sendNow`: the turn makes way for a waiting message, so the creature returns to it. */
-  async interruptCreature(id, name, { sendNow = false } = {}) {
+  /** `sendNow`: the turn makes way for the waiting message of that id; the creature returns to it. */
+  async interruptCreature(id, name, { sendNow = "" } = {}) {
     const url = `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`
-    const { data } = await (sendNow ? api.post(url, { send_now: true }) : api.post(url))
+    const { data } = await (sendNow ? api.post(url, { send_now: sendNow }) : api.post(url))
     return data
   },
 
@@ -1184,8 +1184,18 @@ export const sessionAPI = {
     sort = "last_active",
     order = "",
     project = "",
+    after = "",
+    before = "",
+    creature = "",
+    gems = true,
+    read = false,
   } = {}) {
     const params = { limit, offset }
+    if (after) params.after = after
+    if (before) params.before = before
+    if (creature) params.creature = creature
+    if (!gems) params.gems = false
+    if (read) params.read = true
     if (search) params.search = search
     if (refresh) params.refresh = true
     if (configType) params.config_type = configType
@@ -1196,6 +1206,32 @@ export const sessionAPI = {
       params,
       ...(refresh ? { timeout: SLOW_READ_TIMEOUT_MS } : {}),
     })
+    return data
+  },
+
+  /** What the list can be narrowed to: `{ oldest, creatures: [{ name, count }] }`. */
+  async choices() {
+    const { data } = await api.get("/sessions/choices")
+    return data
+  },
+
+  /** Save a session file, or the archive of one with its pictures; resolves to `{ name }`. */
+  async importFile(file) {
+    const { data } = await api.post("/sessions/import", file, {
+      params: { name: file.name },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+
+  /** Copy a session up to the end of `turn` of `agent` into a new one; resolves to its `{ name }`. */
+  async forkAfter(sessionName, { turn, agent, branch }) {
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sessionName)}/fork`,
+      { at_turn: turn, agent, branch },
+      { timeout: SLOW_READ_TIMEOUT_MS },
+    )
     return data
   },
 
@@ -1503,6 +1539,11 @@ export const sessionAPI = {
     const params = new URLSearchParams({ format })
     if (agent) params.set("agent", agent)
     return `/api/sessions/${encodeURIComponent(sessionName)}/export?${params.toString()}`
+  },
+
+  /** The address of a session to give to somebody: its file, with its pictures if it has any. */
+  wholeFileUrl(sessionName) {
+    return `/api/sessions/${encodeURIComponent(sessionName)}/file?whole=true`
   },
 
   /** The address of a saved session's file as it is, also when it is damaged. */

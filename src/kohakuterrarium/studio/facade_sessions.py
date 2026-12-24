@@ -342,7 +342,7 @@ class _SessionsCtl:
         self._studio = studio
 
     async def interrupt(
-        self, session_id: str, creature_id: str, *, send_now: bool = False
+        self, session_id: str, creature_id: str, *, send_now: bool | str = False
     ) -> None:
         await _session_ctl.interrupt(
             self._studio._service, session_id, creature_id, send_now=send_now

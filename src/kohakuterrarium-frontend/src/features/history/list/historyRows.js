@@ -12,6 +12,7 @@ import {
   savedSessionLabel,
   writtenSummary,
 } from "@/features/shell/store/sessionLabels"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { dateText } from "@/platform/time/dateText"
 
 const HOST = "_host"
@@ -164,7 +165,7 @@ export function historyRow(session) {
     pwd: session?.pwd || "",
     pwdName: baseName(session?.pwd),
     projectId: session?.project?.id || "",
-    projectName: session?.project?.name || "",
+    projectName: projectLabel(session?.project),
     preview,
     lastUser,
     lastReply,
@@ -184,6 +185,8 @@ export function historyRow(session) {
     lastActive: session?.last_active || "",
     createdAt: session?.created_at || "",
     hasVectorIndex: !!session?.has_vector_index,
+    // The part of the conversation with the words of a search, when nothing else here has them.
+    said: session?.said?.text || "",
   }
 }
 
@@ -194,7 +197,7 @@ export function knownBy({ label, labelFrom, line }) {
 
 /**
  * When a session was last active, for a row: the time today, "yesterday",
- * "N days ago" within a week, else the date. `t` supplies the words.
+ * "N days ago" within a week, else the date, with its year when that is another one. `t` supplies the words.
  */
 export function whenLabel(value, t, now = new Date()) {
   if (!value) return ""
@@ -205,7 +208,8 @@ export function whenLabel(value, t, now = new Date()) {
   if (days <= 0) return dateText(d, { hour: "2-digit", minute: "2-digit" })
   if (days === 1) return t("sessions.yesterday")
   if (days < 7) return t("sessions.daysAgo", { count: days })
-  return dateText(d, { month: "short", day: "numeric" })
+  const year = d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }
+  return dateText(d, { month: "short", day: "numeric", ...year })
 }
 
 /**

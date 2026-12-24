@@ -17,7 +17,7 @@
             <!-- For a finger each of the buttons is as large as the room around it. -->
             <span class="shrink-0 flex items-center gap-2 [@media(pointer:coarse)]:gap-7 [@media(pointer:coarse)]:pl-3">
               <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
-              <button v-else-if="reachable(qm) && !qm.awaitsLink" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
+              <button v-else-if="reachable(qm) && !qm.awaitsLink" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: qm.eventId })" />
               <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="editingId = qm.eventId" />
               <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="it(qm.waitsFor || qm.unsent || qm.awaitsLink ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
             </span>

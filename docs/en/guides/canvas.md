@@ -10,7 +10,7 @@ tags:
 # Canvas
 
 The canvas is the space beside the chat for what your creatures make. One thing a creature made is
-called a **pearl**: a page that runs, a document, a piece of code or an image. Every change to it is a
+called a **pearl**: a page that runs, a document, a piece of code, an image or a video. Every change to it is a
 version, and you can go back to any of them.
 
 ## Where to set it
@@ -39,7 +39,8 @@ KT server, or `kt serve` and then the page **Pearls**.
 | Page | HTML that runs: a calculator, a chart you can change, a small game. |
 | Document | Text with headings, lists and tables. |
 | Code | Code with line numbers and colours. |
-| Image | A picture the creature took from a file or generated. |
+| Image | A picture the creature generated, drew as SVG or took from a file. Ask for a change ("the same in green", "with our logo") and it is the next version, so you can compare the two. Pictures that belong together, such as a set of icons, are one pearl each. |
+| Video | A video the creature generated. |
 
 Files of your project are not pearls. The creature writes those into the folder, and the change shows
 in the chat.

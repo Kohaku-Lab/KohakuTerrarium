@@ -173,8 +173,8 @@ function close() {
 
 async function loadChoices() {
   try {
-    const data = await sessionAPI.list({ limit: 12, sort: "last_active" })
-    recent.value = data?.sessions?.filter((s) => !s.kept_by) || []
+    const data = await sessionAPI.list({ limit: 12, sort: "last_active", gems: false })
+    recent.value = data?.sessions || []
   } catch {
     /* the catalog still offers some */
   }

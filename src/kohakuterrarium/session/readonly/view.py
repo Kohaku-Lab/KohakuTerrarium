@@ -33,7 +33,7 @@ from kohakuterrarium.session.store.joined.names import (
 )
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
+from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -178,8 +178,12 @@ class SessionReadView:
         found = self._table(table)
         return found is not None and next(iter(found.keys()), None) is not None
 
-    def items(self, table: str, *, prefix: str = "") -> Iterator[tuple[str, Any]]:
+    def items(
+        self, table: str, *, prefix: str = "", after: str = ""
+    ) -> Iterator[tuple[str, Any]]:
         """Yield decoded rows in key order, skipping unreadable ones.
+
+        With ``after`` only those behind that key are read.
 
         A generator outliving ``close`` stops instead of reading further.
         """
@@ -195,7 +199,10 @@ class SessionReadView:
                 error=str(exc),
             )
 
-        rows = read_prefix(vault, prefix or None, on_unreadable=unreadable)
+        keys = scan_keys(vault, prefix or None)
+        if after:
+            keys = [key for key in keys if key_text(key) > after]
+        rows = read_values(vault, keys, on_unreadable=unreadable)
         while not self._closed:
             try:
                 key, value = next(rows)

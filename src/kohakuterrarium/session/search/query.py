@@ -103,6 +103,11 @@ def typing_expressions(query: str) -> list[str]:
     return list(dict.fromkeys(f"{_phrase(chunk)} *" for chunk in _chunks(query)))
 
 
+def searched_words(query: str) -> list[str]:
+    """What :func:`typing_expressions` looks for, as text."""
+    return [chunk.casefold() for chunk in dict.fromkeys(_chunks(query))]
+
+
 def match_position(text: str, query: str) -> int:
     """Where the most telling part of ``query`` starts in ``text``, or -1."""
     chunks = [query.strip(), *sorted(_chunks(query), key=len, reverse=True)]

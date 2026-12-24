@@ -327,7 +327,7 @@ export const useProjectsStore = defineStore("projects", {
         ...row.session,
         pwd: target.path,
         node_id: target.node ?? null,
-        project: { id: target.id, name: target.name },
+        project: { id: target.id, name: target.name, above: target.above },
       }
       this._sessionMove = { token, sourceId, targetId }
       this._generation++

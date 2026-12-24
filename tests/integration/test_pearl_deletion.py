@@ -151,7 +151,7 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     assert cards(search="plan", title_only=True) == [("Plan", 1)]
     assert cards(search="hedge", title_only=True) == []
     assert cards(search="alice", title_only=True) == []
-    ((project, name),) = [one.values() for one in listed["projects"]]
+    ((project, name, _),) = [one.values() for one in listed["projects"]]
     assert (name, cards(project=project)) == (tmp_path.name, everything)
     assert cards(project="none") == []
 
