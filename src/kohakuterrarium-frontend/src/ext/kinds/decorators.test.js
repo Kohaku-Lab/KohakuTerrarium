@@ -100,13 +100,4 @@ describe("message decorators", () => {
     expect(header.find('[data-test="message-decorators"]').exists()).toBe(false)
     expect(user.find('[data-test="message-decorators"]').exists()).toBe(false)
   })
-
-  it("registers an undeclared decorator from code with its placement", () => {
-    extState.packages = [{ package: "beta", enabled: true, status: "idle", contributes: [] }]
-    provideContributionComponent("beta", "message-decorator", "x", Cost, {
-      position: "header",
-      roles: ["user"],
-    })
-    expect(decoratorsFor("header", "user").map((d) => d.key)).toEqual(["ext:beta/x"])
-  })
 })

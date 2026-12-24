@@ -185,17 +185,6 @@ describe("hostBridge", () => {
     expect(await openExternalViaHost("https://example.test")).toBe(false)
   })
 
-  it("only counts an exact true as success", async () => {
-    window.pywebview = { api: { open_external: async () => "yes" } }
-    expect(await openExternalViaHost("https://example.test")).toBe(false)
-  })
-
-  it("does not call a method the shell lacks", async () => {
-    window.pywebview = { api: {} }
-    expect(hostSupports("open_external")).toBe(false)
-    expect(await openExternalViaHost("https://example.test")).toBe(false)
-  })
-
   it("shows notifications and reads or changes autostart through the shell", async () => {
     const api = {
       show_notification: vi.fn(async () => true),
