@@ -498,7 +498,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 await _step("model", release_llm(compaction._llm))
         for model in job.models:
             await _step("model", release_llm(model))
-        child.controller.cleanup_inline_files()
+        child.controller.given.cleanup()
 
     def is_running(self, job_id: str) -> bool:
         """Whether a run has not come to its end yet."""
