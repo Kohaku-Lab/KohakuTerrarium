@@ -125,6 +125,12 @@ describe("deleting a session", () => {
     expect(messages.success).toHaveBeenLastCalledWith(
       "Session deleted · The copy on studio-pc is deleted the next time it connects",
     )
+    const team = { node: "studio-pc", node_away: true, nodes_now: ["_host", "box"] }
+    await ask(team, (question) =>
+      expect(part(question, "machine").text()).toBe(
+        `The part on host, box is deleted now. ${waits}`,
+      ),
+    )
   })
 
   it("offers the files that only a machine that is away may have", async () => {

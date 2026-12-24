@@ -11,7 +11,7 @@
           <Field :label="t('sessionViewer.overview.started')" :value="formatDate(summary.created_at)" />
           <Field :label="t('sessionViewer.overview.lastActive')" :value="formatDate(summary.last_active)" />
           <Field :label="t('sessionViewer.overview.status')">
-            <span :class="statusClass">{{ statusText }}</span>
+            <span :class="statusClass" data-test="overview-status">{{ statusText }}</span>
           </Field>
           <Field :label="t('sessionViewer.overview.format')" :value="`v${summary.format_version || 1}`" />
         </div>
@@ -130,14 +130,16 @@ const lineageDescription = computed(() => {
 
 const STATUSES = ["running", "paused", "completed", "crashed", "error"]
 const statusText = computed(() => {
+  if (detail.standing) return t(`lab.history.status.${detail.standing}`)
   const status = summary.value.status
   return STATUSES.includes(status) ? t(`sessionViewer.status.${status}`) : status || "—"
 })
 
 const statusClass = computed(() => {
-  const s = (summary.value.status || "").toLowerCase()
+  const s = detail.standing || (summary.value.status || "").toLowerCase()
   if (s === "running") return "text-aquamarine"
   if (s === "paused") return "text-warm-500"
+  if (s === "shutdown") return "text-amber-shadow dark:text-amber-light"
   if (s === "crashed" || s === "error") return "text-coral"
   return "text-warm-500"
 })

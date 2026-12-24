@@ -1,12 +1,13 @@
 """Delete the copies that other machines have of a deleted session."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.studio.persistence.artifact_use import is_shared
 from kohakuterrarium.studio.persistence.deletion import (
     Deletion,
@@ -66,6 +67,17 @@ async def describe(
     ``node`` names the machines with a copy. With ``node_away`` it names only those
     that are away, whose copies are deleted when they are back.
     """
+    found = await _describe(service, name, session_dir, run)
+    if found is None:
+        return None
+    now, away = found.pop("now"), found.pop("away")
+    return found | {"node": ", ".join(away or now), "node_away": bool(away)}
+
+
+async def _describe(
+    service: Any, name: str, session_dir: Path, run: Run
+) -> dict[str, Any] | None:
+    """The counts, and the machines with a copy: connected (``now``) and ``away``."""
     found = await run(describe_deletion, name, session_dir)
     if found is None:
         return None
@@ -80,7 +92,7 @@ async def describe(
         found["desks"] += there.pop("desks", 0)
         if node == nodes[0] and not found["files"]:
             found |= there
-    return found | {"node": ", ".join(away or nodes), "node_away": bool(away)}
+    return found | {"now": present, "away": away}
 
 
 def _ids_of(name: str, session_dir: Path) -> set[str]:
@@ -156,22 +168,37 @@ async def delete_session(
 async def describe_team(
     service: Any, names: Sequence[str], session_dir: Path, *, run: Run
 ) -> dict[str, Any] | None:
-    """:func:`describe` of the sessions of a team, the leading one first, as of one."""
-    each = [await describe(service, name, session_dir, run=run) for name in names]
+    """:func:`describe` of the sessions of a team, the leading one first, as of one.
+
+    When a machine is away, ``nodes_now`` names those whose part is deleted now.
+    """
+    if len(names) == 1:
+        return await describe(service, names[0], session_dir, run=run)
+    each = [await _describe(service, name, session_dir, run) for name in names]
     found = [one for one in each if one is not None]
-    if len(found) < 2:
-        return found[0] if found else None
-    away = [one["node"] for one in found if one["node_away"]]
-    nodes = away or [one["node"] for one in found if one["node"]]
+    if not found:
+        return None
+    away = _once(node for one in found for node in one["away"])
+    now = _once(
+        node
+        for one in found
+        for node in one["now"] or ([] if one["away"] else [HOST_NODE])
+    )
+    named = away or [node for node in now if node != HOST_NODE]
     return {
         **{
             key: sum(one[key] for one in found)
             for key in ("files", "bytes", "pearls", "desks")
         },
         "shown_elsewhere": await run(_shared, names, session_dir),
-        "node": ", ".join(dict.fromkeys(nodes)),
+        "node": ", ".join(named),
         "node_away": bool(away),
+        "nodes_now": now if away else [],
     }
+
+
+def _once(nodes: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(nodes))
 
 
 async def delete_team(

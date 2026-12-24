@@ -168,6 +168,11 @@ async def test_a_team_goes_as_a_whole(tmp_path, monkeypatch, scripted):
                 about = await one.http.get(f"/sessions/{name}/deletion?team=true")
                 assert about.json()["files"] == 1, about.text
                 assert about.json()["shown_elsewhere"] is fork
+                assert about.json()["nodes_now"] == []
+            await one.leave()
+            about = (await one.http.get(f"/sessions/{sid}/deletion?team=true")).json()
+            assert (about["node"], about["nodes_now"]) == ("w1", ["_host"])
+            await one.come_back()
             asked = {"artifacts": "true", "team": "true"}
             answer = await one.http.delete(f"/sessions/{team[1]}", params=asked)
             assert answer.status_code == 200, answer.text
