@@ -28,6 +28,43 @@ it("works quietly and shows the strong loop at the start and every 20 seconds", 
   expect(seen[1]).toEqual(["work", 1])
 })
 
+it("lets the hands go on and rest, and the event of the quiet loop happens only sometimes", () => {
+  const ms = Array(8).fill(100)
+  const values = [0.9, 0.1, 0.5]
+  let nth = 0
+  const loops = { work: { ms, again: [3, 1] } }
+  const tempo = createTempo(loops, { random: () => values[nth++ % values.length] })
+  tempo.want("busy", 0)
+  const seen = []
+  for (let now = 0; now < 60_000; now += 20) {
+    const { frame } = tempo.at(now)
+    if (seen.at(-1)?.[0] !== frame) seen.push([frame, now])
+  }
+  const steps = new Set(seen.slice(1).map(([frame], at) => `${seen[at][0]}>${frame}`))
+  expect(steps).toEqual(new Set(["0>1", "1>2", "2>3", "3>1", "3>4", "4>5", "5>6", "6>7", "7>0"]))
+  const events = times(seen, 4)
+  const between = events.slice(1).map((at, before) => at - events[before])
+  expect(events.length).toBeGreaterThan(2)
+  expect(Math.min(events[0], ...between)).toBeGreaterThanOrEqual(8000)
+  expect(Math.max(...between)).toBeLessThan(23_000)
+  const holds = seen.slice(1).map(([, at], before) => at - seen[before][1])
+  expect(Math.max(...holds)).toBeGreaterThan(800)
+})
+
+it("takes no place among those that move for a loop of one picture, and gives its own back", () => {
+  const places = []
+  const tempo = createTempo(
+    { work: loop, sleep: { ms: [60_000] } },
+    { may: (name) => places.push(name) > 0, done: () => places.push("back") },
+  )
+  tempo.want("busy", 0)
+  expect(tempo.at(0).action).toBe("work")
+  tempo.want("sleep", 500)
+  tempo.want("sleep", 10_000)
+  expect(tempo.at(10_000)).toEqual({ action: "sleep", frame: 0 })
+  expect(places).toEqual(["work", "back"])
+})
+
 it("calls the user at once, in the middle of a loop, and later less often", () => {
   const seen = begins(
     [
