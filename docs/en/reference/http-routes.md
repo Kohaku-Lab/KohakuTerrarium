@@ -410,7 +410,7 @@ server shows the types.
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
 | `GET /api/settings/config-files/{name}/content` | Read one whitelisted configuration file through the I/O executor. |  |
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |
-| `GET /api/settings/default-model` | Return the configured default model profile name. |  |
+| `GET /api/settings/default-model` | The default model with its options, and whether it has one that is unknown. |  |
 | `POST /api/settings/default-model` | Persist the default model, resolving the request to `provider/name`. | `{name*}` |
 | `GET /api/settings/drives` | Return availability, enablement, and load status for the target node. | `?node` |
 | `PUT /api/settings/drives` | Persist validated settings under an explicit optimistic precondition. | `?node` `{settings*, expected_revision, expected_exists}` |
