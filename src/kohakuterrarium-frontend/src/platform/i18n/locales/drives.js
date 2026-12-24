@@ -317,7 +317,7 @@ export default {
       "伺服器上是第 {server} 版，你是從第 {base} 版開始編輯。請載入伺服器的版本比較，再重新套用你的變更。",
     "drive.edit.loadServer": "載入伺服器的版本",
     "drive.edit.pickKind": "選擇種類",
-    "drive.edit.noKinds": "這台機器沒有啟用任何種類的驅力，請先到「設定 → 生物執行」啟用。",
+    "drive.edit.noKinds": "這台機器沒有啟用任何種類的驅力，請先到「設定 → 生物運作」啟用。",
     "drive.edit.objective": "目標",
     "drive.edit.objectiveHint": "生物要一直朝什麼努力？",
     "drive.edit.autonomy": "自主程度",

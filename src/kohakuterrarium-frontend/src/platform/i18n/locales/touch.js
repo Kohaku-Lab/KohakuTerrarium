@@ -381,7 +381,7 @@ export default {
     "touch.drive.none": "這個工作階段沒有驅力。",
     "touch.drive.new": "新增驅力",
     "touch.drive.about": "驅力是生物會一直做下去，直到達成的事。",
-    "touch.drive.off": "這裡沒有開啟驅力。可以在「設定 → 生物執行」裡打開。",
+    "touch.drive.off": "這裡沒有開啟驅力。可以在「設定 → 生物運作」裡打開。",
     "touch.drive.goesOn": "自己繼續做",
     "touch.drive.goesOn.on": "一有機會就進行下一輪",
     "touch.drive.goesOn.off": "每次讓它繼續，就做一輪",
