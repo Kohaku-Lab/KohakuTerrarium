@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes._local import is_source_development
+from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.container import in_container
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
@@ -306,8 +307,7 @@ async def _stream_update(ws: WebSocket) -> None:
                 await ws.send_text(json.dumps(frame))
             if runner in done:
                 if getter is not None:
-                    getter.cancel()
-                    await asyncio.gather(getter, return_exceptions=True)
+                    await end_tasks(getter)
                     getter = None
                 # Thread-safe progress callbacks precede executor completion.
                 while not queue.empty():
@@ -317,8 +317,7 @@ async def _stream_update(ws: WebSocket) -> None:
     finally:
         accepting_progress = False
         if getter is not None:
-            getter.cancel()
-            await asyncio.gather(getter, return_exceptions=True)
+            await end_tasks(getter)
         # A socket closing must not interrupt an installation in progress.
         result = await asyncio.shield(runner)
     terminal = {
