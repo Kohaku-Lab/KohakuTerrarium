@@ -61,7 +61,7 @@ browser 外掛。
 生物共用一個瀏覽器與一份保留的設定檔，各有自己的分頁。一隻生物登入了某個網站，其他生物也是
 登入狀態，重新啟動後也一樣。
 
-- **登入網站**會在執行 KohakuTerrarium 的電腦上打開這個瀏覽器的視窗。登入後把視窗關掉；這段
+- **開視窗登入**會在執行 KohakuTerrarium 的電腦上打開這個瀏覽器的視窗。登入後把視窗關掉；這段
   時間生物暫時不能用瀏覽器。網站有「保持登入」時請勾選：只保留到瀏覽器關閉為止的登入，會隨著
   視窗結束。
 - **在這裡登入**改為在設定頁上顯示這個瀏覽器的一個分頁，用手機或對另一台機器也可以。操作
@@ -669,7 +669,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 - **「the browser tools need Playwright」或「no usable Chromium was found」。** 按下**設定 >
   電腦和瀏覽器**裡的按鈕，或把 `executable_path` 或 `channel` 指向已安裝的 Chromium 系瀏覽器。
-- **「the user is signing in to websites in the browser right now」。** **登入網站**打開的視窗
+- **「the user is signing in to websites in the browser right now」。** **開視窗登入**打開的視窗
   還開著。關掉它，或在頁面上按**好了**。
 - **「a browser window with the kept logins is still open on this computer」。** 先關掉那個
   視窗；兩個瀏覽器用同一份設定檔會損壞它。
