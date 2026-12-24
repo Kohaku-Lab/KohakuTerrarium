@@ -474,7 +474,6 @@ class ChatConnection:
         if len(self._own_inputs) >= MAX_OWN_INPUTS:
             self._own_inputs.clear()
         self._own_inputs.add(pending_id)
-        self._log.append(shown)
         self._sink.put_nowait(shown)
         viewing = data.get("viewing")
         viewing = viewing if isinstance(viewing, dict) else None
