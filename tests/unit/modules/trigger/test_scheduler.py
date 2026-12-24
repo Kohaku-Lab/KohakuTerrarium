@@ -1,112 +1,167 @@
-"""Unit tests for :mod:`kohakuterrarium.modules.trigger.scheduler`.
-
-Behavior-first: the scheduler computes the seconds until the next
-clock-aligned fire correctly for each mode, fires a TIMER event after a
-short wait, and returns None when stopped.
+"""Unit tests for :mod:`kohakuterrarium.modules.trigger.scheduler`: the times it fires
+at, also over a sleep, another time zone and a clock that is set.
 """
 
 import asyncio
+
 from datetime import datetime
 
 import pytest
 
 from kohakuterrarium.core.events import EventType
-from kohakuterrarium.modules.trigger import scheduler as scheduler_mod
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
+from kohakuterrarium.testing.clock import FakeClock
+from kohakuterrarium.utils.clock import follow_time_zone
 
 
-def _freeze_now(monkeypatch, dt):
-    """Pin datetime.now() inside the scheduler module to *dt*."""
-
-    class _FrozenDateTime(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return dt
-
-    monkeypatch.setattr(scheduler_mod, "datetime", _FrozenDateTime)
+async def _settled():
+    for _ in range(12):
+        await asyncio.sleep(0)
 
 
-class TestSecondsUntilNext:
-    def test_every_minutes_aligns_to_clock(self, monkeypatch):
-        # 10:07 with every_minutes=30 → next slot is 10:30 → 23m = 1380s.
-        _freeze_now(monkeypatch, datetime(2026, 5, 14, 10, 7, 0))
-        t = SchedulerTrigger(every_minutes=30, prompt="p")
-        assert t._seconds_until_next() == pytest.approx(23 * 60)
+class _Watched:
+    """A trigger on a clock of its own, and the local times it fired at."""
 
-    def test_every_minutes_wraps_past_midnight(self, monkeypatch):
-        # 23:50 with every_minutes=30 → next slot 1440 is out of range →
-        # wraps to next midnight → 10 minutes = 600s.
-        _freeze_now(monkeypatch, datetime(2026, 5, 14, 23, 50, 0))
-        t = SchedulerTrigger(every_minutes=30, prompt="p")
-        assert t._seconds_until_next() == pytest.approx(10 * 60)
+    def __init__(self, start, **schedule):
+        self.clock = FakeClock(datetime.fromisoformat(start).timestamp())
+        self.trigger = SchedulerTrigger(prompt="p", **schedule)
+        self.trigger.clock = self.clock
+        self.fired = []
 
-    def test_daily_at_today_in_future(self, monkeypatch):
-        # 08:00, daily_at 09:30 → 90 minutes today.
-        _freeze_now(monkeypatch, datetime(2026, 5, 14, 8, 0, 0))
-        t = SchedulerTrigger(daily_at="09:30", prompt="p")
-        assert t._seconds_until_next() == pytest.approx(90 * 60)
+    async def __aenter__(self):
+        await self.trigger.start()
+        self._task = asyncio.create_task(self._watch())
+        await _settled()
+        return self
 
-    def test_daily_at_already_passed_rolls_to_tomorrow(self, monkeypatch):
-        # 10:00, daily_at 09:00 → already passed → +24h - 1h = 23h.
-        _freeze_now(monkeypatch, datetime(2026, 5, 14, 10, 0, 0))
-        t = SchedulerTrigger(daily_at="09:00", prompt="p")
-        assert t._seconds_until_next() == pytest.approx(23 * 3600)
+    async def __aexit__(self, *_exc):
+        await self.trigger.stop()
+        await self._task
 
-    def test_hourly_at_future_minute(self, monkeypatch):
-        # 10:10, hourly_at 45 → 35 minutes.
-        _freeze_now(monkeypatch, datetime(2026, 5, 14, 10, 10, 0))
-        t = SchedulerTrigger(hourly_at=45, prompt="p")
-        assert t._seconds_until_next() == pytest.approx(35 * 60)
+    async def _watch(self):
+        while (event := await self.trigger.wait_for_trigger()) is not None:
+            assert (event.type, event.content) == (EventType.TIMER, "p")
+            self.fired.append(event.context["time"][5:16])
 
-    def test_hourly_at_passed_minute_rolls_to_next_hour(self, monkeypatch):
-        # 10:50, hourly_at 30 → passed → +1h - 20m = 40m.
-        _freeze_now(monkeypatch, datetime(2026, 5, 14, 10, 50, 0))
-        t = SchedulerTrigger(hourly_at=30, prompt="p")
-        assert t._seconds_until_next() == pytest.approx(40 * 60)
-
-    def test_no_mode_configured_falls_back_to_60s(self, monkeypatch):
-        _freeze_now(monkeypatch, datetime(2026, 5, 14, 10, 0, 0))
-        t = SchedulerTrigger(prompt="p")
-        assert t._seconds_until_next() == 60
+    async def wait(self, hours):
+        await self.clock.advance(hours * 3600, _settled)
+        await _settled()
 
 
-class TestFire:
-    async def test_fires_timer_event_after_short_wait(self, monkeypatch):
-        t = SchedulerTrigger(prompt="scheduled")
-        # Force a tiny wait so the test is fast and deterministic.
-        monkeypatch.setattr(t, "_seconds_until_next", lambda: 0.05)
-        await t.start()
-        ev = await asyncio.wait_for(t.wait_for_trigger(), timeout=2)
-        assert ev is not None
-        assert ev.type == EventType.TIMER
-        assert ev.content == "scheduled"
-        assert ev.context["trigger"] == "scheduler"
+@pytest.fixture
+def summer_time():
+    """A place where 02:00 to 03:00 is left out on 8 March and comes twice on 1 November."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TZ", "PST8PDT")
+        follow_time_zone()
+        shift = datetime(2026, 7, 1).astimezone().utcoffset().total_seconds()
+        if shift == -7 * 3600:
+            yield
+    follow_time_zone()
+    if shift != -7 * 3600:
+        pytest.skip("this system does not take a time zone from TZ")
 
-    async def test_wait_returns_none_when_not_running(self):
-        t = SchedulerTrigger(prompt="p")
-        assert await t.wait_for_trigger() is None
 
-    async def test_stop_during_wait_returns_none(self, monkeypatch):
-        t = SchedulerTrigger(prompt="p")
-        monkeypatch.setattr(t, "_seconds_until_next", lambda: 10)
-        await t.start()
+@pytest.mark.parametrize(
+    ("schedule", "start", "hours", "fired"),
+    [
+        ({"every_minutes": 30}, "2026-05-14T10:07", 1, ["05-14T10:30", "05-14T11:00"]),
+        (
+            {"every_minutes": 50},
+            "2026-05-14T22:55",
+            2,
+            ["05-14T23:20", "05-15T00:00", "05-15T00:50"],
+        ),
+        (
+            {"daily_at": "09:30"},
+            "2026-05-14T08:00",
+            26,
+            ["05-14T09:30", "05-15T09:30"],
+        ),
+        ({"daily_at": "09:00"}, "2026-05-14T10:00", 24, ["05-15T09:00"]),
+        ({"hourly_at": 45}, "2026-05-14T10:10", 1.7, ["05-14T10:45", "05-14T11:45"]),
+        ({"hourly_at": 30}, "2026-05-14T10:50", 1, ["05-14T11:30"]),
+        ({}, "2026-05-14T10:00", 0.02, ["05-14T10:01"]),
+    ],
+)
+async def test_the_times_of_a_schedule(schedule, start, hours, fired):
+    async with _Watched(start, **schedule) as one:
+        await one.wait(hours)
+        assert one.fired == fired
 
-        async def _stopper():
-            await asyncio.sleep(0.05)
-            await t.stop()
 
-        asyncio.create_task(_stopper())
-        assert await asyncio.wait_for(t.wait_for_trigger(), timeout=2) is None
+@pytest.mark.parametrize(
+    ("schedule", "start", "hours", "fired"),
+    [
+        # 23 and 25 hours lie between these two.
+        (
+            {"daily_at": "09:00"},
+            "2026-03-07T08:30",
+            24,
+            ["03-07T09:00", "03-08T09:00"],
+        ),
+        (
+            {"daily_at": "09:00"},
+            "2026-10-31T08:30",
+            25.6,
+            ["10-31T09:00", "11-01T09:00"],
+        ),
+        # A time that is left out comes as soon as it is over.
+        ({"daily_at": "02:30"}, "2026-03-08T00:00", 5, ["03-08T03:30"]),
+        # The hour that comes twice has its times twice.
+        (
+            {"hourly_at": 30},
+            "2026-11-01T00:40",
+            3,
+            ["11-01T01:30", "11-01T01:30", "11-01T02:30"],
+        ),
+        (
+            {"every_minutes": 60},
+            "2026-03-08T00:30",
+            3,
+            ["03-08T01:00", "03-08T03:00", "03-08T04:00"],
+        ),
+    ],
+)
+async def test_a_day_of_another_length(summer_time, schedule, start, hours, fired):
+    async with _Watched(start, **schedule) as one:
+        await one.wait(hours)
+        assert one.fired == fired
 
-    async def test_nonpositive_wait_clamped_to_one_second(self, monkeypatch):
-        # Contract: wait_seconds <= 0 is clamped to 1 to avoid a busy loop.
-        # Stop immediately so we don't actually wait the full second.
-        t = SchedulerTrigger(prompt="p")
-        monkeypatch.setattr(t, "_seconds_until_next", lambda: -5)
-        await t.start()
-        await t.stop()
-        # stop_event is set, so the clamped wait_for returns None at once.
-        assert await asyncio.wait_for(t.wait_for_trigger(), timeout=2) is None
+
+async def test_a_time_that_was_slept_through_comes_once_at_waking():
+    async with _Watched("2026-05-14T08:00", daily_at="09:00") as one:
+        one.clock.sleep(3 * 24 * 3600 + 7200)
+        await _settled()
+        assert one.fired == ["05-17T10:00"]
+        await one.wait(23)
+        assert one.fired == ["05-17T10:00", "05-18T09:00"]
+
+
+@pytest.mark.parametrize(
+    ("schedule", "set_to", "fired"),
+    [
+        ({"daily_at": "09:00"}, "2026-05-14T08:30", ["05-14T09:00", "05-15T09:00"]),
+        ({"daily_at": "09:00"}, "2026-05-15T08:30", ["05-14T09:00", "05-15T09:00"]),
+        # The clock was a month ahead.
+        ({"daily_at": "09:00"}, "2026-04-14T08:30", ["05-14T09:00", "04-14T09:00"]),
+        ({"hourly_at": 0}, "2026-05-14T08:30", ["05-14T09:00", "05-14T09:00"]),
+    ],
+)
+async def test_a_clock_that_is_set_while_it_waits(schedule, set_to, fired):
+    async with _Watched("2026-05-14T08:59", **schedule) as one:
+        await one.wait(0.1)
+        one.clock.set(datetime.fromisoformat(set_to).timestamp())
+        await one.wait(0.6 if fired[1][:5] == set_to[5:10] else 24.6)
+        assert one.fired == fired
+
+
+async def test_stopped_or_never_started_it_does_not_fire():
+    trigger = SchedulerTrigger(prompt="p")
+    assert await trigger.wait_for_trigger() is None
+    async with _Watched("2026-05-14T08:00", daily_at="09:00") as one:
+        pass
+    assert one.fired == []
 
 
 class TestResume:

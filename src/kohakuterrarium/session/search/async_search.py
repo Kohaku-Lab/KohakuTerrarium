@@ -120,7 +120,12 @@ class LiveHistoryIndex:
         # Searches that wait for the index right now.
         self._awaited = 0
         self._closed = False
-        store.register_companion_closer(self.close)
+        store.register_companion_closer(self.close, in_file=True)
+
+    @property
+    def closed(self) -> bool:
+        """Whether it can no longer be asked."""
+        return self._closed
 
     def close(self) -> None:
         """Stop background work and release the index."""
@@ -418,6 +423,6 @@ def _note_failure(task: asyncio.Task) -> None:
 def live_history_for_store(store: Any) -> LiveHistoryIndex:
     """Get or create the store-owned index on its affinity thread."""
     history = getattr(store, "_live_history", None)
-    if history is None:
+    if history is None or history.closed:
         history = store._live_history = LiveHistoryIndex(store)
     return history

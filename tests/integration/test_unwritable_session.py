@@ -15,11 +15,20 @@ from kohakutui import App
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.errors import ComputerRefusedError, SessionLockedError
+from kohakuterrarium.session.search.async_search import live_history_for_store
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.persistence.session_index import (
+    get_session_index_default,
+    push_index_update,
+)
 from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
+from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.drive_away import drive_away
 from tests.helpers.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
 
@@ -167,6 +176,77 @@ async def test_what_is_said_while_the_file_cannot_be_written_is_kept(
         [creature] = engine.list_creatures()
         messages = creature.agent.controller.conversation.get_messages()
         assert [m.content for m in messages if m.role != "system"] == whole
+
+
+def _goal(creature):
+    who = ActorRef("service", "ops")
+    return CreateDriveRequest(
+        kind="generic",
+        title="a goal",
+        scope_type="graph",
+        scope_id=creature.graph_id,
+        owner=who,
+        owner_scope="service",
+        created_by=who,
+        spec={},
+    )
+
+
+async def _found(store, words):
+    """Whether the search of the history finds ``words``."""
+    live = await store.run(live_history_for_store, store)
+    options = {"names": ["alice"], "config": None, "create_embedder": None}
+    hits, _notice = await live.search(words, mode="fts", **options)
+    return any(words in str(hit.content) for hit in hits)
+
+
+@pytest.mark.timeout(180)
+async def test_a_drive_that_goes_away_and_comes_back(tmp_path):
+    folder = tmp_path / "sessions"
+    answers = ["one", "two", "three", "four"]
+    async with Terrarium(session_dir=folder) as engine:
+        creature = await engine.add_creature(_alice(tmp_path), llm=ScriptedLLM(answers))
+        frames = asyncio.Queue()
+        page = StreamOutput("alice", frames, agent=creature.agent)
+        creature.agent.output_router.add_secondary(page)
+        store = engine._session_stores[creature.graph_id]
+        path = Path(store.path)
+        who, graph = ActorRef("service", "ops"), creature.graph_id
+        goals = engine.drives.manager_for(graph)
+        may = {"actor": who, "graph_id": graph, "is_privileged": True}
+        await _say(creature, "before")
+        first = await goals.create_drive(_goal(creature), **may)
+        assert await _found(store, "before")
+        index = await asyncio.to_thread(get_session_index_default, folder)
+        assert index.get(path.name)
+
+        with drive_away(folder):
+            for words in ("meanwhile", "and again"):
+                await _say(creature, words)
+            with pytest.raises(ComputerRefusedError) as refused:
+                await asyncio.to_thread(get_session_index_default, folder)
+            assert str(folder) in str(refused.value)
+        # Nobody says anything more, and then the process is killed.
+        whole = [*("before", "one"), *("meanwhile", "two"), *("and again", "three")]
+        await wait_until(
+            lambda: store.unsaved_since is None, what="saving again", timeout=60
+        )
+        assert _on_disk(path) == whole
+        [told] = await _notes(frames)
+        assert str(path) in told["error"] and "drive" in told["error"]
+        assert told["error"] not in told["said"].values()
+
+        # Whatever else is kept beside the session goes on as well.
+        assert (await goals.get_drive(first.drive_id)).title == "a goal"
+        await goals.create_drive(_goal(creature), **may)
+        assert await _found(store, "and again")
+        await _say(creature, "after")
+        assert _on_disk(path) == [*whole, "after", "four"]
+        index = await asyncio.to_thread(get_session_index_default, folder)
+        await asyncio.to_thread(push_index_update, store, index)
+        assert index.get(path.name)
+        with pytest.raises(SessionLockedError):
+            SessionStore(path, writer_lock=True)
 
 
 async def test_a_second_time_is_told_again(tmp_path):

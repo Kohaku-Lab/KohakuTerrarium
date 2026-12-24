@@ -5,6 +5,7 @@ import errno
 import os
 import sqlite3
 import string
+from pathlib import Path
 
 import pytest
 
@@ -30,10 +31,16 @@ FILE = "/home/ann/kt/keys.yaml"
         (sqlite3.OperationalError("database is locked"), "held"),
     ],
 )
-def test_a_refusal_names_the_file_in_every_language_and_crosses_a_link(error, code):
-    refusal = computer_refusal(error, "" if isinstance(error, OSError) else FILE)
+def test_a_refusal_names_the_file_in_every_language_and_crosses_a_link(
+    error, code, tmp_path
+):
+    file = FILE
+    if isinstance(error, sqlite3.Error):
+        file = str(tmp_path / "a.kohakutr")
+        Path(file).touch()
+    refusal = computer_refusal(error, "" if file == FILE else file)
     assert refusal.code == code
-    assert FILE in str(refusal)
+    assert file in str(refusal)
     assert ".kt-tmp" not in str(refusal) and ".lock" not in str(refusal)
     said = in_all_languages(str(refusal))
     assert len({*said.values(), str(refusal)}) == 6

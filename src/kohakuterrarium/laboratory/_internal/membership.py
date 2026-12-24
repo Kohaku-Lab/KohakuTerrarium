@@ -37,7 +37,7 @@ class NodeInfo:
         node_id: Cluster-unique identifier.
         capabilities: Strings advertised by the node at join time
             (e.g. ``("gpu", "cuda")``).
-        last_heartbeat: Monotonic timestamp of the most recent heartbeat
+        last_heartbeat: When the most recent heartbeat came, by ``awake()``
             (or join, which counts as a heartbeat).
     """
 

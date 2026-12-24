@@ -1,9 +1,9 @@
 """A small list on disk of which file belongs to which session."""
 
 import json
-import os
 from pathlib import Path
 
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -12,8 +12,8 @@ logger = get_logger(__name__)
 class PathList:
     """Session ids and their files, written to ``target`` at every change.
 
-    Files that no longer exist are left out when the list is read. Without a
-    ``target`` it lives in memory only.
+    Files that no longer exist are left out when the list is read, but for those whose
+    whole folder is away. Without a ``target`` it lives in memory only.
     """
 
     def __init__(self, target: Path | None) -> None:
@@ -54,19 +54,19 @@ class PathList:
         except (OSError, ValueError, TypeError, AttributeError):
             logger.warning("session list %s unread", self._target, exc_info=True)
             return {}
-        return {sid: path for sid, path in paths.items() if path.exists()}
+        return {
+            sid: path
+            for sid, path in paths.items()
+            if path.exists() or not path.parent.exists()
+        }
 
     def _write(self) -> None:
         if self._target is None:
             return
-        self._target.parent.mkdir(parents=True, exist_ok=True)
-        fresh = self._target.with_name(f"{self._target.name}.new")
         try:
-            fresh.write_text(
-                json.dumps({sid: str(path) for sid, path in self._paths.items()}),
-                encoding="utf-8",
+            write_json(
+                self._target, {sid: str(path) for sid, path in self._paths.items()}
             )
-            os.replace(fresh, self._target)
         except OSError:
             logger.warning("session list %s unwritten", self._target, exc_info=True)
 

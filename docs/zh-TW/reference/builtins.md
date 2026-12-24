@@ -230,7 +230,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 **`add_schedule`**（包裝 `SchedulerTrigger`）：對齊時鐘的排程。
 
-- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一。
+- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一。電腦睡過去的時間，醒來後會補一次。
 
 ### 群組工具（圖編輯器）
 

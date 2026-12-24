@@ -191,7 +191,7 @@ class LivingGem:
         waited = self._waited_s()
         if self._busy_since is None:
             self._busy_since, self._waited_before = now, waited
-        # The time in which its model's service did not answer does not count.
+        # The time in which nothing could go on does not count.
         end = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
         end += max(0.0, waited - self._waited_before)
         if now < end:
@@ -217,8 +217,10 @@ class LivingGem:
         return now + BUSY_LOOK_S
 
     def _waited_s(self) -> float:
+        """How long so far its model did not answer or the computer slept."""
         creature = self.session.creature
-        return creature.agent.outage.waited_s if creature is not None else 0.0
+        waited = creature.agent.outage.waited_s if creature is not None else 0.0
+        return waited + self._clock.stood_still()
 
     def _look_when_over(self) -> None:
         """Have the next round come as soon as the turn of its creature has ended."""

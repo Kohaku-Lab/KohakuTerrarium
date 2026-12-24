@@ -23,9 +23,20 @@ def _close(handle: KVault) -> None:
         if not is_file_damage(error):
             raise
         logger.warning("Table of a damaged file let go", error=str(error))
-    handle._closed = True
-    handle._inner = None
-    handle._stop_daemon_thread()
+    let_go(handle)
+
+
+def let_go(handle: Any) -> None:
+    """Release the connections of a table that cannot be closed; nothing is flushed."""
+    match handle:
+        case TextVault():
+            dispose(handle)
+        case KVault():
+            handle._closed = True
+            handle._inner = None
+            handle._stop_daemon_thread()
+        case _:
+            return
     # The frames of errors met before hold the connection until they are collected.
     gc.collect()
 
