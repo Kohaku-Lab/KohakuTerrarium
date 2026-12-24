@@ -87,8 +87,8 @@ class TestListRoute:
             "id",
             "path",
             "node",
-            "above",
             "name",
+            "above",
             "pinned",
             "hidden",
             "saved",
@@ -284,11 +284,8 @@ class TestSessionListProjectFields:
         listed = client.get("/api/sessions?limit=50")
         assert listed.status_code == 200
         refs = {row["name"]: row["project"] for row in listed.json()["sessions"]}
-        assert refs["s-front"] == {
-            "id": _pid(env["repo"]),
-            "name": "repo-x",
-            "above": "",
-        }
+        repo = {"id": _pid(env["repo"]), "name": "repo-x", "above": ""}
+        assert refs["s-front"] == repo
         open_rows = client.get("/api/sessions/open")
         assert open_rows.status_code == 200
         assert open_rows.json()[0]["project"]["id"] == _pid(env["repo"])

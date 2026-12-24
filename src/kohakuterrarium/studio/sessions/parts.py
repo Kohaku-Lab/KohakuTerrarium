@@ -37,6 +37,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     push_index_update,
 )
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.session.parting.bring import bring_into_file
@@ -209,7 +210,7 @@ def _add_to(file: Path, path: Path) -> None:
         # The part is deleted next, so it has to be in the file.
         store.flush()
         store.checkpoint()
-        push_index_update(store, get_session_index_default(file.parent))
+        push_index_update(store, get_session_index_default(listing_folder(file)))
     finally:
         store.close(update_status=False)
 
@@ -252,7 +253,7 @@ def _keep_apart(path: Path, folder: Path, part: dict, meta: dict) -> None:
     place(path, target)
     store = SessionStore(target)
     try:
-        push_index_update(store, get_session_index_default(folder))
+        push_index_update(store, get_session_index_default(listing_folder(target)))
     finally:
         store.close(update_status=False)
 

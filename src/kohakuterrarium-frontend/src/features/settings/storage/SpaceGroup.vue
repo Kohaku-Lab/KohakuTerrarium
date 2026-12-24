@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup v-if="disk?.total_bytes" :title="t('settings.space.title')" data-test="disk-space">
+  <SettingsGroup v-if="disk?.total_bytes" data-place="disk-space" :title="t('settings.space.title')" data-test="disk-space">
     <SettingsRow :title="t('shell.stats.savedSessions')" :hint="t('settings.space.hint')" :status="t('settings.old.sessions', { n: disk.count, size: formatBytes(disk.total_bytes) })">
       <template #detail>
         <dl class="mt-2 grid grid-cols-[max-content_auto] gap-x-4 gap-y-1 kt-text-caption">
