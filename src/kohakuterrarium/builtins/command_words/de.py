@@ -62,8 +62,10 @@ WORDS = {
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "Gedächtnis anzeigen oder ändern: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear"
     ),
+    "<name>": "<Name>",
+    "<text>": "<Text>",
     "List models or switch: /model [name]": (
         "Modelle auflisten oder wechseln: /model [name]"
     ),
