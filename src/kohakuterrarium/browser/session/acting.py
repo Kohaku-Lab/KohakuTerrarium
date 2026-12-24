@@ -14,6 +14,7 @@ from kohakuterrarium.browser import results as fmt
 from kohakuterrarium.browser import snapshot as snap
 from kohakuterrarium.browser.actions.cover import COVER_JS, told_cover
 from kohakuterrarium.browser.actions.find import Look, find_again
+from kohakuterrarium.browser.actions.kinds import Action
 from kohakuterrarium.browser.actions.parse import parse_actions
 from kohakuterrarium.browser.actions.report import (
     DONE,
@@ -41,6 +42,7 @@ from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.refs import RefBook
 from kohakuterrarium.browser.secrets import SecretStore, web_origin
 from kohakuterrarium.browser.proxy import EgressRecord
+from kohakuterrarium.browser.session.live import TAKEN_OVER
 from kohakuterrarium.browser.session.navigation import endpoint_of
 from kohakuterrarium.browser.session.types import (
     LOST_CRASH,
@@ -50,6 +52,7 @@ from kohakuterrarium.browser.session.types import (
 )
 from kohakuterrarium.browser.settle import settle
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
+from kohakuterrarium.screen.control import USER
 
 if TYPE_CHECKING:
     from kohakuterrarium.browser.session.assembly import BrowserSession
@@ -86,6 +89,29 @@ class ActContext:
         """Remember the action of the call during which the main frame first navigated."""
         if self.navigated_at is None and self._session._nav_urls.get(self._tab.id):
             self.navigated_at = self._top
+
+    def begin(self, action: Action) -> str:
+        if self._session.control.holder == USER:
+            return TAKEN_OVER
+        self._session.steps.begin(**self._told(action))
+        return ""
+
+    def _told(self, action: Action) -> dict[str, Any]:
+        """``action`` for the user who watches; of what is typed only the length."""
+        name = action.control.name if action.control else ""
+        if action.ref:
+            name = self._session._refs.name_of(self._tab.id, action.ref)
+        more: dict[str, Any] = {}
+        match action.kind:
+            case "open":
+                name = action.url or ""
+            case "type":
+                more["length"] = len(action.text or "")
+            case "press":
+                # single characters may be typed text too
+                name = "" if len(action.key or "") == 1 else action.key or ""
+        target = self._session._redact(name, self._tab)
+        return {"kind": action.kind, "target": target, **more}
 
     def require_no_dialog(self) -> None:
         self._session._dialogs.require_none()
@@ -252,7 +278,7 @@ class SessionActMixin:
         ``files`` are the absolute paths ``upload`` actions index into.
         """
         parsed = parse_actions(actions, files=files, secrets=self._secrets.names)
-        async with self._operation() as op:
+        async with self._operation(steps=True) as op:
             if parsed[0].kind != "dialog" and self._dialogs.pending is not None:
                 return self._pending_result(op)
             opens = parsed[0].kind == "open" and tab_id is None

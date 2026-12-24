@@ -17,13 +17,15 @@
       <span v-if="tc.notStarted" class="kt-text-caption text-warm-500 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="kt-text-micro text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="kt-text-micro text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
-      <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="openScreen()" @keydown.stop />
+      <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="showIt" @keydown.stop />
       <button v-if="canPromote" type="button" class="i-carbon-send-to-back kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" data-testid="tool-promote" @click.stop="chat.promoteTask(tc.jobId || tc.id)" @keydown.stop />
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform kt-text-micro shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
     <WaitingLine v-if="running" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
     <WorkWindowLine v-if="running && atWork" :title="atWork.title" :users="atWork.users" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5 bg-sapphire/8 dark:bg-sapphire/12" />
+
+    <ScreenThumb v-if="livePath" :path="livePath" class="mx-3 my-1.5" @open="showIt" />
 
     <!-- Pinned media (the tool's product) stays visible while details are collapsed;
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
@@ -143,7 +145,8 @@ import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
-import { useScreenLink, worksAtScreen } from "./screenLink.js"
+import ScreenThumb from "./ScreenThumb.vue"
+import { inBrowser, placeOf, useScreenLink, worksAtScreen } from "./screenLink.js"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -161,8 +164,17 @@ const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinT
 const { t } = useI18n()
 const decision = useDecision(() => props.tc.jobId, t)
 const openFile = useFileLinks()
-const openScreen = useScreenLink()
-const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))
+const screenLink = useScreenLink()
+const showScreen = computed(() => Boolean(screenLink) && worksAtScreen(props.tc))
+const showIt = () => screenLink.open(placeOf(props.tc))
+/** Calls at one screen run one after the other, so only the first of them shows it. */
+const livePath = computed(() => {
+  if (!showScreen.value || !running.value) return ""
+  const id = props.tc.jobId || props.tc.id
+  const tab = chat.runningJobs?.[id]?.tab
+  const first = Object.entries(chat.runningJobs || {}).find(([, job]) => job.tab === tab && worksAtScreen(job) && inBrowser(job) === inBrowser(props.tc))
+  return first && first[0] !== id ? "" : screenLink.pathOf(placeOf(props.tc))
+})
 const shownMedia = useMediaParts()
 const pearlHost = usePearlHost()
 const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))

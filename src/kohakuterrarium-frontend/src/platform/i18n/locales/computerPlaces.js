@@ -9,6 +9,7 @@ export default {
     "computer.place.linux.direct": "Second screen on this Linux",
     "computer.place.android": "Android phone",
     "computer.place.windows.background": "Windows programs in the background",
+    "computer.place.browser": "Browser",
   },
   "zh-TW": {
     "computer.section": "電腦和瀏覽器",
@@ -19,6 +20,7 @@ export default {
     "computer.place.linux.direct": "這台 Linux 上的第二個螢幕",
     "computer.place.android": "Android 手機",
     "computer.place.windows.background": "在背景使用 Windows 程式",
+    "computer.place.browser": "瀏覽器",
   },
   "zh-CN": {
     "computer.section": "电脑和浏览器",
@@ -29,6 +31,7 @@ export default {
     "computer.place.linux.direct": "这台 Linux 上的第二个屏幕",
     "computer.place.android": "Android 手机",
     "computer.place.windows.background": "在后台使用 Windows 程序",
+    "computer.place.browser": "浏览器",
   },
   ja: {
     "computer.section": "コンピューターとブラウザー",
@@ -39,6 +42,7 @@ export default {
     "computer.place.linux.direct": "この Linux の 2 つ目の画面",
     "computer.place.android": "Android スマートフォン",
     "computer.place.windows.background": "バックグラウンドの Windows プログラム",
+    "computer.place.browser": "ブラウザー",
   },
   ko: {
     "computer.section": "컴퓨터와 브라우저",
@@ -49,6 +53,7 @@ export default {
     "computer.place.linux.direct": "이 Linux의 두 번째 화면",
     "computer.place.android": "Android 휴대전화",
     "computer.place.windows.background": "백그라운드의 Windows 프로그램",
+    "computer.place.browser": "브라우저",
   },
   de: {
     "computer.section": "Computer und Browser",
@@ -59,5 +64,6 @@ export default {
     "computer.place.linux.direct": "Zweiter Bildschirm auf diesem Linux",
     "computer.place.android": "Android-Telefon",
     "computer.place.windows.background": "Windows-Programme im Hintergrund",
+    "computer.place.browser": "Browser",
   },
 }
