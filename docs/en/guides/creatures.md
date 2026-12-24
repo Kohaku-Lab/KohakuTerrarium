@@ -21,7 +21,7 @@ Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md),
 |---|---|---|---|
 | Make a new creature | **Studio** → **New** → **A creature** | | `kt setup --start own`, or a folder with a `config.yaml` |
 | Change its prompt, tools and plugins | **Studio** → the creature | | A text editor; `kt edit @<package>/creatures/<name>` for one of a package |
-| Start it | **New session** → **From a config** | `/spawn <folder>` in a session | `kt-ui <folder>` |
+| Start it | **New session** → **One creature** | `/spawn <folder>` in a session | `kt-ui <folder>` |
 | Change a running one only | The session's **Settings** | In full screen (`ctrl+t`): Settings (`alt+5`), the part **This session** | |
 
 ## Anatomy
@@ -184,6 +184,11 @@ include the total count and a next-page call, and `offset` (default 0) /
 `limit` (default 10, maximum 50) page the results.
 Pass `name` with optional `arguments` to invoke a skill. When the prompt skill
 index omits entries, its overflow notice points to browse and search.
+
+`$ARGUMENTS` in a skill stands for all arguments, `$0` for the first one, and `$name` for
+the one that `arguments: [name, ...]` in the front matter names. Without such a place the
+arguments follow the instructions. `disable-model-invocation: true` leaves a skill to the
+user alone, `user-invocable: false` takes it out of the `/` menu.
 
 Skills with matching `paths` filters also add a short hint about the working folder
 beside the user's message. The model gets it once: nothing is added while its context
@@ -396,10 +401,10 @@ output:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -424,6 +429,7 @@ Compaction runs in the background and does not block the controller. See [Sessio
 
 Attach plugins to this creature only:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_timer

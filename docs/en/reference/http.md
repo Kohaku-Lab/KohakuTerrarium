@@ -817,6 +817,7 @@ logged in gets 401.
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
 | `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
+| `GET /api/gems/{gem_id}/used` | `days`, `tokens` and the cost of the last seven days: its own session and those it started. |
 | `POST /api/gems/{gem_id}/wake` | Wake it now. |
 | `POST /api/gems/{gem_id}/rest` | Rest until the next morning, until `until`, or stop resting with `end: true`. |
 | `GET /api/gems/{gem_id}/diary` | Its wakes, newest first. Query: `limit`, `before`. |
@@ -895,7 +896,8 @@ Bodies and semantics:
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
-  terminal proposal that waits for an approver, or is null. `status_change`
+  terminal proposal that waits for an approver, or is null. `goes_on_at` is
+  when a Drive goes on whose last turns got nothing done, or null. `status_change`
   is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
   `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
   null in records written before it was kept.
@@ -1332,7 +1334,14 @@ every browser of the user: the key, and when it was set in milliseconds.
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded.
+`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded. This and the
+routes below take `node`, the name of a connected machine, for the servers of that machine.
+
+#### `POST /api/settings/mcp/read`
+
+Read what the README of a server gives for other programs. Body `{"text"}`; response
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`, where `blanks` are the places it
+leaves to the user. Nothing is saved. A text without a server answers 400.
 
 #### `POST /api/settings/mcp`
 
@@ -1345,7 +1354,7 @@ Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. The optional body has fields as in `PATCH`, which are tried without being saved. Without a `connect_timeout` a program has three minutes and an address 20 seconds. Response `MCPTestResult`: `{"ok", "error", "tool_count", "tools", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1560,13 +1569,14 @@ Outbound:
 
 The server first replays the last ~200 lines of each file, then streams new ones. The files
 of the last three node processes are followed, so the end of one that crashed is there. A
-file is made with its first line; until then only `meta` is sent.
+file is made with its first line; until then only `meta` is sent. With accounts, the lines of
+the server go to administrators only.
 
 ### `WS /ws/daemon/logs`
 
 The log of the background server, as `kt serve logs --follow` shows it:
 `{"line"}`. Query: `lines` (500, at most 5000), `follow` (true), `level` (`INFO`).
-Not for limited accounts.
+With accounts, for administrators only.
 
 ### `WS /ws/app/update`
 

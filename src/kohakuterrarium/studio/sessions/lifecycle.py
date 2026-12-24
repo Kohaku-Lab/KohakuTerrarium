@@ -371,7 +371,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
         meta = meta_registry.get(sid)
         if meta is None or sid in seen or not meta.get("on_node"):
             continue
-        if remote_meta.is_away(service, meta):
+        if remote_meta.is_missing(service, sid, meta):
             continue
         out.append(
             SessionListing(
@@ -384,7 +384,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
         )
     listings = cluster_fold.fold_session_listings(out, service)
     record = record_of(service)
-    if not record.left and not record.returns.failed:
+    if not (record.left or record.returns.failed or record.returns.had):
         return listings
     return [
         replace(
@@ -417,8 +417,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
     meta = meta_registry.get(session_id)
     if meta is not None and meta.get("on_node"):
         home = meta.get("on_node", "_host") or "_host"
-        if remote_meta.is_away(service, meta):
-            raise KeyError(f"machine {home!r} is not connected")
+        if remote_meta.is_missing(service, session_id, meta):
+            raise KeyError(f"session {session_id!r} does not run on {home!r} now")
         # A cluster Session exposes every member creature while preserving each
         # creature's home node.
         clustered = cluster_fold.fold_session_creatures(
@@ -535,16 +535,21 @@ def away_session(service: "TerrariumService", session_id: str) -> Session:
 
 
 def _reachable_part(service: "TerrariumService", session_id: str) -> str:
-    """``session_id``, or a part of its team that runs while its machine is away."""
+    """``session_id``, or a part of its team that runs while its machine is away or has
+    not brought it back."""
     record = record_of(service)
-    if record.holder(session_id) is None:
+    missed = {graph_id for _node, graph_id in record.awaited}
+
+    def runs(one: str) -> bool:
+        return record.holder(one) is None and one not in missed
+
+    if runs(session_id):
         return session_id
     known = meta_for(service)
     there = (
         one
         for one in sorted(record.team_of(service, session_id))
-        if record.holder(one) is None
-        and (one in known or is_session_here(service, one))
+        if runs(one) and (one in known or is_session_here(service, one))
     )
     return next(there, session_id)
 
@@ -883,8 +888,8 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
     meta = meta_for(service).get(session_id)
     if meta is not None and meta.get("on_node"):
         home = meta.get("on_node", "_host") or "_host"
-        if remote_meta.is_away(service, meta):
-            raise KeyError(f"machine {home!r} is not connected")
+        if remote_meta.is_missing(service, session_id, meta):
+            raise KeyError(f"session {session_id!r} does not run on {home!r} now")
         return cluster_fold.worker_creatures(service, session_id, meta)
     raise KeyError(f"session {session_id!r} not found")
 

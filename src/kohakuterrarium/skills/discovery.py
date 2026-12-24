@@ -18,6 +18,7 @@ from kohakuterrarium.skills.settings import (
     SkillRoots,
     resolve_skill_roots,
 )
+from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -25,6 +26,9 @@ logger = get_logger(__name__)
 
 # Procedural skills remain separate from prompts/tools reference documentation.
 CREATURE_SKILL_SUBDIR: str = "prompts/skills"
+
+_LINE_CHARS = 160
+_OFF = frozenset({"false", "no", "off", "0", ""})
 
 
 @lru_cache(maxsize=512)
@@ -62,22 +66,24 @@ def load_skill_from_path(
                 path=str(skill_md),
             )
             return None
-        description = str(frontmatter.get("description") or "").strip()
-        disable_model = bool(frontmatter.get("disable-model-invocation", False))
 
         paths = _as_string_list(frontmatter.get("paths"))
         allowed_tools = _as_string_list(frontmatter.get("allowed-tools"))
 
         return Skill(
             name=name,
-            description=description,
+            description=_description(frontmatter, body),
             body=body,
             frontmatter=dict(frontmatter),
             base_dir=skill_md.parent.resolve(),
             origin=origin,
-            disable_model_invocation=disable_model,
+            disable_model_invocation=_is_on(
+                frontmatter.get("disable-model-invocation"), default=False
+            ),
             paths=paths,
             allowed_tools=allowed_tools,
+            user_invocable=_is_on(frontmatter.get("user-invocable"), default=True),
+            arguments=_names(frontmatter.get("arguments")),
         )
     except Exception as exc:  # noqa: BLE001 - isolate malformed skills
         logger.warning(
@@ -88,6 +94,28 @@ def load_skill_from_path(
             error_type=type(exc).__name__,
         )
         return None
+
+
+def _description(frontmatter: dict[str, Any], body: str) -> str:
+    """What a skill is for, by its own words or else its first line."""
+    said = (frontmatter.get("description"), frontmatter.get("when_to_use"))
+    if told := " ".join(str(one).strip() for one in said if one):
+        return told
+    lines = (line.strip().lstrip("# ") for line in body.splitlines())
+    first = next(filter(None, lines), "")
+    return first if len(first) <= _LINE_CHARS else first[:_LINE_CHARS].rstrip() + "…"
+
+
+def _is_on(value: object, *, default: bool) -> bool:
+    """Whether a switch of the frontmatter is on, in every way people write it."""
+    if value is None:
+        return default
+    return str(value).strip().lower() not in _OFF
+
+
+def _names(value: object) -> list[str]:
+    """The names of the arguments, as a list or as words in one line."""
+    return value.split() if isinstance(value, str) else _as_string_list(value)
 
 
 def _as_string_list(value: object) -> list[str]:
@@ -176,6 +204,23 @@ def _scan_root(root: Path, *, origin: str) -> list[Skill]:
     return skills
 
 
+def project_folders(cwd: Path, home: Path) -> list[Path]:
+    """The folders of the repository around ``cwd``, its root first and ``cwd`` last."""
+    above = [cwd]
+    for folder in (cwd, *cwd.parents):
+        if folder != cwd:
+            above.append(folder)
+        try:
+            if (folder / ".git").exists():
+                break
+        except OSError:
+            return [cwd]
+    else:
+        return [cwd]
+    kept = [one for one in above[1:] if one != home and is_open(one)]
+    return [*reversed(kept), cwd]
+
+
 def discover_skills(
     *,
     cwd: Path | None = None,
@@ -220,6 +265,7 @@ def discover_skills(
             )
             return
         for skill in new_skills:
+            skill.project_dir = cwd
             if origin in {"creature", "user", "project"}:
                 skill.enabled = origin in default_enabled_origins
             collected.append(skill)
@@ -242,6 +288,7 @@ def discover_skills(
             lambda: _scan_root(creature_root, origin="creature"),
         )
 
+    folders = project_folders(cwd, home)
     for rel in roots.user:
         user_root = home / rel
         _safe_extend(
@@ -250,8 +297,7 @@ def discover_skills(
             lambda root=user_root: _scan_root(root, origin="user"),
         )
 
-    for rel in roots.project:
-        project_root = cwd / rel
+    for project_root in (folder / rel for folder in folders for rel in roots.project):
         _safe_extend(
             "project",
             str(project_root),
@@ -305,7 +351,7 @@ def _load_package_skills(
         skill = load_skill_from_path(skill_path, origin=origin, default_name=name)
         if skill is None:
             continue
-        if entry.get("description") and not skill.description:
+        if entry.get("description") and not skill.frontmatter.get("description"):
             skill.description = str(entry["description"])
         if (
             enable_all_packages

@@ -62,7 +62,9 @@ def test_a_session_says_what_it_is_about_who_and_how_far_then_when(
 
     # words said in it find a session whose name does not have them
     assert found([new, mid, old, none], "window.py") == [old]
-    assert recent_sessions()[2] == {
+    listed = recent_sessions()[2]
+    assert "window.py" in listed.pop("words")
+    assert listed == {
         "label": "Limiter bug",
         "detail": "coder · 2 turns · 2h ago",
         "value": old.action,
@@ -93,6 +95,16 @@ def test_a_session_of_long_ago_is_found_by_its_words(monkeypatch, tmp_path):
     ]
     assert [e.action for e in found(saved_sessions(), "weather")] == [str(paths[2])]
     assert len(recent_sessions()) == 2
+
+
+def test_a_session_is_found_by_what_was_said_early_in_it(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    trace = "Traceback\n" + "  File x\n" * 200 + "TimeoutError: the walrus is late"
+    said = [("user", "start"), ("user", trace), ("user", "thanks")]
+    path = _session(tmp_path, "s-long", said)
+    _session(tmp_path, "s-other", [("user", "start")])
+    assert [e.action for e in found(saved_sessions(), "walrus late")] == [str(path)]
+    assert ["walrus" in item["words"] for item in recent_sessions()].count(True) == 1
 
 
 def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):

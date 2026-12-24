@@ -1,10 +1,10 @@
 """Expose graph-scoped Drive records through the session API.
 
-Actors and authority come from authentication context, never request bodies. The
-single-tenant console is an operator; multi-user callers act as themselves, with
-administrators elevated to operator authority. List responses redact sensitive
-fields, while detail access follows record ACLs. Typed Drive errors propagate to
-the application-level HTTP mapper.
+Actors and authority come from authentication context, never request bodies. Every
+account has an engine of its own, so whoever is logged in is the operator of the
+sessions found here, as the only user of a server without accounts is. List responses
+redact sensitive fields, while detail access follows record ACLs. Typed Drive errors
+propagate to the application-level HTTP mapper.
 """
 
 from typing import Any
@@ -37,14 +37,13 @@ def _actor_privilege(
 
     An absent user means a trusted operator only when multi-user auth is disabled.
     With multi-user auth enabled, an anonymous optional-auth caller remains
-    unprivileged. Authenticated administrators receive graph and operator authority.
+    unprivileged.
     """
     if user is None:
         if l4_enabled:
             return ActorRef("user", "anonymous"), False, False
         return ActorRef("user", "local"), True, True
-    is_admin = user.role == "admin"
-    return ActorRef("user", str(user.id)), is_admin, is_admin
+    return ActorRef("user", str(user.id)), True, True
 
 
 def drive_principal(
@@ -299,14 +298,17 @@ async def create_drive(
 ):
     """Create a Drive in the session's graph, owned by the caller by default."""
     actor, is_privileged, operator = principal
-    return await _drives.create_record(
-        service,
-        graph_id=session_id,
-        actor=actor,
-        body=body.model_dump(exclude_unset=True),
-        is_privileged=is_privileged,
-        operator=operator,
-    )
+    try:
+        return await _drives.create_record(
+            service,
+            graph_id=session_id,
+            actor=actor,
+            body=body.model_dump(exclude_unset=True),
+            is_privileged=is_privileged,
+            operator=operator,
+        )
+    except KeyError as exc:
+        raise HTTPException(404, f"session {session_id!r} not found") from exc
 
 
 @router.patch("/{session_id}/drives/{drive_id}")

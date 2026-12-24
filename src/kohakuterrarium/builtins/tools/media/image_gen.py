@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.tools.media.image_inputs import (
     is_pearl,
     pearl_picture,
     recent_image_references,
+    size_of,
 )
 from kohakuterrarium.builtins.tools.network import policy_of, refusal
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -22,9 +23,12 @@ from kohakuterrarium.llm.codex.image.client import (
     CodexImageClient,
     CodexImageError,
 )
+from kohakuterrarium.llm.cost import identity
+from kohakuterrarium.llm.media.made import MediaMade, usage_in
 from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
 from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.recovery.service import service_refusal, told_of
+from kohakuterrarium.modules.plugin.usage import record_made
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -167,6 +171,10 @@ class ImageGenTool(BaseTool):
             "gif": gif,
         }
         prompt = str(args.get("prompt") or "")
+        answer: dict[str, Any] = {}
+        options["told"] = answer.update
+        # Both may be set anew while the picture is made.
+        model, provider = self.model, _provider_of(context)
         try:
             images, sources = await self._input_images(args, context)
             client = self._client or _client_for(context)
@@ -183,6 +191,13 @@ class ImageGenTool(BaseTool):
             return ToolResult(error=told_of(_refusal_of(exc, context), exc))
         except (ImageInputError, ValueError) as exc:
             return ToolResult(error=str(exc))
+        made = MediaMade(
+            model,
+            pictures=len(parts),
+            size=await asyncio.to_thread(size_of, parts),
+            usage=usage_in(answer),
+        )
+        record_made(getattr(context, "agent", None), self.tool_name, made, provider)
         return ToolResult(
             output=parts,
             metadata={
@@ -245,6 +260,13 @@ def _recent(last: Any, context: ToolContext | None) -> list[tuple[str, str]]:
         conversation.get_messages(), last, none_hint=_NO_IMAGE_HINT
     )
     return [(inline_url(url), content_digest(url)) for url in urls]
+
+
+def _provider_of(context: ToolContext | None) -> str:
+    """Who makes the images: the agent's own Codex backend, else ChatGPT."""
+    llm = getattr(getattr(context, "agent", None), "llm", None)
+    _, api_key = getattr(llm, "image_endpoint", None) or (None, None)
+    return identity(llm)[0] if api_key else "codex"
 
 
 def _refusal_of(exc: Exception, context: ToolContext | None) -> Refusal | None:

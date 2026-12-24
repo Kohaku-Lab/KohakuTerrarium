@@ -5,9 +5,9 @@
   the machine the creature works on.
 * Every ``@path`` in a message that names an existing file tells the creature where that
   file is; its content is not sent.
-* ``/attach <path>`` and alt+v (an image on the clipboard) attach files, as the web's
-  paperclip. They show as chips on the input box; backspace in an empty input drops the last
-  one. On send they become content parts the way the web builds them: images as
+* ``/attach <path>``, alt+v (an image on the clipboard) and the path of an image dropped or
+  pasted into the input attach files, as the web's paperclip. They show as chips on the
+  input box; backspace in an empty input drops the last one. On send they become content parts the way the web builds them: images as
   ``image_url`` data URLs, text files inline, other files by path (attached to a server they
   are put into the creature's folder first: ``remote_files.py``).
 * ctrl+g opens the draft in ``$VISUAL`` / ``$EDITOR``.
@@ -19,10 +19,12 @@ import base64
 import json
 import os
 import tempfile
+import time
 from collections.abc import Iterable, Iterator
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.dropped import dropped_images
 from kohakuterrarium.builtins.ktui.format import size_text
 from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
 from kohakuterrarium.builtins.ktui.words import say
@@ -46,6 +48,8 @@ logger = get_logger(__name__)
 INLINE_ATTACHMENT_BYTES = 10 * 1024 * 1024
 INLINE_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_SUGGESTIONS = 40
+# between two parts of what a console hands over as one piece
+PIECE_SECONDS = 0.1
 TEXT_SUFFIXES = {
     ".md", ".txt", ".py", ".js", ".ts", ".tsx", ".jsx", ".json", ".yaml", ".yml", ".toml",
     ".ini", ".cfg", ".csv", ".tsv", ".html", ".css", ".xml", ".sh", ".rs", ".go", ".java",
@@ -64,6 +68,12 @@ def working_dir(agent: Any) -> Path:
     except Exception:
         path = ""
     return Path(path or os.getcwd())
+
+
+def shown_folder(agent: Any) -> PurePath:
+    """Where the creature works, as its own machine writes that."""
+    files = getattr(agent, "files", None)
+    return working_dir(agent) if files is None else files.folder
 
 
 def path_suggestions(root: Path, query: str) -> list[dict]:
@@ -190,6 +200,9 @@ class ComposerHelper:
         self._sent = False
         # what was asked to be completed last
         self._asked = ""
+        # the draft before the piece that comes in, and when a part of it came last
+        self._piece = ""
+        self._drafted = 0.0
 
     def _conversation(self) -> str:
         channel = self.shell.chrome.channel
@@ -306,9 +319,19 @@ class ComposerHelper:
                 self.show()
         elif "edit" in value:
             self.shell.spawn(self._edit(str(value["edit"] or "")))
+        elif "enter" in value:
+            self.shell.interactions.enter_pressed()
         elif "draft" in value:
             text = str(value["draft"] or "")
             before = self.drafts.get(self._showing or self._conversation(), "")
+            images, rest = dropped_images(self._before_piece(before), text)
+            if images:
+                self._drafted = 0.0
+                self.set_text(rest)
+                for image in images:
+                    self.add(image)
+                self.shell.keys.refresh()
+                return True
             typed = self._without_suggestion(text)
             if typed != text:
                 before, text = "", typed
@@ -321,11 +344,21 @@ class ComposerHelper:
                 if text == "?" and self.shell.messages.editing is None:
                     self.set_text("")
                     self.shell.spawn(self.shell.show_help())
+            self.shell.interactions.follow_draft()
             self.shell.palette.drafted(before, text)
             self.shell.keys.refresh()
         else:
             return False
         return True
+
+    def _before_piece(self, before: str) -> str:
+        """The draft before what comes in one piece, of which ``before`` may have a part: a
+        console hands a paste over as keys, in several goes."""
+        now = time.monotonic()
+        if now - self._drafted > PIECE_SECONDS:
+            self._piece = before
+        self._drafted = now
+        return self._piece
 
     def _complete(self, ask: dict) -> None:
         query = self._asked = str(ask.get("query", ""))

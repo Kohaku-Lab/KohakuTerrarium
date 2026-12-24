@@ -80,6 +80,9 @@ export default {
     "hosts.login.noAdmin":
       "This server has no administrator yet. Create one on its computer, then log in here:",
     "hosts.login.wrong": "User name or password is not right.",
+    "hosts.login.forgot": "Forgot it? An administrator of this server can give you a new password.",
+    "hosts.login.linkClosed":
+      "This invitation link does not work at the moment: only administrators make accounts here. Tell the person who sent it.",
     "hosts.login.wait": ({ seconds }) =>
       seconds === 1
         ? "Several wrong passwords in a row. You can try again in 1 second."
@@ -176,6 +179,9 @@ export default {
     "hosts.login.firstAdmin": "账号已开启，但还没有管理员。这个账号会成为管理员。",
     "hosts.login.noAdmin": "这台服务器还没有管理员。请在它的电脑上创建一个，再从这里登录：",
     "hosts.login.wrong": "用户名或密码不正确。",
+    "hosts.login.forgot": "忘记密码了？请这台服务器的管理员给你一个新密码。",
+    "hosts.login.linkClosed":
+      "这条邀请链接现在不能用：这里只有管理员能创建账号。请告诉发链接给你的人。",
     "hosts.login.wait": "连续几次密码不正确。{seconds} 秒后可以再试。",
     "hosts.login.noAnswer": "服务器没有回应。",
     "hosts.login.failed": "登录失败。",
@@ -268,6 +274,9 @@ export default {
     "hosts.login.firstAdmin": "帳號已開啟，但還沒有管理員。這個帳號會成為管理員。",
     "hosts.login.noAdmin": "這台伺服器還沒有管理員。請在它的電腦上建立一個，再從這裡登入：",
     "hosts.login.wrong": "使用者名稱或密碼不正確。",
+    "hosts.login.forgot": "忘記密碼了？請這台伺服器的管理員給你一個新密碼。",
+    "hosts.login.linkClosed":
+      "這條邀請連結現在不能用：這裡只有管理員能建立帳號。請告訴傳連結給你的人。",
     "hosts.login.wait": "連續幾次密碼不正確。{seconds} 秒後可以再試。",
     "hosts.login.noAnswer": "伺服器沒有回應。",
     "hosts.login.failed": "登入失敗。",
@@ -367,6 +376,10 @@ export default {
     "hosts.login.noAdmin":
       "このサーバーにはまだ管理者がいません。サーバーのコンピューターで作成してから、ここでログインしてください:",
     "hosts.login.wrong": "ユーザー名またはパスワードが正しくありません。",
+    "hosts.login.forgot":
+      "忘れた場合は、このサーバーの管理者に新しいパスワードを設定してもらえます。",
+    "hosts.login.linkClosed":
+      "この招待リンクは今は使えません。ここでアカウントを作れるのは管理者だけです。送ってくれた人に伝えてください。",
     "hosts.login.wait": "パスワードの間違いが続きました。{seconds} 秒後にもう一度試せます。",
     "hosts.login.noAnswer": "サーバーが応答しません。",
     "hosts.login.failed": "ログインできませんでした。",
@@ -464,6 +477,9 @@ export default {
     "hosts.login.noAdmin":
       "이 서버에는 아직 관리자가 없습니다. 서버 컴퓨터에서 만든 다음 여기서 로그인하세요:",
     "hosts.login.wrong": "사용자 이름이나 비밀번호가 맞지 않습니다.",
+    "hosts.login.forgot": "잊었다면 이 서버의 관리자가 새 비밀번호를 정해 줄 수 있습니다.",
+    "hosts.login.linkClosed":
+      "이 초대 링크는 지금 쓸 수 없습니다. 여기서는 관리자만 계정을 만듭니다. 링크를 보낸 사람에게 알려 주세요.",
     "hosts.login.wait": "비밀번호가 여러 번 틀렸습니다. {seconds}초 후에 다시 시도할 수 있습니다.",
     "hosts.login.noAnswer": "서버가 응답하지 않습니다.",
     "hosts.login.failed": "로그인하지 못했습니다.",
@@ -560,6 +576,10 @@ export default {
     "hosts.login.noAdmin":
       "Dieser Server hat noch keinen Administrator. Lege ihn auf dem Computer des Servers an und melde dich dann hier an:",
     "hosts.login.wrong": "Benutzername oder Passwort stimmt nicht.",
+    "hosts.login.forgot":
+      "Vergessen? Ein Administrator dieses Servers kann dir ein neues Passwort geben.",
+    "hosts.login.linkClosed":
+      "Dieser Einladungslink funktioniert gerade nicht: Hier legen nur Administratoren Konten an. Sag es der Person, die ihn geschickt hat.",
     "hosts.login.wait": ({ seconds }) =>
       seconds === 1
         ? "Mehrmals hintereinander ein falsches Passwort. In 1 Sekunde geht der nächste Versuch."

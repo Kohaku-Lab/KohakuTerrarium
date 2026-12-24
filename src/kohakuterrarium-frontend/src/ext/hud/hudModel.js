@@ -2,14 +2,6 @@
 export const HUD_KEY = "hud"
 export const MAX_SESSIONS = 8
 
-/** A token count in a few characters: 950, 12.3k, 4.1M. */
-export function formatTokens(count) {
-  const number = Number(count) || 0
-  if (number < 1000) return String(Math.round(number))
-  if (number < 1_000_000) return `${(number / 1000).toFixed(number < 10_000 ? 1 : 0)}k`
-  return `${(number / 1_000_000).toFixed(1)}M`
-}
-
 /** A running session as the HUD lists it, from the session detail the API returns. */
 export function hudSession(detail) {
   const creatures = (detail?.creatures || []).map((creature) => ({

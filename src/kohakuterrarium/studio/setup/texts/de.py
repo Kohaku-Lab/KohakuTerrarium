@@ -40,7 +40,7 @@ TEXTS: dict[str, str] = {
     "api.responses": "OpenAI Responses",
     "api.anthropic": "Anthropic-kompatibel",
     # Notice
-    "notice.request": "KT schickt jetzt eine kurze Anfrage an {provider}, um zu sehen, ob wirklich ein Modell antwortet.",
+    "notice.request": "Um zu sehen, ob wirklich ein Modell antwortet, schickt KT eine kurze Anfrage an {provider}.",
     # Checks
     "check.credentials": "Anmeldung gelesen",
     "check.service": "{provider} erreicht",

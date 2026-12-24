@@ -13,8 +13,8 @@ HERE = "_host"
 class CommandAuthority:
     """Who types into a connection, as the server knows it.
 
-    ``is_operator`` is granted by the API server alone. The default is an
-    ordinary local user. ``folders`` holds, by machine, where a caller limited to
+    ``is_operator`` may change every Drive of the engine and is granted by the API
+    server alone. The default is an ordinary local user. ``folders`` holds, by machine, where a caller limited to
     some folders may work; ``None`` is a caller without that limit.
     """
 

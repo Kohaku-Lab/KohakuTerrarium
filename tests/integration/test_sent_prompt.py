@@ -29,7 +29,8 @@ class House(BasePlugin):
     rule = "wipe your feet."
 
     def get_prompt_content(self, context):
-        return "## House rules\\n\\nHOUSE-RULE: " + self.rule
+        rules = "## House rules\\n\\nHOUSE-RULE: " + self.rule
+        return {"rules": rules, "garden": "## Garden\\n\\nGARDEN-RULE: water it."}
 """
 CONFIG = """
 name: keeper
@@ -167,7 +168,8 @@ async def test_changes_are_told_beside_the_messages_until_the_next_compaction(
         # A plugin says something else from now on, and does not have to report it.
         house = agent.plugins.get_plugin("house")
         house.rule = "close the door."
-        assert "close the door." in await turn("seven and a half")
+        changed = await turn("seven and a half")
+        assert "close the door." in changed and "GARDEN-RULE" not in changed
         assert await turn("nearly eight") == "nearly eight"
         assert _goes_on(llm) and _prompt(llm) == sent
         house.rule = "wipe your feet."

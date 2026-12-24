@@ -117,6 +117,9 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   the server with it.
   With `--task-background-wait inf` it is waited for too, until you stop it. Another
   command that never ends, such as one that watches files, is always waited for.
+- An input that begins with `/` is a command or skill, as in a chat:
+  `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
+  `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path.
 - The last reply that says anything is the only thing written to stdout.
   Errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
@@ -622,7 +625,8 @@ masked value.
 
 Save an API key to `~/.kohakuterrarium/api_keys.yaml`. Prompts
 (masked) if `value` is omitted. A KT that runs on this computer takes it at
-its next turn.
+its next turn. `<provider>` may also be a name such as `session-key:…` that a
+line in the chat gives for a [key a session lacks](../guides/sessions.md#keys-and-passwords-in-a-session).
 
 ```
 kt config key set <provider> [value]
@@ -646,10 +650,13 @@ Manage the global MCP server catalog
 (`~/.kohakuterrarium/mcp_servers.yaml`).
 
 - `list`: show file path and server inventory.
-- `add [name]`: interactive. Prompts for transport (`stdio`, `streamable_http`
+- `add [name] [command | URL | JSON]`: what the README of a server gives, such as
+  `kt config mcp add npx -y @playwright/mcp@latest` ([what it reads](../guides/mcp.md#paste-what-the-readme-gives)).
+  Without it, `kt` asks you to paste it. Enter alone asks for each field: transport (`stdio`, `streamable_http`
   or `sse`; `http` is accepted as the old name of `sse`), command, args JSON,
   env JSON, URL, headers JSON, connect timeout. An unknown transport is rejected with the list
   of choices.
+- `test <name>`: start the server once and list its tools, or say why it does not work.
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
@@ -758,6 +765,18 @@ kt model show <name>
 
 ---
 
+## Use and cost: `kt usage`
+
+```bash
+kt usage [days]
+```
+
+What the sessions of this computer used in the last days (default 7, today included), in tokens and
+money: in total, and by day, model, purpose, creature and session. Below it stands what is left of the subscriptions
+KT is signed in to. See [Cost](../guides/cost.md).
+
+---
+
 ## History search: `kt history`
 
 `kt search` and `kt embedding` are short forms of `kt history search` and
@@ -782,7 +801,8 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 ### `kt history rebuild`, `kt memory rebuild`
 
 Build the search index of an offline Session again, in `.kt-search` beside it, and
-compact its file, without an index that an older version wrote into it.
+compact its file, without an index that an older version wrote into it. A file of an older
+format stays as it is: the session goes on in a new file beside it, and the command names it.
 The former name `kt memory rebuild` still works.
 
 ```bash

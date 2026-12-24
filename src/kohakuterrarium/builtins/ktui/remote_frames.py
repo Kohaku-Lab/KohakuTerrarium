@@ -89,14 +89,17 @@ class FrameDispatch:
                 return creature
         return None
 
-    def input_waits(self, machine: str) -> None:
-        self.on_state(
-            "warning",
-            say(
+    def input_waits(self, machine: str, why: str = "") -> None:
+        """A message waits at the server; ``why`` when its machine is there."""
+        said = (
+            say("{why} · the message waits for it", why=why)
+            if why
+            else say(
                 "not on {where} yet: the message arrives there once it is back",
                 where=machine,
-            ),
+            )
         )
+        self.on_state("warning", said)
 
     def _answer_settled(self, frame: dict) -> None:
         """An answer arrived; what was typed for one that did not is shown again."""
@@ -343,6 +346,7 @@ class FrameDispatch:
             "content": frame.get("content", ""),
             "message_id": frame.get("message_id", ""),
             "timestamp": frame.get("timestamp"),
+            "ts": frame.get("ts"),
             "quote": frame.get("quote"),
         }
         # every new socket sends the channel history again: each message counts once

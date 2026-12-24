@@ -137,6 +137,7 @@ const props = defineProps({
 
 const INPUT = "kt-v2-edge kt-v2-panel px-3 rounded-lg border text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite"
 const BUTTON = "kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5 disabled:cursor-not-allowed"
+const TALKS = ["creature", "inline"]
 const YAML_SAMPLE = 'system_prompt: "You review diffs and report risks."\ncontroller:\n  llm: codex/gpt-6.2-sol\ntools:\n  - read\n  - grep'
 
 const ctx = useSessionV2()
@@ -145,12 +146,12 @@ const { t: it } = useI18n()
 
 const creatures = computed(() => (ctx.instance.value?.creatures || []).map((c) => c.name))
 // Everybody in the session talks in a new channel, and a creature in the channel it is added from.
-const joining = () => ({
-  ...(props.channel ? { listen: [props.channel], send: [props.channel] } : {}),
+// Added from anywhere else it talks with the others at once.
+const joining = (kind) => ({
+  ...(props.channel ? { listen: [props.channel], send: [props.channel] } : TALKS.includes(kind) ? joinedChannels(emptyAddForm(kind), existingChannels.value) : {}),
   listeners: [...creatures.value],
   senders: [...creatures.value],
 })
-const form = reactive({ ...emptyAddForm(props.kind), ...joining() })
 const fileInput = ref(null)
 const importedFrom = ref("")
 const importError = ref("")
@@ -161,6 +162,7 @@ const resume = ref(null)
 
 const home = computed(() => ctx.instance.value?.home_node || "_host")
 const existingChannels = computed(() => visibleChannels(ctx.instance.value).map((c) => c.name))
+const form = reactive({ ...emptyAddForm(props.kind), ...joining(props.kind) })
 const errors = computed(() => validateAddForm(form, { creatures: creatures.value, channels: existingChannels.value }))
 const valid = computed(() => Object.keys(errors.value).length === 0)
 const plan = computed(() => (valid.value ? buildAddPlan(form, creatures.value) : []))
@@ -180,7 +182,7 @@ async function talkTo(guest) {
 }
 
 function setKind(kind) {
-  Object.assign(form, emptyAddForm(kind), joining())
+  Object.assign(form, emptyAddForm(kind), joining(kind))
   importedFrom.value = ""
   importError.value = ""
   attempted.value = false

@@ -18,6 +18,8 @@ export default {
     "debug.count": "{shown} of {total}",
     "debug.empty": "Nothing matches",
     "debug.none.events": "No messages in this session yet.",
+    "debug.none.logsOwn":
+      "Nothing of your creatures yet. The log of the server is for its administrators.",
     "debug.none.logs": "No log lines yet.",
     "debug.none.trace": "No tool or sub-agent calls in this conversation yet.",
     "debug.selectRow": "Select a row to see its details",
@@ -50,6 +52,7 @@ export default {
     "debug.count": "{shown} / {total}",
     "debug.empty": "沒有符合的項目",
     "debug.none.events": "這個工作階段尚無訊息。",
+    "debug.none.logsOwn": "還沒有你的生物的日誌。伺服器的日誌只給管理員看。",
     "debug.none.logs": "尚無日誌。",
     "debug.none.trace": "此對話尚無工具或子代理呼叫。",
     "debug.selectRow": "選擇一列來查看詳情",
@@ -81,6 +84,7 @@ export default {
     "debug.count": "{shown} / {total}",
     "debug.empty": "没有匹配的项目",
     "debug.none.events": "这个会话暂无消息。",
+    "debug.none.logsOwn": "还没有你的生物的日志。服务器的日志只给管理员看。",
     "debug.none.logs": "暂无日志。",
     "debug.none.trace": "此对话暂无工具或子代理调用。",
     "debug.selectRow": "选择一行来查看详情",
@@ -112,6 +116,8 @@ export default {
     "debug.count": "{total} 件中 {shown} 件",
     "debug.empty": "一致するものはありません",
     "debug.none.events": "このセッションにはまだメッセージがありません。",
+    "debug.none.logsOwn":
+      "あなたのクリーチャーのログはまだありません。サーバーのログは管理者だけが見られます。",
     "debug.none.logs": "ログはまだありません。",
     "debug.none.trace": "この会話にはまだツールやサブエージェントの呼び出しがありません。",
     "debug.selectRow": "行を選ぶと詳細が表示されます",
@@ -144,6 +150,7 @@ export default {
     "debug.count": "{total}개 중 {shown}개",
     "debug.empty": "일치하는 것이 없습니다",
     "debug.none.events": "이 세션에는 아직 메시지가 없습니다.",
+    "debug.none.logsOwn": "내 크리처의 로그가 아직 없습니다. 서버 로그는 관리자만 봅니다.",
     "debug.none.logs": "아직 로그가 없습니다.",
     "debug.none.trace": "이 대화에는 아직 도구나 하위 에이전트 호출이 없습니다.",
     "debug.selectRow": "행을 고르면 자세한 내용이 나옵니다",
@@ -176,6 +183,8 @@ export default {
     "debug.count": "{shown} von {total}",
     "debug.empty": "Nichts gefunden",
     "debug.none.events": "Noch keine Nachrichten in dieser Sitzung.",
+    "debug.none.logsOwn":
+      "Noch nichts von deinen Kreaturen. Das Protokoll des Servers ist für seine Administratoren.",
     "debug.none.logs": "Noch keine Protokollzeilen.",
     "debug.none.trace":
       "In diesem Gespräch wurden noch keine Werkzeuge oder Sub-Agenten aufgerufen.",

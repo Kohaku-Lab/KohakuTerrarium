@@ -34,6 +34,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import re
 import socket
 import sys
 import tempfile
@@ -64,7 +65,12 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.errors import MCPConfigError, MCPConnectionError, MCPError
+from kohakuterrarium.errors import (
+    MCPConfigError,
+    MCPConnectionError,
+    MCPError,
+    MCPToolError,
+)
 from kohakuterrarium.mcp import oauth
 from kohakuterrarium.mcp.client import (
     MCPClientManager,
@@ -529,7 +535,7 @@ class TestMcpIntegration:
             )
         assert manager.servers["nocommand"].status == "error"
         # A sse / streamable_http transport with no url is likewise rejected.
-        with pytest.raises(ValueError, match="SSE transport requires 'url'"):
+        with pytest.raises(ValueError, match="http transport requires 'url'"):
             await manager.connect(
                 MCPServerConfig(name="nourl", transport="http", url="")
             )
@@ -596,13 +602,9 @@ class TestMcpIntegration:
         shout_result = await manager.call_tool("greeter", "shout", {"text": "hi"})
         assert shout_result == "HI"
 
-        # A tool that RAISES server-side comes back as a result with
-        # ``isError`` set — ``call_tool`` prefixes it with ``[MCP Error]``
-        # and returns it as a string (the agent sees the failure, the
-        # manager does not raise).
-        err_result = await manager.call_tool("greeter", "explode", {"reason": "kaboom"})
-        assert err_result.startswith("[MCP Error]")
-        assert "boom: kaboom" in err_result
+        # A tool that raises server-side is an error with the server's text.
+        with pytest.raises(MCPToolError, match="boom: kaboom"):
+            await manager.call_tool("greeter", "explode", {"reason": "kaboom"})
 
         # A server that dies fails the call that was running, once; the next
         # one, also a read of a resource, is answered by a new process.
@@ -759,7 +761,7 @@ class TestMcpIntegration:
         assert connected.error is None
         # The summary names the real tools discovered from the server.
         assert connected.output == (
-            "Connected to greeter (3 tools available): greet, shout, explode"
+            "Connected to greeter, 3 tools: greet, shout, explode"
         )
 
         # --- mcp_list overview is bounded: servers only, no tool dump ---
@@ -801,7 +803,7 @@ class TestMcpIntegration:
         missing_tool = await mcp_list._execute(
             {"server": "greeter", "tool": "ghost"}, context=ctx
         )
-        assert missing_tool.error == "Tool 'ghost' not found on server 'greeter'"
+        assert "Tool 'ghost' not found on server 'greeter'" in missing_tool.error
 
         # --- mcp_list(query=) searches server/name/description cases ----
         searched = await mcp_list._execute({"query": "GREET"}, context=ctx)
@@ -822,7 +824,9 @@ class TestMcpIntegration:
         no_match = await mcp_list._execute(
             {"query": "definitely-not-a-tool"}, context=ctx
         )
-        assert no_match.output == "No MCP tools matched 'definitely-not-a-tool'."
+        assert no_match.output.startswith(
+            "No MCP tools matched 'definitely-not-a-tool'."
+        )
 
         # --- mcp_call runs a tool: exact result is the tool output ------
         called = await mcp_call._execute(
@@ -846,12 +850,13 @@ class TestMcpIntegration:
         for uri, text in {
             "greeter://last": "last greeted: Terrarium",
             "greeter://cards/Kohaku": "Dear Kohaku",
-            "greeter://icon": "[binary data: image/png, 10 bytes]",
+            # What it calls a PNG is none.
+            "greeter://icon": r"\[image/png, 10 bytes, saved to \S+\.png\]",
         }.items():
             read = await read_resource._execute(
                 {"server": "greeter", "uri": uri}, context=ctx
             )
-            assert (read.error, read.output) == (None, text)
+            assert read.error is None and re.fullmatch(text, read.output)
         unknown = await read_resource._execute(
             {"server": "greeter", "uri": "greeter://nope"}, context=ctx
         )
@@ -867,16 +872,12 @@ class TestMcpIntegration:
         assert pong.output == "pong"
         await mcp_disconnect._execute({"server": "bare"}, context=ctx)
 
-        # A tool that raises server-side: ``mcp_call`` returns the
-        # ``[MCP Error]``-prefixed string as its output (not a tool
-        # error) — the agent sees the failure text in the result.
+        # A tool that raises server-side is a failed call with the server's text.
         called_err = await mcp_call._execute(
             {"server": "greeter", "tool": "explode", "args": {"reason": "x"}},
             context=ctx,
         )
-        assert called_err.error is None
-        assert called_err.output.startswith("[MCP Error]")
-        assert "boom: x" in called_err.output
+        assert "boom: x" in called_err.error
 
         # mcp_call also accepts a JSON-string ``args`` (LLM-emitted form).
         called_str_args = await mcp_call._execute(
@@ -1230,7 +1231,7 @@ class TestMcpIntegration:
                 "Greet people by their first name; files are greeter:<path>.\n"
                 "- **greet**" in full_prompt
             )
-            assert "`name`: string (required)" in full_prompt
+            assert "name: string (required)" in full_prompt
             assert "PUBLIC-RUNTIME-CONTEXT" in full_prompt
 
             agent.config.mcp_tool_listing = "compact"
@@ -1501,6 +1502,18 @@ class TestMcpIntegration:
             )
             await manager.disconnect("remote")
 
+            # A server set up as the other of the two HTTP transports connects too.
+            info = await manager.connect(
+                MCPServerConfig(
+                    name="remote",
+                    transport="http",
+                    url=url,
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+            )
+            assert [t["name"] for t in info.tools] == ["echo"]
+            await manager.disconnect("remote")
+
             loop = asyncio.get_running_loop()
             closed = f"http://127.0.0.1:{closed_port}/mcp"
             cases = [
@@ -1517,13 +1530,6 @@ class TestMcpIntegration:
                     {"Authorization": "Bearer wrong"},
                     f"MCP server bad: HTTP 401 Unauthorized from {url}; "
                     "check the headers/token",
-                ),
-                (
-                    "http",
-                    url,
-                    {"Authorization": f"Bearer {token}"},
-                    f"MCP server bad: HTTP 400 Bad Request from {url}; the server "
-                    "may speak streamable HTTP: try the streamable_http transport",
                 ),
                 (
                     "streamable_http",
@@ -1604,7 +1610,7 @@ class TestMcpIntegration:
             connected = await get_builtin_tool("mcp_connect")._execute(
                 {"name": "sandbox"}, context=ctx
             )
-            assert connected.output == "Connected to sandbox (1 tools available): echo"
+            assert connected.output == "Connected to sandbox, 1 tool: echo"
             await agent._mcp_manager.shutdown()
 
             monkeypatch.delenv("KT_IT_MCP_TOKEN")

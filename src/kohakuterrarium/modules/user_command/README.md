@@ -18,16 +18,14 @@ without importing frontend code. No runtime, no registry; those live in
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `__init__.py` | Package marker (intentionally empty: consumers import from `.base`)                                                                                                                 |
 | `base.py`     | `UserCommand` protocol, `BaseUserCommand` abstract class, `CommandLayer` enum, `UserCommandContext`, `UserCommandResult`, `parse_slash_command`, and the `ui_*` payload constructors |
+| `aggregate.py` | the commands of the built-in set, packages, plugins and skills in one list, and which wins when two have one name |
+| `offered.py` | commands that a part above the built-in ones brings along (`terrarium/commands/`) |
 
 ## Dependency direction
 
-Imported by: `builtins/user_commands/*` (every slash command), `core/agent.py`
-(user-command dispatch plumbing), `api/routes/configs.py` (payload type
-surface), `builtins/cli_rich/completer.py` (command listing), frontend
-integration layers.
-
-Imports: stdlib only (`abc`, `dataclasses`, `enum`, `typing`). This is a
-leaf module.
+`base.py` imports only the standard library. The commands themselves, the agent
+(`core/agent/extensions.py`), the server (`api/routes/catalog/commands.py`) and
+the terminal interfaces import it.
 
 ## Key entry points
 
@@ -47,7 +45,6 @@ leaf module.
   - `ui_select(title, options, current=..., action=...)`: picker
   - `ui_info_panel(title, fields)`: key/value card
   - `ui_list(title, items)`: styled list
-  - reserved: `ui_table`, `ui_form`, `ui_progress` (not yet implemented)
 
 ## Notes
 
@@ -64,6 +61,6 @@ leaf module.
 
 ## See also
 
-- `../../builtins/user_commands/README.md`: the 8 builtin implementations
-- `../../core/agent.py`: `_init_user_commands` and dispatch
-- `../../api/routes/configs.py`: HTTP surface for the payloads
+- `../../builtins/user_commands/README.md`: the built-in commands
+- `../../core/agent/extensions.py`: the commands of an agent
+- `../../api/routes/catalog/commands.py`: the commands over HTTP

@@ -473,6 +473,7 @@ class KtuiShell(ShellInput):
                 triggers=["@"],
                 fold_paste=FOLD_PASTE_LINES,
                 report_draft=True,
+                report_enter=True,
                 history=self.history.load(),
                 modes=_modes(),
             )
@@ -743,6 +744,8 @@ class KtuiShell(ShellInput):
         if away != self._away:
             self._away = away
             self.interactions.machines_changed()
+            for entry in self.entries.values():
+                entry.output.follow_machine()
         for entry in self.entries.values():
             entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
