@@ -22,8 +22,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from kohakuterrarium.compose import factory, pure
-from kohakuterrarium.core.config.load import load_agent_config
-from kohakuterrarium.core.config.types import ToolConfigItem
+from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 
 
 class Task(BaseModel):
@@ -61,22 +60,15 @@ SPECIALIST_PROMPTS = {
 
 def make_specialist_config(role: str, context: str = ""):
     """Build an ephemeral specialist with dependency context and minimal tools."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = f"specialist-{role}"
-    config.tools = (
-        []
-        if role != "coder"
-        else [
-            ToolConfigItem(name="write"),
-            ToolConfigItem(name="read"),
-        ]
-    )
-    config.subagents = []
-    prompt = SPECIALIST_PROMPTS.get(role, f"You are a {role}.")
+    prompt = SPECIALIST_PROMPTS[role]
     if context:
         prompt += f"\n\nContext from previous tasks:\n{context}"
-    config.system_prompt = prompt
-    return config
+    tools = ("read", "write") if role == "coder" else ()
+    return AgentConfig(
+        name=f"specialist-{role}",
+        system_prompt=prompt,
+        tools=[ToolConfigItem(name=tool) for tool in tools],
+    )
 
 
 def topological_waves(tasks: list[Task]) -> list[list[Task]]:

@@ -62,9 +62,10 @@
           </span>
           <span v-else-if="testResult && !testResult.ok" class="kt-text-caption text-coral">
             <span class="i-carbon-warning-alt-filled mr-1 align-middle" />
-            {{ testResult.error || t("settings.mcp.testFailed") }}
+            {{ testRefused ? t("settings.mcp.testFailed") : testResult.error || t("settings.mcp.testFailed") }}
           </span>
         </div>
+        <p v-if="testRefused" class="m-0 mt-1 kt-text-caption break-words whitespace-pre-line text-warm-600 dark:text-warm-300" data-test="mcp-refused">{{ testRefused }}</p>
       </div>
 
       <!-- Usage block -->
@@ -105,6 +106,7 @@
 import { computed, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
@@ -136,6 +138,7 @@ const transportOptions = MCP_TRANSPORT_OPTIONS
 const saving = ref(false)
 const testing = ref(false)
 const testResult = ref(null)
+const testRefused = computed(() => (testResult.value?.ok ? "" : saidOfService(t, testResult.value?.error)))
 const usage = ref([])
 const loadingUsage = ref(false)
 

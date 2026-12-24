@@ -1,6 +1,6 @@
 <template>
   <WhoSheet v-if="page === 'who'" :kind="kind" :picked="configPath" :on-node="onNode" @close="close" @back="page = ''" @pick="pickWho" />
-  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :remote="onNode !== '_host'" @close="close" @back="page = ''" @pick="pickFolder" />
+  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :node="onNode" @close="close" @back="page = ''" @pick="pickFolder" />
   <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
@@ -52,6 +52,7 @@ import { configAPI, sessionAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { ChatComposer } from "@kohakuterrarium/chat-ui"
 
 /**
@@ -178,15 +179,19 @@ async function loadChoices() {
   } catch {
     /* the catalog still offers some */
   }
-  if (!who.value.length) {
-    try {
-      catalog.value = (await configAPI.listCreatures({ onNode: onNode.value })) || []
-    } catch {
-      /* "All" says what went wrong */
-    }
-  }
+  await loadCatalog()
   loading.value = false
 }
+
+async function loadCatalog() {
+  if (who.value.length) return
+  try {
+    catalog.value = (await configAPI.listCreatures({ onNode: onNode.value })) || []
+  } catch {
+    /* "All" says what went wrong */
+  }
+}
+useServerChanged(["packages"], loadCatalog)
 onMounted(() => {
   composerEl.value?.focus?.()
   loadChoices()

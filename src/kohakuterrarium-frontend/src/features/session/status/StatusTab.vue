@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2-canvas kt-pane h-full overflow-y-auto" data-test="v2-status-tab">
-    <div class="max-w-6xl mx-auto px-6 py-5 tight:px-3 tight:py-3 flex flex-col gap-4 tight:gap-3">
+    <div class="max-w-6xl mx-auto px-6 py-5 tight:px-4 tight:py-3 flex flex-col gap-4 tight:gap-3">
       <div class="grid grid-cols-3 narrow:grid-cols-1 gap-4">
         <SessionCard />
         <UsageCard />

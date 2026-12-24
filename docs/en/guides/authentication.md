@@ -88,6 +88,10 @@ Environment-variable overrides (highest precedence):
 | ``KT_AUTH_REGISTRATION`` | ``open`` / ``invite_only`` / ``admin_only`` |
 | ``KT_AUTH_LOOPBACK_BYPASS`` | ``0`` / ``1`` |
 | ``KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN`` | ``0`` / ``1`` |
+| ``KT_AUTH_SESSION_EXPIRE_HOURS`` | Hours a login may stay unused |
+| ``KT_AUTH_SESSION_IDLE_MINUTES`` | Minutes without use after which a login ends; ``0`` = never |
+| ``KT_AUTH_BCRYPT_ROUNDS`` | Cost factor of password hashes |
+| ``KT_AUTH_DB`` | Path of the account database instead of ``<config_dir>/auth.db`` |
 
 The ``*_FILE`` variants exist so secrets land via Docker
 ``secrets:`` mounts or systemd ``LoadCredential=`` directives, so they
@@ -293,13 +297,16 @@ updates) are shown only to those who may change them.
 └── users/
     └── <user_id>/
         ├── ui_prefs.json
+        ├── projects.json
+        ├── gems/
         ├── work/          # the user's own folder
         └── sessions/
             └── <session-name>.kohakutr
 ```
 
 LLM keys, profiles, and MCP servers are **shared** (admin manages
-them once).  Sessions and UI prefs are **per-user**.
+them once).  Other accounts see which MCP servers there are, without their
+arguments, environment and headers.  Sessions and UI prefs are **per-user**.
 
 **Work folder.** Every account has a folder of its own, ``users/<user_id>/work``,
 made on first use. New sessions on this server start there unless another folder
@@ -318,10 +325,10 @@ that the file belongs to the package.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
-their own; users of a lab host can too.
-The list of saved sessions shows operators all of these. A user of a lab host
-sees only the shared sessions they started, although a session's name still
-opens it. A merged session is listed for everyone who started a part of it.
+their own. The list of saved sessions shows operators all of these. A user of a lab
+host sees and opens the shared sessions they started, and no session another account
+started. An older session that names no account opens by its full name. A merged
+session belongs to everyone who started a part of it.
 New sessions of a user are saved in the user's own folder in every mode.
 
 **Workers of an account.** On a host that takes workers
@@ -351,6 +358,7 @@ when creating it, or in the invitation, and can change it later in the account l
 | Folders | all of them | its own work folder, its own Studio project and the folders you name |
 | Commands, terminal, code of its own | yes | no |
 | Server logs, environment variables | yes | no |
+| [Computer use](computer-use.md#accounts), the [shared browser](browser.md#multi-user-hosts) and its logins | administrators only | no |
 
 A trusted account can in effect read everything on the host, because its creatures
 run commands as the server's system account. Accounts that existed before this
@@ -425,7 +433,9 @@ first administrator. Behind a proxy of your own that does not say it is one (no 
 or similar header), every visitor looks like somebody at that computer: create the first
 administrator before you open the proxy to others, or set a host token and `loopback_bypass = false`.
 
-`kt admin` works in `~/.kohakuterrarium`. For a server started with a folder of its own
+`kt admin` also lists, disables and deletes accounts, makes administrators and revokes
+invitations: see [`kt admin`](../reference/cli.md#kt-admin). It works in `~/.kohakuterrarium`.
+For a server started with a folder of its own
 (`--home-dir` or `KT_CONFIG_DIR`), name the same folder:
 
 ```bash

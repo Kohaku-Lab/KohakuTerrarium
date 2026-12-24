@@ -277,7 +277,7 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
     `"stopped"`（外掛結束了該輪；`error` 寫明原因）|
     `"rejected"`（這一輪沒有執行：agent 已停止或暫停）。
   - `ok: bool`：property，等於 `status == "ok"`。
-  - `text: str`：串接後的 assistant 文字。
+  - `text: str`：生物說的全部文字，工具呼叫前後的話之間空一行。串流裡的 `TextChunk` 則是模型寫出來的原樣。
   - `error: str | None`：status 非 ok 時的失敗細節。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活動。
   - `activities: list[Activity]`：該輪次的所有非文字事件。
@@ -805,7 +805,10 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
   完整的 dry-run 建構 (`strict=True`、headless IO、不啟動)。
   `ValidationReport`：`name`、`config_path`、`model_identifier`、
-  `tools`、`plugins`、`subagents`、`warnings`（沒有意義的子代理欄位）。
+  `tools`、`plugins`、`subagents`、`warnings`（設定裡寫了但 KT 不會用到的內容）。
+- `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
+  對配方的整個團隊做同樣的檢查，接線與實際執行時相同。`TeamReport`：`name`、
+  `config_path`、`creatures`（每個成員一份 `ValidationReport`）、`channels`、`warnings`。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   跑一次最小的 LLM 來回；回傳回覆文字。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：送出一個短請求，回傳最先收到的文字；

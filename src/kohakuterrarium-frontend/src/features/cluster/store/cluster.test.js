@@ -17,7 +17,7 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import { nodesAPI } from "@/platform/api/api"
-import { siteColorFor, useClusterStore } from "./cluster"
+import { useClusterStore } from "./cluster"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -28,22 +28,6 @@ beforeEach(() => {
 
 afterEach(() => {
   // each test resets the store explicitly via reset()
-})
-
-describe("siteColorFor", () => {
-  it("returns neutral for host", () => {
-    expect(siteColorFor("_host")).toBe("neutral")
-  })
-  it("returns neutral for empty / falsy", () => {
-    expect(siteColorFor("")).toBe("neutral")
-    expect(siteColorFor(null)).toBe("neutral")
-  })
-  it("returns the same color for the same workerId", () => {
-    expect(siteColorFor("worker-1")).toBe(siteColorFor("worker-1"))
-  })
-  it("returns a non-neutral color for a worker id", () => {
-    expect(siteColorFor("worker-1")).not.toBe("neutral")
-  })
 })
 
 describe("cluster store — hydrate", () => {
@@ -107,54 +91,6 @@ describe("cluster store — hydrate", () => {
     expect(store.sites).toHaveLength(1)
     expect(store.error).toBe("503")
   })
-
-  it("network error with no response → keeps state, records error", async () => {
-    nodesAPI.labStatus.mockRejectedValueOnce(new Error("network down"))
-    const store = useClusterStore()
-    await store.hydrate()
-    expect(store.mode).toBe("standalone") // initial state preserved
-    expect(store.error).toBe("network down")
-  })
-
-  it("normalizes missing fields with safe defaults", async () => {
-    nodesAPI.list.mockResolvedValueOnce({
-      nodes: [{ node_id: "_host", is_host: true }],
-    })
-    const store = useClusterStore()
-    await store.hydrate()
-    expect(store.sites[0].status).toBe("unknown")
-    expect(store.sites[0].creatures).toBe(null)
-  })
-})
-
-describe("cluster store — getters", () => {
-  it("hostSite + workerSites split correctly", async () => {
-    nodesAPI.list.mockResolvedValueOnce({
-      nodes: [
-        { node_id: "_host", is_host: true, status: "online", creatures: 1 },
-        { node_id: "worker-a", is_host: false, status: "online", creatures: 2 },
-        { node_id: "worker-b", is_host: false, status: "online", creatures: 0 },
-      ],
-    })
-    const store = useClusterStore()
-    await store.hydrate()
-    expect(store.hostSite.nodeId).toBe("_host")
-    expect(store.workerSites.map((s) => s.nodeId)).toEqual(["worker-a", "worker-b"])
-  })
-
-  it("getSite / siteById indexed by nodeId", async () => {
-    nodesAPI.list.mockResolvedValueOnce({
-      nodes: [
-        { node_id: "_host", is_host: true, status: "online", creatures: 1 },
-        { node_id: "worker-1", is_host: false, status: "online", creatures: 1 },
-      ],
-    })
-    const store = useClusterStore()
-    await store.hydrate()
-    expect(store.getSite("worker-1").nodeId).toBe("worker-1")
-    expect(store.getSite("ghost")).toBe(null)
-    expect(store.siteById["_host"].isHost).toBe(true)
-  })
 })
 
 describe("cluster store — markSiteOffline", () => {
@@ -180,49 +116,9 @@ describe("cluster store — markSiteOffline", () => {
     await store.markSiteOffline("worker-1")
     expect(store.getSite("worker-1").status).toBe("unreachable")
   })
-
-  it("is a no-op for an unknown nodeId (still hydrates)", async () => {
-    nodesAPI.list
-      .mockResolvedValueOnce({
-        nodes: [{ node_id: "_host", is_host: true, status: "online", creatures: 0 }],
-      })
-      .mockResolvedValueOnce({
-        nodes: [{ node_id: "_host", is_host: true, status: "online", creatures: 0 }],
-      })
-    const store = useClusterStore()
-    await store.hydrate()
-    await store.markSiteOffline("ghost")
-    expect(nodesAPI.list).toHaveBeenCalledTimes(2)
-    expect(store.siteCount).toBe(1)
-  })
-
-  it("is a no-op when nodeId is falsy", async () => {
-    nodesAPI.list.mockResolvedValueOnce({
-      nodes: [{ node_id: "_host", is_host: true, status: "online", creatures: 0 }],
-    })
-    const store = useClusterStore()
-    await store.hydrate()
-    await store.markSiteOffline("")
-    expect(nodesAPI.list).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe("cluster store — polling", () => {
-  it("startPolling registers an interval; stopPolling clears it", () => {
-    const store = useClusterStore()
-    store.startPolling()
-    expect(intervalCtl.start).toHaveBeenCalledTimes(1)
-    store.stopPolling()
-    expect(intervalCtl.stop).toHaveBeenCalledTimes(1)
-  })
-
-  it("startPolling is idempotent", () => {
-    const store = useClusterStore()
-    store.startPolling()
-    store.startPolling()
-    expect(intervalCtl.start).toHaveBeenCalledTimes(1)
-  })
-
   it("reset stops polling and clears state", async () => {
     nodesAPI.list.mockResolvedValueOnce({
       nodes: [

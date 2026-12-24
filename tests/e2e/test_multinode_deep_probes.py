@@ -593,6 +593,23 @@ class TestMultinodeDeepProbes:
                     f"pairs in cluster: {pairs}"
                 )
 
+                # Both also wire to one name, with the same settings.
+                for graph_id, creature_id in ((ga, a_id), (gb, b_id)):
+                    wired = await host.http.post(
+                        f"/api/sessions/wiring/{graph_id}/creatures/{creature_id}"
+                        "/outputs",
+                        json={"to": "root", "with_content": True},
+                    )
+                    assert wired.status_code == 200, wired.text
+                snap = (await host.http.get("/api/runtime/graph")).json()
+                to_root = [
+                    edge["from"]
+                    for graph in snap["graphs"]
+                    for edge in graph["output_edges"]
+                    if edge["to"] == "root"
+                ]
+                assert sorted(to_root) == sorted([a_id, b_id])
+
     async def test_many_channels_topology_snapshot_stress(self, tmp_path, monkeypatch):
         """Ten channels in mixed directions: the snapshot shows each one and each wire."""
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))

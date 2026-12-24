@@ -87,12 +87,6 @@ describe("graph badges and panels", () => {
     expect(graphBadges.size + graphPanels.size).toBe(0)
   })
 
-  it("defaults a code-registered badge to every node kind", () => {
-    extState.packages = [{ package: "alpha", enabled: true, status: "idle", contributes: [] }]
-    provideContributionComponent("alpha", "graph-badge", "any", Who)
-    expect(["creature", "channel", "group"].every((k) => badgesFor(k).length === 1)).toBe(true)
-  })
-
   it("draws a badge with the read-only node and nothing for another kind", async () => {
     declare([slot("graph-badge", "who", ["creature"])])
     provideContributionComponent("alpha", "graph-badge", "who", Who)

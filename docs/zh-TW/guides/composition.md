@@ -120,13 +120,10 @@ async with Terrarium(session_dir="sessions") as engine:
 ```python
 import asyncio
 from kohakuterrarium.compose import agent
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 
 def make(name, prompt):
-    c = load_agent_config("@kt-biome/creatures/general")
-    c.name, c.system_prompt = name, prompt
-    c.tools, c.subagents = [], []
-    return c
+    return AgentConfig(name=name, system_prompt=prompt)
 
 async def main():
     async with await agent(make("writer", "You are a writer.")) as writer, \

@@ -142,7 +142,7 @@
             <!-- KohakuTerrarium account (L4) — only when logged into a
                multi-user host. Provider usage follows below. -->
             <AccountSection v-if="auth.currentUser" data-place="account" />
-            <AccountUsagePanel :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
+            <AccountUsagePanel v-if="auth.mayChangeHost" :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
           </div>
         </SectionShell>
 
@@ -236,7 +236,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { LOOSE, score } from "@/features/shell/palette/find/match"
 import { usePlaces } from "@/features/shell/palette/find/places"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { activeSection, selectSection } from "@/features/settings/store/settingsNav"
+import { activeSection, askedAnchor, selectSection } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
@@ -503,6 +503,16 @@ const isFoldableKey = (backend) => !backend.has_key && backend.name !== editingK
 const foldableKeyCount = computed(() => keyBackends.value.filter(isFoldableKey).length)
 const foldToggleLabel = computed(() => (showUnconfiguredKeys.value ? t("settings.providers.hideUnconfigured") : t("settings.providers.showUnconfigured", { n: foldableKeyCount.value })))
 const shownKeyBackends = computed(() => (showUnconfiguredKeys.value ? keyBackends.value : keyBackends.value.filter((b) => !isFoldableKey(b))))
+// Somebody who is led to a provider without a key finds it unfolded.
+watch(
+  [askedAnchor, keyBackends],
+  ([anchor, backends]) => {
+    if (!backends.some((b) => anchor === `provider:${b.name}`)) return
+    if (backends.some((b) => anchor === `provider:${b.name}` && isFoldableKey(b))) showUnconfiguredKeys.value = true
+    askedAnchor.value = ""
+  },
+  { immediate: true },
+)
 const packageBackends = computed(() => backendsWithAuth.value.filter((b) => b.source === "package"))
 const customBackends = computed(() => backendsWithAuth.value.filter((b) => !b.built_in && !packageBackends.value.includes(b)))
 
@@ -741,6 +751,7 @@ function onOpenDrives() {
   justify-content: center;
   width: 24px;
   height: 24px;
+  margin-right: -7px;
   border-radius: 4px;
   color: var(--el-color-primary);
   cursor: pointer;

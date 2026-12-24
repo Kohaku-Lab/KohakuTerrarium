@@ -28,6 +28,7 @@ from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.outage import OutageDesk
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.core.ways import way_said
@@ -35,13 +36,14 @@ from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.llm.recovery.outage import passing_fault
-from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
 from kohakuterrarium.skills.hints import inject_skill_path_hint
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import WaitGroup, counting
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 # Fixed cooperative yields coalesce synchronous tool admission with
@@ -628,10 +630,8 @@ class AgentEventLoopMixin:
             env.withdrawn for env in getattr(self, "_active_event_run", None) or []
         ):
             self._interrupt_active_turn()
-        all_round_text: list[str] = []
-        loop_task = asyncio.create_task(
-            self._run_controller_loop(controller, all_round_text)
-        )
+        said = SpokenText()
+        loop_task = asyncio.create_task(self._run_controller_loop(controller, said))
         self._processing_task = loop_task
         model_failed = response_stream_failed = False
         failure = ""
@@ -689,7 +689,7 @@ class AgentEventLoopMixin:
         await self._finalize_processing(
             primary,
             controller,
-            all_round_text,
+            said.text,
             publish_content=not response_stream_failed,
             failure=failure,
         )

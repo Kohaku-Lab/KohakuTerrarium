@@ -8,11 +8,12 @@ highlight onto another row.
 import time
 from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from kohakutui.ui import Picker, Prompt
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -57,6 +58,8 @@ class Pending:
     router: Any
     view: "CreatureView"
     created: float = field(default_factory=time.monotonic)
+    # the prop of its dialog that is its title, by the kind of dialog
+    HEAD: ClassVar[dict[str, str]] = {"prompt": "question", "picker": "title"}
     # what stands in its dialog and was not given as the answer; None: nothing typed
     typed: str | None = None
 
@@ -91,6 +94,26 @@ class Pending:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
         return str(payload.get("detail") or payload.get("body") or "").strip("\n")
+
+    def change(self, context: int | None = None) -> list[Line] | None:
+        """The change of a file it asks about, if it is that (see :func:`change_lines`)."""
+        payload = self.event.payload or {}
+        args = payload.get("args") or []
+        readable = all(
+            isinstance(a, dict) and {"name", "value"} <= set(a) for a in args
+        )
+        if not (self._is_approval and readable):
+            return None
+        return change_lines(payload["tool"], args, context)
+
+    def lines(self, context: int | None = None) -> list[Line]:
+        """:attr:`body` line by line; of a change with ``context`` lines around it."""
+        change = self.change(context)
+        if change is not None:
+            cut = self.title != self.question
+            asked = self.question.split("\n") if cut else []
+            return [(text, None) for text in asked] + change
+        return [(text, None) for text in self.body.split("\n") if self.body]
 
     @property
     def body(self) -> str:
@@ -145,7 +168,7 @@ class Pending:
         """Whether the call it is about waits for the answer."""
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
-            job.asks = asks
+            job.now(asks=asks)
             self.view.render("tool_asks", job.job_id, asks)
 
     def deadline(self) -> str:
@@ -155,10 +178,16 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def dialog(self, clipped: bool) -> Picker | Prompt:
-        """The dialog that answers it; ``clipped``: its notice does not show all of it."""
-        payload = self.event.payload or {}
+    def head(self, place: str = "") -> str:
+        """The title of its dialog: what is asked, who asks and which one of how many it is."""
         titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        return f"{titled} · {place}" if place else titled
+
+    def dialog(self, clipped: bool, place: str = "") -> Picker | Prompt:
+        """The dialog that answers it; ``clipped``: its notice does not show all of it,
+        ``place`` as for :meth:`head`."""
+        payload = self.event.payload or {}
+        titled = self.head(place)
         match self.event.type:
             case "ask_text":
                 value = payload.get("default") if self.typed is None else self.typed

@@ -23,10 +23,10 @@ class Hearers:
     def of(self, graph_id: str, channel: str) -> set[str]:
         return set(self._of(graph_id).get(channel, {}))
 
-    def only_in(self, graph_id: str, channel: str, session: str) -> set[str]:
-        """The machines where ``session`` alone heard a channel."""
+    def sessions(self, graph_id: str, channel: str) -> dict[str, set[str]]:
+        """The machines that heard a channel -> their sessions that did."""
         heard = self._of(graph_id).get(channel, {})
-        return {node for node, sessions in heard.items() if sessions == [session]}
+        return {node: set(sessions) for node, sessions in heard.items()}
 
     def note(
         self,

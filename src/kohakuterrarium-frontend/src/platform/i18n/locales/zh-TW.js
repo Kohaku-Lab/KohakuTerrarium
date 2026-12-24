@@ -49,7 +49,7 @@ export default {
   "workspaceResume.cancel": "取消",
   "workspaceResume.chooseFolder": "選擇目錄",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `請輸入機器 ${node} 上的現有目錄。恢復前會先驗證該目錄。`,
+    `${node} 沒有列出它的資料夾。請輸入那裡現有資料夾的路徑。`,
   "workspaceResume.remotePathPlaceholder": "那台機器上的絕對目錄路徑",
   "common.back": "返回",
   "common.close": "關閉",
@@ -242,6 +242,11 @@ export default {
   "software.build": "建置 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.reinstall": "新版本 {version} 需要重新安裝",
+  "software.reinstall.how":
+    "它需要更新的 Python，而更新無法帶來 Python。請從網站直接安裝在現有的 KT 上面；工作階段、設定和套件都會保留。",
+  "software.status.container":
+    "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
   "software.status.unmanaged":
     "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",
@@ -340,7 +345,7 @@ export default {
   "settings.prefs.desktopAttentionHint": "kt app 視窗不活躍時閃爍或標記視窗。",
   "settings.desktop.terminalTitle": "終端機指令",
   "settings.desktop.terminalHint":
-    "在任何終端機中使用此應用程式的執行環境執行 kt、kt-cli 與 kt-tui。",
+    "在任何終端機中使用此應用程式的執行環境執行 kt、kt-ui、kt-cli 與 kt-tui。",
   "settings.desktop.terminalLocation": "已安裝於 {dir}",
   "settings.desktop.terminalReopen": "請開啟新的終端機使變更生效。",
   "settings.desktop.terminalFailed": "無法變更終端機指令。",

@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2 import topology
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters import TerrariumBroadcastAdapter
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -186,9 +187,29 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
         whole = {tom.graph_id, lea.graph_id, out.graph_id}
         assert record_of(service).team_of(service, tom.graph_id) == whole
 
-        await service.send_channel_message(tom.graph_id, "plan", "to both")
-        for one in (lea, out):
-            await wait_until(lambda: "to both" in read_by(one), timeout=10)
+        async def both_hear(text):
+            await service.send_channel_message(tom.graph_id, "plan", text)
+            for one in (lea, out):
+                await wait_until(lambda: text in read_by(one), timeout=10, what=text)
+                assert read_by(one).count(text) == 1
+            whole = {tom.graph_id, lea.graph_id, out.graph_id}
+            assert record_of(service).team_of(service, tom.graph_id) == whole
+
+        await both_hear("in two sessions")
+        kim = await engines["w1"].add_creature(AgentConfig(name="kim"))
+        await service.list_creatures()
+        near = tom.creature_id, kim.creature_id
+        await service.connect(*near, channel="near")
+        assert tom.graph_id == kim.graph_id
+        await both_hear("of a merged session")
+        await service.disconnect(*near, channel="near")
+        assert tom.graph_id != kim.graph_id
+        await both_hear("of one that split")
+        await service.leave()
+        await service.come_back()
+        await service.list_creatures()
+        await both_hear("after tom was away")
+        whole = {tom.graph_id, lea.graph_id, out.graph_id}
 
         await service.disconnect(tom.creature_id, lea.creature_id, channel="plan")
         rest = whole - {lea.graph_id}
@@ -253,3 +274,29 @@ async def test_what_waits_follows_the_only_session_that_still_hears_it(
         await wait_until(
             lambda: [m.content for m in back.history] == ["before the move"], timeout=10
         )
+
+
+@pytest.mark.parametrize("first", ["who speaks", "who hears"])
+async def test_all_hear_again_whichever_machine_a_new_host_meets_first(first):
+    """The host was started again, and the process of the machine that hears."""
+    async with two_workers() as (service, engines, _w1, w2):
+        tom = await service.add_creature(AgentConfig(name="tom"), on_node="w1")
+        hearers = []
+        for name in ("lea", "out"):
+            info = await service.add_creature(AgentConfig(name=name), on_node="w2")
+            await service.connect(tom.creature_id, info.creature_id, channel="plan")
+            hearers.append(engines["w2"].get_creature(info.creature_id))
+        if first == "who hears":
+            await service.leave()
+            await service.come_back()
+        engines["w2"]._broadcast_adapter.detach()
+        TerrariumBroadcastAdapter(engines["w2"], w2)
+        service = await service.restart_host()
+        await service.group.kin.settled()
+
+        await service.send_channel_message(tom.graph_id, "plan", "all of you")
+        for one in hearers:
+            await wait_until(lambda: "all of you" in read_by(one), timeout=10)
+            assert read_by(one).count("all of you") == 1
+        team = record_of(service).team_of(service, tom.graph_id)
+        assert team == {tom.graph_id, *(one.graph_id for one in hearers)}

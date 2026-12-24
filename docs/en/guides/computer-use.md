@@ -40,13 +40,18 @@ creature has them.
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 3 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
+| Second Windows seat (experimental) | a second desktop of your Windows, with its own mouse and keyboard | Windows Pro, Enterprise or Education; an administrator once, and your password |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
-All but the second screen are set up by a button on the page. On the Linux desktops the creature
+A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
+
+With several places on, a creature works in the one you turned on first unless it, or you in
+the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
+to restart once.
 
 A place that is set up keeps working after an update of KohakuTerrarium. When something
 newer can be had for it, such as better reading of words, its row says so and has a
@@ -131,6 +136,44 @@ When something does not get through, the creature is told so and what to use ins
   yours. One with unsaved work stays open and asks you whether to save.
 - **Your windows.** You see its windows on the task bar and can use them yourself.
 
+### The second Windows seat
+
+Experimental. A second desktop of your Windows, with a mouse, a keyboard and a front window
+of its own. Everything works there that works on a desktop: shortcuts, drags, menus, and
+programs that draw their whole window themselves, such as 3D, drawing and games. You do not
+see it on your monitors; you watch it, and work in it yourself, under **Screen** beside the
+chat.
+
+**Open the seat** in **Settings > Computer and browser** opens it: Windows asks for an administrator
+the first time, then for your Windows password, not the PIN. KohakuTerrarium never sees the
+password. A creature cannot open the seat; when it is closed, it is told that only you can.
+
+Know this before you open it:
+
+- **It is not isolated from you.** It runs under your Windows account, so creatures reach
+  your files, your programs and the websites you are signed in to there.
+- **Windows Home does not have it.**
+- **One seat per computer.** One creature at a time uses it, and one KohakuTerrarium.
+- **No restart or shutdown while it is open.** Sign the seat out first.
+- **The password again** after each restart of the computer, and perhaps after sleep.
+- **Programs that start with Windows** start there once more and need memory.
+- **Questions of Windows for an administrator** cannot be answered there.
+
+What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
+reset` leaves the seat as it is. On its row in the settings:
+
+- **Hear the seat** switches its sound at your speakers. Programs there go on playing.
+- **Go on** shows after the work was stopped. Your own mouse stays yours: should your pointer
+  ever move with what a creature does in the seat, the work there ends and stays
+  stopped until you press this. Should that happen by mistake, press it and
+  the work goes on.
+- **Sign the seat out** ends it with all of its programs. What is not saved is lost.
+- **Switch off** also turns the feature of Windows off, which needs the administrator again.
+
+With several graphics cards Windows may let a program in the seat draw on a slower one. The
+settings and the panel beside the chat then name the program and both cards, and the
+creature is told how to start it on the faster one.
+
 The second screen on Linux is not apart: programs there reach your files, as in a
 terminal, and it cannot be kept from the network. It works after
 **Set up**, which gets what moves its mouse, types and reads words, about 110 MB, without
@@ -151,7 +194,8 @@ the settings:
 plugins:
   - name: computer
     options:
-      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background
+      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background,
+                                 # windows.seat
 ```
 
 ## Watch and work at the screen
@@ -176,10 +220,9 @@ worked there.
 What the creature did last is one line below the picture, without the text it typed.
 
 While the creature is in the middle of a list of steps, the picture says what it does now and
-shows **Take over**
-instead. It ends that list and gives you mouse and keyboard; the creature is told so and
-its next list waits until you press **Give back**. After three minutes without input the
-panel offers the return, after five it happens by itself. When you close the panel it
+has a button **Take over**. It ends that list and gives you mouse and keyboard; the creature
+is told so and its next list waits until you press **Give back**. After three minutes
+without input the panel offers the return, after five it happens by itself. When you close the panel it
 happens after ten seconds.
 
 When you stop a creature while a script of its runs, or the script runs out of time, the
@@ -210,8 +253,8 @@ new, empty desktop.
 
 ## Accounts
 
-Where accounts are on, a limited account has no computer, just as it has no
-terminal. Only an administrator changes the places and sees the list of desktops.
+Where accounts are on, only the creatures of administrators have a computer. An
+administrator also chooses the places and sees the list of desktops.
 
 ## See also
 

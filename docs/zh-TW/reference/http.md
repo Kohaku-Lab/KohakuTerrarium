@@ -363,7 +363,7 @@ Query 參數：
 | `type` | str，可重複 |（無）| 只要這些類型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值回傳 `400`。 |
 | `tool` | str |（無）| 只要這個工具的呼叫與結果。 |
 
-Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
+Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 說明為什麼只用關鍵字搜尋。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
 
@@ -524,8 +524,28 @@ job 不存在時回傳 404。
 
 - Query：`include_hidden`（bool，預設 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`。順序：釘選在前，然後依 `last_active`
-  由新到舊，再依名稱。
+  "running_count", "last_active"}}`。順序：釘選在前；每一組裡先是沒有指定位置的專案
+  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。
+
+### `PUT /api/projects/order`
+
+- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`：同一個節點、同一個釘選組裡顯示的所有專案。發現的專案需要
+  `path` 和 `node`，並會因此儲存下來。
+- Response：同 `GET /api/projects`。清單不完整時 `400`，id 不存在時 `404`。
+
+### `GET`、`PUT /api/projects/{id}/session-order`
+
+專案裡已儲存工作階段的順序，以名稱表示：`{"order": [str, ...]}`。第一次 `GET` 會依工作階段
+產生，最近用過的在前。
+
+### `PUT /api/sessions/{name}/project`
+
+把工作階段移到一個專案；它的生物從此在那個資料夾工作。
+
+- Body：`{"project_id": str}`。
+- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一輪結束才
+  移動時是 `202`。
 
 ### `POST /api/projects`
 
@@ -722,8 +742,9 @@ Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
+`node` 指定一台已連線的機器，列出那台機器的資料夾，而不是這台伺服器的。
 
-Query 參數：`path` (選用)。
+Query 參數：`path` (選用)、`node` (選用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
@@ -1041,7 +1062,7 @@ body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`，`error` 裡是可讀的原因（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1181,7 +1202,7 @@ Response：`{"status": "removed", "name"}`。
   `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
   `{type: "changed", kinds}`；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
-  回合開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions`，最多每半秒一次。
+  回合開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
 ### `WS /ws/page`

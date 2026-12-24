@@ -455,6 +455,10 @@ class RemoteCreature:
         self._wiring(info)
 
     @property
+    def config_notes(self) -> list[str]:
+        return self.agent.config_notes
+
+    @property
     def graph_id(self) -> str:
         """The attached session, whose graph spans every machine of the team."""
         return self._session.session_id

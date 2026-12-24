@@ -243,7 +243,7 @@ export default {
   "settings.prefs.desktopAttentionHint": "비활성 kt app 창을 깜박이거나 강조합니다.",
   "settings.desktop.terminalTitle": "터미널 명령",
   "settings.desktop.terminalHint":
-    "이 앱의 런타임으로 어떤 터미널에서든 kt, kt-cli, kt-tui를 실행합니다.",
+    "이 앱의 런타임으로 어떤 터미널에서든 kt, kt-ui, kt-cli, kt-tui를 실행합니다.",
   "settings.desktop.terminalLocation": "{dir}에 설치됨",
   "settings.desktop.terminalReopen": "변경 사항을 적용하려면 새 터미널을 여세요.",
   "settings.desktop.terminalFailed": "터미널 명령을 변경할 수 없습니다.",
@@ -1362,7 +1362,8 @@ export default {
   "workspaceResume.viewHistory": "기록 보기",
   "workspaceResume.cancel": "취소",
   "workspaceResume.chooseFolder": "폴더 선택",
-  "workspaceResume.remotePathHint": "{node}에 있는 폴더를 입력하세요. 재개하기 전에 확인합니다.",
+  "workspaceResume.remotePathHint":
+    "{node}의 폴더를 나열할 수 없습니다. 거기에 있는 폴더의 경로를 입력하세요.",
   "workspaceResume.remotePathPlaceholder": "그 컴퓨터의 절대 폴더 경로",
 
   "common.clear": "지우기",
@@ -1418,6 +1419,11 @@ export default {
   "software.build": "빌드 {id}",
   "software.status.current": "최신 버전입니다",
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
+  "software.status.reinstall": "새 버전 {version}은(는) 다시 설치해야 합니다",
+  "software.reinstall.how":
+    "더 새로운 Python이 필요한데 업데이트로는 설치되지 않습니다. 웹사이트에서 지금 KT 위에 다시 설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
+  "software.status.container":
+    "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
   "software.status.unmanaged":
     "KT가 이 설치를 스스로 업데이트하지 않습니다. 설치했던 방법으로 업데이트하세요. 예: pip install -U kohakuterrarium",
   "software.package.updates": "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",
@@ -1695,6 +1701,7 @@ export default {
   "lab.rail.projects.loadFailed": "세션을 불러오지 못했습니다.",
   "lab.rail.projects.missing": "폴더를 찾을 수 없음",
   "lab.rail.projects.onNode": "{node}에 있음",
+  "lab.rail.projects.alsoOnNode": "{node}에도 있음",
   "lab.rail.projects.running": "{n}개 실행 중",
   "lab.rail.projects.sessions": "세션 {n}개",
   "lab.new.title": "새 세션",
@@ -1747,6 +1754,7 @@ export default {
   "lab.history.editSummary": "요약 편집…",
   "lab.history.summaryPrompt": "한 줄 요약 (비워 두면 자동으로 작성)",
   "lab.history.regenerate": "요약 다시 만들기",
+  "lab.history.summaryRefused": "모델이 요약을 쓰지 못해 KT가 대화에서 가져왔습니다.",
   "lab.history.saved": "저장됨",
   "lab.history.summary.user": "직접 작성",
   "lab.history.summary.llm": "모델이 작성",

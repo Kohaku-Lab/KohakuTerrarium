@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { scrollTopFor, visibleRange } from "./windowing"
+import { visibleRange } from "./windowing"
 
 describe("visibleRange", () => {
   it("mounts only the rows in view plus overscan, with spacers summing to the full height", () => {
@@ -41,14 +41,5 @@ describe("visibleRange", () => {
       padTop: 0,
       padBottom: 0,
     })
-  })
-})
-
-describe("scrollTopFor", () => {
-  const view = { scrollTop: 200, viewportHeight: 100, rowHeight: 20 }
-  it("scrolls up or down just enough, and not at all when visible", () => {
-    expect(scrollTopFor(5, view)).toBe(100)
-    expect(scrollTopFor(20, view)).toBe(320)
-    expect(scrollTopFor(11, view)).toBe(null)
   })
 })

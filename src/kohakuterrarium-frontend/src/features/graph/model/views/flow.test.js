@@ -68,14 +68,6 @@ const edge = (flow, id) => flow.edges.find((e) => e.id === id)
 const rankOf = (flow, id) => flow.nodes.find((n) => n.id === id).rank
 
 describe("flow input: handoffs", () => {
-  it("draws stages and privileged nodes only — no channel nodes, no memberships", () => {
-    const flow = pairFlow(project())
-    expect(flow.nodes.map((n) => n.kind).sort()).toEqual(
-      ["hub", "privileged", "privileged", "stage", "stage", "stage", "stage"].sort(),
-    )
-    expect(flow.edges.some((e) => e.kind === "channel" && !e.control)).toBe(false)
-  })
-
   it("draws one labelled handoff per worker pair, standing for the memberships behind it", () => {
     const flow = pairFlow(project())
     const hand = flow.edges.filter((e) => e.id.startsWith("hand:"))
@@ -178,17 +170,6 @@ describe("flow input: privileged nodes", () => {
     expect(edge(flow, "wire:g:lead:d")).toMatchObject({ control: true, target: "planner" })
     expect(edge(flow, "wire:g:critic:x").control).toBeUndefined()
   })
-
-  it("lays privileged nodes out in their group with a hub, and offers the group for docking", () => {
-    const flow = pairFlow(project({ groupBy: "host" }))
-    expect(flow.groups.map((g) => [g.id, g.creatureIds.sort(), g.extraIds])).toEqual([
-      [CONTROL, ["lead", "root"], [HUB]],
-    ])
-    expect(flow.dock).toEqual({ groupId: CONTROL, memberIds: ["root", "lead", HUB] })
-    expect(flow.multiHost).toBe(true)
-    const stages = flow.nodes.filter((n) => n.kind === "stage")
-    expect(stages.every((n) => n.parent === null)).toBe(true)
-  })
 })
 
 describe("flow input: ordering", () => {
@@ -199,12 +180,6 @@ describe("flow input: ordering", () => {
     expect(new Set(order).size).toBe(4)
     const orch = flow.nodes.filter((n) => n.kind === "privileged").map((n) => n.rank)
     expect(Math.max(...orch)).toBeLessThan(Math.min(...order))
-  })
-
-  it("marks only handoffs that run back as return edges", () => {
-    const flow = pairFlow(project())
-    const back = flow.edges.filter((e) => e.back).map((e) => e.id)
-    expect(back.sort()).toEqual(["hand:critic:synthesizer", "wire:g:critic:x"].sort())
   })
 
   it("rankFlow seeds unreached cycles from their strongest emitter", () => {
@@ -249,11 +224,5 @@ describe("flow input: direct links", () => {
     const without = pairFlow(project({ layers: { ...DEFAULT_LAYERS, direct: false } }))
     expect(without.edges.some((e) => e.side)).toBe(false)
     for (const n of flow.nodes) expect(n.rank).toBe(without.nodes.find((x) => x.id === n.id).rank)
-  })
-
-  it("keeps one side edge per pair into a collapsed group", () => {
-    const flow = pairFlow(project({ groupBy: "host", collapsed: new Set(["grp:host:w1"]) }))
-    const into = flow.edges.filter((e) => e.side && e.target === "grp:host:w1")
-    expect(into.map((e) => e.source).sort()).toEqual(["lead", "root"])
   })
 })

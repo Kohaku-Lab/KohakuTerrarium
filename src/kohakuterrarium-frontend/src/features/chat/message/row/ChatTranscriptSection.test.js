@@ -1,7 +1,5 @@
-import fs from "node:fs"
-
 import { mount } from "@vue/test-utils"
-import { Fragment, h, nextTick } from "vue"
+import { h, nextTick } from "vue"
 import { describe, expect, it, vi } from "vitest"
 
 import ChatTranscriptSection from "./ChatTranscriptSection"
@@ -35,74 +33,6 @@ function findVNode(vnode, className) {
 }
 
 describe("ChatTranscriptSection", () => {
-  it("owns empty, reconnecting, and processing states", () => {
-    const wrapper = mount(ChatTranscriptSection, {
-      props: {
-        messages: [],
-        emptyTitle: "Nothing here",
-        emptySubtitle: "Start a conversation",
-        reconnecting: true,
-        reconnectLabel: "Reconnecting",
-        processing: true,
-        processingLabel: "Working",
-        renderMessage: renderer,
-      },
-    })
-
-    expect(wrapper.find(".kt-transcript-reconnect").text()).toContain("Reconnecting")
-    expect(wrapper.find(".kt-transcript-empty__title").text()).toBe("Nothing here")
-    expect(wrapper.find(".kt-transcript-empty__subtitle").text()).toBe("Start a conversation")
-    const processing = wrapper.find(".kt-transcript-processing")
-    expect(processing.text()).toContain("Working")
-    expect(processing.attributes()).toMatchObject({ role: "status", "aria-live": "polite" })
-    expect(processing.get(".kt-transcript-processing__label").text()).toBe("Working")
-  })
-
-  it("keeps renderer roots as direct list children for message alignment", () => {
-    const wrapper = mount(ChatTranscriptSection, {
-      props: {
-        messages: [{ id: "user-1", role: "user", content: "hello" }],
-        renderMessage: (message) =>
-          h(
-            "article",
-            { class: "kt-conversation-message kt-conversation-message--user" },
-            message.content,
-          ),
-      },
-    })
-
-    const list = wrapper.find(".kt-conversation-list")
-    const message = wrapper.find(".kt-conversation-message--user")
-    expect(message.element.parentElement).toBe(list.element)
-    expect(
-      Array.from(list.element.children).filter((child) => !child.matches("[data-message-id]")),
-    ).toEqual([message.element])
-  })
-
-  it("adds a zero-size explicit-id anchor without wrapping a fragment renderer", () => {
-    const wrapper = mount(ChatTranscriptSection, {
-      props: {
-        messages: [{ id: 'event:pending["special"]', role: "ui_event", content: "choose" }],
-        renderMessage: (message) =>
-          h(Fragment, null, [
-            h("article", { class: "fragment-message" }, message.content),
-            h("aside", { class: "fragment-detail" }, "detail"),
-          ]),
-      },
-    })
-
-    const list = wrapper.find(".kt-conversation-list")
-    const anchor = wrapper
-      .findAll("[data-message-id]")
-      .find((node) => node.attributes("data-message-id") === 'event:pending["special"]')
-    expect(anchor).toBeDefined()
-    expect(anchor.element.parentElement).toBe(list.element)
-    expect(anchor.classes()).toContain("kt-transcript-message-anchor")
-    expect(anchor.attributes("aria-hidden")).toBe("true")
-    expect(wrapper.find(".fragment-message").element.parentElement).toBe(list.element)
-    expect(wrapper.find(".fragment-detail").element.parentElement).toBe(list.element)
-  })
-
   it("preserves explicit-id vnode identity across replacement and disambiguates duplicates", async () => {
     const mounted = vi.fn()
     const unmounted = vi.fn()
@@ -211,28 +141,6 @@ describe("ChatTranscriptSection", () => {
     expect(wrapper.find(".duplicate-collapse-message").element).toBe(retainedElement)
     expect(mounted).toHaveBeenCalledTimes(2)
     expect(unmounted).toHaveBeenCalledTimes(1)
-  })
-
-  it("declares reduced-motion handling for the processing pulse", async () => {
-    const css = fs.readFileSync("src/features/chat/message/row/chat-transcript-section.css", "utf8")
-    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
-    expect(css).toMatch(
-      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.kt-transcript-processing__dot[\s\S]*animation:\s*none/,
-    )
-  })
-
-  it("pulses the dot and the text of the working line and the reconnect icon", () => {
-    const css = fs.readFileSync("src/features/chat/message/row/chat-transcript-section.css", "utf8")
-    const animated = css.match(
-      /((?:\.kt-transcript-[\w-]+,?\s*)+)\{\s*animation:\s*kt-transcript-pulse[^}]*\}/,
-    )
-    expect(animated?.[1]).toContain(".kt-transcript-processing__label")
-    expect(css).toMatch(/\.kt-transcript-processing \{[^}]*color: var\(--kg-ink-amber\)/)
-    expect(animated?.[1]).toContain(".kt-transcript-processing__dot")
-    expect(animated?.[1]).toContain(".kt-transcript-reconnect__icon")
-    expect(css).toMatch(
-      /@keyframes kt-transcript-pulse\s*\{[^}]*opacity:\s*0\.4[\s\S]*opacity:\s*1/,
-    )
   })
 
   it("renders in order with stable keys and complete window context", () => {

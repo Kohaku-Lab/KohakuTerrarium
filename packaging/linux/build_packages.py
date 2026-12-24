@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+TAURI_CONF = REPO_ROOT / "packaging/desktop/src-tauri/tauri.conf.json"
 MARK = "installed-by.json"
 HOMEPAGE = "https://terrarium.kohaku-lab.org"
 MAINTAINER = "Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>"
@@ -122,16 +123,39 @@ def fill_kt(root: Path, home: Path, runtime: Path) -> None:
     run("tar", "-xzf", runtime, "-C", home, "--strip-components=1")
 
 
+def session_type() -> str:
+    """What tells a Linux desktop which files are sessions, so that they open in the app."""
+    kind = json.loads(TAURI_CONF.read_text())["bundle"]["fileAssociations"][0]
+    globs = "".join(f'    <glob pattern="*.{end}"/>\n' for end in kind["ext"])
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n'
+        f'  <mime-type type="{kind["mimeType"]}">\n'
+        f'    <comment>{kind["description"]}</comment>\n'
+        '    <sub-class-of type="application/vnd.sqlite3"/>\n'
+        f'    <icon name="{DESKTOP.name}"/>\n'
+        f"{globs}"
+        "  </mime-type>\n"
+        "</mime-info>\n"
+    )
+
+
 def fill_desktop(root: Path, home: Path, desktop_deb: Path) -> None:
-    """What Tauri packed, without the packed release."""
+    """What Tauri packed, without the packed release, and the type of the session files."""
     run("dpkg-deb", "-x", desktop_deb, root)
     shutil.rmtree(home / "bundled-release")
+    types = root / "usr/share/mime/packages" / f"{DESKTOP.name}.xml"
+    types.parent.mkdir(parents=True)
+    types.write_text(session_type())
 
 
 def add_release(package: Package, home: Path, tree: Path) -> None:
     release = home / "release"
     release.mkdir()
     run("tar", "-xf", tree, "-C", release)
+    python = json.loads((release / "manifest.json").read_text())["py_abi"]
+    if not (home / f"python/bin/python3.{python.removeprefix('cp3')}").exists():
+        raise SystemExit(f"{tree.name} is for another Python than the runtime's")
     for folder in (home / "python" / "lib", home / "bootstrap", release):
         # checked by nobody at run time: the package manager guards the files, and a
         # source that Python 2 or a template wrote may fail to compile

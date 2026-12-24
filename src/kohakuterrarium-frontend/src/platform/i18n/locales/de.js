@@ -255,7 +255,7 @@ export default {
   "settings.prefs.desktopAttentionHint": "Markiert das inaktive kt-app-Fenster.",
   "settings.desktop.terminalTitle": "Terminalbefehl",
   "settings.desktop.terminalHint":
-    "Führt kt, kt-cli und kt-tui in jedem Terminal mit der Laufzeit dieser App aus.",
+    "Führt kt, kt-ui, kt-cli und kt-tui in jedem Terminal mit der Laufzeit dieser App aus.",
   "settings.desktop.terminalLocation": "Installiert in {dir}",
   "settings.desktop.terminalReopen": "Öffne ein neues Terminal, damit die Änderung wirksam wird.",
   "settings.desktop.terminalFailed": "Der Terminalbefehl konnte nicht geändert werden.",
@@ -1091,7 +1091,7 @@ export default {
   "workspaceResume.cancel": "Abbrechen",
   "workspaceResume.chooseFolder": "Ordner wählen",
   "workspaceResume.remotePathHint":
-    "Gib einen vorhandenen Ordner auf {node} ein. Er wird vor dem Fortsetzen geprüft.",
+    "{node} listet seine Ordner nicht auf. Gib den Pfad eines vorhandenen Ordners dort ein.",
   "workspaceResume.remotePathPlaceholder": "Absoluter Ordnerpfad auf dieser Maschine",
 
   "common.clear": "Leeren",
@@ -1149,6 +1149,11 @@ export default {
   "software.build": "Build {id}",
   "software.status.current": "Du bist auf dem neuesten Stand",
   "software.status.available": "Version {version} ist verfügbar",
+  "software.status.reinstall": "Version {version} ist da und muss neu installiert werden",
+  "software.reinstall.how":
+    "Sie braucht ein neueres Python, das ein Update nicht mitbringt. Installiere KT von der Website über das vorhandene: Sitzungen, Einstellungen und Pakete bleiben erhalten.",
+  "software.status.container":
+    "KT läuft hier in einem Container. Zum Aktualisieren hole das neue Image und lege den Container mit demselben Volume neu an, in dem die Daten liegen.",
   "software.status.unmanaged":
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.package.updates":
@@ -1760,6 +1765,7 @@ export default {
   "lab.rail.projects.loadFailed": "Die Sitzungen konnten nicht geladen werden.",
   "lab.rail.projects.missing": "Ordner nicht gefunden",
   "lab.rail.projects.onNode": "auf {node}",
+  "lab.rail.projects.alsoOnNode": "auch auf {node}",
   "lab.rail.projects.running": "{n} aktiv",
   "lab.rail.projects.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
   "lab.new.title": "Neue Sitzung",
@@ -1814,6 +1820,8 @@ export default {
   "lab.history.summaryPrompt":
     "Zusammenfassung in einer Zeile (leer: wird automatisch geschrieben)",
   "lab.history.regenerate": "Zusammenfassung neu erstellen",
+  "lab.history.summaryRefused":
+    "Das Modell hat die Zusammenfassung nicht geschrieben, darum hat KT sie dem Gespräch entnommen.",
   "lab.history.saved": "Gespeichert",
   "lab.history.summary.user": "von dir geschrieben",
   "lab.history.summary.llm": "vom Modell geschrieben",

@@ -59,6 +59,7 @@ import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useShellKind } from "@/platform/device/useShellKind"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -71,7 +72,7 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
-import { fileNoteText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
+import { awayText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
@@ -3590,8 +3591,9 @@ const _chatStoreOptions = {
         if (this.awayMachine) this._restWhileAway()
         this._machineWatchStop = markRaw(
           watch(
-            () => [this.machineMissing, this.awayMachine, this.ownNodeReady],
-            ([missing, away, ready]) => {
+            () => [this.machineMissing, this.awayMachine, this.ownNodeReady, useAuthStore().gate],
+            ([missing, away, ready, gate]) => {
+              if (gate) return
               if (!missing && ready) again()
               else if (away) this._restWhileAway()
             },
@@ -4799,7 +4801,7 @@ const _chatStoreOptions = {
 
       if (at === "file_note" && data.note?.kind === "away") {
         const lang = useLocaleStore().current || "en"
-        const title = fileNoteText((key, params) => translate(lang, key, params), data.note)
+        const title = awayText((key, params) => translate(lang, key, params), data.note)
         useNotificationsStore().push({ level: "info", title, timeoutMs: 8000 })
         this._resyncHistory(source)
         return

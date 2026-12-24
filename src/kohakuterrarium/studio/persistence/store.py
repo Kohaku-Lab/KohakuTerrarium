@@ -10,7 +10,7 @@ import gc
 import os
 import shutil
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,6 @@ from typing import Any
 from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
-from kohakuterrarium.screen.kept import FOLDER as SCREENS
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -49,8 +48,11 @@ from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.terrarium.guest.record import DIRECT_PREFIX
 from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+
+screen_pictures = deferred_module("kohakuterrarium.screen.kept")
 
 logger = get_logger(__name__)
 
@@ -148,6 +150,20 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
         "oldest_at": oldest,
         "newest_at": newest,
         "session_dir": str(session_dir),
+    }
+
+
+def disk_usage_of(folders: Sequence[Path]) -> dict[str, Any]:
+    """:func:`disk_usage` of several folders together, named after the first."""
+    parts = [disk_usage(folder) for folder in folders]
+    summed = ("count", "session_bytes", "artifacts_bytes", "total_bytes")
+    oldest = [one["oldest_at"] for one in parts if one["oldest_at"] is not None]
+    newest = [one["newest_at"] for one in parts if one["newest_at"] is not None]
+    return {
+        **{key: sum(one[key] for one in parts) for key in summed},
+        "oldest_at": min(oldest, default=None),
+        "newest_at": max(newest, default=None),
+        "session_dir": parts[0]["session_dir"],
     }
 
 
@@ -408,7 +424,7 @@ def delete_session_files(
         return []
 
     with held_for_deletion(targets):
-        screens = [artifacts_folder(path) / SCREENS for path in targets]
+        screens = [artifacts_folder(path) / screen_pictures.FOLDER for path in targets]
         elsewhere = shared
         if shared is None:
             asks = artifacts or any(folder.is_dir() for folder in screens)

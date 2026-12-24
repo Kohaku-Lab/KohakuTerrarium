@@ -146,7 +146,7 @@ async def _join(service: "MultiNodeTerrariumService", group: list[Part]) -> list
         _link(service, one, other)
     for hearer, sender in permutations(group, 2):
         if is_there(hearer) and is_there(sender):
-            failures += await _hear(service, hearer, sender)
+            failures += await _hear(service, hearer, sender, group)
         else:
             _hear_later(service, hearer, sender)
     return failures
@@ -308,7 +308,10 @@ def _link(service: "MultiNodeTerrariumService", one: Part, other: Part) -> None:
 
 
 async def _hear(
-    service: "MultiNodeTerrariumService", hearer: Part, sender: Part
+    service: "MultiNodeTerrariumService",
+    hearer: Part,
+    sender: Part,
+    group: Collection[Part],
 ) -> list[str]:
     """Subscribe a part to each channel both use; what could not be done.
 
@@ -318,7 +321,12 @@ async def _hear(
         return []
     failures = []
     for name in sorted(_used(hearer) & _used(sender)):
-        failed = await subscribe(service, _place(hearer), _place(sender), name)
+        others = {
+            part["graph_id"]
+            for part in _having(group, name)
+            if part["machine"] == hearer["machine"] and part is not hearer
+        }
+        failed = await subscribe(service, _place(hearer), _place(sender), name, others)
         failures += [failed] if failed else []
     return failures
 

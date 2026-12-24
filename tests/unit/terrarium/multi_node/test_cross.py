@@ -54,7 +54,7 @@ class _FakeBroadcast:
         self.unsubscribed = []
 
     async def proxy_subscribe(
-        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id
+        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id, others=()
     ):
         self.subscribed.append(
             (proxy_node, peer_node, graph_id, channel, target_graph_id)

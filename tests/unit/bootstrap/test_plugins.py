@@ -11,7 +11,9 @@ from kohakuterrarium.bootstrap.plugins import (
     _merge_default_plugin_specs,
     init_plugins,
 )
+from kohakuterrarium.bootstrap.problems import noting
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
+from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 
@@ -124,10 +126,14 @@ class TestPackageDiscovery:
 
         monkeypatch.setattr(plug_mod, "list_packages", fake_list)
         monkeypatch.setattr(plug_mod, "ensure_package_importable", lambda n: None)
-        mgr = init_plugins([])
-        # The broken plugin is silently skipped.
-        names = [getattr(p, "name", "") for p in mgr._plugins]
-        assert "ghost" not in names
+        notes = []
+        with noting(notes):
+            mgr = init_plugins([], strict=True)
+        # The creature runs without it, and the user hears of it.
+        assert "ghost" not in [p["name"] for p in mgr.list_plugins()]
+        [note] = notes
+        assert "@bad-pkg" in note and "'ghost'" in note
+        assert translated(note, "zh-TW") != note
 
     def test_package_listing_failure_swallowed(self, monkeypatch):
         # If list_packages itself raises, discovery aborts cleanly.

@@ -4,7 +4,8 @@
 person opens the pages of the menu, the window of a new session and every
 settings page, in a narrow window with the larger text in German and on a
 phone. ``_plain_faults.js`` says what is wrong with each: words or signs on
-each other, tiny words, things out of the window. The graph is left out.
+each other, tiny words, things out of the window. The graph is left out. No settings
+page moves when its scroll bar comes.
 
 Then they open a session: the tab they are on has one colour with what lies
 under it, however wide the column at the left is, and in no width of the window
@@ -50,6 +51,19 @@ SETTLED = """() => document.querySelector("#app > *:not(.boot)")
   && document.getAnimations().every((a) => a.playState !== "running" || a.effect.getTiming().iterations === Infinity)"""
 
 
+# How much narrower the part of a settings page that scrolls gets when its scroll bar comes.
+SHIFT = """() => {
+  const beside = document.querySelector("[data-settings-layout]").lastElementChild
+  const scrolls = (el) => el.offsetParent && getComputedStyle(el).overflowY === "auto"
+  const part = [beside, ...beside.querySelectorAll("*")].find(scrolls)
+  if (!part) return "nothing scrolls"
+  for (const child of part.children) child.style.display = "none"
+  const short = part.clientWidth
+  part.append(Object.assign(document.createElement("div"), { style: "height: 5000px" }))
+  return part.scrollHeight > part.clientHeight ? short - part.clientWidth : "nothing scrolls"
+}"""
+
+
 def _look(page, name: str, found: dict) -> None:
     page.wait_for_load_state("networkidle", timeout=SHOWN)
     page.wait_for_function(SETTLED, timeout=SHOWN)
@@ -93,13 +107,16 @@ def test_no_page_shows_a_plain_fault(tmp_path, browser):
             for name in SETTINGS:
                 page.goto(f"{server.url}/?open=settings/{name}")
                 _look(page, f"settings {name}, {at}", found)
+                if not phone and (shift := page.evaluate(SHIFT)):
+                    found[f"scroll bar of settings {name}, {at}"] = [str(shift)]
             page.context.close()
     assert found == {}
 
 
+HEADER = "[data-test=session-v2] header:has([data-test^=v2-tab-])"
 # How often the bar folds or unfolds its tabs within ten frames, and what of the name is cut off.
-BAR = """() => new Promise((done) => {
-  const bar = document.querySelector("[data-test=session-v2] > header")
+BAR = """(header) => new Promise((done) => {
+  const bar = document.querySelector(header)
   const name = bar.querySelector(".truncate")
   const nav = bar.querySelector("nav")
   let [turns, frames, last] = [0, 0, nav.offsetWidth]
@@ -115,7 +132,7 @@ BAR = """() => new Promise((done) => {
 
 def _seam(page) -> list[tuple]:
     """The colours above and below the foot of the active tab, where they differ."""
-    tab = page.locator("[data-test=session-v2] > header [role=tab][aria-selected=true]")
+    tab = page.locator(f"{HEADER} [role=tab][aria-selected=true]")
     box = tab.bounding_box()
     shot = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
     foot = round(box["y"] + box["height"])
@@ -143,7 +160,7 @@ def test_the_bar_of_a_session_is_one_with_its_page_and_stands_still(tmp_path, br
         page.goto(server.url)
         page.get_by_role("button", name="Running", exact=True).click()
         page.locator("[draggable]", has_text="clerk").click()
-        bar = page.locator("[data-test=session-v2] > header")
+        bar = page.locator(HEADER)
         bar.wait_for()
 
         seams = {}
@@ -168,7 +185,7 @@ def test_the_bar_of_a_session_is_one_with_its_page_and_stands_still(tmp_path, br
             for width in range(900, 1300, 16):
                 page.set_viewport_size({"width": width, "height": 800})
                 # It may fold once, for the new width.
-                turns, cut = page.evaluate(BAR)
+                turns, cut = page.evaluate(BAR, HEADER)
                 if turns > 1 or cut:
                     restless[f"{tab}, window of {width}"] = turns, cut
         assert restless == {}

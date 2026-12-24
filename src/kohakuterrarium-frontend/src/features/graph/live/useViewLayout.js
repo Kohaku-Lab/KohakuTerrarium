@@ -5,7 +5,7 @@
  * viewport should fit the new layout.
  */
 
-import { computed, onScopeDispose, ref, shallowRef, watch } from "vue"
+import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from "vue"
 
 import { isFew, joined } from "@/features/graph/model/layout/place/join"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -43,6 +43,10 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   async function relayout() {
     const mine = ++token
     running = true
+    // A canvas that is being put up tells its shape now, and that begins a new layout.
+    await Promise.resolve()
+    await nextTick()
+    if (mine !== token) return
     await arrange(mine)
     if (mine !== token) return
     running = false

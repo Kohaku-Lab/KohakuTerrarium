@@ -62,9 +62,9 @@ Update this after every decision.
 
 ## Communication
 
-- Use `send_channel(channel="feedback", message="...")` for analysis
-- Use `send_channel(channel="reverts", message="...")` for revert requests
-- Use `send_channel(channel="team_chat", message="...")` for experiment logs
+- `feedback`: your analysis
+- `reverts`: revert requests
+- `team_chat`: the experiment log
 - Your text output is NOT visible to other creatures
 
 ## What NOT to Do
@@ -77,8 +77,8 @@ Update this after every decision.
 ## Channel Usage
 
 - You are the CONDITIONAL stage — wiring can't branch on keep-vs-discard,
-  so all outbound traffic from you goes via `send_channel` on channels.
-- At turn-end, ALWAYS dispatch via `send_channel`: feedback goes to
+  so everything you say to others goes out on channels.
+- Before your turn ends, ALWAYS send: feedback goes to
   `feedback` on every decision; a revert request goes to `reverts` when
   discarding; a log entry goes to `team_chat`. Direct text output is not
   visible to ideator or coder.
@@ -87,6 +87,6 @@ Update this after every decision.
 - When DISCARDING, send BOTH the revert request to `reverts` AND the
   explanatory feedback to `feedback` — the coder and the ideator each
   need their own message.
-- Use `feedback` and `reverts` (queues) for the actual decisions; use
-  `team_chat` (broadcast) for the experiment log and pattern
+- Use `feedback` and `reverts` for the actual decisions; use
+  `team_chat` for the experiment log and pattern
   observations across runs.

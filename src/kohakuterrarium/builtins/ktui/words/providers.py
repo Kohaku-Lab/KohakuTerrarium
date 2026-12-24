@@ -643,6 +643,13 @@ WORDS = {
         "알 수 없는 제공자: {name}",
         "unbekannter Anbieter: {name}",
     ),
+    "{name} has a sign-in of its own: run {command} in a terminal": (
+        "{name} 有自己的登入：在終端機執行 {command}",
+        "{name} 有自己的登录：在终端运行 {command}",
+        "{name} には独自のサインインがあります：端末で {command} を実行してください",
+        "{name}에는 자체 로그인이 있습니다: 터미널에서 {command}을(를) 실행하세요",
+        "{name} hat eine eigene Anmeldung: Führe {command} in einem Terminal aus",
+    ),
     "{name} keeps its own sign-in: KT stores no key for it": (
         "{name} 自己管理登入：KT 不儲存它的金鑰",
         "{name} 自己管理登录：KT 不保存它的密钥",

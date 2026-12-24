@@ -14,6 +14,7 @@ from kohakuterrarium.core.config.words import (
     notes,
     parts,
     pieces,
+    recipes,
     settings,
 )
 from kohakuterrarium.utils.language import system_language
@@ -36,7 +37,12 @@ def _ordered(table: Table) -> Table:
 
 
 SENTENCES = _ordered(
-    files.WORDS | kinds.WORDS | notes.WORDS | parts.WORDS | settings.WORDS
+    files.WORDS
+    | kinds.WORDS
+    | notes.WORDS
+    | parts.WORDS
+    | recipes.WORDS
+    | settings.WORDS
 )
 PIECES = _ordered(pieces.WORDS)
 

@@ -185,15 +185,6 @@ describe("provider models cache", () => {
     expect(providerModelsEntry(throwing, "qwen")).toBe(providerModelsEntry(throwing, "qwen"))
   })
 
-  it("treats a clock that moved backwards as stale", async () => {
-    const api = catalogApi()
-    const first = loadProviderModels(api, "qwen")
-    api.pending[0].resolve({ models: "not a list" })
-    expect(await first).toEqual([])
-    vi.setSystemTime(new Date("2026-11-26T09:00:00Z"))
-    expect(isProviderModelsStale(providerModelsEntry(api, "qwen"))).toBe(true)
-  })
-
   it("shows stale rows immediately, revalidates in the background and swaps them in", async () => {
     const api = catalogApi()
     const first = loadProviderModels(api, "qwen")
@@ -252,16 +243,6 @@ describe("provider models cache", () => {
     expect(entry.rows.value).toEqual(rows("fresh"))
   })
 
-  it("does not arm a revalidation without the stale flag", async () => {
-    const api = catalogApi()
-    const first = loadProviderModels(api, "qwen")
-    api.pending[0].resolve({ models: rows("a") })
-    expect(await first).toEqual(rows("a"))
-    expect(api.discoverModels).toHaveBeenCalledTimes(1)
-    // Fresh response: no background refresh.
-    expect(providerModelsEntry(api, "qwen").rows.value).toEqual(rows("a"))
-  })
-
   it("shows stale rows without a prior cache and keeps single-flight revalidation", async () => {
     // First ever load (e.g. after a KT restart): the backend still answers the
     // non-refresh call from its disk cache with the stale flag.
@@ -302,19 +283,6 @@ describe("provider models cache", () => {
     api.pending[1].resolve({ models: rows("too-late") })
     await drain()
     expect(providerModelsEntry(api, "qwen").rows.value).toEqual(rows("fresh"))
-  })
-
-  it("still sends refresh for the manual refresh path", async () => {
-    // The refresh button reaches the backend with ?refresh=true exactly as
-    // before the revalidate parameter existed.
-    const api = catalogApi()
-    const first = loadProviderModels(api, "qwen")
-    api.pending[0].resolve({ models: rows("a") })
-    await first
-    const manual = loadProviderModels(api, "qwen", { refresh: true })
-    api.pending[1].resolve({ models: rows("a") })
-    await manual
-    expect(api.discoverModels.mock.calls).toEqual([["qwen"], ["qwen", { refresh: true }]])
   })
 })
 

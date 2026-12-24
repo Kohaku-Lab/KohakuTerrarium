@@ -13,6 +13,7 @@ One home and one port, four real ``kt serve`` processes after each other.
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
+import os
 from pathlib import Path
 
 import httpx
@@ -344,3 +345,202 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
     kept = kt.sessions(".kohakutr")
     assert sorted(path.name for path in kept) == names, "nobody began a new one"
     assert len({path.parent for path in kept}) == 1
+
+
+def _pair(folder: Path, creature: Path) -> Path:
+    recipe = folder / "pair"
+    recipe.mkdir()
+    member = os.path.relpath(creature, recipe).replace("\\", "/")
+    (recipe / "terrarium.yaml").write_text(
+        "terrarium:\n  name: pair\n  creatures:\n"
+        f"    - {{ name: gamma, base_config: '{member}' }}\n"
+        f"    - {{ name: delta, base_config: '{member}' }}\n",
+        encoding="utf-8",
+    )
+    return recipe
+
+
+def _lab() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """What the server and the machine ``desk`` are started with to find each other."""
+    door, token = f"127.0.0.1:{free_port()}", ("--token", "for-this-test")
+    lab = ("--mode", "lab-host", "--lab-token", token[1], "--lab-bind", door)
+    return lab, ("lab-client", "--host", f"ws://{door}", *token, "--name", "desk")
+
+
+class _Person:
+    """Somebody with a login of their own at one server."""
+
+    def __init__(self, server, name: str) -> None:
+        self.account = {"username": name, "password": f"{name}-pass-1"}
+        self.http = httpx.Client(base_url=server.url, timeout=60)
+
+    def signs_in(self) -> "_Person":
+        self.http.post("/api/auth/login", json=self.account).raise_for_status()
+        return self
+
+    def get(self, path: str, **params):
+        answer = self.http.get(path, params=params)
+        assert answer.is_success, answer.text
+        return answer.json()
+
+    def post(self, path: str, body: dict):
+        answer = self.http.post(path, json=body)
+        assert answer.is_success, answer.text
+        return answer.json()
+
+    def saved(self) -> list[dict]:
+        return self.get("/api/sessions", refresh="true")["sessions"]
+
+
+def _commands(person: _Person) -> set[str]:
+    """What the only creature of ``person`` offers after a slash."""
+    [session] = person.get("/api/sessions/active")
+    session = session["session_id"]
+    [creature] = person.get(f"/api/sessions/active/{session}/creatures")
+    path = f"/api/sessions/{session}/creatures/{creature['creature_id']}"
+    told = person.get(f"{path}/command-inventory")
+    return {command["name"] for command in told["commands"]}
+
+
+def _the_page_says(browser, server, person: _Person, password: str) -> str:
+    """What the login of the page answers to ``person`` with ``password``."""
+    page = browser.new_page(locale="en-US")
+    page.goto(server.url)
+    page.locator("[data-test=login-username]").fill(person.account["username"])
+    page.locator("[data-test=login-password]").fill(password)
+    page.locator("[data-test=login-submit]").click()
+    said = page.locator("[data-test=login-pane] [role=alert]").inner_text()
+    page.close()
+    return said
+
+
+def test_three_people_share_one_server(tmp_path, browser):
+    """An administrator, one who may do everything and a limited one.
+
+    A machine that came before there was an administrator waits for them. Each sees and
+    counts the own sessions only, also what came back after a restart; a team is saved
+    with its owner. A Gems lives by the clock of its browser. The limited one is offered
+    no closed command, and reads that the account is off when it is.
+    """
+    creature = _ruby(tmp_path)
+    recipe = _pair(tmp_path, creature)
+    kt = Kt(tmp_path / "home", SCRIPT)
+    kt.env["KT_AUTH_MULTI_USER"] = "required"
+    desk = Kt(tmp_path / "desk", SCRIPT)
+    port, (lab, join) = free_port(), _lab()
+
+    with kt.serve(*lab, port=port) as server:
+        ada, mira, jo = (_Person(server, name) for name in ("ada", "mira", "jo"))
+        with desk.start(*join) as machine:
+            wait_until_sync(
+                lambda: "no administrator yet" in machine.said(),
+                what="the machine to be told that it has to wait",
+                timeout=60,
+            )
+            ada.post("/api/auth/first-admin", ada.account)
+            ada.signs_in()
+            wait_until_sync(
+                lambda: ada.get("/api/lab/status")["clients"],
+                what="the machine to join the administrator",
+                timeout=60,
+            )
+            assert machine.process.poll() is None
+        ada.post("/api/auth/users", mira.account)
+        limited = ada.post("/api/auth/users", {**jo.account, "kind": "limited"})["user"]
+        mira.signs_in(), jo.signs_in()
+
+        team = {"config_path": str(recipe), "pwd": str(kt.work), "name": "pair"}
+        mira.post("/api/sessions/active/terrariums", team)
+        [row] = mira.saved()
+        assert row["agents"] == ["gamma", "delta"]
+        assert ada.saved() == jo.saved() == []
+        assert mira.get("/api/sessions/disk-usage")["count"] == 1
+        assert ada.get("/api/sessions/disk-usage")["count"] == 0
+
+        new = {"name": "Opal", "creature": str(creature)}
+        gem = ada.post("/api/gems", {**new, "page_zone": "Pacific/Kiritimati"})
+        assert gem["utc_offset"] == 14 * 60
+
+        own = Path(jo.get("/api/auth/access")["folders"][0]["path"])
+        mine = {"config_path": str(_ruby(own)), "pwd": str(own), "name": "jo's"}
+        jo.post("/api/sessions/active/agents", mine)
+        offered = _commands(jo)
+        assert "clear" in offered and "env" not in offered
+
+        path = f"/api/auth/users/{limited['id']}"
+        assert ada.http.patch(path, json={"is_active": False}).is_success
+        password = jo.account["password"]
+        assert "switched off" in _the_page_says(browser, server, jo, password)
+        assert "switched off" not in _the_page_says(browser, server, jo, "a guess")
+        assert ada.http.patch(path, json={"is_active": True}).is_success
+
+    with kt.serve(*lab, port=port) as server:
+        ada, mira = (_Person(server, name).signs_in() for name in ("ada", "mira"))
+        wait_until_sync(
+            lambda: "pair" in {row["name"] for row in mira.get("/api/sessions/active")},
+            what="the team to come back to its owner",
+            timeout=60,
+        )
+        assert _state_paths(ada) == set()
+        [came_back] = _state_paths(mira)
+        refused = ada.http.post(
+            "/api/sessions/restore-state/dismiss", json={"path": came_back}
+        )
+        assert refused.status_code == 404
+        assert _state_paths(mira) == {came_back}
+
+
+def _state_paths(person: _Person) -> set[str]:
+    """The sessions the page is told of that were open before the restart."""
+    state = person.get("/api/sessions/restore-state")
+    rows = [*state["rows"], *state["outcomes"]]
+    return {row["path"] for row in rows if "gems" not in Path(row["path"]).parts}
+
+
+def test_a_team_on_two_machines_comes_to_the_first_administrator(tmp_path):
+    """Its members run again, here and there, after accounts were switched on."""
+    creature = _ruby(tmp_path)
+    kt, desk = Kt(tmp_path / "home", SCRIPT), Kt(tmp_path / "desk", SCRIPT)
+    port, (lab, join) = free_port(), _lab()
+
+    def named(server) -> dict[str, str]:
+        """The running creatures, each with its machine."""
+        sessions = server.get("/api/sessions/active")
+        return {
+            creature["name"]: creature["home_node"]
+            for one in sessions
+            for creature in server.get(
+                f"/api/sessions/active/{one['session_id']}/creatures"
+            )
+        }
+
+    with kt.serve(*lab, port=port) as server, desk.start(*join):
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"],
+            what="the machine to join",
+            timeout=60,
+        )
+        start = {"config_path": str(creature), "pwd": str(tmp_path)}
+        near, far = (
+            server.post(
+                "/api/sessions/active/creature", {**start, "name": name, **where}
+            )
+            for name, where in (("near", {}), ("far", {"on_node": "desk"}))
+        )
+        ends = {
+            "sender": near["creatures"][0]["creature_id"],
+            "receiver": far["creatures"][0]["creature_id"],
+        }
+        path = f"/api/sessions/topology/{near['session_id']}/connect"
+        server.post(path, {**ends, "channel": "cord"})
+        before = named(server)
+        assert before == {"near": "_host", "far": "desk"}
+
+    kt.env["KT_AUTH_MULTI_USER"] = "true"
+    with kt.serve(*lab, port=port) as server, desk.start(*join):
+        ada = _Person(server, "ada")
+        ada.post("/api/auth/first-admin", ada.account)
+        ada.signs_in()
+        wait_until_sync(
+            lambda: named(ada) == before, what="the team to come back", timeout=90
+        )

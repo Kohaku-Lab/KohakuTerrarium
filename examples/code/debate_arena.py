@@ -24,48 +24,44 @@ import asyncio
 import sys
 
 from kohakuterrarium.compose import agent
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 
 
 def make_debater_config(name: str, stance: str, topic: str):
     """Build a tool-free persistent debater configuration for one stance."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = f"debater-{name.lower()}"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        f"You are {name}, a skilled debater.\n"
-        f"Your position: {stance} the following claim:\n\n"
-        f'  "{topic}"\n\n'
-        "Rules:\n"
-        "- Make ONE clear argument per turn (2-4 sentences)\n"
-        "- Directly address your opponent's last point\n"
-        "- Use evidence, logic, or real-world examples\n"
-        "- Never agree with your opponent\n"
-        "- Never break character or discuss the debate format"
+    return AgentConfig(
+        name=f"debater-{name.lower()}",
+        system_prompt=(
+            f"You are {name}, a skilled debater.\n"
+            f"Your position: {stance} the following claim:\n\n"
+            f'  "{topic}"\n\n'
+            "Rules:\n"
+            "- Make ONE clear argument per turn (2-4 sentences)\n"
+            "- Directly address your opponent's last point\n"
+            "- Use evidence, logic, or real-world examples\n"
+            "- Never agree with your opponent\n"
+            "- Never break character or discuss the debate format"
+        ),
     )
-    return config
 
 
 def make_judge_config(topic: str):
     """Build a concise impartial judge configuration for the debate topic."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = "judge"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        "You are an impartial debate judge.\n"
-        f'The topic is: "{topic}"\n\n'
-        "After each round, you receive both arguments.\n"
-        "Score the round:\n"
-        "- Which argument was stronger and why (1 sentence)\n"
-        "- Score: PROPOSER or OPPONENT or TIE\n\n"
-        "Be concise. End your response with exactly one of:\n"
-        "  SCORE: PROPOSER\n"
-        "  SCORE: OPPONENT\n"
-        "  SCORE: TIE"
+    return AgentConfig(
+        name="judge",
+        system_prompt=(
+            "You are an impartial debate judge.\n"
+            f'The topic is: "{topic}"\n\n'
+            "After each round, you receive both arguments.\n"
+            "Score the round:\n"
+            "- Which argument was stronger and why (1 sentence)\n"
+            "- Score: PROPOSER or OPPONENT or TIE\n\n"
+            "Be concise. End your response with exactly one of:\n"
+            "  SCORE: PROPOSER\n"
+            "  SCORE: OPPONENT\n"
+            "  SCORE: TIE"
+        ),
     )
-    return config
 
 
 def parse_score(judge_text: str) -> str:
@@ -101,8 +97,11 @@ async def run_debate(topic: str, max_rounds: int = 4) -> None:
 
         scores = {"PROPOSER": 0, "OPPONENT": 0, "TIE": 0}
 
+        proposed: list[str] = []
+
         def hand_over(prop_arg: str) -> str:
-            """Print the proposer's argument and make it the opponent's prompt."""
+            """Keep the proposer's argument and make it the opponent's prompt."""
+            proposed.append(prop_arg)
             print(f"PROPOSER: {prop_arg}\n")
             return f"Your opponent argued:\n\n{prop_arg}\n\nRespond:"
 
@@ -118,7 +117,8 @@ async def run_debate(topic: str, max_rounds: int = 4) -> None:
 
             # Pipe the judge's prose through a deterministic score parser.
             judge_prompt = (
-                f"Round {round_num}:\n\n" f"OPPONENT: {opp_arg}\n\n" "Score this round."
+                f"Round {round_num}:\n\nPROPOSER: {proposed[-1]}\n\n"
+                f"OPPONENT: {opp_arg}\n\nScore this round."
             )
             verdict = await (judge >> parse_score)(judge_prompt)
             scores[verdict] += 1

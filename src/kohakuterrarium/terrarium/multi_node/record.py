@@ -149,6 +149,13 @@ class HostRecord:
         finally:
             self.gathering.discard(mark)
 
+    def is_rejoining(self, place: tuple[str, str]) -> bool:
+        """Whether a graph of a team is just being brought back, and did not fail to."""
+        out = self.returns.failed.keys() | self.returns.given_up
+        if place not in self.awaited or place in out:
+            return False
+        return bool(self.gathering) or place in self.returns.rejoining
+
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
         self.left[node_id] = time.time()

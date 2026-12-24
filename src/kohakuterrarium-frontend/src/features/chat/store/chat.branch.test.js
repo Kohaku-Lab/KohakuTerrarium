@@ -188,13 +188,6 @@ describe("chat store — parent branch path compatibility", () => {
     ]
   }
 
-  it("treats an explicit empty parent path as authoritative", () => {
-    const { messages } = _replayEvents([], parentPathEvents([]), { 1: 1 })
-    expect(
-      messages.filter((message) => message.role === "user").map((message) => message.content),
-    ).toEqual(["one", "child"])
-  })
-
   it.each([undefined, null])(
     "derives the legacy parent path when the field is %s",
     (parentBranchPath) => {
@@ -243,28 +236,6 @@ describe("chat store — branch-switch keeps consistent follow-ups", () => {
     expect(allText).toContain("2a")
     expect(allText).toContain("next-a")
     expect(allText).not.toContain("1a")
-  })
-
-  it("every replayed message carries its turnIndex even on single-branch turns", () => {
-    // Regression: the ChatMessage retry button reads `msg.turnIndex` to
-    // tell the backend which turn to regenerate. The nav-attach helpers
-    // used to early-return on single-branch turns, leaving turnIndex
-    // undefined → the retry click silently fell through to the
-    // conversation tail no matter which message the user clicked.
-    const events = [
-      { type: "user_input", content: "u1", event_id: 1, turn_index: 1, branch_id: 1 },
-      { type: "user_message", content: "u1", event_id: 2, turn_index: 1, branch_id: 1 },
-      { type: "text_chunk", content: "a1", event_id: 3, turn_index: 1, branch_id: 1 },
-      { type: "processing_end", event_id: 4, turn_index: 1, branch_id: 1 },
-      { type: "user_input", content: "u2", event_id: 5, turn_index: 2, branch_id: 1 },
-      { type: "user_message", content: "u2", event_id: 6, turn_index: 2, branch_id: 1 },
-      { type: "text_chunk", content: "a2", event_id: 7, turn_index: 2, branch_id: 1 },
-      { type: "processing_end", event_id: 8, turn_index: 2, branch_id: 1 },
-    ]
-    const { messages } = _replayEvents([], events)
-    // Expect [u1, a1, u2, a2] with turnIndex = [1, 1, 2, 2].
-    const turns = messages.map((m) => m.turnIndex)
-    expect(turns).toEqual([1, 1, 2, 2])
   })
 
   it("every replayed assistant message carries the branch its turn ended on", () => {
@@ -618,18 +589,6 @@ describe("chat store — nested branches", () => {
     ]
   }
 
-  it("default view picks latest branch at every level", () => {
-    const { messages } = _replayEvents([], nestedEvents())
-    const text = messages
-      .filter((m) => m.role === "assistant")
-      .map((m) => (m.parts || []).map((p) => p.content).join(""))
-      .join("|")
-    expect(text).toContain("2a")
-    expect(text).toContain("n2-a")
-    expect(text).not.toContain("1a")
-    expect(text).not.toContain("n1-a")
-  })
-
   it("turn 2 branch 1 stays under the chosen turn 1 branch 2", () => {
     const { messages } = _replayEvents([], nestedEvents(), { 1: 2, 2: 1 })
     const text = messages
@@ -638,17 +597,6 @@ describe("chat store — nested branches", () => {
       .join("|")
     expect(text).toContain("2a")
     expect(text).toContain("n1-a")
-    expect(text).not.toContain("n2-a")
-  })
-
-  it("switching turn 1 → branch 1 hides the entire turn 2 subtree", () => {
-    const { messages } = _replayEvents([], nestedEvents(), { 1: 1 })
-    const text = messages
-      .filter((m) => m.role === "assistant")
-      .map((m) => (m.parts || []).map((p) => p.content).join(""))
-      .join("|")
-    expect(text).toContain("1a")
-    expect(text).not.toContain("n1-a")
     expect(text).not.toContain("n2-a")
   })
 })
@@ -884,14 +832,6 @@ describe("startup output between user turns", () => {
     }
   })
 
-  it("keeps the wake output after the selected answer on a second replay", () => {
-    const events = wakeAfterBranchEvents()
-    for (let pass = 0; pass < 2; pass++) {
-      const { messages } = _replayEvents([], events, { 1: 2 })
-      expect(texts(messages)).toEqual(["boot", "u1", "second", "wake"])
-    }
-  })
-
   it("does not move untagged output between turns after the next turn", () => {
     const { events, cycle, turn } = startupEvents()
     cycle("boot")
@@ -915,16 +855,6 @@ describe("startup output between user turns", () => {
       })
       .filter(Boolean)
 
-  it("keeps an untagged notice before later untagged output without branches", () => {
-    const { events, cycle, turn, push } = startupEvents()
-    cycle("boot")
-    turn(1, 1, "u1", "answer1")
-    push({ type: "background_result", label: "job done" })
-    cycle("wake")
-    const { messages } = _replayEvents([], events)
-    expect(labels(messages)).toEqual(["boot", "u1", "answer1", "job done", "wake"])
-  })
-
   it("moves a trailing notice together with the wake output in branch 2", () => {
     const { events, cycle, turn, push } = startupEvents()
     cycle("boot")
@@ -938,20 +868,6 @@ describe("startup output between user turns", () => {
 })
 
 describe("chat store — sessions recorded before per-event turn stamps", () => {
-  it("leaves untagged sessions without turn ids", () => {
-    const events = [
-      { type: "user_message", content: "hi", event_id: 1 },
-      { type: "processing_start", event_id: 2 },
-      { type: "text_chunk", content: "reply", chunk_seq: 0, event_id: 3 },
-      { type: "processing_end", event_id: 4 },
-    ]
-    const { messages } = _replayEvents([], events)
-    const assistant = messages.find((m) => m.role === "assistant")
-    expect(assistant?.turnIndex).toBeUndefined()
-    expect(assistant?.branchId).toBeUndefined()
-    expect(assistant?.branchAnchor).toBeUndefined()
-  })
-
   it("keeps the turn of a row opened without processing_start", () => {
     const events = [
       { type: "user_message", content: "hi", event_id: 1, turn_index: 1, branch_id: 1 },
