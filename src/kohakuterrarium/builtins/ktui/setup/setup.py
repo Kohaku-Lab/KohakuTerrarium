@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from kohakutui.ui import Card, Picker, Picker
+from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
