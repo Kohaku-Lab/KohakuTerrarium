@@ -96,6 +96,10 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
     disable.add_argument("username")
     enable = users_sub.add_parser("enable", help="Re-enable a disabled user")
     enable.add_argument("username")
+    reset = users_sub.add_parser(
+        "reset-password", help="Set a new password and sign the user out everywhere"
+    )
+    reset.add_argument("username")
     delete = users_sub.add_parser(
         "delete", help="Delete a user (cascades sessions + API tokens)"
     )
