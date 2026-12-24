@@ -3,7 +3,7 @@
 from contextlib import suppress
 from typing import Any
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
@@ -12,6 +12,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
     resolve_creature_id,
 )
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.api.unchanged import answer_if_new
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.kept_copy import copy_of_connected
 from kohakuterrarium.studio.sessions.creature.subagents import (
@@ -34,11 +35,12 @@ class SubAgentMessage(BaseModel):
 async def read_subagent_conversation_route(
     session_id: str,
     creature_id: str,
+    request: Request,
     job_id: str | None = Query(default=None),
     name: str | None = Query(default=None),
     run: int | None = Query(default=None),
     service: TerrariumService = Depends(get_service),
-):
+) -> Response:
     """Return a live or persisted sub-agent conversation.
 
     Job IDs select exact runs; names select saved runs. Completed user-side
@@ -49,9 +51,11 @@ async def read_subagent_conversation_route(
     which = {"job_id": job_id, "name": name, "run": run}
     try:
         if copy is None:
-            return await _where_it_runs(service, session_id, cid, which)
-        found = await copy.subagent(**which)
-        return {**found, "session_id": session_id, "creature_id": cid}
+            found = await _where_it_runs(service, session_id, cid, which)
+        else:
+            found = await copy.subagent(**which)
+            found = {**found, "session_id": session_id, "creature_id": cid}
+        return answer_if_new(found, request.headers)
     except NotFoundError as exc:
         raise HTTPException(404, str(exc))
     except InvalidRequestError as exc:

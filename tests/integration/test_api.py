@@ -4114,6 +4114,22 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
             )
             assert paused.status_code == 200 and paused.json()["status"] == "paused"
 
+            # Its open view hears of a report, which leaves the revision as it was.
+            with c.websocket_connect("/ws/changes") as ws:
+                ws.send_json({"watch": [f"drive:{gid}/{did}", f"drive:{gid}"]})
+                shown = ws.receive_json()
+                assert shown["kinds"] == [f"drive:{gid}/{did}", f"drive:{gid}"]
+                reported = c.post(
+                    f"/api/sessions/{gid}/drives/{did}/progress",
+                    json={"summary": "half of it"},
+                )
+                assert reported.status_code == 200, reported.text
+                told = ws.receive_json()
+                assert (told["type"], told["kinds"]) == (
+                    "changed",
+                    [f"drive:{gid}/{did}"],
+                )
+
             assert c.get(f"/api/sessions/{gid}/drives/ghost").status_code == 404
             # R1-02: the same Drive addressed through a different graph URL is
             # not-found, and a cross-graph mutation does not leak through.

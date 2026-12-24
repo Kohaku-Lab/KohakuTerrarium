@@ -1535,7 +1535,7 @@ gap a list with the same stamp as before does not have to be read again.
 
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
-  `session:<id>`, `drives:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
+  `session:<id>`, `drives:<id>`, `drive:<session>/<drive>`, `guests:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
   saved under, each URL-encoded), `prefs` (values set for every browser of the user),
   `settings` (those of the whole KT), `returns` (sessions of other machines that did
   not come back), `packages` (the installed ones), `node`, `nodes`, `remote_access`,
