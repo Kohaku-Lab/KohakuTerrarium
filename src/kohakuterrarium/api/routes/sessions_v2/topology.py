@@ -256,6 +256,7 @@ async def send_session_channel(
             content,
             req.sender,
             reply_to=req.reply_to,
+            message_id=req.message_id,
         )
         return {**sent.to_dict(), "status": "sent"}
     except KeyError as e:

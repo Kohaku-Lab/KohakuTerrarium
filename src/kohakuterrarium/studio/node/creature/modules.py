@@ -158,23 +158,37 @@ def _set_options_tool(
 
 
 async def _toggle_plugin(
-    engine: Terrarium, session_id: str, creature_id: str, name: str
+    engine: Terrarium,
+    session_id: str,
+    creature_id: str,
+    name: str,
+    enabled: bool | None,
 ) -> dict:
-    return await creature_plugins.toggle_plugin(engine, session_id, creature_id, name)
+    return await creature_plugins.toggle_plugin(
+        engine, session_id, creature_id, name, enabled
+    )
 
 
 async def _toggle_tool(
-    engine: Terrarium, session_id: str, creature_id: str, name: str
+    engine: Terrarium,
+    session_id: str,
+    creature_id: str,
+    name: str,
+    enabled: bool | None,
 ) -> dict:
     agent = find_creature(engine, session_id, creature_id).agent
-    return switch_tool(agent, name, None, provider_native=False)
+    return switch_tool(agent, name, enabled, provider_native=False)
 
 
 async def _toggle_native_tool(
-    engine: Terrarium, session_id: str, creature_id: str, name: str
+    engine: Terrarium,
+    session_id: str,
+    creature_id: str,
+    name: str,
+    enabled: bool | None,
 ) -> dict:
     agent = find_creature(engine, session_id, creature_id).agent
-    return switch_tool(agent, name, None, provider_native=True)
+    return switch_tool(agent, name, enabled, provider_native=True)
 
 
 _TYPE_DISPATCH: dict[str, dict[str, Any]] = {
@@ -263,8 +277,9 @@ async def toggle_module(
     creature_id: str,
     module_type: str,
     name: str,
+    enabled: bool | None = None,
 ) -> dict:
-    """Flip a module's enabled state: a plugin, or a tool turned off / on."""
+    """Turn a plugin or a tool on or off, or flip it (``enabled=None``)."""
     engine = as_engine(service)
     fn = _adapter(module_type, "toggle")
-    return await fn(engine, session_id, creature_id, name)
+    return await fn(engine, session_id, creature_id, name, enabled)

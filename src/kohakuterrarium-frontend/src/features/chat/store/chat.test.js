@@ -1478,6 +1478,8 @@ describe("chat store — slash commands", () => {
         "team",
         [{ type: "text", text: "hello team" }],
         "human",
+        null,
+        expect.any(String),
       )
       expect(wsSend).not.toHaveBeenCalled()
       // The channel's broadcast is the only row; no local user bubble is added.
@@ -1517,6 +1519,8 @@ describe("chat store — slash commands", () => {
       "team",
       [{ type: "text", text: "/goal set X" }],
       "human",
+      null,
+      expect.any(String),
     )
     expect(commandSpy).not.toHaveBeenCalled()
     commandSpy.mockRestore()
@@ -2131,6 +2135,7 @@ describe("chat store — interrupted task handling", () => {
       [{ type: "text", text: "me" }],
       "human",
       "m1",
+      expect.any(String),
     )
     post.mockRestore()
 

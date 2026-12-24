@@ -44,6 +44,13 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import {
+  channelMessageId,
+  forgetUnsure,
+  idFor,
+  placeIn,
+  sendUnder,
+} from "@/features/chat/store/sentAgain"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -3269,23 +3276,33 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
+      const place = placeIn(this, tab)
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
-        noteDelivery(
-          await terrariumAPI.sendToChannel(
+        const said = [contentParts, replyTo]
+        const id = idFor(place, said, channelMessageId)
+        const post = () =>
+          terrariumAPI.sendToChannel(
             this._instanceGraphId,
             tab.slice(3),
             contentParts,
             "human",
-            ...(replyTo ? [replyTo] : []),
-          ),
-        )
+            replyTo || null,
+            id,
+          )
+        noteDelivery(await sendUnder(id, place, said, post))
         return
       }
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
       // as the pending id; the ``input_queued`` ack confirms the slot.
-      const eventId = `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const mint = () => `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const eventId = idFor(place, contentParts, mint)
+      if (this._isShown(tab, eventId)) {
+        // Sent again after a missing answer, and there already.
+        forgetUnsure(place)
+        return
+      }
       const msg = { ...inputRow(contentParts, eventId, now), _inputEchoPending: true }
       const target = tab
       const payload = { type: "input", target, content: contentParts, event_id: eventId }
@@ -3297,7 +3314,12 @@ const _chatStoreOptions = {
       payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)
+      if ((!connected && !held) || away) {
+        const post = () => this._sendWithoutChat(tab, msg, payload)
+        return sendUnder(eventId, place, contentParts, post)
+      }
+      // From here on `_unanswered` sends it again.
+      forgetUnsure(place)
 
       if (this.processingByTab[tab]) {
         // Don't put in main chat — hold in this tab's queue, shown
@@ -3319,6 +3341,12 @@ const _chatStoreOptions = {
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
+    },
+
+    /** Whether the conversation or its queue has the message `eventId`. */
+    _isShown(tab, eventId) {
+      const rows = [...(this.queuedMessagesByTab[tab] || []), ...(this.messagesByTab[tab] || [])]
+      return rows.some((row) => row.eventId === eventId)
     },
 
     /** What a row holds of a message with this content. */

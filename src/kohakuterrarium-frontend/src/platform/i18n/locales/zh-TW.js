@@ -442,6 +442,8 @@ export default {
   "settings.mcp.usageNone": "尚無已安裝的生物或生態瓶引用此伺服器。",
   "settings.mcp.saved": ({ name }) => `已儲存 MCP 伺服器「${name}」`,
   "settings.mcp.saveFailed": "儲存 MCP 伺服器失敗",
+  "settings.mcp.newer": "此伺服器在你開啟後已在別處變更。儲存會覆蓋該變更。",
+  "settings.mcp.loadNewer": "載入較新的設定",
   "settings.mcp.removeFailed": "移除失敗",
   "settings.mcp.transportStdio": "stdio（子程序）",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP（建議用於遠端）",

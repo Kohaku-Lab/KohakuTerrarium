@@ -508,7 +508,8 @@ without runtime options. Entry shape:
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-Flip a module. For a plugin the response is `{"name", "enabled"}`. For
+Turn a module on or off: `{"enabled": true}` or `{"enabled": false}` is the
+state it shall have; without a body it is flipped. For a plugin the response is `{"name", "enabled"}`. For
 `tool` / `native_tool` it turns the tool off or on for this creature (hidden
 from the model, refused when called, saved with the session) and returns
 `{"name": "lab_query", "enabled": false, "warning": ""}`; `warning` is
@@ -553,7 +554,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. `waiting` in the answer lists each one (`name`, `machine`) that goes only when its machine is back. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
 ### Live creature jobs
@@ -1231,7 +1232,7 @@ every browser of the user: the key, and when it was set in milliseconds.
 
 #### `PATCH /api/settings/mcp/{name}`
 
-Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`). Response: `{"status": "saved", "name", "server"}`.
+Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`). `based_on` is the row of the list the change was made from: when the server is another one by now, the answer is 409 and nothing is saved. Response: `{"status": "saved", "name", "server"}`.
 
 #### `POST /api/settings/mcp/{name}/test`
 
@@ -1503,6 +1504,8 @@ Pydantic models used in request and response bodies.
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | yes | |
 | `sender` | str | no | `"human"` |
+| `reply_to` | `str \| None` | no | `null` |
+| `message_id` | str | no | `""` |
 
 ### `WireChannel`
 

@@ -357,6 +357,9 @@ export default {
   "settings.mcp.usageNone": "インストール済みのクリーチャー / テラリウムから参照されていません。",
   "settings.mcp.saved": ({ name }) => `MCP サーバー「${name}」を保存しました`,
   "settings.mcp.saveFailed": "MCP サーバーの保存に失敗しました",
+  "settings.mcp.newer":
+    "このサーバーは、開いたあとに別の場所で変更されました。保存するとその変更を上書きします。",
+  "settings.mcp.loadNewer": "新しい設定を読み込む",
   "settings.mcp.removeFailed": "削除に失敗しました",
   "settings.mcp.transportStdio": "stdio（サブプロセス）",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP（リモート推奨）",
