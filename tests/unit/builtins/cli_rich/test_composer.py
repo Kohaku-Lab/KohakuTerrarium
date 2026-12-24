@@ -130,6 +130,30 @@ async def test_a_digit_answers_the_question_unless_something_is_written(
     assert (seen, box.text_area.text) == (picked, draft)
 
 
+@pytest.mark.parametrize("captures", [True, False], ids=["dialog open", "no dialog"])
+async def test_a_paste_goes_where_the_keys_go(captures):
+    """A key pasted into a form of the settings is not left in the message box."""
+    dialog: list[str] = []
+    box = composer.Composer(
+        on_submit=dialog.append,
+        picker_captures_input=lambda: captures,
+        picker_text_handler=dialog.append,
+    )
+    with create_pipe_input() as pipe, create_app_session(pipe, DummyOutput()):
+        app = Application(layout=Layout(box.text_area), key_bindings=box.key_bindings)
+        taken = asyncio.Event()
+        app.key_processor.after_key_press += lambda keys: (
+            keys.input_queue or taken.set()
+        )
+        running = asyncio.create_task(app.run_async())
+        pipe.send_text(MARKED)
+        await asyncio.wait_for(taken.wait(), 10)
+        app.exit()
+        await running
+    expected = (["a\nb"], "") if captures else ([], "a\nb")
+    assert (dialog, box.text_area.text) == expected
+
+
 def test_existing_enhanced_keyboard_families_remain_registered() -> None:
     assert ANSI_SEQUENCES["\x1b[27u"] == Keys.Escape
     assert ANSI_SEQUENCES["\x1b[13u"] == Keys.ControlM

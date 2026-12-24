@@ -80,12 +80,12 @@ WORDS = {
         "MCP 서버",
         "MCP-Server",
     ),
-    "Tool servers new sessions can use.": (
-        "新的工作階段可以使用的工具伺服器。",
-        "新的会话可以使用的工具服务器。",
-        "新しいセッションで使えるツールサーバー。",
-        "새 세션에서 쓸 수 있는 도구 서버.",
-        "Werkzeug-Server für neue Sitzungen.",
+    "Servers with tools for every creature.": (
+        "提供工具給每個生物的伺服器。",
+        "提供工具给每个生物的服务器。",
+        "すべてのクリーチャーにツールを提供するサーバー。",
+        "모든 크리처에게 도구를 제공하는 서버.",
+        "Server mit Werkzeugen für alle Kreaturen.",
     ),
     "Look": ("外觀", "外观", "外観", "모양", "Aussehen"),
     "Layout, colours and notices of this terminal.": (

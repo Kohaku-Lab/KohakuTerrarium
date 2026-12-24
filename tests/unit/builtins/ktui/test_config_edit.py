@@ -24,6 +24,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.llm.recovery.outage import OutagePolicy
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
+from kohakuterrarium.studio.identity.mcp.servers import load_servers
 
 
 def _left(work):
@@ -271,12 +272,32 @@ async def test_what_a_form_cannot_take_is_said_beside_its_field():
         }
     ]
     assert load_presets()[("mine", "big")].max_context == 9
-    shell.forms = _Tries({"connect_timeout": "soon"}, {"name": "files"})
+    shell.panel = AsyncMock(return_value="form")
+    shell.forms = _Tries(
+        {"connect_timeout": "soon", "env": "TOKEN"},
+        {"name": "files", "command": "npx -y server-files", "env": "A='b c'"},
+    )
     await edit.mcp("")
-    assert shell.forms.wrong == [
-        {"name": "is needed", "connect_timeout": "takes seconds"}
+    assert [set(wrong) for wrong in shell.forms.wrong] == [
+        {"name", "command", "connect_timeout", "env"}
     ]
-    assert "files" in [r["label"] for r in mcp_rows()]
+    [files] = load_servers()
+    assert (files["command"], files["args"]) == ("npx", ["-y", "server-files"])
+    assert files["env"] == {"A": "b c"}
+
+
+async def test_a_pasted_server_is_saved_with_what_its_readme_left_open():
+    text = '{"mcpServers": {"gh": {"command": "gh-mcp", "env": {"TOKEN": "<token>"}}}}'
+    shell = SimpleNamespace(
+        panel=AsyncMock(side_effect=["paste", "nothing at all {", text]),
+        forms=SimpleNamespace(ask=AsyncMock(return_value={"0": "ghp"})),
+        app=Mock(),
+        spawn=_left,
+    )
+    await ConfigEdit(shell).mcp("")
+    assert shell.app.notify.call_args_list[0].args[1] == "error"
+    assert [(s["name"], s["env"]) for s in load_servers()] == [("gh", {"TOKEN": "ghp"})]
+    assert "gh" in [row["label"] for row in mcp_rows()]
 
 
 @pytest.mark.parametrize(
