@@ -4,11 +4,13 @@ from typing import Any
 
 from kohakuterrarium.cli.gem.words import connect, lines, refusals
 from kohakuterrarium.cli.words import speaker, told as said_of
+from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.studio.gems.talk.kinds import LINKED, TROUBLE
 from kohakuterrarium.utils.language import system_language
 
-WORDS = connect.WORDS | kinds.WORDS | lines.WORDS | refusals.WORDS
+REFUSALS = refusals.WORDS | node_words.WORDS
+WORDS = connect.WORDS | kinds.WORDS | lines.WORDS | REFUSALS
 
 
 say = speaker(WORDS)
@@ -16,7 +18,7 @@ say = speaker(WORDS)
 
 def refused(reason: str) -> str:
     """A reason that the server or its start gave, said to the user when it is known."""
-    return said_of(reason, refusals.WORDS, say)
+    return said_of(reason, REFUSALS, say)
 
 
 def problem(told: dict[str, Any], app: dict[str, Any] | None = None) -> str:

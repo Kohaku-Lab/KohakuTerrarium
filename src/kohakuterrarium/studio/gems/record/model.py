@@ -25,6 +25,9 @@ class GemState:
     failures: int = 0
     unfinished: list[str] = field(default_factory=list)
     error: str = ""
+    # The process it lives in, and whether its session is being loaded there.
+    boot_id: str = ""
+    loads: bool = False
     # The wake that is running: {"at", "reasons"}.
     open_wake: dict[str, Any] | None = None
     # The last news a finished wake has told it.

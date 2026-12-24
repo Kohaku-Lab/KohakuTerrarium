@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.scopes import _user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_id, list_users
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.api.managers.facts import server_facts
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.utils.logging import get_logger
 
@@ -164,7 +165,17 @@ class Keeper:
             # Their node processes start side by side.
             self._service(user)
         for user in needed:
-            await self.ask(user, "tend")
+            try:
+                await self.ask(user, "tend")
+            except NodeStoppedError:
+                # There are some, and their process calls for a look when it is back.
+                self._living.setdefault(_name(user), 1)
+            except Exception:  # noqa: BLE001 - the others are looked after all the same
+                logger.exception(
+                    "Looking after the managers failed",
+                    kind=self.KIND,
+                    account=_name(user),
+                )
 
     @property
     def _isolated(self) -> bool:

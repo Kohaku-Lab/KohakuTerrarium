@@ -81,11 +81,13 @@ async def restore_row(
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
         inputs = await asyncio.to_thread(read_waiting_inputs, target)
+        registry.update(path, coming=run_state.BOOT_ID)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
         logger.warning("session restore failed", path=str(target), error=str(exc))
-        registry.update(path, failed=str(exc))
+        registry.update(path, failed=str(exc), coming=None)
         return {"path": path, "status": "failed", "error": str(exc)}
+    registry.update(path, coming=None)
     engine = host_engine_or_none(service)
     store = engine and engine._session_stores.get(session.session_id)
     # Resuming may have converted the file, which gave it another name.

@@ -24,8 +24,10 @@ from kohakuterrarium.builtins.ktui.words import (
     states,
     work,
 )
+from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.template import values_of
 
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
@@ -43,6 +45,7 @@ TABLES = (
     engine,
     files,
     kinds,
+    node_words,
 )
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated
@@ -61,6 +64,14 @@ def say(sentence: str, /, **values: Any) -> str:
         else:
             text = translations(sentence).get(language, sentence)
     return text.format(**values) if values else text
+
+
+def said_by_server(detail: str) -> str:
+    """Why the server refused, in the language of the user where that is known."""
+    for known in node_words.WORDS:
+        if (values := values_of(known, detail)) is not None:
+            return say(known, **values)
+    return detail
 
 
 def many(n: int, one: str, more: str, /, **values: Any) -> str:

@@ -94,7 +94,7 @@ const views = computed(() => (isCompact.value ? ["diary", "list", "settings"] : 
 watch(isCompact, () => views.value.includes(view.value) || (view.value = "diary"))
 
 const stateText = computed(() => {
-  if (node.isStopped) return t("gems.page.stopped")
+  if (node.isStopped) return node.nextTry ? t("gems.page.stoppedUntil", { time: node.nextTry }) : t("gems.page.stopped")
   const { state, next_wake: next } = gem.value
   if (state === "working" || state === "elsewhere") return t(`gems.row.${state}`)
   const when = whenNext(next.at, t, locale.locale)

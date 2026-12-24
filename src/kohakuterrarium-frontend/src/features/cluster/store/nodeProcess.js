@@ -5,6 +5,7 @@ import { computed, ref } from "vue"
 
 import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { ownNodeAPI } from "@/platform/api/api"
+import { clockTime } from "@/platform/time/clockTime"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const POLL_MS = 4000
@@ -13,13 +14,17 @@ const IN_SERVER = { separate: false, state: "ready" }
 const HOLDS_UP = new Set(["restarting", "busy"])
 
 export const useNodeProcessStore = defineStore("nodeProcess", () => {
-  /** `{separate, state, since, crashes, exit_code, left_out}` */
+  /** `{separate, state, since, crashes, exit_code, next_try, left_out}` */
   const status = ref(IN_SERVER)
   const asking = ref(false)
   let stopScopeWatch = null
 
   const isSeparate = computed(() => status.value.separate)
   const isStopped = computed(() => isSeparate.value && status.value.state === "stopped")
+  /** The time of day at which a stopped one is started again, else "". */
+  const nextTry = computed(() =>
+    isStopped.value && status.value.next_try ? clockTime(status.value.next_try) : "",
+  )
   /** "restarting" or "busy" while messages wait for the process, else "". */
   const holdUp = computed(() =>
     isSeparate.value && HOLDS_UP.has(status.value.state) ? status.value.state : "",
@@ -74,6 +79,7 @@ export const useNodeProcessStore = defineStore("nodeProcess", () => {
     asking,
     isSeparate,
     isStopped,
+    nextTry,
     holdUp,
     refresh,
     start,

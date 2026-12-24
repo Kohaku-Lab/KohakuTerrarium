@@ -52,7 +52,7 @@ import { computed, ref } from "vue"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import { deeds, nameOf, troubleText, whyText } from "@/features/gems/model/diary"
-import { clockTime } from "@/features/gems/model/times"
+import { clockTime } from "@/platform/time/clockTime"
 import { changedText } from "@/features/settings/changed/changedText"
 import { useI18n } from "@/platform/i18n/i18n"
 

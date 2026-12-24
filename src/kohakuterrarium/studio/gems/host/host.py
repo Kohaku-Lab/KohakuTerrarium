@@ -28,7 +28,7 @@ from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import projects
-from kohakuterrarium.studio.manage.watch.clock import Clock
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.gitview.process import GitViewError
 from kohakuterrarium.utils.gitview.repo import find_repo
