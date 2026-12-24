@@ -76,6 +76,8 @@ class SessionLifecycleMixin:
     control: Control
     steps: Steps
     doing: bool
+    round: int
+    _told_round: int
     # owned by SessionObserveMixin
     _last: dict[str, Observation]
     _blocked: list[EgressRecord]
@@ -205,6 +207,7 @@ class SessionLifecycleMixin:
         """
         self._require_open()
         op = Op(downloads_mark=self._downloads.started, quiet=quiet)
+        asked_in = self.round
         async with self._lock:
             self._require_open()
             self._cancel_idle()
@@ -213,9 +216,11 @@ class SessionLifecycleMixin:
                     await self.control.free()
                     self._require_open()
                     self.doing = steps
-                    if self.control.was_used():
+                    used = self.control.was_used()
+                    if used:
                         op.notes.append(USED)
-                        op.overtaken = True
+                        self._told_round = self.round
+                    op.overtaken = used or 0 < asked_in <= self._told_round
                 if launch:
                     await self._ensure_ready(op)
                 op.stack = self._stack

@@ -202,7 +202,7 @@ class Panel:
                 control.take()
             case "give_back":
                 await self._let_go()
-                control.give_back()
+                control.hand_back()
             case "keep":
                 control.touch()
             case "input" if self._source.running and self._usable:
@@ -217,7 +217,7 @@ class Panel:
         control = self._source.control
         if step["do"] == "move" and control.holder != USER:
             return
-        control.use(looking=step["do"] in LOOKING)
+        control.use(step["do"], looking=step["do"] in LOOKING)
         if step["do"] in ("down", "up"):
             control.pressed = step["do"] == "down"
 

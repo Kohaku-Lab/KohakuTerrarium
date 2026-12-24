@@ -40,7 +40,9 @@ class Control:
         self._left: float | None = None
         self._panels = 0
         self._in_passing = False
-        self._used = False
+        # the kinds of input of which the creature was not told yet
+        self._did: dict[str, None] = {}
+        self._on_return: Callable[[list[str]], None] | None = None
         self.waiting = 0
         # whether the user holds a mouse button down
         self.pressed = False
@@ -61,10 +63,26 @@ class Control:
         self._in_passing = False
 
     def give_back(self) -> None:
-        self._last_input = self._left = None
+        self._last_input = self._left = self._on_return = None
         self._in_passing = self.pressed = False
 
-    def use(self, *, looking: bool = False) -> None:
+    def hand_back(self) -> None:
+        """The user says that they are done; whoever asked to be told hears of it."""
+        # the time may be over, and then nobody is told
+        told = self._on_return if self.holder == USER else None
+        self.give_back()
+        if told is not None and self.waiting == 0:
+            told(list(self._did))
+
+    def on_return(self, told: Callable[[list[str]], None] | None) -> None:
+        """Have ``told`` called with what the user did, once they hand the screen back.
+
+        Only while the user has taken it over, and not when it comes back by itself.
+        """
+        held = self.holder == USER and not self._in_passing
+        self._on_return = told if held else None
+
+    def use(self, did: str = "", *, looking: bool = False) -> None:
         """The user did something on the screen, whoever had it.
 
         ``looking``: only moved the pointer or scrolled, of which nothing is told.
@@ -72,11 +90,13 @@ class Control:
         in_passing = self._in_passing or self.holder != USER
         self.take()
         self._in_passing = in_passing
-        self._used = self._used or not looking
+        if not looking:
+            self._did[did] = None
 
     def was_used(self) -> bool:
         """Whether the user did something since this was asked last."""
-        used, self._used = self._used, False
+        used = bool(self._did)
+        self._did.clear()
         return used
 
     def touch(self) -> None:

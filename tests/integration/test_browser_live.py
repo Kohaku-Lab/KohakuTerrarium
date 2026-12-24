@@ -24,6 +24,7 @@ from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from tests.helpers.browser_site import FixtureSite, browsers_env
+from tests.helpers.waiting import wait_until
 from tests.integration.test_browser import LIMIT_S, Creature, StepLLM, ref_of, within
 
 pytestmark = [pytest.mark.xdist_group("browser"), pytest.mark.timeout(120)]
@@ -132,7 +133,8 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
     password field and a list named beside the picture → a dialog → a double click → files
     from their device → a second tab → the creature is told and works on, its steps named without what it
     types → the user takes over in the middle, which ends the list → gives back → a list that
-    waited while the user typed is not done → watched
+    waited while the user typed is not done → its turn ends while the user has the browser,
+    and it wakes when they give it back → watched
     it stays open, unwatched it closes by itself."""
     pytest.importorskip("playwright.async_api")
     for name, value in {**browsers_env(), "KT_T_SITE_PW": SECRET}.items():
@@ -325,18 +327,40 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         told = await within(late, "the list ends undone")
         assert "Actions: 0 of 1 done" in told
         assert "nothing was done, go on from the page" in told and "Mary " in told
-        # and one that came when they were done. Scrolling alone changes nothing.
+        # and one that came when they were done,
         await stream.send({"type": "take"})
         await user.click(20)
         await user.do("type", text="Ann ")
         await stream.send({"type": "give_back"})
         await user.until(lambda now: now["holder"] == "creature", "giving back")
-        told = await creature.call("browser_act", actions=[typing])
-        assert "Actions: 0 of 1 done" in told and "Ann " in told
+        # also behind a call of the same answer that already showed the page.
+        shown, told = await creature.together(
+            ("browser_snapshot", {}), ("browser_act", {"actions": [typing]})
+        )
+        assert "Ann " in shown and "Actions: 0 of 1 done" in told
+        # Scrolling alone changes nothing.
         await user.do("scroll", x=100, y=100, dx=0, dy=1)
         await user.until(lambda now: now["holder"] == "user", "scrolling")
         told = await creature.call("browser_act", actions=[typing])
         assert "Actions: 1 of 1 done" in told
+
+        # A creature whose turn ended while the user had the browser wakes for it.
+        waits = [{"kind": "wait", "seconds": 1}] * 2
+        working = asyncio.create_task(creature.call("browser_act", actions=waits))
+        await user.until(
+            lambda now: (now["step"] or {}).get("kind") == "wait", "it works"
+        )
+        await stream.send({"type": "take"})
+        await within(working, "its turn ends")
+        seen = len(llm.call_log)
+        await user.click(20)
+        await user.do("type", text="Eve ")
+        await stream.send({"type": "give_back"})
+        await wait_until(
+            lambda: len(llm.call_log) > seen, timeout=LIMIT_S, what="waking"
+        )
+        news = str(llm.call_log[seen][-1]["content"])
+        assert "127.0.0.1" in news and "clicked and typed" in news
 
         # Watched it stays open; once nobody looks, it closes by itself.
         await asyncio.sleep(1.5)

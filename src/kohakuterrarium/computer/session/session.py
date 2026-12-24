@@ -94,8 +94,9 @@ class ComputerSession:
     """The creature's desk in one place, opened at its first use.
 
     Calls run one after the other. ``round`` counts the model's answers: when one
-    list stops early, the lists of the same answer after it are not done, as the
-    model wrote them without knowing.
+    list stops early, or the user did something, the lists of the same answer after it
+    are not done, as the model wrote them without knowing. It stays 0 where nobody
+    counts, and then each call stands by itself.
     """
 
     # a desk that was deleted is made anew under the same session
@@ -118,6 +119,8 @@ class ComputerSession:
         self._news = ""
         # whether the user did something there that the creature has not seen
         self._overtaken = False
+        # up to this answer the model does not know what the user did
+        self._told_round = 0
         self._holds = holds
         self._lock = asyncio.Lock()
         self._opening = asyncio.Lock()
@@ -181,7 +184,7 @@ class ComputerSession:
         """Do a list of steps and look at the screen afterwards."""
         asked_in = self.round
         async with self._turn(tell, steps=True) as screen:
-            if self._stopped_round == asked_in:
+            if 0 < asked_in == self._stopped_round:
                 raise ComputerError(
                     "nothing was done: an earlier list of the same answer stopped "
                     "before its end; look at what it says first"
@@ -267,13 +270,17 @@ class ComputerSession:
 
         A call that does ``steps`` has the screen from the moment the user is done.
         """
+        asked_in = self.round
         async with self._lock:
             await self.control.free(
                 lambda waits: tell.waits(USER_HOLDS if waits else "", "")
             )
             self.doing = steps
-            self._overtaken = self.control.was_used()
-            self._news = USED if self._overtaken else ""
+            used = self.control.was_used()
+            if used:
+                self._told_round = self.round
+            self._overtaken = used or 0 < asked_in <= self._told_round
+            self._news = USED if used else ""
             try:
                 with self._held():
                     screen = await self._opened()

@@ -384,7 +384,8 @@ read on the page: then the card has words only.
   picture says what it does now and shows **Take over**. That ends a list of actions before
   its next action; the next call waits until you press **Give back**. After three minutes without input the
   panel offers the return, after five it happens by itself, and ten seconds after you
-  close the panel.
+  close the panel. When the creature ended its turn while you had the browser, **Give back**
+  wakes it with one line on what you did.
 - **What a picture does not show** stands beside it: a dialog of the page, and the choices
   of a list you clicked. When the page wants a file, you choose it from the device you sit
   at, also when the browser runs on another machine. The copy the browser gets is deleted

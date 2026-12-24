@@ -281,14 +281,15 @@ class TestComputerIntegration:
         assert place.desktop.kinds() == ["drag"]
         ((text, _),) = await turn(late)
         assert text.startswith("1 step done")
-        # and one that came when they were done. Scrolling alone changes nothing.
+        # and one that came when they were done, also behind a look of the same answer.
+        # Scrolling alone changes nothing.
         for step, done in ((stroke, False), (scroll, True)):
             await stream.send({"type": "take"})
             await stream.send({"type": "input", "step": step})
             await until(lambda frame: frame.get("holder") == "user")
             await stream.send({"type": "give_back"})
             await until(lambda frame: frame.get("holder") == "creature")
-            ((text, _),) = await turn(late)
+            _, (text, _) = await turn([("computer_look", {}), *late])
             assert text.startswith("1 step done") is done
         await stream.aclose()
 

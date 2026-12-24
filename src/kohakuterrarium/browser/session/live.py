@@ -76,6 +76,10 @@ class SessionLiveMixin:
         self.control = Control()
         self.steps = Steps()
         self.doing = False
+        # counts the model's answers; 0 where nobody does
+        self.round = 0
+        # up to this answer the model does not know what the user did
+        self._told_round = 0
         self._title_of: dict[str, str] = {}
         self._reading_titles = False
         self._focus: dict[str, Any] | None = None

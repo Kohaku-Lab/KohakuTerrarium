@@ -41,7 +41,9 @@ def place():
 
 @pytest.fixture
 def session(place):
-    return ComputerSession(place, Desk("s1", "alice"))
+    session = ComputerSession(place, Desk("s1", "alice"))
+    session.round = 1
+    return session
 
 
 async def test_an_old_point_is_refused_where_the_screen_changed(place, session):
@@ -100,6 +102,20 @@ async def test_after_a_stop_the_other_lists_of_that_answer_are_not_done(place, s
     assert isinstance(second, ComputerError) and "nothing was done" in str(second)
     assert place.desktop.steps == []
     session.round += 1
+    assert (await session.do(CLICK)).report.done == 1
+
+
+async def test_where_nobody_counts_answers_no_call_is_held_back_for_ever(
+    place, session
+):
+    """An agent outside KT has the tools without its answers being counted."""
+    session.round = 0
+    bad = [{"do": "check", "that": {"file": "/none"}, "timeout": 0.01}]
+    assert (await session.do(bad)).report.stopped
+    assert (await session.do(CLICK)).report.done == 1
+    session.control.use("click")
+    session.control.give_back()
+    assert (await session.do(CLICK)).report.stopped
     assert (await session.do(CLICK)).report.done == 1
 
 

@@ -226,7 +226,8 @@ From the moment the creature works there until its turn ends, the picture says w
 now and has a button **Take over**. It ends the list of steps that runs and gives you mouse
 and keyboard; the creature is told so and its next list waits until you press **Give back**.
 After three minutes without input the panel offers the return, after five it happens by
-itself. When you close the panel it happens after ten seconds.
+itself. When you close the panel it happens after ten seconds. When the creature ended its
+turn while you had the screen, **Give back** wakes it with one line on what you did.
 
 When you stop a creature while a script of its runs, or the script runs out of time, the
 script ends and the programs it opened stay open, with what is not saved in them.
