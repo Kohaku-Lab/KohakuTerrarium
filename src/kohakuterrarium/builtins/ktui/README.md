@@ -59,11 +59,15 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
+| `remote_files.py` | The files on the server's computer: `@` completion there, and attached files brought there |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
+| `remote_line.py` | `Line`: whether the server answers, and the row above the input that says what ktui waits for |
 | `remote_news.py` | The server's change feed: the members of a session in a server are read again as soon as they change |
 | `remote_history.py` | The history of a creature in a server as it is held here: its last turns, what came since, and further back when older turns are asked for |
+| `remote_outbox.py` | `Outbox`: frames in their order, and what the user said kept until the server has it |
 | `remote_parts.py` | Smaller stand-ins: triggers, widget and `<ui>` state, a channel, modules |
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
+| `server_login.py` | `sign_in`: asks for the host token or the account of a server that wants one |
 | `servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve` |
 | `app_pass.py` | `AppPass`: the way into the server of the desktop app, signed with the key file of this user |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |

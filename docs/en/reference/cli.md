@@ -228,6 +228,11 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
 
+A server that asks who comes gets its answer in the terminal: the host token, then the
+account and its password. They are kept for this run only; `KT_HOST_TOKEN` gives the token
+without a question. What happens when the line to the server breaks:
+[A server somewhere else](../guides/terminal-commands.md#a-server-somewhere-else).
+
 ### `kt setup`
 
 Connect a model. In a terminal it asks; with `--source` it asks nothing and suits scripts.

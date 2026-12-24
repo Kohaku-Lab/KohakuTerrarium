@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -117,8 +118,11 @@ class _Talk:
 
     def press(self, question_id: str, action: str, **values: object) -> str:
         question = next(q for q in self.questions() if q.is_called(question_id))
-        reply = UIReply(question.id, action, values)
-        return self.ada.agent.output_router.submit_reply_with_status(reply)[1]
+        reply = UIReply(question.id, action, values, timestamp=time.time())
+        submit = self.ada.agent.output_router.submit_reply_with_status
+        status = submit(reply)[1]
+        assert submit(reply)[1] == status, "a client that lost the answer asks again"
+        return status
 
     async def asked(self, title: str):
         def found():

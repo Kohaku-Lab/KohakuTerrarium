@@ -202,7 +202,7 @@ def main(
     if not (is_terminal(sys.stdin) and is_terminal(sys.stdout)):
         print("kt-ui needs an interactive terminal for its launcher; pass a creature.")
         return 2
-    if creature := first_session(SetupFlow()):
+    if not ns.url and (creature := first_session(SetupFlow())):
         return _run(ns, creature)
     chosen = asyncio.run(launch(ns.url))
     if chosen is not None and chosen[0] == "install":

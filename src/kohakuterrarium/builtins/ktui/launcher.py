@@ -18,6 +18,7 @@ from kohakutui import App
 from kohakutui.ui import Card, Confirm, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import literal, one_line, size_text
+from kohakuterrarium.builtins.ktui.server_login import WHY_SECONDS, sign_in
 from kohakuterrarium.builtins.ktui.servers import (
     delete_session,
     rename_session,
@@ -305,13 +306,18 @@ async def launch(
     url: str | None = None, app: App | None = None
 ) -> tuple[str, str] | None:
     """Runs the launcher in the terminal (inline; ``app``: another one) until something is
-    chosen."""
+    chosen. ``url`` is a server that the user named: it may ask who comes first."""
+    why = await sign_in(url, app) if url else ""
+    if why is None:
+        return None
     running, runnables = await asyncio.gather(
         running_everywhere(url), asyncio.to_thread(_runnable_items)
     )
     app = app or App(mode="inline", interrupt="event")
     app.start()
     tell(app)
+    if why:
+        app.notify(why, "warning", ttl=WHY_SECONDS)
     try:
         while True:
             items = [

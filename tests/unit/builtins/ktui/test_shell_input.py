@@ -6,7 +6,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
+from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import leave_unsent, left_waiting
@@ -57,10 +58,11 @@ async def test_an_attached_session_tells_the_server():
         calls.append((path.rsplit("/", 1)[-1], body))
 
     turns = []
-    session = SimpleNamespace(session_id="s1", post=post, spawn=turns.append)
-    agent = SimpleNamespace(session=session, _path=lambda tail: f"/api/{tail}")
-    RemoteAgent.interrupt(agent)
-    RemoteAgent.interrupt(agent, send_now=True)
+    session = RemoteSession("http://kt", "s1")
+    session.post, session.spawn = post, turns.append
+    agent = RemoteCreature(session, {"creature_id": "c", "name": "c"}).agent
+    agent.interrupt()
+    agent.interrupt(send_now=True)
     for turn in turns:
         await turn
     assert calls == [("interrupt", None), ("interrupt", {"send_now": True})]
