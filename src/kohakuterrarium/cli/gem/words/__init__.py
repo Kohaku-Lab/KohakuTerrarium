@@ -1,4 +1,4 @@
-"""What ``kt gem`` says, in the language of the user."""
+"""What ``kt gems`` says, in the language of the user."""
 
 from typing import Any
 

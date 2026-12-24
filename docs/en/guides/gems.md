@@ -8,45 +8,45 @@ tags:
 
 # Gems
 
-A Gem is a creature that looks after your whole KohakuTerrarium instead of one
+A Gems is a creature that looks after your whole KohakuTerrarium instead of one
 session. It wakes by itself, looks at what happened, starts sessions for bigger
 work, checks their results, and tells you what is worth knowing. When there is
 nothing to do it does nothing: two or three messages in a whole week are normal.
 
 ```bash
-kt gem new Ruby --for "keep my projects tidy"
-kt gem list
-kt gem open Ruby
+kt gems new Ruby --for "keep my projects tidy"
+kt gems list
+kt gems open Ruby
 ```
 
-A Gem sees every session and every project of your KT, new ones too, and can read
+A Gems sees every session and every project of your KT, new ones too, and can read
 files anywhere on this machine. You need not name a folder. To have it look somewhere
 first, ask it to pay special attention: `--folder ~/code/project`, or
 **Pay special attention to** on its page. It still sees everything else. When accounts
-are on, a Gem sees the sessions of its account and the files that account may open.
+are on, a Gems sees the sessions of its account and the files that account may open.
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
 wake that says how late it is.
 
-After a restart of the computer a Gem sleeps until KT runs again. To start KT whenever
+After a restart of the computer a Gems sleeps until KT runs again. To start KT whenever
 you log in: Settings → **Startup** → **Start at login**, or `kt serve at-login on`. The
-setup of a Gem offers it as well. The desktop app has **Start at login** under Settings →
+setup of a Gems offers it as well. The desktop app has **Start at login** under Settings →
 **Desktop**.
 
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Set up a Gem | The **Gem** row of the sidebar → **Set up** | `/gem` says how | `kt gem new [name] --for "<what>"` |
-| See its diary and its list | Its row → **Diary**, **List** | | `kt gem diary <name>`, `kt gem work <name>` |
-| Talk to it | Its row → **Talk** | | `kt gem open <name>` |
-| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gem wake <name>`, `kt gem rest <name>` |
-| Change model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gem set <name> <key>=<value>` |
-| Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gem connect <name>`, `kt gem chat <name>` |
-| Remove it | Its row → **Settings** → **Remove** | | `kt gem remove <name>` |
+| Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` says how | `kt gems new [name] --for "<what>"` |
+| See its diary and its list | Its row → **Diary**, **List** | | `kt gems diary <name>`, `kt gems work <name>` |
+| Talk to it | Its row → **Talk** | | `kt gems open <name>` |
+| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
+| Change model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
+| Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
+| Remove it | Its row → **Settings** → **Remove** | | `kt gems remove <name>` |
 
-## When a Gem wakes
+## When a Gems wakes
 
 There is always a next time, at the latest on the following day. The rhythm
 decides the usual times:
@@ -63,7 +63,7 @@ It also wakes when
 - an entry of its list is due, or a time it chose itself;
 - you put something on its list: about a minute later, once for several entries. While it
   rests, it reads them when the rest is over;
-- a creature writes to it. Every creature sees the Gems in `group_status` and
+- a creature writes to it. Every creature sees your Gems in `group_status` and
   reaches them with `group_send`;
 - you wake it.
 
@@ -71,12 +71,12 @@ A session you started yourself does not wake it. A wake that fails, for instance
 because the model cannot be reached, is tried again after 5, 30 and 120 minutes
 and then at the usual times.
 
-`kt gem rest Ruby` interrupts its work and that of the sessions it started, and
+`kt gems rest Ruby` interrupts its work and that of the sessions it started, and
 lets it sleep until the next morning.
 
 ## What it can do
 
-A Gem has seven tools for the whole KT: `kt_look` (what runs, what is saved, what
+A Gems has seven tools for the whole KT: `kt_look` (what runs, what is saved, what
 waits for an answer, the documentation, the settings, the tokens used, and which page
 you have open), `kt_start` (start or continue a session), `kt_send` (write to a
 creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
@@ -85,10 +85,10 @@ creatures, channels and wires), `kt_set` (change a setting you asked for),
 next time).
 Besides them it has the tools of the creature it is made from.
 
-Nothing in a Gem waits for you. Tool approval is off in its own session and in
+Nothing in a Gems waits for you. Tool approval is off in its own session and in
 those it starts; if you switch the `permgate` plugin on in one of them, it stays
 on. A question that you do not answer within 30 minutes closes, and the creature
-decides by itself. Approvals asked in your own sessions stay yours: a Gem neither
+decides by itself. Approvals asked in your own sessions stay yours: a Gems neither
 sees nor answers them.
 
 Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
@@ -97,7 +97,7 @@ in its prompt, not a lock.
 ## Ask it about KT
 
 "How do I add a model?", "Why does everything ask me first?", "Use this from my
-phone": a Gem looks it up in the documentation of your version, sees what is set
+phone": a Gems looks it up in the documentation of your version, sees what is set
 at the moment, and answers with both. Where you set something, it gives a link that
 opens the settings at that very place; in ktui and in chat apps it names the place.
 Keys, tokens and passwords it only knows as set or not set.
@@ -106,7 +106,7 @@ It can also show you: a frame goes around the button or field in the page you ha
 with a line of text, and moves on when you have done that step, into another part of the
 page too. Try "show me how to add my own provider". You do every step yourself; Esc,
 Close or a click beside the frame ends it. With no page open you get a link that
-begins it. The Gem sees which part of KT is open and which of these controls are in
+begins it. Your Gems sees which part of KT is open and which of these controls are in
 view, never what you type.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the
@@ -114,7 +114,7 @@ default model, the model for compaction, who writes summaries, how long log file
 options of tools and plugins, asking before changes, how many creatures a team may have,
 packages and the libraries they come from, MCP servers, drives, the places for computer
 use, updates, the process the creatures run in, whether KT starts when you log in, the
-desktop app, whether messages name the open file, the config of your creatures, and a Gem itself. Every open page and ktui follow
+desktop app, whether messages name the open file, the config of your creatures, and a Gems itself. Every open page and ktui follow
 within seconds; the desktop app takes over its own settings when its window is open. When
 something needs a restart of KT, it says so. It tells you what it was, what
 it is now and how to change it back, and its diary keeps both values. With accounts, it
@@ -126,27 +126,27 @@ An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT doe
 
 ## How it tells you
 
-What a Gem found out always stands in its diary. While KT is open or in the tray, a
+What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a
-click opens the Gem. Quiet hours hold results back until they are over. Both are in the
-last step of the setup and in the settings of the Gem, and so are the chat apps.
+click opens the Gems. Quiet hours hold results back until they are over. Both are in the
+last step of the setup and in its settings, and so are the chat apps.
 
-In the installed desktop app, closing the window leaves KT in the tray as long as a Gem
+In the installed desktop app, closing the window leaves KT in the tray as long as a Gems
 lives there. The setup also offers to start KT with the computer; later that is
 **Start at login** in [Settings → Desktop](desktop-app.md#tray-and-attention).
 
 With `kt app`, closing the window leaves KT running without a tray icon. Open it again
-with `kt app`, end it with **Quit KT** in the settings of the Gem or with
+with `kt app`, end it with **Quit KT** in the settings of your Gems or with
 `kt app --quit`.
 
 ## In Discord
 
-A Gem can be reached from Discord, through a bot that is yours. Discord
+A Gems can be reached from Discord, through a bot that is yours. Discord
 support comes with `kt-biome` (`kt install @kt-biome`, or **Install** in
-the settings of the Gem, under Chat apps).
+the settings of your Gems, under Chat apps).
 
 ```
-kt gem connect Ruby
+kt gems connect Ruby
 ```
 
 1. Open [Discord's page for bots](https://discord.com/developers/applications), sign
@@ -156,41 +156,41 @@ kt gem connect Ruby
    Content Intent" for the bot, so that it can read what you write.
 4. Open the invite link that KT shows, and add the bot to a server of yours. A server
    with nobody else in it is fine.
-5. The Gem greets you there with a direct message; answer it. In a channel write
+5. Your Gems greets you there with a direct message; answer it. In a channel write
    `@Ruby hi`.
 
 Every channel or direct message where you do step 5 becomes a **place**. There are two
 kinds; KT picks the likely one and you can change it:
 
 - `mine`: only for you. The whole conversation appears there, also what you write to
-  the Gem in KT, under your name. What the Gem does in its own wakes stays in its
+  your Gems in KT, under your name. What it does in its own wakes stays in its
   diary; its results come at the time they would ring.
-- `group`: others read along. The conversation with you never appears there. The Gem
+- `group`: others read along. The conversation with you never appears there. The Gems
   reads what is written, and speaks only when it wants to say something there.
 
 You are heard everywhere, others only where you add them, and in a group you can let
 everybody be heard. Who is not heard gets no answer.
 
 ```
-kt gem chat Ruby                                 # the places, and who is heard
-kt gem chat Ruby --place work --hear Eve         # Eve wrote there and may be heard
-kt gem chat Ruby --place work --everybody on
-kt gem chat Ruby --place ruby --kind mine
-kt gem chat Ruby --place work --collect 30       # wait 30 s for more words
-kt gem chat Ruby --place work --typing off
-kt gem chat Ruby --disconnect Rubybot            # removes the bot and its token
+kt gems chat Ruby                                 # the places, and who is heard
+kt gems chat Ruby --place work --hear Eve         # Eve wrote there and may be heard
+kt gems chat Ruby --place work --everybody on
+kt gems chat Ruby --place ruby --kind mine
+kt gems chat Ruby --place work --collect 30       # wait 30 s for more words
+kt gems chat Ruby --place work --typing off
+kt gems chat Ruby --disconnect Rubybot            # removes the bot and its token
 ```
 
-Messages that come close together get one answer. In a place that is `mine` the Gem
+Messages that come close together get one answer. In a place that is `mine` your Gems
 waits until nothing has come for 2 seconds, and longer while you are typing; a group is
-collected for 10 seconds. The app shows that the Gem is typing from the moment it starts
+collected for 10 seconds. The app shows that it is typing from the moment it starts
 to work; in a group only when somebody has spoken to it.
 
 What you write while KT is off is read when it starts. When the model is away, the bot
-says so once and answers as soon as it is back. Pictures the Gem makes come with its
+says so once and answers as soon as it is back. Pictures it makes come with its
 answer, files up to 10 MB.
 
-The Gem sees emoji of servers, stickers and GIFs as pictures, each one once in a
+It sees emoji of servers, stickers and GIFs as pictures, each one once in a
 conversation; a model without pictures reads their names. It can write the emoji of the
 servers its bot is in, and those you upload for the bot on Discord's page, by name:
 `:hypercat:` arrives as the emoji. It can also answer with a reaction. Your reactions
@@ -207,7 +207,7 @@ Telegram support comes with `kt-biome` too. The connection goes out from
 your computer; no public address is needed.
 
 ```
-kt gem connect Ruby --app telegram
+kt gems connect Ruby --app telegram
 ```
 
 1. Open [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot` and answer its
@@ -219,22 +219,22 @@ kt gem connect Ruby --app telegram
 4. For a group, open the second link and choose the group. A topic of a group is a place
    of its own.
 
-Places, who is heard and `kt gem chat` work as in Discord. What differs:
+Places, who is heard and `kt gems chat` work as in Discord. What differs:
 
-- What you write to the Gem in KT appears as a quote under your name, sent by the bot.
+- What you write to it in KT appears as a quote under your name, sent by the bot.
 - Telegram does not tell bots that somebody is typing, and does not let them look back:
   when the connection breaks while an answer is sent, it can arrive twice.
 - What you write while KT is off is kept by Telegram for 24 hours.
-- The Gem can send files up to 50 MB and read files up to 20 MB.
+- It can send files up to 50 MB and read files up to 20 MB.
 - The bot cannot write first: press **Start**.
-- The Gem can write the custom emoji that people used in its chats. They are drawn when
+- It can write the custom emoji that people used in its chats. They are drawn when
   the account that made the bot has Telegram Premium; otherwise the ordinary emoji
   appears. In a group it hears of reactions only as an administrator.
 - A bot has one reader. Use one that no other program uses.
 
 ## Settings
 
-`kt gem set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
+`kt gems set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
 `looks_after` (folders to pay special attention to), `creature` and `model`:
 
 | Setting | Default | Meaning |
@@ -261,9 +261,9 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
 
 ## Where it is kept
 
-A Gem is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
+A Gems is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
-ordinary session, which History shows with the mark of the Gem. `kt gem remove` deletes the folder and leaves every session.
+ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session.
 
 With accounts on, every account has its own Gems. On a
 [laboratory](laboratory.md) host they live on the host and look after the sessions
@@ -271,5 +271,5 @@ there, not after those of the workers.
 
 ## See also
 
-- [`kt gem`](../reference/cli.md#gems-kt-gem)
+- [`kt gems`](../reference/cli.md#gems-kt-gems)
 - [HTTP API](../reference/http.md#gems)

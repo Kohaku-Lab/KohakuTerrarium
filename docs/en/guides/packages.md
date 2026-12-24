@@ -140,7 +140,7 @@ constrained to the versions the running release already ships. Pass
 Beyond `tools`, `plugins`, and `llm_presets`, packages can now contribute:
 
 - `io:`: package-resolved input/output module classes
-- `chat_apps:`: chat apps through which a Gem is reached ([Custom modules](custom-modules.md#chat-apps), new in 3.0)
+- `chat_apps:`: chat apps through which a Gems is reached ([Custom modules](custom-modules.md#chat-apps), new in 3.0)
 - `triggers:`: package-resolved trigger classes
 - `skills:`: procedural skill bundles (`SKILL.md`) discoverable by creatures
 - `commands:`: controller `##name##` commands

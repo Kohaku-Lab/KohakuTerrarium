@@ -232,7 +232,7 @@ it("says in an app without a tray that KT goes on without its window", async () 
   await open()
   await step(4)
   await flushPromises()
-  expect(part("gem-app-stays").text()).toContain("KT keeps running, so your Gem")
+  expect(part("gem-app-stays").text()).toContain("KT keeps running, and your Gems")
   expect(wrapper.text()).not.toContain("Notifications need KT to be open")
   // Nothing lives yet that would go on.
   expect(part("gem-quit-app").exists()).toBe(false)
@@ -241,7 +241,7 @@ it("says in an app without a tray that KT goes on without its window", async () 
   wrapper = mount(AppStays, { props: { way: "window" }, global: { plugins: [ElementPlus] } })
   await flushPromises()
   await part("gem-quit-app").trigger("click")
-  expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gem sleeps.*Quit\?/))
+  expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gems sleeps.*Quit\?/))
 })
 
 it("speaks of no branch where no project is in a git folder", async () => {

@@ -17,6 +17,7 @@
               <span class="min-w-0 flex flex-wrap gap-x-2 [&>*]:[overflow-wrap:anywhere]">
                 <span class="font-mono">{{ item.label }}</span>
                 <span v-if="item.detail" class="text-warm-500">{{ item.detail }}</span>
+                <span v-if="item.brought" class="text-warm-500">{{ t("audit.brought") }}</span>
               </span>
               <KButton v-if="ITEM_FIXES[finding.fix]" class="ml-auto shrink-0" size="sm" variant="ghost" :disabled="busy" :data-fix="finding.fix" @click="run(ITEM_FIXES[finding.fix], finding, item)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
             </li>

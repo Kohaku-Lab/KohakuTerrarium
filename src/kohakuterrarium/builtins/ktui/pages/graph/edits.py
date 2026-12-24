@@ -126,11 +126,27 @@ class GraphEdit:
     # -- channels -------------------------------------------------------
 
     async def add_channel(self, name: str) -> None:
-        graph_id = self._graph.graph_id
+        """A channel on which every creature that is there sends and listens."""
+        graph = self._graph
+        graph_id, entries = graph.graph_id, self.shell.entries
+        members = [entries[cid] for cid in graph.creature_ids if cid in entries]
         await self.shell.engine.add_channel(graph_id, name, "")
-        self._made(
-            say("#{name} is ready", name=name), lambda: self._take_back(graph_id, name)
-        )
+        text = say("#{name} is ready", name=name)
+        self.changes.append(Change(text, lambda: self._take_back(graph_id, name)))
+        missing = []
+        for entry in sorted(members, key=lambda e: e.view.name):
+            if absence_of(entry.creature) is not None:
+                missing.append(entry.view.name)
+                continue
+            for direction in (SEND, LISTEN):
+                await self._wire(entry.creature.creature_id, name, direction, True)
+        if missing:
+            text = say(
+                "#{name} is ready, without {missing}: not connected now",
+                name=name,
+                missing=", ".join(missing),
+            )
+        self.shell.app.notify(text, "success")
 
     async def _take_back(self, graph_id: str, name: str) -> None:
         channel = self.shell.engine.channel(graph_id, name)

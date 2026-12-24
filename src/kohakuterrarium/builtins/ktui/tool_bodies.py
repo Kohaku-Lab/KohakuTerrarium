@@ -7,6 +7,7 @@ are drawn in half blocks."""
 import base64
 import binascii
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,8 @@ from kohakuterrarium.llm.media.reference import (
 DIFF_LINES = 80
 # tools whose result is the message they sent
 SENDS = ("send_channel", "group_send")
+# how a canvas call names the version it kept
+_VERSION = re.compile(r"\w+ \S+ (is now )?version \d")
 
 
 def tool_body(name: str, args: Any, output: str) -> Component | None:
@@ -77,14 +80,26 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
     return None
 
 
-def tool_summary(name: str, args: Any, output: str) -> str:
+def tool_summary(
+    name: str, args: Any, output: str, place: "MediaPlace | None" = None
+) -> str:
     """What the folded cell of a finished call says; its title names the receiver."""
+    if name == "canvas" and _made_pearl(args, output):
+        if place is not None and place.server:
+            return say("to see it: {url}", url=place.server)
+        return say("to see it: {command}, then Library → Pearls", command="kt serve")
     if name in SENDS and isinstance(args, dict) and args.get("message"):
         message, note = str(args["message"]), _sent(output).get("note")
         if note:
             return f"{one_line(message, 40)} · {one_line(str(note), 50)}"
         return one_line(message, 80)
     return result_summary(output)
+
+
+def _made_pearl(args: Any, output: str) -> bool:
+    """Whether a canvas call kept a new version of a pearl."""
+    action = args.get("action") if isinstance(args, dict) else ""
+    return action in ("make", "edit") and bool(_VERSION.match(output))
 
 
 def _sent(output: str) -> dict[str, Any]:

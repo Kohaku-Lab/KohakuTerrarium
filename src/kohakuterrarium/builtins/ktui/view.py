@@ -595,7 +595,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
-        summary = one_line(error, 70) if error else tool_summary(name, args, output)
+        summary = (
+            one_line(error, 70)
+            if error
+            else tool_summary(name, args, output, self.media)
+        )
         if cell is None:
             self._runs.done(job_id)
         if cell is None:

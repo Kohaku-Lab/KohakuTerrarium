@@ -106,7 +106,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | Key | Does |
 | --- | --- |
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
-| `n`, `a` | A new channel, a new creature. |
+| `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
 | `m`, `t` | The creature's model; stop it or start it again. |
 | `e` | Change the channel, or how many creatures this one may spawn. |
 | `x` | Remove the creature or the channel. |
@@ -137,12 +137,13 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/config` | The settings. |
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. |
+| `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns; copy the last reply. |
 | `/logs` | The newest log lines. |
 | `/invite` | Invite an agent from outside KT. |
-| `/gem` | How to set up a [Gem](gems.md), a creature that looks after your whole KT. |
+| `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
 ## Language

@@ -138,7 +138,7 @@ class GemSession:
             try:
                 session = await resume_session(self._service, saved, restore_runs=False)
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
-                logger.exception("The session of a Gem cannot be loaded", gem=path)
+                logger.exception("The session of a Gems cannot be loaded", gem=path)
                 self._replaced = f"its session could not be loaded ({exc})"
             else:
                 await self._enter(session.session_id)
