@@ -36,7 +36,7 @@ GOES_ON_HERE = "goes_on_here"
 NEW_CONVERSATION = "new_conversation"
 
 # ``count`` pictures were left out of what the model gets: ``service`` refused them and
-# ``said`` why.
+# ``said`` why. The model is that of the creature, or of its sub-agent ``subagent``.
 PICTURE_LEFT_OUT = "picture_left_out"
 
 # The creature works without the MCP server ``server``: ``error`` says why.
@@ -167,8 +167,11 @@ def file_note_text(note: dict) -> str:
             count, said = note["count"], note.get("said")
             what = "a picture" if count == 1 else f"{count} pictures"
             why = f" It said: {said}" if said else ""
+            who = (
+                f"sub-agent {agent}" if (agent := note.get("subagent")) else "creature"
+            )
             return (
-                f"{note['service']} refused {what}, so the creature goes on without "
+                f"{note['service']} refused {what}, so the {who} goes on without "
                 f"{'it' if count == 1 else 'them'}.{why}"
             )
         case "mcp_missing":

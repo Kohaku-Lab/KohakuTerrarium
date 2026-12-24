@@ -884,6 +884,7 @@ describe("a call that a service refused", () => {
     expect(fileNoteText(t, picture)).toContain(
       t("chat.refused.said", { service: "acme", said: "Invalid image." }),
     )
+    expect(fileNoteText(t, { ...picture, subagent: "explore" })).toContain("explore")
     useLocaleStore().locale = "en"
   })
 })

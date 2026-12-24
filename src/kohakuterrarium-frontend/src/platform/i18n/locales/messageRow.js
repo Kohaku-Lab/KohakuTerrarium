@@ -72,6 +72,8 @@ export default {
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
+      `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
     "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
@@ -172,6 +174,8 @@ export default {
     "chat.fileNote.newConversation":
       "這個生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
     "chat.fileNote.mcpMissing": "這個生物現在沒有 MCP 伺服器「{server}」可用。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
@@ -268,6 +272,8 @@ export default {
     "chat.fileNote.newConversation":
       "这个生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
     "chat.fileNote.mcpMissing": "这个生物现在没有 MCP 服务器“{server}”可用。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
@@ -370,6 +376,8 @@ export default {
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.pictureLeftOut":
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはそれなしで続けます。",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
     "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
@@ -473,6 +481,8 @@ export default {
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.pictureLeftOut":
       "{service}에서 사진 {count}장을 거부해 크리처가 그것 없이 계속합니다.",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
     "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
@@ -579,6 +589,8 @@ export default {
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
+      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
     "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",

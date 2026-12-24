@@ -15,6 +15,7 @@ from kohakuterrarium.core.agent.mcp import (
     register_tools_for_servers,
 )
 from kohakuterrarium.core.agent.mcp_start import McpStart
+from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.compact.manager import (
     CompactConfig,
@@ -188,6 +189,7 @@ class AgentStartupMixin:
             )
 
         self.subagent_manager._on_tool_activity = _on_sa_tool_activity
+        self.subagent_manager.on_note = lambda note: tell_note(self.output_router, note)
 
     def _inject_mcp_tools_into_prompt(self) -> None:
         """Offer the connected servers: their meta-tools and the prompt section."""

@@ -22,6 +22,10 @@ LEFT_OUT = (
     "{service} refused {n} picture, so the creature goes on without it.",
     "{service} refused {n} pictures, so the creature goes on without them.",
 )
+LEFT_OUT_BY = (
+    "{service} refused {n} picture, so the sub-agent {agent} goes on without it.",
+    "{service} refused {n} pictures, so the sub-agent {agent} goes on without them.",
+)
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
@@ -51,7 +55,10 @@ def _answering(note: Mapping[str, Any]) -> Iterator[str]:
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
-    yield many(note["count"], *LEFT_OUT, service=service)
+    if agent := note.get("subagent"):
+        yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
+    else:
+        yield many(note["count"], *LEFT_OUT, service=service)
     if reason:
         yield say("{service} said: {said}", service=service, said=reason)
 

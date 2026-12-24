@@ -106,6 +106,20 @@ WORDS = {
         "{service}에서 사진 {n}장을 거부해 크리처가 그것들 없이 계속합니다.",
         "{service} hat {n} Bilder abgelehnt, darum macht die Kreatur ohne sie weiter.",
     ),
+    "{service} refused {n} picture, so the sub-agent {agent} goes on without it.": (
+        "{service} 拒絕了 {n} 張圖片，所以子代理 {agent} 略過它繼續做下去。",
+        "{service} 拒绝了 {n} 张图片，所以子代理 {agent} 跳过它继续做下去。",
+        "{service} が画像 {n} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+        "{service}에서 사진 {n}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+        "{service} hat {n} Bild abgelehnt, darum macht der Subagent {agent} ohne es weiter.",
+    ),
+    "{service} refused {n} pictures, so the sub-agent {agent} goes on without them.": (
+        "{service} 拒絕了 {n} 張圖片，所以子代理 {agent} 略過它們繼續做下去。",
+        "{service} 拒绝了 {n} 张图片，所以子代理 {agent} 跳过它们继续做下去。",
+        "{service} が画像 {n} 枚を拒否したため、サブエージェント {agent} はそれらなしで続けます。",
+        "{service}에서 사진 {n}장을 거부해 서브 에이전트 {agent}이(가) 그것들 없이 계속합니다.",
+        "{service} hat {n} Bilder abgelehnt, darum macht der Subagent {agent} ohne sie weiter.",
+    ),
     "This creature works without the MCP server “{server}”.": (
         "這個生物現在沒有 MCP 伺服器「{server}」可用。",
         "这个生物现在没有 MCP 服务器“{server}”可用。",

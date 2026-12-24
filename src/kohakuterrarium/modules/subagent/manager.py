@@ -68,6 +68,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         self._on_complete: Callable[[Any], None] | None = None
         self._on_tool_activity: Callable[[str, str, str, str], None] | None = None
+        self.on_note: Callable[[dict[str, Any]], None] | None = None
         self._parent_executor: Any = None
         self._host_agent: Any = None
         self._capture_context: Any = None
@@ -294,6 +295,9 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 parent_cb(sa_name, activity_type, tool_name, detail, sa_job_id, extra)
 
             subagent.on_tool_activity = _forward_activity
+
+        if audience == "controller":
+            subagent.on_note = self.on_note
 
         known = getattr(self._host_agent, "known_files", None)
         if snapshot is None:

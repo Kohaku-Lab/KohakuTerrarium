@@ -19,7 +19,8 @@ export function fileNoteText(t, note) {
     return t(note.elsewhere ? "chat.fileNote.newElsewhere" : "chat.fileNote.newConversation")
   }
   if (note.kind === "picture_left_out") {
-    const left = t("chat.fileNote.pictureLeftOut", { service: note.service, count: note.count })
+    const named = { service: note.service, count: note.count, agent: note.subagent }
+    const left = t(`chat.fileNote.pictureLeftOut${note.subagent ? "By" : ""}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
   }
   if (note.kind === "mcp_missing") {

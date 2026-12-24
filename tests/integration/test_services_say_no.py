@@ -1,7 +1,7 @@
 """Integration test for services other than the creature's model that say no.
 
 A person works with a creature over HTTP while its web search has no key, two MCP
-servers cannot be used, a picture is refused and the model for compactions and
+servers cannot be used, pictures are refused and the model for compactions and
 summaries has the wrong key. Each of these is told as what it means, and the creature
 goes on. All services are servers of the test on this computer.
 """
@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
@@ -74,12 +75,14 @@ def _clerk(root: Path, door: str) -> Path:
         "system_prompt": "You help.",
         "controller": {"llm": "acme/think", "tool_format": "native"},
         "tools": [
+            {"name": "read", "type": "builtin"},
             {
                 "name": "web_search",
                 "type": "builtin",
                 "options": {"backend": "deepseek"},
-            }
+            },
         ],
+        "subagents": [{"name": "explore", "type": "builtin"}],
         "compact": {"keep_recent_turns": 1},
         "history": {
             "embedding": {
@@ -177,6 +180,24 @@ def test_the_work_goes_on_and_says_what_was_refused(client, closed_door, tmp_pat
         assert (left_out["count"], left_out["service"]) == (1, "acme")
         assert left_out["said"] == "Invalid image data."
         assert left_out["turn_index"] == 2
+
+        # So is one that a sub-agent looked at, and the line names the sub-agent.
+        Image.new("RGB", (8, 8)).save(tmp_path / "plan.png")
+        look = {"task": "Look at plan.png", "run_in_background": False}
+        model.script.extend(
+            [
+                Answer(call=("explore", look)),
+                Answer(call=("read", {"path": str(tmp_path / "plan.png")})),
+                Answer(status=400, error={"message": "Invalid image data."}),
+                Answer("The plan cannot be seen."),
+                Answer("Nobody could see it."),
+            ]
+        )
+        said = _posted(client, f"{clerk}/chat", {"message": "And the plan?"})
+        assert said["response"] == "Nobody could see it."
+        by_creature, by_subagent = notes("picture_left_out")
+        assert "subagent" not in by_creature
+        assert (by_subagent["subagent"], by_subagent["count"]) == ("explore", 1)
 
         def compacted() -> None:
             for number in range(3):

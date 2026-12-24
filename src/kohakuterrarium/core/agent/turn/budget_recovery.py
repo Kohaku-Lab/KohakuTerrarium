@@ -93,23 +93,26 @@ def repair_controller(agent: Any, repair: ContextRepair) -> int:
         return 0
     changed = apply_context_repair(controller.conversation, repair)
     if changed and repair.kind == "strip_media":
-        _tell_left_out(agent, changed, repair.reason)
+        router = getattr(agent, "output_router", None)
+        if router is not None:
+            tell_note(router, picture_note(agent.llm, changed, repair.reason))
     return changed
 
 
-def _tell_left_out(agent: Any, count: int, reason: str) -> None:
-    """Tell the user that the model goes on without pictures its service refused."""
-    router = getattr(agent, "output_router", None)
-    if router is None:
-        return
-    identity = model_identity_for(agent.llm)
+def picture_note(llm: Any, count: int, reason: str) -> dict[str, Any]:
+    """The note that ``llm`` goes on without ``count`` pictures its service refused."""
+    identity = model_identity_for(llm)
     service = info(identity.provider or identity.provider_name or "").name
-    note = {
+    return {
         "kind": PICTURE_LEFT_OUT,
         "count": count,
-        "service": service or type(agent.llm).__name__,
+        "service": service or type(llm).__name__,
         "said": said_words(reason),
     }
+
+
+def tell_note(router: Any, note: dict[str, Any]) -> None:
+    """Show ``note`` as a line of the session and keep it in the log."""
     router.notify_activity(FILE_NOTE, file_note_text(note), metadata={"note": note})
 
 
