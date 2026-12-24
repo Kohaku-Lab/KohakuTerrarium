@@ -4,7 +4,6 @@ import asyncio
 import importlib.util
 import json
 import os
-import shlex
 import shutil
 import signal
 import subprocess
@@ -15,9 +14,11 @@ from pathlib import Path
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.linux.bundle import SYSTEM
+from kohakuterrarium.computer.linux.direct.xlib import XlibPackage
 from kohakuterrarium.computer.linux.names import desk_name, time_zone
 from kohakuterrarium.computer.linux.screen import USERS_LINUX, LinuxScreen
 from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
     NOT_HERE,
     READY,
     SETTING_UP,
@@ -45,7 +46,7 @@ PROGRAMS = {
 }
 # Kept from the environment of KohakuTerrarium; the rest may hold keys.
 KEPT = ("PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "SHELL")
-READER_MB = 110
+SIZE_MB = 110
 FIRST_DISPLAY = 70
 END_S = 5.0
 SAID_CHARS = 400
@@ -53,7 +54,8 @@ SAID_CHARS = 400
 
 class DirectPlace:
     """Each desk is a screen with a home folder of its own; nothing keeps its programs
-    from the user's files. Only what reads words is set up."""
+    from the user's files. Set up is only what the hand
+    needs to work and to read words; the programs come from the system."""
 
     id = "linux.direct"
 
@@ -67,12 +69,21 @@ class DirectPlace:
         return self._folder or config_path() / "computer" / "desks"
 
     @property
+    def hand_folder(self) -> Path:
+        """Where all that is set up lies."""
+        return self.folder / "hand"
+
+    @property
+    def xlib(self) -> XlibPackage:
+        return XlibPackage(self.hand_folder)
+
+    @property
     def reader(self) -> ReaderPackage:
-        return ReaderPackage(self.folder / "reader")
+        return ReaderPackage(self.hand_folder)
 
     @property
     def features(self) -> Features:
-        return replace(USERS_LINUX, installs=self.reader.there)
+        return replace(USERS_LINUX, installs=self.xlib.there or self.reader.there)
 
     async def state(self) -> PlaceState:
         if not sys.platform.startswith("linux"):
@@ -85,16 +96,18 @@ class DirectPlace:
                 f"sudo apt-get install -y {packages}"
             )
             return PlaceState(NOT_HERE, "programs_missing", detail)
-        if importlib.util.find_spec("Xlib") is None:
-            python = shlex.quote(sys.executable)
-            detail = f"python-xlib is missing: {python} -m pip install python-xlib"
-            return PlaceState(NOT_HERE, "xlib_missing", detail)
+        works = self._has_xlib()
         if self._work.running:
             stage = self._work.stage
-            return PlaceState(SETTING_UP, "installing", stage, usable=True)
+            return PlaceState(SETTING_UP, "installing", stage, usable=works)
+        if not works:
+            return PlaceState(CAN_SET_UP, "hand_missing", self._work.fault, SIZE_MB)
         if self.reader.there or runtime_for_here() is None:
             return PlaceState(READY)
-        return PlaceState(READY, "reader_missing", self._work.fault, READER_MB)
+        return PlaceState(READY, "reader_missing", self._work.fault, SIZE_MB)
+
+    def _has_xlib(self) -> bool:
+        return self.xlib.there or importlib.util.find_spec("Xlib") is not None
 
     async def set_up(self, report: Report) -> None:
         state = await self.state()
@@ -103,6 +116,8 @@ class DirectPlace:
         await self._work.run(self._set_up, report)
 
     async def _set_up(self, report: Report) -> None:
+        if not self._has_xlib():
+            await self.xlib.get(report)
         if (runtime := runtime_for_here()) is not None and not self.reader.there:
             await self.reader.get(runtime, report)
 
@@ -142,7 +157,7 @@ class DirectPlace:
     async def clear(self) -> None:
         for home in _homes(self.folder):
             await self.remove(home.name)
-        await asyncio.to_thread(self.reader.delete)
+        await asyncio.to_thread(shutil.rmtree, self.hand_folder, True)
 
     async def desks(self, sizes: bool = True) -> list[DeskInfo]:
         return await asyncio.to_thread(
@@ -166,6 +181,8 @@ class DirectPlace:
     def _environment(self, home: Path) -> dict[str, str]:
         kept = {name: os.environ[name] for name in KEPT if name in os.environ}
         run, code = home / "run", [SYSTEM.parents[3]]
+        if self.xlib.there:
+            code.append(self.xlib.path)
         if (reader := self.reader).there:
             code.append(reader.path)
             kept["KT_READER"] = str(reader.networks)

@@ -256,10 +256,13 @@ def _fill(store, turns=40):
             "a", "tool_call", {"call_id": f"j{turn}"}, turn_index=turn, branch_id=1
         )
         lineage.append((turn, 1))
+    for kind in CHILD_KINDS:
+        store.append_event("a", kind, {"job_id": "s1"}, turn_index=turns, branch_id=1)
     for kind, data in PEARL_EVENTS:
         store.append_event("a", kind, data, turn_index=turns, branch_id=1)
 
 
+CHILD_KINDS = ["subagent_call", "subagent_token_usage", "subagent_result"]
 APP = {"widget_id": "w1", "renderer": "kt.app"}
 PEARL_EVENTS = [
     ("widget", APP),
@@ -287,6 +290,7 @@ def test_pearl_events_are_found_without_reading_the_log(tmp_path):
             ("tool_result", None),
             ("pearl_version", None),
         ]
+        assert [event["type"] for event in store.subagent_events("a")] == CHILD_KINDS
     finally:
         store.close()
 
@@ -301,6 +305,7 @@ def _state(digest: EventDigest) -> tuple:
         digest.jobs,
         digest.compacts,
         digest.pearls,
+        digest.children,
         digest.questions,
         digest.apps,
         digest.calls,
@@ -452,7 +457,7 @@ def test_short_namespaces_are_not_persisted_and_readonly_never_writes(tmp_path):
     store.close()
     reader = SessionStore.open_readonly(path)
     try:
-        assert reader.event_digest("a").count == 25 + len(PEARL_EVENTS)
+        assert reader.event_digest("a").count == 25 + len(CHILD_KINDS + PEARL_EVENTS)
         reader.persist_digests()
         assert reader.state.get(digest_key("a")) is None
     finally:

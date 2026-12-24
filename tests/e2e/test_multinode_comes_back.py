@@ -5,24 +5,32 @@ is the model (``KT_TEST_LLM_SCRIPT``). The worker is in the middle of a long ans
 the cable is pulled. It ends the answer alone, while the user resumes the conversation on
 the host and says something else. Then the line is there again, with the same process or
 with one that was started anew. The user sees one conversation: their own part as before,
-one line about the other one, and that one whole on the branch the line names. If nothing
-was said on the host, the conversation goes on with the whole answer.
+one line about the other one, and that one whole on the branch the line names. A picture
+that the worker still had to send is "away" until then and there afterwards. If nothing
+was said on the host, the conversation goes on with the whole answer. Until something is
+said, a line tells who was answering.
 """
 
 import socket
 import threading
-from contextlib import contextmanager, suppress
+from contextlib import ExitStack, contextmanager, suppress
 
 import pytest
 
-from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.file_note import notes_at_their_turn
+from kohakuterrarium.session.history.replay import (
+    replay_conversation,
+    select_live_event_ids,
+)
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
 
 TOKEN = "for-this-test"
+PICTURE = b"drawn on the desk"
 STEPS = [f"step {n:02}, " for n in range(1, 31)]
 ASKED = ["Hi", "Hello.", "Do all the steps"]
 
@@ -104,8 +112,22 @@ class Chat:
         view = {int(turn): one for turn, one in page.get("branch_view", {}).items()}
         return _said(page["events"], view)
 
+    def _notes(self, kind: str) -> list[dict]:
+        page = self.page()
+        view = {int(turn): one for turn, one in page.get("branch_view", {}).items()}
+        live = select_live_event_ids(page["events"], branch_view=view)
+        shown = [e for e in page["events"] if e.get("event_id") in live]
+        rows = notes_at_their_turn(shown, view)
+        return [e for e in rows if e["type"] == "file_note" and e["kind"] == kind]
+
     def lines(self) -> list[dict]:
-        return [e for e in self.page()["events"] if e["type"] == "file_note"]
+        """The lines about what the desk did alone."""
+        return self._notes("away")
+
+    def left_by(self) -> list[tuple[str, bool]]:
+        """Who was answering the last question, and whether that may still come."""
+        assert not self._notes("cut_off"), "one line about it is enough"
+        return [(one["machine"], one["waits"]) for one in self._notes("answering")]
 
 
 def _has_all(desk: Kt) -> bool:
@@ -126,9 +148,9 @@ class Machines:
         self.worker = desk.start(*join)
         self.chat: Chat | None = None
 
-    def connected(self) -> bool:
+    def connected(self, name: str = "desk") -> bool:
         clients = self.server.get("/api/lab/status")["clients"]
-        return [one["node_id"] for one in clients] == ["desk"]
+        return name in [one["node_id"] for one in clients]
 
     def begin(self, folder) -> None:
         """Talk to a creature on the desk until its cable is pulled."""
@@ -148,10 +170,24 @@ class Machines:
         wait_until_sync(lambda: chat.shown() == ASKED, what="the question")
         self.cable.pull()
         wait_until_sync(lambda: not self.connected(), what="the desk to be away")
+        [path] = self.desk.sessions(".kohakutr")
+        artifacts_folder(path).mkdir(exist_ok=True)
+        (artifacts_folder(path) / "cat.png").write_bytes(PICTURE)
 
-    def resume_here(self) -> None:
+    def picture(self, name: str = "cat.png") -> bytes | str:
+        """What the page gets for a picture: its bytes, or why there are none."""
+        path = f"/api/sessions/{self.chat.session_id}/artifacts/{name}"
+        answer = self.server.http.get(path)
+        if answer.status_code == 200:
+            return answer.content
+        return answer.json().get("code") or "missing"
+
+    def resume_here(self, node: str = "_host") -> None:
         path = f"/api/sessions/{self.chat.session_id}/resume"
-        self.server.post(path, {"on_node": "_host"})
+        assert self.picture() == "away"
+        self.server.post(path, {"on_node": node})
+        assert (self.picture(), self.chat.shown()) == ("away", ASKED)
+        assert self.chat.left_by() == [("desk", True)]
 
     def come_back(self, *, restarted: bool = False) -> dict:
         """Plug the cable in once the desk ended the answer; the line about it."""
@@ -160,8 +196,11 @@ class Machines:
             self.worker.kill()
             self.worker = self.desk.start(*self._join)
         self.cable.plugged = True
+        wait_until_sync(self.connected, what="the desk", timeout=90)
+        wait_until_sync(lambda: self.picture() == PICTURE, what="the picture")
         wait_until_sync(self.chat.lines, what="the line", timeout=90)
         [line] = self.chat.lines()
+        assert (self.picture(), self.picture("dog.png")) == (PICTURE, "missing")
         return line
 
 
@@ -184,6 +223,7 @@ def _in_the_middle_of_an_answer(tmp_path, process="same"):
         address = ("--host", f"ws://127.0.0.1:{cable.port}", "--token", TOKEN)
         join = ("lab-client", *address, "--name", "desk")
         both = Machines(server, desk, cable, join)
+        both.door = f"ws://127.0.0.1:{door}"
         try:
             both.begin(folder)
             yield both
@@ -207,7 +247,7 @@ def test_a_conversation_that_went_on_at_both_ends_is_one(tmp_path, restarted, pr
         chat.say("Go on here")
         wait_until_sync(lambda: chat.shown()[-1] == "On the host now.", what="the host")
         here = chat.shown()
-        assert here[:3] == ASKED and "Go on here" in here
+        assert here[:3] == ASKED and "Go on here" in here and not chat.left_by()
 
         line = both.come_back(restarted=restarted)
         assert (line["machine"], line["turn"], line["messages"]) == ("desk", 2, 1)
@@ -227,11 +267,20 @@ def test_a_conversation_that_went_on_at_both_ends_is_one(tmp_path, restarted, pr
         )
 
 
-@pytest.mark.parametrize("again", [False, True], ids=["nothing", "answers again"])
-def test_the_host_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, again):
-    with _in_the_middle_of_an_answer(tmp_path) as both:
+@pytest.mark.parametrize(
+    ("again", "node"),
+    [(False, "_host"), (True, "_host"), (True, "shelf")],
+    ids=["nothing", "answers again", "answers again on a third machine"],
+)
+def test_it_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, again, node):
+    third = Kt(tmp_path / "shelf", ["On the host now."] * 3)
+    with _in_the_middle_of_an_answer(tmp_path) as both, ExitStack() as running:
         server, chat = both.server, both.chat
-        both.resume_here()
+        if node == "shelf":
+            join = ("lab-client", "--host", both.door, "--token", TOKEN)
+            running.enter_context(third.start(*join, "--name", node))
+            wait_until_sync(lambda: both.connected(node), what=node, timeout=90)
+        both.resume_here(node)
         if again:
             path = f"/api/sessions/{chat.session_id}/creatures/bay/regenerate"
             server.post(path, {})
@@ -239,11 +288,12 @@ def test_the_host_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, ag
                 lambda: chat.shown()[-1] == "On the host now.", what="the host"
             )
         here = chat.shown()
+        assert bool(chat.left_by()) == (not again)
 
         line = both.come_back()
         whole = [*ASKED, "".join(STEPS)]
         assert chat.shown() == (here if again else whole)
-        assert (line["here"] is not None) == again
+        assert (line["here"] is not None) == again and not chat.left_by()
         chat.say("And now?")
         wait_until_sync(
             lambda: chat.shown()[-2:] == ["And now?", "On the host now."],

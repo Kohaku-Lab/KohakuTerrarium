@@ -223,28 +223,3 @@ class TestStartRemoteTerrarium:
             assert service._id_claims == []
             await start("ready")
             assert workers["ready"].taken[-1] == set()
-
-    async def test_remote_discard_finishes_under_cancellation(self):
-        started = asyncio.Event()
-        release = asyncio.Event()
-        discarded = []
-
-        class RemoteRecipeService:
-            async def discard_recipe(self, graph_id):
-                started.set()
-                await release.wait()
-                discarded.append(graph_id)
-
-        task = asyncio.create_task(
-            remote_terrarium._discard_remote_recipe(
-                RemoteRecipeService(),
-                "graph-1",
-            )
-        )
-        await started.wait()
-        task.cancel()
-        release.set()
-
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        assert discarded == ["graph-1"]

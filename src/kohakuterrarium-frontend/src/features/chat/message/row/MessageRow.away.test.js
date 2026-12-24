@@ -83,6 +83,55 @@ describe("the messages of a creature whose machine is away", () => {
     expect(said()).toEqual(["file_note", "here"])
   })
 
+  describe("a question that the machine was answering", () => {
+    const at = { turn_index: 1, parent_branch_path: [] }
+    const ASKED = { ...at, type: "user_message", event_id: 1, branch_id: 1, content: "steps" }
+    const NOTE = { type: "file_note", event_id: 2, kind: "answering", machine: "desk" }
+    const CUT = [ASKED, { ...NOTE, turn: 1, branch: 1, waits: true }]
+    const AGAIN = { ...ASKED, event_id: 3, branch_id: 2 }
+    const AWAY = { type: "file_note", event_id: 4, kind: "away", machine: "desk", turn: 1 }
+    const roles = () => store.messagesByTab.far.map((one) => one.role)
+    const replay = (events, view = {}) => {
+      store.eventsByTab.far = events
+      store.branchViewByTab.far = view
+      store._rebuildMessages("far")
+    }
+
+    it("says so with a button that answers again, until something is said", async () => {
+      replay(CUT)
+      expect(roles()).toEqual(["user", "file_note"])
+      const line = row(1)
+      expect(line.text()).toContain("desk")
+      const again = vi.spyOn(store, "regenerateLastResponse").mockResolvedValue({})
+      await line.get("button").trigger("click")
+      expect(again.mock.calls).toEqual([[{ turnIndex: 1, tabId: "far" }]])
+
+      store.messagesByTab.far.push({ id: "c1", role: "command_result", content: "" })
+      await nextTick()
+      expect(line.get("article").element.style.display).toBe("")
+      store.messagesByTab.far.push({ id: "u2", role: "user", content: "never mind" })
+      await nextTick()
+      expect(line.get("article").element.style.display).toBe("none")
+    })
+
+    it("has no button where nothing can be answered", () => {
+      replay(CUT)
+      store.capabilitiesByTab = { far: { history_edit: false } }
+      expect(row(1).text()).toContain("desk")
+      expect(row(1).find("button").exists()).toBe(false)
+    })
+
+    it.each([
+      ["answered again here", [...CUT, AGAIN], { 1: 2 }, 0],
+      ["looked at again after that", [...CUT, AGAIN], { 1: 1 }, 1],
+      ["answered by the machine", [...CUT, AGAIN, { ...AWAY, here: null, there: 2 }], { 1: 1 }, 0],
+    ])("%s", (_name, events, view, lines) => {
+      replay(events, view)
+      const notes = store.messagesByTab.far.filter((one) => one.note?.kind === "answering")
+      expect(notes).toHaveLength(lines)
+    })
+  })
+
   it("keep an edit that was begun, and say that it waits", async () => {
     const w = row(0)
     await w.get('[aria-label="Edit and rerun message"]').trigger("click")

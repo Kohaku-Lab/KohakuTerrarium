@@ -23,6 +23,7 @@ node owns the creature (chat) or fan out across all nodes
 
 import asyncio
 from collections.abc import AsyncIterator, Callable, Collection
+from contextlib import suppress
 from functools import partial
 from typing import Any
 
@@ -504,6 +505,21 @@ class MultiNodeTerrariumService(
             await self._route_per_creature(
                 creature_id, lambda svc: svc.start_creature(creature_id)
             )
+
+    async def undo_start(self, creature_id: str) -> None:
+        """Take back a creature just added on a worker, with the session made for it.
+
+        One that is away, or too old to do that, removes the creature alone.
+        """
+        try:
+            await self._route_per_creature(
+                creature_id, lambda svc: svc.undo_start(creature_id)
+            )
+        except Exception:
+            with suppress(KeyError):  # it is not there any more
+                await self.remove_creature(creature_id)
+                return
+        self.forget_creature(creature_id)
 
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         waiting = await self.group.stop(creature_id)

@@ -7,8 +7,10 @@ from typing import Any
 from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.store.events.digest import COMPACT_TYPES
 from kohakuterrarium.session.unused import START_EVENTS
+from kohakuterrarium.terrarium.session.event_copy import comparable_event
 
 Pair = tuple[int, int]
 
@@ -61,8 +63,38 @@ class AwayBranch:
     parted: int | None = None
 
 
-def _identity(row: Mapping[str, Any]) -> tuple[Any, Any, Any]:
-    return row.get("event_id"), row.get("ts"), row.get("type")
+def _is_one(ours: Mapping[str, Any], theirs: Mapping[str, Any]) -> bool:
+    """Whether two rows with one id are the same row, and not one of each side."""
+    if any(ours.get(key) != theirs.get(key) for key in ("ts", "type")):
+        return False
+    return _said_by(ours) == _said_by(theirs)
+
+
+def _said_by(row: Mapping[str, Any]) -> Any:
+    # The path follows from the turn and its branch.
+    said = comparable_event(dict(row))
+    return json_safe({k: v for k, v in said.items() if k != "parent_branch_path"})
+
+
+def _shared_rows(ours: list[dict], theirs: list[dict]) -> tuple[list[int], list[dict]]:
+    """Where ``theirs`` has the rows both have, and those of ``ours``.
+
+    The first id that each side gave to a row of its own ends what they share.
+    """
+    held: dict[Any, list[dict]] = {}
+    for row in ours:
+        held.setdefault(row.get("event_id"), []).append(row)
+    places, shared = [], []
+    for at, row in enumerate(theirs):
+        event_id = row.get("event_id")
+        if event_id is None or event_id not in held:
+            continue
+        same = [one for one in held[event_id] if _is_one(one, row)]
+        if not same:
+            break
+        places.append(at)
+        shared += same
+    return places, shared
 
 
 def _pair(row: Mapping[str, Any]) -> Pair | None:
@@ -89,9 +121,7 @@ def _said_in(rows: Iterable[Mapping[str, Any]]) -> set[Pair]:
 
 def find_away_rows(name: str, ours: list[dict], theirs: list[dict]) -> AwayRows | None:
     """What ``theirs`` has after the last row both have; None when that says nothing."""
-    here = {_identity(row) for row in ours}
-    there = {_identity(row) for row in theirs}
-    common = [at for at, row in enumerate(theirs) if _identity(row) in here]
+    common, both_have = _shared_rows(ours, theirs)
     end = common[-1] + 1 if common else 0
     rows = [row for row in theirs[end:] if row.get("type") not in START_EVENTS]
     said = _said_in(rows)
@@ -109,9 +139,8 @@ def find_away_rows(name: str, ours: list[dict], theirs: list[dict]) -> AwayRows 
         if _pair(row) not in both or str(row.get("type")).startswith(_COMPACT)
     ]
     shared = [row["event_id"] for at in common if (row := theirs[at])]
-    own = _said_in(
-        row for row in ours if _identity(row) not in there and not _is_notice(row)
-    )
+    known = {id(row) for row in both_have}
+    own = _said_in(row for row in ours if id(row) not in known and not _is_notice(row))
     return AwayRows(name, rows, begun, index_parent_paths(theirs), shared, bool(own))
 
 

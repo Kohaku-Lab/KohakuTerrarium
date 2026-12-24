@@ -269,6 +269,14 @@ function onContextMenu(event) {
   top: 0.1875rem;
   right: calc(100% + 0.375rem);
 }
+/* Beside a long message of a narrow room there is no place for them. */
+@container (max-width: 45rem) {
+  .room-row--mine .room-acts {
+    top: auto;
+    right: 0;
+    bottom: calc(100% - 0.375rem);
+  }
+}
 .room-row:hover .room-acts,
 .room-acts:focus-within {
   opacity: 1;

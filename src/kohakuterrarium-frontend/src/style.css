@@ -3,7 +3,8 @@
 :root {
   /* Font families */
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  --font-mono:
+    "JetBrains Mono", "Fira Code", ui-monospace, Consolas, "DejaVu Sans Mono", sans-serif;
   --font-terminal:
     "Consolas NF", "CaskaydiaCove NF", "JetBrainsMono NF", "FiraCode NF", "Hack NF",
     "JetBrains Mono", "Fira Code", "Consolas", monospace;

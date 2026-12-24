@@ -503,6 +503,8 @@ over the connection the worker opened. No port has to be opened on a worker.
 
 - Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
   the host with the session's record. They stay visible while the worker is away.
+  One that had not been copied yet says that its machine is not connected, and
+  appears once the machine is back.
 - A picture that a message names by its path is read on the machine of its
   conversation, never from the host's disk. While that machine is away it says so.
 - When a session goes on on another machine, its pictures are there before its
@@ -581,6 +583,9 @@ comes back, it stops its copy and says so in its log. What it did alone becomes 
 of the same conversation, also when its process was ended meanwhile, and also when the
 session is stopped by then:
 
+- If the worker was in the middle of an answer, a line under your question says so (`bay was
+  answering this when it went out of reach.`) until an answer is there or something else is
+  said. **Answer again here** in the browser, or `/regen` in a terminal, does not wait for it.
 - When the conversation went on elsewhere, that branch stays the shown one. A line at the
   place where the two parted says what happened (`bay went on by itself from 14:02 to
   14:40: 6 messages.`) and leads to the other branch and back: **Show them** and **Back**

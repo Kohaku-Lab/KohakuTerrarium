@@ -120,6 +120,14 @@ const VALUES_OF = {
   },
 }
 
+/** The title of a group, before labels that say too little without it. */
+const TITLES = {
+  logs: "settings.logs.title",
+  spawn: "settings.spawn.title",
+  "session-summary": "settings.sessionSummary.title",
+  "computer-places": "computer.places.title",
+}
+
 function valueText(id, value, t) {
   if (id === "look.language") return LOCALE_DISPLAY_NAMES[value] || value
   const key = VALUES_OF[id]?.[value] || VALUES[value]
@@ -127,9 +135,10 @@ function valueText(id, value, t) {
 }
 
 /** Whose value it is and which: `Ruby slots` of a Gem is `["Ruby", "slots"]`. */
-function ownerAndKey(setting, name) {
+function ownerAndKey(setting, name, t) {
   const at = setting === "gems" ? name.lastIndexOf(" ") : -1
-  return at < 0 ? ["", name] : [name.slice(0, at), name.slice(at + 1)]
+  if (at >= 0) return [name.slice(0, at), name.slice(at + 1)]
+  return [TITLES[setting] ? t(TITLES[setting]) : "", name]
 }
 
 /** One `set` entry of a diary or a timeline, `label: old → new` for each value. */
@@ -137,9 +146,10 @@ export function changedText(entry, t) {
   if (!entry.changes) return entry.text
   return entry.changes
     .map(({ name, was, now }) => {
-      const [owner, key] = ownerAndKey(entry.setting, name)
+      const [owner, key] = ownerAndKey(entry.setting, name, t)
       const id = `${entry.setting}.${key}`
-      const label = LABELS[id] ? [owner, t(LABELS[id])].filter(Boolean).join(" · ") : name
+      const own = LABELS[id] ? t(LABELS[id]) : name
+      const label = LABELS[id] ? [...new Set([owner, own])].filter(Boolean).join(" · ") : name
       return `${label}: ${valueText(id, was, t)} → ${valueText(id, now, t)}`
     })
     .join("; ")

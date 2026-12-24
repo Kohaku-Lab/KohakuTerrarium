@@ -10,7 +10,7 @@
     <footer class="h-6 shrink-0 flex items-center gap-3 px-2 text-[10px] font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
       <span class="flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full" :class="wsDot" />{{ wsLabel }}</span>
       <span class="shrink-0">{{ t("graph.summary.counts", view.projection.stats) }}</span>
-      <span v-if="view.projection.stats.hosts > 1" class="shrink-0">{{ t("graph.summary.hosts", { n: view.projection.stats.hosts }) }}</span>
+      <span v-if="view.projection.stats.hosts > 1" class="shrink-0">{{ t("lab.count.machines", { n: view.projection.stats.hosts }) }}</span>
       <span v-if="view.layoutInfo && view.view !== 'bus'" class="min-w-0 truncate" :title="layoutTitle">{{ t("graph.summary.layout", { name: view.layoutInfo.chosen, crossings: view.layoutInfo.metrics.crossings, hits: view.layoutInfo.metrics.nodeHits, labels: view.layoutInfo.metrics.labelHits ?? 0 }) }}</span>
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>

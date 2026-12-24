@@ -1500,7 +1500,6 @@ export default {
   "graph.section.members": "Members",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures} creature${creatures === 1 ? "" : "s"} · ${busy} working · ${channels} channel${channels === 1 ? "" : "s"} · ${wires} wire${wires === 1 ? "" : "s"}`,
-  "graph.summary.hosts": ({ n }) => `${n} host${n === 1 ? "" : "s"}`,
   "graph.summary.sample": "sample data",
   "graph.summary.sampleData": "sample",
   "graph.summary.keys": "drag a port to connect · Del remove · Enter chat · F fit · / search",
@@ -1534,7 +1533,7 @@ export default {
   "graph.toolbar.add": "Add",
   "graph.groupBy.auto": "Group: auto",
   "graph.groupBy.none": "Group: none",
-  "graph.groupBy.host": "Group: host",
+  "graph.groupBy.host": "Group: machine",
   "graph.groupBy.session": "Group: session",
   "graph.layer.channels": "Channels",
   "graph.layer.wires": "Wires",

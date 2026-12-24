@@ -181,7 +181,7 @@ class MessageActions:
         everything: bool = False,
     ) -> None:
         """The creature's transcript again from history, on the branch now selected: its
-        last turns (a re-run from an older message, or ``everything``: all of it)."""
+        last turns, those before a re-run message, or ``everything``."""
         view = entry.view
         used, view.usage = view.usage, Usage(model=view.usage.model)
         view.reset(self.shell.chrome.chatting)
@@ -191,7 +191,7 @@ class MessageActions:
             branch_view=shown_branches(entry.agent),
             until=until,
             dividers=False,
-            last_turns=None if (everything or until) else RESUME_TURNS,
+            last_turns=None if everything else RESUME_TURNS,
         )
         # What was used stays; what fills the context is that of the branch.
         if used.tokens_in or used.tokens_out:

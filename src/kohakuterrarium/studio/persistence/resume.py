@@ -21,6 +21,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.unanswered import cut_short, note_unanswered
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
 from kohakuterrarium.studio.persistence.running import running_session
@@ -110,6 +111,8 @@ async def resume_session(
     owner = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
     from_worker = is_of_worker(owner)
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
+    connected = getattr(service, "connected_nodes", tuple)()
+    cut = await asyncio.to_thread(cut_short, path, HOST_NODE, connected)
     resumed = await job_here(
         service,
         "sessions.resume",
@@ -123,6 +126,7 @@ async def resume_session(
         closed_members=list(closed_members),
         from_worker=from_worker,
         ends=known,
+        cut=cut,
         apart=ids_taken(service, resumes=normalize_session_stem(path)),
     )
     session = Session(**resumed)
@@ -164,11 +168,13 @@ async def _resume(
     closed_members: Collection[str] = (),
     from_worker: bool = False,
     ends: Mapping[str, int] | None = None,
+    cut: Mapping[str, Any] | None = None,
     apart: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Adopt a saved session; no id that it gives is one of ``apart``.
 
-    ``ends`` counts the events it had until then.
+    ``ends`` counts the events it had until then. ``cut`` tells of the machine that
+    may have been answering then.
     """
     engine = as_engine(service)
     file = Path(path)
@@ -197,6 +203,8 @@ async def _resume(
     store = engine._session_stores.get(sid)
     if from_worker and store is not None:
         await store.run(take_from_worker, store.meta, ends)
+        if cut:
+            await store.run(note_unanswered, store, **cut)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {

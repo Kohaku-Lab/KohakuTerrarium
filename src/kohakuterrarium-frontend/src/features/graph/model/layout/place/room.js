@@ -63,19 +63,6 @@ export function closedPlace(nodes, id, shown) {
   return shown
 }
 
-/** How far all nodes `ids` lie from their closed places; null when they moved apart or one is opened. */
-export function sharedShift(closed, shown, ids) {
-  let shift = null
-  for (const id of ids) {
-    const [a, b] = [closed.get(id), shown.get(id)]
-    if (!a || !b || a.width !== b.width || a.height !== b.height) return null
-    const own = { x: b.x - a.x, y: b.y - a.y }
-    if (shift && (own.x !== shift.x || own.y !== shift.y)) return null
-    shift = own
-  }
-  return shift
-}
-
 const close = (a, b) => Math.abs(a - b) < 0.5
 
 /** How far a point on the rim of a closed node goes with the side it lies on. */

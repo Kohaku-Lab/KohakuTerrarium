@@ -8,6 +8,13 @@
     </div>
   </div>
   <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
+    <p v-if="madeForOther" class="m-0 mb-3 flex items-start gap-2 text-[12px] text-warm-500" :class="{ 'px-3 pt-3': contribution.kind !== 'settings' }" data-test="ext-made-for-other">
+      <span class="i-carbon-information mt-0.5 shrink-0" />
+      <span>
+        {{ t("extensions.madeForOther", { pkg, version: findPackage(pkg).version }) }}
+        <button type="button" class="text-iolite hover:underline" @click="openLibrary">{{ t("extensions.openLibrary") }}</button>
+      </span>
+    </p>
     <FrameHost v-if="contribution.isolation === 'frame'" :pkg="pkg" :contribution="contribution" :owner="owner" :inline="inline" />
     <div v-else-if="failure" class="kt-ext-notice !text-coral" data-test="ext-error">
       <span class="i-carbon-warning-alt" />
@@ -35,6 +42,7 @@ import { createOwnerClient } from "@/ext/host/ownerClient"
 import { useOwnerScope } from "@/ext/host/ownerScope"
 import { EXTENSION_INJECT_KEY, OWNER_INJECT_KEY } from "@/ext/sdk/keys"
 import { contributionComponents, contributionKey, findPackage, runtime } from "@/ext/host/state"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { editorApp, inEditor } from "@/platform/desktop/vscode/editor"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -59,6 +67,9 @@ const loadError = ref("")
 const failure = computed(() => renderError.value || loadError.value)
 const INLINE_KINDS = ["tool-renderer", "trigger-renderer", "message-renderer", "message-decorator", "graph-badge", "graph-panel"]
 const inline = computed(() => INLINE_KINDS.includes(props.contribution.kind))
+
+const madeForOther = computed(() => !inline.value && findPackage(props.pkg)?.fits === false)
+const openLibrary = () => useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "installed" })
 
 const owner = createOwnerClient(props.contribution.owner || `package:${props.pkg}`, useOwnerScope())
 provide(OWNER_INJECT_KEY, owner)

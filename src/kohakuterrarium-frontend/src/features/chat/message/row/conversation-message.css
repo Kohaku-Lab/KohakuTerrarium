@@ -125,9 +125,7 @@
   max-height: 15rem;
   overflow-y: auto;
   color: var(--kt-conversation-reasoning-text);
-  font-family:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
 }
 
@@ -338,7 +336,6 @@
 }
 
 .kt-conversation-file-note__go {
-  margin-inline-start: 0.5rem;
   padding: 0;
   border: 0;
   background: none;
@@ -366,7 +363,7 @@
 
 .kt-conversation-file {
   color: var(--kt-conversation-muted);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
 }
 

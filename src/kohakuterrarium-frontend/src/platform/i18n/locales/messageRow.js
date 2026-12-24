@@ -45,6 +45,9 @@ export default {
     "chat.row.compacted": "Context Compacted (round {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} message${count === 1 ? "" : "s"} summarized`,
+    "chat.fileNote.answering": "{machine} was answering this when it went out of reach.",
+    "chat.fileNote.answerWaits": "If it finishes, the answer comes when it is back.",
+    "chat.fileNote.answerAgain": "Answer again here",
     "chat.fileNote.away": ({ machine, time, count }) =>
       `${machine} went on by itself (${time}): ${count} ${count === 1 ? "message" : "messages"}.`,
     "chat.fileNote.show": ({ count }) => (count === 1 ? "Show it" : "Show them"),
@@ -117,6 +120,9 @@ export default {
     "chat.compactSkip.error": "發生錯誤",
     "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
+    "chat.fileNote.answering": "{machine} 正在回答這則訊息時離線了。",
+    "chat.fileNote.answerWaits": "如果它答完了，重新連上後答案會出現在這裡。",
+    "chat.fileNote.answerAgain": "在這裡重新回答",
     "chat.fileNote.away": "{machine} 離線時自己繼續了對話（{time}）：{count} 則訊息。",
     "chat.fileNote.show": "顯示",
     "chat.fileNote.back": "返回",
@@ -185,6 +191,9 @@ export default {
     "chat.compactSkip.error": "发生错误",
     "chat.row.compacted": "上下文已压缩（第 {round} 次）",
     "chat.row.messagesCompacted": "已总结 {count} 条消息",
+    "chat.fileNote.answering": "{machine} 正在回答这条消息时离线了。",
+    "chat.fileNote.answerWaits": "如果它答完了，重新连上后答案会出现在这里。",
+    "chat.fileNote.answerAgain": "在这里重新回答",
     "chat.fileNote.away": "{machine} 离线时自己继续了对话（{time}）：{count} 条消息。",
     "chat.fileNote.show": "显示",
     "chat.fileNote.back": "返回",
@@ -254,6 +263,9 @@ export default {
     "chat.compactSkip.error": "エラーが発生しました",
     "chat.row.compacted": "コンテキストを圧縮しました（{round} 回目）",
     "chat.row.messagesCompacted": "{count} 件のメッセージを要約",
+    "chat.fileNote.answering": "{machine} はこのメッセージに回答している途中で接続が切れました。",
+    "chat.fileNote.answerWaits": "最後まで回答できていれば、つながり直したときに回答が届きます。",
+    "chat.fileNote.answerAgain": "ここで回答し直す",
     "chat.fileNote.away":
       "{machine} は離れている間も続けていました（{time}）：メッセージ {count} 件。",
     "chat.fileNote.show": "表示する",
@@ -325,6 +337,9 @@ export default {
     "chat.compactSkip.error": "오류 발생",
     "chat.row.compacted": "컨텍스트 압축됨({round}회차)",
     "chat.row.messagesCompacted": "메시지 {count}개 요약됨",
+    "chat.fileNote.answering": "{machine}이(가) 이 메시지에 답하는 중에 연결이 끊어졌습니다.",
+    "chat.fileNote.answerWaits": "답을 끝까지 마치면, 다시 연결될 때 그 답이 옵니다.",
+    "chat.fileNote.answerAgain": "여기서 다시 답하기",
     "chat.fileNote.away":
       "{machine}이(가) 떨어져 있는 동안 혼자 이어 갔습니다({time}): 메시지 {count}개.",
     "chat.fileNote.show": "보기",
@@ -400,6 +415,9 @@ export default {
     "chat.row.compacted": "Kontext verdichtet (Durchgang {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
+    "chat.fileNote.answering": "{machine} war dabei zu antworten, als die Verbindung abbrach.",
+    "chat.fileNote.answerWaits": "Wird sie fertig, kommt die Antwort, sobald sie wieder da ist.",
+    "chat.fileNote.answerAgain": "Hier neu antworten",
     "chat.fileNote.away": ({ machine, time, count }) =>
       `${machine} hat allein weitergemacht (${time}): ${count} ${count === 1 ? "Nachricht" : "Nachrichten"}.`,
     "chat.fileNote.show": "Anzeigen",

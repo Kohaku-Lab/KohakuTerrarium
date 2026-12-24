@@ -234,3 +234,42 @@ def test_a_hard_killed_writer_never_loses_an_acknowledged_record(tmp_path, kill_
         assert record["state"] == rs.STARTED
     finally:
         store.close(update_status=False)
+
+
+async def test_a_turn_that_broke_off_is_marked_once_under_its_own_text(
+    store, monkeypatch
+):
+    def boot(name, turn):
+        monkeypatch.setattr(rs, "BOOT_ID", name)
+        return SessionOutput("alice", store, _Agent(turn))
+
+    def told():
+        return [
+            (event["type"], event.get("kind"), event["turn_index"], event["branch_id"])
+            for event in store.get_events("alice")
+            if event["type"] in ("text_chunk", "file_note")
+        ]
+
+    output = boot("first", 3)
+    await output.on_processing_start()
+    await output.write("whole")
+    await output.on_processing_end()
+    await output.flush()
+    assert told() == [("text_chunk", None, 3, 1)]
+    # The process ends while the next answer is written.
+    output = boot("second", 4)
+    await output.on_processing_start()
+    await output.write("half an ans" * 60)
+    await output.drain()
+    broken = [("text_chunk", None, 4, 1), ("file_note", "cut_off", 4, 1)]
+    # It is opened again and again, also after the user was left to decide.
+    await boot("third", 5).flush()
+    assert told()[1:] == broken
+    rs.leave_to_user(store, "alice")
+    await boot("fourth", 5).flush()
+    assert told()[1:] == broken
+    output = boot("fifth", 5)
+    await output.on_processing_start()
+    await output.flush()
+    await boot("sixth", 6).flush()
+    assert told()[1:] == [*broken, ("file_note", "cut_off", 5, 1)]

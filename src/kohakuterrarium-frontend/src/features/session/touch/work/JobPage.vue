@@ -13,7 +13,7 @@
         <component :is="body.component" v-else-if="body" :call="job.part" />
         <template v-else>
           <template v-for="(part, i) in media" :key="i">
-            <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="block max-w-full rounded-xl mb-2" alt="" />
+            <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="block max-w-full rounded-xl mb-2" />
             <VideoFilePreview v-else :file="part.file" />
           </template>
           <pre v-if="output || !media.length" class="rounded-xl bg-warm-100 dark:bg-warm-800/80 px-3 py-2.5" :class="TEXT" data-test="job-output">{{ output || t("touch.jobs.noOutput") }}</pre>
@@ -39,6 +39,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
 import { builtinToolBody } from "@/features/chat/tools/bodies/builtinToolBodies"

@@ -102,6 +102,32 @@ def test_a_real_error_is_shown_as_it_is(app):
     assert "permgate" in "\n".join(app.screen())
 
 
+@pytest.mark.parametrize("mode", ["inline", "fullscreen"])
+@pytest.mark.parametrize(
+    ("then", "stays"),
+    [
+        (("user_message", "Never mind"), False),
+        (("text", "Here it is."), False),
+        (("user_message", "/model"), True),
+        (("notice", "a note"), True),
+    ],
+    ids=["a message", "an answer", "a command", "a notice"],
+)
+def test_the_line_of_an_open_question_goes_when_something_is_said(
+    app, mode, then, stays
+):
+    app.set_mode(mode)
+    view = CreatureView(app, "c", "coder")
+    view.render("user_message", "And now?")
+    view.render("open_question", "desk was answering")
+    app.sync()
+    assert "desk was answering" in "\n".join(app.screen())
+    view.render(*then)
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert ("desk was answering" in shown) == stays and "And now?" in shown
+
+
 class Lines:
     """A view on a screen that is inline or not, with what presses its lines."""
 
@@ -271,3 +297,20 @@ def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     shown = "\n".join(app.screen())
     order = [shown.index(part) for part in ("ann left", "one two", "bob left")]
     assert order == sorted(order), shown
+
+
+def test_a_rerun_shows_the_last_turns_before_its_message(app):
+    lines = Lines(app, inline=False)
+    events = [
+        {"type": kind, "event_id": 2 * t + n, "turn_index": t, "content": f"{word}-{t}"}
+        for t in range(1, 7)
+        for n, (kind, word) in enumerate((("user_input", "ask"), ("text", "say")))
+    ]
+    replay(lines.view, events, until=(5, True), dividers=False, last_turns=2)
+    shown = lines.screen()
+    assert [word for word in shown.split() if word[:4] in ("ask-", "say-")] == [
+        "ask-4",
+        "say-4",
+        "ask-5",
+    ]
+    assert "3 " in shown.partition("ask-4")[0]

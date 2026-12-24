@@ -43,8 +43,17 @@ from tests.helpers.waiting import wait_until
 pytestmark = pytest.mark.timeout(130)
 
 SLOW = {"response": "word " * 400, "delay_per_chunk": 0.1, "chunk_size": 5}
+ASKS = {
+    "match": "which colour",
+    "response": "Let me think. " * 8
+    + "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+    "delay_per_chunk": 0.1,
+    "chunk_size": 5,
+}
 CREATURE = """name: {name}
 system_prompt: You help.
+tool_format: bracket
+tools: [{{name: ask_user, type: builtin}}]
 input: {{type: none}}
 output: {{type: none}}
 """
@@ -201,6 +210,24 @@ def _heard_at_once(client, *kinds):
         assert time.monotonic() - began < changes.BEAT_SECONDS / 2
 
 
+@contextmanager
+def _open_sessions_page(client):
+    """Yields ``shows``: told of a change, the page reads its open sessions and finds
+    ``is_so`` in them, long before the next look at them."""
+    with client.websocket_connect("/ws/changes") as ws:
+        ws.send_json({"watch": ["open_sessions"]})
+        assert ws.receive_json()["type"] == "watching"
+
+        def shows(is_so):
+            began, found = time.monotonic(), False
+            while not found:
+                _read_until(ws, "changed")
+                assert time.monotonic() - began < changes.BEAT_SECONDS / 2
+                found = is_so()
+
+        yield shows
+
+
 async def _asked_for(app, path, on_piece):
     """What a caller got from ``path`` who leaves when ``on_piece`` returns True."""
     got, left = [], asyncio.Event()
@@ -257,6 +284,17 @@ async def _slow_download(app, path):
     return seen[-1], sum(len(piece["body"]) for piece in pieces)
 
 
+def _breaks(history):
+    """What was asked for in each turn that is marked as cut off, in the log's order."""
+    asked, found = "", []
+    for event in history["events"]:
+        if event["type"] == "user_input":
+            asked = event["content"]
+        elif event.get("kind") == "cut_off":
+            found.append(asked)
+    return found
+
+
 def _keepers(client):
     """Who keeps each of the open conversations for itself."""
     rows = client.get("/api/sessions/open").json()
@@ -267,6 +305,7 @@ class TestNodeProcessIntegration:
     def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
         monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
         monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
+        world(ASKS, "fine")
         with TestClient(create_app()) as client:
 
             def get(url):
@@ -311,6 +350,18 @@ class TestNodeProcessIntegration:
                 assert "fine" in "".join(text for text in said if text)
                 seen = events.receive_json()
                 assert seen["key"].startswith("alice:e")
+
+                # The lists show where a turn stands: at work, with a question, ended.
+                with _open_sessions_page(client) as shows:
+                    ws.send_json({"type": "input", "content": "which colour?"})
+                    shows(lambda: turn_of(sid)["state"] == "running")
+                    shows(lambda: turn_of(sid)["state"] == "waiting")
+                    (asked,) = row_of(sid)["asks"]
+                    assert "Red or blue?" in asked["text"]
+                    reply = {"type": "ui_reply", "event_id": asked["id"]}
+                    reply |= {"action_id": "submit", "values": {"text": "Blue"}}
+                    ws.send_json(reply)
+                    shows(lambda: turn_of(sid)["state"] == "completed")
             assert "You help." in get(f"{creature}/system-prompt")["text"]
             assert get("/api/sessions/active")[0]["session_id"] == sid
             url = f"/api/sessions/active/terrariums/{sid}/rename"
@@ -444,11 +495,17 @@ class TestNodeProcessIntegration:
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
             # One log shows the server and what the processes wrote, the ended ones too.
             with client.websocket_connect("/ws/logs") as ws:
-                frames = []
-                while sum("node process starts" in one["text"] for one in frames) < 3:
+                frames, shown = [], set()
+                # Of a long log only the last lines come, for the first process not its start.
+                while (
+                    len(shown) < 4
+                    or sum("node process starts" in one["text"] for one in frames) < 2
+                ):
                     frame = ws.receive_json()
                     if frame["type"] == "line":
                         frames.append(frame)
+                    else:
+                        shown.add(frame["path"])
             pids = {
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
@@ -461,6 +518,8 @@ class TestNodeProcessIntegration:
             assert (
                 ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
             )
+            # The place where it broke off is marked in the conversation.
+            assert _breaks(get(f"{creature}/history")) == ["a long story"]
             # It goes on when the user says so, and not before.
             assert client.post(f"{creature}/go-on").json() == {"going": True}
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
@@ -485,6 +544,8 @@ class TestNodeProcessIntegration:
             events = get(f"{creature}/history")["events"]
             kinds = [e["type"] for e in events if e.get("pending_id") == "p7"]
             assert kinds.count("user_input") == 1 and "user_input_injected" not in kinds
+            told = ["a long story", "another story"]
+            assert _breaks({"events": events}) == told
             _until(lambda: [g["id"] for g in get("/api/gems")] == ["ruby"])
             # The server ends with one more message behind a running turn.
             world(SLOW)

@@ -110,7 +110,9 @@ class TestGemsIntegration:
         assert manager._compact_count == 1
         # Every display hears what the conversation is measured against now.
         assert ruby.session.creature.get_status()["context_limit"] == 900
-        told = SessionStore(own_file).get_events("Ruby")
+        store = SessionStore(own_file)
+        told = store.get_events("Ruby")
+        store.close(update_status=False)
         sizes = [e["context_limit"] for e in told if "context_limit" in e]
         assert sizes[-2:] == [100_000, 900]
         life.host.change("ruby", {"settings": {"compact_at": 0}})
@@ -240,7 +242,9 @@ class TestGemsIntegration:
         await life.pass_time(60)
         began, news = life.wakes(start)
         assert [d["do"] for d in began["did"]] == ["started", "started"]
-        assert news["reasons"] == ["something happened, see below"]
+        (reason,) = news["reasons"]
+        assert reason.startswith("a session has finished: ")
+        assert "Sum" in reason and "Count" in reason
         read = next(text for text in minds.read[::-1] if "What happened" in text)
         assert read.count("has finished its turn") == 2
         assert "Work finished: 42." in read and "Mine" not in read

@@ -26,7 +26,8 @@ def load_defaults(*, watched: bool = False) -> dict[str, Any]:
     """Read explicitly saved defaults; a missing file means no overrides.
 
     ``watched`` says that a person sees the session and can answer it. Entries
-    marked ``watched_only`` are left out for any other session.
+    marked ``watched_only`` are left out for any other session, and nothing is
+    left of a kind without entries.
     """
     path = defaults_path()
     if not path.exists():
@@ -36,7 +37,7 @@ def load_defaults(*, watched: bool = False) -> dict[str, Any]:
         raise ValueError("Module defaults must be an object")
     if watched:
         return data
-    return {
+    unwatched = {
         kind: {
             name: entry
             for name, entry in entries.items()
@@ -44,6 +45,7 @@ def load_defaults(*, watched: bool = False) -> dict[str, Any]:
         }
         for kind, entries in data.items()
     }
+    return {kind: entries for kind, entries in unwatched.items() if entries}
 
 
 def module_catalog() -> list[dict]:

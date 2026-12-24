@@ -1,7 +1,7 @@
 """Transfer and adopt saved session stores on Laboratory workers."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
@@ -68,6 +68,7 @@ async def push_and_resume_member(
     models: Collection[str] = (),
     mirror: SessionMirrorWriter | None = None,
     bring: Callable[[], Awaitable[None]] | None = None,
+    cut: Mapping[str, Any] | None = None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -76,6 +77,7 @@ async def push_and_resume_member(
     are creature ids in use on other workers, which this one then does not give out.
     ``models`` are the selectors of its creatures, whose logins the worker may need.
     ``bring`` puts pictures that the sent history names beside the saved store.
+    ``cut`` names the machine that may have been answering in it.
     """
     saved_id = normalize_session_stem(path)
     if mirror is not None:
@@ -139,6 +141,7 @@ async def push_and_resume_member(
                 "taken_ids": sorted(taken_ids),
                 "closed_members": sorted(closed_members),
                 "models": list(models),
+                "cut": dict(cut or {}),
             },
         )
         worker_response = await _resume_on_worker(host, on_node, verb, resume_body)

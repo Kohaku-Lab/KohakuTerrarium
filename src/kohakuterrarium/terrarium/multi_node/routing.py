@@ -594,6 +594,9 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
         try:
             async for ev in svc.subscribe(filter):
                 await queue.put(ev)
+        except ValueError as exc:
+            # An older worker, which knows none of the events asked for.
+            logger.debug("a machine does not tell of these events", error=str(exc))
         except Exception:
             logger.exception("subscribe pump failed")
         finally:

@@ -27,7 +27,7 @@ from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.session.file_note import notes_at_their_turn
+from kohakuterrarium.session.file_note import ANSWERING, CUT_OFF, notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     dedupe_adjacent_duplicate_events,
@@ -74,6 +74,8 @@ def replay(
         if not (isinstance(e.get("event_id"), int) and e["event_id"] not in live)
     ]
     events = notes_at_their_turn(events, branch_view)
+    if until is not None:
+        events = _up_to(events, *until)
     # a long history starts with its last turns; the older ones load on demand
     starts = [i for i, e in enumerate(events) if (e.get("type") or "") in USER_KINDS]
     if last_turns is not None and len(starts) > last_turns:
@@ -88,12 +90,6 @@ def replay(
         view.render("older", len(starts) - last_turns)
         events = events[cut:]
     for event in events:
-        turn = event.get("turn_index")
-        if until is not None and isinstance(turn, int) and turn >= until[0]:
-            if turn > until[0] or not until[1]:
-                break
-            if event.get("type") not in SPOKEN_KINDS:
-                continue
         state.handle(event)
     if dividers and running:
         # what the creature is writing now stands under it, and grows
@@ -115,6 +111,20 @@ SPOKEN_KINDS = (
 SAID_KINDS = (*SPOKEN_KINDS, "text", "text_chunk")
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
+
+
+def _up_to(events: list[dict], last: int, keep_messages: bool) -> list[dict]:
+    """The events before turn ``last``, with what was said in it when ``keep_messages``."""
+    kept = []
+    for event in events:
+        turn = event.get("turn_index")
+        if isinstance(turn, int) and turn >= last:
+            if turn > last or not keep_messages:
+                break
+            if event.get("type") not in SPOKEN_KINDS:
+                continue
+        kept.append(event)
+    return kept
 
 
 def _versions(
@@ -278,7 +288,11 @@ class _Replay:
                 view.render("notice", delivered_line(data), "accent", None)
             case "file_note":
                 self.flush_text()
-                view.render("notice", file_note_line(data), "attention", None)
+                if data.get("kind") == ANSWERING:
+                    view.render("open_question", file_note_line(data))
+                else:
+                    tone = "muted" if data.get("kind") == CUT_OFF else "attention"
+                    view.render("notice", file_note_line(data), tone, None)
             case "processing_error":
                 self.flush_text()
                 kind = data.get("error_type") or say("Error")

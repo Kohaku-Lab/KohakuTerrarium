@@ -53,11 +53,14 @@ export function safeImageUrl(value) {
  * native browser behaviors (``<a download>``), so ``canOpen``/``canSave`` stay
  * false and the shared components fall back to the plain anchor.
  *
- * ``scope()`` names the ``{session, creature}`` whose files are shown.
+ * ``scope()`` names the ``{session, creature}`` whose files are shown. ``away`` adds
+ * ``whyNot(url)``, the reason to show in place of media that did not load, and
+ * ``again``, a ref that changes when media that failed may load now.
  */
-export function createBrowserMediaResolver(scope = () => null) {
+export function createBrowserMediaResolver(scope = () => null, away = {}) {
   const shownUrl = (url) => inConversation(url, scope())
   return {
+    ...away,
     kind: "browser",
     shownUrl,
     resolveImage(value) {
@@ -173,7 +176,18 @@ export function useMediaResource(source, { kind = "media", name = "" } = {}) {
       })
   }
 
+  /** The element could not load ``url``: show why, if the resolver knows it. */
+  async function failed() {
+    const my = token
+    const why = await resolver.whyNot?.(url.value)
+    if (!why || my !== token) return
+    url.value = ""
+    state.value = "error"
+    error.value = why
+  }
+
   watch(source, load, { immediate: true })
+  if (resolver.again) watch(resolver.again, () => state.value === "error" && load(source()))
   // A Host resolver owns a generation that flips when the ready/selection fence
   // changes. An unchanged reference must re-resolve against the new fence, so it
   // reloads (releasing the previous spool) instead of showing a stale URI.
@@ -201,6 +215,7 @@ export function useMediaResource(source, { kind = "media", name = "" } = {}) {
     open: () => (resource?.resourceId ? resolver.open?.(resource.resourceId) : undefined),
     save: () => (resource?.resourceId ? resolver.save?.(resource.resourceId) : undefined),
     reload: () => load(source()),
+    failed,
   }
 }
 
@@ -247,6 +262,7 @@ export function createMarkdownMediaResolver(resolver) {
   let lastRoot = null
   let generation = resolver.generation ? resolver.generation.value : undefined
   let stopGeneration = null
+  let stopAgain = null
 
   // The visible error text is the shared ``chat.media.*`` dictionary value the
   // resolver was given. The
@@ -354,6 +370,9 @@ export function createMarkdownMediaResolver(resolver) {
   const dispose = () => {
     stopGeneration?.()
     stopGeneration = null
+    stopAgain?.()
+    stopAgain = null
+    watchErrors(null)
     disposeLeases()
   }
 
@@ -386,18 +405,38 @@ export function createMarkdownMediaResolver(resolver) {
     apply(op)
   }
 
+  const newOp = (src, nodes) => ({
+    src,
+    nodes: new Set(nodes),
+    disposed: false,
+    dropped: false,
+    released: false,
+    resolvedUrl: "",
+    error: false,
+    onCancel: null,
+    resourceId: "",
+  })
+
+  // An image with a direct URL fails in the browser, not in a read of the resolver.
+  const onError = async ({ target }) => {
+    const root = lastRoot
+    const src = target.dataset?.mediaSrc
+    if (!src || ops.has(src)) return
+    const why = await resolver.whyNot(target.getAttribute("src"))
+    if (why && root === lastRoot && root.contains(target) && !ops.has(src))
+      fail(newOp(src, collect(root).get(src) || []), { userText: why })
+  }
+
+  let errorRoot = null
+  const watchErrors = (root) => {
+    if (root === errorRoot || !resolver.whyNot) return
+    errorRoot?.removeEventListener("error", onError, true)
+    root?.addEventListener("error", onError, true)
+    errorRoot = root
+  }
+
   const createOp = (src, nodes) => {
-    const op = {
-      src,
-      nodes: new Set(nodes),
-      disposed: false,
-      dropped: false,
-      released: false,
-      resolvedUrl: "",
-      error: false,
-      onCancel: null,
-      resourceId: "",
-    }
+    const op = newOp(src, nodes)
     ops.set(src, op)
     let resolved
     try {
@@ -419,7 +458,7 @@ export function createMarkdownMediaResolver(resolver) {
     if (typeof resolved.then !== "function") {
       ops.delete(src)
       op.resolvedUrl = resolved
-      if (resolved !== src) apply(op)
+      if (resolved !== src || nodes.some(isStatusNode)) apply(op)
       return
     }
     apply(op)
@@ -451,12 +490,14 @@ export function createMarkdownMediaResolver(resolver) {
   // ``stopGeneration`` is the explicit teardown handle; ``dispose`` clears it and
   // ``resolve`` re-arms it, so the watcher never outlives a disposed instance.
   const armGeneration = () => {
+    if (resolver.again && !stopAgain) stopAgain = watch(resolver.again, () => retry())
     if (!resolver.generation || stopGeneration) return
     stopGeneration = watch(resolver.generation, () => resolve(lastRoot))
   }
 
   const resolve = (root) => {
     lastRoot = root || null
+    watchErrors(lastRoot)
     if (root) armGeneration()
     const nextGeneration = resolver.generation ? resolver.generation.value : undefined
     if (nextGeneration !== generation) {

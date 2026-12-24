@@ -10,6 +10,9 @@ import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
 import { isFilePath } from "@/features/chat/widgets/ktui/fileSource"
 import UiTree from "@/features/chat/widgets/ktui/UiTree.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
+import PearlPicture from "@/features/canvas/cards/PearlPicture.vue"
+import { useClusterStore } from "@/features/cluster/store/cluster"
+import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview"
 import api from "@/platform/api/api"
@@ -46,10 +49,10 @@ beforeEach(() => {
   vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => revoked.push(url))
   vi.spyOn(api, "get").mockImplementation(async (route, { params, signal }) => {
     calls.push({ route, ...params, signal })
-    const hit = files[params.path]
+    const hit = files[params?.path ?? route]
     if (typeof hit === "function") return hit()
     if (hit === undefined || hit?.code) {
-      const data = hit || { code: "missing", detail: `no ${params.path}` }
+      const data = hit || { code: "missing", detail: `no ${params?.path}` }
       const body = route.endsWith("raw") ? new Blob([JSON.stringify(data)]) : data
       throw Object.assign(new Error("status"), { response: { data: body } })
     }
@@ -298,6 +301,62 @@ describe("files in kt.ui blocks", () => {
     await flushPromises()
     expect(revoked).toEqual(made)
     expect(made).toHaveLength(1)
+  })
+})
+
+describe("media whose machine is away", () => {
+  const FILE = "/api/sessions/s1/artifacts/a/b.png"
+  const call = {
+    id: "t",
+    name: "image_gen",
+    kind: "tool",
+    status: "done",
+    args: {},
+    resultParts: [{ type: "image_url", image_url: { url: FILE } }],
+  }
+  const version = { version_id: "v1", ids: ["v1"], number: 1, artifact: "a/b.png" }
+  const pearl = {
+    pearl_id: "p",
+    title: "Cat",
+    versions: [version],
+    latest: version,
+    scope: { session: "s1", creature: "c1" },
+  }
+  const shows = [
+    ["a picture of a message", MediaImage, { src: FILE }, "img"],
+    ["a picture of a tool", ToolCallBatch, { tools: [call] }, "img"],
+    ["a picture in the text", MarkdownRenderer, { content: `![x](${FILE})` }, "img"],
+    ["a video", VideoFilePreview, { file: { path: FILE, mime: "video/mp4" } }, "video"],
+    ["the card of a pearl", PearlPicture, { pearl }, "img"],
+  ]
+
+  async function lost(component, props, tag) {
+    const cluster = useClusterStore()
+    cluster.connected = ["w2"]
+    await show(component, props)
+    await vi.waitFor(() => expect(wrapper.find(tag).attributes("src")).toBe(FILE))
+    await wrapper.find(tag).trigger("error")
+    await flushPromises()
+    return cluster
+  }
+
+  it.each(shows)("%s says so, and is there with the machine", async (_, component, props, tag) => {
+    files["/sessions/s1/artifacts/a/b.png"] = { code: "away", detail: "on w1" }
+    const cluster = await lost(component, props, tag)
+    expect(wrapper.find(tag).exists()).toBe(false)
+    expect(wrapper.text()).toContain("not connected right now")
+    cluster.connected = ["w2"]
+    await flushPromises()
+    expect(wrapper.find(tag).exists()).toBe(false)
+    cluster.connected = ["w2", "w1"]
+    await vi.waitFor(() => expect(wrapper.find(tag).attributes("src")).toBe(FILE))
+    expect(wrapper.text()).not.toContain("not connected right now")
+  })
+
+  it("says nothing of a machine when the file is just not there", async () => {
+    await lost(MediaImage, { src: FILE }, "img")
+    expect(wrapper.find("img").exists()).toBe(true)
+    expect(wrapper.text()).toBe("")
   })
 })
 

@@ -19,6 +19,8 @@ export const NODE_MARGIN = 8
 /** Half the side of the square an arrowhead occupies at a route's end. */
 export const ARROW_HALF = 9
 const STEP = 8
+/** Shortest stretch lines share that carries one label for them all. */
+const SHARED_LEAST = 40
 const HIT = 1000
 
 function rectAt(center, size) {
@@ -57,8 +59,8 @@ function candidates(path, size, anchor) {
     const b = path[i]
     const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y)
     const horizontal = Math.abs(b.y - a.y) < 0.5
-    const dx = Math.sign(b.x - a.x)
-    const dy = Math.sign(b.y - a.y)
+    const dx = (b.x - a.x) / (len || 1)
+    const dy = (b.y - a.y) / (len || 1)
     // Beside a line the label's edge sits on it, so the two still touch.
     const side = horizontal ? size.height / 2 : size.width / 2
     for (let d = 0; d <= len; d += STEP) {
@@ -189,19 +191,69 @@ export function placeLabels(items, grid) {
   return { labels, hits }
 }
 
+const between = (v, a, b) => v >= Math.min(a, b) - 0.5 && v <= Math.max(a, b) + 0.5
+const passes = (points, p) =>
+  points.slice(1).some((b, i) => between(p.x, points[i].x, b.x) && between(p.y, points[i].y, b.y))
+
+/** The longest stretch of `path` on which most of `family` ([id, points]) run: {path, ids}. */
+function commonStretch(path, family) {
+  let best = { path, ids: [], length: 0 }
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1], path[i]]
+    const steps = Math.max(1, Math.floor(pathLength([a, b]) / STEP))
+    const at = (k) => ({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps })
+    let run = null
+    for (let k = 0; k <= steps; k++) {
+      const p = at(k)
+      const ids = family.filter(([, points]) => passes(points, p)).map(([id]) => id)
+      if (run?.key !== ids.join()) run = { key: ids.join(), ids, from: p }
+      const length = pathLength([run.from, p])
+      const enough = ids.length === 1 || length >= SHARED_LEAST
+      const more = ids.length - best.ids.length
+      if (enough && (more > 0 || (more === 0 && length > best.length)))
+        best = { path: [run.from, p], ids, length }
+    }
+  }
+  return best
+}
+
+/**
+ * Lines of one text ([id, points]) that run together share a label on that
+ * stretch: the fewest items (see `placeLabels`) that name every line.
+ */
+function sharedItems(text, lines) {
+  const items = []
+  let open = lines
+  while (open.length) {
+    let best = { ids: [], length: 0 }
+    for (const [id, points] of open) {
+      const found = { id, ...commonStretch(points, open) }
+      const more = found.ids.length - best.ids.length
+      if (more > 0 || (more === 0 && found.length > best.length)) best = found
+    }
+    const path = best.ids.length > 1 ? best.path : open.find(([id]) => id === best.id)[1]
+    const own = new Set([best.id, ...best.ids])
+    items.push({ id: best.id, size: labelSize(text), path, anchor: pathLength(path) / 2, own })
+    open = open.filter(([id]) => !own.has(id))
+  }
+  return items
+}
+
 /**
  * Label every labelled edge of `projection` on the drawing `placed`
  * ({boxes, routes}), plus its `bundles` ({id, text, members, end}: one
  * label for links sharing a trunk into `end`). A link touching the docked
  * group is labelled near its far end, a bundle near `end`, the rest near
- * the middle. Returns {labels: Map id → centre, hits}.
+ * the middle. With `together`, lines of one text that run together have one
+ * label. Returns {labels: Map id → centre, hits}.
  */
-export function labelDrawing(projection, placed) {
+export function labelDrawing(projection, placed, { together = false } = {}) {
   const routes = placed.routes || new Map()
   const groups = projection.groups.filter((g) => !g.collapsed)
   const grid = labelObstacles(placed.boxes, routes, groups)
   const docked = new Set(projection.dock?.memberIds || [])
   const items = []
+  const byText = new Map()
   for (const e of projection.edges) {
     const pts = routes.get(e.id)
     if (!e.layoutLabel || !pts || pts.length < 2) continue
@@ -210,9 +262,12 @@ export function labelDrawing(projection, placed) {
     if (docked.has(s) !== docked.has(t)) {
       const path = docked.has(s) ? [...pts].reverse() : pts
       items.push({ id: e.id, size, path, anchor: 0, own: new Set([e.id]) })
-    } else
+    } else if (together)
+      byText.set(e.layoutLabel, [...(byText.get(e.layoutLabel) || []), [e.id, pts]])
+    else
       items.push({ id: e.id, size, path: pts, anchor: pathLength(pts) / 2, own: new Set([e.id]) })
   }
+  for (const [text, lines] of byText) items.push(...sharedItems(text, lines))
   for (const b of projection.bundles || []) {
     const member = b.members.find((id) => routes.has(id))
     if (!member) continue

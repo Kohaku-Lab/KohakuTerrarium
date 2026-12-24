@@ -8,6 +8,7 @@ import asyncio
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Request
@@ -15,7 +16,17 @@ from fastapi import APIRouter, Depends, Request
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import (
+    InvalidRequestError,
+    NotFoundError,
+    WorkspaceFileError,
+)
+from kohakuterrarium.session.machines import MACHINE_KEYS, workers_of
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_folder,
+    was_deleted,
+)
 from kohakuterrarium.studio.attach.workspace.machine import pace_from
 from kohakuterrarium.studio.attach.workspace.source import (
     FileSource,
@@ -57,24 +68,53 @@ def _resolve_artifact(
     raise missing
 
 
-async def _where_it_runs(
-    service: TerrariumService, session_name: str, name: str
-) -> FileSource | None:
-    """An artifact that has not reached this server yet, from the session's machine.
+def _machines(saved: Path, name: str) -> list[str]:
+    """The workers that may have the artifact ``name`` of a session (blocking).
 
-    ``None`` when no machine that is connected runs the session.
+    None once the user deleted it.
     """
-    mirror = getattr(service, "mirror", None)
-    owner = mirror.owner_of(session_name) if mirror is not None else ""
-    if not owner or owner not in service.connected_nodes():
+    if was_deleted(artifacts_folder(saved), name):
+        return []
+    return workers_of(read_session_meta(saved, keys=MACHINE_KEYS))
+
+
+async def _from_its_machine(
+    service: TerrariumService, saved: Path, name: str
+) -> FileSource | None:
+    """An artifact that has not reached this server, from a machine that ran the session.
+
+    ``None`` when none of them has it. Raises when one that may is not connected.
+    """
+    if not hasattr(service, "connected_nodes"):
         return None
-    args = {"session_id": session_name, "name": name}
-    return await file_in_parts(
-        lambda offset, size: service.node_call(
-            "files.session_part", {**args, "offset": offset, "size": size}, node=owner
-        ),
-        pace_from(service, owner),
-    )
+    session_id = normalize_session_stem(saved)
+    away = ""
+    for node in await asyncio.to_thread(_machines, saved, name):
+        if node not in service.connected_nodes():
+            away = away or node
+            continue
+        ask = partial(_ask, service, node, session_id, name)
+        try:
+            return await file_in_parts(ask, pace_from(service, node))
+        except NotFoundError:
+            continue
+    if away:
+        raise WorkspaceFileError(
+            "away", f"This file is on {away}, which is not connected"
+        )
+    return None
+
+
+async def _ask(
+    service: TerrariumService,
+    node: str,
+    session_id: str,
+    name: str,
+    offset: int,
+    size: int,
+) -> dict[str, Any]:
+    args = {"session_id": session_id, "name": name, "offset": offset, "size": size}
+    return await service.node_call("files.session_part", args, node=node)
 
 
 @router.get("/{session_name}/artifacts/{filepath:path}")
@@ -89,7 +129,8 @@ async def get_session_artifact(
 
     ``filepath`` is relative to ``<session>.artifacts/``. Absolute paths and
     traversal outside that directory are rejected by resolution. A file that a
-    session of another machine has just made is read there.
+    session of another machine has just made is read there or on a machine that had
+    the session before; while that one is away, the answer says so.
     """
     decoded = unquote(filepath)
     try:
@@ -98,9 +139,7 @@ async def get_session_artifact(
         )
     except NotFoundError:
         saved = await asyncio.to_thread(folders.exact, session_name)
-        source = saved and await _where_it_runs(
-            service(), normalize_session_stem(saved), decoded
-        )
+        source = saved and await _from_its_machine(service(), saved, decoded)
         if not source:
             raise
         return file_answer(source, request.headers)

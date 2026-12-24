@@ -38,7 +38,9 @@ def why(told: dict[str, str]) -> str:
 def trouble(told: dict[str, str]) -> str:
     """What kept a wake from its end, from its ``kind`` and ``text``."""
     known = TROUBLE.get(told["kind"])
-    return say(known) if known else told["text"]
+    if known is None:
+        return told["text"]
+    return f"{say(known)} ({told['text']})" if told["text"] else say(known)
 
 
 def linked(state: str) -> str:

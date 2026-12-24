@@ -1,4 +1,4 @@
-"""Lines in a session about its file, and about what another machine did alone.
+"""Lines in a session about its file, a turn that broke off, or a machine that was away.
 
 A note is an event of type ``file_note`` in the log of one creature. Every view of
 the history shows it as a line; the model never reads it.
@@ -18,10 +18,22 @@ WENT_ON = "went_on"
 DAMAGED = "damaged"
 # Writing to the file failed with ``error`` while the session ran.
 NOT_SAVED = "not_saved"
+# The process ended in the middle of the turn above.
+CUT_OFF = "cut_off"
 # The machine ``machine`` went on alone from ``since`` to ``until``: ``messages``. Theirs is
 # the branch ``there`` of the turn ``turn`` up to ``last``, a turn and its branch. ``here`` is
 # the branch of ``turn`` that went on here, None when nothing did.
 AWAY = "away"
+# ``machine`` was answering the message of ``turn`` on ``branch`` when the session went on
+# elsewhere; ``waits`` while its answer may still come.
+ANSWERING = "answering"
+
+# The command that has the last message answered again.
+ANSWER_AGAIN = "/regen"
+
+# Rows after which a question is no longer the last thing said.
+_ASKED = frozenset({"user_message", "user_input"})
+_SAID = _ASKED | {"processing_start", "context_cleared"}
 
 
 def notes_at_their_turn(
@@ -29,9 +41,10 @@ def notes_at_their_turn(
 ) -> list[dict]:
     """Shown ``events`` with each ``away`` note before the turn where the two parted.
 
-    ``branches`` are the shown ones; a note tells of its turn's in ``shown``.
+    ``branches`` are the shown ones; a note tells of its turn's in ``shown``. A note
+    about an open question is left out once something was said after it.
     """
-    placed = [event for event in events if not _is_away(event)]
+    placed = [event for event in _without_settled(events) if not _is_away(event)]
     for note in filter(_is_away, events):
         turn = note["turn"]
         at = next(
@@ -40,6 +53,22 @@ def notes_at_their_turn(
         )
         placed.insert(at, note | {"shown": (branches or {}).get(turn)})
     return placed
+
+
+def _without_settled(events: list[dict]) -> list[dict]:
+    kept, asked = [], {
+        (event.get("turn_index"), event.get("branch_id"))
+        for event in events
+        if event.get("type") in _ASKED
+    }
+    settled = False
+    for event in reversed(events):
+        if event.get("type") == FILE_NOTE and event.get("kind") == ANSWERING:
+            if settled or (event["turn"], event["branch"]) not in asked:
+                continue
+        settled = settled or event.get("type") in _SAID or _is_away(event)
+        kept.append(event)
+    return kept[::-1]
 
 
 def _is_away(event: Mapping[str, Any]) -> bool:
@@ -96,6 +125,8 @@ def file_note_text(note: dict) -> str:
                 "The file of this session was damaged. What could be read in it"
                 f"{older} is here. The damaged file: {file}"
             )
+        case "cut_off":
+            return "This turn was cut off before it was done."
         case "not_saved":
             return (
                 f"This session could not be saved: {note.get('error') or ''}. KT keeps "
@@ -111,6 +142,11 @@ def file_note_text(note: dict) -> str:
             if (other := other_branch(note)) is None:
                 return line
             return f"{line} {'Shown' if other[1] else 'Back'} with {other[0]}."
+        case "answering":
+            line = f"{note['machine']} was answering this when it went out of reach. "
+            if note.get("waits"):
+                line += "If it finishes, the answer comes when it is back. "
+            return f"{line}{ANSWER_AGAIN} answers again here."
     entries = note.get("entries") or 0
     parts = [f"{entries} entries of the history"] if entries else []
     if note.get("others"):

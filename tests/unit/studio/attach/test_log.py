@@ -78,6 +78,22 @@ async def test_the_evening_before_comes_before_the_night(tmp_path, monkeypatch):
     assert [text for _source, text in found] == ["a", "b", "c"]
 
 
+async def test_two_lines_that_changed_places_are_of_the_same_day(tmp_path, monkeypatch):
+    """Two threads write in another order than they took the time."""
+    server, node = tmp_path / "server.log", tmp_path / "node.log"
+    ends = "2026-05-06 11:00:09"
+    _write(server, _line("11:00:05", "it ended"), ends=ends)
+    swapped = _line("11:00:08", "b"), _line("11:00:07", "c")
+    _write(node, _line("11:00:06", "the next starts"), *swapped, ends=ends)
+    found = await page_reads(monkeypatch, server, node)
+    assert [text for _source, text in found] == [
+        "it ended",
+        "the next starts",
+        "b",
+        "c",
+    ]
+
+
 async def page_reads(monkeypatch, server, node):
     return await _Page(monkeypatch).reads(("server", server), ("creatures", node))
 

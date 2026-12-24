@@ -179,7 +179,7 @@ class UISlot:
 
     ``fingerprint`` changes only when this package's own manifest or path
     changes; ``declared`` holds the ``(kind, name)`` runtime modules its
-    manifest declares.
+    manifest declares, ``framework`` the versions of KohakuTerrarium it names.
     """
 
     package: str
@@ -198,6 +198,7 @@ class UISlot:
     error: str = ""
     fingerprint: tuple = ()
     declared: frozenset = frozenset()
+    framework: str = ""
 
     @property
     def ui_dir(self) -> Path:
@@ -675,6 +676,7 @@ def parse_ui_slot(record: dict) -> UISlot | None:
     base = {
         "fingerprint": (str(package_root), version, _manifest_mtime(package_root)),
         "declared": declared,
+        "framework": str(record.get("framework") or ""),
     }
     if not isinstance(raw, dict):
         return UISlot(

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import api, { OPERATION_POLL_MS, RESUME_POLL_MS, agentAPI, sessionAPI } from "@/platform/api/api"
+import api, {
+  OPERATION_PAUSE_MS,
+  OPERATION_POLL_MS,
+  agentAPI,
+  sessionAPI,
+} from "@/platform/api/api"
 import { resumeLabel, resumeNote, resumeProgress } from "@/platform/api/resumeProgress"
 
 const originalAdapter = api.defaults.adapter
@@ -55,9 +60,9 @@ describe("sessionAPI.resume", () => {
     const result = sessionAPI.resume("s1", {
       onProgress: (status) => seen.push([status.phase, resumeLabel(t, "s1"), resumeNote(t, "s1")]),
     })
-    await vi.advanceTimersByTimeAsync(RESUME_POLL_MS)
+    await vi.advanceTimersByTimeAsync(OPERATION_PAUSE_MS)
     expect(resumeProgress.s1).toMatchObject({ phase: "migrating", done: 50, total: 200 })
-    await vi.advanceTimersByTimeAsync(RESUME_POLL_MS * 2)
+    await vi.advanceTimersByTimeAsync(OPERATION_PAUSE_MS * 2)
     await expect(result).resolves.toEqual({ instance_id: "sid" })
     // An unknown phase falls back to the plain label; a counted one shows its share.
     // Why it takes long is said from the second answer on, until the session is there.
@@ -89,7 +94,7 @@ describe("sessionAPI.resume", () => {
     const outcome = expect(result).rejects.toMatchObject({
       response: { status: 409, data: { detail: "workspace is gone" } },
     })
-    await vi.advanceTimersByTimeAsync(RESUME_POLL_MS * 3)
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_MS * 3)
     await outcome
     expect(resumeProgress.s1).toBeUndefined()
   })
@@ -100,7 +105,7 @@ describe("sessionAPI.resume", () => {
     }
     const requests = script([running("loading"), ...Array(6).fill(dropped)])
     const outcome = expect(sessionAPI.resume("s1")).rejects.toThrow("The server cannot be reached.")
-    await vi.advanceTimersByTimeAsync(RESUME_POLL_MS * 7)
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_MS * 7)
     await outcome
     expect(requests).toHaveLength(7)
   })

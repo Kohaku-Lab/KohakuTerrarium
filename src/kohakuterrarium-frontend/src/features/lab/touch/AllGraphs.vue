@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-tap kt-v2-canvas flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 flex flex-col gap-3" data-test="all-graphs">
+  <div class="kt-v2 kt-tap kt-v2-canvas h-full min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 flex flex-col gap-3" data-test="all-graphs">
     <p v-if="!sessions.length" class="m-0 py-6 text-center text-sm text-warm-600 dark:text-warm-400">{{ live.error || t(live.loading ? "touch.session.loading" : "touch.graph.noSession") }}</p>
     <button v-for="session in sessions" :key="session.id" type="button" class="kt-v2-line kt-v2-panel shrink-0 border rounded-xl text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`all-graph-${session.id}`" @click="tabs.openSurface(session.id, 'chat', { config_name: session.name })">
       <span class="flex items-center gap-3 px-3.5 py-2.5">

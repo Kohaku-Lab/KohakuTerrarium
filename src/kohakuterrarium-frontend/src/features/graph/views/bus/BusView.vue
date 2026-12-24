@@ -19,7 +19,7 @@
               <div class="kt-graph-head" role="button" tabindex="0" @click="toggle($event, 'creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
                 <div class="flex items-center gap-1 min-w-0">
                   <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(shownStatus(col.creature)).dot" :title="statusText(col.creature)" />
-                  <span class="text-xs font-semibold truncate">{{ col.creature.name }}</span>
+                  <span class="text-xs font-semibold truncate" :title="col.creature.name">{{ col.creature.name }}</span>
                   <span v-if="col.creature.privileged" class="i-carbon-security text-[10px] text-iolite shrink-0" :title="t('graph.node.privileged')" />
                   <GuestMark v-if="col.creature.guest" class="text-[10px]" />
                   <span class="flex-1" />

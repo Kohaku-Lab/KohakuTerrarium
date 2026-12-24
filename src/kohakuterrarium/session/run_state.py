@@ -141,6 +141,15 @@ def leave_to_user(store: Any, agent: str) -> None:
         store.state[f"{RUN_PREFIX}{agent}"] = {**record, "left_to_user": True}
 
 
+def note_cut_off(store: Any, agent: str) -> bool:
+    """Whether the turn of ``agent`` was cut off and nobody noted it; it is noted now."""
+    record = read_run(store, agent)
+    if classify(record) != "interrupted" or record.get("noted") or is_frozen(store):
+        return False
+    store.state[f"{RUN_PREFIX}{agent}"] = {**record, "noted": True}
+    return True
+
+
 def classify(record: dict | None, boot_id: str | None = None) -> str:
     """``idle`` | ``stopped`` | ``interrupted`` for a record left by an earlier boot.
 

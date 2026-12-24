@@ -11,7 +11,7 @@ from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.former_names import current_type
 from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
 
-VERSION = 6
+VERSION = 7
 MARK_EVERY = 256
 CHUNK_ROWS = 1024
 STUB_TYPE = "digest_stub"
@@ -21,6 +21,7 @@ CALL_TYPES = ("tool_call", "subagent_call")
 RESULT_TYPES = ("tool_result", "subagent_result", "background_result")
 COMPACT_TYPES = ("compact_replace", "compact_complete")
 PEARL_TYPE = "pearl_version"
+CHILD_TYPES = ("subagent_call", "subagent_token_usage", "subagent_result")
 MEMORY_TYPES = ("memory_changed", "memory_seen")
 ANSWER_TYPE = "processing_complete"
 APP_RENDERER = "kt.app"
@@ -76,6 +77,8 @@ class EventDigest(LineageTree):
         self.notes: list[list[int]] = []
         # [seq, turn, branch, message id] per channel message answered in the own chat.
         self.answers: list[list[Any]] = []
+        # [seq] of every event that says what a sub-agent used.
+        self.children: list[list[int]] = []
         # App widget id -> sequence of its newest recorded state, 0 without one.
         self.apps: dict[str, int] = {}
         # Question id -> sequence of its row, while its end is not recorded.
@@ -132,6 +135,8 @@ class EventDigest(LineageTree):
             self.compacts.append([seq, eid if type(eid) is int else 0])
         if kind in MEMORY_TYPES:
             self.notes.append([seq])
+        if kind in CHILD_TYPES:
+            self.children.append([seq])
         self._fold_pearl(seq, kind, event)
         self._fold_question(seq, kind, event)
         turn, branch = event.get("turn_index"), event.get("branch_id")
@@ -414,6 +419,7 @@ class EventDigest(LineageTree):
             "pearls": len(self.pearls),
             "notes": len(self.notes),
             "answers": len(self.answers),
+            "children": len(self.children),
             "apps": dict(self.apps),
             "questions": dict(self.questions),
         }
@@ -435,6 +441,7 @@ class EventDigest(LineageTree):
         pearls: list,
         notes: list,
         answers: list,
+        children: list,
     ) -> "EventDigest":
         """Rebuild a digest from its persisted head record and row tables."""
         digest = cls()
@@ -460,6 +467,7 @@ class EventDigest(LineageTree):
         digest.pearls = [list(row) for row in pearls]
         digest.notes = [list(row) for row in notes]
         digest.answers = [list(row) for row in answers]
+        digest.children = [list(row) for row in children]
         digest.apps = dict(header["apps"])
         digest.questions = dict(header["questions"])
         return digest
