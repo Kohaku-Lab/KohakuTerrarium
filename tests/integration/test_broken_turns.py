@@ -25,6 +25,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.fed_llm import FedLLM
+from tests.helpers.session_formats import store_whole
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(120)
@@ -163,6 +164,66 @@ async def test_nonsense_of_a_model_never_spoils_the_conversation(tmp_path):
             sent = json.dumps(server.chats[-1]["messages"][-1])
             assert "one" in sent and "two" in sent and "b.bin" in sent
             await turn("last", Answer("fine"))
+
+
+def _as_an_older_kt_kept_them(messages: list[dict]) -> list[dict]:
+    """Calls of four rounds with one id, and without a name or an object."""
+    broken = [
+        {"name": "echo", "arguments": '{"msg": "A"}'},
+        {"name": "functions.echo:0 <|x|>", "arguments": '{"msg": "B"}'},
+        {"name": "", "arguments": '{"msg": "C"}{"msg": "D"}'},
+        {"name": "echo", "arguments": '["D"]'},
+    ]
+    kept = []
+    for message in messages:
+        if message.get("tool_calls") and broken:
+            call = {"id": "x", "type": "function", "function": broken.pop(0)}
+            message = {**message, "tool_calls": [call]}
+        elif message["role"] == "tool":
+            message = {**message, "tool_call_id": "x"}
+        kept.append(message)
+    return kept
+
+
+@pytest.mark.parametrize("version", [2, 3])
+async def test_a_session_saved_with_broken_calls_goes_on(tmp_path, version):
+    @kt_tool
+    async def echo(msg: str) -> str:
+        """Say it again."""
+        return f"echo:{msg}"
+
+    path = tmp_path / "saved.kohakutr"
+    with real_llm_providers(), fake_model_server() as server:
+        save_backend(
+            LLMBackend(name="relay", backend_type="openai", base_url=server.base_url)
+        )
+        save_api_key("relay", "any")
+        save_profile(LLMPreset(name="one", provider="relay", model="one-model"))
+        config = _write_config(tmp_path, llm="relay/one", tool_format="native")
+        async with Terrarium() as engine:
+            creature = await engine.add_creature(
+                config, pwd=str(tmp_path), session=str(path)
+            )
+            creature.agent.add_tool(echo)
+            for msg in "ABCD":
+                call = (f"c{msg}", "echo", json.dumps({"msg": msg}))
+                server.script += [Answer(raw_calls=(call,)), Answer("fine")]
+                await creature.agent.run(msg, timeout=60)
+        store_whole(path, version, _as_an_older_kt_kept_them)
+        saved = path.read_bytes()
+
+        async with await Terrarium.resume(str(path), pwd=str(tmp_path)) as engine:
+            [creature] = engine.list_creatures()
+            requests = []
+            for text in ("again", "and again"):
+                await creature.agent.run(text, timeout=60)
+                requests.append(server.chats[-1]["messages"])
+        # Every result still follows its call, and the next request says the same.
+        assert list(_check_strictly(requests[0]).values()) == [
+            f"echo:{msg}" for msg in "ABCD"
+        ]
+        assert requests[1][: len(requests[0])] == requests[0]
+        assert path.read_bytes() == saved
 
 
 class _StopsAtOpening(BasePlugin):
