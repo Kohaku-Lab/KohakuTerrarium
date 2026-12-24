@@ -5,7 +5,7 @@
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-cancel" @click="drop">{{ t("common.cancel") }}</button>
       <button type="button" class="pearl-edit-btn pearl-edit-save" :disabled="!ready" data-test="pearl-edit-save" @click="save">{{ t("common.save") }}</button>
     </div>
-    <p v-if="waits && !behind" class="pearl-edit-waits" role="status" data-test="pearl-edit-waits">{{ t("pearl.waits", { machine: away }) }}</p>
+    <p v-if="waits && !behind" class="pearl-edit-waits" role="status" data-test="pearl-edit-waits">{{ away ? t("pearl.waits", { machine: away }) : t("pearl.waitsHeld") }}</p>
     <div v-if="behind" class="pearl-edit-behind" role="status" data-test="pearl-edit-behind">
       <span class="pearl-edit-said">{{ t(pearl.latest.made_by === "user" ? "pearl.newerYours" : "pearl.newer", { n: pearl.latest.number, name: pearl.creature }) }}</span>
       <button type="button" class="pearl-edit-btn" :aria-pressed="comparing" data-test="pearl-edit-compare" @click="compare">{{ t(comparing ? "pearl.compareOff" : "pearl.compareMine") }}</button>
@@ -24,7 +24,6 @@ import { ElMessage } from "element-plus"
 
 import { mergeLines } from "@/design/diff/mergeLines"
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
-import { usePearlStore } from "@/features/canvas/store/pearls"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import DiffView from "@/features/session/workspace/DiffView.vue"
@@ -36,15 +35,15 @@ const MonacoEditor = defineAsyncComponent(() => import("@/features/editor/Monaco
 
 /**
  * The user's own change of a pearl's text and title, saved as its next version.
- * What is written stays when the view closes; saved while the creature's machine is
- * away, it waits here until that is back. When the creature made a newer
+ * What is written stays when the view closes; saved while the creature's machine is away
+ * or another program has its session open, it waits here until it can be saved. When the creature made a newer
  * version meanwhile, a line says so and nothing is saved until the user chooses.
  * Both changes go into the draft when they touch no place of the text together.
  */
 const props = defineProps({ pearl: { type: Object, required: true } })
 
-const pearls = usePearlStore()
 const canvas = useSessionCanvas()
+const { pearls } = canvas
 const { t } = useI18n()
 const editor = ref(null)
 const saving = ref(false)
@@ -57,8 +56,9 @@ const draft = computed(() => pearls.drafts[props.pearl.key] || last.value)
 const behind = computed(() => pearls.isBehind(props.pearl))
 const language = computed(() => pearlLanguage({ kind: props.pearl.kind, title: draft.value.title }))
 const away = computed(() => canvas.awayFrom(props.pearl))
-const waits = computed(() => !!draft.value.waits && !!away.value)
-const ready = computed(() => !waits.value && !saving.value && !behind.value && !!draft.value.title.trim())
+// While another program has the session open, the user can also try again.
+const waits = computed(() => !!draft.value.waits)
+const ready = computed(() => !(waits.value && away.value) && !saving.value && !behind.value && !!draft.value.title.trim())
 registerUnsaved("files", () => !pearls.draftsAreKept())
 
 function change(patch) {
@@ -89,8 +89,10 @@ async function save() {
   try {
     await pearls.saveDraft(props.pearl)
   } catch (error) {
-    // A newer version is told by the line above the text.
-    if (error?.response?.status !== 409) report("pearl.saveFailed", error)
+    // A newer version is told by the line above the text, and so is what the text waits for.
+    const status = error?.response?.status
+    if ([423, 503].includes(status)) pearls.setDraft(props.pearl.key, { waits: true })
+    else if (status !== 409) report("pearl.saveFailed", error)
   } finally {
     saving.value = false
   }

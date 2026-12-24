@@ -2,12 +2,7 @@
   <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
-      <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5 min-w-0 overflow-x-auto scrollbar-none" @wheel="wheelAlong">
-        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 max-sm:px-2 py-1 rounded kt-text-body font-medium whitespace-nowrap transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
-          {{ tab.label }}
-          <span v-if="tab.count != null" class="ml-1 kt-text-caption text-warm-500 font-normal">({{ tab.count }})</span>
-        </button>
-      </div>
+      <Segments v-model="activeTab" :options="tabs" test-id="library" />
 
       <div class="relative flex-1 min-w-[12rem] max-sm:basis-[calc(100%-6.5rem)]">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
@@ -33,13 +28,8 @@
       </button>
     </div>
 
-    <!-- Tag chips (browse-tab only) -->
-    <div v-if="activeTab === 'browse' && allTags.length" class="flex flex-wrap gap-1 shrink-0 px-3 pt-2 [@media(pointer:coarse)]:flex-nowrap [@media(pointer:coarse)]:overflow-x-auto scrollbar-none">
-      <button type="button" class="chip !kt-text-body shrink-0 justify-center" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
-      <button v-for="tag in allTags" :key="tag" type="button" class="chip !kt-text-body shrink-0 justify-center" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
-        {{ tag }}
-      </button>
-    </div>
+    <!-- Tags (browse-tab only) -->
+    <ChoiceRow v-if="activeTab === 'browse' && allTags.length" :model-value="activeTag || ''" :options="[{ id: '', label: t('library.allTags') }, ...allTags.map((tag) => ({ id: tag, label: tag }))]" class="shrink-0 mt-0.5 px-3 [@media(pointer:fine)]:flex-wrap [@media(pointer:fine)]:!gap-1.5" test-id="library-tag" @update:model-value="activeTag = $event === activeTag ? null : $event || null" />
 
     <!-- Status / error banner -->
     <div v-if="errorText" class="mx-3 mt-2 rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral shrink-0 flex items-center gap-3">
@@ -118,7 +108,8 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { wheelAlong } from "@/design/dom/wheelAlong"
+import Segments from "@/design/choice/Segments.vue"
+import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import CatalogCard from "@/features/catalog/CatalogCard.vue"
 import InstallConfirmModal from "@/features/catalog/InstallConfirmModal.vue"
 import InstallFromSourceModal from "@/features/catalog/InstallFromSourceModal.vue"

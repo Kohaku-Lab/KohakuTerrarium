@@ -35,7 +35,39 @@ async function dragGrip(name, rect, toX) {
   await flushPromises()
 }
 
+/** The Workspace in a window that leaves it `width` pixels. */
+async function mountAt(width) {
+  const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width)
+  wrapper = mount(WorkspaceTab, { global: { stubs } })
+  await flushPromises()
+  room.mockRestore()
+}
+
+const shown = () =>
+  ["file", "editor", "chat"].filter((name) => {
+    const column = wrapper.find(`[data-test='${name}-column']`)
+    return column.exists() && column.element.style.display !== "none"
+  })
+
 describe("WorkspaceTab", () => {
+  it("has one column open where three do not fit, and the tree is always one press away", async () => {
+    await mountAt(700)
+    expect(shown()).toEqual(["file"])
+    const files = wrapper.findComponent("[data-test='file-column']")
+    files.vm.$emit("open-file", "src/cart.py")
+    await flushPromises()
+    expect(shown()).toEqual(["editor"])
+    await wrapper.find("[data-test='v2-chat-expand']").trigger("click")
+    expect(shown()).toEqual(["chat"])
+    await wrapper.find("[data-test='v2-files-expand']").trigger("click")
+    expect(shown()).toEqual(["file"])
+    // What is open side by side is remembered as it was.
+    expect(localStorage.getItem("kt.v2.ws.inst-1.chat")).toBe(null)
+    wrapper.unmount()
+    await mountAt(1000)
+    expect(shown()).toEqual(["file", "editor", "chat"])
+  })
+
   it("resizes the file column and the chat column by their grips and keeps the widths for every session", async () => {
     wrapper = mount(WorkspaceTab, { global: { stubs } })
     const files = () => wrapper.find("[data-test='v2-ws-files']")

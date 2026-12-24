@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium.multi_node.removed_creatures import (
     RemovedCreature,
     RemovedCreatures,
 )
+from kohakuterrarium.terrarium.multi_node.returns import GraphReturn, Returns
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -105,10 +106,8 @@ class HostRecord:
     awaited: set[tuple[str, str]] = field(default_factory=set)
     # Workers from before this host started that did not say yet what they run.
     unseen: set[str] = field(default_factory=set)
-    # Graphs that ended with their worker's process while this host was down too.
-    cut_off: set[tuple[str, str]] = field(default_factory=set)
-    # Those of them that are being brought back now.
-    coming: set[tuple[str, str]] = field(default_factory=set)
+    # What is to come back by itself, and what failed to.
+    returns: Returns = field(default_factory=Returns)
     # What graphs that did not run have to delete when they are back.
     deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
     # What machines that could not be reached have to remove when they are back.
@@ -256,9 +255,9 @@ class HostRecord:
         """Note which graphs ended with the process of their worker: those of teams, and
         all of them when this host started after that.
         """
-        self.awaited -= {
-            (n, graph) for n, graph in self.awaited if graph in reports.get(n, ())
-        }
+        running = {(node, one) for node, runs in reports.items() for one in runs}
+        self.awaited -= running
+        self.returns.settle(running)
         process_of = getattr(service._host, "client_instance", lambda _node: None)
         for node, runs in reports.items():
             before, now = self.processes.get(node), process_of(node) or ""
@@ -269,12 +268,24 @@ class HostRecord:
                 continue
             if unseen:
                 left = {held for held in self.away.values() if held[0] == node}
-                self.cut_off |= {held for held in left if held[1] not in runs}
+                self._ended({held for held in left if held[1] not in runs})
             for link in self.links:
                 ended = {end for end in link if end[0] == node and end[1] not in runs}
                 if ended:
                     self.awaited |= ended
                     self.unheard |= self._bridges(service, link)
+                    self._keep_creatures(ended)
+
+    def _ended(self, places: Collection[tuple[str, str]]) -> None:
+        """Note graphs that ended with their worker's process while nobody was here."""
+        self.returns.cut_off |= set(places)
+        self._keep_creatures(places)
+
+    def _keep_creatures(self, places: Iterable[tuple[str, str]]) -> None:
+        for node, graph_id in places:
+            listed = self.creatures.get(node, ())
+            if had := tuple(one for one in listed if one.graph_id == graph_id):
+                self.returns.had[(node, graph_id)] = had
 
     def own_node_ended(self, service: "MultiNodeTerrariumService") -> None:
         """Note the channels nobody passes on since the process of this computer ended."""
@@ -400,7 +411,7 @@ class HostRecord:
             if key[2] not in gone
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
-        self.cut_off = {end for end in self.cut_off if end[1] not in gone}
+        self.returns.settle_graphs(gone)
         self.deleted_channels.forget(gone)
         self.removed_creatures.forget(gone)
         self.unheard = {
@@ -433,6 +444,9 @@ def teams_changed(service: object) -> None:
     teams = getattr(service, "saved_teams", None)
     if teams is not None:
         teams.look()
+    names = getattr(service, "team_names", None)
+    if names is not None:
+        names.look()
 
 
 def awaited_graphs(service: object) -> set[str]:
@@ -443,7 +457,7 @@ def awaited_graphs(service: object) -> set[str]:
 
 def cut_off_on(service: object, graph_id: str) -> str | None:
     """The machine whose process ended with a graph while this host was down too."""
-    held = record_of(service).cut_off
+    held = record_of(service).returns.cut_off
     return next((node for node, graph in held if graph == graph_id), None)
 
 
@@ -466,6 +480,7 @@ class GraphHeld:
     subscriptions: Mapping[Subscription, int] = field(default_factory=dict)
     unheard: frozenset[Bridge] = frozenset()
     awaited: frozenset[tuple[str, str]] = frozenset()
+    returns: GraphReturn = field(default_factory=GraphReturn)
 
 
 def held_before(service: object, graph_id: str) -> GraphHeld:
@@ -493,6 +508,7 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
             if any(graph == graph_id for _node, graph in one.link)
         ),
         frozenset(end for end in record.awaited if end[1] == graph_id),
+        record.returns.of(graph_id),
     )
 
 
@@ -506,6 +522,7 @@ def put_back(service: object, held: GraphHeld) -> None:
         record.subscriptions.setdefault(key, count)
     record.unheard |= held.unheard
     record.awaited |= held.awaited
+    record.returns.put_back(held.returns)
     for note in held.deleted_channels:
         record.deleted_channels.add(note)
     for note in held.removed_creatures:
@@ -537,7 +554,7 @@ def resumed_on(
     process = record.processes.get(node_id, "")
     record.removed_creatures.resumed(graph_id, node_id, process)
     record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}
-    record.cut_off = {place for place in record.cut_off if place[1] != graph_id}
+    record.returns.settle_graphs({graph_id})
     record.links = {
         link: refs
         for link, refs in record.links.items()

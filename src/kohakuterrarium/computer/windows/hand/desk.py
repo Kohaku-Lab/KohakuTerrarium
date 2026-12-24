@@ -175,10 +175,14 @@ class WindowsDesk:
 
     def press(self, window: DeskWindow, x: float, y: float) -> bool:
         """Press the push button of a dialog at a point of the desk, if one is there."""
+        button = self._api.button_at(window.id, *self.on_screen(window, x, y))
+        return bool(button) and self._api.press(button)
+
+    def on_screen(self, window: DeskWindow, x: float, y: float) -> tuple[int, int]:
+        """Where a point of the desk in this window lies on the monitors."""
         left, top, _, _ = self._api.frame(window.id)
         inner_x, inner_y = window.inside(x, y)
-        button = self._api.button_at(window.id, left + inner_x, top + inner_y)
-        return bool(button) and self._api.press(button)
+        return round(left + inner_x), round(top + inner_y)
 
     def _welcome(self, window: int) -> None:
         """Put a new window behind those of the user, and inside the desk."""

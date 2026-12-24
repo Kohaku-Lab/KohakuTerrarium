@@ -1,120 +1,105 @@
 <template>
-  <div class="settings-pane flex flex-col gap-3 max-w-3xl">
-    <div v-if="isCompact" class="flex flex-wrap gap-2">
-      <KButton icon="i-carbon-add" data-control="machine.add" @click="spawnWizardOpen = true">{{ t("cluster.settings.spawnClient") }}</KButton>
-      <KButton icon="i-carbon-renew" :disabled="rotating" @click="onRotateToken">{{ t("cluster.settings.rotateToken") }}</KButton>
-      <KButton icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
-    </div>
-    <div v-else class="flex items-center gap-2">
-      <p class="kt-text-caption text-warm-400 mb-0 flex-1">
-        {{ t("cluster.popover.title") }}
-      </p>
-      <button class="kt-text-body flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" data-control="machine.add" @click="spawnWizardOpen = true">
-        <span class="i-carbon-add kt-text-caption" />
-        {{ t("cluster.settings.spawnClient") }}
-      </button>
-      <button class="kt-text-body flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="rotating" @click="onRotateToken">
-        <span class="i-carbon-renew kt-text-caption" :class="rotating ? 'animate-spin' : ''" />
-        {{ t("cluster.settings.rotateToken") }}
-      </button>
-      <button class="kt-text-body flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="refreshing" @click="refresh">
-        <span class="i-carbon-renew kt-text-caption" :class="refreshing ? 'animate-spin' : ''" />
-        {{ t("cluster.settings.refresh") }}
-      </button>
-    </div>
+  <div class="settings-pane flex flex-col gap-6 max-w-3xl">
+    <template v-if="auth.mayChangeHost && joining.status">
+      <JoinSwitch />
+      <AddMachine v-if="joining.address" />
+    </template>
+    <div v-if="hasMachines" data-place="machines" class="flex flex-col gap-2">
+      <div class="flex items-center gap-2">
+        <h3 class="flex-1 min-w-0 m-0 kt-text-micro uppercase tracking-wider text-warm-500">{{ t("cluster.popover.title") }}</h3>
+        <KButton size="sm" icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
+      </div>
 
-    <div v-if="!cluster.sites.length && !absent.length" class="kt-v2-card p-4 text-center text-warm-400 italic">
-      {{ t("cluster.settings.empty") }}
-    </div>
+      <MachineCards v-if="isCompact" :sites="cluster.sites" :absent="absent" :blocked="blocked" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" />
 
-    <MachineCards v-else-if="isCompact" :sites="cluster.sites" :absent="absent" :blocked="blocked" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" />
-
-    <div v-else class="overflow-x-auto [container-type:inline-size]">
-      <table class="w-full kt-text-body border-collapse min-w-[600px]">
-        <thead>
-          <tr class="kt-text-micro uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
-            <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
-            <th class="text-left py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.status") }}</th>
-            <th class="text-right py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.creatures") }}</th>
-            <th class="text-left py-2 px-3">{{ t("cluster.login.header") }}</th>
-            <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.actions") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <template v-for="site in cluster.sites" :key="site.nodeId">
-            <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
-              <td class="py-2 px-3">
-                <SiteChip :node-id="site.nodeId" always-show />
-                <span v-if="site.isHost" class="ml-2 text-warm-700 dark:text-warm-200 font-mono kt-text-caption">{{ site.nodeId }}</span>
-              </td>
-              <td class="py-2 px-3">
-                <span class="inline-flex items-center gap-1 whitespace-nowrap">
-                  <span class="w-1.5 h-1.5 rounded-full" :class="machineStatus(site).dot" />
-                  <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
-                </span>
-              </td>
-              <td class="py-2 px-3 text-right text-warm-600 dark:text-warm-300">
-                {{ site.creatures !== null ? site.creatures : "—" }}
-              </td>
-              <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
-              <td class="py-2 px-3 text-right">
-                <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" @command="(command) => onRowCommand(command, site)" />
-              </td>
+      <div v-else class="overflow-x-auto [container-type:inline-size]">
+        <table class="w-full kt-text-body border-collapse min-w-[600px]">
+          <thead>
+            <tr class="kt-text-micro uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
+              <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
+              <th class="text-left py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.status") }}</th>
+              <th class="text-right py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.creatures") }}</th>
+              <th class="text-left py-2 px-3">{{ t("cluster.login.header") }}</th>
+              <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.actions") }}</th>
             </tr>
-            <LoginNoteRow :state="logins[site.nodeId]" :data-test="`login-note-${site.nodeId}`" />
-          </template>
-          <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
-            <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
-              <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
-                <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machine.nodeId }}</span>
-              </td>
-              <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
-              <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
-              <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
-              <td class="py-2 px-3 text-right">
-                <button v-if="blocked.includes(machine.nodeId)" class="kt-text-body px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
-                  {{ t("cluster.settings.unblock") }}
-                </button>
-              </td>
-            </tr>
-            <LoginNoteRow :state="logins[machine.nodeId]" :data-test="`login-note-${machine.nodeId}`" />
-          </template>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            <template v-for="site in cluster.sites" :key="site.nodeId">
+              <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
+                <td class="py-2 px-3">
+                  <SiteChip :node-id="site.nodeId" always-show />
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span class="w-1.5 h-1.5 rounded-full" :class="machineStatus(site).dot" />
+                    <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
+                  </span>
+                </td>
+                <td class="py-2 px-3 text-right text-warm-600 dark:text-warm-300">
+                  {{ site.creatures !== null ? site.creatures : "—" }}
+                </td>
+                <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
+                <td class="py-2 px-3 text-right">
+                  <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" @command="(command) => onRowCommand(command, site)" />
+                </td>
+              </tr>
+              <LoginNoteRow :state="logins[site.nodeId]" :data-test="`login-note-${site.nodeId}`" />
+            </template>
+            <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
+              <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
+                <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
+                  <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machine.nodeId }}</span>
+                </td>
+                <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
+                <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
+                <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
+                <td class="py-2 px-3 text-right">
+                  <button v-if="blocked.includes(machine.nodeId)" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
+                    {{ t("cluster.settings.unblock") }}
+                  </button>
+                </td>
+              </tr>
+              <LoginNoteRow :state="logins[machine.nodeId]" :data-test="`login-note-${machine.nodeId}`" />
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
-
-    <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
-
-    <SpawnClientWizard v-model="spawnWizardOpen" />
+    <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { machineStatus } from "@/features/cluster/machineStatus"
+import AddMachine from "@/features/settings/lab/joining/AddMachine.vue"
+import { useJoiningStore } from "@/features/settings/lab/joining/joining"
+import JoinSwitch from "@/features/settings/lab/joining/JoinSwitch.vue"
 import LoginNoteRow from "@/features/settings/lab/LoginNoteRow.vue"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
-import SpawnClientWizard from "@/features/settings/lab/SpawnClientWizard.vue"
 import MachineCards from "@/features/settings/lab/machines/MachineCards.vue"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
 import { cannotStartAtLogin } from "@/features/settings/lab/startAtLogin"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()
+const joining = useJoiningStore()
+const auth = useAuthStore()
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const { awayShort } = useMachineTexts()
 const refreshing = ref(false)
-const rotating = ref(false)
-const spawnWizardOpen = ref(false)
 const blocked = ref([])
 /** Per machine whether it joins again when its user logs in, as it said last. */
 const logins = ref({})
@@ -125,6 +110,8 @@ const absent = computed(() => {
   const others = blocked.value.filter((nodeId) => !away.includes(nodeId))
   return [...cluster.away, ...others.map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
 })
+
+const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)
 
 /** The line under a machine; one with a note has it under the note. */
 const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) ? "" : "border-b border-warm-100 dark:border-warm-800")
@@ -137,7 +124,16 @@ async function readBlocked() {
     blocked.value = []
   }
 }
-onMounted(readBlocked)
+onMounted(() => {
+  void readBlocked()
+  if (auth.mayChangeHost) joining.start()
+})
+onBeforeUnmount(joining.stop)
+// Its lists are empty where nobody may join.
+watch(
+  () => joining.isOn,
+  () => refresh(),
+)
 
 async function readLogins() {
   try {
@@ -204,30 +200,6 @@ async function onRowCommand(cmd, site) {
     } catch (e) {
       ElMessage.error(e?.response?.data?.detail || e.message || "block failed")
     }
-  }
-}
-
-async function onRotateToken() {
-  try {
-    await ElMessageBox.confirm(t("cluster.settings.rotateConfirm"), {
-      confirmButtonText: t("cluster.settings.rotateToken"),
-      cancelButtonText: t("common.cancel"),
-      type: "warning",
-    })
-  } catch {
-    return
-  }
-  rotating.value = true
-  try {
-    const r = await labAPI.rotatePairingToken()
-    ElMessage.success(t("cluster.settings.tokenRotated"))
-    spawnWizardOpen.value = true
-    // Store the new token on the cluster store so the wizard can show it.
-    cluster.setLatestToken?.(r.token)
-  } catch (e) {
-    ElMessage.error(e?.response?.data?.detail || e.message || "rotate failed")
-  } finally {
-    rotating.value = false
   }
 }
 </script>

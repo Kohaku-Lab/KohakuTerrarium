@@ -325,6 +325,12 @@ def exclusive_to(backend_type: str) -> str | None:
     return descriptor.exclusive_to if descriptor is not None else None
 
 
+def provider_title(provider: str) -> str:
+    """What the package that brings ``provider`` calls it on a screen, else ``""``."""
+    descriptor = _scan()[0].get(provider)
+    return descriptor.display_name if descriptor is not None else ""
+
+
 def locked_backends() -> dict[str, PackageBackendDescriptor]:
     """Bound backends whose creature class may select only their models."""
     return {name: d for name, d in sorted(_scan()[0].items()) if d.locked_creature}

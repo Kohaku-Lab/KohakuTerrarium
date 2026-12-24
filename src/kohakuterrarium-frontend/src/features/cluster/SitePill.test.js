@@ -46,16 +46,14 @@ describe("SitePill", () => {
     expect(w.find("button").exists()).toBe(false)
   })
 
-  it("renders 'host-only' label when lab-host has 1 site", async () => {
+  it("renders nothing while machines may join and none did", async () => {
     nodesAPI.list.mockResolvedValueOnce({
       nodes: [{ node_id: "_host", is_host: true, status: "online", creatures: 0 }],
     })
     const cluster = useClusterStore()
     await cluster.hydrate()
     const w = mount(SitePill)
-    const btn = w.find("button")
-    expect(btn.exists()).toBe(true)
-    expect(btn.text()).toMatch(/host-only/i)
+    expect(w.find("button").exists()).toBe(false)
   })
 
   it("counts the machines, the host among them", async () => {

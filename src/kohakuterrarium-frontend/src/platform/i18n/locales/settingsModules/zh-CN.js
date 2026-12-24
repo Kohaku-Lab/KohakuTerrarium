@@ -77,7 +77,7 @@ export default {
   "settings.moduleInfo.plugin.sandbox": "控制文件、网络和子进程的访问权限。",
   "settings.moduleInfo.plugin.budget": "设置轮次、运行时长和工具调用次数的上限。",
   "settings.moduleInfo.plugin.compact.auto":
-    "令牌用量较高时启动后台压缩；关闭后，生物仍在轮次边界检查压缩，子智能体不再自动触发。",
+    "Token 用量较高时启动后台压缩；关闭后，生物仍在轮次边界检查压缩，子智能体不再自动触发。",
   "settings.moduleInfo.plugin.goal": "提供可选的 /goal 命令和基于驱动的目标提示。",
   "settings.moduleInfo.plugin.ui.apps": "让生物把页面、文档、代码和图片放到聊天旁边的画布上。",
   "settings.moduleInfo.plugin.ui.declarative": "在回复中展示表格、图表、示意图和控件。",

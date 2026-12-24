@@ -75,7 +75,7 @@ def test_a_call_that_waits_for_another_job_says_so_until_it_goes_on():
         "waiting_for_about": "npm run build",
     }
     output.on_activity_with_metadata("tool_waiting", "", waiting)
-    assert job.where == "waiting for bash[6ebd80] npm run build"
+    assert job.where == "waiting for bash npm run build"
     assert job.holder == "bash_6ebd80aa"
     output.on_activity_with_metadata(
         "tool_waiting", "", {"job_id": "edit_1", "waiting_for": ""}

@@ -7,11 +7,15 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium import __version__
+from kohakuterrarium.cli.installs import several_lines
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import package_install
 
 
 def detect_install_source() -> str:
     """Best-effort detection of how KohakuTerrarium is installed."""
+    if package := package_install():
+        return f"{package.manager} package {package.package}"
     # a release tree the launcher installed (one-line installer, desktop app): its pip
     # metadata only says how the tree was built
     if is_launcher_install():
@@ -158,5 +162,8 @@ def format_version_report(verbose: bool = False) -> str:
         virtual_env = os.environ.get("VIRTUAL_ENV")
         if virtual_env:
             lines.append(f"  venv:         {virtual_env}")
+
+    if others := several_lines():
+        lines += ["", *others]
 
     return "\n".join(lines)

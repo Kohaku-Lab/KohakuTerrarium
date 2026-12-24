@@ -14,7 +14,7 @@ PROGRAM_FILES = ("packages.sh", "reader.sh")
 WSL_FILES = (*PROGRAM_FILES, "desktop.sh", "hand.sh", "tint2rc", "desk.sh")
 HAND_PACKAGE = "kohakuterrarium/computer/linux/hand"
 SHARED_PACKAGE = "kohakuterrarium/computer/shared"
-SHARED_FILES = ("reader.py", "signs.py")
+SHARED_FILES = ("picture.py", "quality.py", "reader.py", "signs.py")
 
 
 def image_files() -> dict[str, bytes]:

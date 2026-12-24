@@ -20,6 +20,7 @@ version, and you can go back to any of them.
 | Open the canvas | A pearl's card in the chat, or the canvas button with the number above the composer | | |
 | Have something made | Ask for it in the chat | Ask for it in the chat | |
 | Find what was made in any session | The page **Pearls**, after History in the sidebar | | |
+| Open a pearl without the chat of its session | Its card on the page **Pearls**, or **Open by itself** at the top of the canvas | | |
 | Change a pearl yourself | The pencil on the canvas (**Edit**) | | |
 | Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card on the page **Pearls** | | |
 | Put a code block on it | **Open in canvas** on the block | | |
@@ -71,6 +72,7 @@ The line at the top of the canvas holds:
 | **More** → **Download**, **Copy** | Takes the version you see with you. A page is one HTML file with its data in it, which opens without KohakuTerrarium. |
 | **More** → **Save to the working folder** | Puts that file into the creature's working folder, on the machine it runs on. A file of the same name stays: the new one gets a number. |
 | **More** → **Reload**, **Full screen**, **Open in a new tab** | For a page. |
+| **Open by itself** | [Shows the pearl on a tab of its own](#open-one-by-itself). |
 | **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
 A page cannot reach the internet on its own, your files or the rest of KT. A creature whose page asks for a
@@ -92,12 +94,12 @@ An earlier version shows **Viewing version 1** above it, with three choices:
 - **Back to the latest version**.
 - **Restore** adds the earlier version again as the newest one. Nothing in between is lost.
 
-Restoring needs a running session. An earlier page runs on its own: using it changes nothing.
+An earlier page runs on its own: using it changes nothing.
 
 ## Change one yourself
 
-The pencil opens the title and the text of a page, a document or code while the session runs. Saving adds
-a version of yours. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
+The pencil opens the title and the text of a page, a document or code. Saving adds a version of yours;
+on [a tab of its own](#open-one-by-itself) also while the session does not run. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
 you take **Use the new one** or **Keep mine**. When the two changes touch different places, **Keep both** puts
 them together in the editor, for you to read and save. What you have not saved yet stays in this browser, also after
 a reload. An image has no text to change.
@@ -133,19 +135,32 @@ The page **Pearls** lists the pearls of every session, running or not and on eve
 them by name, project, creature, what the session is about, or the words of a page, document or code
 (the first 200,000 characters of each); then the card shows the line with your words. A click on the
 name of a project keeps to that project. The same unchanged pearl in several sessions, as after a fork,
-is one card. Opening it opens the newest of these sessions with the pearl on the canvas; back on the
-page you are where you left it. The search of KT
+is one card. A click opens the pearl by itself; **Open in its session** opens the newest of these
+sessions with the pearl on the canvas. Back on the page you are where you left it. The search of KT
 (Ctrl+K) finds pearls by title, and the list on the canvas has a search of its own from eleven pearls on.
 
 When the machine of that session is away, its pearls are shown from the copy on this computer; pictures that a
 page or document takes from the working folder are missing. A text you change then is kept in your browser and
 saved once the machine is back and KT is open in that browser, whichever session you look at. If the pearl was
-deleted there meanwhile, your text becomes a new pearl. If the session was stopped, it is saved when the session
-runs again; if the session no longer exists, you can download it.
+deleted there meanwhile, your text becomes a new pearl; if the session no longer exists, you can download it. The
+same happens while another program, such as a terminal, has the session open.
+
+## Open one by itself
+
+A pearl has a tab of its own, without the chat of its session. In a browser the address of that tab can be
+kept as a bookmark or opened again. The session need not run and is not started:
+
+- Versions, comparing, download, copy, full screen, editing and deleting work as on the canvas. What you
+  change is written into the saved session, and the creature learns of it with your first message after the
+  session runs again.
+- A page keeps what you set in it. What needs an answer of the creature needs the session: a line above the
+  page says so and leads there.
+- While the session runs, a page can send to its creature, and a new version shows within a few seconds.
+- **Open in its session** goes to the chat, starting the session when it does not run.
 
 ## Delete one
 
-**More** → **Delete** on the canvas deletes the pearl you see; the session has to run. On the page **Pearls**
+**More** → **Delete** on the canvas deletes the pearl you see. On the page **Pearls**
 it is the bin on the pearl's card, also for sessions that do not run. **Undo** in the notice brings it back for a
 few seconds. After that, or when you close the notice or KT, it is gone with all its versions and their files.
 
@@ -160,7 +175,8 @@ few seconds. After that, or when you close the notice or KT, it is gone with all
 ## On a phone
 
 A card opens the pearl on the whole screen. The session's name at the top opens a sheet with **Canvas**
-in it, which lists all of them. A reload opens the pearl you were looking at again. Pearls cannot be edited there.
+in it, which lists all of them. A reload opens the pearl you were looking at again. **More** → **Open by itself**
+shows it without the session. Pearls cannot be edited there.
 
 ## See also
 

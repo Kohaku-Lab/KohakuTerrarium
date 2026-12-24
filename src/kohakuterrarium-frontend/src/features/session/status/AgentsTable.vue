@@ -19,7 +19,7 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
-    <table v-else class="w-full kt-text-body">
+    <table v-else class="w-full kt-text-body whitespace-nowrap">
       <thead class="kt-text-caption text-warm-400 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>
@@ -43,7 +43,7 @@
               </div>
             </td>
             <td class="px-2 py-1.5">
-              <span class="px-1.5 py-0.5 rounded inline-block kt-text-caption" :class="STATE_TONE[row.state]">{{ stateText(row, row.state) }}</span>
+              <span class="px-1.5 py-0.5 rounded inline-block kt-text-caption" :class="[STATE_TONE[row.state], row.absence.notBack ? 'whitespace-nowrap' : '']">{{ stateText(row, row.state) }}</span>
             </td>
             <td class="px-2 py-1.5">
               <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
@@ -62,12 +62,15 @@
                 <button v-if="row.action === 'stop'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
                 <button v-else-if="row.action === 'start'" class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
                 <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
-                <button v-if="rows.length > 1" class="px-1.5 py-1 rounded text-warm-400 hover:text-coral" :title="it('graph.action.removeCreature')" :aria-label="it('graph.confirm.removeCreature', { name: row.name })" :data-test="`status-remove-${row.name}`" @click="removing = removing === row.id ? '' : row.id"><span class="i-carbon-trash-can block" /></button>
+                <button v-if="rows.length > 1 && !row.absence.notBack" class="px-1.5 py-1 rounded text-warm-400 hover:text-coral" :title="it('graph.action.removeCreature')" :aria-label="it('graph.confirm.removeCreature', { name: row.name })" :data-test="`status-remove-${row.name}`" @click="removing = removing === row.id ? '' : row.id"><span class="i-carbon-trash-can block" /></button>
               </div>
             </td>
           </tr>
+          <tr v-if="row.absence.notBack" class="border-b last:border-b-0 kt-v2-line">
+            <td colspan="6" class="px-4 py-2"><ReturnFailed :failed="row.absence.notBack" @done="ctx.refresh()" /></td>
+          </tr>
           <tr v-if="removing === row.id" class="border-b last:border-b-0 kt-v2-line">
-            <td colspan="6" class="px-4 py-2"><RemoveCreature class="max-w-lg ml-auto" :creature-id="row.id" @close="closeRemoval" /></td>
+            <td colspan="6" class="px-4 py-2 whitespace-normal"><RemoveCreature class="max-w-lg ml-auto" :creature-id="row.id" @close="closeRemoval" /></td>
           </tr>
         </template>
       </tbody>
@@ -79,6 +82,7 @@
 import { computed, onActivated, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import CreatureMark from "@/design/CreatureMark.vue"
@@ -105,7 +109,10 @@ const { t: it } = useI18n()
 const nameOfModel = useModelNames()
 const sayWhatWaits = useWaitingToast()
 const { absentLine } = useMachineTexts()
-const stateText = (row, state) => (state === "away" ? absentLine(row.absence) : t(`status.state.${state}`))
+const stateText = (row, state) => {
+  if (state === "away") return absentLine(row.absence)
+  return state === "outage" ? it("outage.state") : t(`status.state.${state}`)
+}
 const { isCompact } = useDensity()
 const chat = ctx.chat
 
@@ -121,6 +128,7 @@ const rows = computed(() =>
     runningJobs: chat.runningJobs,
     modelByTab: chat.modelByTab,
     processing: chat.processingByTab,
+    outages: chat.outageByTab,
     rootName: chat._rootSourceName,
   }),
 )

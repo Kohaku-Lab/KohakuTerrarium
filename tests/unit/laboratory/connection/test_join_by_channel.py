@@ -10,6 +10,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2 import topology
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from tests.helpers.two_workers import read_by, two_workers
 from tests.helpers.waiting import wait_until
 from tests.unit.laboratory.connection.test_group_changes_across import say
@@ -135,3 +136,29 @@ async def test_what_cannot_be_joined_changes_neither_session(own):
         assert record_of(service).team_of(service, docs) == {docs}
         assert pal.graph_id == before
         assert await _on(service, "docs") == ([], [])
+
+
+async def test_two_part_and_the_others_go_on_over_the_same_channel():
+    async with two_workers() as (service, engines, _w1, _w2):
+        ids = {}
+        for name, node in (("a", "w1"), ("b", "w2")):
+            made = await service.add_creature(AgentConfig(name=name), on_node=node)
+            ids[name] = made.creature_id
+        for name, node, beside in (("a2", "w1", "a"), ("b2", "w2", "b")):
+            graph = engines[node].get_creature(ids[beside]).graph_id
+            made = await engines[node].add_creature(AgentConfig(name=name), graph=graph)
+            ids[name] = made.creature_id
+        await service.list_creatures()
+        await service.connect(ids["a"], ids["b"], channel="news")
+        await service.connect(ids["a2"], ids["b2"], channel="news")
+        team = cluster_groups(service)
+
+        await service.disconnect(ids["a"], ids["b"], channel="news")
+        assert cluster_groups(service) == team
+        sender = engines["w1"].get_creature(ids["a2"])
+        await service.send_channel_message(sender.graph_id, "news", "still there")
+        hearer = engines["w2"].get_creature(ids["b2"])
+        await wait_until(lambda: "still there" in read_by(hearer), timeout=10)
+
+        await service.disconnect(ids["a2"], ids["b2"], channel="news")
+        assert not cluster_groups(service)

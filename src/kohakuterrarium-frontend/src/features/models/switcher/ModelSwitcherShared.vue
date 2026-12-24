@@ -37,7 +37,7 @@
             <div :id="`${uid}-providers-label`" class="model-switcher-heading">{{ t("switcher.provider") }}</div>
             <div role="tablist" :aria-labelledby="`${uid}-providers-label`" class="provider-tabs scrollbar-none" data-test="model-provider-tabs" @keydown="moveTabFocus">
               <button v-for="(provider, index) in providerOptions" :key="provider.name" type="button" role="tab" :aria-selected="draftProvider === provider.name" :aria-controls="`${uid}-list`" :tabindex="providerTabIndex(provider.name, index)" :title="provider.name" class="provider-tab" :class="{ 'is-active': draftProvider === provider.name, 'is-unavailable': !provider.available }" @click="selectProvider(provider.name)">
-                <span class="truncate">{{ provider.label }}</span>
+                <span class="truncate" :title="provider.label">{{ provider.label }}</span>
                 <span v-if="!provider.discoverable" class="provider-tab-count">{{ provider.count }}</span>
               </button>
             </div>
@@ -235,17 +235,17 @@ const providerOptions = computed(() => {
       if (!hay.includes(query)) continue
     }
     if (!map.has(provider)) {
-      map.set(provider, { name: provider, count: 0, available: false })
+      map.set(provider, { name: provider, title: model.provider_title, count: 0, available: false })
     }
     const entry = map.get(provider)
     entry.count += 1
     if (model.available) entry.available = true
   }
   for (const backend of catalog.providers.value) {
-    if (rowSelectable(backend, access.value)) map.set(backend.name, { name: backend.name, available: backend.available, discoverable: true })
+    if (rowSelectable(backend, access.value)) map.set(backend.name, { name: backend.name, title: backend.title, available: backend.available, discoverable: true })
   }
   const own = new Set(catalog.providers.value.filter((backend) => backend.built_in === false).map((backend) => backend.name))
-  const labelled = Array.from(map.values(), (entry) => ({ ...entry, label: providerName(entry.name, !own.has(entry.name)) }))
+  const labelled = Array.from(map.values(), (entry) => ({ ...entry, label: providerName(entry.name, !own.has(entry.name), entry.title) }))
   return labelled.sort((a, b) => {
     if (a.available !== b.available) return a.available ? -1 : 1
     return a.label.localeCompare(b.label)

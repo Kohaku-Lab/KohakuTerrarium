@@ -88,7 +88,9 @@ def add_run(subparsers: Any) -> None:
             "Run the creature on this input and exit once its background jobs "
             "have reported back. The reply is printed to stdout, logs and "
             "notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed "
-            "out, 130 interrupted."
+            "out, 130 interrupted. When the model's service does not answer the "
+            "run fails; to have it wait instead: kt config provider outage "
+            "NAME on."
         ),
     )
     task_group.add_argument(

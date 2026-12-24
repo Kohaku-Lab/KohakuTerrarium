@@ -19,8 +19,8 @@ operations.load()
 NODE_LOST_CLOSE_CODE = 1012
 
 
-# Turns a frame of the node into the one the client gets, or drops it.
-ShowFrame = Callable[[dict[str, Any]], Awaitable[dict[str, Any] | None]]
+# Turns a frame of the node into the one the client gets, as JSON or bytes, or drops it.
+ShowFrame = Callable[[dict[str, Any]], Awaitable[dict[str, Any] | bytes | None]]
 
 
 async def refuse_client(websocket: WebSocket, **reason: Any) -> None:
@@ -85,6 +85,9 @@ async def _send_frames(
         if show is not None and (frame := await show(frame)) is None:
             continue
         try:
+            if isinstance(frame, bytes):
+                await websocket.send_bytes(frame)
+                continue
             await websocket.send_json(frame)
         except (TypeError, ValueError) as exc:
             # A frame that is not JSON must not end the connection.

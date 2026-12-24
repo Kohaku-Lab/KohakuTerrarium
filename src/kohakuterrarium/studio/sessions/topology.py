@@ -147,6 +147,7 @@ async def connect(
     *,
     channel: str | None = None,
     channel_type: str = "broadcast",
+    into: str | None = None,
 ) -> dict[str, Any]:
     """Wire ``sender → receiver`` via a channel.  Returns the
     ``ConnectionResult`` as a dict.
@@ -159,9 +160,10 @@ async def connect(
 
     ``channel_type`` is accepted for legacy HTTP payload compatibility;
     graph channels are always broadcast at the Terrarium layer.
+    ``into`` is the one whose session the other joins.
     """
     _ = channel_type
-    result = await service.connect(sender, receiver, channel=channel)
+    result = await service.connect(sender, receiver, channel=channel, into=into)
     return _connection_result_to_dict(result)
 
 

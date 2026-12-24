@@ -8,6 +8,7 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import looks_broken
+from kohakuterrarium.session.repair.damage import damage_told, shows_damage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     archive_family,
@@ -62,14 +63,24 @@ def current_file(path: str | Path) -> Path:
     if not candidates:
         return bare if bare is not None and not path.exists() else path
     if bare is not None and bare.is_file() and not looks_broken(bare):
-        with SessionReadView(bare) as view:
-            try:
-                version = int(view.get("meta", "format_version", 1))
-            except (TypeError, ValueError):
-                version = 1
-        candidates.append((version, 1, bare))
+        version = _format_inside(bare)
+        if version is not None:
+            candidates.append((version, 1, bare))
     readable = [item for item in candidates if item[0] <= FORMAT_VERSION]
     return max(readable or candidates)[2]
+
+
+def _format_inside(path: Path) -> int | None:
+    """The format a session file says it has; None when it is damaged."""
+    try:
+        with SessionReadView(path) as view:
+            return int(view.get("meta", "format_version", 1))
+    except (TypeError, ValueError):
+        return 1
+    except Exception as exc:
+        if not shows_damage(exc):
+            raise
+        return None
 
 
 def _was_deleted(path: Path) -> bool:
@@ -119,9 +130,10 @@ def resolve_resume_path(
                 "Resume successor is outside the session directory"
             )
         # A damaged file is mended before an older one is taken in its place.
-        for file in dict.fromkeys((_highest_file(current), current_file(current))):
-            mend_if_broken(file, thorough=True)
-        current = current_file(current)
+        with damage_told(current):
+            for file in dict.fromkeys((_highest_file(current), current_file(current))):
+                mend_if_broken(file, thorough=True)
+            current = current_file(current)
         current = current.resolve()
         if root is not None and not current.is_relative_to(root):
             raise SessionNotResumableError(
@@ -134,7 +146,9 @@ def resolve_resume_path(
             if len(seen) == 1:
                 raise FileNotFoundError(f"Session is missing: {current}")
             raise SessionNotResumableError(f"Resume successor is missing: {current}")
-        with SessionReadView(current) as view:
+        with damage_told(current), SessionReadView(current) as view:
+            # Single values that are damaged read like absent ones.
+            view.has_rows("meta")
             meta = {
                 key: view.get("meta", key)
                 for key in (

@@ -43,10 +43,8 @@ export function waitingIn(session) {
   return texts.filter(([, text]) => text.waits && isHere(text)).map(([key]) => key)
 }
 
-const titles = (texts) => [...new Set(texts.map((text) => text.title.trim() || "…"))].join(", ")
-
-/** The titles of the texts of `session` that wait, or of `all` that are not saved, for a sentence. */
-export function textTitles(session, { all = false } = {}) {
-  const texts = readTexts(session)
-  return titles(all ? Object.values(texts) : waitingIn(session).map((key) => texts[key]))
+/** The titles of the texts of `session` that are not saved, for a sentence. */
+export function textTitles(session) {
+  const titles = Object.values(readTexts(session)).map((text) => text.title.trim() || "…")
+  return [...new Set(titles)].join(", ")
 }

@@ -600,6 +600,10 @@ class Terrarium:
             heir = graph.parent_links.get(cid) or parent_elsewhere(self, c)
             delta = _topo.remove_creature(self._topology, cid, split=split, heir=heir)
             self._creatures.pop(cid, None)
+            if (
+                old_env := self._environments.get(old_gid)
+            ) is not None and c.agent.session is not None:
+                old_env.remove_session(c.agent.session.key, c.agent.session)
             for child in map(self._creatures.get, orphans):
                 child.parent_creature_id = heir
             if is_guest(c) and not c.agent.left:
@@ -816,18 +820,23 @@ class Terrarium:
         receiver: CreatureRef,
         *,
         channel: str | None = None,
+        into: CreatureRef | None = None,
     ) -> "ConnectionResult":
         """Wire a sender → receiver link via a channel.
 
         When the two creatures live in different graphs, the graphs
         merge — environments union, channels are pooled, and any
         attached session stores are merged into a single store on the
-        surviving graph.
+        surviving graph.  ``into`` is a creature of the graph that the
+        other one joins, whose name the session keeps unless a person
+        named only the other.
 
         Body lives in ``terrarium.channels.connect_creatures``.
         """
         endpoints = _identity.resolve_and_guard_connect(self, sender, receiver)
-        result = await _channels.connect_creatures(self, *endpoints, channel=channel)
+        result = await _channels.connect_creatures(
+            self, *endpoints, channel=channel, into=into
+        )
         await _checkpoint.checkpoint(self, result.graph_id)
         await self._drain_drive_topology()
         return result
@@ -840,7 +849,7 @@ class Terrarium:
         if channel not in graph.channels:
             raise KeyError(f"channel {channel!r} not in session {graph_id!r}")
         member = next(iter(graph.creature_ids))
-        return await _channels.ensure_same_graph(self, member, creature)
+        return await _channels.ensure_same_graph(self, member, creature, into=graph_id)
 
     async def disconnect(
         self,

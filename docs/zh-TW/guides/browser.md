@@ -631,7 +631,7 @@ async def summarize_page(url: str, context) -> str:
   瀏覽器外再加一層更強的邊界：每個租戶一個獨立的作業系統使用者、容器或虛擬機，並有
   各自的儲存配額與對外網路控制。
 - 不支援：附加到你自己正在執行的 Chrome 或它的預設設定檔；隱匿、規避反機器人
-  或解 CAPTCHA（遇到 CAPTCHA 或兩步驟驗證時應交給使用者）；操作桌面或其他應用程式。
+  或解 CAPTCHA（遇到 CAPTCHA 或兩步驟驗證時應交給使用者）；操作桌面或其他應用程式（見[電腦操作](computer-use.md)）。
 - 尚未實作：專門用來瀏覽的子代理、提示注入分類器、供應商原生的 computer-use 工具，
   以及記住過往瀏覽流程的記憶。
 
@@ -643,7 +643,7 @@ async def summarize_page(url: str, context) -> str:
 提示詞要求它只回報頁面上真的出現的結果。
 
 ```bash
-kt run examples/agent-apps/web_tester --llm <your preset>
+kt run examples/agent-apps/web_tester --llm <model>
 ```
 
 ## 疑難排解

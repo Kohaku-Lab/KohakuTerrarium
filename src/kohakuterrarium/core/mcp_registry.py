@@ -11,7 +11,9 @@ from typing import Any
 
 import yaml
 
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.private import restrict_to_owner
 
 
@@ -22,13 +24,27 @@ def mcp_config_path() -> Path:
 
 def load_global_mcp_servers() -> list[dict[str, Any]]:
     """Load the global registry, returning an empty list on any read error."""
+    try:
+        return read_global_mcp_servers()
+    except ConfigError:
+        return []
+
+
+def read_global_mcp_servers() -> list[dict[str, Any]]:
+    """The global registry; raises ``ConfigError`` for a file that cannot be read."""
     path = mcp_config_path()
     if not path.exists():
         return []
     restrict_to_owner(path)
     try:
-        with open(path, encoding="utf-8") as f:
+        with open_to_read(path, encoding="utf-8") as f:
             data = yaml.safe_load(f)
-        return data if isinstance(data, list) else []
-    except Exception:
+    except FileNotFoundError:
         return []
+    except (OSError, yaml.YAMLError, ValueError) as exc:
+        raise ConfigError(
+            f"Cannot read {path.name}. Check the YAML and file permissions."
+        ) from exc
+    if data is not None and not isinstance(data, list):
+        raise ConfigError(f"Cannot read {path.name}: it is not a list of servers.")
+    return data or []

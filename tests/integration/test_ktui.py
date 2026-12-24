@@ -838,6 +838,8 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await next_step("2/5  Tools", "Ask it to write a file", opened=True)
         await _until(lambda: "[ ] Reply to Robin" in screen(), "what it would write")
         assert not (practice_folder() / "list.md").exists()
+        # the call is not told as running while it is the user's turn
+        assert "waiting for your answer" in screen() and "1 running" not in screen()
         await _settled()
         app.inject({"key": "f2"})
         await _until(lambda: "Allow once" in screen(), "the answers")
@@ -857,6 +859,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         app.inject({"key": "enter"})
         await _until(lambda: "You said no to write." in screen(), "the refusal")
         assert not any(word in screen() for word in ("ERROR", "permgate"))
+        assert "waiting for your answer" not in screen()
         await next_step("2/5  Tools", "Next lesson")
 
         await next_step("3/5  Channels", "Add reviewer and ask it", opened=True)
@@ -1144,6 +1147,9 @@ class TestKtuiWorkflow:
         script = [
             ScriptEntry("[/echo]ping[echo/]", match="hello"),
             ScriptEntry("direct done", match="echoed:ping"),
+            ScriptEntry("", match="wake up", breaks=True),
+            ScriptEntry("", match="wake up", breaks=True),
+            ScriptEntry("awake now", match="wake up"),
             ScriptEntry(
                 'Here is the plan.\n\n<ui title="Plan cost">\n'
                 '<state seats={8} plan="team"/>\n'
@@ -1194,6 +1200,18 @@ class TestKtuiWorkflow:
             seen = _seen(app)
             assert "hello there" in seen
             assert "✓ echo" in seen and "echoed:ping" in seen, seen
+
+            # the model's service is away: ktui says when it is asked again, alt+t asks now
+            await _type(app, "wake up")
+            for nth in (1, 2):
+                again = f"({nth} of 20)"
+                await _until(lambda: again in "\n".join(app.screen()), again)
+                assert "alt+t try now" in _key_line(app), _key_line(app)
+                app.inject({"key": "alt+t"})
+            await _until(lambda: "awake now" in _seen(app), "the answer at last")
+            await _until(
+                lambda: "of 20" not in "\n".join(app.screen()), "the line gone"
+            )
 
             # ktui reports kt.ui, so the model is taught <ui>, and a block in a reply is drawn
             await _type(app, "ui please")
@@ -1311,7 +1329,7 @@ class TestKtuiWorkflow:
             waits = {"job_id": next(iter(shell.focused.view.jobs))}
             held = {"waiting_for": "bash_6ebd80aa", "waiting_for_about": "npm run dev"}
             tell("tool_waiting", "", metadata={**waits, **held})
-            told = "waiting for bash[6ebd80] npm run dev"
+            told = "waiting for bash npm run dev"
             await _until(lambda: told in "\n".join(app.screen()), "the wait")
             tell("tool_waiting", "", metadata={**waits, "waiting_for": ""})
             await _until(lambda: told not in "\n".join(app.screen()), "its end")
@@ -1791,7 +1809,8 @@ class TestKtuiWorkflow:
             monkeypatch,
             tmp_path,
             [
-                ScriptEntry("helper reply", match="hi"),
+                ScriptEntry('[/bash]\n@@command="echo first"\n[bash/]', match="hi"),
+                "helper reply",
                 ScriptEntry(_printer(tmp_path), match="print please"),
                 ScriptEntry("[/gate][gate/]", match="work quietly"),
                 ScriptEntry("the gate is open", match="gate opened"),
@@ -1817,12 +1836,15 @@ class TestKtuiWorkflow:
 
             await _type(app, "@helper hi")
             await _until(
-                lambda: helper.agent.controller.conversation.get_last_assistant_message()
-                is not None,
+                lambda: "helper reply"
+                in str(
+                    helper.agent.controller.conversation.get_last_assistant_message()
+                ),
                 "helper's answer",
             )
             unread = shell.entries["helper"].view
             await _until(lambda: unread.unread > 0, "the unread count")
+            assert unread.unread == 1, "one answer, whatever it did before it"
             assert "helper reply" not in _seen(app), "unfocused output stays off-screen"
 
             await _type(app, "/focus helper")
@@ -2404,6 +2426,7 @@ class TestKtuiWorkflow:
             ),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
+            ScriptEntry("", match="nobody there", breaks=True),
             ScriptEntry("it was stopped"),
         ]
         llm = ScriptedLLM(script)
@@ -2620,6 +2643,17 @@ class TestKtuiWorkflow:
         await _until(lambda: "> @bob are you there" in screen(), "it in the input box")
         await _until(lambda: len(shell.entries) == 1, "bob left")
         app.inject({"key": "ctrl+u"})
+        added = await session.engine.add_creature(bob, name="bob")
+        replacement = added.creature_id
+        assert replacement != gone
+        await _until(lambda: replacement in shell.entries, "a new bob joined")
+        await _type(app, "/focus bob")
+        await _until(lambda: shell.focus_id == replacement, "the new bob is shown")
+        assert said() == [] and replies() == []
+        events = await session.history(shell.focused.creature)
+        assert not any(e["type"] == "user_input" for e in events)
+        await session.engine.remove_creature(replacement)
+        await _until(lambda: shell.focus_id == focus.creature_id, "alice is shown")
         # the server logs into this process too: its lines would fill the log page
         shell.chrome.logs.lines.clear()
         await _type(app, "here again")
@@ -2668,6 +2702,14 @@ class TestKtuiWorkflow:
         await _until(lambda: shell.chrome.page == "chat", "the conversation")
         lines = _Lines(shell, app, tmp_path, monkeypatch)
         await lines.one_after_the_other()
+
+        # the server's model is away, which the server tells; alt+x stops the trying there
+        await _type(app, "nobody there?")
+        await _until(lambda: "(1 of 20)" in screen(), "the wait in the server")
+        app.inject({"key": "alt+x"})
+        await _until(lambda: not shell.is_busy(shell.focused), "the turn given up")
+        await _until(lambda: "(1 of 20)" not in screen(), "the line gone")
+        await _until(lambda: "ConnectionError" in screen(), "what was wrong")
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
@@ -2816,6 +2858,7 @@ async def _load_older(app: App, shell: KtuiShell) -> None:
 
 async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
     """The message ``asked`` is asked again with ``more`` behind it."""
+    await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
     messages = shell.focused.view.messages
     node = next(i for i, m in messages.items() if m.text == asked)
     shell.messages.handle("msg:edit", node)
@@ -2853,7 +2896,6 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     await _until(lambda: "Question 29." in screen(), "the end again")
     assert await _up_to(app, "Question 0.") == list(range(30))
     assert mark not in screen()
-    app.inject({"key": "ctrl+end"})
     await _type(app, "Now I know.")
     await _until(lambda: "Now I know." in screen(), "a message sent there")
 
@@ -2889,6 +2931,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         ScriptEntry("[/gate]\n[gate/]", match="Wait"),
         ScriptEntry("Through the gate."),
         ScriptEntry("Another way."),
+        ScriptEntry("Back at the end."),
     ]
     engine = await Terrarium.resume(path)
     (solo,) = engine.list_creatures()
@@ -2920,8 +2963,8 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
     shells: list[KtuiShell] = []
 
     class Shell(KtuiShell):
-        def __init__(self, engine, focus, config):
-            super().__init__(engine, focus, config, app=app)
+        def __init__(self, *what, **how):
+            super().__init__(*what, app=app, **how)
             shells.append(self)
 
     monkeypatch.setattr(ktui_launch, "KtuiShell", Shell)
@@ -2962,6 +3005,9 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
         assert await _up_to(app, "20 older turns not shown") == list(range(20, 61))
         assert not whole, "the whole history was read"
+        # what is sent from further up is shown, with its answer
+        await _type(app, "Are you there?")
+        await _until(lambda: "Back at the end." in screen(), "the end after sending")
         await _read_channel_back(app, shell)
 
         # Inline the scrollback gets the last messages, and on /older all of them.

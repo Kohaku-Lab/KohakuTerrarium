@@ -8,13 +8,15 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.identity.llm.default import set_default
+from kohakuterrarium.studio.manage.know.settings.entry import Here
+from kohakuterrarium.studio.manage.know.settings.show import ENTRIES
 from kohakuterrarium.studio.manage.point.pages import pages_of
 from kohakuterrarium.studio.manage.point.point import look_at_page, point
 
 GOOD = {"control": "provider.name", "text": "A short name."}
 OF_THE_HOST = (
     *("key.edit:", "provider.add", "model.default", "setup.way:", "mcp.add"),
-    *("way.open:", "pair.show", "device.remove:", "account.new"),
+    *("way.open:", "pair.show", "device.remove:", "account.new", "machine.switch"),
 )
 
 
@@ -72,11 +74,29 @@ async def test_an_account_is_shown_only_what_its_page_has(tmp_path):
     for name in OF_THE_HOST:
         assert f"- {name} (" in whole
         assert f"- {name} (" not in own
-    assert "- chat.add (" in own and "- machine.add (" in own
+    assert "- chat.add (" in own and "- machine.menu: (" in own
     with pytest.raises(InvalidRequestError, match="whoever runs this KT"):
         await point(
             _Node(), user, {"steps": [{"control": "account.new", "text": "Here."}]}
         )
+
+
+async def test_every_setting_can_be_framed_where_its_part_is(tmp_path):
+    node, owner = _Node(), _reach(tmp_path, runs_host=True)
+    here = Here(node, owner)
+    parts = [e for e in ENTRIES if e.page.startswith("settings/") and e.there(here)]
+    for few in (parts[:20], parts[20:]):
+        steps = [{"control": f"setting:{e.id}", "text": "Here."} for e in few]
+        await point(node, owner, {"steps": steps})
+        shown = pages_of(node).last_guide().steps
+        assert [step["place"] for step in shown] == [e.page for e in few]
+    link = (await point(node, owner, {"steps": steps[:1]})).text
+    assert f"/?open={'/'.join(few[0].page.split('/')[:2])}&point=" in link
+    user = _reach(tmp_path, id=2, runs_host=False)
+    for name, who in (("nothing", owner), ("pearls", owner), ("keys", user)):
+        steps = [{"control": f"setting:{name}", "text": "Here."}]
+        with pytest.raises(InvalidRequestError, match="no control"):
+            await point(node, who, {"steps": steps})
 
 
 async def test_a_step_belongs_to_what_an_earlier_one_opened(tmp_path):

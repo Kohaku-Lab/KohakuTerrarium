@@ -19,7 +19,7 @@ MCP 伺服器讓外部 MCP 用戶端使用本機上已註冊工作區中的 KT �
 
 ## 在哪裡設定
 
-反過來，讓生物呼叫 MCP 伺服器的工具，見 [MCP](mcp.md)。
+網頁上用按鈕就能做到同樣的事，而且每個 agent 各自登入：[讓 agent 使用這台電腦](use-from-outside.md#讓-agent-使用這台電腦)。反過來，讓生物呼叫 MCP 伺服器的工具，見 [MCP](mcp.md)。
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
@@ -61,7 +61,7 @@ kt mcp-serve start --temporary
 
 OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https://developers.openai.com/api/docs/guides/custom-mcp-server)為準。在公司的 ChatGPT 工作區中，能不能加入伺服器由管理員決定。
 
-持有這個 URL 的任何人都能在這台電腦上讀寫檔案和執行命令，註冊的目錄以外也可以，所以要像密碼一樣保管。ChatGPT 預設會在使用可能造成變更的工具之前先詢問。電腦開著而且伺服器在執行時才能連線：電腦重新開機後，再執行一次 `kt mcp-serve start`；使用固定網址時 URL 不變。如果你已經用同一個 ngrok 網址[在外面使用](use-from-outside.md) KT，兩者只能開一個。
+持有這個 URL 的任何人都能在這台電腦上讀寫檔案和執行命令，註冊的目錄以外也可以，所以要像密碼一樣保管。ChatGPT 預設會在使用可能造成變更的工具之前先詢問。電腦開著而且伺服器在執行時才能連線：電腦重新開機後，再執行一次 `kt mcp-serve start`；使用固定網址時 URL 不變。如果 KT 的網頁也用[在外面使用](use-from-outside.md)開著同一個固定網址，請見[兩個程式用同一個網址](#兩個程式用同一個網址)。
 
 ### 日常使用：固定網址
 
@@ -121,7 +121,7 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
    kt mcp-serve start
    ```
 
-   `tunnel-client` 同時連到這個伺服器和 OpenAI 時，`start` 就表示已就緒；否則會說明原因，例如 OpenAI 拒絕了金鑰。
+   `tunnel-client` 同時連到這個伺服器和 OpenAI 時，`start` 就表示已就緒；否則會說明原因，例如 OpenAI 拒絕了金鑰。如果它說 `tunnel-client` 沒有回應，請在終端機執行一次那個程式：macOS 可能要你先允許它執行。
 4. 在 ChatGPT 中照 [在 ChatGPT 中](#在-chatgpt-中) 的步驟做，只有一點不同：在 **Connection** 下選擇 **Tunnel**，再選你的通道，或貼上它的 ID。沒有要貼的 URL；`kt mcp-serve url` 會再次顯示這個 ID。
 
 在通道所關聯的組織與工作區中，凡是可以使用這個通道的人都能使用這些工具，所以只關聯你自己的。OpenAI 會在 120 秒後結束一個請求，大小上限為 10 MiB：較長的命令請在背景執行，見 [背景執行、查詢與等待](#背景執行查詢與等待)。
@@ -252,12 +252,22 @@ kt mcp-serve status --json
 | `public_checked_at` | 最近一次公開檢查的 Unix 時間戳記（秒）。檢查通過後約每 10 秒複查一次，未通過時約每 2 秒重試 |
 | `public_origin` | 目前的公開網址；臨時網址尚未取得時，以及在 `openai` 模式下，為 `null` |
 | `address_changed` | 只在使用臨時網址時出現：啟動之後網址是否換過 |
+| `address_shared` | 同一個 KT 資料夾的網頁是否也開著這個網址，見[兩個程式用同一個網址](#兩個程式用同一個網址) |
 | `from_setup` | 執行中的實例是否使用已儲存的設定啟動；另外開啟的臨時網址為 `false` |
 | `management` | 本機管理通道的狀態，用於執行中的 `workspace` 命令；`state` 為 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
 | `error` | 最近一次錯誤訊息，不含密鑰 |
 | `home_dir` / `record_path` | 所屬設定環境 / 端點紀錄 `connection.json` 的完整路徑 |
 
 如果等待到期時監督程序尚未接管實例，啟動命令會回收該子程序並回報錯誤。較慢的主機可增加 `--wait` 後重試。
+
+### 兩個程式用同一個網址
+
+KT 的網頁（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以設定成同一個固定網址：你在 Cloudflare 的網域、ngrok 網址，或 OpenAI 的通道。兩邊都照樣啟動，而且只要另一邊還在，各自都會說明：這裡是 `start` 和 `status`，網頁則在 **設定 → 在外面使用**。只會查看同一個 KT 資料夾，變動會在幾秒內顯示。
+
+- **Cloudflare 和 OpenAI** 可能把每個請求送到兩者中的任何一個，所以 agent 可能碰到它沒預期的資料夾或登入，網址檢查也可能偶爾失敗。
+- **ngrok** 只會把網址連到其中一個；另一個會被拒絕，直到前一個停止。
+
+請停止不需要的那一個：`kt mcp-serve stop`，或在網頁上按 **關閉**。要同時使用兩者，請讓它們各用一個網址。
 
 ## 註冊與管理工作區
 
@@ -641,7 +651,7 @@ kt mcp-serve url
 | 所有子命令 | `--home-dir PATH`，選擇設定環境；預設使用 `KT_CONFIG_DIR` 或 `~/.kohakuterrarium` |
 | 除 `url` 外的所有子命令 | `--json`，輸出不含 MCP 密鑰的 JSON |
 
-沒有已儲存的設定時，`start` 會提示先執行 `setup`。腳本中可明確選擇一種連線模式；以下兩行是替代方案，不需要連續執行：
+沒有已儲存的設定時，`start` 使用臨時網址。腳本中可明確選擇一種連線模式；以下兩行是替代方案，不需要連續執行：
 
 ```powershell
 kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-fixed-domain.example

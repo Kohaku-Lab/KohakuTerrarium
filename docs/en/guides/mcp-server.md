@@ -19,7 +19,7 @@ To use this computer from ChatGPT on the web, follow [Connect ChatGPT](#connect-
 
 ## Where to set it
 
-The other direction, a creature that calls tools of an MCP server, is on [MCP](mcp.md).
+The web page has the same with a button and a sign-in for each agent: [Let an agent use this computer](use-from-outside.md#let-an-agent-use-this-computer). The other direction, a creature that calls tools of an MCP server, is on [MCP](mcp.md).
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
@@ -61,7 +61,7 @@ kt mcp-serve start --temporary
 
 OpenAI changes these menus from time to time; [their page](https://developers.openai.com/api/docs/guides/custom-mcp-server) describes the current ones. In a ChatGPT workspace of a company, its administrator decides whether you may add a server.
 
-Anyone who has the URL can read and write files and run commands on this computer, also outside the registered folder, so keep it like a password. By default ChatGPT asks before it uses a tool that can change something. The connection works while the computer is on and the server runs: after a restart of the computer, run `kt mcp-serve start` again; with a fixed address the URL stays the same. If KT is already open [from outside](use-from-outside.md) through the same ngrok address, only one of the two can use it.
+Anyone who has the URL can read and write files and run commands on this computer, also outside the registered folder, so keep it like a password. By default ChatGPT asks before it uses a tool that can change something. The connection works while the computer is on and the server runs: after a restart of the computer, run `kt mcp-serve start` again; with a fixed address the URL stays the same. If the page of KT has the same fixed address open, under [Use from outside](use-from-outside.md), see [One address, two programs](#one-address-two-programs).
 
 ### For daily use: a fixed address
 
@@ -121,7 +121,7 @@ Then:
    kt mcp-serve start
    ```
 
-   `start` is ready when `tunnel-client` reaches both this server and OpenAI. Otherwise it says why, for example that OpenAI refused the key.
+   `start` is ready when `tunnel-client` reaches both this server and OpenAI. Otherwise it says why, for example that OpenAI refused the key. When it says that `tunnel-client` did not answer, start the program once in a terminal: macOS may first ask whether it may run.
 4. In ChatGPT, follow the steps under [In ChatGPT](#in-chatgpt) with one difference: under **Connection**, select **Tunnel** and choose your tunnel, or paste its ID. There is no URL to paste; `kt mcp-serve url` shows the ID again.
 
 Whoever may use the tunnel in the organizations and workspaces it is associated with can use these tools, so associate it only with your own. OpenAI ends a request after 120 seconds and limits it to 10 MiB: have longer commands run in the background, see [Background execution, queries and waiting](#background-execution-queries-and-waiting).
@@ -252,12 +252,22 @@ Readiness-related fields in `status --json`:
 | `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds |
 | `public_origin` | The public address at present; `null` while a temporary one is not known yet, and in `openai` mode |
 | `address_changed` | Only with a temporary address: whether it was replaced since the start |
+| `address_shared` | Whether the page of the same KT folder has this address open too, see [One address, two programs](#one-address-two-programs) |
 | `from_setup` | Whether the running instance was started with the saved setup; `false` for a temporary run beside it |
 | `management` | State of the local management channel used by `workspace` commands while running; its `state` is `ready`, `busy`, `degraded`, `failed`, `stopping` or `stopped` |
 | `error` | The most recent error message, never containing the secret |
 | `home_dir` / `record_path` | The configuration environment / full path of the `connection.json` endpoint record |
 
 If the supervisor has not taken over the instance when the wait expires, the start command reaps that child process and reports an error. On slow hosts, retry with a longer `--wait`.
+
+### One address, two programs
+
+The page of KT ([Use from outside](use-from-outside.md)) and `kt mcp-serve` can be set up with the same fixed address: your own domain at Cloudflare, an ngrok address or a tunnel at OpenAI. Both start all the same, and each says so as long as the other one is there: `start` and `status` here, and the page under **Settings → Use from outside**. They look only at the same KT folder, and a change shows within a few seconds.
+
+- **Cloudflare and OpenAI** can send each request to either of the two, so an agent may meet folders or a sign-in it does not expect, and the check of the address can fail now and then.
+- **ngrok** leads the address to one of them. The other one is refused until the first one stops.
+
+Stop the one you do not need: `kt mcp-serve stop`, or **Close** on the page. To use both at the same time, give each an address of its own.
 
 ## Registering and managing workspaces
 
@@ -641,7 +651,7 @@ Configuration options belong to **`setup`**, not `start`:
 | All subcommands | `--home-dir PATH`, selecting the configuration environment; defaults to `KT_CONFIG_DIR` or `~/.kohakuterrarium` |
 | All subcommands except `url` | `--json`, JSON output without the MCP secret |
 
-Without saved configuration, `start` tells you to run `setup` first. Scripts can choose an ingress mode explicitly; the following two lines are alternatives, not steps to run in sequence:
+Without saved configuration, `start` uses a temporary address. Scripts can choose an ingress mode explicitly; the following two lines are alternatives, not steps to run in sequence:
 
 ```powershell
 kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-fixed-domain.example

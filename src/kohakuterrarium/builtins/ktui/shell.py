@@ -19,6 +19,7 @@ from urllib.parse import quote
 from kohakutui import App, Event
 from kohakutui.ui import Button, Component, Composer, Node
 
+from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
@@ -87,11 +88,17 @@ class KtuiShell(ShellInput):
     """Runs until ``/exit``, a second ctrl+c with nothing to stop, or the app stopping."""
 
     def __init__(
-        self, engine: Any, focus_id: str, config: KtuiConfig, app: App | None = None
+        self,
+        engine: Any,
+        focus_id: str,
+        config: KtuiConfig,
+        app: App | None = None,
+        full_screen: bool = False,
     ):
         self.engine = engine
         self.config = config
-        mode = "fullscreen" if config.renderer == "fullscreen" else "inline"
+        full_screen = full_screen or config.renderer == "fullscreen"
+        mode = "fullscreen" if full_screen else "inline"
         self.app = app or App(
             mode=mode, interrupt="event", links=config.links, report_keys=True
         )
@@ -355,6 +362,11 @@ class KtuiShell(ShellInput):
                 await self.focused.output.on_resume(resume_events)
             if saved is not None:
                 self.focused.output.on_saved(saved)
+            for entry in self.entries.values():
+                for note in getattr(entry.agent, "config_notes", ()):
+                    entry.view.render(
+                        "notice", f"! {said_reason(note)}", "attention", None
+                    )
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
@@ -517,6 +529,10 @@ class KtuiShell(ShellInput):
                     self.interactions.open_current()
             case "next_approval":
                 self.interactions.next()
+            case "outage_now":
+                self.focused.agent.outage.try_now()
+            case "outage_stop":
+                self.focused.agent.outage.stop_trying()
             case "unqueue":
                 self._unqueue()
             case "paste_image":

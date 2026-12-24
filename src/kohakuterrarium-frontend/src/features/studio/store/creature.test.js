@@ -272,6 +272,38 @@ describe("creature store — save / discard", () => {
     expect(s.dirty).toBe(true)
   })
 
+  it("a refused save says why and leaves the draft to be saved again", async () => {
+    const s = useStudioCreatureStore()
+    await s.load("alpha")
+    s.patch("description", "edited")
+    validateAPI.creature.mockResolvedValue({ ok: true })
+    creatureAPI.save.mockRejectedValueOnce(new Error("in use"))
+    expect((await s.save()).ok).toBe(false)
+    expect(s.refusal.message).toBe("in use")
+    expect(s.error).toBeNull()
+    expect(s.draft.config.description).toBe("edited")
+
+    creatureAPI.save.mockImplementationOnce(async (_name, sent) => ({ ...FIXTURE, ...sent }))
+    expect((await s.save()).ok).toBe(true)
+    expect(s.refusal).toBeNull()
+    expect(s.dirty).toBe(false)
+  })
+
+  it("what is typed while a save runs stays, unsaved", async () => {
+    const s = useStudioCreatureStore()
+    await s.load("alpha")
+    s.patch("description", "first")
+    validateAPI.creature.mockResolvedValue({ ok: true })
+    creatureAPI.save.mockImplementationOnce(async (_name, sent) => {
+      s.patch("description", "second")
+      return { ...FIXTURE, ...sent }
+    })
+    await s.save()
+    expect(s.saved.config.description).toBe("first")
+    expect(s.draft.config.description).toBe("second")
+    expect(s.dirty).toBe(true)
+  })
+
   it("discard() resets draft to saved", async () => {
     const s = useStudioCreatureStore()
     await s.load("alpha")

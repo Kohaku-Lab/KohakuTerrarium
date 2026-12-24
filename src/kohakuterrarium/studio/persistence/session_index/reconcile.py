@@ -23,6 +23,13 @@ from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.machines import workers_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.repair.check import is_damaged
+from kohakuterrarium.session.repair.damage import (
+    damage_of,
+    is_empty_file,
+    known_damage,
+    shows_damage,
+)
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_prefix
@@ -197,7 +204,8 @@ def _has_vector_index(store: SessionStore) -> bool:
 def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
     """Build an index entry from a session file, or return ``None`` on failure.
 
-    Failures are retried by later reconciliation. The fingerprint is captured
+    A damaged file has an entry that says so. Other failures are retried by later
+    reconciliation. The fingerprint is captured
     before opening so writes committed after the read snapshot invalidate
     the entry on the next pass. The source connection is strictly read-only;
     it cannot update counters, schema, status, or checkpoint the writer's WAL.
@@ -212,8 +220,15 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 "pre-open stat failed", path=str(path), error=str(exc), exc_info=True
             )
             return None
+        damaged = partial(
+            _damaged_entry, path, file_mtime=pre_mtime, file_size=pre_size
+        )
+        if known_damage(path) or is_empty_file(path):
+            return damaged()
         with SessionReadView(path) as reader:
             meta = reader.load_meta()
+            if not meta and is_damaged(path):
+                return damaged()
             agent = (meta.get("agents") or [""])[0]
             conversation = cache(partial(reader.get, "conversation"))
             if workers_of(meta):
@@ -242,6 +257,8 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
         logger.debug("session still opening; retry later", path=str(path))
         return None
     except Exception as exc:  # noqa: BLE001
+        if shows_damage(exc):
+            return damaged()
         logger.warning(
             "read_entry_from_disk failed",
             path=str(path),
@@ -249,6 +266,21 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             exc_info=True,
         )
         return None
+
+
+def _damaged_entry(
+    path: Path, *, file_mtime: float, file_size: int
+) -> SessionIndexEntry | None:
+    """The entry of a damaged file; None when it is in use by somebody just now."""
+    try:
+        damage = damage_of(path)
+    except Exception as exc:  # noqa: BLE001 - the next pass looks again
+        logger.warning("Damage not judged", path=str(path), error=str(exc))
+        return None
+    logger.warning("Session file is damaged", path=str(path), damage=damage)
+    return SessionIndexEntry.of_damaged(
+        path, damage, file_mtime=file_mtime, file_size=file_size
+    )
 
 
 def reconcile(
@@ -312,6 +344,12 @@ def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
         if mark_of(old.stat, wal) != marks[old.path.name]:
             return True
     return False
+
+
+def _damage_met_since(index: SessionIndex, path: Path) -> bool:
+    """Whether somebody met damage in a file that its entry does not tell of."""
+    found = known_damage(path)
+    return bool(found) and (index.get(path.name) or {}).get("damage") != found
 
 
 def _entries_of(
@@ -392,7 +430,7 @@ def _reconcile(
                 exc_info=True,
             )
             continue
-        if not current:
+        if not current or _damage_met_since(index, path):
             to_read.append(path)
 
     # Read order is irrelevant because the sidecar is unordered and listings
@@ -403,6 +441,7 @@ def _reconcile(
     with closing(_entries_of(to_read, workers)) as entries:
         for done, entry in enumerate(entries, 1):
             if entry is not None:
+                entry = entry.with_known(index.get(entry.filename))
                 index._upsert_if_unchanged(entry, revision)
             if on_read is not None:
                 on_read(done, len(to_read))

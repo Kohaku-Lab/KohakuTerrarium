@@ -16,6 +16,7 @@ from kohakuterrarium.computer.linux.hand import keys
 from kohakuterrarium.computer.linux.hand.eyes import Eyes
 from kohakuterrarium.computer.linux.hand.hands import HandError, Hands
 from kohakuterrarium.computer.linux.hand.scripts import run_script
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05
@@ -27,10 +28,10 @@ OURS = ("PYTHONPATH", "KT_READER", "KT_CODE", "KT_PYTHON")
 class Hand:
     """One screen; ``answer`` does what one request asks for."""
 
-    def __init__(self, stop: threading.Event) -> None:
+    def __init__(self, line: "Line") -> None:
         self._display = display.Display()
-        self._stop = stop
-        self.eyes = Eyes(self._display)
+        self._stop = stop = line.stop
+        self.eyes = Eyes(self._display, line.woken, line.hurried)
         self.hands = Hands(self._display, stop)
 
     def answer(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -44,7 +45,10 @@ class Hand:
                 region = _region(request)
                 return _bytes(self.eyes.png(region, request.get("pointer", True)))
             case "view":
-                return _bytes(self.eyes.view(request.get("fresh", False)))
+                fit, wait = request.get("fit"), request.get("wait", 0.0)
+                quality = request.get("quality", VIEW_QUALITY)
+                view = self.eyes.view(request.get("fresh", False), fit, quality, wait)
+                return {**_bytes(view), "waited": True}
             case "windows":
                 return {"windows": self.eyes.windows()}
             case "words":
@@ -127,7 +131,10 @@ class Hand:
             raise HandError("stopped")
 
     def _go_to(self, step: dict[str, Any]) -> None:
-        if "x" in step:
+        if "x" in step and self.hands.position() != (
+            round(step["x"]),
+            round(step["y"]),
+        ):
             self.hands.move(step["x"], step["y"])
             time.sleep(SETTLE_S)
 
@@ -141,16 +148,45 @@ def _bytes(data: bytes | None) -> dict[str, Any]:
     return {"data": base64.b64encode(data).decode("ascii") if data else None}
 
 
-def _read(requests: queue.Queue, stop: threading.Event) -> None:
-    """Queue the requests; ``cancel`` and the end of the input stop the running one."""
-    for line in sys.stdin:
-        request = json.loads(line)
-        if request["op"] == "cancel":
-            stop.set()
-        else:
-            requests.put(request)
-    stop.set()
-    requests.put(None)
+class Line:
+    """The requests in their order, and what is said about the one that runs.
+
+    ``cancel`` and the end of the input stop it. ``hurry`` ends the wait of a view for
+    the request that comes after it. ``woken`` can be read whenever something arrived.
+    """
+
+    def __init__(self) -> None:
+        self.stop = threading.Event()
+        self.woken, self._bell = os.pipe()
+        self._requests: queue.Queue[dict[str, Any] | None] = queue.Queue()
+        self._running = self._hurried = 0
+
+    def next(self) -> dict[str, Any] | None:
+        request = self._requests.get()
+        self._running = request["id"] if request is not None else 0
+        return request
+
+    def hurried(self) -> bool:
+        return (
+            self._hurried >= self._running
+            or self.stop.is_set()
+            or not self._requests.empty()
+        )
+
+    def read(self) -> None:
+        for line in sys.stdin:
+            request = json.loads(line)
+            match request["op"]:
+                case "cancel":
+                    self.stop.set()
+                case "hurry":
+                    self._hurried = request["of"]
+                case _:
+                    self._requests.put(request)
+            os.write(self._bell, b".")
+        self.stop.set()
+        self._requests.put(None)
+        os.write(self._bell, b".")
 
 
 def main() -> None:
@@ -159,13 +195,13 @@ def main() -> None:
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     for name in OURS:
         os.environ.pop(name, None)
-    stop, requests = threading.Event(), queue.Queue()
-    hand = Hand(stop)
-    threading.Thread(target=_read, args=(requests, stop), daemon=True).start()
+    line = Line()
+    hand = Hand(line)
+    threading.Thread(target=line.read, daemon=True).start()
     try:
-        while (request := requests.get()) is not None:
+        while (request := line.next()) is not None:
             if request["op"] == "ready":
-                stop.clear()
+                line.stop.clear()
             try:
                 answer = {"id": request["id"], **hand.answer(request)}
             except HandError as exc:

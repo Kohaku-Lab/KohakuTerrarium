@@ -88,6 +88,22 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
     def _resolve_subagent_llm(self, config: SubAgentConfig) -> LLMProvider:
         return resolve_llm(self.llm, config, subagent_models=self._subagent_models)
 
+    def _model_follower(
+        self, config: SubAgentConfig, isolated: bool
+    ) -> Callable[[], LLMProvider | None]:
+        """What gives a sub-agent its model anew, or None while the creature kept its own."""
+        seen = self.llm
+
+        def follow() -> LLMProvider | None:
+            nonlocal seen
+            if self.llm is seen:
+                return None
+            seen = self.llm
+            model = self._resolve_subagent_llm(config)
+            return None if isolated and model is self.llm else model
+
+        return follow
+
     def _resolve_child_budget(self, config: SubAgentConfig) -> IterationBudget | None:
         """Select an isolated allocation, inherited budget, or no child budget."""
         allocation = config.budget_allocation
@@ -247,6 +263,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             subagent._inherited_message_count = inherited_message_count
 
         subagent._job_id = job_id
+        desk = getattr(self._host_agent, "outage", None)
+        subagent.wait_at(desk, self._model_follower(config, snapshot is not None))
         subagent._fork_policy = ForkToolPolicy(self._parent_plugins, config.name)
 
         # Preserve the legacy shared-budget contract when configured.

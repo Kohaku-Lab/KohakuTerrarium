@@ -455,7 +455,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 - `await creature.start()` / `await creature.stop()`：冪等。
 - `creature.get_status() -> dict`：model、provider、session_id、
   tools、subagents、pwd、channels、privilege。
-- `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`。
+- `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`：配方裡寫了 [`output_log: true`](configuration.md) 的成員最近的項目（`timestamp`、`content`、`entry_type`、`metadata`）與最近的文字；其他生物是空的。
 
 ---
 
@@ -758,7 +758,7 @@ await kt.validate.ping("openai/gpt-5.5")
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。
   斷言介面：`call_count`、`call_log`。
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10)`。
+  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`。
 - `OutputRecorder` (`testing.output`)：捕捉 `chunks`、`writes`、
   `activities`、`all_text`。
 - `EventRecorder` (`testing.events`)：`record`、`of_type`、

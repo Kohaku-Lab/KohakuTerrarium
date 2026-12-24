@@ -1,11 +1,14 @@
 """The direct Linux place: what it needs, and real desks where the programs are."""
 
+import asyncio
 import importlib.util
+import io
 import shutil
 import sys
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.direct import place as place_module
@@ -150,6 +153,28 @@ async def test_a_desk_without_network_is_refused_not_given_one(linux, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+async def _a_view_waits_for_the_screen(viewer, session):
+    """It ends with what is drawn, and for a step of its own connection."""
+    paint = {"do": "run", "language": "bash", "code": "xsetroot -solid '#c03020'"}
+    assert await viewer.view(fresh=True) is not None
+    async with asyncio.timeout(20):
+        while await viewer.view(wait=0.5) is not None:
+            pass
+        waiting = asyncio.create_task(viewer.view(wait=60, fit=(320, 320)))
+        await session.do([paint])
+        shown = Image.open(io.BytesIO(await waiting))
+        assert shown.size == (320, 200)
+        red, green, _ = shown.convert("RGB").getpixel((5, 100))
+        assert red > 150 > 80 > green
+        while await viewer.view(wait=0.5) is not None:
+            pass
+        waiting = asyncio.create_task(viewer.view(wait=60))
+        await asyncio.sleep(0.1)
+        await viewer.perform({"do": "key", "keys": "f9"})
+        assert await waiting is None
+    await viewer.close()
+
+
 @pytest.mark.skipif(not RUNS_HERE, reason="needs Linux with a virtual screen")
 async def test_two_desks_and_a_stop_that_keeps_the_files(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "sk-1")
@@ -171,6 +196,7 @@ async def test_two_desks_and_a_stop_that_keeps_the_files(tmp_path, monkeypatch):
         asked = {"do": "run", "language": "python", "code": PRESSED}
         assert (await alice.do([asked])).report.notes == ["1 run: 0 0"]
         assert [w.title for w in (await alice.look()).windows] == ["Event Tester"]
+        await _a_view_waits_for_the_screen(await place.open(bob.desk), bob)
         homes = [tmp_path / place.desk_id(s.desk) / "home" for s in (alice, bob)]
         screens = {(home / "screen").read_text() for home in homes}
         assert len(screens) == 2

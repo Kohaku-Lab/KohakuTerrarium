@@ -10,6 +10,7 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.laboratory.node import settings as node
 from kohakuterrarium.launcher import settings as launcher
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.urls import allowed_url
 from kohakuterrarium.studio.catalog.drive_registrations import (
     list_drive_registrations,
@@ -115,6 +116,11 @@ def _save_updates(here: Any, new: dict[str, Any]) -> None:
 
 
 def _who_updates() -> str:
+    if package := package_install():
+        return (
+            f"This KT was installed by {package.manager}, which also updates it: "
+            f"{package.update_command()}. These settings change nothing for it."
+        )
     if is_launcher_install():
         return ""
     return (

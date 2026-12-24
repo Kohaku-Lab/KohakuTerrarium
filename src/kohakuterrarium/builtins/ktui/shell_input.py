@@ -119,6 +119,8 @@ class ShellInput:
         ``typed`` is what stood in the input box."""
         if self.setup.hold(target, text):
             return
+        if target is self.focused and self.mode == "fullscreen":
+            self.app.scroll_to(top=False)
         content = self.composing.content(text, target)
         self.deliver(target, text, content, now, typed=typed or text)
 

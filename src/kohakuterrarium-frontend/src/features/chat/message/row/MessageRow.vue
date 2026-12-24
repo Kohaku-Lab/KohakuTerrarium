@@ -40,10 +40,10 @@
       <span v-else class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="kt-text-caption text-amber-shadow dark:text-amber-light flex-1 min-w-0">
         <span v-if="message.fromPage" class="font-semibold">{{ message.content }}</span>
-        <template v-else-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
+        <template v-else-if="goesOnKey(message.triggerName)">{{ t(goesOnKey(message.triggerName)) }}</template>
         <WakeWords v-else-if="message.why" :why="message.why" />
-        <template v-else-if="message.content"
-          >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
+        <template v-else-if="firedName(t, message)"
+          >{{ triggerText.before }}<span class="font-semibold">{{ firedName(t, message) }}</span
           >{{ triggerText.after }}</template
         >
         <template v-else>{{ t("chat.row.triggered") }}</template>
@@ -254,7 +254,7 @@
 import { computed, h, inject, provide, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
-import { errorTitle, noModelReason, stopReason } from "./messageError.js"
+import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
 import NoModelRow from "./NoModelRow.vue"
 import { isSettled } from "@/features/chat/message/fileNote.js"
 import AssistantText from "./AssistantText.vue"
@@ -288,7 +288,8 @@ import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/ch
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
-import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
+import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
+import { firedName } from "@/features/chat/store/inbound/triggerName"
 import { clockOf } from "@/features/room/model/rows"
 import { readSkillTurn } from "@/features/chat/message/skillTurn"
 
@@ -341,7 +342,7 @@ const bgResultGroups = computed(() => {
 const errorExpanded = ref(false)
 
 const noModel = computed(() => noModelReason(props.message.content))
-const errorText = computed(() => (props.message.role === "error" ? (stopReason(t, props.message) || contentToText(props.message.content)).trim() : ""))
+const errorText = computed(() => (props.message.role === "error" ? wholeError(t, props.message, contentToText(props.message.content), locale.value) : ""))
 // The row itself shows a short one-line error whole; only a longer one opens.
 const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shadow dark:text-amber" : "text-coral-shadow dark:text-coral-light/80"))
 const errorHasMore = computed(() => errorText.value !== errorFirstLine.value)

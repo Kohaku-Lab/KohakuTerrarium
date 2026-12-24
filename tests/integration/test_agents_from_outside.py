@@ -406,9 +406,10 @@ async def test_a_temporary_address_takes_its_agents_along(tmp_path):
 
 
 async def test_chatgpt_comes_through_openais_tunnel(tmp_path, monkeypatch):
-    """wrong values are said, a refused key too → open: ChatGPT is in without a question,
-    works in the folder, and its key is shown nowhere → OpenAI goes away and comes back →
-    a restart opens it again → removed, the program ends → Open lets it in anew."""
+    """wrong values are said, a refused key and a silent program too → open: ChatGPT is
+    in without a question, works in the folder, and its key is shown nowhere → OpenAI
+    goes away and comes back → a restart opens it again → removed, the program ends →
+    Open lets it in anew."""
     monkeypatch.setenv("OPENAI_API_KEY", "another-key")
     monkeypatch.setattr(openai, "_LATER_SECONDS", 0.2)
     fake = tmp_path / "with space"
@@ -461,6 +462,13 @@ async def test_chatgpt_comes_through_openais_tunnel(tmp_path, monkeypatch):
         assert closed["agents"] == []
 
         answers.unlink()
+        # Like a program that macOS holds back until somebody allows it.
+        (fake / "says-nothing").touch()
+        with monkeypatch.context() as short:
+            short.setattr(openai, "ANSWER_SECONDS", 1)
+            assert (await opens())["reason"] == "tunnel_client_silent"
+        (fake / "says-nothing").unlink()
+
         there = await opens()
         assert there["address"] == tunnel and not there["seconds_expected"]
         (row,) = there["agents"]

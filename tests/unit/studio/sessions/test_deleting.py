@@ -28,6 +28,11 @@ from kohakuterrarium.studio.persistence.deletion import (
     describe_deletion,
     waiting_copies,
 )
+from kohakuterrarium.studio.persistence.session_index import (
+    close_session_index,
+    get_session_index_default,
+)
+from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.studio.sessions import deleting, lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
@@ -39,6 +44,12 @@ from tests.helpers.old_sessions import OLD_FORMAT
 from tests.helpers.waiting import wait_until
 
 PICTURE = "generated_images/cat.png"
+
+
+@pytest.fixture(autouse=True)
+def _no_index_left():
+    yield
+    close_session_index()
 
 
 async def _session_with_picture(one) -> tuple[str, Path, Path]:
@@ -178,6 +189,30 @@ async def test_a_team_goes_as_a_whole(tmp_path, monkeypatch, scripted):
             assert answer.status_code == 200, answer.text
             assert not here.exists() and not there.exists()
             assert _has_picture(there) is fork
+
+
+async def test_a_damaged_copy_of_a_worker_s_session_goes_there_too(
+    tmp_path, monkeypatch, scripted
+):
+    """The list still knows the machine; without it the worker sends its copy again."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        sid, there, mirror = await _session_with_picture(one)
+        await lifecycle.stop_session(one.service, sid)
+        one.service.mirror.release(sid)
+        index = get_session_index_default(one.sessions)
+        reconcile_guarded(one.sessions, index, full_rescan=False)
+        mirror.write_bytes(b"\0" * mirror.stat().st_size)
+        reconcile_guarded(one.sessions, index, full_rescan=False)
+        await one.leave()
+        about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
+        assert (about["node"], about["node_away"]) == ("w1", True)
+        answer = await one.http.delete(f"/sessions/{sid}")
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["node_waits"] and not mirror.exists()
+        await one.come_back()
+        await wait_until(lambda: not there.exists(), timeout=10)
+        await wait_until(lambda: waiting_copies(one.sessions) == [], timeout=5)
+        assert not mirror.exists()
 
 
 @pytest.mark.parametrize("artifacts", [False, True])

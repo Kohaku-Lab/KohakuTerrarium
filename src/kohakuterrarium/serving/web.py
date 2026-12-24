@@ -376,7 +376,7 @@ def worker_join_lines(app) -> list[str]:
         bind_host = _lan_address() or "127.0.0.1"
     return [
         "workers join with: kt lab-client "
-        f"--host ws://{bind_host}:{port} --name <name> --token {app.state.lab_token}",
+        f"--host ws://{bind_host}:{port} --name <name> --token={app.state.lab_token}",
         f"the token is kept in {host_token_path()}",
     ]
 

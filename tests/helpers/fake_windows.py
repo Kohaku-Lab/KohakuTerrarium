@@ -3,11 +3,13 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from itertools import count
 from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.windows.hand.menus import Entry
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.documents import Document, Documents
@@ -261,3 +263,34 @@ class FakeDriver:
             return None
         there = self.api.there[window]
         return Image.new("RGB", there.box[2:], there.colour)
+
+
+@dataclass
+class FakeMenuCalls:
+    """Menu bars by window, and the commands that were sent."""
+
+    bars: dict[int, tuple[Entry, ...]] = field(default_factory=dict)
+    sent: list[tuple[int, int]] = field(default_factory=list)
+
+    def entries(self, window):
+        return self.bars.get(window, ())
+
+    def send(self, window, command):
+        self.sent.append((window, command))
+
+
+@dataclass
+class FakeScrolling:
+    """Windows that look new when told in one of three ways, of which they know one."""
+
+    api: FakeApi
+    known: dict[int, int] = field(default_factory=dict)
+    at: list[tuple[int, ...]] = field(default_factory=list)
+
+    def ways(self, window, *where):
+        def told(way, *notches):
+            if self.known.get(window) == way:
+                self.at.append((*where, *notches))
+                self.api.there[window].colour = "green"
+
+        return [partial(told, way) for way in range(3)]

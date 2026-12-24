@@ -229,13 +229,18 @@ api.interceptors.response.use(noteSaved, async (error) => {
     return Promise.reject(error)
   }
   const config = error.config || {}
-  if (config[RETRY_FLAG]) return Promise.reject(error)
+  if (config[RETRY_FLAG]) {
+    readRefusal(error)
+    return Promise.reject(error)
+  }
   let auth
   try {
     auth = useAuthStore()
   } catch (_err) {
     return Promise.reject(error)
   }
+  // Whoever is refused in the end shows a sentence, also behind the login.
+  readRefusal(error)
   config[RETRY_FLAG] = true
   const sent = config.headers?.["X-KT-Host-Token"] || ""
   // The retry goes out with the logins saved by then.
@@ -337,6 +342,7 @@ export const terrariumAPI = {
     const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
+    if (name && opts.nameSuggested) body.name_suggested = true
     // Lab cluster site — backend defaults to "_host" if absent, so
     // standalone mode is unaffected.
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
@@ -516,6 +522,13 @@ export const terrariumAPI = {
   /** Have a creature go on with the turn that a crash cut off. */
   async goOn(id, name) {
     const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/go-on`)
+    return data
+  },
+
+  /** While the service of its model does not answer: ask it now, or with `stop` give up. */
+  async outage(id, name, { stop = false } = {}) {
+    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/outage`
+    const { data } = await api.post(url, { stop })
     return data
   },
 
@@ -722,6 +735,7 @@ export const agentAPI = {
     const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
+    if (name && opts.nameSuggested) body.name_suggested = true
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
     const { data } = await detached.post("/sessions/active/agents", body)
     return data
@@ -1466,6 +1480,11 @@ export const sessionAPI = {
     return `/api/sessions/${encodeURIComponent(sessionName)}/export?${params.toString()}`
   },
 
+  /** The address of a saved session's file as it is, also when it is damaged. */
+  fileUrl(sessionName) {
+    return `/api/sessions/${encodeURIComponent(sessionName)}/file`
+  },
+
   /**
    * Compact per-event timing spans for the trace-tab lane overview.
    * @param {string} sessionName
@@ -1634,6 +1653,11 @@ export const settingsAPI = {
     })
     invalidateProviderModels(name)
     return data
+  },
+  /** Change `{enabled, tries, first_wait}` of what happens while a provider does not answer. */
+  async saveOutage(name, fields) {
+    const { data } = await api.put(`/settings/backends/${encodeURIComponent(name)}/outage`, fields)
+    return data.outage
   },
   /** What the server knows of a model's price: `{price, subscription, read_on, source}`. */
   async getModelPrice(model) {

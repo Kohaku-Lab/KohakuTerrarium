@@ -58,7 +58,7 @@
         <button class="kt-graph-chip" :class="view.focusMode ? 'kt-graph-chip--on' : ''" :aria-pressed="view.focusMode" :aria-label="t('graph.toolbar.focus')" :title="t('graph.toolbar.focusHint')" @click="view.focusMode = !view.focusMode">
           <span class="i-carbon-center-circle" /><span class="kt-graph-toolbar-roomy">{{ t("graph.toolbar.focus") }}</span>
         </button>
-        <button class="kt-graph-action" :title="t('graph.toolbar.relayout')" @click="view.relayout()"><span class="i-carbon-renew" /></button>
+        <button class="kt-graph-action" :title="t('graph.toolbar.relayout')" @click="$emit('relayout')"><span class="i-carbon-renew" /></button>
         <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
         <div class="relative">
           <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
@@ -84,7 +84,7 @@ const props = defineProps({
   storeKey: { type: String, required: true },
   compact: { type: Boolean, default: false },
 })
-const emit = defineEmits(["fit", "quick-add", "invite", "new-session"])
+const emit = defineEmits(["fit", "relayout", "quick-add", "invite", "new-session"])
 
 const { t } = useI18n()
 const view = useGraphViewStore(props.storeKey)

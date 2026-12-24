@@ -11,6 +11,7 @@ from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     bring_members_back,
     bring_sessions_back,
+    keep_trying,
     know_folders,
 )
 from kohakuterrarium.api.work_folders import WorkFolders, every_folder
@@ -23,6 +24,7 @@ from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.known import keep_facts
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
+from kohakuterrarium.studio.sessions.cluster.team_names import TeamNames
 from kohakuterrarium.studio.sessions.live.after_start import at_work
 from kohakuterrarium.studio.sessions.deleting import refuse_deleted
 from kohakuterrarium.studio.sessions.parts import PartKeeper
@@ -46,7 +48,7 @@ async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
     """
     await learn_sessions(service, node_id)
     if not auto_resume_enabled():
-        record_of(service).cut_off.clear()
+        record_of(service).returns.cut_off.clear()
     await bring_members_back(service, node_id)
     await bring_sessions_back(service, node_id)
 
@@ -82,6 +84,7 @@ def make_node(
             was_doing=partial(was_doing, session_dir),
             version=__version__,
             on_join=take_in,
+            while_there=keep_trying,
         )
         keep_facts(node.service)
     else:
@@ -98,11 +101,13 @@ def make_node(
             session_dir,
             version=__version__,
             on_join=take_in,
+            while_there=keep_trying,
         )
     refuse_deleted(node.service)
     machines = KnownMachines(node.service, Path(session_dir))
     machines.expect()
     node.service.saved_teams = SavedTeams(node.service, machines)
+    node.service.team_names = TeamNames(node.service)
     know_folders(node.service, folders)
     node.parts = PartKeeper(node.service, node.mirror)
     node.service.group.learn = partial(learn_sessions, node.service)

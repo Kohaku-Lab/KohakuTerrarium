@@ -10,6 +10,7 @@ import kohakuterrarium.builtins.plugins.permgate.asking as asking
 import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -55,8 +56,8 @@ async def _creature(engine, environment=None, state=None, **options):
     gates.register(gate)
     await gates.load_all(PluginContext(agent_name="c", _host_agent=host))
 
-    async def call(tool="bash"):
-        await gate.pre_tool_execute({"command": "x"}, tool_name=tool)
+    async def call(tool="bash", runs=None):
+        await gate.pre_tool_execute({"command": "x"}, tool_name=tool, tool=runs)
 
     return SimpleNamespace(
         call=call, router=router, environment=environment, gates=gates, gate=gate
@@ -197,3 +198,23 @@ async def test_a_list_that_opens_an_address_is_asked_about_like_the_tool_for_it(
     with pytest.raises(PluginBlockError):
         await call()
     assert asked == [asks_about], "one question for one call"
+
+
+@pytest.mark.parametrize(
+    "answer", [False, None, "yes", ["read", "wire"], AttributeError("no list")]
+)
+async def test_a_tool_without_a_clear_answer_is_asked_about(tmp_path, answer):
+    """Only a plain True lets a call pass that the gate would ask about."""
+
+    class Many(BashTool):
+        def only_reads(self, args):
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    creature = await _creature(_engine(tmp_path / "s"), skip_unchanging=True)
+    turn = asyncio.create_task(creature.call(runs=Many()))
+    await asyncio.wait({turn}, timeout=0.05)
+    assert creature.router.asked == 1
+    creature.router.answer("allow_once")
+    await asyncio.wait_for(turn, 5)

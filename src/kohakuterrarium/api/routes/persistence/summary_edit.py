@@ -19,6 +19,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.sessions.naming import show_remote_session_as
 from kohakuterrarium.studio.sessions.summary.edit import (
     regenerate,
@@ -39,13 +40,32 @@ class TitleBody(BaseModel):
     title: str = ""
 
 
+async def _edit(
+    service: TerrariumService,
+    folders: SessionFolders,
+    session_name: str,
+    live: Callable[[], Awaitable[dict]],
+    saved: Callable[[Any], Awaitable[dict]],
+) -> dict:
+    """Change a session through its open store, or its file when it does not run.
+
+    One that is just being resumed is changed once it runs.
+    """
+    path = await asyncio.to_thread(folders.exact, session_name)
+    async with one_resume(*(() if path is None else (path,))):
+        try:
+            return await live()
+        except SessionNotLiveError:
+            return await _edit_saved(folders, session_name, saved)
+
+
 async def _edit_saved(
     folders: SessionFolders,
     session_name: str,
     action: Callable[[Any], Awaitable[dict]],
 ) -> dict:
     """Run ``action`` on the store of a saved session and refresh its index row."""
-    path = await asyncio.to_thread(folders.find, session_name)
+    path = await asyncio.to_thread(folders.exact, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     store = await asyncio.to_thread(SessionStore, path)
@@ -64,14 +84,13 @@ async def put_summary_text(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    try:
-        record = await ask_live(
-            service, "sessions.set_summary", session_name, text=body.text
-        )
-    except SessionNotLiveError:
-        record = await _edit_saved(
-            folders, session_name, lambda store: set_user_summary(store, body.text)
-        )
+    record = await _edit(
+        service,
+        folders,
+        session_name,
+        lambda: ask_live(service, "sessions.set_summary", session_name, text=body.text),
+        lambda store: set_user_summary(store, body.text),
+    )
     return {"summary": record}
 
 
@@ -84,15 +103,20 @@ async def put_title(
 ) -> dict[str, Any]:
     """Name a session; a running one is renamed live, empty text clears the name."""
     title = " ".join(body.title.split())
-    try:
-        return await ask_live(service, "sessions.set_title", session_name, title=title)
-    except SessionNotLiveError:
-        answer = await _edit_saved(
-            folders, session_name, lambda store: set_title(store, title)
-        )
+
+    async def saved(store: Any) -> dict:
+        answer = await set_title(store, title)
         if title:
             show_remote_session_as(service, session_name, title)
         return answer
+
+    return await _edit(
+        service,
+        folders,
+        session_name,
+        lambda: ask_live(service, "sessions.set_title", session_name, title=title),
+        saved,
+    )
 
 
 @router.post("/{session_name}/summary/refresh")
@@ -101,8 +125,11 @@ async def post_summary_refresh(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    try:
-        record = await ask_live(service, "sessions.refresh_summary", session_name)
-    except SessionNotLiveError:
-        record = await _edit_saved(folders, session_name, regenerate)
+    record = await _edit(
+        service,
+        folders,
+        session_name,
+        lambda: ask_live(service, "sessions.refresh_summary", session_name),
+        regenerate,
+    )
     return {"summary": record}

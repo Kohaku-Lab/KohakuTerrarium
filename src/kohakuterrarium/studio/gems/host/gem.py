@@ -66,6 +66,7 @@ class LivingGem:
         self._loop_task: asyncio.Task | None = None
         self._wake_task: asyncio.Task | None = None
         self._busy_since: float | None = None
+        self._waited_before = 0.0
         # Whether the running wake was stopped for taking too long.
         self._too_long = False
         # News it was handed in the turn it is in; a failed turn may not have read it.
@@ -82,7 +83,7 @@ class LivingGem:
             self._changed.set,
             self._saw,
         )
-        self.session = GemSession(service, gem, self.desk, reach, folder.home)
+        self.session = GemSession(service, gem, self.desk, reach, folder.home, clock)
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life
@@ -91,6 +92,7 @@ class LivingGem:
         """Begin to live; a wake that a restart cut off is tried again."""
         cut = self.gem.state.open_wake
         self.gem.state.boot_id = run_state.BOOT_ID
+        self.gem.state.loads = self.gem.state.last_wake is not None
         if cut is not None:
             self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), [])
             self._failed(CUT, cut["reasons"])
@@ -112,7 +114,7 @@ class LivingGem:
         self.save()
 
     async def _live(self) -> None:
-        if self.gem.state.last_wake is not None:
+        if self.gem.state.loads:
             await self._load()
         while True:
             self._changed.clear()
@@ -125,8 +127,6 @@ class LivingGem:
 
     async def _load(self) -> None:
         """Have its session loaded, so the user can write to it at any time."""
-        self.gem.state.loads = True
-        self.save()
         try:
             await self.session.ready()
         except Exception as exc:  # noqa: BLE001 - the next wake tries it again
@@ -179,9 +179,12 @@ class LivingGem:
 
     async def _watch_over(self, now: float) -> float:
         """Let a turn run, but not for ever; the time to look again."""
+        waited = self._waited_s()
         if self._busy_since is None:
-            self._busy_since = now
+            self._busy_since, self._waited_before = now, waited
+        # The time in which its model's service did not answer does not count.
         end = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
+        end += max(0.0, waited - self._waited_before)
         if now < end:
             if self._wake_task is not None:
                 return end
@@ -202,6 +205,10 @@ class LivingGem:
                 self._wake_task.cancel()
             await asyncio.wait_for(self.session.reload(), STOP_PATIENCE_S)
         return now + BUSY_LOOK_S
+
+    def _waited_s(self) -> float:
+        creature = self.session.creature
+        return creature.agent.outage.waited_s if creature is not None else 0.0
 
     def _look_when_over(self) -> None:
         """Have the next round come as soon as the turn of its creature has ended."""
@@ -304,6 +311,7 @@ class LivingGem:
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
         self._asked, self._busy_since, self._too_long = False, now, False
+        self._waited_before = self._waited_s()
         self._stopped = False
         self.save()
         self._wake_task = asyncio.create_task(

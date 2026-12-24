@@ -105,13 +105,6 @@ class TestWatching:
 
 
 class TestChanges:
-    def test_a_change_names_the_kind_and_carries_no_content(self, client, lists):
-        lists.values["fast"] = [{"title": "secret words"}]
-        with client.websocket_connect(URL) as ws:
-            _watch(ws, "fast", "slow")
-            lists.values["fast"] = [{"title": "other secret words"}]
-            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
-
     def test_an_unchanged_list_is_never_reported(self, client, lists, monkeypatch):
         monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.3)
         with client.websocket_connect(URL) as ws:
@@ -129,6 +122,7 @@ class TestChanges:
             for _ in range(20):
                 lists.values["fast"] += 1
                 time.sleep(0.002)
+            # The list itself is not in it.
             assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
             assert ws.receive_json() == {"type": "alive"}
 
@@ -212,7 +206,7 @@ def accounts(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(host))
     monkeypatch.setenv("KT_SESSION_DIR", str(host / "sessions"))
     monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.1)
-    monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 1.5)
+    monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.6)
     _reset_migration_state_for_tests()
     ensure_migrated()
     set_service(None)

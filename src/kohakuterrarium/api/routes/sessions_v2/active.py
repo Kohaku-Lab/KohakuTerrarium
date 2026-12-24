@@ -35,13 +35,11 @@ from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium.config import CreatureConfig
-from kohakuterrarium.terrarium.multi_node.record import is_being_resumed
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
     MultiNodeTerrariumService,
@@ -61,6 +59,7 @@ class CreaturePayload(BaseModel):
     llm: str | None = None
     pwd: str | None = None
     name: str | None = None
+    name_suggested: bool = False
     on_node: str | None = None  # Omission targets the lab host.
     watched: bool = False  # A person sees the session and can be asked.
 
@@ -91,18 +90,10 @@ async def _run_lifecycle_action(
     key = conversation_coordination_key(conversation_id, session_dir)
     end = lifecycle.end_session if verb == "end" else lifecycle.stop_session
 
-    async def action() -> list[dict[str, str]]:
-        """Do it once the session is not being resumed on a worker any more."""
-        files = []
-        if is_being_resumed(service, session_id):
-            files.append(service.mirror.path_of(session_id))
-        async with one_resume(*files):
-            return await end(service, session_id)
-
     try:
         return await resume_coordinator.run(
             key,
-            action,
+            lambda: end(service, session_id),
             intent=f"{verb}:{conversation_id}",
         )
     except RuntimeError as exc:
@@ -133,6 +124,7 @@ async def create_creature_session(
             llm=req.llm,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
         )
@@ -161,6 +153,7 @@ async def create_terrarium_session(
             config_path=req.config_path,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             llm=req.llm,
             on_node=node,
             watched=req.watched,
@@ -193,6 +186,7 @@ async def create_agent_compat(
             llm=req.llm,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
         )
@@ -226,6 +220,7 @@ async def create_terrarium_compat(
             config_path=req.config_path,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             llm=req.llm,
             on_node=node,
             watched=req.watched,

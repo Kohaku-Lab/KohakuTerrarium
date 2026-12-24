@@ -24,6 +24,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.files import (
 from kohakuterrarium.laboratory.adapters.file_scopes import ScopeError, resolve_in_scope
 from kohakuterrarium.laboratory.file_limits import MAX_ONESHOT_BYTES
 from kohakuterrarium.session.occupancy import family
+from tests.helpers.links import link_folder
 from tests.unit.laboratory.file_mutation_enrollment_helpers import assert_idle
 
 
@@ -327,8 +328,21 @@ class TestStatReadWriteDelete:
         assert_idle(target)
 
     async def test_delete_root_refused(self, adapter):
-        out = await adapter._dispatch(_msg("delete", {"scope": "recipe://anywhere"}))
-        assert out["error"]["kind"] == "invalid"
+        root = resolve_in_scope("recipe://anywhere", "", adapter._engine)
+        (root / "sub").mkdir(parents=True)
+        for named in ({}, {"path": "."}):
+            body = {"scope": "recipe://anywhere", **named}
+            out = await adapter._dispatch(_msg("delete", body))
+            assert out["error"]["kind"] == "invalid"
+        assert (root / "sub").is_dir()
+
+    async def test_a_link_goes_and_not_what_it_leads_to(self, adapter):
+        root = resolve_in_scope("recipe://linked", "", adapter._engine)
+        (root / "runs" / "5").mkdir(parents=True)
+        link_folder(root / "latest", root / "runs" / "5")
+        body = {"scope": "recipe://linked", "path": "latest"}
+        assert await adapter._dispatch(_msg("delete", body)) == {}
+        assert not (root / "latest").exists() and (root / "runs" / "5").is_dir()
 
     async def test_delete_missing(self, adapter):
         out = await adapter._dispatch(

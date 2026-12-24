@@ -226,13 +226,20 @@ function pulsing(id) {
   return at && Date.now() - at < 900
 }
 
+const sessionName = (id) => props.view.model.sessions.find((s) => s.id === id)?.name || id
+
 function cellTitle(row, col) {
   const mode = row.cells.get(col.id)?.mode || "none"
   const now = mode === "none" ? t("graph.bus.notMember") : t(`graph.edge.mode.${mode}`)
-  return `${col.creature.name} · ${row.channel.name}: ${now}\n${changeWaits(col.creature) || t("graph.bus.clickToCycle")}`
+  const next = isForeign(row, col) ? t("graph.join.sessions", { a: sessionName(row.channel.sessionId), b: sessionName(col.creature.sessionId) }) : t("graph.bus.clickToCycle")
+  return `${col.creature.name} · ${row.channel.name}: ${now}\n${changeWaits(col.creature) || next}`
 }
 
+const isForeign = (row, col) => row.channel.sessionId !== col.creature.sessionId
+
 function cycle(row, col) {
+  // A creature of another session listens first, which makes the two sessions one.
+  if (isForeign(row, col)) return props.actions.connect("listen", { kind: "channel", channel: row.channel }, { kind: "creature", creature: col.creature })
   const from = row.cells.get(col.id)?.mode || "none"
   props.actions.setMembership(col.creature, row.channel.name, from, nextMembership(from))
 }
@@ -246,10 +253,20 @@ function cellMenu(event, row, col) {
 
 function onKeydown(e) {
   if (e.target?.closest?.(".kt-graph-opened")) return
-  if (e.key === "Escape") props.view.select(null)
+  if (e.key === "Escape") {
+    if (props.view.selection) e.preventDefault()
+    props.view.select(null)
+  }
   if ((e.key === "Delete" || e.key === "Backspace") && props.view.selection) emit("request-delete")
   if (e.key === "Enter" && props.view.selection && !openNode()) showCard(null, { id: props.view.selection.id })
 }
 
-defineExpose({ fit: () => scrollEl.value?.scrollTo(0, 0), openNode, showCard, goTo })
+/** Back to the first column and row; false when they are in view. */
+function fit() {
+  const { scrollLeft, scrollTop } = scrollEl.value
+  scrollEl.value.scrollTo(0, 0)
+  return scrollLeft + scrollTop > 0
+}
+
+defineExpose({ fit, rearrange: async () => false, openNode, showCard, goTo })
 </script>

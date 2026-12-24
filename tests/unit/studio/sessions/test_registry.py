@@ -8,7 +8,10 @@ LocalTerrariumService instance).
 
 from types import SimpleNamespace
 
+import pytest
+
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.registry import (
     get_session_meta,
     get_session_store,
@@ -21,6 +24,13 @@ from kohakuterrarium.studio.sessions.registry import (
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.file.lock import FileLock
+
+
+@pytest.mark.parametrize("folder, there", [(".", True), ("", True), ("gone", False)])
+def test_a_session_says_when_its_folder_is_gone(tmp_path, folder, there):
+    """The page then asks for another one."""
+    session = Session("s", "s", pwd=folder and str(tmp_path / folder))
+    assert session.to_dict()["pwd_exists"] is there
 
 
 class TestRegistryIsolation:

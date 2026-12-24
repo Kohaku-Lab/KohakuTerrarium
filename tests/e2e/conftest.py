@@ -18,7 +18,9 @@ def browser(monkeypatch):
     with sync_api.sync_playwright() as playwright:
         try:
             chromium = playwright.chromium.launch(
-                executable_path=os.environ.get("KT_CHROMIUM_PATH") or None
+                executable_path=os.environ.get("KT_CHROMIUM_PATH") or None,
+                # Scroll bars take their place, as in the browser of a person.
+                ignore_default_args=["--hide-scrollbars"],
             )
         except sync_api.Error as e:
             pytest.skip(f"no Chromium for Playwright: {e}")

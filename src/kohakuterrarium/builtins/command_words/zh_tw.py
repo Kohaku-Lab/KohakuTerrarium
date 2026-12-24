@@ -402,6 +402,10 @@ WORDS = {
     "Failed to list triggers: {error}": "無法列出觸發器：{error}",
     "No active triggers.": "沒有作用中的觸發器。",
     "Active triggers ({n}):": "作用中的觸發器（{n}）：",
+    "timer": "計時器",
+    "schedule": "排程",
+    "channel": "頻道",
+    "context change": "情境變化",
     # /unsent
     "{n} message was not sent: {first}": "有 {n} 則訊息未傳送：{first}",
     "{n} messages were not sent: {first}, …": "有 {n} 則訊息未傳送：{first}、…",
@@ -559,7 +563,22 @@ WORDS = {
     "size unknown": "大小不明",
     "session {id}": "工作階段 {id}",
     "No model is connected": "還沒有連接模型",
+    "Model profile not found: {name}": "沒有叫「{name}」的模型。",
+    "Unknown built-in tool: '{name}'": ("沒有叫「{name}」的內建工具"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}：`system_prompt_file` 寫的 {path} 不存在"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}：KT 不認得 `{key}` 這個設定；是不是 `{meant}`？"
+    ),
+    "The service of the model cannot be reached": "連不上模型的服務",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 連接模型，再把訊息送一次。對話都還在。"
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "{service} 的服務沒有回應。",
+    "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",
+    "Trying again at {time} ({nth} of {of}).": "{time} 再試一次（第 {nth} 次，共 {of} 次）。",
+    "Trying again at {time} (try {nth}).": "{time} 再試一次（第 {nth} 次）。",
+    "The service answers again at {time}.": "服務會在 {time} 恢復。",
 }

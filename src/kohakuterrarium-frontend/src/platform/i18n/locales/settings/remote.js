@@ -12,6 +12,10 @@ export default {
       "Open, and this device came in here. If you close it or open another way, this device is cut off until somebody opens it again.",
     "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
     "remote.reason.open_elsewhere": "Another KT on this computer has this address open.",
+    "remote.shared":
+      "kt mcp-serve has this address open too, so whoever comes in may reach either of the two. To stop that one, run: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve has this address open too, and ngrok leads it to only one of the two. To stop that one, run: {command}",
     "remote.reason.tunnel_ended": "Closed: the tunnel program ended. Open it again.",
     "remote.devices.hint":
       "A device stays paired until you remove it. A removed device is cut off at once and has to pair again.",
@@ -163,6 +167,10 @@ export default {
       "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，直到有人再開啟。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
     "remote.reason.open_elsewhere": "這台電腦上的另一個 KT 已經開啟了這個網址。",
+    "remote.shared":
+      "kt mcp-serve 也開著這個網址，所以 agent 或裝置可能連到兩者中的任何一個。要停止那一個，請執行：{command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve 也開著這個網址，而 ngrok 只會把它連到兩者中的一個。要停止那一個，請執行：{command}",
     "remote.reason.tunnel_ended": "已關閉：通道程式結束了，請重新開啟。",
     "remote.devices.hint":
       "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
@@ -301,6 +309,10 @@ export default {
       "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，直到有人再打开。",
     "remote.state.waiting": "目前连不到，KT 会自己再试。",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
+    "remote.shared":
+      "kt mcp-serve 也开着这个网址，所以 agent 或设备可能连到两者中的任何一个。要停止那一个，请执行：{command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve 也开着这个网址，而 ngrok 只会把它连到两者中的一个。要停止那一个，请执行：{command}",
     "remote.reason.tunnel_ended": "已关闭：隧道程序结束了，请重新打开。",
     "remote.devices.hint":
       "设备配对后一直有效，直到你移除它。移除后它会立刻断开，要再用就得重新配对。",
@@ -440,6 +452,10 @@ export default {
       "開いています。この端末はここから入っています。閉じるか別の方法を開くと、誰かがまた開くまでこの端末は切断されます。",
     "remote.state.waiting": "今は接続できません。KT が自動でもう一度試します。",
     "remote.reason.open_elsewhere": "このコンピューターの別の KT がこのアドレスを開いています。",
+    "remote.shared":
+      "kt mcp-serve もこのアドレスを開いているため、エージェントや端末がどちらにつながるかは決まりません。そちらを止めるには、次を実行します: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve もこのアドレスを開いていますが、ngrok がつなぐのは片方だけです。そちらを止めるには、次を実行します: {command}",
     "remote.reason.tunnel_ended":
       "閉じました：トンネルのプログラムが終了しました。もう一度開いてください。",
     "remote.devices.hint":
@@ -598,6 +614,10 @@ export default {
       "열려 있으며 이 기기가 여기로 들어왔습니다. 닫거나 다른 방법을 열면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
     "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
     "remote.reason.open_elsewhere": "이 컴퓨터의 다른 KT가 이 주소를 열고 있습니다.",
+    "remote.shared":
+      "kt mcp-serve도 이 주소를 열고 있어 에이전트나 기기가 둘 중 어느 쪽에든 연결될 수 있습니다. 그쪽을 멈추려면 다음을 실행하세요: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve도 이 주소를 열고 있는데, ngrok은 둘 중 하나로만 연결합니다. 그쪽을 멈추려면 다음을 실행하세요: {command}",
     "remote.reason.tunnel_ended": "닫혔습니다: 터널 프로그램이 끝났습니다. 다시 여세요.",
     "remote.devices.hint":
       "기기는 제거할 때까지 페어링된 상태로 남습니다. 제거한 기기는 바로 연결이 끊기며, 다시 쓰려면 새로 페어링해야 합니다.",
@@ -750,6 +770,10 @@ export default {
     "remote.state.waiting": "Gerade nicht erreichbar. KT versucht es von selbst erneut.",
     "remote.reason.open_elsewhere":
       "Ein anderes KT auf diesem Computer hat diese Adresse geöffnet.",
+    "remote.shared":
+      "kt mcp-serve hat diese Adresse auch offen, ein Agent oder Gerät kann also bei jedem der beiden landen. Das andere beendest du mit: {command}",
+    "remote.shared.ngrok":
+      "kt mcp-serve hat diese Adresse auch offen, und ngrok führt nur zu einem der beiden. Das andere beendest du mit: {command}",
     "remote.reason.tunnel_ended": "Geschlossen: Das Tunnelprogramm wurde beendet. Öffne es erneut.",
     "remote.devices.hint":
       "Ein Gerät bleibt gekoppelt, bis du es entfernst. Ein entferntes Gerät wird sofort getrennt und muss neu gekoppelt werden.",

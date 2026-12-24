@@ -7,8 +7,6 @@ and is never overwritten. Writes are locked (thread + file lock) and atomic.
 """
 
 import json
-import os
-import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -22,6 +20,7 @@ from kohakuterrarium.studio.persistence.projects.paths import (
     project_id,
 )
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
 
@@ -96,25 +95,6 @@ def load_records(user_id: int | None = None) -> list[dict[str, Any]]:
     return list(load_document(user_id)["projects"])
 
 
-def _atomic_write(path: Path, data: bytes) -> None:
-    """Replace ``path`` with ``data`` through a flushed same-directory temp file."""
-    fd, tmp_name = tempfile.mkstemp(
-        dir=str(path.parent), prefix=path.name + ".", suffix=".kt-tmp"
-    )
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(data)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp_name, path)
-    except BaseException:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
-
-
 def _acquire(lock: FileLock) -> None:
     """Take the cross-process lock, polling up to a bounded deadline."""
     deadline = time.monotonic() + _LOCK_TIMEOUT_S
@@ -150,7 +130,7 @@ def update_document(
             _validate(document, path)
             document["version"] = document.get("version") or FILE_VERSION
             payload = json.dumps(document, ensure_ascii=False, indent=2)
-            _atomic_write(path, payload.encode("utf-8"))
+            write_atomic(path, payload.encode("utf-8"))
             return result
         finally:
             lock.release()

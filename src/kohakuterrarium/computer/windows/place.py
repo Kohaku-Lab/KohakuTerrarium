@@ -39,7 +39,7 @@ FINISH_S = 16.0
 SIZE_MB, READER_MB = 170, 90
 STEPS = frozenset(
     {"click", "drag", "scroll", "key", "type", "wait", "check", "repeat", "picture"}
-    | {"run"}
+    | {"menu", "run"}
 )
 ABOUT = (
     "the user's own Windows. Your programs are the place to work: a `run` step opens "
@@ -47,8 +47,9 @@ ABOUT = (
     "ask for it: computer_look with `window` and its title lays it on your screen. "
     "`run` is PowerShell in the project folder and reaches the user's files; open a "
     "program with Start-Process. Clicks, straight drags, typing and single "
-    "keys work; shortcuts with Ctrl or Alt, the wheel and menus mostly do not, so use "
-    "buttons in the window or a script instead. A program may open with documents the "
+    "keys work, and shortcuts that a menu of the program names. A `menu` step with text "
+    "such as File > Save chooses from a menu bar that closes when you click it. Where "
+    "a shortcut or the wheel does not work, use buttons in the window or a script. A program may open with documents the "
     "user had open in it; work only in your own"
 )
 NO_WORDS = ". Words cannot be read out"

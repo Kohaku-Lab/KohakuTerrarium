@@ -18,11 +18,13 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.saved_parts import (
     first_that_has,
     parts_or_404,
     read_part,
+    read_whole,
 )
 from kohakuterrarium.api.routes.persistence.worker_rows import standing
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -129,16 +131,15 @@ async def _read_target(
     def ask(part: Part, name: str, there: str) -> Any:
         whole = {"target": there, **args}
         saved = partial(read, part.path, **whole)
-        return partial(read_part, service, name, operation, whole, saved)
+        return partial(read_part, service, name, operation, whole, part.path, saved)
 
     if len(parts) == 1:
         return await ask(parts[0], session_name, target)()
     here = [part for part in parts if part.path is not None]
     if target.startswith(CHANNEL):
         paths = [part.path for part in here]
-        return await asyncio.to_thread(
-            read_channel, paths, target, here[0].name, **args
-        )
+        channel = partial(read_channel, paths, target, here[0].name, **args)
+        return await asyncio.to_thread(read_whole, paths, channel)
     places = places_of(target, here)
     return await first_that_has([ask(one, one.name, there) for one, there in places])
 
@@ -198,11 +199,14 @@ async def get_session_history_index(
             live.discard(part.name)
             return history_index_payload(part.path)
 
-        return await read_part(service, name, "sessions.history_index", {}, read)
+        return await read_part(
+            service, name, "sessions.history_index", {}, part.path, read
+        )
 
     async def stands(metas: list[tuple[Part, dict[str, Any]]]) -> dict[str, Any]:
         row = {"name": parts[0].name, **standing(metas, live, service)}
         await asyncio.to_thread(say_coming, request.app, folders, [row])
+        await asyncio.to_thread(say_gems_coming, request.app, folders, [row])
         return {key: row[key] for key in ("lifecycle", "stop_reason")}
 
     if len(parts) == 1:

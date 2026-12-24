@@ -315,7 +315,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 **`cli`**：Stdin 提示。選項：`prompt`、`exit_commands`。
 
-**`cli_nonblocking`**：介面與 `cli` 相同，但在每個按鍵之間會把控制權交回 event loop (輸入過程中 trigger 會觸發時特別有用)。
+**`cli_nonblocking`**：介面與 `cli` 相同，但在每個按鍵之間會把控制權交回 event loop (輸入過程中 trigger 會觸發時特別有用)。不讀斜線指令。選項：`prompt`、`exit_commands`、`timeout`（兩次查看鍵盤之間的秒數，預設 `0.1`）。
 
 **`none`**：不接收輸入。供僅使用 trigger 的 agent 使用。
 

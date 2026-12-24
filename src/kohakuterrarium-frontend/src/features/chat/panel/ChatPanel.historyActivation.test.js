@@ -4,7 +4,6 @@ import { nextTick } from "vue"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import ChatPanel from "./ChatPanel.vue"
-import ChatPanelContainer from "./ChatPanelContainer.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { terrariumAPI } from "@/platform/api/api"
 
@@ -55,11 +54,11 @@ async function connect() {
   await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
   await flushPromises()
 }
-async function mountPanels(props = {}) {
-  wrapper = mount(ChatPanelContainer, {
+async function mountPanels() {
+  wrapper = mount(ChatPanel, {
     attachTo: document.body,
-    props: { instance, ...props },
-    global: { stubs },
+    props: { instance },
+    global: { provide: { chatStore: chat }, stubs },
   })
   await flushPromises()
 }
@@ -115,35 +114,6 @@ it("loads the clicked creature once without changing another creature's transcri
   expect(callsFor("carol")).toHaveLength(1)
 })
 
-it("loads visible restored splits after bootstrap, leaving hidden tabs unloaded", async () => {
-  const first = chat.enableGroups()
-  chat.splitGroup(first, "horizontal", "after", "bob")
-  chat.setFocusedGroup(first)
-  chat.groups = {}
-  chat.groupTree = null
-  chat.focusedGroupId = null
-  await mountPanels()
-  expect(api).not.toHaveBeenCalled()
-  await connect()
-  await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
-  expect(wrapper.text()).toContain("alice history")
-  expect(callsFor("alice")).toHaveLength(1)
-  expect(callsFor("bob")).toHaveLength(1)
-  expect(callsFor("carol")).toHaveLength(0)
-})
-
-it("loads a tab made visible by splitting or moving without a tab click", async () => {
-  await connect()
-  await mountPanels()
-  const first = chat.focusedGroupId
-  const second = chat.splitGroup(first, "horizontal", "after", "bob")
-  await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
-  chat.moveTab(first, "carol", second)
-  await vi.waitFor(() => expect(wrapper.text()).toContain("carol history"))
-  expect(callsFor("bob")).toHaveLength(1)
-  expect(callsFor("carol")).toHaveLength(1)
-})
-
 it("shares pending activation with other mounted views and repeated switches", async () => {
   await connect()
   let release
@@ -158,7 +128,7 @@ it("shares pending activation with other mounted views and repeated switches", a
   await clickTab("bob")
   await vi.waitFor(() => expect(release).toBeTypeOf("function"))
   const sibling = mount(ChatPanel, {
-    props: { instance, groupId: chat.focusedGroupId },
+    props: { instance },
     global: { provide: { chatStore: chat }, stubs },
   })
   try {
@@ -202,14 +172,6 @@ it("retries a failed activation on re-entry without an automatic request loop", 
   await clickTab("bob")
   await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
   expect(callsFor("bob")).toHaveLength(2)
-})
-
-it("does not initiate live history from a read-only panel", async () => {
-  await connect()
-  await mountPanels({ readOnly: true })
-  api.mockClear()
-  await clickTab("bob")
-  expect(api).not.toHaveBeenCalled()
 })
 
 it("shows live output that arrives while a clicked tab loads after that tab's history", async () => {

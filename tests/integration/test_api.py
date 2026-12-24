@@ -2861,6 +2861,11 @@ class TestApiIntegration:
         resp = client.delete(f"/api/sessions/{saved_name}")
         assert resp.status_code == 200
         assert resp.json()["status"] == "deleted"
+        # A window that still shows it reaches nothing: not the fork, whose name
+        # begins with this one.
+        again = client.put(f"/api/sessions/{saved_name}/title", json={"title": "x"})
+        assert again.status_code == 404
+        assert client.delete(f"/api/sessions/{saved_name}").status_code == 404
         # Deleting a name that never existed → 404.
         resp = client.delete("/api/sessions/definitely-not-a-session-xyz")
         assert resp.status_code == 404
@@ -4144,7 +4149,7 @@ class _IntegMultiNodeService:
             return None
         return SimpleNamespace(graph_id=graph_id, creature_ids=members)
 
-    async def connect(self, sender_id, receiver_id, *, channel=None):
+    async def connect(self, sender_id, receiver_id, *, channel=None, into=None):
         from kohakuterrarium.terrarium.events import ConnectionResult
 
         # Capture ``channel`` so route tests can pin that the merge

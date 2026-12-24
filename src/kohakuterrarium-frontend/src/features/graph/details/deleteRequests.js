@@ -35,9 +35,10 @@ function laterLines(t, creatures) {
 
 /** What may happen to the creatures below one that is removed; empty when there are none. */
 export function removalChoices(model, actions, t, creature) {
-  const children = childrenOf(model, creature.id)
+  const there = (one) => !one.notBack
+  const children = childrenOf(model, creature.id).filter(there)
   if (!children.length) return []
-  const below = descendantsOf(model, creature.id)
+  const below = descendantsOf(model, creature.id).filter(there)
   const heir = model.creatures.find((c) => c.id === creature.parentId)
   return [
     {

@@ -75,6 +75,8 @@ class Key:
     right: bool = False
     # bound only while this page has the keys
     page: str = ""
+    # for something rare: at the end of its group in the list of keys
+    rare: bool = False
 
 
 def _when(word: str, test: Callable[[KeyState], bool]) -> Hint:
@@ -170,6 +172,22 @@ def _stop(s: KeyState) -> str:
 
 # in the order the key line fills up: what fits is shown from the first on
 KEYS = (
+    Key(
+        "alt+t",
+        "while the service of a model does not answer: ask it now",
+        EVERYWHERE,
+        (("alt+t", "outage_now"),),
+        _when("try now", lambda s: s.outage and s.typing),
+        rare=True,
+    ),
+    Key(
+        "alt+x",
+        "while the service of a model does not answer: stop trying",
+        EVERYWHERE,
+        (("alt+x", "outage_stop"),),
+        _when("stop trying", lambda s: s.outage and s.typing),
+        rare=True,
+    ),
     Key(
         "F2",
         "open what waits above the input",
@@ -588,7 +606,8 @@ def page_bindings(page: str) -> dict[str, str]:
 def grouped(fullscreen: bool = True) -> list[tuple[str, list[Key]]]:
     """The table by group; inline leaves the full-screen keys out."""
     groups = [g for g in GROUPS if fullscreen or g not in ON_PAGES]
-    return [(g, [k for k in KEYS if k.group == g]) for g in groups]
+    listed = sorted(KEYS, key=lambda k: k.rare)
+    return [(g, [k for k in listed if k.group == g]) for g in groups]
 
 
 def markdown() -> str:

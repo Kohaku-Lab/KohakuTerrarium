@@ -17,6 +17,14 @@ const LONGEST = 80
  * page knows once it shows the control. An empty list: the server or the user named it.
  */
 export const WORDS = {
+  "setting:": [],
+  "session.new": "lab.new.title",
+  "session.model": [],
+  "session.screen": [],
+  "history.search": "history.search",
+  "pearls.search": "pearl.list.search",
+  "creature.new": "studioApp.nav.new",
+  "agent.invite": ["guests.create", "guests.again"],
   "setup.way:": [],
   "setup.use:": [],
   "setup.value:": ["setup.value.address", "setup.value.key"],
@@ -89,7 +97,10 @@ export const WORDS = {
   "agents.screen:": "remote.agents.screen",
   "agents.manage:": "remote.agents.manage",
   "agents.remove:": "common.remove",
-  "machine.add": "cluster.settings.spawnClient",
+  "machine.switch": "joining.title",
+  "machine.place:": ["joining.place.home", "joining.place.here"],
+  "machine.add": "joining.add.copy",
+  "machine.name": "joining.add.more",
   "machine.command": "cluster.wizard.command",
   "machine.menu:": ["cluster.settings.headers.actions"],
   "machine.disconnect": "cluster.settings.disconnect",

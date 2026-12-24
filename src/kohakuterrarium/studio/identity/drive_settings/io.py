@@ -19,6 +19,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveSettingsConflictError,
     DriveValidationError,
 )
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -146,7 +147,7 @@ def _atomic_write(path: Path, data: bytes) -> bool:
             os.fsync(fh.fileno())
         dir_fd = _open_dir_fd(path.parent)
         try:
-            os.replace(tmp, path)
+            replace_file(tmp, path)
             dir_barrier = _fsync_dir_fd(dir_fd)
         finally:
             if dir_fd is not None:

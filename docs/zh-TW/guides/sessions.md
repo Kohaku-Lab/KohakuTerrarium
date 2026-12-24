@@ -1,6 +1,6 @@
 ---
 title: 工作階段與恢復
-summary: .kohakutr 工作階段檔怎麼運作、怎麼恢復一隻生物，以及怎麼重播對話歷程。
+summary: 生物為什麼停了、.kohakutr 工作階段檔怎麼運作、怎麼恢復一隻生物，以及怎麼重播對話歷程。
 tags:
   - guides
   - session
@@ -28,6 +28,22 @@ tags:
 | 這一次不儲存 | | | `--no-session` |
 | 選擇那一行摘要由誰撰寫 | 設定 → **生物執行** → **工作階段摘要** | | |
 
+## 生物為什麼停了
+
+它的聊天最後會說明是哪一種：
+
+| 你看到的 | 為什麼停了 | 怎麼辦 |
+|---|---|---|
+| 它回答完了 | 這一輪結束了；沒有工作時生物不會自己繼續 | 再寫給它，或給它一個一直做下去的 [goal](goal.md) |
+| 有按鈕的問題 | 它[改東西前先詢問](asking-before-changes.md)，或有事要問你 | 回答它 |
+| 說明何時再試 | 模型的服務沒有回應 | [不必做什麼，它會自己接著做](models-and-keys.md#模型沒有回答時) |
+| 紅色的錯誤 | 模型拒絕了：金鑰不對、額度用完、沒有這個模型 | 修好或換一個模型，再送一次訊息 |
+| **已停止**和原因 | 到了[上限](cost.md#在上限停下來)，或它一直重複同一個呼叫而沒有進展 | 寫給它，說說換什麼做法；或改掉上限 |
+| 輸入框上方有**繼續** | 它還在做的時候 KT 結束了 | 按**繼續**，或寫給它 |
+| 工作階段只在**歷史**裡 | 它被結束了，或 KT 關掉了 | **恢復** |
+
+問 Gems 或管理 KT 的外部代理，它們看到的是同樣的原因。
+
 ## `.kohakutr` 檔案
 
 `.kohakutr` 是一個 SQLite 資料庫 (透過 KohakuVault)，主要的表：
@@ -44,6 +60,10 @@ tags:
 | `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用；向量由 `kt embedding` 建立) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
+
+### 損壞的工作階段檔
+
+檔案損壞的工作階段會連同名稱留在每一份清單裡，並說明檔案已損壞。如果還有內容讀得到，恢復它時會救回那些內容，損壞的檔案保留在新檔案旁邊；如果什麼都讀不到，就無法開啟。兩種都可以在**歷史**裡原樣下載（**下載檔案**）和刪除。最新的變更如果還在旁邊的 `-wal` 檔裡，下載的就是包含兩者的 zip 檔；兩個檔案要放在一起。KohakuTerrarium 不會自行刪除損壞的工作階段。
 
 ### 舊格式的工作階段
 
@@ -324,13 +344,13 @@ Resume 依儲存工作階段執行 singleflight：兩個瀏覽器同時要求時
 ## 中斷與恢復的工作流
 
 ```bash
-kt run @kt-biome/creatures/swe
-# 工作中... 然後在閒置時連按兩次 Ctrl+C (或 Ctrl+D / /exit)
+kt-ui @kt-biome/creatures/swe
+# 工作中... 然後輸入 /exit，或在沒有東西執行時按兩次 Ctrl+C
 # 之後：
 kt resume --last
 ```
 
-Rich CLI 模式下，Ctrl+C 會中斷進行中的輪次；閒置時連按兩次 Ctrl+C (或 Ctrl+D / `/exit`) 會優雅退出、flush session store、印出恢復提示。被強制砍掉 (SIGKILL) 會跳過最後的 flush，但因為寫入是 append-only，最近的狀態大多還是在磁碟上。
+在 [ktui](ktui.md) 裡，按兩次 Esc 會停止正在執行的這一輪，按一次 Ctrl+C 也會。離開時會儲存工作階段，並印出恢復它的指令。被強制結束 (SIGKILL) 時會跳過最後一次儲存，但事件是發生時就寫入的，幾乎都已經在磁碟上。
 
 ## 複製或封存工作階段
 
@@ -515,6 +535,7 @@ kt run @kt-biome/creatures/swe --no-session
 
 ## 疑難排解
 
+- **聊天裡說檔案損壞了。** 不必做什麼：KT 把損壞的檔案改名為 `<name>.damaged-<n>` 放在一旁，並用還能讀取的全部內容做出新檔，在上面繼續。
 - **恢復時說有歷史圖片無法使用。** 應用程式與終端在打開對話前檢查本機 `file://` 參照與工作階段產物參照。放回檔案後重試就能保留圖片；所有回報的參照都能安全替換時，也可以確認換成文字註記。Lab worker 檢查自己的檔案系統。終端腳本可以選 `--missing-images=ignore|warn|error`；Python 呼叫端可以把同樣的 `missing_images=` 傳給 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 預設是 `warn`：歷史不變，下一次模型請求若需要那張圖仍可能失敗。`ignore` 略過檢查；`error` 在接入工作階段前丟出 `MissingResumeImagesError`，例外帶有 `report`，含數量與每一個參照。`inspect_resume_images(path)` 不啟動代理也能回傳這份報告。兩者都在 `kohakuterrarium.session.resume.images`。
 - **恢復之後有圖片不見了。** 在一隻閒置、有持久化工作階段的生物上執行 `/repair-images`，再用 `/repair-images --apply <confirmation>`（或網頁上的確認）確認預覽。它只替換可識別、已完成的較早輪次裡缺少的原圖或工作階段產物。上下文或檔案有變動時需要重新預覽。修復會儲存目前分支的上下文；記錄的事件與其他分支保持完整。被中斷、未完成或無法識別的輪次裡的圖片，請放回或重新附上，不要自動替換。
 - **壓縮跑不完 / OOM。** 摘要由生物自己的重模型撰寫。在設定 → **模型**選一個便宜的**壓縮用的模型**。
