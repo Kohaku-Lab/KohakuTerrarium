@@ -172,6 +172,11 @@ export const useInstancesStore = defineStore("instances", {
       }
     },
 
+    /** The session `id` leads to, as it is now; nothing here changes by it. */
+    async peek(id) {
+      return _mapSession(await sessionAPI.getActive(id))
+    },
+
     renameSession(id, title) {
       for (const instance of new Set([...this.list, this.current])) {
         if (instance?.id !== id) continue
