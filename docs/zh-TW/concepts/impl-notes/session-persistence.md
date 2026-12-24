@@ -59,7 +59,7 @@ tags:
 2. 載入該 agent 儲存的對話 → 重建 agent 的
    `Conversation` 物件。
 3. 載入 `state[agent]:*` → 還原記憶。
-4. 載入 `type == "trigger_state"` 的 events → 透過
+4. 載入 `state[agent:triggers]` → 透過
    `from_resume_dict` 重新建立 triggers。
 5. 將事件重播給 output module 的 `on_resume` → 為 TTY 使用者
    重繪 scrollback。
@@ -124,6 +124,9 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 正在執行的工作階段（不論在本程序還是別的程序）保持原來的格式，下次開啟時才轉換。
 
 開啟工作階段時，網頁和終端機都會顯示進行到哪一步；終端機只用一行顯示，而且超過一秒才出現。
+
+檔案開啟來寫入之前會先讀它的格式。比這個版本新的格式，或讀不出格式的檔案會被拒絕，並保持
+原樣；沒有標記的視為格式 1。只讀取（`read_only=True`）不受此限。
 
 ### 搜尋路徑
 

@@ -118,23 +118,17 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 
 同一個會話成員組的成員之間不會被拆開：只有顯式移除才會離開。
 
-## Resume：recipe 是真理來源
+## Resume：圖存在工作階段裡
 
-當一份保存的多生物 session 被 resume 時，引擎會**從 recipe 重建拓
-樸**，**不是**用圖的凍結快照。session metadata 記著 `config_path`、
-`agents`，以及血脈（`parent_session_ids`、`merged_at`、`split_at`）；
-引擎播放磁碟上的 recipe 來重建生物、頻道與接線，再把保存的對話注入
-回去。
+工作階段保存圖最後的樣子：每隻生物和牠執行用的設定、工作目錄與權限、誰建立了誰、有哪些頻道、
+誰監聽、誰能送，以及輸出接線。`kt resume` 和其他恢復方式都照著它重建，再放回保存的對話。
 
 意思是：
 
-- 在兩次執行之間編輯 recipe 是被支援的。新頻道會出現、被移除的生物
-  不見了、輸出接線被更新。
-- *分裂狀態*的快照**不會**被保留。Resume 重建 recipe 自然形狀的圖；
-  若保存當下 session 處於分裂狀態，resume 會重建原本合併後的圖。
-- 血脈 metadata 仍然存活。即使 resume 後的圖回到 recipe 的拓樸，你
-  仍可以透過 `parent_session_ids` 追蹤過去合併 / 分裂到當前 store 的
-  歷史。
+- 執行期間的變更都還在：加入或移除的生物、新的頻道、合併起來或分開的部分。
+- recipe 與生物的資料夾不會重新讀取。改了它們，影響的是之後新開的工作階段，不是已儲存的。
+- 舊版本留下、沒有這份記錄的工作階段，會從 metadata 裡的 recipe 或設定路徑重建，並在那時補上記錄。
+- `parent_session_ids`、`merged_at` 與 `split_at` 指向合併或分裂成它的那些工作階段。
 
 ## 誰可以變更什麼
 
@@ -153,7 +147,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 - `PARENT_LINK_CHANGED`
 - `TOPOLOGY_CHANGED`（merge / split / nothing，附帶新舊 graph id 與
   受影響的生物）
-- `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
+- `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 訂閱者用 `EventFilter` 在 kind、生物 id、graph id、channel 上過
 濾。網頁 dashboard 用這條流來驅動 live 面板；執行期提示詞訂閱器用它

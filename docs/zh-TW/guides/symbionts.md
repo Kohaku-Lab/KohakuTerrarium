@@ -21,7 +21,7 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 邀請 agent 進入一個工作階段 | agent 清單的 **+** → **外面的 agent**，或關係圖 → **新增** → **邀請 agent** | `/invite`，或在關係圖頁按 `i` | `kt link invite` |
-| 請 agent 來管理整個 KT | 設定 [Gem](gems.md) 的第一步 → **請外面的 agent（如 Claude Code）來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 請 agent 來管理整個 KT | 設定 [Gems](gems.md) 的第一步 → **請外面的 agent（如 Claude Code）來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
 | 看邀請了誰 | 邀請視窗 → **已邀請** | `/invite` | `kt link list` |
 | 請它離開 | 邀請視窗 → **請它離開** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
 
@@ -82,11 +82,11 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 ## 整個 KT
 
 在同一個視窗選**整個 KT**、在 ktui 用 `/invite`，或用 `kt link invite --kt`，agent 就不坐在任何工作階段裡。它和
-[Gem](gems.md) 的位置相同，從外面管理 KT：
+[Gems](gems.md) 的位置相同，從外面管理 KT：
 
 - 它看得到每個工作階段，執行中和已儲存的都有；可以開新的、重新打開已儲存的，也可以改動、停止和結束它們。它開的
-  工作階段和 Gem 開的一樣，執行指令時不會問；實驗室和歷史裡會標「由誰開的」。
-- 它用自己的名字寫給每隻生物，也回答牠們的問題。
+  工作階段和 Gems 開的一樣，執行指令時不會問；實驗室和歷史裡會標「由誰開的」。
+- 它用自己的名字寫給每隻生物，也回答它們的問題。
 - 生物請求許可時，它可以允許或拒絕，你自己的工作階段也包括在內。
 - 它有一份自己接下的工作清單，你看得到。
 - [問它 KT 怎麼用](gems.md#問它-kt-怎麼用)、東西在哪裡設定：它會讀你這個版本的文件，以及目前的設定。你叫它改設定，它也會改，
@@ -114,7 +114,7 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 | `kt-link spawn CONFIG "task"` | 加入一隻自己的生物 |
 | `kt-link leave` | 離開 |
 
-管理整個 KT 時，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gem 的相同，另外有這些不同：
+管理整個 KT 時，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gems 的相同，另外有這些不同：
 
 | 指令 | |
 |---|---|
@@ -140,7 +140,7 @@ Claude Code 這類工具會注意到背景指令結束了。在 Codex 裡，`kt-
 - 它離開後，它加入的生物會留下。
 - KT 不計算也不限制共生者和生物之間的訊息數。兩個有訊息就回的 agent 可能會一直聊下去，請告訴它們何時停。
 
-要請它離開，用**邀請 agent**裡的名單、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`（管理整個 KT 的加上 `--kt`）。之後它的金鑰就打不開任何東西。
+要請它離開，用**邀請 agent**裡的名單、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`。之後它的金鑰就打不開任何東西。
 
 ## 誰能加入
 

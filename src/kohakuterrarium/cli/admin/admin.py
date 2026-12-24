@@ -19,6 +19,7 @@ Verb surface:
 | ``users trust``           | Everything works for the account |
 | ``users limit``           | Own work folder and named folders, no commands |
 | ``users disable``         | Set ``is_active=0`` |
+| ``users reset-password``  | Prompt for a new password; the user is signed out |
 | ``users delete``          | Drop the user row (cascades sessions + tokens) |
 | ``invitations create``    | Generate an invite token |
 | ``invitations list``      | List unused invitations |
@@ -205,6 +206,8 @@ def _dispatch_users(args: argparse.Namespace) -> int:
         return _users_set_active(args.username, False)
     if cmd == "enable":
         return _users_set_active(args.username, True)
+    if cmd == "reset-password":
+        return _users_reset_password(args.username)
     if cmd == "delete":
         return _users_delete(args.username, args.yes)
     print(f"unknown users command: {cmd}", file=sys.stderr)
@@ -359,6 +362,27 @@ def _users_set_active(username: str, is_active: bool) -> int:
                 print(f"  (dropped {removed} active session(s))")
     state = "enabled" if is_active else "disabled"
     print(f"user {username!r} {state}")
+    return 0
+
+
+def _users_reset_password(username: str) -> int:
+    """Give a user a new password and end the logins made with the old one."""
+    _ensure_db()
+    with connection() as conn:
+        user = users_db.get_user_by_username(conn, username)
+    if user is None:
+        print(f"user not found: {username}", file=sys.stderr)
+        return 1
+    password = _read_password_twice("New password: ")
+    if password is None:
+        return 1
+    rounds = load_auth_config().bcrypt_rounds
+    with connection() as conn:
+        users_db.set_password(conn, user.id, password, bcrypt_rounds=rounds)
+        removed = delete_user_sessions(conn, user.id)
+    if removed:
+        print(f"  (dropped {removed} active session(s))")
+    print(f"user {username!r} has a new password")
     return 0
 
 

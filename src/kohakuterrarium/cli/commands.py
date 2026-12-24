@@ -81,7 +81,7 @@ COMMANDS: dict[str, Command] = {
     "marketplace": Command("package:add_marketplace", "marketplace:marketplace_cli"),
     "mcp": Command("mcp:add_mcp", "identity.mcp:mcp_cli"),
     "drive": Command("drive:add_drive_subparser", "drive:drive_cli"),
-    "gem": Command("gem:add_gem_subparser", "gem.gem:gem_cli"),
+    "gems": Command("gem:add_gem_subparser", "gem.gem:gem_cli"),
     "config": Command("config:add_config_subparser", "config.config:config_cli"),
     "serve": Command("server:add_serve_subparser", "serve:serve_cli"),
     "lab-client": Command("lab:add_lab_client_subparser", "lab_client:lab_client_cli"),

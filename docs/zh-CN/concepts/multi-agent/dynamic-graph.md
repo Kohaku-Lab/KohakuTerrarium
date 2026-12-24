@@ -118,23 +118,17 @@ recipe 里特殊处理。
 
 同一个会话成员组的成员之间不会被拆开：只有显式移除才会离开。
 
-## Resume：recipe 是真理来源
+## Resume：图存在会话里
 
-当一份保存的多生物 session 被 resume 时，引擎会**从 recipe 重建拓
-扑**，**不是**用图的冻结快照。session metadata 记着 `config_path`、
-`agents`，以及血缘（`parent_session_ids`、`merged_at`、`split_at`）；
-引擎播放磁盘上的 recipe 来重建生物、频道与接线，再把保存的对话
-注入回去。
+会话保存图最后的样子：每只生物和它运行用的配置、工作目录与权限、谁创建了谁、有哪些频道、
+谁监听、谁能发送，以及输出接线。`kt resume` 和其他恢复方式都照着它重建，再放回保存的对话。
 
 意思是：
 
-- 在两次执行之间编辑 recipe 是被支持的。新频道会出现、被移除的
-  生物不见了、输出接线被更新。
-- *分裂状态*的快照**不会**被保留。Resume 重建 recipe 自然形状的图；
-  若保存当下 session 处于分裂状态，resume 会重建原本合并后的图。
-- 血缘 metadata 仍然存活。即使 resume 后的图回到 recipe 的拓扑，你
-  仍可以透过 `parent_session_ids` 追踪过去合并 / 分裂到当前 store 的
-  历史。
+- 运行期间的变更都还在：加入或移除的生物、新的频道、合并起来或分开的部分。
+- recipe 与生物的文件夹不会重新读取。改了它们，影响的是之后新开的会话，不是已保存的。
+- 旧版本留下、没有这份记录的会话，会从 metadata 里的 recipe 或配置路径重建，并在那时补上记录。
+- `parent_session_ids`、`merged_at` 与 `split_at` 指向合并或分裂成它的那些会话。
 
 ## 谁可以变更什么
 
@@ -153,7 +147,7 @@ recipe 里特殊处理。
 - `PARENT_LINK_CHANGED`
 - `TOPOLOGY_CHANGED`（merge / split / nothing，附带新旧 graph id 与
   受影响的生物）
-- `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
+- `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 订阅者用 `EventFilter` 在 kind、生物 id、graph id、channel 上过
 滤。网页 dashboard 用这条流来驱动 live 面板；运行时提示词订阅器用它

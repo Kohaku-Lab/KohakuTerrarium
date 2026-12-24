@@ -5,13 +5,13 @@ Each file is a standalone, runnable plugin that covers specific hook types.
 
 ## Quick Start
 
-Add any plugin to your creature's `config.yaml`:
+Copy the file into a folder `plugins/` beside your creature's `config.yaml`, and add it there:
 
 ```yaml
 plugins:
   - name: hello
     type: custom
-    module: examples.plugins.hello_plugin
+    module: ./plugins/hello_plugin.py
     class: HelloPlugin
 ```
 

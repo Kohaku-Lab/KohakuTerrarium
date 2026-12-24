@@ -50,3 +50,14 @@ def test_of_a_file_that_is_no_session_nothing_is_known(tmp_path):
     path.write_bytes(b"data")
     assert saved_event_ends(path) is None
     assert saved_models(path) == []
+
+
+def test_a_model_chosen_while_the_session_ran_comes_first(tmp_path):
+    path = tmp_path / "chosen.kohakutr"
+    store = SessionStore(path)
+    store.meta["agents"] = ["worker"]
+    store.meta["config_snapshot"] = {"name": "worker", "llm_profile": "old/m"}
+    store.state["worker:model_selection"] = "new/m"
+    store.close()
+
+    assert saved_models(path) == ["new/m", "old/m"]

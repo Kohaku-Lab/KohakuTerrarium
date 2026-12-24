@@ -18,6 +18,11 @@ from typing import Any
 
 from kohakuvault import KVault, TextVault
 
+from kohakuterrarium.session.files import (
+    lasting_path,
+    name_with_version,
+    version_in_name,
+)
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
@@ -37,6 +42,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     places_of,
     with_stop_reasons,
 )
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -134,6 +140,7 @@ class SessionIndex:
         # FTS column definitions are fixed at table creation. Purging stale
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
+        self._hold = FileHold(sidecar_path)
         self.replaces_older = self._purge_if_stale_schema(sidecar_path)
         shrink_pages(sidecar_path)
         self._entries = KVault(self._path, table="entries", page_size=PAGE_SIZE)
@@ -150,6 +157,7 @@ class SessionIndex:
         self._pearls.enable_auto_pack()
         self._closed = False
         self._stamp_schema()
+        self._hold.take()
 
     def _stamp_schema(self) -> None:
         """Persist schema telemetry and the authoritative FTS column order.
@@ -244,7 +252,8 @@ class SessionIndex:
 
         Existing search row IDs are reused to keep the index compact, and a row
         with the same text is left alone. A missing or externally removed
-        search row is recreated transparently.
+        search row is recreated transparently. The first entry of a converted
+        session takes the place of the one of its older file.
         """
         with self._write_lock:
             cols = entry.to_search_columns()
@@ -271,6 +280,16 @@ class SessionIndex:
                     self._search.insert(cols, value=entry.filename)
                 )
             self._entries.put(entry.filename, asdict(entry))
+            if existing is None:
+                self._drop_older(entry.filename)
+
+    def _drop_older(self, filename: str) -> None:
+        """Remove the rows of the session of ``filename`` in older formats."""
+        version = version_in_name(Path(filename))
+        older = [name_with_version(filename, one) for one in range(1, version)]
+        for other in [lasting_path(filename), *older] if version else []:
+            if self.fingerprint(other) is not None:
+                self.delete(other)
 
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""
@@ -559,11 +578,13 @@ class SessionIndex:
 
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
+        self._hold.release()
         for table in (self._entries, self._search, self._meta, self._pearls):
             try:
                 dispose(table)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("close table failed", error=str(exc), exc_info=True)
+        self._hold.close()
 
     @property
     def path(self) -> str:

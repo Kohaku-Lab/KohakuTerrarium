@@ -16,7 +16,7 @@ from kohakuterrarium.modules.tool.doc_mode import (
     DEFAULT_DOC_MODE,
     resolve_doc_mode,
 )
-from kohakuterrarium.modules.tool.identity import brings_own_schema
+from kohakuterrarium.modules.tool.identity import brings_own_schema, own_schema
 
 # Built-in schemas remain centralized so registry dispatch stays provider-agnostic.
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
@@ -63,9 +63,9 @@ def tool_parameters(registry: Registry, name: str) -> dict:
         shape = getattr(tool, "shape_parameters", None)
         return shape(params) if callable(shape) else params
 
-    if tool and hasattr(tool, "get_parameters_schema"):
+    if tool:
         try:
-            params = tool.get_parameters_schema() or {}  # type: ignore
+            params = own_schema(tool)
         except Exception as e:
             logger.warning(
                 "Failed to get parameters schema", tool_name=name, error=str(e)

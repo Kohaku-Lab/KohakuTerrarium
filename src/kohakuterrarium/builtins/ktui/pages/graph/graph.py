@@ -176,7 +176,7 @@ class GraphPage:
         said = facts.sentence(team, at)
         if self.naming:
             said = say(
-                "A new channel: type its name, then choose who sends and who listens."
+                "A new channel: type its name. Everyone here sends and listens at first."
             )
         if is_narrow(self.shell.size[0]):
             told = (said, *([] if self.naming else facts.brief(self.shell, team, at)))

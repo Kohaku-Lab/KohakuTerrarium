@@ -33,27 +33,67 @@ Step-by-step learning paths.
 - [First Creature](tutorials/first-creature.md)
 - [First Terrarium](tutorials/first-terrarium.md)
 - [First Python Embedding](tutorials/first-python-embedding.md)
+- [First Custom Tool](tutorials/first-custom-tool.md)
+- [First Plugin](tutorials/first-plugin.md)
+- [Locking down your host](tutorials/locking-down-your-host.md)
 
 ### Guides
 
-Task-oriented docs: "how do I do X".
+Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.md).
 
-- [Getting Started](guides/getting-started.md): install, authenticate, run, resume.
-- [Creatures](guides/creatures.md): anatomy, inheritance, packaging.
-- [Terrariums](guides/terrariums.md): the `Terrarium` runtime engine, multi-creature wiring, and privileged nodes.
-- [Studio](guides/studio.md): the `Studio` management facade over catalog, identity, sessions, persistence, attach, and editors.
-- [Sessions](guides/sessions.md): `.kohakutr` persistence and resume.
-- [History search](guides/history-search.md): FTS, semantic, hybrid search over session history.
-- [Configuration](guides/configuration.md): task-oriented "how do I configure X".
-- [Programmatic Usage](guides/programmatic-usage.md): `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` embedding.
-- [Composition](guides/composition.md): `>>`, `&`, `|`, `*` pipelines.
-- [Custom Modules](guides/custom-modules.md): tools, inputs, outputs, triggers, sub-agents.
+**First steps**
+
+- [Getting Started](guides/getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
+- [Models and keys](guides/models-and-keys.md): connect a provider, store a key or sign in, choose the model.
+- [Asking before changes](guides/asking-before-changes.md): whether creatures ask before they run a command or change a file.
+- [Settings of the app](guides/settings.md): theme, language, notifications, log files, folders, and what is open to others.
+- [Cost](guides/cost.md): what a session spends, and how to spend less.
+- [Terminal interface](guides/ktui.md): the pages, keys and commands of ktui.
+- [Terminal commands](guides/terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [Desktop app](guides/desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
+- [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
+- [Canvas](guides/canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
+- [Sessions](guides/sessions.md): `.kohakutr` files, resume, compaction.
+- [History search](guides/history-search.md): embedding providers, FTS and vector search, `search_history` tool.
+
+**Creatures that work on their own**
+
+- [Gems](guides/gems.md): creatures that look after your whole KT and wake by themselves.
+- [Goal](guides/goal.md): `/goal`: a piece of work a creature keeps at over many turns until it is reached.
+- [Computer use](guides/computer-use.md): a screen of their own for creatures, in Docker, in WSL or beside yours on Linux.
+- [Browser](guides/browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
+- [Symbionts](guides/symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
+- [External creatures](guides/external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
+
+**From other devices and on servers**
+
+- [Use from outside](guides/use-from-outside.md): your KT on your phone, paired with a QR code.
+- [Serving](guides/serving.md): `kt web`, `kt app`, the `kt serve` daemon.
+- [Authentication](guides/authentication.md): host token, admin token, and user accounts.
+- [Laboratory](guides/laboratory.md): multi-node deployments: `kt serve start --mode lab-host` + `kt lab-client`, per-worker credentials, multi-node terrariums, cluster resume.
+- [Docker deployment](guides/deployment-docker.md): three compose recipes (AIO, host + workers, distributed) using the official GHCR images.
+- [systemd deployment](guides/deployment-systemd.md): install as a hardened systemd service via `kt service install`.
+- [Reverse-proxy deployment](guides/deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.
+
+**Build your own**
+
+- [Creatures](guides/creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
+- [Terrariums](guides/terrariums.md): the runtime engine for solo and multi-creature graphs.
+- [Configuration](guides/configuration.md): task-oriented "how do I configure X" recipes.
+- [Custom Modules](guides/custom-modules.md): writing tools, inputs, outputs, triggers, sub-agents.
 - [Plugins](guides/plugins.md): lifecycle hooks and prompt contributions.
-- [MCP](guides/mcp.md): Model Context Protocol servers.
-- [Packages](guides/packages.md): `kohaku.yaml`, install modes, publishing.
-- [Serving](guides/serving.md): `kt web`, `kt app`, `kt serve` daemon.
-- [Frontend Layout](guides/frontend-layout.md): the pages of a session in the dashboard.
-- [Examples](guides/examples.md): tour of the `examples/` tree.
+- [Sub-agents](guides/sub-agents.md): builtin and inline specialists, runtime budget plugins, and auto-compaction.
+- [MCP](guides/mcp.md): registering MCP servers per-agent or globally.
+- [Packages](guides/packages.md): `kohaku.yaml` manifests, install modes, publishing.
+- [UI extensions](guides/ui-extensions.md): package-owned settings/overlays, owner RPC, shared controls and observed session work.
+
+**From Python**
+
+- [Programmatic Usage](guides/programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
+- [Composition](guides/composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
+- [Studio](guides/studio.md): the management layer for catalog, identity, sessions, persistence, attach, and editors.
+- [Programmatic Drive](guides/programmatic-drive.md): the runtime behind goals and other long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
+- [Examples](guides/examples.md): what every folder under `examples/` demonstrates.
 
 ### Concepts
 
@@ -79,7 +119,6 @@ Exhaustive lookup.
 - [Built-ins Catalog](reference/builtins.md): every shipped tool, sub-agent, I/O module.
 - [Built-in Plugins](reference/builtin-plugins.md): sandbox, budget, permgate, compact.auto reference.
 - [Plugin Hooks](reference/plugin-hooks.md): every hook signature.
-- [v1.3.0 Release Notes](reference/release-notes-1.3.0.md): final changelog, compatibility notes, release flow, and validation summary.
 
 ### Development
 

@@ -261,8 +261,8 @@ to the system prompt that `prompt/aggregator.py` assembles:
 priority: int       # lower = earlier
 name: str
 prompt_renderers: frozenset[str]   # renderer ids whose attach/detach changes the text
-def get_prompt_content(self, context: PluginContext) -> str | None
-def presentation_contribution(self, context: PluginContext) -> str | None
+def get_prompt_content(self, context: PluginContext) -> str | None: ...
+def presentation_contribution(self, context: PluginContext) -> str | None: ...
 ```
 
 - `get_prompt_content(context) -> str | None`: Return the text block to

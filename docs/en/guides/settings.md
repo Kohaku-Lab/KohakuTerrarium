@@ -37,7 +37,7 @@ them in, so your phone and your computer can differ. KT keeps the last choice, a
 new browser starts with it. The layout and the text size of single places belong to one
 device alone.
 
-When you ask a [Gem](gems.md#ask-it-about-kt) or an agent that manages KT to change one of
+When you ask a [Gems](gems.md#ask-it-about-kt) or an agent that manages KT to change one of
 these, all your browsers take it, and ktui takes the theme and the notifications. What you
 choose on a device afterwards stays there.
 

@@ -41,8 +41,8 @@ const stopped = computed(() => ({ says: t("gems.row.stopped", { time: node.nextT
 
 const rows = computed(() => {
   // The process of the creatures knows which Gems there are.
-  if (!gems.loaded) return [{ key: "stopped", name: "Gem", state: "waiting", ...stopped.value }]
-  if (!gems.gems.length) return [{ key: "new", name: "Gem", state: "waiting", says: t("gems.row.setUp"), tone: PLAIN, tab: { kind: "gem", id: "gem" } }]
+  if (!gems.loaded) return [{ key: "stopped", name: "Gems", state: "waiting", ...stopped.value }]
+  if (!gems.gems.length) return [{ key: "new", name: "Gems", state: "waiting", says: t("gems.row.setUp"), tone: PLAIN, tab: { kind: "gem", id: "gem" } }]
   return gems.gems.map((gem) => ({ key: gem.id, name: gem.name, state: gem.state, ...saying(gem), tab: { kind: "gem", id: `gem:${gem.id}`, name: gem.name } }))
 })
 

@@ -81,7 +81,7 @@ kt serve logs --follow          # tail the daemon log
 kt serve logs --lines 200
 kt serve stop                   # ends in order, and is ended after 30 s
 kt serve stop --timeout 60       # give it longer
-kt serve restart                # stop then start
+kt serve restart                # stop, then start with the same options
 kt serve at-login on            # start it whenever you log in; off by default
 ```
 
@@ -150,14 +150,14 @@ The server only answers pages, and the creatures of each account run in a proces
 - **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
 - **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). A message that was queued behind it is sent. A session that was still starting comes back with the settings it was started with; if the start had not yet reached its creatures, nothing of it is left.
 - **It ends three times in a row while the same session works, starts or is opened.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
-- **It ends three times within ten minutes without such a session.** It is stopped, and KT starts it again after 10 minutes, then after an hour, then every hour, until it runs for ten minutes. The page says when it tries next; **Start again** does it at once. Saved sessions stay listed, and the server's log says what the process was doing each time, such as the session or the Gem it brought back.
+- **It ends three times within ten minutes without such a session.** It is stopped, and KT starts it again after 10 minutes, then after an hour, then every hour, until it runs for ten minutes. The page says when it tries next; **Start again** does it at once. Saved sessions stay listed, and the server's log says what the process was doing each time, such as the session or the Gems it brought back.
 - **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
 
 With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
 
 - a page, a terminal or a connected machine of the account
 - a creature at work, a job, a message that waits, or context compaction
-- a Gem, also a resting one, or an invited agent from outside KT
+- a Gems, also a resting one, or an invited agent from outside KT
 - a Drive that is active, waiting or blocked
 - a trigger, such as a timer (a channel alone does not count), or an input of a package, such as a chat app
 - an open browser, a connected MCP server, or a task that a package started

@@ -27,9 +27,9 @@ def was_doing(session_dir: str | Path, boot_id: str) -> list[str]:
         if gem is None or gem.state.boot_id != boot_id:
             continue
         if gem.state.loads:
-            found.append(f"brought back the Gem {gem.name}")
+            found.append(f"brought back {gem.name} (Gems)")
         elif gem.state.open_wake is not None:
-            found.append(f"a wake of the Gem {gem.name}")
+            found.append(f"a wake of {gem.name} (Gems)")
     return found
 
 

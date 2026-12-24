@@ -102,6 +102,8 @@ class AgentEventLoopMixin:
         # Set when the consumer parks or ends and when awaited work changes.
         self._settle_wake = asyncio.Event()
         self._bg_dispatch_acks: list[str] = []
+        self._commands_answered: list[str] = []
+        self._command_answers_given: set[tuple[str, str]] = set()
         self.trigger_manager = TriggerManager(
             self._process_event,
             post_event=self.post_event,

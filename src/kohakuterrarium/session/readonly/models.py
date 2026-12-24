@@ -1,11 +1,13 @@
 """The models a saved session or a creature config names."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.agent.history.selection import MODEL_SELECTION_STATE_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -48,7 +50,7 @@ def saved_models(path: str | Path) -> list[str]:
     Empty when it cannot be read.
     """
     try:
-        meta = read_session_meta(path, keys=(MANIFEST_KEY, "config_snapshot"))
+        meta = read_session_meta(path, keys=(MANIFEST_KEY, "config_snapshot", "agents"))
     except Exception as exc:
         logger.warning("session models not read", path=str(path), error=str(exc))
         return []
@@ -56,7 +58,23 @@ def saved_models(path: str | Path) -> list[str]:
     configs = [item.get("config_snapshot") for item in members]
     configs = configs or [meta.get("config_snapshot")]
     found = [one for config in configs if config for one in config_models(config)]
-    return list(dict.fromkeys(found))
+    return list(dict.fromkeys([*_chosen(path, meta.get("agents") or ()), *found]))
+
+
+def _chosen(path: str | Path, agents: Iterable[str]) -> list[str]:
+    """The models that were chosen for the creatures while the session ran."""
+    try:
+        state = open_read_table_or_absent(Path(path), "state", snapshot=True)
+        try:
+            found = [
+                state.get(f"{name}:{MODEL_SELECTION_STATE_KEY}") for name in agents
+            ]
+        finally:
+            state.close()
+    except Exception as exc:
+        logger.warning("chosen models not read", path=str(path), error=str(exc))
+        return []
+    return [str(one) for one in found if one]
 
 
 __all__ = ["config_models", "saved_models"]

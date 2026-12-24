@@ -30,6 +30,13 @@ tags:
 - 一個非同步 **`execute(args, context)` → `ToolResult`**
 - 一種**執行模式**：`direct`（預設）、`background` 或 `stateful`
 - 可選的**完整文件**（`get_full_documentation()`），透過 `info` 框架命令按需載入
+- 可選的 **prompt 貢獻**：一小段提示，在組合好的 system prompt 裡出現一次
+- 可選的**並行資訊**：這個工具能不能和其他會改動東西的工具同時執行
+
+工具分成兩大類：
+
+- **由 executor 執行的工具**：一般情況，executor 呼叫工具的 Python 實作。
+- **Provider-native 工具**：由 provider 自己執行。它仍出現在 registry 與 prompt 裡，但 executor 不會執行它；LLM provider 把它轉成自己的工具宣告，並把結構化的內容帶回來。典型例子是 Codex 代管的工具與 Codex 上的 `web_search`。
 
 執行模式：
 
@@ -74,6 +81,8 @@ tags:
 - **把工具當成訊息匯流排。** `send_message` 會寫入某個頻道；另一隻生物上的 `ChannelTrigger` 會讀取它。兩個工具加上一個 trigger，就能重現群聊模式，而不需要新增任何原語。
 - **把工具當成狀態控制柄。** `context.session.scratchpad` 就是典型的 KV API；任何協作中的工具都可以透過它會合。
 - **會安裝 trigger 的工具。** 任何通用 trigger 類別（預設為 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就會讓 `add_timer` / `watch_channel` / `add_schedule` 出現在工具清單中，而呼叫它就會把該 trigger 安裝到活躍的 `TriggerManager` 上。`group_add_node` 則會把一隻新的生物生成到呼叫者的圖裡。
+- **自帶指引的工具。** 工具可以貢獻一小段 prompt，說明怎麼安全、有效地使用它。這些提示會以固定的順序放在工具清單與框架提示之間。
+- **其實是 provider 能力的工具。** 對模型來說是工具，對執行期來說不是：provider-native 工具照常註冊，由 provider 執行，框架再把它回傳的產物存進工作階段。`image_gen` 則是普通工具，它呼叫 Codex 的 Images 端點，所以用其他模型時也能用。
 - **包裝子代理的工具。** 任何子代理呼叫本身就是工具形狀，因為 LLM 仍然是用名稱加參數去呼叫它。
 - **會執行 agent 的工具。** 因為工具就是普通 Python，某個工具可以內含一隻 agent，例如先用一個小型判斷 agent 檢查參數，再派發真正動作的 guard 工具。參見 [patterns](../patterns.md)。
 

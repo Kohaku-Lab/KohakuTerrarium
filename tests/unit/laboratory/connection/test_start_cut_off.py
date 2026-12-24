@@ -6,12 +6,12 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import UnansweredError
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.creature import ctl
 from kohakuterrarium.studio.setup.approvals import choose as choose_approvals
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -135,15 +135,15 @@ async def test_what_starts_after_the_line_broke_asks_before_changes(
 ):
     async with host_and_worker(tmp_path, monkeypatch) as one:
         choose_approvals(ask=True)
-        toggle, cut = LocalTerrariumService.toggle_plugin, []
+        load, cut = PluginManager.load_pending, []
 
-        async def cut_then_toggle(service, *args):
+        async def cut_then_load(plugins):
             if not cut:
                 cut.append(True)
                 await one.leave()
-            return await toggle(service, *args)
+            await load(plugins)
 
-        monkeypatch.setattr(LocalTerrariumService, "toggle_plugin", cut_then_toggle)
+        monkeypatch.setattr(PluginManager, "load_pending", cut_then_load)
         with pytest.raises(UnansweredError):
             await _start(one, kind, team)
         await wait_until(lambda: _runs(one) and all(_runs(one).values()), timeout=10)
@@ -161,7 +161,7 @@ async def test_a_start_that_cannot_ask_before_changes_leaves_nothing(
         async def fail(*_args):
             raise RuntimeError("no such plugin")
 
-        monkeypatch.setattr(LocalTerrariumService, "toggle_plugin", fail)
+        monkeypatch.setattr(PluginManager, "load_pending", fail)
         with pytest.raises(Exception, match="no such plugin"):
             await _start(one, kind, team)
         await wait_until(lambda: not _saved(one), timeout=10)

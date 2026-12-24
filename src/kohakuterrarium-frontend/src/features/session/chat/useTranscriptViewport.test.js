@@ -24,7 +24,7 @@ function fakeViewport({ scrollHeight = 2000, clientHeight = 400 } = {}) {
   }
 }
 
-function setup({ keeps = () => undefined } = {}) {
+function setup({ keeps = () => undefined, roomBelow } = {}) {
   const chat = reactive({
     messagesByTab: { lead: [{ id: 1, role: "user", content: "hi" }] },
     processingByTab: {},
@@ -41,6 +41,7 @@ function setup({ keeps = () => undefined } = {}) {
         tabKey: computed(() => "lead"),
         instanceId: computed(() => "i1"),
         positions,
+        roomBelow,
       })
       return () => h("div")
     },
@@ -105,6 +106,45 @@ describe("useTranscriptViewport in a cached column", () => {
     s.showColumn.value = true
     await settle()
     expect(el.scrollTop).toBe(300)
+    s.wrapper.unmount()
+  })
+})
+
+describe("useTranscriptViewport with room under the text", () => {
+  it("follows the end of the text, as far above the bottom as the reader scrolled it", async () => {
+    const roomBelow = ref(0)
+    const s = setup({ roomBelow })
+    const el = fakeViewport()
+    s.viewport.handlers.onViewportReady(el)
+    await settle()
+    el.scrollTop = 1600
+    s.viewport.handlers.onScroll()
+    await settle()
+    const grow = async (text) => {
+      el.scrollHeight += 100
+      s.chat.messagesByTab.lead.push({ id: text, role: "assistant", content: text })
+      await settle()
+      s.viewport.handlers.onScroll()
+      await settle()
+    }
+    // A window opens: the end of the text stays at the bottom, also with new text.
+    roomBelow.value = 300
+    el.scrollHeight += 300
+    await grow("a")
+    expect(el.scrollTop).toBe(1700)
+    // The reader scrolls the text out from under it, and it stays that far up.
+    el.scrollTop = 1900
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    await grow("b")
+    expect(el.scrollTop).toBe(2000)
+    // It closes, and the browser takes the view back to the end.
+    roomBelow.value = 0
+    Object.assign(el, { scrollHeight: 2200, scrollTop: 1800 })
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
     s.wrapper.unmount()
   })
 })

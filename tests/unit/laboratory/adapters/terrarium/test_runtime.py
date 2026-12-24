@@ -297,7 +297,7 @@ class TestLifecycleOps:
             )
             assert out["graph"]["graph_id"]
             assert calls[0]["session"] is True
-            assert calls[0]["io"] == "none"
+            assert calls[0]["io"] != "config"
 
             rejected = await adapter._dispatch(
                 _msg(

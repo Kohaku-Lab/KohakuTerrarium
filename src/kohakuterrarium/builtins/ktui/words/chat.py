@@ -2,6 +2,20 @@
 
 WORDS = {
     # what the user and the creature do
+    "to see it: {url}": (
+        "打開看：{url}",
+        "打开看：{url}",
+        "見るには：{url}",
+        "보려면: {url}",
+        "ansehen: {url}",
+    ),
+    "to see it: {command}, then Library → Pearls": (
+        "要看它：{command}，再到 資源庫 → 珍珠",
+        "要看它：{command}，再到 资源库 → 珍珠",
+        "見るには：{command}、次に ライブラリ → パール",
+        "보려면: {command}, 그다음 라이브러리 → 진주",
+        "ansehen: {command}, dann Bibliothek → Perlen",
+    ),
     "queued message cancelled": (
         "已取消排隊的訊息",
         "已取消排队的消息",
@@ -135,12 +149,12 @@ WORDS = {
         "승인 필요 · {text}",
         "Freigabe nötig · {text}",
     ),
-    "stopped after {seconds} s": (
-        "{seconds} 秒後停止",
-        "{seconds} 秒后停止",
-        "{seconds} 秒で停止",
-        "{seconds}초 후 중지됨",
-        "nach {seconds} s gestoppt",
+    "{keys} stops it": (
+        "{keys} 停止它",
+        "{keys} 停止它",
+        "{keys} で停止",
+        "{keys}: 중지",
+        "{keys} stoppt es",
     ),
     "still running: {names}": (
         "仍在執行：{names}",
@@ -930,6 +944,13 @@ WORDS = {
         "別の画面で回答済み",
         "다른 곳에서 답변함",
         "anderswo beantwortet",
+    ),
+    "answered elsewhere: {answer}": (
+        "已在別處回答：{answer}",
+        "已在别处回答：{answer}",
+        "別の画面で回答済み: {answer}",
+        "다른 곳에서 답변함: {answer}",
+        "anderswo beantwortet: {answer}",
     ),
     "{title} · too late ({status})": (
         "{title} · 太遲了（{status}）",

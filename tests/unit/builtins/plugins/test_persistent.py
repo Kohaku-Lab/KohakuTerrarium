@@ -79,6 +79,9 @@ class _Agent:
         self.injected.append(event)
         self.arrived.set()
 
+    def withdraw_queued(self, correlation_id: str) -> bool:
+        return False
+
     def refresh_system_prompt(self) -> None:
         self.refreshed += 1
 

@@ -13,9 +13,14 @@ One home and one port, four real ``kt serve`` processes after each other.
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
+from pathlib import Path
+
 import httpx
 import pytest
 
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.studio.sessions.live.registry import LiveSessions
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.waiting import wait_until_sync
 
@@ -27,6 +32,21 @@ SCRIPT = [
     {"response": "Nothing to do."},
 ]
 COMMAND = "kt admin users add NAME --role admin"
+
+
+def _ruby(folder: Path) -> Path:
+    creature = folder / "ruby"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: ruby\nsystem_prompt: You help.\ntools: []\n", encoding="utf-8"
+    )
+    return creature
+
+
+def _start(server, kt, creature: Path, name: str) -> None:
+    start = {"config_path": str(creature), "pwd": str(kt.work), "name": name}
+    server.post("/api/sessions/active/agents", start)
+    assert _says(server, name, "say hello") == "Hello from before."
 
 
 def _running(server) -> dict[str, dict]:
@@ -46,6 +66,46 @@ def _drives(server, name: str) -> list[tuple[str, str]]:
     return [(drive["title"], drive["status"]) for drive in drives]
 
 
+def _joined_and_divided(server, one: str, other: str) -> None:
+    ids = [_running(server)[name]["session_id"] for name in (one, other)]
+    server.post(f"/api/sessions/topology/{ids[0]}/merge/{ids[1]}?channel=cord", {})
+    [joined] = {row["session_id"] for row in _running(server).values()} & set(ids)
+    path = f"/api/sessions/topology/{joined}/channels/cord"
+    assert server.http.delete(path).is_success
+
+
+def _as_an_older_kt_left_it(kt) -> int:
+    """List what was joined as still running, as KT 2.2.7 did; how many there are."""
+    live = LiveSessions(kt.home / "kt" / "runtime" / "live.kvault")
+    row = live.rows()[0]
+    known = {Path(one["path"]).name for one in live.rows()}
+    left = [
+        path
+        for path in kt.sessions(".kohakutr")
+        if path.name not in known and _successor(path)
+    ]
+    for path in left:
+        live.add(
+            path,
+            session_id=path.stem,
+            session_dir=row["session_dir"],
+            boot_id=row["boot_id"],
+            server=row["server"],
+        )
+    live.close()
+    return len(left)
+
+
+def _successor(path) -> bool:
+    return bool(read_session_meta(path, keys=(SUCCESSOR_KEY,)))
+
+
+def _failed(server) -> list[str]:
+    """The sessions a page offers to try again."""
+    state = server.get("/api/sessions/restore-state")
+    return [row["failed"] for row in state["rows"] if row["failed"]]
+
+
 def _kept(kt) -> set[str]:
     """The files of the sessions, the Gem and the agent from before."""
     found = kt.sessions(".kohakutr")
@@ -57,11 +117,7 @@ def _kept(kt) -> set[str]:
 
 @pytest.mark.parametrize("process", ["separate", "same"])
 def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
-    creature = tmp_path / "ruby"
-    creature.mkdir()
-    (creature / "config.yaml").write_text(
-        "name: ruby\nsystem_prompt: You help.\ntools: []\n", encoding="utf-8"
-    )
+    creature = _ruby(tmp_path)
     kt = Kt(tmp_path / "home", SCRIPT)
     kt.env["KT_NODE_PROCESS"] = process
     port = free_port()
@@ -73,16 +129,14 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         wait_until_sync(
             lambda: server.get(f"{path}/diary")["entries"]
             and server.get(path)["state"] != "working",
-            what="the wake of the Gem to end",
+            what="the wake of the Gems to end",
             timeout=60,
         )
         return gem
 
     with kt.serve(port=port) as server:
         for name in ("first", "second"):
-            start = {"config_path": str(creature), "pwd": str(kt.work), "name": name}
-            server.post("/api/sessions/active/agents", start)
-            assert _says(server, name, "say hello") == "Hello from before."
+            _start(server, kt, creature, name)
         drive = {"kind": "generic", "title": "watch deploy", "spec": {}}
         session = _running(server)["first"]["session_id"]
         server.post(f"/api/sessions/{session}/drives", drive)
@@ -158,3 +212,41 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         assert gem_rests(server)["id"] == gem["id"]
         assert "first" in agent_sees(server)
     assert _kept(kt) == before
+
+
+@pytest.mark.parametrize("process", ["separate", "same"])
+def test_who_works_already_is_made_administrator(tmp_path, process):
+    """What ran before there were accounts comes to one whose own session runs on."""
+    creature = _ruby(tmp_path)
+    kt = Kt(tmp_path / "home", SCRIPT)
+    kt.env["KT_NODE_PROCESS"] = process
+    port = free_port()
+    with kt.serve(port=port) as server:
+        for name in ("one", "other"):
+            _start(server, kt, creature, name)
+        _joined_and_divided(server, "one", "other")
+    assert _as_an_older_kt_left_it(kt) == 2
+
+    kt.env.update(KT_AUTH_MULTI_USER="true", KT_AUTH_REGISTRATION="open")
+    with kt.serve(port=port) as server:
+        account = {"username": "mira", "password": "garden-pass-1"}
+        server.post("/api/auth/register", account)
+        _start(server, kt, creature, "own")
+        own = _running(server)["own"]["session_id"]
+        assert set(_running(server)) == {"own"}
+        made = kt.run("admin", "users", "grant", "mira")
+        assert made.returncode == 0, made.stderr
+        wait_until_sync(
+            lambda: {"one", "other"} <= set(_running(server))
+            and not server.get("/api/sessions/restore-state")["running"],
+            what="the sessions of before to come to the administrator",
+            timeout=60,
+        )
+        state = server.get("/api/sessions/restore-state")
+        assert sorted(one["status"] for one in state["outcomes"]) == [
+            *["merged"] * 2,
+            *["restored"] * 2,
+        ]
+        assert _failed(server) == []
+        assert _running(server)["own"]["session_id"] == own
+        assert _says(server, "one", "are you still there") == "Still here."

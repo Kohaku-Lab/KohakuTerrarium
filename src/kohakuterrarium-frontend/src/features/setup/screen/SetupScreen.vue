@@ -4,7 +4,7 @@
 
     <template v-else-if="attempt.request.value">
       <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
-      <AttemptCard :state="attempt.state" :request="attempt.request.value" :apis="apis" @act="act" @code="sendCode" @by-code="byCode" @cancel="attemptOver" />
+      <AttemptCard :state="attempt.state" :request="attempt.request.value" :apis="apis" :closable="!again" @act="act" @code="sendCode" @by-code="byCode" @cancel="attemptOver" />
     </template>
 
     <template v-else-if="stage === 'model'">
@@ -61,7 +61,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Setup in a page, from no model to the first session: the ways to a model,
  * one attempt, whether creatures ask, and how to begin. `again` starts over
- * with the model.
+ * with the model, on a page that has a Back of its own.
  */
 const props = defineProps({ again: { type: Boolean, default: false } })
 
@@ -69,6 +69,11 @@ const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
 const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
+defineExpose({
+  /** Whether an attempt is shown, which `back` leaves. */
+  trying: computed(() => Boolean(attempt.request.value)),
+  back: attemptOver,
+})
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
 
 async function lead(id) {

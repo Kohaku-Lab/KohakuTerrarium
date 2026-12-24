@@ -316,6 +316,9 @@ class Palette:
             case "add":
                 edits = shell.chrome.pages.graph.edits
                 edits.start(edits.add_creature())
+            case "start":
+                shell.chrome.to_chat()
+                shell.spawn(shell.starting.choose())
             case "fill":
                 shell.chrome.to_chat()
                 self._fill(entry)

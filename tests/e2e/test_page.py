@@ -206,14 +206,15 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         )
 
     def a_window_lies_over_the_text():
-        """Opened, closed by Esc and pinned while a person reads further up."""
+        """Opened while a person reads further up, and at the end; closed by Esc; pinned."""
         window = page.locator("section[data-test=v2-widget-agents]")
         more = page.locator("[data-test=v2-dock-more]")
         jump = page.locator("[data-test=jump-to-latest]")
         whole = page.viewport_size
-        for width in (1100, 1600):
+        text = page.locator(".kt-conversation-list").last
+        for width in (1280, 1440):
             page.set_viewport_size({"width": width, "height": 560})
-            page.locator(".kt-conversation-list").last.hover()
+            text.hover()
             page.mouse.wheel(0, -300)
             jump.wait_for(timeout=SHOWN)
             page.wait_for_timeout(300)
@@ -226,11 +227,29 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             # Playwright refuses a click on what something else lies over.
             jump.click(trial=True)
             page.locator("textarea:visible").last.click(trial=True)
-            page.locator("[data-test=v2-window-close]").hover()
             page.keyboard.press("Escape")
             window.wait_for(state="hidden", timeout=SOON)
             assert text_stands() == before
             assert more.evaluate("button => button === document.activeElement")
+        # At the end the last line can be scrolled out from under the window.
+        jump.click()
+        page.wait_for_timeout(500)
+        before = text_stands()
+        more.click()
+        page.locator("[data-test=v2-more-search]").click()
+        over = page.locator("section[data-test=v2-widget-search]")
+        over.wait_for(timeout=SHOWN)
+        page.wait_for_timeout(300)
+        assert text_stands() == before
+        text.hover(position={"x": 20, "y": before[1] - 200})
+        page.mouse.wheel(0, 3000)
+        page.wait_for_timeout(300)
+        edges = [one.bounding_box() for one in (text, over)]
+        assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
+        page.locator("[data-test=v2-window-close]").click()
+        over.wait_for(state="hidden", timeout=SOON)
+        page.wait_for_timeout(300)
+        assert text_stands() == before
         # With smaller letters the lines are short enough to stand beside it.
         page.set_viewport_size({"width": 1450, "height": 560})
         page.locator("[data-test=text-size-chat]").click()
@@ -247,7 +266,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=text-size-chat]").click()
         page.locator("[data-test=text-size-usual]").click()
         page.keyboard.press("Escape")
-        page.set_viewport_size({"width": 1600, "height": 560})
+        page.set_viewport_size({"width": 1440, "height": 560})
         more.click()
         page.locator("[data-test=v2-more-agents]").click()
         page.locator("[data-test=v2-window-pin]").click()

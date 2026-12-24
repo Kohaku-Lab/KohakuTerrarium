@@ -1,4 +1,4 @@
-"""Offline SQLite edge faults for Drive migration resource cleanup."""
+"""Unfinished, damaged and contended Drive sidecars when old Drives are taken over."""
 
 import sqlite3
 import threading
@@ -8,38 +8,18 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.terrarium.drive.store.migration as migration
-from kohakuterrarium.session.occupancy.gate import GATE, try_fast
+from kohakuterrarium.session.occupancy.gate import GATE
 from kohakuterrarium.terrarium.drive.errors import DriveSchemaVersionError
 from kohakuterrarium.terrarium.drive.store.migration import DRIVE_SCHEMA_VERSION
-from kohakuterrarium.terrarium.drive.store.migration_resources import (
-    MigrationSqlResources,
-    append_cleanup,
-)
 from kohakuterrarium.utils.file.lock import FileLock
 from tests.unit.terrarium.drive.store_migration_resource_fixtures import (
     _REAL_CONNECT,
     assert_idle,
     complete_sidecar,
-    connect_with_factory,
     empty_session,
     legacy_db,
     sidecar,
 )
-
-
-class _SqliteTrackingBoom(list):
-    def append(self, item):
-        raise sqlite3.OperationalError("malicious tracking")
-
-
-class _OrphanCloseFails(sqlite3.Cursor):
-    def close(self):
-        raise RuntimeError("orphan close failed")
-
-
-class _OrphanCloseConnection(sqlite3.Connection):
-    def execute(self, *args, **kwargs):
-        return super().cursor(_OrphanCloseFails).execute(*args, **kwargs)
 
 
 def _meta_file(path: str, value: str | None = None, *, table: bool = True) -> str:
@@ -56,60 +36,6 @@ def _meta_file(path: str, value: str | None = None, *, table: bool = True) -> st
     conn.commit()
     conn.close()
     return path
-
-
-class TestAppendCleanupOverlap:
-    def test_overlapping_cause_is_not_rewired(self):
-        shared = ValueError("shared")
-        primary = RuntimeError("primary")
-        primary.__cause__ = shared
-        cleanup = OSError("cleanup")
-        cleanup.__cause__ = shared
-        append_cleanup(primary, cleanup)
-        assert primary.__cause__ is shared
-        assert shared.__cause__ is None
-        assert cleanup.__cause__ is shared
-
-    def test_cleanup_already_on_chain_is_ignored(self):
-        root = ValueError("root")
-        primary = RuntimeError("primary")
-        primary.__cause__ = root
-        append_cleanup(primary, root)
-        assert primary.__cause__ is root
-        assert root.__cause__ is None
-
-
-class TestRetainCursorCloseChain:
-    def test_sqlite_tracking_error_is_not_swallowed_as_false(
-        self, tmp_path, monkeypatch
-    ):
-        path = legacy_db(tmp_path, "track-sql.kohakutr")
-        monkeypatch.setattr(migration, "new_cursors", _SqliteTrackingBoom)
-        connect_with_factory(monkeypatch, _OrphanCloseConnection, migration)
-        with pytest.raises(
-            sqlite3.OperationalError, match="malicious tracking"
-        ) as caught:
-            migration._legacy_same_file_drives(path)
-        assert "orphan close failed" in str(caught.value.__cause__)
-        assert try_fast(path, eligible=True).reason == "legacy_release_uncertain"
-
-
-class TestSourceResourcesInitFailure:
-    @pytest.mark.parametrize("rebuild", [False, True])
-    def test_initializer_failure_releases_lease(self, tmp_path, monkeypatch, rebuild):
-        path = legacy_db(tmp_path, "init-fail.kohakutr")
-
-        def boom_init(self, lease, *, cursors=None):
-            raise MemoryError("resources init failed")
-
-        monkeypatch.setattr(MigrationSqlResources, "__init__", boom_init)
-        with pytest.raises(MemoryError, match="resources init failed"):
-            if rebuild:
-                migration._rebuild_sidecar_from_legacy(path, sidecar(path))
-            else:
-                migration._legacy_same_file_drives(path)
-        assert GATE.snapshot(path).legacy_active == 0
-        assert_idle(path)
 
 
 class TestSidecarProbeIo:

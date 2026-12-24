@@ -35,7 +35,7 @@ class _Window:
 def test_closing_asks_what_the_page_says_and_quitting_the_usual():
     window = _Window()
     window.destroy()
-    window.page["set_closing_question"]("Your Gem goes on.")
+    window.page["set_closing_question"]("Your Gems goes on.")
     window.destroy()
     assert not window.closing.quits
     window.page["quit_app"]()
@@ -46,7 +46,7 @@ def test_closing_asks_what_the_page_says_and_quitting_the_usual():
     window.page["set_closing_question"]("")
     window.destroy()
     window.page["quit_app"]("It sleeps then. Quit?")
-    usual, gem = "Really quit?", "Your Gem goes on."
+    usual, gem = "Really quit?", "Your Gems goes on."
     assert window.asked == [usual, gem, usual, gem, usual, "It sleeps then. Quit?"]
 
 

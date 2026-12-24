@@ -94,6 +94,8 @@ class WorkerSessionAttacher:
         self._graph_tees: dict[str, SessionEventTee] = {}
         self._ending: dict[str, _Ending] = {}
         self._deleting: set[str] = set()
+        # The session whose older runs are being sent, with the work.
+        self._filling: tuple[str, asyncio.Task] | None = None
         # By file, the sessions that ran before a restart.
         self._ran_before: dict[str, str] = {}
         self._catching_up: asyncio.Task | None = None
@@ -269,6 +271,9 @@ class WorkerSessionAttacher:
 
         async def complete() -> None:
             if before is not None:
+                if before.records.is_set():
+                    # What it still sends is compared again here, behind the records.
+                    before.task.cancel()
                 await asyncio.wait([before.task])
                 if session_id in self._graph_tees:
                     return
@@ -363,7 +368,12 @@ class WorkerSessionAttacher:
             if following:
                 await asyncio.wait(following)
             try:
-                await fill_runs(self._node, self._session_dir, self._runs_filled)
+                await fill_runs(
+                    self._node,
+                    self._session_dir,
+                    self._runs_filled,
+                    self._until_deleted,
+                )
             except Exception:
                 logger.warning(
                     "auto-session-attach: older copies get their sub-agent runs "
@@ -372,6 +382,19 @@ class WorkerSessionAttacher:
                 )
 
         self._catching_up = asyncio.get_running_loop().create_task(complete_all())
+
+    async def _until_deleted(self, session_id: str, work: Awaitable[bool]) -> bool:
+        """What ``work`` for a session returns, False once the session is deleted."""
+        task = asyncio.ensure_future(work)
+        self._filling = (session_id, task)
+        try:
+            if session_id in self._deleting:
+                task.cancel()
+            await asyncio.wait([task])
+            return not task.cancelled() and task.result()
+        finally:
+            task.cancel()
+            self._filling = None
 
     async def finish(self, within: float = _LAST_EVENTS_SECONDS) -> None:
         """Give what waits to be sent ``within`` seconds, then close.
@@ -583,11 +606,15 @@ class WorkerSessionAttacher:
         """
         self._deleting.add(session_id)
         try:
+            work = []
             if (ending := self._ending.pop(session_id, None)) is not None:
                 ending.records.set()
-                work = [*filter(None, (ending.task, ending.pump))]
-                for task in work:
-                    task.cancel()
+                work += filter(None, (ending.task, ending.pump))
+            if self._filling is not None and self._filling[0] == session_id:
+                work.append(self._filling[1])
+            for task in work:
+                task.cancel()
+            if work:
                 await asyncio.wait(work)
             yield
             self._listed.remove(session_id)

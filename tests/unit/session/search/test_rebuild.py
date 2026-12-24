@@ -13,6 +13,7 @@ import pytest
 import kohakuterrarium.session.search.rebuild as maintenance
 import kohakuterrarium.session.store.events.values as event_values
 import kohakuterrarium.studio.sessions.search.build as builder
+from kohakuterrarium.session.occupancy.gate import resource_gate
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.history import rebuild_index_cli
@@ -259,6 +260,21 @@ def test_active_native_handles_refuse_maintenance_then_allow_retry(tmp_path):
     assert inspect_index(path).fts_rows == 2
     result = rebuild_history_index(path)
     assert result.fts_rows == 2 and events(path) == original
+
+
+def test_nothing_here_replaces_a_file_while_it_is_compacted(tmp_path, monkeypatch):
+    path = tmp_path / "compacted.kohakutr"
+    seed(path)
+    real, admitted = maintenance.run_apart, []
+
+    def meanwhile(order, *values):
+        if order == "compact":
+            admitted.append(resource_gate.try_fast(path, eligible=True).lease)
+        return real(order, *values)
+
+    monkeypatch.setattr(maintenance, "run_apart", meanwhile)
+    rebuild_history_index(path)
+    assert admitted == [None]
 
 
 def test_failed_backup_prevents_index_mutation(tmp_path, monkeypatch):

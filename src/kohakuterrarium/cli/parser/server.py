@@ -45,14 +45,14 @@ def add_serve_subparser(subparsers) -> None:
         help="Seconds it may take to save its sessions before it is ended (default 30)",
     )
 
-    restart_parser = serve_sub.add_parser("restart", help="Restart it")
-    restart_parser.add_argument("--host", default="127.0.0.1")
-    restart_parser.add_argument("--port", type=int, default=8001)
-    restart_parser.add_argument("--dev", action="store_true")
+    restart_parser = serve_sub.add_parser(
+        "restart", help="Restart it with the options it was started with"
+    )
+    restart_parser.add_argument("--host")
+    restart_parser.add_argument("--port", type=int)
+    restart_parser.add_argument("--dev", action="store_true", default=None)
     restart_parser.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
+        "--log-level", choices=["DEBUG", "INFO", "WARNING", "ERROR"]
     )
     restart_parser.add_argument(
         "--timeout",
@@ -60,12 +60,10 @@ def add_serve_subparser(subparsers) -> None:
         default=30.0,
         help="Seconds it may take to save its sessions before it is ended (default 30)",
     )
-    restart_parser.add_argument(
-        "--mode", choices=["standalone", "lab-host"], default="standalone"
-    )
-    restart_parser.add_argument("--lab-bind", default="")
-    restart_parser.add_argument("--lab-token", default="")
-    restart_parser.add_argument("--home-dir", default="")
+    restart_parser.add_argument("--mode", choices=["standalone", "lab-host"])
+    restart_parser.add_argument("--lab-bind")
+    restart_parser.add_argument("--lab-token")
+    restart_parser.add_argument("--home-dir")
     restart_parser.add_argument("-f", "--foreground", action="store_true")
     restart_parser.add_argument("--no-resume", action="store_true")
 
@@ -197,7 +195,7 @@ def add_app(subparsers: Any) -> None:
     parser.add_argument(
         "--quit",
         action="store_true",
-        help="End a KT that goes on without a window because a Gem lives in it",
+        help="End a KT that goes on without a window because a Gems lives in it",
     )
     parser.add_argument(
         "--port", type=int, default=8001, help="The port the window uses"

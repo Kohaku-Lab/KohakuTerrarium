@@ -78,7 +78,11 @@ describe("creature store — load + derived", () => {
   })
 
   it("an entry that is only a name can be found, changed and removed", async () => {
-    const lists = { subagents: ["explore", { name: "critic" }], plugins: ["budget"] }
+    const lists = {
+      tools: ["read"],
+      subagents: ["explore", { name: "critic" }],
+      plugins: ["budget"],
+    }
     creatureAPI.load.mockResolvedValueOnce({
       ...FIXTURE,
       config: { ...FIXTURE.config, ...lists },
@@ -86,6 +90,7 @@ describe("creature store — load + derived", () => {
     const s = useStudioCreatureStore()
     await s.load("alpha")
     expect(s.dirty).toBe(false)
+    expect(s.isWired("tool", "read")).toBe(true)
     expect(s.isWired("subagent", "explore")).toBe(true)
     expect(s.isWired("plugin", "budget")).toBe(true)
     s.patchEntry("subagent", "explore", "model", "m")

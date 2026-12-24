@@ -1,4 +1,4 @@
-"""``kt gem connect`` and ``kt gem chat``: a Gem in Discord and other chat apps."""
+"""``kt gems connect`` and ``kt gems chat``: a Gem in Discord and other chat apps."""
 
 import argparse
 import getpass
@@ -116,7 +116,7 @@ def say_chat(answer: dict[str, Any]) -> str:
                 lines.append(f"    ! {_plain(problem(place['problem'], app))}")
     return "\n".join(lines) or say(
         "Not in a chat app yet: {command}",
-        command=f"kt gem connect {typed(answer['gem'])}",
+        command=f"kt gems connect {typed(answer['gem'])}",
     )
 
 

@@ -1,6 +1,6 @@
 ---
 title: Frontend layout
-summary: How the Vue 3 dashboard is organised, where to extend it, and how events flow from backend to UI.
+summary: The pages of a session, what opens beside the chat, the keys, the search, and the phone.
 tags:
   - guides
   - frontend
@@ -39,8 +39,12 @@ The window lies over the page at the right edge, first over the list of members.
 room, the text moves left into its margin and keeps its width, so no line wraps anew; in a narrow window
 it covers a little of the conversation, but never the input box. Esc closes it when the focus is in it.
 
+At the end of a conversation you can scroll on, until the last lines stand above the window. Beside a
+second conversation it lies over the first one, which it tells of.
+
 The pin in its head puts it beside the text for good, in every session on this device; drag its edge to
-change the width. The pin, the cross or its button in the dock takes it away again.
+change the width. In a channel a button in its head shows the members in its place. The pin, the cross or
+its button in the dock takes it away again.
 
 ### The side view
 
@@ -51,7 +55,7 @@ The terminal is a PTY shell (bash / PowerShell) in the creature's working direct
 
 ### Two conversations
 
-See [Multi-chat](multi-chat.md).
+See [Two conversations at once](multi-chat.md).
 
 ### Workspace
 
@@ -130,7 +134,7 @@ KT, in groups:
 
 - **Sessions**, running and saved, by title and words, with the same search as History. The last
   line opens History with everything that was found.
-- **Gems** and their chat apps, or the way to a first Gem.
+- **Gems** and their chat apps, or the way to a first Gems.
 - **Settings**, by the words the search in Settings knows, and the **pages** of KT.
 - **Commands**: a new session, the practice session, the pages and tools of the session on screen,
   the running creatures, and the commands of extensions.
@@ -139,17 +143,8 @@ With nothing typed it shows the latest sessions, the Gems and the pages; on a KT
 few things to begin with. A leading sign asks for one kind: `>` commands, `#` sessions, `@` Gems,
 `/` settings and pages.
 
-The search in Settings leads the other way too: what is not a setting (a Gem, Discord, the canvas,
+The search in Settings leads the other way too: what is not a setting (a Gems, Discord, the canvas,
 the graph) is listed under "Elsewhere in KT".
-
-## Dashboard refresh preference
-
-The Dashboard's auto-refresh selector remembers Off, 5s (default), 15s, or
-60s through the shared UI preference storage, across tab switches and app
-restarts. Opening the Dashboard always loads current data once; Off disables
-its subsequent periodic refreshes. Leaving the Dashboard stops its timer.
-The shell's running-instance poll and the statistics card's metrics poll
-remain independent of this selector.
 
 ## Canvas
 

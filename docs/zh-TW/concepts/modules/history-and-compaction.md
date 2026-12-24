@@ -81,6 +81,10 @@ compact manager 就會啟動一個背景 task。`at_most` 是一個 token 數，
 提示詞、釘選內容和最新的使用者訊息本身就超過視窗，請求會原樣送出，由
 provider 的溢位復原處理。`enabled: false` 也會關閉這項檢查。
 
+每次派出的壓縮都有一個結束事件，還沒開始就取消的也有。`compact_complete` 表示記憶體裡已經
+換上摘要；存檔在它之後，可能還沒寫完。取消、重試與輪次編號見
+[取消與結束事件](../impl-notes/non-blocking-compaction.md)。
+
 ### 生物的記憶
 
 摘要會漏掉細節，所以必須一字不差的東西由生物自己寫下來：`memory` 工具保存有名字的短筆記，每次壓縮之後筆記原文跟在摘要後面。大約 2,000 token 以內的筆記整份回來，新的在前；太長的一則只回開頭，其餘列出名字與第一行，用 `read` 取得全文。每則會標明是幾個回合前寫的、幾個回合前改的，也會告訴生物：摘要或訊息裡有更晚的改變時，以更晚的為準。快要壓縮時，會把筆記給生物看一次，請它補上缺的、改掉過時的。
@@ -112,6 +116,8 @@ provider 的溢位復原處理。`enabled: false` 也會關閉這項檢查。
 - `session/search/index.py`：FTS5 查詢與向量搜尋。
 - `session/search/embedding.py`：model2vec / sentence-transformer / API
   provider 的 embeddings。
+- `core/memory/`：記憶的筆記、它們怎麼回來，以及有改動時怎麼告訴模型；`core/slips/` 與
+  `core/conversation/slips.py` 放置只有模型讀得到的文字。
 - `core/compact/manager.py`：使用 atomic-splice 技巧的 `CompactManager`。
   見 [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)。
 

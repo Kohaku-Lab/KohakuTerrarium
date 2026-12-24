@@ -59,11 +59,11 @@ Combinators and methods:
 
 ## `agent`, `factory` and `step`
 
-Two of them make a creature for the pipeline, with the same keywords:
+Two of them make a creature for the pipeline; all but `config` go by keyword:
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
+await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`: an `AgentConfig`, a filesystem path, or an
@@ -87,7 +87,7 @@ state carry-over, no lifecycle to manage.
 ```python
 from kohakuterrarium.compose import agent, factory
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
     r2 = await swe("Now fix the auth bug.")   # same conversation
 
@@ -209,12 +209,12 @@ The product result is a tuple, in branch order. If one branch raises,
 the others are cancelled (and awaited) before the exception propagates,
 so no detached agents keep burning LLM turns.
 
-When any good answer will do, take the first one:
+When any good answer will do, ask two models (names from `kt model list`) and take the first one:
 
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="fast"), factory(config, llm="other"))
+quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 
@@ -331,7 +331,7 @@ Pick a terrarium when:
 
 - Creatures need to run *continuously* and react to messages on their own schedule.
 - You need hot-plug creatures or external observability.
-- Multiple creatures share a workspace (scratchpad, channels) and need `Environment` isolation.
+- Multiple creatures share a workspace (memory, channels) and need `Environment` isolation.
 
 Pick composition when:
 

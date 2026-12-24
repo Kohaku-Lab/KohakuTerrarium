@@ -44,6 +44,17 @@ it("writes German with its umlauts", () => {
   expect(wrong).toEqual([])
 })
 
+it("calls Gems by the name of the product, also when one is meant", () => {
+  const single = /(?<![A-Za-z])Gem(?![A-Za-z])/
+  const texts = LANGUAGES.flatMap((language) =>
+    Object.entries({ ...messages[language], ...sessionMessages[language] }),
+  )
+  expect(texts.filter(([, text]) => /Gems/.test(text)).length).toBeGreaterThan(100)
+  expect(texts.filter(([, text]) => single.test(text))).toEqual([])
+  const shown = Object.entries(SOURCES).filter(([, text]) => /"Gem"|>\s*Gem\s*</.test(text))
+  expect(shown.map(([path]) => path)).toEqual([])
+})
+
 it("has every text the code asks for", () => {
   const missing = Object.entries(SOURCES).flatMap(([path, text]) =>
     [...text.matchAll(/(?<![\w$.])(?:i18n\.)?t\(\s*["']([\w-]+(?:\.[\w-]+)+)["']/g)]

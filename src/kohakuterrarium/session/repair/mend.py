@@ -1,7 +1,6 @@
 """Make a damaged session file usable again without losing it (blocking)."""
 
 import os
-import shutil
 import sqlite3
 import time
 from collections.abc import Mapping
@@ -53,9 +52,14 @@ from kohakuterrarium.session.store.lifecycle.version import (
     detect_format_version,
 )
 from kohakuterrarium.session.store.records.snapshot import forget_checkpoints
+from kohakuterrarium.session.vault.apart.process import (
+    connect_private,
+    run_apart,
+)
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
 from kohakuterrarium.session.vault.read import wal_path
+from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.logging import get_logger
 
@@ -269,8 +273,9 @@ def _swap(building: Path, path: Path, aside: Path) -> None:
     A session file lies at ``path`` at every moment. The damaged file's write-ahead
     data goes with it, so that it is never applied to the new one.
     """
-    with closing(sqlite3.connect(building)) as db:
+    with closing(connect_private(building)) as db:
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    require_whole(building)
     wal, kept_wal = wal_path(path), wal_path(aside)
     _keep(path, aside)
     if wal.exists():
@@ -302,7 +307,7 @@ def _keep(file: Path, name: Path) -> None:
     try:
         os.link(file, name)
     except OSError:
-        shutil.copy2(file, name)
+        run_apart("copy_files", [(str(file), str(name))], True)
 
 
 def damaged_files(path: Path) -> list[Path]:

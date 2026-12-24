@@ -4,27 +4,27 @@
       <ConversationRail v-if="showRail" ref="railRef" :beside="second.shown.value" :can-open-beside="second.offered.value" @open-beside="second.open" @close-beside="second.close" />
       <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
         <section class="flex-1 min-w-0 min-h-0 flex flex-col" @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
-          <ColumnHead v-if="second.shown.value" :tab-key="ctx.chat.activeTab" :members-shown="second.roomForMembers.value ? null : membersOver" @members="membersOver = !membersOver" />
-          <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.first.value" data-test="v2-chat-column-host">
-            <ChatColumn ref="columnRef" :strip="false">
+          <ColumnHead v-if="second.shown.value" :tab-key="ctx.chat.activeTab" :members-shown="second.roomForMembers.value || pinnedWindow ? null : membersOver" @members="membersOver = !membersOver" />
+          <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.column.value" data-test="v2-chat-column-host">
+            <ChatColumn ref="columnRef" :strip="false" :room-below="place.under.value">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
             <button v-if="membersHidden" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
-            <MembersPanel v-if="activeChannel && !isCompact && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :channel="activeChannel" @hide="membersOver = false" />
+            <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :channel="activeChannel" @hide="membersOver = false" />
           </div>
         </section>
-        <div v-if="second.shown.value" class="flex-1 min-w-0 min-h-0 flex" :style="place.second.value"><SecondColumn ref="secondRef" @close="second.close" /></div>
+        <SecondColumn v-if="second.shown.value" @close="second.close" />
       </div>
       <MembersPanel v-if="membersBeside" :channel="activeChannel" @hide="setMembersOpen(false)" />
-      <div v-if="!isCompact" class="kt-v2-dock-stack absolute right-2 z-30 flex flex-col items-end justify-end pointer-events-none" :style="place.dock.value" data-test="v2-dock-stack">
+      <div v-if="!isCompact" class="kt-v2-dock-stack absolute z-30 flex flex-col items-end justify-end pointer-events-none" :style="place.dock.value" data-test="v2-dock-stack">
         <Transition name="kt-v2-window"
-          ><div v-if="ctx.widget.value" class="kt-v2-window min-h-0 flex flex-col pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div
+          ><div v-if="ctx.widget.value" ref="windowEl" class="kt-v2-window min-h-0 flex flex-col pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div
         ></Transition>
         <div ref="dockEl" class="shrink-0 pointer-events-auto" data-test="v2-dock-slot"><Dock /></div>
       </div>
     </div>
     <template v-if="!isCompact">
-      <SideView v-if="ctx.side.value" ref="sideRef" :side="ctx.side.value" />
+      <SideView v-if="ctx.side.value" ref="sideRef" :side="ctx.side.value" :channel="activeChannel" />
       <AddDialog v-if="ctx.addKind.value" :key="ctx.addKind.value" :kind="ctx.addKind.value" :channel="ctx.addChannel?.value" />
     </template>
   </div>
@@ -97,8 +97,10 @@ const railRef = ref(null)
 const columnsEl = ref(null)
 const sideRef = ref(null)
 const second = useSecondColumn(ctx, { root: rootEl, rail: railRef, columns: columnsEl, side: sideRef }, { phone: isCompact })
-const membersBeside = computed(() => !isCompact.value && !!activeChannel.value && membersOpen.value && second.roomForMembers.value)
-const membersHidden = computed(() => !isCompact.value && !!activeChannel.value && (second.roomForMembers.value ? !membersOpen.value : !membersOver.value && !second.shown.value))
+// A pinned window has the members in its own place.
+const pinnedWindow = computed(() => ctx.side.value?.kind === "widget")
+const membersBeside = computed(() => !isCompact.value && !pinnedWindow.value && !!activeChannel.value && membersOpen.value && second.roomForMembers.value)
+const membersHidden = computed(() => !isCompact.value && !pinnedWindow.value && !!activeChannel.value && (second.roomForMembers.value ? !membersOpen.value : !membersOver.value && !second.shown.value))
 function showMembers() {
   if (second.roomForMembers.value) setMembersOpen(true)
   else membersOver.value = true
@@ -110,23 +112,21 @@ const dockEl = ref(null)
 // The dock stands in the margin beside the reading column. Where there is no margin it rests on the
 // composer, in a row the column keeps free of messages; an empty chat centres the composer.
 const columnRef = ref(null)
-const secondRef = ref(null)
-// The dock and its window lie over the last column.
-const lastColumn = computed(() => (second.shown.value ? secondRef.value?.column : columnRef.value) || null)
-const lastEmpty = computed(() => !!lastColumn.value?.empty)
-const composerEl = computed(() => lastColumn.value?.composerColumnEl || null)
+const windowEl = ref(null)
+const columnEmpty = computed(() => !!columnRef.value?.empty)
+const composerEl = computed(() => columnRef.value?.composerColumnEl || null)
 const dockFloor = useBottomFootprint(
   areaEl,
-  computed(() => (lastEmpty.value ? null : composerEl.value)),
+  computed(() => (columnEmpty.value ? null : composerEl.value)),
   "--kt-v2-dock-floor",
   { beside: dockEl },
 )
 const place = useWindowPlace(
-  { area: areaEl, first: columnHostEl, columns: columnsEl, composer: composerEl },
+  { area: areaEl, first: columnHostEl, columns: columnsEl, composer: composerEl, window: windowEl },
   {
     open: computed(() => !!ctx.widget.value && !isCompact.value),
     second: computed(() => !!second.shown.value),
-    empty: lastEmpty,
+    empty: columnEmpty,
     floor: computed(() => parseInt(dockFloor.value?.["--kt-v2-dock-floor"]) || 0),
     size: computed(() => textSize("chat")),
   },

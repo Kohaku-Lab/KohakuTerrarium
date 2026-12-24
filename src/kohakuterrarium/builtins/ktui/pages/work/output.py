@@ -1,13 +1,14 @@
 """A tool call's output on the Work page, read on once a second while it runs."""
 
 import asyncio
-import re
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Code, Log, Node, Text
 
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.pages.work.detail import FINAL, Detail
+from kohakuterrarium.builtins.ktui.plain import Plain
+from kohakuterrarium.builtins.ktui.view_commands import LEFT_OUT
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.jobs.output import LINES
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -19,27 +20,6 @@ if TYPE_CHECKING:
 EVERY = 1.0
 AT_THE_END = "output appears when it ends"
 NOT_KEPT = "the rest of its output is not kept any more"
-LEFT_OUT = "… output left out …"
-# colours, cursor moves, titles and links
-ESCAPES = re.compile(
-    r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\^_=>])"
-)
-# one that the end of the text cuts
-OPEN_ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*|\][^\x07\x1b]*\x1b?)?$")
-
-
-class Plain:
-    """Terminal output as text, in pieces: an escape sequence may span two of them."""
-
-    def __init__(self) -> None:
-        self._held = ""
-
-    def __call__(self, text: str) -> str:
-        text = ESCAPES.sub("", self._held + text).replace("\r\n", "\n")
-        cut = OPEN_ESCAPE.search(text)
-        end = cut.start() if cut else len(text) - text.endswith("\r")
-        self._held = text[end:]
-        return text[:end]
 
 
 async def read_output(engine: Any, cid: str, job_id: str, after: int | None) -> Any:
@@ -80,9 +60,7 @@ class JobDetail(Detail):
     async def _follow(self) -> None:
         while True:
             try:
-                found = await read_output(
-                    self.shell.engine, self.cid, self.job.job_id, self._cursor
-                )
+                found = await self._read()
             except Exception as exc:
                 self._say(say("output not read: {why}", why=exc), "error")
             else:
@@ -91,14 +69,22 @@ class JobDetail(Detail):
                     return
             await asyncio.sleep(EVERY)
 
+    async def _read(self) -> Any:
+        if self.job.by_user is not None:
+            return self.job.by_user.output(self._cursor)
+        return await read_output(
+            self.shell.engine, self.cid, self.job.job_id, self._cursor
+        )
+
     def _show(self, found: dict | None) -> None:
         if found is None:
             self._write(self.job.output)
             self._say(say(NOT_KEPT), "muted")
             return
-        gap = self._cursor is not None and found["start"] > self._cursor
+        gap = found["start"] > (self._cursor or 0)
         self._cursor = found["cursor"]
-        self._write((f"\n{say(LEFT_OUT)}\n" if gap else "") + found["text"])
+        line = f"{say(LEFT_OUT)}\n" if gap else ""
+        self._write(("\n" if gap and self._log else "") + line + found["text"])
         if found["running"]:
             self._say("" if found["live"] or self._log else say(AT_THE_END), "muted")
         elif found["error"]:

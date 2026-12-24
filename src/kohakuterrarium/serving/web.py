@@ -380,6 +380,7 @@ def run_web_server(
     dev: bool = False,
     log_level: str = "INFO",
     state_path: str | None = None,
+    in_terminal: bool = False,
     mode: str = "standalone",
     lab_bind: str | None = None,
     lab_token: str | None = None,
@@ -390,8 +391,9 @@ def run_web_server(
     ``idle_exit``: stop once no session has run for that many seconds (a server started on
     demand by ktui).
 
-    Development mode omits static frontend serving. Daemon callers may provide
-    ``state_path`` to receive the selected port. Lab-host mode also starts the
+    Development mode omits static frontend serving. ``kt serve`` provides
+    ``state_path`` to receive the selected port, and ``in_terminal`` when a person
+    reads the output and not a log. Lab-host mode also starts the
     WebSocket transport at ``lab_bind``, for workers that present ``lab_token`` or,
     without one, the token the host makes and shows.
     """
@@ -469,7 +471,7 @@ def run_web_server(
 
     join_lines = worker_join_lines(app)
     # The output of a background server is a log, which holds no secrets.
-    for note in notes if state_path else notes + join_lines:
+    for note in notes + join_lines if in_terminal or not state_path else notes:
         print(f"  {note}")
 
     mark_startup("web_server_run", surface="web", host=host, port=port)

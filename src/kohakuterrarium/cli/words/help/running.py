@@ -50,6 +50,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "로그를 터미널에도 표시. auto: ktui가 터미널을 쓰지 않을 때만",
         "Das Protokoll auch im Terminal zeigen. auto: nur wenn ktui das Terminal nicht belegt",
     ),
+    "Print the log in the terminal too. auto: with --log-level, unless ktui owns the terminal": (
+        "日誌也顯示在終端機。auto：寫了 --log-level 就顯示，除非終端機被 ktui 佔用",
+        "日志也显示在终端。auto：写了 --log-level 就显示，除非终端被 ktui 占用",
+        "ログをターミナルにも表示。auto：--log-level を付けたとき。ktui がターミナルを使っているときは出しません",
+        "로그를 터미널에도 표시. auto: --log-level을 쓰면 표시. ktui가 터미널을 쓰면 표시하지 않음",
+        "Das Protokoll auch im Terminal zeigen. auto: mit --log-level, außer ktui belegt das Terminal",
+    ),
     "Save the session in this file (default: a new one in %(folder)s)": (
         "把工作階段存到這個檔案（預設：在 %(folder)s 建立新檔）",
         "把会话保存到这个文件（默认：在 %(folder)s 新建）",
@@ -72,14 +79,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Das Modell, zum Beispiel codex/gpt-6-sol, gemini oder anthropic/claude-sonnet-5.6",
     ),
     "Where you talk to it. ktui: inline, hybrid or full screen, as it was last; cli: inline; tui: full screen; plain: standard input and output; none: nowhere, only its own input and output modules run. Without this option the config of the creature decides. Without a terminal, the lines of standard input are the input and their end ends the run.": (
-        "在哪裡和牠對話。ktui：和上次一樣的顯示方式；cli：直接顯示在終端機的內容裡；tui：全螢幕；plain：標準輸入與輸出；none：不開介面，只用牠自己的輸入輸出模組。不寫就看生物的設定。沒有終端機時，標準輸入的每一行就是輸入，讀完就結束。",
+        "在哪裡和它對話。ktui：和上次一樣的顯示方式；cli：直接顯示在終端機的內容裡；tui：全螢幕；plain：標準輸入與輸出；none：不開介面，只用它自己的輸入輸出模組。不寫就看生物的設定。沒有終端機時，標準輸入的每一行就是輸入，讀完就結束。",
         "在哪里和它对话。ktui：和上次一样的显示方式；cli：直接显示在终端的内容里；tui：全屏；plain：标准输入与输出；none：不开界面，只用它自己的输入输出模块。不写就看生物的配置。没有终端时，标准输入的每一行就是输入，读完就结束。",
         "どこで話すか。ktui：前回と同じ表示、cli：ターミナルの流れの中、tui：全画面、plain：標準入出力、none：画面なしで自分の入出力モジュールだけ。省略するとクリーチャーの設定に従います。ターミナルがなければ標準入力の各行が入力になり、終わりまで読むと終了します。",
         "어디서 대화할지. ktui: 지난번 방식 그대로, cli: 터미널 내용 안에, tui: 전체 화면, plain: 표준 입출력, none: 화면 없이 자신의 입출력 모듈만. 생략하면 크리처 설정을 따릅니다. 터미널이 없으면 표준 입력의 각 줄이 입력이 되고 끝나면 종료합니다.",
         "Wo du mit ihr sprichst. ktui: wie zuletzt; cli: im laufenden Terminal; tui: Vollbild; plain: Standardein- und -ausgabe; none: ohne Oberfläche, nur ihre eigenen Module. Ohne Angabe entscheidet die Konfiguration der Kreatur. Ohne Terminal sind die Zeilen der Standardeingabe die Eingabe, und ihr Ende beendet den Lauf.",
     ),
     "Run the creature on this input and exit once its background jobs have reported back. The reply is printed to stdout, logs and notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed out, 130 interrupted.": (
-        "把這段話交給生物，等牠和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束代碼：0 完成、1 失敗、124 逾時、130 被中斷。",
+        "把這段話交給生物，等它和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束代碼：0 完成、1 失敗、124 逾時、130 被中斷。",
         "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出代码：0 完成、1 失败、124 超时、130 被中断。",
         "この入力をクリーチャーに渡し、バックグラウンドのジョブまで終わったら終了します。返答は標準出力、ログと注記は標準エラーに出ます。終了コード：0 完了、1 失敗、124 時間切れ、130 中断。",
         "이 입력을 크리처에게 주고 백그라운드 작업까지 끝나면 종료합니다. 답은 표준 출력, 로그와 안내는 표준 오류로 나옵니다. 종료 코드: 0 완료, 1 실패, 124 시간 초과, 130 중단.",
@@ -156,7 +163,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die letzte Sitzung fortsetzen",
     ),
     "Where you talk to it. ktui: as it was last; cli and plain: inline; tui: full screen. Without a terminal, plain or no mode reads the lines of standard input and ends after them.": (
-        "在哪裡和牠對話。ktui：和上次一樣；cli、plain：直接顯示在終端機的內容裡；tui：全螢幕。沒有終端機時，plain 或不寫會讀取標準輸入，讀完就結束。",
+        "在哪裡和它對話。ktui：和上次一樣；cli、plain：直接顯示在終端機的內容裡；tui：全螢幕。沒有終端機時，plain 或不寫會讀取標準輸入，讀完就結束。",
         "在哪里和它对话。ktui：和上次一样；cli、plain：直接显示在终端的内容里；tui：全屏。没有终端时，plain 或不写会读取标准输入，读完就结束。",
         "どこで話すか。ktui：前回と同じ、cli と plain：ターミナルの流れの中、tui：全画面。ターミナルがなければ、plain または省略で標準入力を読み、終わると終了します。",
         "어디서 대화할지. ktui: 지난번 그대로, cli와 plain: 터미널 내용 안에, tui: 전체 화면. 터미널이 없으면 plain이나 생략 시 표준 입력을 읽고 끝나면 종료합니다.",

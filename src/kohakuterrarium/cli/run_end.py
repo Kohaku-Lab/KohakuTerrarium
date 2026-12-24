@@ -39,8 +39,7 @@ class RunEnd:
     Enter it outside the engine: the file is looked at again after its store closed.
     """
 
-    def __init__(self, io_mode: str | None, notes: TextIO):
-        self._io_mode = io_mode
+    def __init__(self, notes: TextIO):
         self._notes = notes
         self._path: Path | None = None
         self._title = ""
@@ -98,7 +97,7 @@ class RunEnd:
 
     def _announce(self) -> None:
         shown = shown_title(self._path)
-        note = resume_note(self._io_mode, self._path, session_dir(), self._title, shown)
+        note = resume_note(self._path, session_dir(), self._title, shown)
         print(f"\n{note}", file=self._notes)
 
 

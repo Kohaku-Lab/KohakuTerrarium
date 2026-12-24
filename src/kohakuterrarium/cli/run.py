@@ -26,7 +26,11 @@ from kohakuterrarium.cli.piped_input import (
     read_lines,
     stdin_is_piped,
 )
-from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
+from kohakuterrarium.cli.recipe_terminal import (
+    let_person_talk,
+    person_at_terminal,
+    talk_plainly,
+)
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.cli.words import say, session as sentences, told
@@ -40,6 +44,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
+    disable_stderr_logging,
     enable_stderr_logging,
     get_logger,
     set_level,
@@ -70,7 +75,7 @@ TASK_WAIT_NOTICE = 3600.0
 
 def run_agent_cli(
     agent_path: str,
-    log_level: str,
+    log_level: str | None,
     session: str | None = None,
     io_mode: str | None = None,
     llm: str | None = None,
@@ -97,7 +102,7 @@ def run_agent_cli(
       and one ``#channel`` tab per shared channel.
     - ``"cli"``: prompt-toolkit inline rich CLI. Single creature
       focus, output streams to scrollback.
-    - ``"plain"``: not yet ported back from the pre-engine path.
+    - ``"plain"``: typed or piped lines in, text out, and no interface.
     - ``"none"``: explicit "don't override anything" — same as
       omitting ``--mode``.
 
@@ -113,6 +118,11 @@ def run_agent_cli(
 
     ``task_foreground`` runs every tool and sub-agent call of the task in
     the foreground.
+
+    The log goes to its file. ``log_stderr="auto"`` shows it in the terminal too
+    when ``log_level`` was given; without one only errors are shown, until
+    somebody reads the answers there.
+
     ``extra_creatures`` and ``extra_channels`` let callers compose an
     ad-hoc team on the command line:
 
@@ -124,19 +134,17 @@ def run_agent_cli(
     """
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
-    set_level(log_level)
+    set_level(log_level or "INFO")
     # Stderr logging would corrupt prompt-toolkit's redraw region —
     # only enable it when the chosen surface leaves the terminal free.
     overlay_owns_terminal = io_mode in ("tui", "cli", "ktui")
-    if log_stderr == "on" or (log_stderr == "auto" and not overlay_owns_terminal):
-        enable_stderr_logging(log_level)
+    show_log = log_stderr == "on" or (
+        log_stderr == "auto" and not overlay_owns_terminal
+    )
+    only_errors = show_log and log_stderr == "auto" and log_level is None
+    if show_log:
+        enable_stderr_logging("ERROR" if only_errors else log_level or "INFO")
 
-    if io_mode == "plain":
-        print(
-            "Warning: --mode plain is not yet ported to the engine path; "
-            "falling back to the creature's configured IO."
-        )
-        io_mode = None
     if io_mode == "ktui" and (reason := ktui_unavailable()):
         print(reason, file=sys.stderr)
         return 1
@@ -171,6 +179,7 @@ def run_agent_cli(
                 task_timeout=task_timeout,
                 task_background_wait=task_background_wait,
                 task_foreground=task_foreground,
+                only_errors=only_errors,
             )
         )
     except KeyboardInterrupt:
@@ -181,6 +190,9 @@ def run_agent_cli(
         return 0
     except Exception as exc:
         _print_error(exc, sys.stderr if task is not None else sys.stdout)
+        if log_stderr != "on":
+            # it is on the terminal already; the log file gets the traceback too
+            disable_stderr_logging()
         logger.warning("kt run failed", error=str(exc), exc_info=True)
         return 1
 
@@ -300,6 +312,7 @@ async def _run(
     task_timeout: float | None = None,
     task_background_wait: float = TASK_BACKGROUND_WAIT,
     task_foreground: bool = False,
+    only_errors: bool = False,
 ) -> int:
     from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
@@ -321,12 +334,13 @@ async def _run(
     drive_kwargs = drive_settings.resolve_drive_kwargs()
     surface = io_mode or "configured"
     mark_startup("engine_create_begin", surface=surface)
-    piped = task is None and io_mode in (None, "none") and stdin_is_piped()
+    plain = task is None and io_mode == "plain"
+    piped = task is None and (plain or io_mode in (None, "none")) and stdin_is_piped()
     waiting_members: list[str] = []
     piped_run: PipedRun | None = None
     notes = sys.stderr if task is not None or piped else sys.stdout
     async with (
-        RunEnd(io_mode, notes) as run_end,
+        RunEnd(notes) as run_end,
         Terrarium(pwd=pwd, **drive_kwargs) as engine,
     ):
         mark_startup("engine_entered", surface=surface)
@@ -337,7 +351,7 @@ async def _run(
             cfg = load_terrarium_config(agent_path)
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
-            talk = io_mode is None and (piped or person_at_terminal())
+            talk = plain or (io_mode is None and (piped or person_at_terminal()))
             member_ids: list[str] = []
             graph = await engine.apply_recipe(
                 cfg,
@@ -352,7 +366,10 @@ async def _run(
             if talk:
                 members = [engine.get_creature(member) for member in member_ids]
                 focus = engine.get_creature(focus_creature_id)
-                let_person_talk(members, focus, piped=piped)
+                if plain:
+                    talk_plainly(focus.agent)
+                else:
+                    let_person_talk(members, focus, piped=piped)
                 open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(
@@ -379,13 +396,15 @@ async def _run(
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
                 # Piped lines are all there at once: read them when the team is complete.
-                start=not (on_screen or piped),
+                start=not (on_screen or piped or plain),
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
+            if plain:
+                talk_plainly(creature.agent)
             if piped:
                 waiting_members = [focus_creature_id]
             elif task is None and not on_screen:
@@ -412,6 +431,8 @@ async def _run(
             else:
                 for member in member_ids:
                     await engine.start(member)
+        elif plain and not piped:
+            await engine.start(focus_creature_id)
 
         await _apply_cli_topology(
             engine,
@@ -424,6 +445,12 @@ async def _run(
         )
         if store is not None:
             run_end.ready(engine, graph_id)
+        if only_errors and (
+            task is not None
+            or reads_terminal(engine.get_creature(focus_creature_id).agent.input)
+        ):
+            # What goes wrong from here on is part of the answers.
+            disable_stderr_logging()
         if waiting_members:
             focus = engine.get_creature(focus_creature_id)
             if reads_terminal(focus.agent.input):

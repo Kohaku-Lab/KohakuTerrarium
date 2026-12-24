@@ -575,13 +575,15 @@ def _write_install_info(
     pinned: bool = False,
     version: str | None = None,
     framework: str | None = None,
+    brought: str | None = None,
 ) -> None:
     """Persist what the user asked for, not only what was resolved.
 
     ``pinned`` is true only when the spec named an explicit version. Every
     marketplace install resolves to a concrete ref, so ``ref`` alone cannot
     distinguish "give me the newest" from "give me exactly this". ``framework``
-    is the KohakuTerrarium range the author names for the version.
+    is the KohakuTerrarium range the author names for the version; ``brought``
+    is the fingerprint of a package that came with this build.
     """
     info_path = target / ".kt_install_info.json"
     payload = {
@@ -592,6 +594,7 @@ def _write_install_info(
         "pinned": pinned,
         "version": version,
         "framework": framework,
+        "brought": brought,
         "written": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     try:

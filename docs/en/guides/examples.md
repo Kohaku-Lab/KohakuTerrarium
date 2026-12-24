@@ -25,6 +25,7 @@ kt run examples/agent-apps/<name>
 | Agent | Pattern | What it shows |
 |---|---|---|
 | `swe_agent` | Coding agent | Tool-heavy creature close to `kt-biome/creatures/swe` |
+| `bounded_agent` | Turn budget | `max_iterations`, shared by the creature and its sub-agents |
 | `discord_bot` | Group-chat bot | Custom Discord I/O, ephemeral, native tool calling |
 | `planner_agent` | Plan-execute-reflect | Memory-based state machine + critic sub-agent |
 | `monitor_agent` | Trigger-driven | `input: none` + timer triggers, no user in the loop |
@@ -32,6 +33,8 @@ kt run examples/agent-apps/<name>
 | `rp_agent` | Roleplay | Memory-first design, startup trigger, persona prompt |
 | `compact_test` | Compaction stress | Small context + auto-compact, for validating the compaction path |
 | `web_tester` | Browser QA | The `browser` plugin limited to `localhost`, checking a local web app; see [Browser](browser.md) |
+
+They run on your default model; `--llm NAME` picks another one. `swe_agent`, `bounded_agent` and `compact_test` build on `kt-biome` (`kt install @kt-biome`).
 
 Related guides: [Creatures](creatures.md), [Configuration](configuration.md).
 
@@ -46,6 +49,8 @@ kt run examples/terrariums/<name> --mode tui
 | `novel_terrarium` | Pipeline with feedback | brainstorm → planner → writer |
 | `code_review_team` | Loop with gate | developer, reviewer, tester |
 | `research_assistant` | Star with coordinator | coordinator + searcher + analyst |
+| `pair_programming` | Two in turn | driver, navigator |
+| `auto_research` | Endless loop | ideator → coder → runner → analyzer |
 
 Related guide: [Terrariums](terrariums.md).
 
@@ -63,6 +68,7 @@ One example per hook category. Use these as a reference when writing your own.
 | `budget_enforcer` | `pre/post_llm_call` with blocking + state | advanced |
 | `subagent_tracker` | `pre/post_subagent_run`, `on_task_promoted` | advanced |
 | `webhook_notifier` | Fire-and-forget callbacks, `inject_event`, `switch_model` | advanced |
+| `turn_journal` | `on_turn_end`, `background_model`, `data_dir` | advanced |
 
 Related guide: [Plugins](plugins.md). See `examples/plugins/README.md` for the full field-by-field walk-through.
 
@@ -75,6 +81,7 @@ package's README for setup and multi-user enablement details.
 | Package | Pattern | What it shows |
 |---|---|---|
 | [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | Package-owned settings + application overlay | User-scoped sprite library, Codex V1/V2 import, active session awareness, interactive drag/hover/click animations |
+| [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | Overlay with its own settings | A Live2D companion that follows the work of a session |
 
 Related guides: [Packages](packages.md), [UI extensions](ui-extensions.md).
 
@@ -105,7 +112,7 @@ Related guides: [Programmatic Usage](programmatic-usage.md), [Composition](compo
 
 1. **Run something.** `kt run examples/agent-apps/swe_agent` to feel how a creature works.
 2. **Inherit from it.** Copy the folder, tweak `config.yaml`, run again.
-3. **Add a plugin.** Drop `examples/plugins/tool_timer.py` into your creature's `plugins:` list.
+3. **Add a plugin.** Copy `examples/plugins/tool_timer.py` into a folder `plugins/` beside your creature's config, and add the `plugins:` entry printed at its top.
 4. **Go Python.** Open `examples/code/programmatic_chat.py` and run it.
 5. **Compose.** Try `examples/code/review_loop.py` for the compose algebra in action.
 6. **Go multi-agent.** Run `examples/terrariums/code_review_team` and watch the channel traffic.

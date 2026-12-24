@@ -33,7 +33,7 @@ async def main():
         )
         cid = session.creatures[0]["creature_id"]
 
-        stream = await studio.sessions.chat.chat(
+        stream = studio.sessions.chat.chat(
             session.session_id,
             cid,
             "Explain what KohakuTerrarium is in one paragraph.",
@@ -86,7 +86,7 @@ finally:
 studio = await Studio.from_recipe("@kt-biome/terrariums/swe_team")
 try:
     session = studio.sessions.list()[0]
-    print(session.kind, session.creatures)
+    print(session.name, session.creatures)      # swe_team 3
 finally:
     await studio.shutdown()
 ```
@@ -124,12 +124,12 @@ async with Studio() as studio:
     session = await studio.sessions.start_creature(
         "@kt-biome/creatures/general",
         pwd="/tmp/my-project",
-        llm="openai/gpt-4.1-mini",     # profile / preset / selector
+        llm="openai/gpt-5.4-mini",     # profile / preset / selector
         name="scratch-helper",         # display-name override
     )
 
     print(session.session_id)
-    print(session.kind)        # "creature"
+    print(session.name)        # "scratch-helper"
     print(session.creatures)   # list of creature summary dicts
 
     await studio.sessions.stop(session.session_id)
@@ -145,7 +145,7 @@ Start a multi-creature recipe:
 session = await studio.sessions.start_terrarium(
     "@kt-biome/terrariums/swe_team",
     pwd="/tmp/my-project",
-    llm="openai/gpt-4.1-mini",
+    llm="openai/gpt-5.4-mini",
 )
 ```
 
@@ -153,7 +153,7 @@ List and inspect:
 
 ```python
 for item in studio.sessions.list():
-    print(item.session_id, item.kind, item.name)
+    print(item.session_id, item.name, item.creatures, item.running)
 
 handle = studio.sessions.get(session.session_id)
 ```
@@ -173,12 +173,12 @@ Creature operations are scoped by `(session_id, creature_id)`.
 sid = session.session_id
 cid = session.creatures[0]["creature_id"]
 
-stream = await studio.sessions.chat.chat(sid, cid, "Hello")
+stream = studio.sessions.chat.chat(sid, cid, "Hello")
 async for chunk in stream:
     print(chunk, end="")
 
-history = studio.sessions.chat.history(sid, cid)
-branches = studio.sessions.chat.branches(sid, cid)
+history = await studio.sessions.chat.history(sid, cid)
+branches = await studio.sessions.chat.branches(sid, cid)
 ```
 
 Regenerate, edit, and rewind: the branch-aware keywords
@@ -188,17 +188,17 @@ conversation:
 
 ```python
 await studio.sessions.chat.regenerate(sid, cid)
-await studio.sessions.chat.regenerate(sid, cid, turn_index=3)
-await studio.sessions.chat.edit_message(sid, cid, msg_idx=4, content="better prompt")
-await studio.sessions.chat.rewind(sid, cid, msg_idx=2)
+await studio.sessions.chat.regenerate(sid, cid, turn_index=1)
+await studio.sessions.chat.edit_message(sid, cid, msg_idx=1, content="better prompt")
+await studio.sessions.chat.rewind(sid, cid, msg_idx=1)
 ```
 
 Control jobs and interrupts:
 
 ```python
 await studio.sessions.ctl.interrupt(sid, cid)
-jobs = studio.sessions.ctl.list_jobs(sid, cid)
-await studio.sessions.ctl.cancel_job(sid, cid, jobs[0]["job_id"])
+for job in await studio.sessions.ctl.list_jobs(sid, cid):
+    await studio.sessions.ctl.cancel_job(sid, cid, job["job_id"])
 ```
 
 State inspection:
@@ -215,9 +215,9 @@ Plugins, model switching, and slash commands:
 
 ```python
 plugins = studio.sessions.plugins.list(sid, cid)
-await studio.sessions.plugins.toggle(sid, cid, "my_plugin")
+await studio.sessions.plugins.toggle(sid, cid, "permgate")
 
-studio.sessions.model.switch(sid, cid, "openai/gpt-4.1")
+studio.sessions.model.switch(sid, cid, "openai/gpt-5.5")
 options = studio.sessions.model.native_tool_options(sid, cid)
 await studio.sessions.command.execute(sid, cid, "status")
 ```
@@ -228,9 +228,14 @@ Studio exposes session-scoped topology helpers over the underlying
 engine.
 
 ```python
-await studio.sessions.add_channel(session.session_id, "review")
-await studio.sessions.connect("coder", "reviewer", channel="review")
-await studio.sessions.disconnect("coder", "reviewer", channel="review")
+swe = "@kt-biome/creatures/swe"
+coder = await studio.sessions.start_creature(swe, name="coder")
+reviewer = await studio.sessions.start_creature(swe, name="reviewer")
+a, b = coder.creatures[0]["creature_id"], reviewer.creatures[0]["creature_id"]
+
+await studio.sessions.add_channel(coder.session_id, "review")
+await studio.sessions.connect(a, b, channel="review")
+await studio.sessions.disconnect(a, b, channel="review")
 ```
 
 When a connection joins two previously separate graphs, the Terrarium
@@ -268,10 +273,13 @@ bash_info = studio.catalog.builtins.info("bash")
 schema = studio.catalog.introspect.builtin_schema("tool")
 ```
 
-Workspace-backed catalog calls take a workspace object from the editor
-layer (for example a local workspace opened by the API):
+Workspace-backed catalog calls take a workspace, the folder that the web Studio
+edits:
 
 ```python
+from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
+
+workspace = LocalWorkspace.open("my-workspace")    # an existing folder
 creatures = studio.catalog.creatures.list(workspace)
 modules = studio.catalog.modules.list(workspace, "tools")
 ```
@@ -286,7 +294,7 @@ for backend in studio.identity.llm.list_backends():
     print(backend["name"], backend["backend_type"])
 
 print("default:", studio.identity.llm.get_default())
-studio.identity.llm.set_default("openai/gpt-4.1-mini")
+studio.identity.llm.set_default("openai/gpt-5.4-mini")
 
 profiles = studio.identity.llm.list_profiles()
 models = studio.identity.llm.list_models()
@@ -325,8 +333,8 @@ Resolve and view a saved session:
 
 ```python
 path = studio.persistence.resolve_path("alice")
-index = studio.persistence.history_index(path)
-root_history = studio.persistence.history(path, "root")
+targets = studio.persistence.history_index(path)["targets"]   # creatures, then "ch:<channel>"
+history = studio.persistence.history(path, targets[0])
 ```
 
 Resume into the live engine:
@@ -352,7 +360,7 @@ from kohakuterrarium.session.store import SessionStore
 store = SessionStore(path)
 try:
     tree = studio.persistence.viewer.tree(store, "alice")
-    summary = studio.persistence.viewer.summary(store)
+    summary = studio.persistence.viewer.summary(store, "alice")
 finally:
     store.close()
 ```
@@ -393,8 +401,8 @@ studio.editors.creatures.write_prompt(
 Module helpers mirror the custom-module editor flows:
 
 ```python
-studio.editors.modules.scaffold(workspace, "tools", "my_tool")
-studio.editors.modules.save_doc(workspace, "tools", "my_tool", "# My tool")
+workspace.scaffold_module("tools", "my_tool", None)     # None: the first starter
+workspace.save_module_doc("tools", "my_tool", "# My tool")
 ```
 
 ## Errors are typed Python exceptions
@@ -430,8 +438,8 @@ Use `Terrarium` when you only need runtime mechanics:
 
 ```python
 async with Terrarium() as engine:
-    a = await engine.add_creature("@kt-biome/creatures/general")
-    b = await engine.add_creature("@kt-biome/creatures/general")
+    a = await engine.add_creature("@kt-biome/creatures/general", name="a")
+    b = await engine.add_creature("@kt-biome/creatures/general", name="b")
     await engine.connect(a, b, channel="handoff")
 ```
 

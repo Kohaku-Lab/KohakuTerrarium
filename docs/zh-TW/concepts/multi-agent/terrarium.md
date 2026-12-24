@@ -111,18 +111,18 @@ tags:
 ```yaml
 terrarium:
   name: my-team
-  root:                         # 可選；位於團隊外、面向使用者的 agent
-    base_config: "@pkg/creatures/general"
+  root:                         # 可選；面向使用者的成員，有特權
+    base_config: "@kt-biome/creatures/general"
     system_prompt_file: prompts/root.md   # 團隊專用的委派提示詞
   creatures:
     - name: swe
-      base_config: "@pkg/creatures/swe"
+      base_config: "@kt-biome/creatures/swe"
       output_wiring: [reviewer]           # 確定性邊 → reviewer
       channels:
         listen:    [tasks, feedback]
         can_send:  [status]
     - name: reviewer
-      base_config: "@pkg/creatures/swe"   # reviewer 角色來自 prompt，而不是專用生物
+      base_config: "@kt-biome/creatures/swe"   # reviewer 角色來自 prompt，而不是專用生物
       system_prompt_file: prompts/reviewer.md
       channels:
         listen:    [status]
@@ -160,7 +160,7 @@ terrarium:
 - **明確分工的專家團隊。** 兩隻 `swe` 生物透過 `tasks` / `review` / `feedback` 頻道拓樸協作，而 reviewer 角色則由 prompt 驅動。
 - **面向使用者的特權節點。** 見 [privileged-node](privileged-node.md)。它讓使用者只和一隻 agent 對話，再由那隻 agent 去編排整個團隊。
 - **透過輸出接線建立確定性的 pipeline 邊。** 在生物設定裡宣告它的回合結束輸出要自動流向下一階段，不需要依賴 LLM 記得呼叫 `send_channel`。
-- **熱插拔專家。** 不需重啟，就能在工作階段中途加入新生物；現有頻道會直接接上。可以透過命令式 API（`Terrarium.add_creature`、`connect`、`disconnect`）使用，也可以由圖中的生物透過[群組工具](../glossary.md#group-tools--群組工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
+- **熱插拔專家。** 不需重啟，就能在工作階段中途加入新生物；現有頻道會直接接上。可以透過命令式 API（`engine.add_creature`、`connect`、`disconnect`）使用，也可以由圖中的生物透過[群組工具](../glossary.md#group-tools--群組工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
 - **非破壞式監看。** 用 `EventFilter` 訂閱引擎事件流：頻道訊息會和拓樸、生命週期、工具事件一起流過來，而不會與任何 consumer 競爭。
 
 ## 與頻道並存的輸出接線
@@ -169,7 +169,7 @@ terrarium:
 
 輸出接線則是另一條框架層級的路徑：生物在設定裡宣告 `output_wiring`，執行期就會在回合結束時，把 `creature_output` TriggerEvent 直接送進目標的事件佇列。沒有頻道、沒有工具呼叫：這個事件走的是和其他 trigger 相同的路徑。
 
-把接線用在**確定性的 pipeline 邊**（「下一步一定要交給 runner」）。把頻道留給接線無法表達的條件式 / 廣播 / 觀察情境。兩者可以在同一個生態瓶裡自然組合：kt-biome 的 `auto_research` 與 `deep_research` 生態瓶正是這樣做的。
+把接線用在**確定性的 pipeline 邊**（「下一步一定要交給 runner」）。把頻道留給接線無法表達的條件式 / 廣播 / 觀察情境。兩者可以在同一個生態瓶裡自然組合：kt-biome 的 `deep_research` 與 `swe_team` 生態瓶正是這樣做的。
 
 接線的設定形狀與混合模式，請見 [生態瓶指南](../../guides/terrariums.md#輸出接線)。
 

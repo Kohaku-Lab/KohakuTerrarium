@@ -1,6 +1,7 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge h-full w-60 shrink-0 flex flex-col border-l" data-test="channel-members">
-    <header class="kt-v2-line shrink-0 flex items-start gap-2 pl-3.5 pr-2 py-2.5 border-b">
+  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'w-60 border-l'" data-test="channel-members">
+    <p v-if="inside && people.about.value" class="shrink-0 px-3.5 pt-2.5 kt-text-caption leading-normal text-warm-500 [overflow-wrap:anywhere]">{{ people.about.value }}</p>
+    <header v-if="!inside" class="kt-v2-line shrink-0 flex items-start gap-2 pl-3.5 pr-2 py-2.5 border-b">
       <div class="flex-1 min-w-0">
         <h3 class="truncate kt-text-body font-semibold text-warm-800 dark:text-warm-100"><span class="text-aquamarine-shadow dark:text-aquamarine-light">#</span> {{ channel }}</h3>
         <p v-if="people.about.value" class="kt-text-caption leading-normal text-warm-500 [overflow-wrap:anywhere]">{{ people.about.value }}</p>
@@ -34,7 +35,11 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /** The panel beside a channel: what it is for, who is in it and who can join. */
-const props = defineProps({ channel: { type: String, required: true } })
+const props = defineProps({
+  channel: { type: String, required: true },
+  // In the place of a pinned window, which has a head of its own.
+  inside: { type: Boolean, default: false },
+})
 defineEmits(["hide"])
 
 const ctx = useSessionV2()

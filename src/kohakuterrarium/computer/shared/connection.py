@@ -126,6 +126,8 @@ class HandConnection:
                 raise self._lost()
             answer = json.loads(line)
             if answer.get("id") == number:
+                # what it said before is not why it ends later
+                self._said = ""
                 return answer
 
     async def _keep_errors(self) -> None:

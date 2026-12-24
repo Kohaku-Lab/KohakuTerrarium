@@ -1,5 +1,5 @@
 <template>
-  <div ref="columnEl" v-text-place="textPlace" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" :style="textZoom(textPlace)" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
+  <div ref="columnEl" v-text-place="textPlace" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :style="[textZoom(textPlace), roomBelow ? { '--kt-v2-room-below': `${roomBelow}px` } : null]" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, useSlots, watch } from "vue"
+import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, toRef, useSlots, watch } from "vue"
 
 import RoomEmpty from "@/features/room/RoomEmpty.vue"
 import RoomComposer from "@/features/room/composer/RoomComposer.vue"
@@ -98,6 +98,8 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
+  // px of room under the last message, while a window covers the end.
+  roomBelow: { type: Number, default: 0 },
   // The conversation beside the active one instead of the active one.
   second: { type: Boolean, default: false },
   // A conversation of its own choice instead of the active one.
@@ -135,7 +137,7 @@ const pictures = useGemSymbols({
 provideSymbols(pictures)
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
-const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
+const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)

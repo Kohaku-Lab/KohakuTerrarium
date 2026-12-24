@@ -80,9 +80,8 @@ Connecting two graphs merges them; disconnecting can split them.
 Studio names a graph a **session** when a user or UI is managing it.
 That session handle carries:
 
-- `session_id`: the graph id;
-- `kind`: `"creature"` for a one-creature graph, `"terrarium"` for a
-  multi-creature graph started from a recipe;
+- `session_id`: the graph id; `name`: what the lists show;
+- `has_root`: whether one of its creatures is the root of a team;
 - creature summaries for UI tabs and per-creature operations;
 - metadata Studio cares about, such as config path, working directory,
   and creation time.

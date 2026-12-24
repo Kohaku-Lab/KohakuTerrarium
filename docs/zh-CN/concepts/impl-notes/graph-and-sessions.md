@@ -96,9 +96,8 @@ delta 报告 `kind="split"` 与受影响的生物。
    `merged_at: <timestamp>` 写入新 store 的 meta。
 5. 发出 `TOPOLOGY_CHANGED(kind="merge", ...)`。
 
-新合并 store 立即撑住存活 environment 中每一个频道的持久化 callback
-（因为第 2 步重新注入触发器，而 callback 会闭包
-`engine.session_store_for(graph_id)`，现在解析到合并 store）。
+新合并 store 立即撑住存活 environment 中每一个频道的持久化 callback：
+callback 在每条消息时才查所属图的 store。
 
 `EventCopy` 为每个 agent 回报每个复制事件的新 id
 （`event_ids.EventIdMap`），凡以 id 指向事件的字段都用它转换：压缩范围
@@ -116,7 +115,7 @@ store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agen
 是记录键时，它属于该生物；其他键或文件路径只补上空缺，因此必须在各 session
 之间唯一。只有描述 session 本身的 `meta` 是按名称复制的。
 
-### 在变更之前先复制（`session/precopy.py`）
+### 在变更之前先复制（`terrarium/session/session_copy.py`）
 
 一个 session 可能有数十 MB，所以 `topology_change` 会在图变更之前，先在目标
 store 自己的线程上复制：
@@ -192,24 +191,21 @@ store 自己的线程上复制：
 `apply_split_bookkeeping` 与 `_merge_environment_into` 路径会对每一对
 受影响的生物 × channel 呼叫它。
 
-### Resume 时 recipe 是真理来源（`terrarium/resume/resume.py`、`terrarium/recipe/loader.py`）
+### 实时图清单（`terrarium/graph/manifest.py`、`terrarium/resume/`）
 
-`resume_into_engine` **不会**把活动拓扑写到磁盘再播回。它会读
-`meta.config_path`（session 建立时记下的 recipe 路径），并在新的引擎
-上重新套用 recipe：宣告频道、加入生物、接 listen / send 边、注
-册输出接线、若 recipe 宣告 root 则呼叫 `assign_root_to`。每一只重建
-的生物之上接著由 `session.resume.async_flow.inject_saved_state_async` 注入保存的状态
-（对话、scratchpad、触发器）。
+`meta["live_graph_manifest"]` 描述整张图：每只生物和打包好的 `AgentConfig`、工作目录、权限与
+创建者，频道、listen / send 边、输出接线，以及血缘。套用 recipe 之后写一次，之后图每次变更都再写。
 
-一个推论：如果保存当下 session 处于*分裂状态*，resume 会从 recipe 重
-建一张图。血缘 metadata（`parent_session_ids`、`merged_at`、
-`split_at`）在 resume 后的 store 里仍然存活，因此审计轨迹仍可读，但
-活动拓扑会回到 recipe 的自然形状。
+`resume_into_engine` 先读它，照样重建那张图；接着由
+`session.resume.async_flow.inject_saved_state_async` 把对话、记忆与触发器放回每只生物。recipe 文件
+不会被读取。读不出来的清单是错误，不会退回 recipe，否则已移除的生物会再出现。
+
+没有清单的会话会从 `meta.config_path` 或 metadata 里的配置快照重建，并在那时得到清单。
 
 ## 维持的不变条件
 
-- **连通性 ↔ graph id。** 两只生物在同一个图中，若且唯若它们
-  之间透过频道连通。永远如此。
+- **连通性 ↔ graph id。** 两只生物在同一个图中，若且唯若频道、
+  创建关系或同一个会话成员组把它们连起来。永远如此。
 - **一图一 store。** 一个 graph id 至多对应一个 `SessionStore`。跨图
   的生物不共享 store。
 - **转换时历史保留。** 合并把历史联集到一个新 store 里；分裂把来源
@@ -218,8 +214,7 @@ store 自己的线程上复制：
   `parent_session_ids` 与 `merged_at` / `split_at` 时间戳。
 - **触发器物件永远指向活动频道。** 任何合并或分裂之后，每一个频道监
   听触发器都对着存活的 environment 拆掉重注入。
-- **拓扑形状由 recipe 主导。** Resume 时拓扑来自 recipe；session 提
-  供 per-creature 状态与血缘 metadata，不提供图结构。
+- **拓扑形状以会话为准。** Resume 时的拓扑与配置来自它的清单，不是 recipe。
 
 ## 它住在程式码哪里
 
