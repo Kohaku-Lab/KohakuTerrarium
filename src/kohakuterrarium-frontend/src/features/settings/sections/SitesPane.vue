@@ -54,7 +54,7 @@
                 <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
                 <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
                 <td class="py-2 px-3 text-right">
-                  <button v-if="blocked.includes(machine.nodeId)" class="kt-text-body px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
+                  <button v-if="blocked.includes(machine.nodeId)" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
                     {{ t("cluster.settings.unblock") }}
                   </button>
                 </td>
