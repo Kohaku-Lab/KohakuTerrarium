@@ -24,7 +24,7 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
-from kohakuterrarium.packages.libraries.restore import bring_back
+from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.persistence.session_index import (
@@ -32,9 +32,12 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.utils.config_dir import speaks_from
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+
+bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 logger = get_logger(__name__)
 
@@ -81,9 +84,10 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     # The first event of the first turn counts too.
     get_aggregator()
     parts.stops_with("session index", _read_index(Path(_session_dir())))
-    # creatures that start meanwhile wait for it
-    libraries = asyncio.create_task(asyncio.to_thread(bring_back))
-    parts.ends("libraries of packages", libraries)
+    if is_wanting():
+        # creatures that start meanwhile wait for it
+        libraries = asyncio.create_task(asyncio.to_thread(bring_back))
+        parts.ends("libraries of packages", libraries)
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)
