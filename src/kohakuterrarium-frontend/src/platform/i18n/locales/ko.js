@@ -541,6 +541,7 @@ export default {
   "chat.row.serverRestarted": "서버가 다시 시작되었습니다. 크리처가 이어서 진행합니다.",
   "chat.answerEnded": "질문이 끝나 보내지 않음",
   "chat.answerEndedHint": "답변을 보내지 않았습니다. KT에 연결할 수 없는 동안 질문이 끝났습니다.",
+  "question.yourAnswer": "내 답변",
   "question.takeBack": "답변 취소",
   "remote.silentUnsent": "전송 대기 {n}건.",
   "chat.awaitsLink": "연결되면 보냄",

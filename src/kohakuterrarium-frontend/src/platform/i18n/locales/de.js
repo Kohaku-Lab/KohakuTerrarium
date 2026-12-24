@@ -981,6 +981,7 @@ export default {
   "chat.answerEnded": "Nicht gesendet: Die Frage ist beendet",
   "chat.answerEndedHint":
     "Deine Antwort wurde nicht gesendet: Die Frage endete, während KT nicht erreichbar war.",
+  "question.yourAnswer": "deine Antwort",
   "question.takeBack": "Antwort zurücknehmen",
   "remote.silentUnsent": "Noch zu senden: {n}.",
   "chat.awaitsLink": "wird gesendet, sobald verbunden",

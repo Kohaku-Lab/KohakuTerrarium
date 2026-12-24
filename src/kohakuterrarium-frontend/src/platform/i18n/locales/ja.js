@@ -553,6 +553,7 @@ export default {
   "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
   "chat.answerEnded": "質問は終了、未送信",
   "chat.answerEndedHint": "回答は送信されませんでした。KT に接続できない間に質問が終了しました。",
+  "question.yourAnswer": "あなたの回答",
   "question.takeBack": "回答を取り消す",
   "remote.silentUnsent": "送信待ち: {n} 件。",
   "chat.awaitsLink": "接続後に送信",

@@ -646,6 +646,7 @@ export default {
   "chat.answerEnded": "Not sent: the question has ended",
   "chat.answerEndedHint":
     "Your answer was not sent: the question ended while KT could not be reached.",
+  "question.yourAnswer": "your answer",
   "question.takeBack": "Take the answer back",
   "remote.silentUnsent": "Waiting to be sent: {n}.",
   "chat.awaitsLink": "sent when connected",

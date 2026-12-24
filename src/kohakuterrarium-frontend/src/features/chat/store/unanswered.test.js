@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
+import { answerGiven } from "@/features/questions/answerGiven"
 import { terrariumAPI } from "@/platform/api/api"
 
 const ALICE = {
@@ -387,6 +388,18 @@ describe("an answer given without a connection", () => {
     chat.takeAnswerBack("ev_1")
     openAgain()
     expect(chat.answersOut).toEqual({})
+  })
+
+  it.each([
+    ["submit", { text: "Green" }, {}, "Green"],
+    ["submit", { selected: ["b"] }, { options: [{ id: "b", label: "Blue" }] }, "Blue"],
+    ["allow", {}, { options: [{ id: "allow", label: "Allow once" }] }, "Allow once"],
+    ["save", { name: "Ada", age: 7 }, {}, "Ada"],
+    ["submit", {}, {}, "your answer"],
+  ])("is named as the user said it: %s %j", (action, values, payload, words) => {
+    const said = (key) => (key === "question.yourAnswer" ? "your answer" : key)
+    const answer = { repliedActionId: action, repliedValues: values }
+    expect(answerGiven(payload, answer, said)).toBe(words)
   })
 
   it("is forgotten by the device once the server has it", async () => {

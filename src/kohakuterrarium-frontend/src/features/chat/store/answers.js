@@ -13,6 +13,7 @@ import { markRaw } from "vue"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { answerGiven } from "@/features/questions/answerGiven"
 import { promptSummary } from "@/features/shell/waiting/approval"
 import { translate } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -140,10 +141,13 @@ export const answerActions = {
     this._keepAnswer(eventId, entry)
     this._letAnswerWait(eventId, entry)
     const lang = useLocaleStore().current || "en"
+    const said = answerGiven(entry.answer.spec, entry.answer, (key, params) =>
+      translate(lang, key, params),
+    )
     useNotificationsStore().push({
       level: "warn",
       title: translate(lang, "chat.answerEnded"),
-      body: entry.answer.about,
+      body: [said, entry.answer.about].filter(Boolean).join(" · "),
       timeoutMs: 8000,
     })
   },

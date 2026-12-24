@@ -14,8 +14,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { answerLine } from "@/features/chat/widgets/legacy/legacyShared"
-import { endOf, isAsked } from "@/features/questions/model"
+import { answerGiven } from "@/features/questions/answerGiven"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -39,7 +38,7 @@ const answers = computed(() =>
     id,
     about,
     ended,
-    said: isAsked({ payload: spec }) ? endOf(spec, resolution, t) : answerLine({ spec, resolution }, t),
+    said: answerGiven(spec, resolution, t),
   })),
 )
 </script>

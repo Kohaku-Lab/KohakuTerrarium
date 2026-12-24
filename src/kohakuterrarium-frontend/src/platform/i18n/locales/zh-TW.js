@@ -624,6 +624,7 @@ export default {
   "chat.row.serverRestarted": "伺服器重新啟動了，生物會接著做下去。",
   "chat.answerEnded": "問題已經結束，沒有送出",
   "chat.answerEndedHint": "你的回答沒有送出：連不上 KT 的時候，這個問題就結束了。",
+  "question.yourAnswer": "你的回答",
   "question.takeBack": "收回回答",
   "remote.silentUnsent": "有 {n} 項等著送出。",
   "chat.awaitsLink": "連上後送出",
