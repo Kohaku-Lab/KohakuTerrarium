@@ -126,6 +126,9 @@ class ComputerSession:
         self._opening = asyncio.Lock()
         self._screen: Screen | None = None
         self._shown: bytes | None = None
+        # the last whole picture in the creature's conversation, as long as it is sure
+        # to be there
+        self.whole: bytes | None = None
         self._stopped_round = -1
         # what the screen said of itself when the creature was told last
         self._noted = ""

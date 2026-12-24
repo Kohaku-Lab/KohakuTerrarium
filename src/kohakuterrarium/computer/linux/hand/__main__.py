@@ -15,12 +15,16 @@ from Xlib import display
 from kohakuterrarium.computer.linux.hand import keys
 from kohakuterrarium.computer.linux.hand.eyes import Eyes
 from kohakuterrarium.computer.linux.hand.hands import HandError, Hands
+from kohakuterrarium.computer.linux.hand.opening import (
+    look_in_more_folders,
+    open_thing,
+)
 from kohakuterrarium.computer.linux.hand.scripts import run_script
+from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05
-SCRIPT_S = 60.0
 # Meant for this process alone, not for what a script starts.
 OURS = ("PYTHONPATH", "KT_READER", "KT_CODE", "KT_PYTHON")
 
@@ -54,7 +58,8 @@ class Hand:
             case "words":
                 return {"words": self.eyes.words(_region(request))}
             case "exists":
-                return {"exists": Path(request["path"]).expanduser().exists()}
+                path = Path(request["path"]).expanduser()
+                return {"exists": is_there(path, request.get("text", ""))}
             case "let_go":
                 self.hands.let_go()
                 return {}
@@ -116,15 +121,20 @@ class Hand:
                 hands.type_text(step["text"], step.get("ms", 8))
             case "run":
                 language = step.get("language", "bash")
-                seconds = step.get("timeout", SCRIPT_S)
-                windows = self.eyes.programs
+                seconds, windows = step["timeout"], self.eyes.programs
                 said = run_script(language, step["code"], seconds, self._stop, windows)
-                if said["exit"] is None:
+                if said["exit"] is None and not said["waits"]:
                     hands.let_all_go()
                 return said
+            case "open":
+                return open_thing(step, self._titled, self._stop)
             case other:
                 raise HandError(f"this screen has no step {other!r}")
         return None
+
+    def _titled(self) -> dict[str, str]:
+        listed = self.eyes.windows()
+        return {window["id"]: window["title"] for window in listed if window["title"]}
 
     def _go_on(self) -> None:
         if self._stop.is_set():
@@ -195,6 +205,7 @@ def main() -> None:
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     for name in OURS:
         os.environ.pop(name, None)
+    look_in_more_folders()
     line = Line()
     hand = Hand(line)
     threading.Thread(target=line.read, daemon=True).start()

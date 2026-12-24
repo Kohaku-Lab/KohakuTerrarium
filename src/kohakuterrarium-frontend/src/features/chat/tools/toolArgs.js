@@ -29,17 +29,37 @@ const STEP_TOOLS = { computer_do: "do", browser_act: "kind" }
 
 // What a call is about: the first of these that it has, which stands without its name.
 const LEADS = [
+  ...["steps", "actions"],
   ...["command", "pattern", "query", "url", ...PATH_KEYS, "title", "name", "channel"],
   ...["prompt", "question", "message", "task", "code"],
 ]
 
 /** The name of the argument that says what the call is about, or undefined. */
-const leadOf = (args, keys) => keys.find((key) => typeof args[key] === "string" && args[key].trim())
+const leadOf = (args, keys, does) =>
+  keys.find((key) => (typeof args[key] === "string" ? args[key].trim() : does && isList(args[key])))
 
 /** The arguments with the one that says what the call is about in front. */
 function leadFirst(args, lead) {
   const entries = Object.entries(args)
   return [...entries.filter(([key]) => key === lead), ...entries.filter(([key]) => key !== lead)]
+}
+
+const isList = (value) => Array.isArray(value) && value.length > 0
+
+/** What a step names beside its kind; of what is typed nothing. */
+function targetOf(step, kind) {
+  if (kind === "run") return String(step.code ?? "").trim().split("\n")[0]
+  if (kind === "open" || kind === "menu") return step.text
+  if (kind === "click" && step.text) return `“${step.text}”`
+  return kind === "key" || kind === "press" ? step.keys || step.key : ""
+}
+
+/** The steps in a few words; pauses are left out beside others. */
+function stepsText(steps, does) {
+  const acts = steps.filter((step) => step[does] !== "wait" || step.until)
+  return (acts.length ? acts : steps)
+    .map((step) => [step[does], targetOf(step, step[does])].filter(Boolean).join(" "))
+    .join(", ")
 }
 
 /** The list that `value` is, also as JSON text; a value that is none stays as it is. */
@@ -56,8 +76,8 @@ function listOf(value) {
 function textOf(given, does) {
   const value = does ? listOf(given) : given
   if (!value || typeof value !== "object") return value
-  const steps = does && Array.isArray(value) && value.length && value.every((step) => step?.[does])
-  return steps ? value.map((step) => step[does]).join(", ") : JSON.stringify(value)
+  const steps = does && isList(value) && value.every((step) => step?.[does])
+  return steps ? stepsText(value, does) : JSON.stringify(value)
 }
 
 export function argsOf(call) {
@@ -103,7 +123,7 @@ export function toolArgPieces(shown, { carded = false } = {}) {
     !Object.keys(args).some((key) => PATH_KEYS.has(key))
   )
     return [{ text: call.args.slice(0, MAX_VALUE), file: null }]
-  const lead = leadOf(args, shownKeys || LEADS)
+  const lead = leadOf(args, shownKeys || LEADS, STEP_TOOLS[call.name])
   return leadFirst(args, lead)
     .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
     .flatMap(([key, raw]) => {

@@ -116,13 +116,26 @@ describe("a call at a creature's screen", () => {
   const call = { name: "computer_do", args: { steps }, status: "done" }
 
   it("says what the steps do, and shows other lists as JSON", () => {
-    expect(text(call).trim()).toBe("steps=click, type")
-    expect(text({ ...call, args: JSON.stringify({ steps }) }).trim()).toBe("steps=click, type")
+    expect(text(call).trim()).toBe("click, type")
+    expect(text({ ...call, args: JSON.stringify({ steps }) }).trim()).toBe("click, type")
+    const work = [
+      { do: "open", text: "blender" },
+      { do: "wait", ms: 500 },
+      { do: "key", keys: "ctrl+r" },
+      { do: "click", text: "Render" },
+      { do: "run", code: "ls /work\ndate" },
+    ]
+    const args = { on_new_window: "go", steps: work }
+    // nothing that only waits, and what it does before how
+    expect(text({ ...call, args }).trim()).toBe(
+      "open blender, key ctrl+r, click “Render”, run ls /work on_new_window=go",
+    )
+    expect(text({ ...call, args: { steps: [{ do: "wait", ms: 9 }] } }).trim()).toBe("wait")
     const actions = [{ kind: "click", ref: "e5" }, { kind: "press" }]
     // some models send the list as text
     for (const list of [actions, JSON.stringify(actions)])
       expect(text({ name: "browser_act[a1b2c3]", args: { actions: list } }).trim()).toBe(
-        "actions=click, press",
+        "click, press",
       )
     expect(text({ name: "other", args: { region: [0, 60] } }).trim()).toBe("region=[0,60]")
   })

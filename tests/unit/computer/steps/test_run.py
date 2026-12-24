@@ -138,6 +138,15 @@ async def test_repeat_ends_once_its_condition_holds(desktop):
     assert report.notes == ["1 repeat: held after round 3"]
 
 
+async def test_a_file_is_waited_for_until_it_has_the_text(desktop):
+    desktop.files.add("/tmp/log")
+    until = {"file": "/tmp/log", "text": "Finished"}
+    wait = {"do": "wait", "until": until, "timeout": 0.02}
+    assert "Finished" in (await go(desktop, wait, KEY)).stopped
+    desktop.logs["/tmp/log"] = "Started\nFinished\n"
+    assert (await go(desktop, wait, KEY)).stopped == ""
+
+
 async def test_repeat_in_vain_is_a_stop(desktop):
     report = await go(
         desktop,
@@ -152,7 +161,7 @@ async def test_repeat_in_vain_is_a_stop(desktop):
     ("answer", "says"),
     [
         ({"exit": 3, "text": "no such file", "cut": False}, "ended with code 3"),
-        ({"exit": None, "text": "", "cut": False}, "ran out of time"),
+        ({"exit": None, "text": "", "cut": False}, "after 600 s"),
     ],
 )
 async def test_a_failed_script_ends_the_list(desktop, answer, says):

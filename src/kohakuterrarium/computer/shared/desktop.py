@@ -65,8 +65,8 @@ class DesktopScreen:
     async def words(self, region: Region | None = None) -> list[Words]:
         return words_of((await self._hand.ask("words", region=region))["words"])
 
-    async def exists(self, path: str) -> bool:
-        return (await self._hand.ask("exists", path=path))["exists"]
+    async def exists(self, path: str, text: str = "") -> bool:
+        return (await self._hand.ask("exists", path=path, text=text))["exists"]
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         return (await self._hand.ask("step", step=step))["note"]
