@@ -1,5 +1,5 @@
 <template>
-  <component :is="id ? 'button' : 'div'" :type="id ? 'button' : undefined" class="room-quote kt-tap-around" :title="id ? t('room.jump') : undefined" data-test="room-quote" @click="id && $emit('jump', id)">
+  <component :is="id ? 'button' : 'div'" :type="id ? 'button' : undefined" class="room-quote kt-tap-around" :class="{ 'room-quote--line': oneLine }" :title="id ? t('room.jump') : undefined" data-test="room-quote" @click="id && $emit('jump', id)">
     <b class="truncate">{{ mine ? t("room.you") : quote.sender }}</b>
     <span class="truncate">{{ line }}</span>
   </component>
@@ -15,6 +15,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 const props = defineProps({
   quote: { type: Object, required: true },
   id: { type: String, default: "" },
+  oneLine: { type: Boolean, default: false },
 })
 defineEmits(["jump"])
 
@@ -37,6 +38,10 @@ const line = computed(() => inLanguage(quoteOf({ content: props.quote.text || ""
   font-size: var(--kt-fs-caption);
   line-height: 1.5;
   text-align: start;
+}
+.room-quote--line {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.5em;
 }
 .room-quote b {
   color: var(--kg-text-2);

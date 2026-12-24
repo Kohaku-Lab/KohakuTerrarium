@@ -1,21 +1,31 @@
 <template>
-  <!-- eslint-disable-next-line vue/no-v-html -- drawn by our own function from fixed words -->
-  <span class="inline-flex shrink-0" v-html="drawing" />
+  <ActingFigure v-if="drawn && figure" :look="drawn" :situation="situation" :size="figure" />
+  <LookFace v-else-if="drawn" :id="look" :size="size" />
+  <span v-else class="inline-flex items-center justify-center shrink-0" :class="state === 'working' ? 'text-aquamarine' : ''" :style="{ width: `${size}px`, height: `${size}px` }" data-test="gem-sign"><span class="i-carbon-gem" :style="{ fontSize: `${Math.round(size * SIGN)}px` }" /></span>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
-import { drawCreature } from "../../../../../../art/creatures/index.mjs"
-import "../../../../../../art/creatures/creatures.css"
+import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
+import { situationOf } from "@/features/looks/play/situation"
+import { lookOf } from "@/features/looks/store/catalog"
+import { looksShown } from "@/features/looks/store/shown"
 
-/** The Gem as the creature it is: it swims while it works and sleeps in between. */
+/** A Gems as its dragon girl; without one, or with pictures off, as a cut gem in the colour of what it does. */
 const props = defineProps({
+  look: { type: String, default: "" },
   state: { type: String, default: "waiting" },
   size: { type: Number, default: 24 },
-  part: { type: String, default: undefined },
-  still: { type: Boolean, default: false },
+  // The size of the whole figure, where there is room for one; else only the face is shown.
+  figure: { type: Number, default: 0 },
 })
 
-const drawing = computed(() => drawCreature({ privileged: true, tools: 5 }, { size: props.size, part: props.part, still: props.still, state: props.state === "working" ? "working" : "idle" }))
+// The part of its square that the sign fills, so that small it is as large as the icons around it.
+const SIGN = 0.8
+const STATES = { working: "processing", waiting: "idle", resting: "stopped", elsewhere: "stopped" }
+
+const drawn = computed(() => (looksShown.value && lookOf(props.look)) || null)
+const situation = computed(() => situationOf(STATES[props.state]))
 </script>

@@ -1,13 +1,13 @@
 <template>
   <div class="kt-v2 kt-v2-canvas h-full min-w-0 flex-1 flex flex-col overflow-hidden" data-test="studio-app">
-    <div v-if="!ws.isOpen" class="flex-1 flex flex-col items-center justify-center gap-3 text-[13px] text-warm-500" data-test="studio-opening">
+    <div v-if="!ws.isOpen" class="flex-1 flex flex-col items-center justify-center gap-3 kt-text-caption text-warm-500" data-test="studio-opening">
       <template v-if="failed">
         <span class="i-carbon-warning text-2xl text-coral" />
         <p class="text-coral max-w-md text-center">{{ failed }}</p>
-        <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow" data-test="studio-retry" @click="start">{{ t("studioApp.ws.project") }}</button>
+        <button type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow" data-test="studio-retry" @click="start">{{ t("studioApp.ws.project") }}</button>
       </template>
       <template v-else>
-        <span class="i-carbon-circle-dash animate-spin text-xl" />
+        <span class="i-carbon-circle-dash animate-spin kt-text-h2" />
         {{ t("studioApp.ws.opening") }}
       </template>
     </div>

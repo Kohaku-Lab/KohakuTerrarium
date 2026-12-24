@@ -157,6 +157,33 @@ def test_a_long_message_alone_is_folded_without_a_count(app):
     assert "message" not in seen and "Monday" not in seen
 
 
+def test_a_message_says_whom_it_answers_alone_and_in_a_group():
+    app = App(backend="test", size=(90, 30), mode="fullscreen").start()
+    try:
+        view = CreatureView(app, "bob", "bob")
+        answer = {
+            "channel": "team",
+            "sender": "human",
+            "content": "Yes, do.",
+            "quote": {"sender": "bob", "text": "Shall I start?"},
+        }
+        waits = _waiting("channel", "e1", "Yes, do.", channel="team", **{"from": "you"})
+        view.wait_for([waits | {"quote": answer["quote"]}])
+        _until(app.screen, lambda s: "you ↳ bob" in s)
+        view.wait_for([])
+        output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
+        output.on_activity_with_metadata("trigger_fired", "", answer)
+        seen = _until(app.screen, lambda s: "Yes, do." in s and "queued" not in s)
+        [quote] = [row for row in seen.splitlines() if "↳ bob: Shall I start?" in row]
+        assert _order(seen, quote, "Yes, do.") == [quote, "Yes, do."]
+        output.on_activity_with_metadata("trigger_fired", "", answer)
+        _until(app.screen, lambda s: "2 messages" in s and "↳ bob · Yes, do." in s)
+        app.inject({"key": "ctrl+o"})
+        _until(app.screen, lambda s: s.count("↳ bob: Shall I start?") == 2)
+    finally:
+        app.stop()
+
+
 def test_messages_that_wait_together_share_a_row_that_stays_open():
     app = App(backend="test", size=(90, 30), mode="fullscreen").start()
     try:

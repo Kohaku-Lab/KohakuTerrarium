@@ -115,7 +115,7 @@ House rules:
 - when unsure, ask rather than guess
 ```
 
-`base_config` 會把 SWE 生物中的所有內容帶進來：LLM 預設、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 會附加到繼承而來的 prompt 後面（prompt 會沿著繼承鏈串接）。其他未設定的內容都會維持繼承。
+`base_config` 會把 SWE 生物中的所有內容帶進來：LLM 預設集、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 會附加到繼承而來的 prompt 後面（prompt 會沿著繼承鏈串接）。其他未設定的內容都會維持繼承。
 
 ## 步驟 6：加入工具
 

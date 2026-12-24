@@ -3,7 +3,7 @@
     <button v-for="(option, i) in options" :id="`${listId}-${i}`" :key="option.key" :ref="(el) => (rows[i] = el)" type="button" role="option" class="kt-mentions__row" :class="{ 'is-on': i === selected }" :aria-selected="i === selected" :data-test="option.kind === 'member' ? `room-name-${option.member.name}` : `mention-file-${option.file.shown}`" :title="option.file?.shown" @mousemove="$emit('select', i)" @click="$emit('choose', option)">
       <template v-if="option.kind === 'member'">
         <RoomFace :name="option.member.name" class="!w-6 !h-6" /><span class="flex-1 min-w-0 truncate">{{ option.member.name }}</span
-        ><span class="shrink-0 text-xs text-warm-500">{{ v2t(`room.mode.${modeOf(option.member)}`) }}</span>
+        ><span class="shrink-0 kt-text-caption text-warm-500">{{ v2t(`room.mode.${modeOf(option.member)}`) }}</span>
       </template>
       <template v-else>
         <span class="i-carbon-document shrink-0 w-6 text-warm-500" /><span class="min-w-0 truncate" :class="option.file.folder ? 'max-w-[70%] shrink-0' : 'flex-1'"
@@ -11,12 +11,12 @@
             ><mark v-if="part.hit" class="kt-mentions__hit">{{ part.text }}</mark
             ><template v-else>{{ part.text }}</template></template
           ></span
-        ><span v-if="option.file.folder" class="flex-1 min-w-0 truncate text-left text-xs text-warm-500" dir="rtl"
+        ><span v-if="option.file.folder" class="flex-1 min-w-0 truncate text-left kt-text-caption text-warm-500" dir="rtl"
           ><bdi>{{ option.file.folder }}</bdi></span
-        ><span v-if="option.file.changed" class="shrink-0 rounded-full px-2 py-0.5 text-[11px] kt-mentions__changed">{{ t("reference.justChanged") }}</span>
+        ><span v-if="option.file.changed" class="shrink-0 rounded-full px-2 py-0.5 kt-text-caption kt-mentions__changed">{{ t("reference.justChanged") }}</span>
       </template>
     </button>
-    <p v-if="!word" class="m-0 px-2.5 py-1.5 text-xs text-warm-500" data-test="mentions-hint">{{ t("reference.typeName") }}</p>
+    <p v-if="!word" class="m-0 px-2.5 py-1.5 kt-text-caption text-warm-500" data-test="mentions-hint">{{ t("reference.typeName") }}</p>
   </div>
 </template>
 

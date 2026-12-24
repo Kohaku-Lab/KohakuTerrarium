@@ -16,7 +16,7 @@
     </div>
 
     <div class="mt-4 pt-3 border-t border-warm-200/60 dark:border-warm-800/60">
-      <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500 mb-2">
+      <div class="kt-text-micro uppercase tracking-wider font-medium text-warm-500 mb-2">
         {{ t("studio.creature.identity.controller") }}
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -35,8 +35,8 @@
       </div>
 
       <!-- Model lives in the status footer. Info-only reminder here. -->
-      <div class="mt-3 flex items-center gap-2 px-3 py-1.5 rounded bg-warm-100/60 dark:bg-warm-900/60 text-[11px] text-warm-500">
-        <div class="i-carbon-information text-xs" />
+      <div class="mt-3 flex items-center gap-2 px-3 py-1.5 rounded bg-warm-100/60 dark:bg-warm-900/60 kt-text-caption text-warm-500">
+        <div class="i-carbon-information kt-text-caption" />
         <span class="flex-1">
           {{ t("studio.creature.identity.modelHint") }}
         </span>

@@ -13,7 +13,7 @@
       <button type="button" :class="SECONDARY" data-test="setup-copy-page" @click="copy(signIn.url)">{{ t(copied === signIn.url ? "setup.copied" : "setup.signIn.copy") }}</button>
     </div>
     <p v-if="signIn.code" :class="HINT" data-test="setup-code-warning">{{ t("setup.signIn.codeWarning") }}</p>
-    <p v-if="copied === MANUAL" class="m-0 text-[13px] leading-5 text-warm-500 break-all select-all">{{ signIn.url }}</p>
+    <p v-if="copied === MANUAL" class="m-0 kt-text-caption leading-5 text-warm-500 break-all select-all">{{ signIn.url }}</p>
     <ValueForm v-if="signIn.paste" kind="code" @send="$emit('code', $event)" />
     <button v-else-if="!signIn.code" type="button" :class="LINK" class="self-start -ml-1 text-left !whitespace-normal" data-test="setup-by-code" @click="$emit('by-code')">{{ t("setup.signIn.byCode") }}</button>
   </section>

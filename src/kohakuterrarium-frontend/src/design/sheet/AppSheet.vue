@@ -6,12 +6,12 @@
         <div class="shrink-0 touch-none" data-test="sheet-handle" @pointerdown="drag.start" @pointermove="drag.move" @pointerup="drag.end" @pointercancel="drag.end">
           <div class="kt-sheet-grip flex justify-center pt-2"><span class="w-10 h-1 rounded-full bg-warm-300 dark:bg-warm-600" /></div>
           <header class="kt-v2-line min-h-12 flex items-center gap-2 pr-1 border-b" :class="nested ? 'pl-1' : 'pl-4'">
-            <button v-if="nested" type="button" :class="BUTTON" :aria-label="t('common.back')" data-test="sheet-back" @click="$emit('back')"><span class="i-carbon-chevron-left text-xl" /></button>
+            <button v-if="nested" type="button" :class="BUTTON" :aria-label="t('common.back')" data-test="sheet-back" @click="$emit('back')"><span class="i-carbon-chevron-left kt-text-h2" /></button>
             <slot name="title">
-              <h2 class="flex-1 min-w-0 truncate text-[15px] font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
+              <h2 class="flex-1 min-w-0 truncate kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
             </slot>
             <slot name="actions" />
-            <button type="button" :class="BUTTON" :aria-label="closeLabel || t('common.close')" data-test="sheet-close" @click="$emit('close')"><span class="i-carbon-close text-lg" /></button>
+            <button type="button" :class="BUTTON" :aria-label="closeLabel || t('common.close')" data-test="sheet-close" @click="$emit('close')"><span class="i-carbon-close kt-text-title" /></button>
           </header>
         </div>
         <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain" :class="bodyClass"><slot /></div>

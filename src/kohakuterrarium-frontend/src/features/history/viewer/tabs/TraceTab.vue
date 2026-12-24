@@ -9,7 +9,7 @@
     <TraceTimeline v-if="timelineModel" :model="timelineModel" v-model:mode="timelineMode" v-model:range="timelineRange" :truncated="timeline.truncated" @select-span="onSelectSpan" />
 
     <!-- Focus chip + fold-all controls -->
-    <div v-if="timelineRange || rollup.turns.length" class="flex items-center gap-2 text-[11px]">
+    <div v-if="timelineRange || rollup.turns.length" class="flex items-center gap-2 kt-text-caption">
       <span v-if="timelineRange" class="px-2 py-0.5 rounded-full bg-iolite/15 text-iolite font-mono flex items-center gap-1.5">
         {{ t("sessionViewer.trace.timeline.focusTurns", { n: displayedTurns.length }) }}
         <button class="i-carbon-close hover:text-coral" :title="t('sessionViewer.trace.timeline.clearFocus')" @click="timelineRange = null" />
@@ -22,20 +22,20 @@
       <button class="text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="collapseAll">{{ t("sessionViewer.trace.turn.collapseAll") }}</button>
     </div>
 
-    <div v-if="attemptError" class="card p-4 text-coral-shadow dark:text-coral-light text-sm" role="alert">
+    <div v-if="attemptError" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body" role="alert">
       {{ attemptError }}
       <button class="ml-2 text-iolite hover:underline" @click="retry">{{ t("common.retry") }}</button>
     </div>
-    <div v-if="effectiveAgent && (rollup.loading || timeline.loading) && rollup.turns.length" class="text-secondary text-sm" role="status">{{ t("sessionViewer.trace.loading") }}</div>
-    <div v-if="rollup.pageError" class="text-[11px] text-coral-shadow dark:text-coral-light">{{ rollup.pageError }}</div>
+    <div v-if="effectiveAgent && (rollup.loading || timeline.loading) && rollup.turns.length" class="text-secondary kt-text-body" role="status">{{ t("sessionViewer.trace.loading") }}</div>
+    <div v-if="rollup.pageError" class="kt-text-caption text-coral-shadow dark:text-coral-light">{{ rollup.pageError }}</div>
 
     <!-- Live "↓ N new" banner (V4) -->
-    <button v-if="filters.live && newSinceLastClear > 0 && !atBottom" class="self-end px-3 py-1 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light text-[11px] font-mono shadow-md hover:bg-aquamarine/25" @click="scrollToBottom">{{ t("sessionViewer.trace.live.newBanner", { n: newSinceLastClear }) }}</button>
+    <button v-if="filters.live && newSinceLastClear > 0 && !atBottom" class="self-end px-3 py-1 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light kt-text-body font-mono shadow-md hover:bg-aquamarine/25" @click="scrollToBottom">{{ t("sessionViewer.trace.live.newBanner", { n: newSinceLastClear }) }}</button>
 
     <!-- Turn list (virtualized) -->
     <div ref="scrollEl" class="flex-1 min-h-0 overflow-y-auto" @scroll="onScroll">
-      <div v-if="(!effectiveAgent && detail.traceDiscovery.status === 'pending') || (rollup.loading && !rollup.turns.length)" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.trace.loading") }}</div>
-      <div v-else-if="!rollup.turns.length && !attemptError" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.trace.empty") }}</div>
+      <div v-if="(!effectiveAgent && detail.traceDiscovery.status === 'pending') || (rollup.loading && !rollup.turns.length)" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.trace.loading") }}</div>
+      <div v-else-if="!rollup.turns.length && !attemptError" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.trace.empty") }}</div>
 
       <div v-else-if="rollup.turns.length" class="relative" :style="{ height: `${totalSize}px` }">
         <div v-for="vRow in virtualRows" :key="vRow.key" :data-index="vRow.index" :ref="measureRow" class="absolute top-0 left-0 w-full pb-1.5" :style="{ transform: `translateY(${vRow.start}px)` }">

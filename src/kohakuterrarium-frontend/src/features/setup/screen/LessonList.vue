@@ -1,6 +1,6 @@
 <template>
   <section class="flex flex-col gap-2" data-test="connect-lessons">
-    <h3 class="m-0 text-sm font-medium text-warm-800 dark:text-warm-100">{{ t("connect.ask") }}</h3>
+    <h3 class="m-0 kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("connect.ask") }}</h3>
     <PickList :rows="rows" @pick="$emit('pick', $event)" />
   </section>
 </template>

@@ -10,7 +10,7 @@
             <KSelect :model-value="transportChoice(s.transport)" :options="transportOptions" @update:model-value="patchServer(i, 'transport', $event)" />
           </KField>
           <button class="mt-5 w-6 h-6 inline-flex items-center justify-center rounded text-warm-500 hover:bg-coral/20 hover:text-coral" :title="t('studio.common.delete')" @click="removeServer(i)">
-            <div class="i-carbon-trash-can text-sm" />
+            <div class="i-carbon-trash-can kt-text-body" />
           </button>
         </div>
 
@@ -27,8 +27,8 @@
         </KField>
       </div>
 
-      <button class="px-3 py-2 rounded border border-dashed border-warm-300 dark:border-warm-700 text-xs text-warm-500 hover:border-iolite hover:text-iolite transition-colors flex items-center justify-center gap-1" @click="addServer">
-        <div class="i-carbon-add text-sm" />
+      <button class="px-3 py-2 rounded border border-dashed border-warm-300 dark:border-warm-700 kt-text-body text-warm-500 hover:border-iolite hover:text-iolite transition-colors flex items-center justify-center gap-1" @click="addServer">
+        <div class="i-carbon-add kt-text-body" />
         {{ t("studio.mcp.add") }}
       </button>
     </div>

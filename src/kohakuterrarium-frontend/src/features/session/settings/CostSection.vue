@@ -3,27 +3,27 @@
     <div class="flex flex-col gap-6">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div v-for="card in cards" :key="card.key" class="kt-v2-card px-4 py-3">
-          <div class="text-[11px] uppercase tracking-wider text-warm-500">{{ t(card.label) }}</div>
-          <div class="mt-1 font-mono text-xl" :class="card.cls">{{ formatTokens(card.value) }}</div>
+          <div class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t(card.label) }}</div>
+          <div class="mt-1 font-mono kt-text-h2" :class="card.cls">{{ formatTokens(card.value) }}</div>
         </div>
         <div class="kt-v2-card px-4 py-3" data-test="cost-total">
-          <div class="text-[11px] uppercase tracking-wider text-warm-500">{{ t("set.cost.estimate") }}</div>
-          <CostAmount v-if="rows.length" class="mt-1 text-xl" :cost="totals.cost" />
-          <div v-else class="mt-1 font-mono text-xl text-warm-400">—</div>
+          <div class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("set.cost.estimate") }}</div>
+          <CostAmount v-if="rows.length" class="mt-1 kt-text-h2" :cost="totals.cost" />
+          <div v-else class="mt-1 font-mono kt-text-h2 text-warm-400">—</div>
         </div>
       </div>
       <SettingsGroup :title="t('set.cost.conversation')" :description="note" data-test="v2-settings-cost">
         <SettingsRow v-for="row in rows" :key="row.key" :title="row.label" :hint="ratesOf(row.model)" data-test="cost-row">
-          <div class="flex flex-col items-end gap-0.5 text-xs text-right max-md:items-start max-md:text-left">
+          <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right max-md:items-start max-md:text-left">
             <CostAmount :cost="row.cost" />
-            <span class="flex gap-3 font-mono text-[11px] text-warm-500">
+            <span class="flex gap-3 font-mono kt-text-caption text-warm-500">
               <span>{{ t("set.cost.in") }} {{ formatTokens(row.prompt) }}</span>
               <span>{{ t("set.cost.out") }} {{ formatTokens(row.completion) }}</span>
               <span class="text-aquamarine">{{ t("set.cost.cached") }} {{ formatTokens(row.cached) }}</span>
             </span>
           </div>
         </SettingsRow>
-        <div v-if="!rows.length" class="px-4 py-6 text-center text-sm text-warm-400">{{ t("set.cost.empty") }}</div>
+        <div v-if="!rows.length" class="px-4 py-6 text-center kt-text-body text-warm-400">{{ t("set.cost.empty") }}</div>
       </SettingsGroup>
     </div>
   </SectionShell>

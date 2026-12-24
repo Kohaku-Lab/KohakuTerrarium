@@ -1,14 +1,14 @@
 <template>
   <ModalShell @close="$emit('close')">
     <template #title>{{ t("stopDialog.title") }}</template>
-    <p class="text-sm text-warm-700 dark:text-warm-300">
+    <p class="kt-text-body text-warm-700 dark:text-warm-300">
       {{ question.before }}<span class="font-medium">{{ instance.config_name }}</span
       >{{ question.after }}
     </p>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <button class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">{{ t("common.cancel") }}</button>
-        <button class="btn-primary text-xs px-3 py-1.5 !bg-[var(--kg-solid-coral)] hover:!bg-coral-shadow" :disabled="stopping" @click="onStop">
+        <button class="btn-secondary kt-text-body px-3 py-1.5" @click="$emit('close')">{{ t("common.cancel") }}</button>
+        <button class="btn-primary kt-text-body px-3 py-1.5 !bg-[var(--kg-solid-coral)] hover:!bg-coral-shadow" :disabled="stopping" @click="onStop">
           {{ stopping ? t("stopDialog.stopping") : t("common.stop") }}
         </button>
       </div>
@@ -18,10 +18,12 @@
 
 <script setup>
 import { computed, ref } from "vue"
+import { ElMessage } from "element-plus"
 
 import ModalShell from "@/design/ModalShell.vue"
 import { stopRuntime } from "@/features/shell/store/runtimeLifecycle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 
@@ -41,7 +43,7 @@ async function onStop() {
     await tabs.detach(props.instance.id)
     emit("stopped")
   } catch (err) {
-    console.error("Stop failed:", err)
+    ElMessage.error(t("stopDialog.failed", { name: props.instance.config_name, error: apiErrorDetail(err) }))
   } finally {
     stopping.value = false
   }

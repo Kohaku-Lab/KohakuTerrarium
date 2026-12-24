@@ -8,6 +8,7 @@
 
 <script setup>
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
+import { editorText } from "@/features/editor/editorText"
 import { suggestionOptions } from "@/features/editor/suggestions"
 import { useChangeMarks } from "@/features/editor/useChangeMarks"
 import { useLineMark } from "@/features/editor/useLineMark"
@@ -30,6 +31,8 @@ const props = defineProps({
   place: { type: Object, default: null },
   changes: { type: Array, default: () => [] },
   change: { type: String, default: "" },
+  // How much larger than usual the text is.
+  textSize: { type: Number, default: 1 },
 })
 
 const emit = defineEmits(["edit", "change", "save", "mark", "ask", "pick"])
@@ -129,7 +132,7 @@ onMounted(async () => {
     theme: monacoTheme.value,
     automaticLayout: true,
     minimap: { enabled: false },
-    fontSize: 13,
+    ...editorText(props.textSize),
     lineNumbers: "on",
     scrollBeyondLastLine: false,
     wordWrap: "on",
@@ -203,6 +206,11 @@ watch(
 watch(
   () => props.place,
   () => editor && showPlace(),
+)
+
+watch(
+  () => props.textSize,
+  (size) => editor?.updateOptions(editorText(size)),
 )
 
 // Watch theme changes

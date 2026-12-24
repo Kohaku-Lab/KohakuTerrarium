@@ -1,14 +1,14 @@
 <template>
   <div class="ui-event-card ui-event-progress">
     <div class="ui-event-header">
-      <span :class="spec.complete ? 'i-carbon-checkmark text-sage' : 'i-carbon-time text-iolite'" class="text-sm" />
-      <span class="text-xs font-medium" :class="spec.complete ? 'text-sage-ink' : 'text-iolite'">
+      <span :class="spec.complete ? 'i-carbon-checkmark text-sage' : 'i-carbon-time text-iolite'" class="kt-text-body" />
+      <span class="kt-text-body font-medium" :class="spec.complete ? 'text-sage-ink' : 'text-iolite'">
         {{ spec.label || t("chat.widget.progress") }}
       </span>
-      <span v-if="pct != null" class="text-[10px] text-warm-400 ml-auto">{{ pct }}%</span>
+      <span v-if="pct != null" class="kt-text-micro text-warm-400 ml-auto">{{ pct }}%</span>
     </div>
     <el-progress v-if="!spec.indeterminate" :percentage="pct ?? 0" :status="spec.complete ? 'success' : ''" :show-text="false" :stroke-width="6" />
-    <div v-else class="text-xs text-warm-400 italic">{{ t("chat.widget.working") }}</div>
+    <div v-else class="kt-text-caption text-warm-400 italic">{{ t("chat.widget.working") }}</div>
   </div>
 </template>
 

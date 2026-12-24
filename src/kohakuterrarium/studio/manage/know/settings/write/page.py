@@ -106,6 +106,37 @@ OPEN_FILE = group(
     _save_open_file,
     "Every open page follows within seconds; it holds from the next message on.",
 )
+PICTURES_KEY = "kt.looks"
+PICTURES_SIZE_KEY = "kt.looks.size"
+
+
+def _save_pictures(here: Any, new: dict[str, Any]) -> None:
+    kept: dict[str, Any] = {}
+    if "shown" in new:
+        kept[PICTURES_KEY] = {None: None, True: "1", False: "0"}[new["shown"]]
+    if "size" in new:
+        kept[PICTURES_SIZE_KEY] = new["size"]
+    save_prefs(kept, user_id=here.reach.user_id, everywhere=True)
+
+
+PICTURES = group(
+    [
+        Value(
+            "shown",
+            "on or off",
+            lambda here: load_prefs(here.reach.user_id).get(PICTURES_KEY, "1") != "0",
+            switch,
+        ),
+        Value(
+            "size",
+            "in the chat of a wide page: small, medium or large",
+            lambda here: load_prefs(here.reach.user_id).get(PICTURES_SIZE_KEY, "small"),
+            one_of("small", "medium", "large"),
+        ),
+    ],
+    _save_pictures,
+    "Every open page follows within seconds.",
+)
 DISPLAY = _group(
     {
         "zoom": ("kt-desktop-zoom", f"on a computer: {_ZOOM}", _zoom),
@@ -182,4 +213,7 @@ __all__ = [
     "NOTIFICATIONS",
     "OPEN_FILE",
     "OPEN_FILE_KEY",
+    "PICTURES",
+    "PICTURES_KEY",
+    "PICTURES_SIZE_KEY",
 ]

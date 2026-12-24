@@ -4,7 +4,7 @@
     <div class="flex items-start gap-2">
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="font-medium text-sm text-warm-700 dark:text-warm-300 font-mono truncate">{{ reg.name }}</span>
+          <span class="font-medium kt-text-body text-warm-700 dark:text-warm-300 font-mono truncate">{{ reg.name }}</span>
           <el-tag size="small" effect="plain">{{ reg.kind }}</el-tag>
           <span class="inline-flex items-center gap-1 kt-text-caption px-1.5 py-0.5 rounded" :class="stateChip.class">
             <span :class="stateChip.icon" />
@@ -55,10 +55,10 @@
 
     <!-- Schema-driven options (only when enabled) -->
     <div v-if="reg.enabled" class="kt-v2-line border-t pt-2 mt-1">
-      <div class="kt-text-caption uppercase tracking-wide text-warm-400 mb-1.5">{{ t("settings.drive.card.options") }}</div>
+      <div class="kt-text-micro uppercase tracking-wide text-warm-400 mb-1.5">{{ t("settings.drive.card.options") }}</div>
       <template v-if="schemaFields.length">
         <div v-for="field in schemaFields" :key="field.key" class="flex items-center gap-2 mb-1.5">
-          <label class="kt-text-caption text-warm-500 w-40 max-md:w-32 shrink-0 truncate" :title="field.description || field.key">{{ field.key }}</label>
+          <label class="kt-text-body text-warm-500 w-40 max-md:w-32 shrink-0 truncate" :title="field.description || field.key">{{ field.key }}</label>
           <el-switch v-if="field.type === 'boolean'" :model-value="optionValue(field)" @change="$emit('update-option', reg.name, field.key, $event)" />
           <el-select v-else-if="field.type === 'enum'" :model-value="optionValue(field)" size="small" class="flex-1" @change="$emit('update-option', reg.name, field.key, $event)">
             <el-option v-for="opt in field.enum" :key="opt" :value="opt" :label="String(opt)" />

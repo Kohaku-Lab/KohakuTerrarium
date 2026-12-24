@@ -1,23 +1,23 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden">
-    <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-2 border-b text-xs text-warm-600 dark:text-warm-300">
-      <div class="i-carbon-view text-sm" />
+    <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-2 border-b kt-text-caption text-warm-600 dark:text-warm-300">
+      <div class="i-carbon-view kt-text-body" />
       <span class="font-medium">{{ t("studio.module.preview.title") }}</span>
       <div class="flex-1" />
-      <span v-if="schemaLoading" class="text-[11px] text-warm-500">
+      <span v-if="schemaLoading" class="kt-text-caption text-warm-500">
         {{ t("studio.common.loading") }}
       </span>
     </div>
 
     <div class="flex-1 min-h-0 overflow-auto px-3 py-3 flex flex-col gap-3">
-      <p class="text-[11px] text-warm-500 leading-relaxed">
+      <p class="kt-text-caption text-warm-500 leading-relaxed">
         {{ t("studio.module.preview.hint", { kind }) }}
       </p>
 
       <!-- Rename warning — fires when the identity field has drifted
            from the URL name AND we know the module is wired. -->
-      <div v-if="renameWarning" class="rounded border border-amber/30 bg-amber/10 text-amber-shadow dark:text-amber px-2 py-1.5 text-[11px] flex items-start gap-1.5">
-        <div class="i-carbon-warning-alt text-sm shrink-0 mt-0.5" />
+      <div v-if="renameWarning" class="rounded border border-amber/30 bg-amber/10 text-amber-shadow dark:text-amber px-2 py-1.5 kt-text-caption flex items-start gap-1.5">
+        <div class="i-carbon-warning-alt kt-text-body shrink-0 mt-0.5" />
         <div>
           <div class="font-medium">{{ t("studio.module.preview.renameTitle") }}</div>
           <div class="mt-0.5 opacity-90">
@@ -28,25 +28,25 @@
 
       <!-- Schema preview -->
       <section class="flex flex-col gap-1.5">
-        <div class="text-[11px] uppercase tracking-wider text-warm-500 font-medium">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.module.preview.schemaTitle") }}
         </div>
-        <div v-if="schemaError" class="text-[11px] text-coral">{{ schemaError }}</div>
-        <div v-else-if="!schemaParams.length && !schemaLoading" class="text-[11px] text-warm-500 italic">
+        <div v-if="schemaError" class="kt-text-caption text-coral">{{ schemaError }}</div>
+        <div v-else-if="!schemaParams.length && !schemaLoading" class="kt-text-caption text-warm-500 italic">
           {{ t("studio.module.preview.noParams") }}
         </div>
         <div v-else class="flex flex-col gap-2 pointer-events-none opacity-90">
           <SchemaFormField v-for="p in schemaParams" :key="p.name" :param="p" :model-value="undefined" @change="noop" />
         </div>
-        <div v-for="w in schemaWarnings" :key="w.code" class="text-[11px] text-warm-500 italic flex items-start gap-1">
-          <div class="i-carbon-information text-xs shrink-0 mt-0.5" />
+        <div v-for="w in schemaWarnings" :key="w.code" class="kt-text-caption text-warm-500 italic flex items-start gap-1">
+          <div class="i-carbon-information kt-text-caption shrink-0 mt-0.5" />
           {{ w.message }}
         </div>
       </section>
 
       <!-- Used-in list -->
       <section class="flex flex-col gap-1.5">
-        <div class="text-[11px] uppercase tracking-wider text-warm-500 font-medium">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.module.preview.usedInTitle") }}
         </div>
         <ModuleWiringPanel :kind="kind" :name="name" :refresh-key="refreshKey" @open="$emit('open-creature', $event)" @count-change="onUsedCount" />

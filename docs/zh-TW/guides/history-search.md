@@ -48,7 +48,7 @@ tags:
 | `api` | 網路 + API key | 遠端 embedder（OpenAI、Jina、Gemini）。品質最好，但按次計費。 |
 | `auto` |（無）| 若可用 API，優先用 `jina-v5-nano`，否則退回 `model2vec`。 |
 
-預設模型名稱（可跨 provider 使用）：
+預設集的模型名稱（可跨 provider 使用）：
 
 - `@tiny`：最小、最快
 - `@base`：預設平衡

@@ -78,6 +78,22 @@ src/kohakuterrarium-frontend/src/
 檔案放在它所屬主題的 feature 裡。`design/` 放沒有主題的部件，`platform/` 放每個 feature 都需要、但不認識任何 feature 的東西。
 `platform` 只 import `platform`；`design` 只 import `design` 與 `platform`。一個資料夾大約最多 25 個檔案，超過前先依主題拆開。
 
+## 文字大小
+
+文字的大小由它的角色決定，用尺度裡的 class（在 `uno.config.js`；大小本身是 `style.css` 裡的 `--kt-fs-*`，手機與平板另有一組）。
+樣式表裡用 token。
+
+| Class | 大小 | 用在 |
+| --- | --- | --- |
+| `kt-text-emphasis` | 16 px | 閱讀的內容：訊息、文件 |
+| `kt-text-body` | 14 px | 點選或操作的東西：名稱、列、分頁、按鈕、欄位、選單 |
+| `kt-text-code` | 13.5 px | 程式碼，以及本身是程式碼的名稱 |
+| `kt-text-caption` | 13 px | 名稱下面那行、數值、提示 |
+| `kt-text-micro` | 12 px | 數量、全大寫的小標題 |
+| `kt-text-title`、`-h2`、`-h1` | 18、20、24 px | 標題 |
+
+手寫的大小會讓 `src/style.text-scale.test.js` 失敗；有自己大小的地方也列在那裡。
+
 ## WebSocket 協定
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)

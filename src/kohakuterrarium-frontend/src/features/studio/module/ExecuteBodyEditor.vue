@@ -1,10 +1,10 @@
 <template>
   <div class="flex flex-col rounded border border-warm-200 dark:border-warm-800 overflow-hidden" :style="{ height: height }">
-    <div class="shrink-0 flex items-center gap-2 px-2 h-7 border-b border-warm-200 dark:border-warm-800 bg-warm-100/60 dark:bg-warm-900/60 text-[11px] text-warm-500">
-      <div class="i-carbon-function text-sm" />
+    <div class="shrink-0 flex items-center gap-2 px-2 h-7 border-b border-warm-200 dark:border-warm-800 bg-warm-100/60 dark:bg-warm-900/60 kt-text-caption text-warm-500">
+      <div class="i-carbon-function kt-text-body" />
       <span class="font-mono"> def {{ methodName }}({{ methodSignature }}): </span>
       <div class="flex-1" />
-      <span v-if="readOnly" class="uppercase tracking-wider text-[10px] px-1 rounded bg-warm-200 dark:bg-warm-800">{{ t("studio.field.readOnly") }}</span>
+      <span v-if="readOnly" class="uppercase tracking-wider kt-text-micro px-1 rounded bg-warm-200 dark:bg-warm-800">{{ t("studio.field.readOnly") }}</span>
     </div>
     <div class="flex-1 min-h-0">
       <MonacoEditor language="python" :model-value="displayValue" :read-only="readOnly" :minimal="false" @update:model-value="onChange" @save="$emit('save')" />

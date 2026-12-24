@@ -1,19 +1,19 @@
 <template>
   <SectionCard :title="t('studio.creature.modules.title')" icon="i-carbon-plug">
     <template #actions>
-      <span class="text-[11px] text-warm-500 tabular-nums">
+      <span class="kt-text-caption text-warm-500 tabular-nums">
         {{ totalCount }}
       </span>
     </template>
 
-    <div v-if="!totalCount" class="text-xs text-warm-500 italic px-1 py-2">
+    <div v-if="!totalCount" class="kt-text-caption text-warm-500 italic px-1 py-2">
       {{ t("studio.creature.modules.empty") }}
     </div>
     <div v-else class="flex flex-col gap-0.5">
       <ModuleSlotRow v-for="(slot, idx) in slots" :key="`${slot.kind}:${slot.name}:${idx}`" :kind="slot.kind" :name="slot.name" :type="slot.type" :inherited="slot.inherited" :entry="entryFor(slot) || {}" @hover="onHover(slot)" @leave="onLeave" @remove="$emit('remove', slot.kind, slot.name)" @override="$emit('override', slot.kind, slot.name)" @patch="(key, value) => $emit('patchEntry', slot.kind, slot.name, key, value)" />
     </div>
 
-    <p class="mt-3 text-[11px] text-warm-500">{{ t("studio.creature.modules.addHint") }}</p>
+    <p class="mt-3 kt-text-caption text-warm-500">{{ t("studio.creature.modules.addHint") }}</p>
   </SectionCard>
 </template>
 

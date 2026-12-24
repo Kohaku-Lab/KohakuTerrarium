@@ -15,7 +15,7 @@ MCP 服务器让外部 MCP 客户端使用本机上已注册工作区中的 KT �
 
 > **开放前请确认权限范围。** 默认工具包含文件写入和命令执行；工作区是默认执行目录，**不是沙箱**。完整连接 URL 含访问密钥，持有它即可访问该端点上**所有已注册的工作区**，应当按凭据保管。详细说明见 [访问与隔离边界](#访问与隔离边界)。
 
-首次使用从 [首次接入](#首次接入) 开始。已经连通时，可直接查看 [注册与管理工作区](#注册与管理工作区)、[调用工具与管理任务](#调用工具与管理任务)、[自定义直接工具与插件](#自定义直接工具与插件) 或 [委派给本地生物或子代理](#委派给本地生物或子代理)。从旧版“每个工作区一个端点”升级时，见 [从旧版按工作区端点迁移](#从旧版按工作区端点迁移)；连接或运行异常见 [故障排查](#故障排查)。
+要从网页版 ChatGPT 使用这台电脑，照着 [连接 ChatGPT](#连接-chatgpt) 做即可。其他首次使用的情况从 [首次接入](#首次接入) 开始。已经连通时，可直接查看 [注册与管理工作区](#注册与管理工作区)、[调用工具与管理任务](#调用工具与管理任务)、[自定义直接工具与插件](#自定义直接工具与插件) 或 [委派给本地生物或子代理](#委派给本地生物或子代理)。从旧版“每个工作区一个端点”升级时，见 [从旧版按工作区端点迁移](#从旧版按工作区端点迁移)；连接或运行异常见 [故障排查](#故障排查)。
 
 ## 在哪里设置
 
@@ -27,6 +27,49 @@ MCP 服务器让外部 MCP 客户端使用本机上已注册工作区中的 KT �
 | 启动、停止、查看状态 | | | `kt mcp-serve start`、`stop`、`restart`、`status` |
 | 取得连接 URL、更换其中的密钥 | | | `kt mcp-serve url`、`rotate` |
 | 加入或删除工作区 | | | `kt mcp-serve workspace` |
+
+## 连接 ChatGPT
+
+网页版 ChatGPT 通过一个公开的 HTTPS 网址连到这台电脑。以下以 ngrok 为例，它的免费方案就给每个账号一个固定网址；要用其他入口，见 [准备条件与接入模式](#准备条件与接入模式)。
+
+**在这台电脑上**
+
+1. [安装 ngrok](https://ngrok.com/download)、注册账号，并把[你的 authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) 存到这台电脑：
+
+   ```powershell
+   ngrok config add-authtoken YOUR_AUTHTOKEN
+   ```
+
+2. 在 [Domains](https://dashboard.ngrok.com/domains) 查看你的固定网址，形式像 `your-name.ngrok-free.dev`。
+3. 告诉 KT 使用哪个入口。模式是 `ngrok`，origin 是在这个网址前面加上 `https://`，后面不加任何东西。KT 会自己启动 ngrok，不需要运行 `ngrok http`：
+
+   ```powershell
+   kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-name.ngrok-free.dev
+   ```
+
+   如果回答是 `ngrok executable not found`，加上 `--ngrok-bin` 并写出这个程序的完整路径。
+
+4. 到要让 ChatGPT 工作的目录，注册它、启动，并显示连接 URL：
+
+   ```powershell
+   cd ./my-project
+   kt mcp-serve workspace add myproject .
+   kt mcp-serve start
+   kt mcp-serve url
+   ```
+
+   `start` 显示 `public=True` 就表示已就绪，否则请见 [故障排查](#故障排查)。URL 的形式为 `https://your-name.ngrok-free.dev/mcp/<密钥>`。
+
+**在 ChatGPT 中**
+
+5. 打开 [Plugins](https://chatgpt.com/plugins)，点加号按钮，再选 **Add custom MCP server**。
+6. 输入名称。在 **Connection** 下方的 **Server URL** 粘贴第 4 步的完整 URL。认证方式选 **No authentication**：密钥已经在 URL 里。
+7. 阅读警告，点 **I understand and want to continue**，再点 **Create as a plugin**，然后安装这个插件。
+8. 在对话的输入框输入 `@`，选择这个插件，然后提出要求，例如：“调用 `workspaces`，再显示 `myproject` 的 `tree`。”
+
+OpenAI 不时会改动这些菜单，目前的步骤以[他们的说明](https://developers.openai.com/api/docs/guides/custom-mcp-server)为准。在公司的 ChatGPT 工作区中，能不能添加服务器由管理员决定。
+
+持有这个 URL 的任何人都能在这台电脑上读写文件和运行命令，注册的目录以外也可以，所以要像密码一样保管。ChatGPT 默认会在使用可能造成变更的工具之前先询问。电脑开着而且服务器在运行时才能连接：电脑重启后，再运行一次 `kt mcp-serve start`，URL 不变。如果你已经用同一个 ngrok 网址[在外面使用](use-from-outside.md) KT，两者只能开一个。
 
 ## 首次接入
 
@@ -403,7 +446,7 @@ plugins: []
 | `events` | 只保留最新 2,000 条事件；用 `truncated` / `earliest_cursor` 报告淘汰情况 |
 | `conversation` | 分页读取的是可变快照；压缩或进行中的轮次可能改变偏移量 |
 
-生物会话在显式关闭、所属工作区被移除或服务器停止前保留；取消运行不会删除可供续接的历史。服务器不会连接其他 KT 进程、导入任意已保存对话，也不会在自身重启后自动恢复任务或会话。
+生物会话在显式关闭、所属工作区被移除或服务器停止前保留；取消运行不会删除可供续接的历史。服务器不会连接其他 KT 进程、导入任意已保存的会话，也不会在自身重启后自动恢复任务或会话。
 
 生物持久化使用 `<配置环境>/mcp-serve/sessions/<工作区运行时 instance_id>/` 下的普通 `.kohakutr` 文件。文件保留不代表原 MCP 句柄还能使用：这些句柄只在当前工作区运行时的生命周期内有效。
 

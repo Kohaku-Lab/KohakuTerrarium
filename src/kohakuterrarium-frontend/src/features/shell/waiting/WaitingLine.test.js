@@ -14,7 +14,7 @@ vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() }, ElMessageBox: {}
 import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"
 import RailItem from "@/features/shell/rail/RailItem.vue"
 import RailProjectRow from "@/features/shell/rail/RailProjectRow.vue"
-import { _resetWaitingForTests, useWaiting } from "@/features/shell/waiting/useWaiting"
+import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
 import { clearAttentionRegistry } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -65,7 +65,7 @@ it("a session row names who waits and the tool instead of 'running', and opens t
   await line.trigger("click")
   const tabs = useTabsStore()
   expect(tabs.activeId).toBe("attach:g1")
-  expect(useWaiting().led.value).toBe("g1")
+  expect(tabs.wantedChats.g1).toBeTruthy()
   const chat = useChatStore("g1")
   const openTab = vi.spyOn(chat, "openTab").mockImplementation(() => {})
   chat._rootSourceName = "lead"

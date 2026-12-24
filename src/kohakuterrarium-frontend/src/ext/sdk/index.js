@@ -342,10 +342,7 @@ export async function openChat({ sessionId, creatureId } = {}, { signal } = {}) 
       creatures.find((item) => (creatureId === "root" ? item.is_root : item.name === creatureId)))
   if (!instance || (creatureId && !creature)) throw new Error("Conversation is no longer available")
   const initialTab = creature ? (creature.is_root ? "root" : creature.name) : null
-  useTabsStore().openTab({
-    kind: "attach",
-    id: `attach:${sessionId}`,
-    target: sessionId,
+  void useTabsStore().openSurface(sessionId, "chat", {
     initialTab,
     config_name: instance.config_name,
   })

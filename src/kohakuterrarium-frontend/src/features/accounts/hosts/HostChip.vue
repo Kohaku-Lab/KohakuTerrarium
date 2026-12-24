@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="min-w-0 max-w-full h-7 px-1.5 -mx-1.5 rounded-md border-none flex items-center gap-2 text-xs" :class="hosts.isSameOrigin ? 'bg-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300 hover:bg-warm-300/50 dark:hover:bg-warm-700/50' : 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium hover:bg-iolite/20'" :title="t('hosts.chip', { name })" data-test="host-chip" @click="$emit('open')">
+  <button type="button" class="min-w-0 max-w-full h-7 px-1.5 -mx-1.5 rounded-md border-none flex items-center gap-2 kt-text-body" :class="hosts.isSameOrigin ? 'bg-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300 hover:bg-warm-300/50 dark:hover:bg-warm-700/50' : 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium hover:bg-iolite/20'" :title="t('hosts.chip', { name })" data-test="host-chip" @click="$emit('open')">
     <span class="shrink-0" :class="hosts.isSameOrigin ? 'i-carbon-laptop' : 'i-carbon-bare-metal-server'" />
     <span class="truncate">{{ name }}</span>
   </button>

@@ -2,9 +2,9 @@
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="gem-page">
     <header class="kt-v2-chrome shrink-0 px-4 sm:px-6 pt-3">
       <div v-if="gem" class="flex items-center gap-3 flex-wrap">
-        <GemFace :state="gem.state" :size="44" part="whole" />
+        <GemFace :look="gem.look" :state="gem.state" :size="44" :figure="72" :class="{ 'mt-4': looksShown }" />
         <div class="flex-1 min-w-40">
-          <h1 v-if="!isCompact" class="m-0 truncate text-base leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
+          <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
           <p class="m-0 kt-text-body" :class="gem.state === 'working' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-600 dark:text-warm-400'" data-test="gem-state">{{ stateText }}</p>
         </div>
         <div v-if="gem.state !== 'elsewhere'" class="flex items-center gap-1 max-md:w-full max-md:flex-wrap">
@@ -45,6 +45,7 @@ import { gemsAPI } from "@/features/gems/api"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
+import { looksShown } from "@/features/looks/store/shown"
 import { nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { whenNext } from "@/features/gems/model/times"
 import { LINK } from "@/features/gems/setup/words"

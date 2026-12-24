@@ -9,13 +9,13 @@
   <div v-else class="h-full flex flex-col">
     <TouchHeader v-if="isCompact" :root="alone" :title="title" @back="back" />
     <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="title" />
-    <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
+    <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary kt-text-body gap-2">
       <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
       <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : unsaved ? "touch.session.unsaved" : "touch.session.gone") }}</div>
       <div v-if="textWaits" class="max-w-90 px-4 text-center" data-test="attach-text-waits">{{ textWaits }}</div>
       <template v-if="waits || removed || unsaved" />
-      <button v-else-if="savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
-      <button v-else class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-retry" @click="retry">{{ t("common.retry") }}</button>
+      <button v-else-if="savedRow" class="kt-tap-around kt-text-body text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
+      <button v-else class="kt-tap-around kt-text-body text-iolite hover:underline" data-test="attach-retry" @click="retry">{{ t("common.retry") }}</button>
     </div>
   </div>
 </template>

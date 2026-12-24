@@ -16,13 +16,14 @@ const direct = (id, from, preview) => ({
   preview,
   withContent: true,
 })
-const said = (id, sender, text) => ({
+const said = (id, sender, text, answered = {}) => ({
   id,
   role: "trigger",
   channel: "team",
   content: "x",
   sender,
   triggerContent: text,
+  ...answered,
 })
 /** Its text, the parts of a row apart as they are on screen. */
 function words(wrapper) {
@@ -124,6 +125,23 @@ describe("InboundMessages", () => {
     )
     await bar.find("[role=button]").trigger("click")
     expect(bar.findAll("[data-testid=inbound-list] > div").map(words)[0]).toBe("You #team Morning.")
+  })
+
+  it("says of each message whom it answers, alone, in a closed and an open group", async () => {
+    const answers = (sender, text) => ({ replyTo: "m1", quote: { sender, sender_id: "", text } })
+    const messages = [
+      said("a", "human", "Yes, do.", answers("bob", "Shall I start?")),
+      said("b", "human", "And tell carol.", answers("human", "Morning.")),
+    ]
+    const wrapper = transcript([messages[0]])
+    expect(words(wrapper)).toBe("bob Shall I start? You #team Yes, do.")
+    await wrapper.setProps({ messages })
+    expect(words(wrapper)).toBe("You · 2 messages You And tell carol.")
+    await wrapper.find("[role=button]").trigger("click")
+    expect(wrapper.findAll("[data-testid=inbound-list] > div").map(words)).toEqual([
+      "#team bob Shall I start? Yes, do.",
+      "#team You Morning. And tell carol.",
+    ])
   })
 
   it("leaves a timer its own bar between two groups", () => {

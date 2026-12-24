@@ -4,8 +4,8 @@
   <div v-else class="h-full min-h-0 overflow-auto" :class="viewer === 'image' ? 'flex items-center justify-center bg-warm-100 dark:bg-warm-950 p-4' : ''">
     <img v-if="viewer === 'image'" :src="picture" :alt="artifact.name" class="max-w-full max-h-full object-contain rounded shadow-sm" />
     <AppFrame v-else-if="viewer === 'html' && !source" ref="frame" :html="artifact.content" :title="artifact.name" :bar="false" fill />
-    <div v-else-if="viewer === 'markdown' && !source" class="px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="artifact.content" /></div>
-    <div v-else class="px-3 py-2 text-[12px]"><MarkdownRenderer :content="fenced" /></div>
+    <div v-else-if="viewer === 'markdown' && !source" class="px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('canvas')"><MarkdownRenderer :content="artifact.content" /></div>
+    <div v-else class="px-3 py-2 kt-text-caption" :style="textZoom('canvas')"><MarkdownRenderer :content="fenced" /></div>
   </div>
 </template>
 
@@ -22,6 +22,7 @@ import { canvasPicture, provideConversationFiles } from "@/features/session/mode
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { artifactViewer } from "@/features/session/model/widgets/widgetData"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
+import { textZoom } from "@/platform/textSize/sizes"
 
 /** One canvas artifact at full size: image, widget, a pinned HTML block as a sandboxed app, rendered markdown, or highlighted code. */
 const props = defineProps({

@@ -188,10 +188,11 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
         "looks_after": [str(tmp_path)],
     }
     words = ("purpose=a=b", "slots=09:00, 18:00", "steady_minutes=30", "rhythm=patrol")
-    words += ("app_notices=off",)
+    words += ("app_notices=off", "look=jade")
     assert _run("set", "ruby", *words) == 0
     assert asked[-1][2] == {
         "purpose": "a=b",
+        "look": "jade",
         "settings": {
             "slots": ["09:00", "18:00"],
             "steady_minutes": 30,

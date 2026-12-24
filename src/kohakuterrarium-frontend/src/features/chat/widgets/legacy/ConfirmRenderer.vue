@@ -1,21 +1,21 @@
 <template>
   <div class="ui-event-card" :class="['accent-' + (spec.accent || 'warning'), { 'ui-event-done': isResolved }]">
     <div class="ui-event-header">
-      <span class="i-carbon-warning-alt text-amber text-sm" />
-      <span class="text-xs font-medium text-[var(--kg-ink-amber)]">{{ t("chat.widget.confirm") }}</span>
-      <span v-if="isResolved" class="text-[10px] text-warm-400 ml-auto">{{ resolvedLabel }}</span>
+      <span class="i-carbon-warning-alt text-amber kt-text-body" />
+      <span class="kt-text-body font-medium text-[var(--kg-ink-amber)]">{{ t("chat.widget.confirm") }}</span>
+      <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="words.prompt" class="text-sm py-2 px-1 font-medium" data-test="confirm-prompt">{{ words.prompt }}</div>
+    <div v-if="words.prompt" class="kt-text-body py-2 px-1 font-medium" data-test="confirm-prompt">{{ words.prompt }}</div>
     <div v-if="spec.detail" class="mb-2">
       <pre ref="detailEl" class="ui-event-detail" tabindex="0" data-test="confirm-detail" @scroll.passive="measure">{{ spec.detail }}</pre>
-      <div v-if="moreBelow" class="mt-1 px-1 flex items-center gap-1 text-[11px] text-amber-shadow dark:text-amber-light" data-test="confirm-detail-more"><span class="i-carbon-arrow-down" />{{ t("interaction.scrollAll") }}</div>
+      <div v-if="moreBelow" class="mt-1 px-1 flex items-center gap-1 kt-text-caption text-amber-shadow dark:text-amber-light" data-test="confirm-detail-more"><span class="i-carbon-arrow-down" />{{ t("interaction.scrollAll") }}</div>
     </div>
-    <div v-if="spec.truncated" class="mb-2 px-1 text-xs text-coral" data-test="confirm-cut">{{ t("interaction.cut") }}</div>
-    <div v-if="spec.cwd && !isResolved" class="mb-2 px-1 text-xs text-warm-500 break-words" data-test="confirm-cwd">{{ t("interaction.runsIn", { path: spec.cwd }) }}</div>
+    <div v-if="spec.truncated" class="mb-2 px-1 kt-text-caption text-coral" data-test="confirm-cut">{{ t("interaction.cut") }}</div>
+    <div v-if="spec.cwd && !isResolved" class="mb-2 px-1 kt-text-caption text-warm-500 break-words" data-test="confirm-cwd">{{ t("interaction.runsIn", { path: spec.cwd }) }}</div>
     <div v-if="!isResolved" class="flex gap-2 flex-wrap">
       <el-button v-for="opt in words.options" :key="opt.id" :type="buttonOf(opt).type" :plain="buttonOf(opt).plain" :class="buttonOf(opt).tone" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
     </div>
-    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ answerLine(widget, t) }}</div>
+    <div v-else-if="repliedActionId" class="kt-text-body text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ answerLine(widget, t) }}</div>
   </div>
 </template>
 

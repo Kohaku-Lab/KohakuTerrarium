@@ -4,7 +4,7 @@
       <button v-for="k in ['', ...KINDS]" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :aria-pressed="kind === k" :data-test="`pearl-kind-${k || 'all'}`" @click="kind = k">{{ k ? t(`pearl.kind.${k}`) : t("library.allKinds") }}</button>
     </div>
 
-    <div v-if="error" class="rounded border border-coral/40 px-3 py-2 text-[12px] text-coral" role="alert">{{ error }}</div>
+    <div v-if="error" class="rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral" role="alert">{{ error }}</div>
     <div v-else-if="!pearls.length && busy" class="pearl-library-note">{{ t("common.loading") }}</div>
     <div v-else-if="!pearls.length" class="pearl-library-note" data-test="pearl-library-empty">
       <b>{{ filtered ? t("pearl.library.noMatch") : t("pearl.empty") }}</b>
@@ -238,7 +238,7 @@ defineExpose({ load })
   border-radius: 0.5rem;
   background: none;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
   cursor: pointer;
 }
 .pearl-tile-delete:hover {
@@ -263,7 +263,7 @@ defineExpose({ load })
   gap: 0.25rem;
   padding: 1.5rem 1rem;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   text-align: center;
 }
 .pearl-library-note b {
@@ -325,7 +325,7 @@ defineExpose({ load })
   -webkit-line-clamp: 5;
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--kt-fs-caption);
   line-height: 1.5;
 }
 .pearl-tile-code {
@@ -353,7 +353,7 @@ defineExpose({ load })
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
   white-space: normal;
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
   font-weight: 600;
 }
 /* The line beside the button that deletes. */
@@ -362,6 +362,6 @@ defineExpose({ load })
 }
 .pearl-tile-words small {
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 </style>

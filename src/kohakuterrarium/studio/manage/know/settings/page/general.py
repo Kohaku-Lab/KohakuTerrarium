@@ -34,8 +34,18 @@ def _display(here: Here) -> str:
     return zoom + (f", text size {size}" if size else "")
 
 
+def _text_size(here: Here) -> str:
+    return "each browser keeps its own sizes"
+
+
 def _open_file(here: Here) -> str:
     return on_off(here.prefs.get(page.OPEN_FILE_KEY, "1") != "0")
+
+
+def _pictures(here: Here) -> str:
+    if here.prefs.get(page.PICTURES_KEY, "1") == "0":
+        return "off"
+    return f"on, {here.prefs.get(page.PICTURES_SIZE_KEY) or 'small'} in the chat"
 
 
 def _attention(here: Here) -> str:
@@ -145,6 +155,32 @@ ENTRIES = (
         host=False,
         words=("font", "bigger", "smaller", "compact"),
         write=page.DISPLAY,
+        own=True,
+    ),
+    setting(
+        "appearance",
+        "text-size",
+        "How large the text of single places is: the chat, the chat and the details in "
+        "the graph, the file tree, the content of files, documents on the canvas.",
+        _text_size,
+        "settings",
+        host=False,
+        words=("font", "bigger", "smaller", "code"),
+        own=True,
+        by_user="Each device keeps these sizes itself, so the user sets them there: in "
+        "this list, with the button at the top of the pane, or with Ctrl and the mouse "
+        "wheel over it.",
+    ),
+    setting(
+        "appearance",
+        "pictures",
+        "The figures that show in the chat and in the graph what a creature is doing, "
+        "and how large the one in the chat is.",
+        _pictures,
+        "settings",
+        host=False,
+        words=("figure", "character", "avatar", "look", "desk pet"),
+        write=page.PICTURES,
         own=True,
     ),
     setting(
