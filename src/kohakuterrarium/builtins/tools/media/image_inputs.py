@@ -9,11 +9,14 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, UnidentifiedImageError
 
 from kohakuterrarium.builtins.tools.media.svg import draw_svg
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.session.pearls.book import pearl_book
+from kohakuterrarium.utils.deferred import deferred_module
+
+PIL = deferred_module("PIL")
+Image = deferred_module("PIL.Image")
 
 MAX_INPUT_BYTES = 20 * 1024 * 1024
 MAX_INPUT_SIDE = 2048
@@ -80,7 +83,7 @@ def data_url(data: bytes, name: str) -> str:
                 buffer = io.BytesIO()
                 resized.save(buffer, format="PNG")
                 data, fmt = buffer.getvalue(), "PNG"
-    except (UnidentifiedImageError, OSError, SyntaxError) as exc:
+    except (PIL.UnidentifiedImageError, OSError, SyntaxError) as exc:
         raise ImageInputError(f"not a readable image: {name}") from exc
     return f"data:{_MIME[fmt]};base64,{base64.b64encode(data).decode('ascii')}"
 
