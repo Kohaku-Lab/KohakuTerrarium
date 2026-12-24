@@ -569,7 +569,7 @@ class TestProgStudioJourney:
             }
             assert saved_path.name in expected_saved
             close_session_index()
-            resumed = await studio.persistence.resume(saved_path)
+            resumed = await studio.persistence.resume(saved_stem)
             assert {
                 row["filename"] for row in studio.persistence.list(search="scout")
             } == expected_saved
