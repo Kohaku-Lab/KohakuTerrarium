@@ -393,6 +393,9 @@ body {
   .kt-tap :is(.kt-chat-composer__shell.is-stacked, .kt-chat-composer__toolbar) {
     column-gap: 0;
   }
+  .kt-tap .kt-chat-composer__primary.is-stop + .kt-chat-composer__primary {
+    margin-left: 8px;
+  }
   .kt-tap .el-input {
     --el-input-height: 44px;
   }

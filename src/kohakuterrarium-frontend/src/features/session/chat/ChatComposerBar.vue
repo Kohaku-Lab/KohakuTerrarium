@@ -42,7 +42,7 @@
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
       </template>
       <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /><MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" :list-id="mentionsId" @choose="pick.choose" @select="pick.selected.value = $event" /></template>
-      <template #attachment-icon="{ attachment }"><span class="shrink-0" :class="attachmentIcon(attachment)" /></template>
+      <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
       <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
       <template #file-icon><span class="i-carbon-add" /></template>
@@ -73,7 +73,7 @@ import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
-import { attachmentIcon } from "@/features/session/chat/composerAttachments"
+import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
 import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
 import QueueEdit from "@/features/session/chat/QueueEdit.vue"

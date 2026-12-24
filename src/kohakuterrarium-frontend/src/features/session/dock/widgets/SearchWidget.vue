@@ -13,15 +13,15 @@
     <div class="flex-1 min-h-0 overflow-y-auto pb-2">
       <div v-if="!searched" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.search.hint") }}</div>
       <div v-else-if="!results.length && !loading" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.search.empty") }}</div>
-      <button v-for="(r, i) in results" :key="i" class="w-full text-left px-3 py-2 enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60" :disabled="!conversationOf(r)" @click="open(r)">
+      <button v-for="(r, i) in results" :key="i" data-test="search-hit" class="w-full text-left px-3 py-2 enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60" :disabled="!conversationOf(r)" @click="open(r)">
         <div class="flex items-center gap-1.5 kt-text-micro text-warm-400">
           <span class="i-carbon-bot" /><span class="font-medium text-warm-600 dark:text-warm-300">{{ r.agent || "—" }}</span>
-          <span v-if="r.block_type">· {{ r.block_type }}</span>
+          <span v-if="r.block_type">· {{ KINDS.has(r.block_type) ? t(`widget.search.kind.${r.block_type}`) : r.block_type }}</span>
           <span v-if="r.round != null">· {{ t("widget.search.at", { round: r.round, block: r.block ?? 0 }) }}</span>
           <span class="flex-1" />
-          <span v-if="r.score != null" class="font-mono">{{ formatScore(r.score) }}</span>
+          <span v-if="r.score != null && !isCompact" class="font-mono">{{ formatScore(r.score) }}</span>
         </div>
-        <div class="mt-0.5 kt-text-body text-warm-700 dark:text-warm-200 break-words" :class="mode === 'side' ? 'line-clamp-6' : 'line-clamp-3'">{{ r.content }}</div>
+        <div class="mt-0.5 kt-text-body text-warm-700 dark:text-warm-200 break-words" :class="mode === 'side' ? 'line-clamp-6' : 'line-clamp-3'">{{ plain(r.content || "") }}</div>
       </button>
     </div>
   </div>
@@ -37,12 +37,16 @@ import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { savedSessionName } from "@/features/session/model/savedSession"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { plain } from "@/features/room/model/rows"
+import { useDensity } from "@/platform/device/useDensity"
 
-/** History search; a result opens its creature's conversation. */
+/** History search; a result opens its creature's conversation where it was said. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const MODES = ["auto", "fts", "semantic", "hybrid"]
+const KINDS = new Set(["user", "text", "tool_call", "tool_result", "trigger", "channel", "subagent"])
 const ctx = useSessionV2()
+const { isCompact } = useDensity()
 const t = useV2T()
 const query = ref("")
 const mode_ = ref("auto")
@@ -72,7 +76,9 @@ function conversationOf(r) {
 }
 
 function open(r) {
-  ctx.chat.openTab(conversationOf(r))
+  const tab = conversationOf(r)
+  if (r.round != null) ctx.chat.landing = { tab, said: { turn: r.round, text: r.content || "" } }
+  ctx.chat.openTab(tab)
   ctx.setTab("chat")
   ctx.closeWidget()
 }
