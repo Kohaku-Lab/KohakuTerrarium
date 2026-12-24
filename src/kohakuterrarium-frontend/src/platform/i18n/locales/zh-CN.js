@@ -569,6 +569,8 @@ export default {
   "chat.processingRecoveryBg": "KohakUwUing... (模型连接恢复中… + {n} 个后台任务)",
   "chat.processingRetry": "KohakUwUing... (等待重试…)",
   "chat.processingRetryBg": "KohakUwUing... (等待重试… + {n} 个后台任务)",
+  "chat.processingLoading": "KohakUwUing... (服务器正在加载模型…)",
+  "chat.processingLoadingBg": "KohakUwUing... (服务器正在加载模型… + {n} 个后台任务)",
   "chat.processingStreaming": "KohakUwUing...（生成中）",
   "chat.processingStreamingBg": "KohakUwUing...（生成中 + {n} 个后台任务）",
   "chat.writingCanvas": "正在写画布上的内容… {size}",

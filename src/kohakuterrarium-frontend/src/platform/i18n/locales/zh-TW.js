@@ -568,6 +568,8 @@ export default {
   "chat.processingRecoveryBg": "KohakUwUing... (模型連線恢復中… + {n} 個背景任務)",
   "chat.processingRetry": "KohakUwUing... (等待重試…)",
   "chat.processingRetryBg": "KohakUwUing... (等待重試… + {n} 個背景任務)",
+  "chat.processingLoading": "KohakUwUing... (伺服器正在載入模型…)",
+  "chat.processingLoadingBg": "KohakUwUing... (伺服器正在載入模型… + {n} 個背景任務)",
   "chat.processingStreaming": "KohakUwUing...（生成中）",
   "chat.processingStreamingBg": "KohakUwUing...（生成中 + {n} 個背景任務）",
   "chat.writingCanvas": "正在寫畫布上的內容… {size}",

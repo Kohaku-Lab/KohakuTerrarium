@@ -489,6 +489,9 @@ export default {
   "chat.processingRecoveryBg": "KohakUwUing... (モデル接続を復旧中… + バックグラウンド{n}件)",
   "chat.processingRetry": "KohakUwUing... (再試行を待機中…)",
   "chat.processingRetryBg": "KohakUwUing... (再試行を待機中… + バックグラウンド{n}件)",
+  "chat.processingLoading": "KohakUwUing... (サーバーがモデルを読み込み中…)",
+  "chat.processingLoadingBg":
+    "KohakUwUing... (サーバーがモデルを読み込み中… + バックグラウンド{n}件)",
   "chat.processingStreaming": "KohakUwUing... (ストリーミング中)",
   "chat.processingStreamingBg": "KohakUwUing... (ストリーミング中 + バックグラウンド{n}件)",
   "chat.writingCanvas": "キャンバスに書き込み中… {size}",

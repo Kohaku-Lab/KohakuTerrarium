@@ -52,6 +52,7 @@ TEXTS: dict[str, str] = {
     "check.program.running": "{program} wird gefragt",
     "check.credentials.running": "Anmeldung wird gelesen",
     "check.service.running": "{provider} wird kontaktiert",
+    "check.service.loading": "{provider} ist da und lädt noch sein Modell",
     "check.answer.running": "Warten auf die Antwort von {model}",
     "check.answer.loading": "Warten auf {model}. Ein Modell, das erst geladen wird, kann eine Minute brauchen.",
     # Sign-in
@@ -64,6 +65,14 @@ TEXTS: dict[str, str] = {
     "done.connected": "Verbunden. Neue Sitzungen verwenden {model}.",
     "done.creature": "Verbunden. Neue Sitzungen beginnen mit der Kreatur {creature}.",
     "note.small_context": "{model} läuft mit Platz für nur {tokens} Tokens. Am besten arbeitet KT mit 32.000 oder mehr. Bei Ollama OLLAMA_CONTEXT_LENGTH=32768 setzen und neu starten.",
+    "note.address": "Die Adresse ist {address}.",
+    "note.no_tools": "{model} kann auf diesem Server keine Werkzeuge aufrufen, eine Kreatur könnte also nur reden. Wähle ein anderes Modell oder starte den Server mit Werkzeugen: llama.cpp mit --jinja, vLLM mit --enable-auto-tool-choice.",
+    # A look at a saved provider
+    "look.ok": "{provider} antwortet, Modelle: {count}",
+    "look.no_list": "{provider} antwortet, nennt aber seine Modelle nicht. Gib ihre Namen genau so ein, wie er sie schreibt.",
+    "look.no_model": "{provider} hat kein Modell namens {model}",
+    "look.near": "Vorhanden: {models}",
+    "look.corrected": "Die Adresse wurde ergänzt: {address}",
     # Problems
     "problem.key_rejected.title": "{provider} nimmt diesen Schlüssel nicht an",
     "problem.key_rejected.cause": "Oft fehlen ein paar Zeichen, oder der Schlüssel wurde gelöscht.",
@@ -111,6 +120,8 @@ TEXTS: dict[str, str] = {
     "problem.login_missing.cause": "Die Anmeldedatei ist leer, oder das Programm wurde abgemeldet.",
     "problem.address_invalid.title": "Das ist keine brauchbare Adresse",
     "problem.address_invalid.cause": "Sie sollte aussehen wie http://192.168.1.5:8000/v1, ohne Namen oder Passwort darin.",
+    "problem.address_wrong.title": "Unter {address} antwortet kein Modelldienst",
+    "problem.address_wrong.cause": "Dort ist etwas, aber es kennt keine Anfragen an ein Modell. Kopiere die Base-URL von der Seite deines Anbieters; oft endet sie auf /v1.",
     "problem.port_in_use.title": "Port {port} ist belegt",
     "problem.port_in_use.cause": "KT läuft dort schon, oder ein anderes Programm benutzt ihn.",
     "problem.config_damaged.title": "Die Einstellungsdatei ist nicht lesbar",

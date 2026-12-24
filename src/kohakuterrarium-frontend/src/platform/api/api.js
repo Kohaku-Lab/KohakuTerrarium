@@ -1646,6 +1646,16 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
+  /** Whether the address and key of a provider, and its `model`, are right; null when it has no address. */
+  async lookAtBackend(name, model = "") {
+    const url = `/settings/backends/${encodeURIComponent(name)}/look`
+    const { data } = await api.post(
+      url,
+      { model },
+      { params: { lang: useLocaleStore().locale }, timeout: LLM_CALL_TIMEOUT_MS },
+    )
+    return data.look
+  },
   /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
   async deleteBackend(name, { presets = false } = {}) {
     const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {

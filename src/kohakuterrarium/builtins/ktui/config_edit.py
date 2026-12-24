@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.builtins.ktui.words import many, reason_of, say
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
@@ -251,8 +252,9 @@ class ConfigEdit:
             preserve_api_dialect=True,
         )
         shell.app.notify(say("provider {new} saved", new=new), "success")
-        if backend is None and not get_existing_key(new):
-            await shell.sign_in.key(new)
+        keyless = backend is None and not get_existing_key(new)
+        if not (keyless and await shell.sign_in.key(new)):
+            shell.spawn(tell_look(shell, new))
         return new
 
     async def _delete_provider(self, name: str) -> None:
@@ -490,6 +492,7 @@ class ConfigEdit:
             ),
             "success",
         )
+        shell.spawn(tell_look(shell, updated.provider, updated.model))
 
     # -- MCP ------------------------------------------------------------
 

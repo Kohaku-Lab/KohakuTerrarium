@@ -6,8 +6,10 @@ import pytest
 
 import kohakuterrarium.builtins.ktui.sign_in as mod
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
+from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.llm.profiles.resolve import load_backends, load_presets
+from tests.helpers.fake_model_server import fake_model_server
 
 
 class _Node:
@@ -26,12 +28,16 @@ class _Shell:
         self.asked: list[object] = []
         self.said: list[tuple[str, str]] = []
         self.copied: list[str] = []
+        self.left: list[asyncio.Future] = []
         self.node = _Node()
         self.app = self.forms = self
         self.config_edit = ConfigEdit(self)
         self.sign_in = mod.SignIn(self)
 
-    def notify(self, text, level):
+    def spawn(self, work):
+        self.left.append(asyncio.ensure_future(work))
+
+    def notify(self, text, level, seconds=0):
         self.said.append((text, level))
 
     def copy(self, text):
@@ -78,10 +84,20 @@ async def test_leaving_either_question_saves_nothing(answers):
 
 
 async def test_another_server_is_described_then_keyed_then_given_a_model():
-    server = {"name": "mine", "base_url": "https://mine.example/v1"}
-    shell = _Shell(mod.ANOTHER, server, "sk-mine", {"name": "big", "model": "big-1"})
-    assert await shell.sign_in.choose()
-    assert load_backends()["mine"].base_url == "https://mine.example/v1"
+    big = {"name": "big", "model": "big-1"}
+    with fake_model_server() as fake:
+        fake.key, fake.models = "sk-other", ["big-1"]
+        # Typed without its /v1, and with the key of somebody else.
+        typed = {"name": "mine", "base_url": fake.base_url.removesuffix("/v1")}
+        shell = _Shell(mod.ANOTHER, typed, "sk-mine", big)
+        assert await shell.sign_in.choose()
+        await asyncio.gather(*shell.left)
+        told = [text for text, level in shell.said if level == "error"]
+        assert any("does not accept this key" in text for text in told)
+        fake.key = "sk-mine"
+        await tell_look(shell, "mine")
+        assert shell.said[-1][1] == "success"
+        assert load_backends()["mine"].base_url == fake.base_url
     assert get_api_key("mine") == "sk-mine"
     assert load_presets()[("mine", "big")].model == "big-1"
 

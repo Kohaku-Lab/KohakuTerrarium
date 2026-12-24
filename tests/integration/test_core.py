@@ -2303,13 +2303,14 @@ class TestCoreIntegration:
         fires ``_maybe_trigger_compact`` and ``_check_termination`` every
         iteration.
         """
+        counted = {"prompt_tokens": 10, "completion_tokens": 2}
         creature, recorder = make_creature(
             script=[
-                ScriptEntry("answer one", match="one"),
-                ScriptEntry("answer two", match="two"),
-                ScriptEntry("answer three", match="three"),
-                ScriptEntry("answer four", match="four"),
-                ScriptEntry("ALL DONE now", match="five"),
+                ScriptEntry("answer one", match="one", usage=counted),
+                ScriptEntry("answer two", match="two", usage=counted),
+                ScriptEntry("answer three", match="three", usage=counted),
+                ScriptEntry("answer four", match="four", usage=counted),
+                ScriptEntry("ALL DONE now", match="five", usage=counted),
             ],
             # Tiny budget so a few hundred tokens trips the threshold.
             compact={
@@ -2677,7 +2678,7 @@ class TestCoreIntegration:
         # the deadline sealed the conversation: nothing may splice or persist.
         sealed_creature, _ = make_creature(
             script=[
-                ScriptEntry(f"sealed answer {word}", match=word)
+                ScriptEntry(f"sealed answer {word}", match=word, usage=counted)
                 for word in ("one", "two", "three", "four", "five")
             ],
             compact={

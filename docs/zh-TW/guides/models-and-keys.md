@@ -29,6 +29,34 @@ tags:
 
 啟用[帳戶](authentication.md)時，只有管理員看得到「供應商」與「模型」。KT 有[多台機器](laboratory.md)時，「供應商」裡的 **管理位置** 決定你改的是哪一台的金鑰。
 
+## 你手上有的是哪一種
+
+### 訂閱
+
+ChatGPT、Grok、Kimi Code、GLM Coding 與 OpenCode Go 都不用填位址。ChatGPT：`kt login codex`，或在「設定 → **供應商**」按**登入**。Grok：KT 使用 Grok CLI 的登入。其他幾家在自己的頁面給你金鑰，填在它的名字旁邊。Claude 與 Antigravity 透過套件 `kt-claude-code` 與 `kt-agy` 使用。訂閱還剩多少，在「設定 → **帳戶**」。
+
+### OpenRouter
+
+一把金鑰就能用許多公司的模型。在**設定與導覽**裡到 OpenRouter 的頁面登入，KT 會自己拿到金鑰；也可以在 **OpenRouter** 那一列輸入金鑰。然後在「設定 → **模型** → **新增模型**」選模型。
+
+### 有位址和金鑰的其他供應商
+
+DeepSeek 與 Qwen 已經在供應商清單裡，直接輸入金鑰。其他的在「設定 → **供應商**」按**新增供應商**：
+
+1. 取一個名字，填入供應商頁面上的 *base URL*。Kimi：`https://api.moonshot.ai/v1`；GLM：`https://api.z.ai/api/paas/v4`；Mistral：`https://api.mistral.ai/v1`；SiliconFlow：`https://api.siliconflow.com/v1`。類型保持 `openai`，除非供應商說這個位址是給 Anthropic 用戶端的。
+2. 設定金鑰。KT 接著讀取模型清單，在供應商下面說明位址與金鑰對不對；按**測試**會再檢查一次。過程不會詢問模型，所以不花錢。位址只少了結尾（例如 `/v1`）時會自動補上。
+3. 在「設定 → **模型**」新增模型。供應商沒有這個名稱的模型時，KT 會說出來，並列出最接近的幾個。
+
+每家服務接受的內容不太一樣。KT 從第一次被拒絕學會，然後自己接著做。
+
+### 自己電腦上的模型
+
+先啟動伺服器；**設定與導覽**會自己找到這台電腦上的 Ollama、LM Studio、vLLM 與 llama.cpp。在別台電腦上的，請在那裡輸入位址，例如 `http://192.168.1.5:8000/v1`。
+
+- **空間。** 生物需要 32,000 個 token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：載入模型時的上下文長度；vLLM：`--max-model-len`。
+- **工具。** 沒有工具，生物只能聊天。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，加上模型的 `--tool-call-parser`；Ollama：選標有 *tools* 的模型。
+- **載入。** 伺服器還在載入模型時，生物會等待，聊天裡也會說明。
+
 ## 生物使用哪個模型
 
 依序採用第一個有設定的：

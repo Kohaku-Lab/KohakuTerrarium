@@ -34,7 +34,8 @@ class ConnectRequest:
 class Target:
     """Where the check goes and what is saved once it succeeded.
 
-    ``login`` names the other application whose login is used.
+    ``login`` names the other application whose login is used; ``elsewhere`` are
+    other places where the service of a typed address may be.
     """
 
     provider: str
@@ -44,6 +45,7 @@ class Target:
     login: str = ""
     signed_in: bool = False
     starts_program: bool = False
+    elsewhere: tuple["Target", ...] = ()
 
     def __repr__(self) -> str:
         return f"Target(provider={self.provider!r}, base_url={self.base_url!r})"

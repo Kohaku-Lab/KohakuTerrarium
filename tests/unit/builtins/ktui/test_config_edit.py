@@ -24,6 +24,11 @@ from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 
 
+def _left(work):
+    """Nobody waits for what a form leaves running."""
+    work.close()
+
+
 @pytest.mark.parametrize("confirm", [False, True])
 async def test_catalog_action_respects_confirmation_and_preserves_existing(
     monkeypatch, confirm
@@ -48,6 +53,7 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
     shell = SimpleNamespace(
         panel=AsyncMock(side_effect=["opencode-go", "catalog-model", confirm]),
         app=Mock(),
+        spawn=_left,
     )
     edit = ConfigEdit(shell)
     await edit.act(row["value"].removeprefix("cfg:"))
@@ -117,6 +123,7 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
             )
         ),
         app=Mock(),
+        spawn=_left,
     )
     await ConfigEdit(shell).model("openai/wide")
     saved = load_presets()[(destination, new_name)]
@@ -162,7 +169,9 @@ async def test_the_model_form_asks_for_what_the_chosen_provider_sends(provider, 
         questions.append(name)
         return answers.get(name, "")
 
-    shell = SimpleNamespace(mode="inline", panel=panel, app=Mock(), size=(100, 30))
+    shell = SimpleNamespace(
+        mode="inline", panel=panel, app=Mock(), spawn=_left, size=(100, 30)
+    )
     shell.forms = Forms(shell)
     await ConfigEdit(shell).model("openai/mine")
     shown = {"max_output", "temperature", "reasoning_effort", "service_tier"}
@@ -184,7 +193,9 @@ async def test_a_model_whose_provider_is_gone_gets_another_one():
         assert "max_output" in [f["name"] for f in shown]
         return {f["name"]: f["value"] for f in shown} | {"provider": "openai"}
 
-    shell = SimpleNamespace(panel=AsyncMock(return_value="edit"), app=Mock())
+    shell = SimpleNamespace(
+        panel=AsyncMock(return_value="edit"), app=Mock(), spawn=_left
+    )
     shell.forms = SimpleNamespace(ask=ask)
     await ConfigEdit(shell).model("shop/mine")
     assert load_presets()[("openai", "mine")].max_output == 7000
@@ -207,6 +218,7 @@ async def test_provider_edit_preserves_compatible_dialect(transport):
             )
         ),
         app=Mock(),
+        spawn=_left,
     )
     await ConfigEdit(shell).provider("relay")
     saved = load_backends()["relay"]
@@ -239,7 +251,7 @@ async def test_what_a_form_cannot_take_is_said_beside_its_field():
         {"name": "two words"}, {"name": "openai"}, {"name": "mine", "base_url": "x"}
     )
     shell = SimpleNamespace(
-        forms=forms, app=Mock(), sign_in=SimpleNamespace(key=AsyncMock())
+        forms=forms, app=Mock(), spawn=_left, sign_in=SimpleNamespace(key=AsyncMock())
     )
     edit = ConfigEdit(shell)
     assert await edit.provider("") == "mine"
@@ -277,7 +289,9 @@ async def test_what_a_form_cannot_take_is_said_beside_its_field():
 async def test_deleting_a_provider_offers_its_presets_too(answer, there, kept):
     save_backend(LLMBackend("relay", "openai"))
     save_profile(LLMPreset("fast", "m1", "relay"))
-    shell = SimpleNamespace(panel=AsyncMock(side_effect=["delete", answer]), app=Mock())
+    shell = SimpleNamespace(
+        panel=AsyncMock(side_effect=["delete", answer]), app=Mock(), spawn=_left
+    )
     await ConfigEdit(shell).act("provider:relay")
     asked = shell.panel.await_args_list[1].args[0]
     assert "Its models: fast" in asked.title
@@ -291,7 +305,9 @@ async def test_deleting_a_provider_offers_its_presets_too(answer, there, kept):
 
 async def test_a_provider_without_presets_is_a_plain_question():
     save_backend(LLMBackend("relay", "openai"))
-    shell = SimpleNamespace(panel=AsyncMock(side_effect=["delete", True]), app=Mock())
+    shell = SimpleNamespace(
+        panel=AsyncMock(side_effect=["delete", True]), app=Mock(), spawn=_left
+    )
     await ConfigEdit(shell).act("provider:relay")
     assert shell.panel.await_args_list[1].args[0].question == "Delete provider relay?"
     assert "relay" not in load_backends()

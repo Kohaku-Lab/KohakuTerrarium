@@ -6,8 +6,8 @@ from typing import Any
 
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.output.router.turn import fails_turn
 
-_ERROR_KINDS = ("processing_error", "turn_error")
 _TOOL_KINDS = ("tool_start", "tool_done", "tool_error")
 
 
@@ -116,7 +116,8 @@ class TurnCapture(BaseOutputModule):
         self._said.note(activity.kind, activity.metadata)
         # A creature that reached one of its limits has given this answer all the same.
         ended = activity.metadata.get("creature_ended")
-        if activity.kind in _ERROR_KINDS and self.error is None and not ended:
+        fault = fails_turn(activity.kind, activity.metadata | {"stopped": False})
+        if fault and self.error is None and not ended:
             self.error = activity.detail or activity.kind
             self.error_details = dict(activity.metadata)
             self.stopped = bool(activity.metadata.get("stopped"))

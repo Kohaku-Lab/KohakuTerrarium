@@ -4,6 +4,7 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import ExitStack
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
@@ -20,6 +21,7 @@ from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
+from kohakuterrarium.studio.setup.connect.locate import locate
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.programs import (
     check_program,
@@ -169,10 +171,17 @@ class Attempt:
 
             self._say("notice", "notice.request", provider=name)
             self._check("service", "running", provider=name)
+            typed = target
+            target, models = await locate(
+                typed, lambda: self._check("service", "loading", provider=name)
+            )
+            if target is not typed:
+                trials.enter_context(trial_key(target.provider, target.key))
             with model_trial("", target.backend):
-                models = await check.reach(target)
                 choice = check.choose(target, wanted, models)
             self._check("service", "ok", provider=name)
+            if target is not typed:
+                self._say("note", "note.address", address=target.base_url)
             if isinstance(choice, list):
                 self._emit(
                     "models", models=choice, title=message("models.choose", self._lang)
@@ -183,9 +192,10 @@ class Attempt:
             loading = is_local_endpoint(target.base_url)
             self._check("answer", "loading" if loading else "running", model=model)
             preset = choice.preset if choice.new else None
+            tools = True
             with model_trial(choice.identifier, target.backend, preset):
                 try:
-                    await check.answer(target, choice)
+                    tools = await check.answer(target, choice)
                 except SetupProblem as failed:
                     if failed.problem.id != "limit_used":
                         self._offer_models(failed, models or [])
@@ -197,6 +207,8 @@ class Attempt:
         await asyncio.to_thread(_save, target, choice)
         await asyncio.to_thread(state.update, creature="")
         await asyncio.to_thread(approvals.decide)
+        if not tools:
+            self._say("note", "note.no_tools", model=model)
         if 0 < room < check.SMALL_CONTEXT:
             self._say("note", "note.small_context", model=model, tokens=f"{room:,}")
         self._emit(
@@ -330,10 +342,12 @@ def _from_key(request: ConnectRequest) -> Target:
 
 def _from_address(request: ConnectRequest) -> Target:
     api = request.api or address.api_of(request.base_url)
-    base_url = address.normalize(request.base_url, api)
-    backend = address.backend_for(base_url, request.provider, APIS[api])
-    key = request.key.strip() or stored_key(backend.name) or address.NO_KEY
-    return Target(backend.name, base_url, backend, key)
+    found = []
+    for base_url in address.places(request.base_url, api):
+        backend = address.backend_for(base_url, request.provider, APIS[api])
+        key = request.key.strip() or stored_key(backend.name) or address.NO_KEY
+        found.append(Target(backend.name, base_url, backend, key))
+    return replace(found[0], elsewhere=tuple(found[1:]))
 
 
 def _save(target: Target, choice: check.Choice) -> None:
