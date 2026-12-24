@@ -1,12 +1,25 @@
 """Why a Gem wakes up and why a wake did not finish, in words and as kinds."""
 
+import re
+from collections.abc import Iterable
+from typing import Any
+
 from kohakuterrarium.llm.deferred_provider import NO_USABLE_MODEL
 from kohakuterrarium.studio.gems.rhythm import plan
+from kohakuterrarium.studio.manage.look import cut
 
 ASKED = "the user woke you"
-NEWS = "something happened, see below"
+CHAT = "somebody wrote to you in a chat, see below"
 LETTER = "a creature wrote to you, see below"
 WROTE = "a creature wrote to you meanwhile"
+# What became of a session, followed by the names of the sessions it became.
+_SESSIONS = {
+    "ended": "a session has finished: ",
+    "failed": "a session has failed: ",
+    "asks": "a session asks something: ",
+}
+NAMED = 3
+NAME_CHARS = 60
 # Not a reason to wake: what the diary says of a turn that was no wake.
 TALKED = "in a conversation"
 
@@ -26,12 +39,36 @@ _WHY = {
     plan.STEADY: "list",
     plan.GIVEN: "given",
     ASKED: "asked",
-    NEWS: "news",
+    CHAT: "chat",
     LETTER: "letter",
     WROTE: "letter",
     TALKED: "talk",
 }
 _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
+_CODE = re.compile(r"Error code: (\d{3})")
+_LIMIT = ("rate limit", "rate_limit", "usage limit", "usage_limit", "quota")
+_AWAY = ("connect", "timed out", "timeout", "reachable", "overloaded")
+
+
+def is_letter(entry: dict[str, Any]) -> bool:
+    """Whether a creature wrote it to the Gem; words of a chat group are none."""
+    return entry["kind"] == "message" and not entry.get("place")
+
+
+def heard(news: Iterable[dict[str, Any]]) -> list[str]:
+    """The reasons that ``news`` gives: who wrote, and what became of which sessions."""
+    news = list(news)
+    written = {is_letter(entry) for entry in news if entry["kind"] == "message"}
+    reasons = [
+        text for text, letter in ((LETTER, True), (CHAT, False)) if letter in written
+    ]
+    for kind, words in _SESSIONS.items():
+        about = [e["title"] or e["session"] for e in news if e["kind"] == kind]
+        names = list(dict.fromkeys(cut(name, NAME_CHARS) for name in about))
+        if names:
+            more = f" +{len(names) - NAMED}" if len(names) > NAMED else ""
+            reasons.append(words + ", ".join(names[:NAMED]) + more)
+    return reasons
 
 
 def why(reason: str) -> dict[str, str]:
@@ -41,29 +78,48 @@ def why(reason: str) -> dict[str, str]:
     if reason.startswith(plan.CHOSEN):
         text = reason.removeprefix(plan.CHOSEN)
         return {"kind": "chosen", "text": "" if text == plan.NO_REASON else text}
+    for kind, words in _SESSIONS.items():
+        if reason.startswith(words):
+            return {"kind": kind, "text": reason.removeprefix(words)}
     _item, due, what = reason.partition(plan.DUE)
     return {"kind": "item", "text": what} if due else {"kind": "other", "text": reason}
 
 
 def trouble(error: str) -> dict[str, str] | None:
-    """What kept a wake from its end, as ``kind`` and ``text`` like :func:`why`."""
+    """What kept a wake from its end, as ``kind`` and, of an error, its own ``text``."""
     if not error:
         return None
-    kind = _TROUBLE.get(error, "other")
+    if error in _TROUBLE:
+        return {"kind": _TROUBLE[error], "text": ""}
     if error.startswith(NO_USABLE_MODEL):
-        kind = "model"
-    return {"kind": kind, "text": error if kind == "other" else ""}
+        return {"kind": "model", "text": ""}
+    return {"kind": _kind_of(error), "text": error}
+
+
+def _kind_of(error: str) -> str:
+    """Whether the model is away, at its limit or refuses the login, else ``other``."""
+    said, found = error.lower(), _CODE.search(error)
+    code = int(found[1]) if found else 0
+    if code in (401, 403):
+        return "key"
+    if code == 429 or any(word in said for word in _LIMIT):
+        return "limit"
+    if code >= 500 or not code and any(word in said for word in _AWAY):
+        return "away"
+    return "other"
 
 
 __all__ = [
     "ASKED",
+    "CHAT",
     "CUT",
     "LETTER",
-    "NEWS",
     "OUTSIDE",
     "TALKED",
     "TOO_LONG",
     "WROTE",
+    "heard",
+    "is_letter",
     "trouble",
     "why",
 ]

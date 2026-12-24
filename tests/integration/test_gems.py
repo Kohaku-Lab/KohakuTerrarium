@@ -242,7 +242,9 @@ class TestGemsIntegration:
         await life.pass_time(60)
         began, news = life.wakes(start)
         assert [d["do"] for d in began["did"]] == ["started", "started"]
-        assert news["reasons"] == ["something happened, see below"]
+        (reason,) = news["reasons"]
+        assert reason.startswith("a session has finished: ")
+        assert "Sum" in reason and "Count" in reason
         read = next(text for text in minds.read[::-1] if "What happened" in text)
         assert read.count("has finished its turn") == 2
         assert "Work finished: 42." in read and "Mine" not in read

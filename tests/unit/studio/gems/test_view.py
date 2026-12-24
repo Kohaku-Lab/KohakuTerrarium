@@ -7,7 +7,15 @@ from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.gems.rhythm.plan import causes
-from kohakuterrarium.studio.gems.talk.reasons import ASKED, CUT, trouble, why
+from kohakuterrarium.studio.gems.talk.reasons import (
+    ASKED,
+    CHAT,
+    CUT,
+    LETTER,
+    heard,
+    trouble,
+    why,
+)
 from kohakuterrarium.studio.gems.view import diary_entry
 
 DAY = 86400.0
@@ -33,6 +41,46 @@ def test_every_reason_of_the_plan_has_a_kind(chosen):
 def test_a_reason_nobody_knows_keeps_its_words():
     assert why(ASKED) == {"kind": "asked", "text": ""}
     assert why("something else") == {"kind": "other", "text": "something else"}
+
+
+def test_news_is_told_by_what_happened_and_where():
+    def news(kind, title="", **more):
+        return {"kind": kind, "title": title, "session": "s", **more}
+
+    told = [
+        news("ended", "Fix the sum"),
+        news("ended", "Fix the sum"),
+        news("ended"),
+        news("asks", "Which: a, or b?"),
+        news("failed", "x" * 300),
+        news("message"),
+        news("message", place="discord:1"),
+    ]
+    reasons = heard(told)
+    assert reasons[:2] == [LETTER, CHAT]
+    kinds = {w["kind"]: w["text"] for w in map(why, reasons)}
+    assert set(kinds) == {"letter", "chat", "ended", "asks", "failed"}
+    assert kinds["ended"] == "Fix the sum, s" and kinds["asks"] == "Which: a, or b?"
+    assert len(kinds["failed"]) < 100
+    (many,) = heard([news("ended", f"no {n}") for n in range(9)])
+    assert why(many)["text"] == "no 0, no 1, no 2 +6"
+
+
+@pytest.mark.parametrize(
+    "error, kind",
+    [
+        ("Connection error.", "away"),
+        ("Connection refused", "away"),
+        ("Request timed out.", "away"),
+        ("Error code: 529 - {'error': 'Overloaded'}", "away"),
+        ("Error code: 429 - {'error': {'code': 'insufficient_quota'}}", "limit"),
+        ("Rate limit reached for the model", "limit"),
+        ("Error code: 401 - {'error': 'bad key'}", "key"),
+        ("Error code: 400 - {'error': 'no such field'}", "other"),
+    ],
+)
+def test_an_error_of_the_model_has_a_kind_and_keeps_its_words(error, kind):
+    assert trouble(error) == {"kind": kind, "text": error}
 
 
 def test_what_stopped_a_wake_is_told_as_its_kind():
