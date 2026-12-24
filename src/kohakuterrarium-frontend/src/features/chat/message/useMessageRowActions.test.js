@@ -422,7 +422,10 @@ describe("useMessageRowActions order-preserving save", () => {
     expect(source[1].text).toBe("hello")
   })
 
-  it("fits a photo over the limit into the edited message", async () => {
+  it.each([
+    ["added", {}, -1],
+    ["put in the place of a picture", { editTarget: "0" }, 0],
+  ])("fits a photo over the limit that is %s", async (_, dataset, place) => {
     const editMessage = vi.fn(async () => ({ ok: true }))
     const message = partsMessage(originalParts)
     const { api } = mountActions({ message, editMessage, messagesByTab: { main: [message] } })
@@ -432,9 +435,10 @@ describe("useMessageRowActions order-preserving save", () => {
     fitPicture.mockResolvedValue(small)
 
     api.startEdit()
-    await api.onEditFileChange({ target: { files: [photo] } }, "image")
+    await api.onEditFileChange({ target: { files: [photo], dataset } }, "image")
     await api.confirmEdit()
-    expect(editMessage.mock.calls[0][1].at(-1)).toMatchObject({
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(editMessage.mock.calls[0][1].at(place)).toMatchObject({
       type: "image_url",
       image_url: { url: `data:image/jpeg;base64,${btoa("s")}` },
     })
