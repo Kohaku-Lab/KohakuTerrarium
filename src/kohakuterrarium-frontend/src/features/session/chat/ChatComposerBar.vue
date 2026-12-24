@@ -36,7 +36,7 @@
       <template #toolbar>
         <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 text-warm-500" :disabled="movePending" />
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" @stop="stopGuest" @leave="removeGuest" />
-        <PhoneModelChip v-else-if="isCompact" />
+        <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
         <span class="flex-1" />
@@ -52,7 +52,7 @@
       <template #compact-icon><span class="i-carbon-collapse-all" /></template>
       <template #clear-icon><span class="i-carbon-clean" /></template>
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
-      <template #send-icon><span class="i-carbon-send" /></template>
+      <template #send-icon><span class="i-carbon-send points-right" /></template>
     </ChatComposer>
     <StickerPicker v-if="choosing" @send="(text) => composer.sendBeside(text, [])" @close="choosing = false" />
     <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />

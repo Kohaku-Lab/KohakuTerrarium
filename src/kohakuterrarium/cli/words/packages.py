@@ -207,12 +207,26 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{source}이(가) 응답하지 않고 저장된 목록도 없습니다.",
         "{source} hat nicht geantwortet, und eine gespeicherte Liste gibt es nicht.",
     ),
-    "Cannot install from: {source}. Provide a git URL or local directory path.": (
+    "Cannot install from: {source}. Give @name for the marketplace, a git address, or a folder.": (
         "無法從「{source}」安裝。請用 @名稱、git 位址，或一個資料夾",
         "无法从“{source}”安装。请用 @名称、git 地址，或一个文件夹",
         "「{source}」からはインストールできません。@名前、git のアドレス、フォルダーのどれかを指定してください",
         "'{source}'에서는 설치할 수 없습니다. @이름, git 주소 또는 폴더를 쓰세요",
         "Aus '{source}' lässt sich nichts installieren. Nutze @Name, eine git-Adresse oder einen Ordner",
+    ),
+    "`{key}` in kohaku.yaml is a key KT does not know; did you mean `{meant}`?": (
+        "KT 不認得 kohaku.yaml 裡的 `{key}`；你是不是要寫 `{meant}`？",
+        "KT 不认得 kohaku.yaml 里的 `{key}`；你是不是要写 `{meant}`？",
+        "kohaku.yaml の `{key}` は KT の知らないキーです。`{meant}` のことですか？",
+        "kohaku.yaml의 `{key}`은(는) KT가 모르는 키입니다. `{meant}`을(를) 쓰려던 것인가요?",
+        "Den Schlüssel `{key}` in kohaku.yaml kennt KT nicht; meintest du `{meant}`?",
+    ),
+    "KT finds nothing to use in {path}: a package has a kohaku.yaml that lists its tools and plugins, or a folder creatures/ or terrariums/": (
+        "{path} 裡沒有 KT 能用的東西：套件要有列出工具和外掛的 kohaku.yaml，或 creatures/、terrariums/ 資料夾",
+        "{path} 里没有 KT 能用的东西：包要有列出工具和插件的 kohaku.yaml，或 creatures/、terrariums/ 文件夹",
+        "{path} に KT が使えるものがありません。パッケージには、ツールやプラグインを並べた kohaku.yaml か、creatures/ または terrariums/ フォルダーが必要です",
+        "{path}에 KT가 쓸 것이 없습니다. 패키지에는 도구와 플러그인을 적은 kohaku.yaml이나 creatures/ 또는 terrariums/ 폴더가 있어야 합니다",
+        "In {path} findet KT nichts zum Benutzen: Ein Paket hat eine kohaku.yaml, die Werkzeuge und Plugins nennt, oder einen Ordner creatures/ oder terrariums/",
     ),
     "Cannot install a marketplace spec as editable; use `kt install -e <local-path>` instead": (
         "-e 只能用在這台電腦上的資料夾：kt install -e <資料夾>",

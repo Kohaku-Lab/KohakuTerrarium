@@ -126,7 +126,7 @@ function tokenize(text, loose = false) {
           while (j < n && isDigit(text[j])) j += 1
         }
       }
-      tokens.push(["num", Number(text.slice(i, j))])
+      tokens.push(["num", finite(Number(text.slice(i, j)))])
       i = j
     } else if (ch === '"' || ch === "'" || ch === "`") {
       const j = stringEnd(text, i, n, loose)
@@ -354,7 +354,7 @@ class Parser {
       let name = tv
       if (name === "Math" && this.at("op", ".")) {
         this.take()
-        name = this.take()[1]
+        name = this.expect("name")[1]
       }
       if (!this.at("op", "(")) return ["name", name]
       const called = Object.hasOwn(FUNCTIONS, name)

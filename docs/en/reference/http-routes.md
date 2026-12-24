@@ -499,6 +499,9 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/auth/access` | Whether the caller's account is limited, and then the folders open to it. |  |
+| `GET /api/auth/accounts` | Whether people have accounts here, and the administrators, the oldest first. |  |
+| `POST /api/auth/accounts/off` | Have nobody log in any more. |  |
+| `POST /api/auth/accounts/on` | Have everybody log in from now on, and log the administrator in. | `{username*, password*, client_kind}` |
 | `PUT /api/auth/admin/registration` | Choose who may make an account, from the next request on. | `{mode*}` |
 | `POST /api/auth/admin/rotate-admin-token` | Rotate the admin token and require it for subsequent mutations. |  |
 | `POST /api/auth/admin/rotate-host-token` | Rotate the host token and require it on every subsequent request. |  |
@@ -564,7 +567,7 @@ server shows the types.
 | `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
 | `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
-| `GET /api/lab/joining/token` | The token the caller's machines join with, for the command on the page. |  |
+| `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |

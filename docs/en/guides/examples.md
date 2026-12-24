@@ -94,6 +94,7 @@ Scripts that embed the framework with your code as the orchestrator. Each uses a
 | `custom_tools.py` | Function tools from code | `@kt.tool`, `tools=[...]`, `add_tool`, `SessionReader` |
 | `batch_grading.py` | Batch over work folders | one shared engine, creature per folder, `TurnResult` |
 | `terrarium_recipe.py` | Terrarium recipe from code | `Terrarium.from_recipe()`, channels, engine events |
+| `team_web_service.py` | A team behind your own web page | one engine, `attach()`, `wire_output()`, `remove_creature()`, FastAPI |
 | `terrarium_hotplug.py` | Dynamic topology | `Terrarium.add_creature()`, `connect()`, `disconnect()` |
 | `discord_adventure_bot.py` | Bot-owned interaction | shared engine, dynamic creation, game state |
 | `debate_arena.py` | Multi-agent turn-taking | `agent()`, `>>`, `async for`, persistent agents |

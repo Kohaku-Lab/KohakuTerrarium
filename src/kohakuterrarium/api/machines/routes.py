@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.worker_tokens import WorkerTokens
 from kohakuterrarium.api.machines.choice import Place
 from kohakuterrarium.api.machines.joining import Joining, JoiningError
+from kohakuterrarium.errors import error_text
 
 router = APIRouter()
 
@@ -71,15 +72,19 @@ async def change_switch(
 @router.get("/token", dependencies=[Depends(verify_admin_token)])
 async def read_token(
     request: Request,
+    account: int | None = None,
     joining: Joining = Depends(the_switch),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, str]:
-    """The token the caller's machines join with, for the command on the page."""
+    """The token machines of the caller, or of ``account``, join with."""
     if joining.state == "closed":
         raise _refused(JoiningError("closed"))
     tokens = WorkerTokens(request.app.state)
-    owner = user.id if user is not None else None
-    return {"token": await asyncio.to_thread(tokens.present, owner)}
+    owner = account if account is not None else getattr(user, "id", None)
+    try:
+        return {"token": await asyncio.to_thread(tokens.present, owner)}
+    except LookupError as exc:
+        raise HTTPException(404, error_text(exc)) from exc
 
 
 __all__ = ["router"]

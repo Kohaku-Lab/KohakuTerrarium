@@ -14,8 +14,8 @@ from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceError
 from kohakuterrarium.computer.windows.hand.opening.find import (
     APPS,
-    BROWSERS,
     Found,
+    address_of,
     find,
     has_entrance,
 )
@@ -31,15 +31,12 @@ NOT_FOUND = (
     "there is no program, file or address {text!r} here; give the whole path, or look "
     "with a `run` step for what is installed"
 )
-_LIMITED = "clicks arrive, but typing, shortcuts and often the wheel do not"
 RAN_ALREADY = (
-    "{name} was already running, so that one opened it. In it "
-    + _LIMITED
-    + "; ask the user to close {name} and open it again with this step, or change its "
-    "files with a script. computer_look with `window` shows its window"
+    "{name} was already running, so that one opened it, maybe in a window of the user: "
+    "computer_look with `window` shows it. The mouse wheel may not reach it; keys such "
+    "as pagedown do"
 )
 OPENED_AGAIN = "{name} was open here already and took it over"
-BROWSER = "{name}: " + _LIMITED + "; for work on websites use browser tools"
 NO_WINDOW = (
     "no new window came within {seconds:g} s; it may be a program without one, slow, "
     "or in a window the user has open"
@@ -65,12 +62,21 @@ class Opener:
         self._entrances = entrances
         self._stop = stop
 
-    async def open(self, step: dict[str, Any], folder: Path) -> str:
-        """Open it, and return what the creature should know about it."""
+    async def open(self, step: dict[str, Any], folder: Path) -> dict[str, Any]:
+        """Open it, and return as ``text`` what the creature should know about it.
+
+        Where a step says that KohakuTerrarium has a ``kept`` browser, a website is not
+        opened: ``browser`` says which address belongs there, and in what place.
+        """
         text, arguments = step["text"], step.get("arguments", "")
         found = await asyncio.to_thread(find, text, arguments, folder)
         if found is None:
             raise OpenError(NOT_FOUND.format(text=text))
+        if step.get("kept"):
+            address = await asyncio.to_thread(address_of, found, folder)
+            if address is not None:
+                place = self._desk.for_a_browser()
+                return {"browser": {"address": address, "bounds": place}}
         known = {window.id for window in self._desk.windows()}
         came = self._arrivals.begin(f"{text} {arguments} {found.program or ''}")
         try:
@@ -85,7 +91,7 @@ class Opener:
             raise OpenError(f"{text!r} did not open: {exc}") from None
         finally:
             self._arrivals.end(came)
-        return note or f"{found.name} is open"
+        return {"text": note or f"{found.name} is open"}
 
     async def _start(self, found: Found, folder: Path) -> tuple[str, float]:
         """Start it; a note on what does not work in it, and how long to wait."""
@@ -104,8 +110,6 @@ class Opener:
             str(folder),
             SHOW_NOT_ACTIVE,
         )
-        if program and program.name.lower() in BROWSERS:
-            return BROWSER.format(name=found.name), WINDOW_S
         return "", WINDOW_S
 
     async def _window_came(self, known: set[int], seconds: float) -> bool:
