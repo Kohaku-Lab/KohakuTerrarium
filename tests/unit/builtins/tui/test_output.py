@@ -190,12 +190,12 @@ async def test_an_answer_being_written_and_when_it_is_whole():
         session.end_streaming()
         await wait_until(
             lambda: not screen.app.query(StreamingText)
-            and len(screen.app.query(MarkdownFence)) == 2,
+            and len(screen.app.query("MarkdownFence #code-content")) == 2,
             timeout=10,
             what="the whole answer",
         )
         widget, fence = screen.app.query(MarkdownFence)
-        assert "Each: 40" in words(widget)
+        assert "Each: 40" in widget.query_one("#code-content", Label).render().plain
         assert LONG in fence.query_one("#code-content", Label).render().plain
         await wait_until(lambda: fence.max_scroll_x > 0, timeout=10, what="its width")
         assert fence.horizontal_scrollbar.region.height == 1
