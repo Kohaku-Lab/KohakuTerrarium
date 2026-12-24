@@ -125,10 +125,6 @@ def test_one_command_opens_a_temporary_address(tmp_path):
             trust_env=False,
         )
 
-    # Without a terminal to ask in, nothing is downloaded and nothing starts.
-    code, said = cli("start")
-    assert code == 1 and "--download" in said and "github.com" in said, said
-    assert not store.runtime()
     code, said = cli("status")
     assert code == 0 and "stopped" in said, said
 

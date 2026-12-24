@@ -149,7 +149,8 @@ function showFound() {
 }
 
 function askToStop(session, at) {
-  canvasEl.value?.showCard(at, { request: sessionStopRequest(view, actions, t, session) })
+  const request = sessionStopRequest(view, actions, t, session)
+  if (request) canvasEl.value?.showCard(at, { request })
 }
 
 function requestDelete(at = null) {

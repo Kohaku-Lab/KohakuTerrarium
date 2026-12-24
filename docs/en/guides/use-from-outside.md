@@ -80,7 +80,7 @@ the computer lets Python accept connections on private networks.
 **Temporary Cloudflare address** works from anywhere and needs no account. In a terminal:
 `kt serve tunnel --way cloudflare-quick`.
 
-- It needs `cloudflared`, a program by Cloudflare. KT asks before it downloads it from
+- It needs `cloudflared`, a program by Cloudflare. KT downloads it from
   Cloudflare's releases on GitHub (20 to 56 MB) and starts it only when its fingerprint is
   the published one. A `cloudflared` you installed yourself is used as it is.
 - The address is a new one every time. Closing it, a restart of KT, or the end of

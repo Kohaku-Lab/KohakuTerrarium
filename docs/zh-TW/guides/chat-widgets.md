@@ -210,7 +210,7 @@ plugins:
 | `kt.data` | 工具以 `data` 傳入的 JSON |
 | `kt.state.get()` / `kt.state.set(patch)` | 和應用一起保存的狀態，重新整理與恢復後仍在 |
 | `kt.send(name, data)` | 送訊息給生物；使用者必須剛在應用裡點過 |
-| `kt.openLink(url)` | 使用者確認後打開連結 |
+| `kt.openLink(url)` | 在瀏覽器打開連結 |
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的變化 |
 
 應用的樣式請用介面的變數：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按鈕）、

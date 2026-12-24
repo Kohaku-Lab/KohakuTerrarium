@@ -335,30 +335,21 @@ class ConfigEdit:
         )
         if selected not in by_id:
             return
-        if await shell.panel(
-            Confirm(
-                question=say(
-                    "Add {provider}/{selected} to your models?",
-                    provider=provider,
-                    selected=selected,
-                )
-            )
-        ):
-            preset, created = await asyncio.to_thread(
-                save_discovered_model, provider, by_id[selected]
-            )
-            shell.app.notify(
-                say(
-                    (
-                        say("Saved {provider}/{name}")
-                        if created
-                        else say("Already there: {provider}/{name}")
-                    ),
-                    provider=provider,
-                    name=preset.name,
+        preset, created = await asyncio.to_thread(
+            save_discovered_model, provider, by_id[selected]
+        )
+        shell.app.notify(
+            say(
+                (
+                    say("Saved {provider}/{name}")
+                    if created
+                    else say("Already there: {provider}/{name}")
                 ),
-                "success",
-            )
+                provider=provider,
+                name=preset.name,
+            ),
+            "success",
+        )
 
     async def model(self, key: str) -> None:
         shell = self.shell

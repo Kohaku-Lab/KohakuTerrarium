@@ -198,7 +198,7 @@ it("goes from nothing to an address with a folder, a way and Open", async () => 
   expect(part.get('[data-test="key-address"]').text()).toContain(`${server.url}/secret`)
 })
 
-it("fetches a missing program once the user agreed, and opens when it is there", async () => {
+it("says which program is missing, fetches it, and opens when it is there", async () => {
   const quick = {
     id: "cloudflare_quick",
     serves: ["devices", "agents"],
@@ -213,6 +213,7 @@ it("fetches a missing program once the user agreed, and opens when it is there",
   await useRemoteAccessStore().refresh()
   const part = await agentsPart()
   await press(part, '[data-agents-way="cloudflare_quick"] button')
+  expect(part.get("[data-agents-hint]").text()).toContain("50 MB")
   await press(part, '[data-action="open-agents"]')
   expect(server.asked).toEqual([["download", "cloudflare_quick"]])
   server.status = { ...server.status, ways: [{ ...quick, missing: null, download: null }] }

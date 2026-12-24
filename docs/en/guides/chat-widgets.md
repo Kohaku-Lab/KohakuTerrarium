@@ -255,7 +255,7 @@ A page is one HTML document. Inside it, `window.kt` gives:
 | `kt.data` | JSON the tool passed as `data` |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the app across reloads and resume |
 | `kt.send(name, data)` | a message to the creature; needs a recent user click in the app |
-| `kt.openLink(url)` | opens a link after the user confirms |
+| `kt.openLink(url)` | opens a link in the browser |
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,

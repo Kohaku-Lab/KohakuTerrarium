@@ -210,7 +210,7 @@ plugins:
 | `kt.data` | 工具以 `data` 传入的 JSON |
 | `kt.state.get()` / `kt.state.set(patch)` | 和应用一起保存的状态，刷新与恢复后仍在 |
 | `kt.send(name, data)` | 送消息给生物；用户必须刚在应用里点过 |
-| `kt.openLink(url)` | 用户确认后打开链接 |
+| `kt.openLink(url)` | 在浏览器打开链接 |
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的变化 |
 
 应用的样式请用界面的变量：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按钮）、

@@ -220,7 +220,7 @@ describe("at the computer", () => {
     expect(button(section, "open").attributes("disabled")).toBeDefined()
   })
 
-  it("downloads the program of a way only after asking, and shows how it goes", async () => {
+  it("says what the program of a way is, downloads it, and shows how it goes", async () => {
     const missing = { name: "cloudflared 1", source: "github.com/x", size: 56e6, done: null }
     const way = { id: "cloudflare_quick", experimental: true, missing: "program_missing" }
     const having = (download) => ({ ...CLOSED, ways: [{ ...way, download }] })
@@ -230,12 +230,8 @@ describe("at the computer", () => {
     expect(section.find("[data-experimental]").exists()).toBe(true)
     expect(button(section, "open").exists()).toBe(false)
 
-    ElMessageBox.confirm.mockRejectedValueOnce("cancel")
-    await button(section, "download").trigger("click")
-    await flushPromises()
-    expect(ElMessageBox.confirm.mock.lastCall[0]).toContain("github.com/x")
-    expect(ElMessageBox.confirm.mock.lastCall[0]).toContain("56 MB")
-    expect(server.asked.some(([name]) => name === "download")).toBe(false)
+    for (const fact of ["github.com/x", "56 MB", "cloudflare.com/website-terms"])
+      expect(section.get("[data-row-status]").text()).toContain(fact)
 
     server.status = having({ ...missing, done: 14e6, reason: null })
     await button(section, "download").trigger("click")

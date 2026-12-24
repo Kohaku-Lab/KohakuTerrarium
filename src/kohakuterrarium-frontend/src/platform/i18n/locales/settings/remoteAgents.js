@@ -333,7 +333,8 @@ export default {
       "許可すると {host} に戻ると名乗っています。証明になるのは数字だけです。",
     "remote.agents.ask.means":
       "許可すると、このコンピューターでファイルの変更とコマンドの実行ができます。いまエージェントを追加していないなら拒否してください。",
-    "remote.agents.ask.there": "KT が動いているコンピューターかペアリング済みの端末で答えてください。",
+    "remote.agents.ask.there":
+      "KT が動いているコンピューターかペアリング済みの端末で答えてください。",
     "remote.agents.address.title": "エージェント用のアドレス",
     "remote.agents.open": "開いています。許可したエージェントだけが入れます。",
     "remote.agents.checking": "許可なしでは入れないことを確認しています…",
@@ -550,7 +551,8 @@ export default {
       "Nach eigener Angabe geht es danach zurück zu {host}. Nur die Zahl beweist es.",
     "remote.agents.ask.means":
       "Er kann dann auf diesem Computer Dateien ändern und Befehle ausführen. Lehne ab, wenn du nicht gerade einen Agenten hinzufügst.",
-    "remote.agents.ask.there": "Antworte an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät.",
+    "remote.agents.ask.there":
+      "Antworte an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät.",
     "remote.agents.address.title": "Adresse für Agenten",
     "remote.agents.open": "Offen. Ein Agent kommt erst herein, wenn du ihn erlaubt hast.",
     "remote.agents.checking": "Es wird geprüft, dass niemand ohne deine Erlaubnis hineinkommt…",

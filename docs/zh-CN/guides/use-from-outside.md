@@ -67,7 +67,7 @@ KT 必须正在运行（`kt serve start` 或桌面应用）。KT 需要登录时
 **Cloudflare 临时网址**在任何地方都能用，不需要账号。在终端中：
 `kt serve tunnel --way cloudflare-quick`。
 
-- 需要 Cloudflare 的程序 `cloudflared`。KT 会先询问，才从 Cloudflare 在 GitHub 上的发布页下载
+- 需要 Cloudflare 的程序 `cloudflared`。KT 会从 Cloudflare 在 GitHub 上的发布页下载
   （20 到 56 MB），指纹和公布的相同才会启动。你自己安装的 `cloudflared` 会直接使用。
 - 每次都是新的网址。关闭、KT 重新启动或 `cloudflared` 结束时网址就失效，设备要重新配对。
   没有人使用时不会自动关闭。

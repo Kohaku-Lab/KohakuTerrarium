@@ -445,9 +445,6 @@ export default {
 
   "chat.inlineUi.copy": "복사",
   "chat.inlineUi.copied": "복사됨",
-  "chat.inlineUi.openLink": "이 링크를 열까요?",
-  "chat.inlineUi.open": "열기",
-  "chat.inlineUi.cancel": "취소",
   "chat.inlineUi.check": "확인",
   "chat.inlineUi.correct": "정답",
   "chat.inlineUi.wrong": "아쉬워요. 정답은 {answer}입니다.",
@@ -522,9 +519,6 @@ export default {
     "{host}에서 불러올 수 없습니다. 페이지는 네트워크가 없고 정해진 호스트만 쓸 수 있습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
   "app.dismiss": "닫기",
-  "app.openLinkTitle": "앱의 링크를 열까요?",
-  "app.open": "열기",
-  "app.cancel": "취소",
   "chat.processingWaitingBg": "KohakUwUing... (백그라운드 {n}개 대기 중)",
   "chat.row.serverRestarted": "서버가 다시 시작되었습니다. 크리처가 이어서 진행합니다.",
   "chat.unsent": "보내지 않음",
@@ -701,7 +695,7 @@ export default {
     "크리처 {n}개가 {name}에서 분리됩니다. 기록은 세션 파일에 남습니다.",
   "graph.confirm.stopSession": "{name} 세션을 중지할까요?",
   "graph.confirm.stopSessionBody":
-    "크리처 {n}개가 모두 중지됩니다. 세션은 나중에 재개할 수 있습니다.",
+    "아직 작업 중인 크리처가 있습니다. {n}개가 모두 중지됩니다. 세션은 나중에 재개할 수 있습니다.",
   "graph.action.remove": "제거",
   "graph.action.stopSession": "세션 중지",
   "graph.action.cancel": "취소",
@@ -961,11 +955,6 @@ export default {
   "studio.newModule.create": "생성",
   "studio.newModule.creating": "생성 중…",
   "studio.newModule.created": "{kind}/{name} 스캐폴드를 생성했습니다",
-  "studio.newModule.manifestSyncTitle": "kohaku.yaml에 추가할까요?",
-  "studio.newModule.manifestSyncBody": ({ kind, name }) =>
-    `${kind}/${name}을(를) 워크스페이스의 kohaku.yaml에 추가해 다른 크리처와 카탈로그에서 찾을 수 있게 할까요? 기존 항목과 주석은 보존됩니다.`,
-  "studio.newModule.manifestSyncConfirm": "kohaku.yaml에 추가",
-  "studio.newModule.manifestSyncCancel": "건너뛰기",
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name}을(를) kohaku.yaml에 추가했습니다`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name}은(는) 이미 kohaku.yaml에 있습니다`,
 
@@ -1328,11 +1317,10 @@ export default {
   "cluster.settings.headers.actions": "작업",
   "cluster.settings.disconnect": "연결 끊기",
   "cluster.settings.disconnectConfirm":
-    "{node}의 연결을 끊을까요? 그 컴퓨터는 유효한 토큰으로 다시 연결할 수 있습니다.",
+    "{node}에서 아직 작업 중인 크리처가 있습니다. 그래도 연결을 끊을까요? 그 컴퓨터는 유효한 토큰으로 다시 연결할 수 있습니다.",
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
-  "cluster.settings.blockConfirm":
-    "{node}을(를) 차단할까요? 차단을 풀기 전에는 이 컴퓨터가 다른 이름으로도 참여할 수 없습니다.",
+  "cluster.settings.blockNote": "차단을 풀기 전에는 다른 이름으로도 참여할 수 없습니다.",
   "cluster.settings.blocked": "{node}을(를) 차단했습니다",
   "cluster.settings.isBlocked": "차단됨",
   "cluster.settings.unblock": "차단 해제",
@@ -1484,7 +1472,8 @@ export default {
   "shell.rail.closeInspector": "인스펙터 닫기",
   "shell.rail.detachAll": "이 세션의 탭 닫기",
   "shell.rail.endConversation": "세션 종료",
-  "shell.rail.endConfirm": "이 세션을 종료할까요? 나중에 기록에서 이어서 할 수 있습니다.",
+  "shell.rail.endConfirm":
+    "아직 작업 중인 크리처가 있습니다. 그래도 이 세션을 종료할까요? 나중에 기록에서 이어서 할 수 있습니다.",
   "shell.rail.endError": "세션을 종료하지 못했습니다",
   "shell.rail.commandPalette": "검색과 명령 (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "밝은 모드로 전환",

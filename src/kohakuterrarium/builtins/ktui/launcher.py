@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.ktui.servers import (
     delete_session,
     rename_session,
     running_everywhere,
+    someone_works,
     stop_session,
 )
 from kohakuterrarium.builtins.ktui.sessions import (
@@ -279,10 +280,10 @@ async def _running(app: App, value: str, name: str) -> tuple[str, str] | str | N
     if choice == "attach":
         return ("attach", value)
     if choice == "stop":
-        sure = await app.run_dialog_async(
+        sure = not await someone_works(url, session_id) or await app.run_dialog_async(
             Confirm(
                 question=say(
-                    "Stop {session_id}? Its creatures stop; it stays saved.",
+                    "A creature is still working. Stop {session_id}? It stays saved.",
                     session_id=name,
                 )
             )

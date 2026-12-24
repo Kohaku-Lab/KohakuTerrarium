@@ -841,7 +841,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
 | `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
 | `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或代理會檢查誰能進來；以及改回拒絕。 |
-| `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），下載 `cloudflared` 前會先詢問。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
+| `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），電腦上沒有 `cloudflared` 時會下載它。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 
 ---
@@ -921,8 +921,8 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 |---|---|
 | `kt admin set-host-token` | 產生並儲存 host token。 |
 | `kt admin rotate-host-token` | 換掉它；既有用戶端會失去存取權。 |
-| `kt admin show-host-token --yes` | 印出它。`--yes` 確認你要看明文。 |
-| `kt admin show-host-qr [--url URL] --yes` | 讓手機與這個 host 配對的 QR code。`--url` 是手機要用的位址（預設：這台機器的 LAN 位址，連接埠 `8001` 或 `KT_SERVE_PORT` 的值）。 |
+| `kt admin show-host-token` | 印出它。 |
+| `kt admin show-host-qr [--url URL]` | 讓手機與這個 host 配對的 QR code。看到畫面的人都能連進來。`--url` 是手機要用的位址（預設：這台機器的 LAN 位址，連接埠 `8001` 或 `KT_SERVE_PORT` 的值）。 |
 | `kt admin set-admin-token` | 產生並儲存 admin token。 |
 | `kt admin users list` | |
 | `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳戶預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線機器上的資料夾。 |
@@ -1026,8 +1026,8 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 說明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 問答式設定，或用 `--non-interactive` 搭配下列旗標。 |
-| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（1 到 120）。不加時，固定位址幾次檢查失敗後就不再等待，最多 30 秒；臨時網址為 120 秒。位址沒有回應時結束碼為 1，即使服務已在本機執行。 |
-| `kt mcp-serve restart [--download] [--wait SECONDS]` | 套用變更後的設定。臨時網址會換成新的。 |
+| `kt mcp-serve start [--temporary] [--wait SECONDS]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。電腦上沒有 `cloudflared` 時會下載它。`--wait`：等待公開位址回應的秒數（1 到 120）。不加時，固定位址幾次檢查失敗後就不再等待，最多 30 秒；臨時網址為 120 秒。位址沒有回應時結束碼為 1，即使服務已在本機執行。 |
+| `kt mcp-serve restart [--wait SECONDS]` | 套用變更後的設定。臨時網址會換成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。`openai` 模式下顯示要在 ChatGPT 中選擇的通道。 |

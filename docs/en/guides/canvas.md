@@ -77,8 +77,8 @@ The line at the top of the canvas holds:
 
 A page cannot reach the internet on its own or the rest of KT. Of your files it shows only pictures from the
 creature's working folder that it names itself, read while the session runs; a download takes them along.
-When a page asks for something that will not load, the creature is told so as it makes the page. Links ask
-you before they open. What a page stores, such as a high score or a list, is kept with it. A page loads
+When a page asks for something that will not load, the creature is told so as it makes the page. Links open
+in your browser. What a page stores, such as a high score or a list, is kept with it. A page loads
 scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in
 it can reach the creature as a message, only after you click in the page. The chat then has a line with the
 name of the page and of the message; click it to see what was sent.

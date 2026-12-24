@@ -125,7 +125,7 @@ async function openSandboxLink(href) {
  * a new-window request into the app's own view. A same-origin backend file
  * link (`/api/...`) never replaces the app either: see `openBackendResource`.
  * A `sandbox:` link goes to `openSandboxLink`. An anchor marked
- * `data-kt-opens-itself` (an inline-UI link that confirms first) is left to
+ * `data-kt-opens-itself` (a link of inline UI) is left to
  * its own click handler; the guard runs in the capture phase, before it.
  */
 export function installExternalLinkGuard(root = typeof document === "undefined" ? null : document) {

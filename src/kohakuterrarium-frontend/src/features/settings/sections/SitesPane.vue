@@ -92,6 +92,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { someoneWorks } from "@/features/graph/model/working"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()
@@ -169,14 +170,16 @@ async function refresh() {
 
 async function onRowCommand(cmd, site) {
   if (cmd === "disconnect") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.disconnect"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
+    if (await someoneWorks({ node: site.nodeId })) {
+      try {
+        await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
+          confirmButtonText: t("cluster.settings.disconnect"),
+          cancelButtonText: t("common.cancel"),
+          type: "warning",
+        })
+      } catch {
+        return
+      }
     }
     try {
       await labAPI.disconnectClient(site.nodeId)
@@ -186,15 +189,6 @@ async function onRowCommand(cmd, site) {
       ElMessage.error(e?.response?.data?.detail || e.message || "disconnect failed")
     }
   } else if (cmd === "block") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.blockConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.block"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
-    }
     try {
       await labAPI.blockClient(site.nodeId, "operator-block")
       ElMessage.success(t("cluster.settings.blocked", { node: site.nodeId }))

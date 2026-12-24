@@ -42,8 +42,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "From anywhere, without an account. The address is new each time. Everything passes through Cloudflare, which can read it, and Cloudflare does not promise that it keeps working.",
     "remote.download": "Download",
-    "remote.download.title": "Download cloudflared?",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT downloads {name}, a program by Cloudflare, from {source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms",
     "remote.download.progress": "Downloading… {done} of {size} MB",
     "remote.way.cloudflare_fixed": "Your own domain at Cloudflare",
@@ -175,10 +174,10 @@ export default {
     "remote.devices.hint":
       "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
     "remote.device.unused": "90 天沒有使用。如果已經不在你手上，請移除。",
-    "remote.kept":
-      "配對過的裝置能做你在這裡能做的所有事，包括使用終端機和允許新裝置。",
+    "remote.kept": "配對過的裝置能做你在這裡能做的所有事，包括使用終端機和允許新裝置。",
     "remote.self.hint": "在電腦上能做的事它都能做。",
-    "remote.pair.compareThere": "新裝置會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
+    "remote.pair.compareThere":
+      "新裝置會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.public.title": "來自網際網路的請求",
     "remote.public.refused": "已拒絕：經由 {name} 的請求",
     "remote.public.unnamed": "通道",
@@ -194,8 +193,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要帳號。每次開啟都是新的網址。所有內容都會經過 Cloudflare，它看得到；Cloudflare 也不保證網址一直能用。",
     "remote.download": "下載",
-    "remote.download.title": "要下載 cloudflared 嗎？",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT 會從 {source} 下載 Cloudflare 的程式 {name}（{size} MB），並核對它的指紋。使用時適用 Cloudflare 的條款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下載… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare 上你自己的網域",
@@ -277,7 +275,8 @@ export default {
     "remote.pages.allow": "允許另一個網頁",
     "remote.pages.allowHint": "只對一個網站的一個瀏覽器有效。那個網頁會要求輸入代碼。",
     "remote.pages.show": "顯示代碼",
-    "remote.pages.compareThere": "那個網頁會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
+    "remote.pages.compareThere":
+      "那個網頁會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.pages.qr": "給網頁用的 QR code",
     "remote.pages.enter": "在另一個網頁把這個 KT 新增為伺服器，然後輸入這個代碼：",
     "remote.pages.left": "還有 {time} 有效，只能用於一個網頁。",
@@ -317,10 +316,10 @@ export default {
     "remote.devices.hint":
       "设备配对后一直有效，直到你移除它。移除后它会立刻断开，要再用就得重新配对。",
     "remote.device.unused": "90 天没有使用。如果已经不在你手上，请移除。",
-    "remote.kept":
-      "配对过的设备能做你在这里能做的所有事，包括使用终端和允许新设备。",
+    "remote.kept": "配对过的设备能做你在这里能做的所有事，包括使用终端和允许新设备。",
     "remote.self.hint": "在电脑上能做的事它都能做。",
-    "remote.pair.compareThere": "新设备会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
+    "remote.pair.compareThere":
+      "新设备会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
     "remote.public.title": "来自互联网的请求",
     "remote.public.refused": "已拒绝：经由 {name} 的请求",
     "remote.public.unnamed": "隧道",
@@ -336,8 +335,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要账号。每次打开都是新的网址。所有内容都会经过 Cloudflare，它看得到；Cloudflare 也不保证网址一直能用。",
     "remote.download": "下载",
-    "remote.download.title": "要下载 cloudflared 吗？",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT 会从 {source} 下载 Cloudflare 的程序 {name}（{size} MB），并核对它的指纹。使用时适用 Cloudflare 的条款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下载… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare 上你自己的域名",
@@ -419,7 +417,8 @@ export default {
     "remote.pages.allow": "允许另一个网页",
     "remote.pages.allowHint": "只对一个网站的一个浏览器有效。那个网页会要求输入代码。",
     "remote.pages.show": "显示代码",
-    "remote.pages.compareThere": "那个网页会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
+    "remote.pages.compareThere":
+      "那个网页会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
     "remote.pages.qr": "给网页用的二维码",
     "remote.pages.enter": "在另一个网页把这个 KT 添加为服务器，然后输入这个代码：",
     "remote.pages.left": "还有 {time} 有效，只能用于一个网页。",
@@ -483,8 +482,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "どこからでも、アカウントなしで使えます。アドレスは開くたびに変わります。通信はすべて Cloudflare を通り、Cloudflare はその内容を読めます。使い続けられる保証もありません。",
     "remote.download": "ダウンロード",
-    "remote.download.title": "cloudflared をダウンロードしますか？",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT は Cloudflare のプログラム {name} を {source} からダウンロードし（{size} MB）、フィンガープリントを確認します。Cloudflare の規約が適用されます：cloudflare.com/website-terms",
     "remote.download.progress": "ダウンロード中… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare の自分のドメイン",
@@ -644,8 +642,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "어디서나 계정 없이 쓸 수 있습니다. 주소는 열 때마다 바뀝니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있고, 계속 작동한다는 보장도 없습니다.",
     "remote.download": "다운로드",
-    "remote.download.title": "cloudflared를 다운로드할까요?",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT가 Cloudflare의 프로그램 {name}을(를) {source}에서 다운로드하고({size} MB) 지문을 확인합니다. Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
     "remote.download.progress": "다운로드 중… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare의 내 도메인",
@@ -800,8 +797,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "Von überall, ohne Konto. Die Adresse ist jedes Mal neu. Alles läuft über Cloudflare, das mitlesen kann, und Cloudflare verspricht nicht, dass sie dauerhaft funktioniert.",
     "remote.download": "Herunterladen",
-    "remote.download.title": "cloudflared herunterladen?",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT lädt {name}, ein Programm von Cloudflare, von {source} herunter ({size} MB) und prüft den Fingerabdruck. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
     "remote.download.progress": "Wird heruntergeladen… {done} von {size} MB",
     "remote.way.cloudflare_fixed": "Eigene Domain bei Cloudflare",
