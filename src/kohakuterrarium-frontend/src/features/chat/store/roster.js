@@ -41,10 +41,7 @@ export function releaseRoster(chat, pinia) {
 
 function forgetTab(chat, tab) {
   const baseDraft = draftKeyFor(chat._instanceId, tab)
-  if (baseDraft) {
-    writeLocalPref(baseDraft, null)
-    for (const gid of Object.keys(chat.groups)) writeLocalPref(`${baseDraft}.${gid}`, null)
-  }
+  if (baseDraft) writeLocalPref(baseDraft, null)
   useMemoryStore().forget(chat._instanceId, tab)
   usePearlStore(scopeOfStoreId(chat.$id)).forget(tab)
   chat.memoryRevision++
@@ -54,6 +51,7 @@ function forgetTab(chat, tab) {
   chat._historyRequestSeqByTab[tab] = (chat._historyRequestSeqByTab[tab] || 0) + 1
   chat._historyMutationSeqByTab[tab] = (chat._historyMutationSeqByTab[tab] || 0) + 1
   for (const field of TAB_BUCKETS) delete chat[field][tab]
+  delete chat.composerFilesByTab?.[tab]
   if (chat.tabs.includes(tab)) chat.messagesByTab[tab] = []
   else delete chat.messagesByTab[tab]
   chat._rebuildMessageIndexes(tab)

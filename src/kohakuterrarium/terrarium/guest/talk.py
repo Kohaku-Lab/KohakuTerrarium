@@ -29,7 +29,7 @@ guests = deferred_module("kohakuterrarium.external.guest")
 
 logger = get_logger(__name__)
 
-_NO_TEXT = "(finished without a written answer)"
+NO_TEXT = "(finished without a written answer)"
 
 # Answers still on their way, kept referenced until they arrive.
 _awaited: set[asyncio.Task] = set()
@@ -170,7 +170,7 @@ async def answer_text(reply: ReplyCapture) -> str:
     parts = []
     while (chunk := await reply.chunks.get()) is not None:
         parts.append(chunk)
-    return "".join(parts).strip() or _NO_TEXT
+    return "".join(parts).strip() or NO_TEXT
 
 
 async def _return_answer(

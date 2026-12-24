@@ -27,6 +27,9 @@ prompt_toolkit paints.
 One render loop. `app.invalidate()` schedules a coalesced redraw.
 Scrollback output goes through `app.run_in_terminal(cb)` so the cursor
 moves above the app area before stdout writes, then the app redraws below.
+Finished blocks wait in one queue and are written together. Showing another
+creature clears the terminal and drops what still waited: it belongs to the page
+before, and stays in the log of its creature.
 
 ## Files
 

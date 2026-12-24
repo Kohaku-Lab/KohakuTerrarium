@@ -54,7 +54,7 @@ export default {
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.place.windows.background.hint":
-      "Creatures open programs of this Windows in windows behind yours. Your mouse, your keyboard and the window you are in stay yours. Clicks, typing and single keys work there. Shortcuts with Ctrl or Alt, the mouse wheel and menus mostly do not. A creature uses a window of yours when you ask for it, and waits while you work in it. A program with unsaved work stays open when the session stops.",
+      "Recommended on Windows. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours. They can use VS Code, Obsidian and programs like them fully when they start them, and click and type in most others. In Chrome and Edge only clicks work. A creature uses a window of yours when you ask for it, and waits while you work in it. A program with unsaved work stays open when the session stops.",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
@@ -80,6 +80,9 @@ export default {
       "It works, but newer parts are missing, such as better reading of words. Set up again takes about {size} GB; new desktops then have them.",
     "computer.reason.system_older":
       "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
+    "computer.reason.runtime_missing":
+      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing on this computer. Install it from Microsoft, then start the session again.",
+    "computer.runtime.get": "Get it from Microsoft",
     "computer.reason.words_missing":
       "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
     "computer.reason.reader_missing":
@@ -170,7 +173,7 @@ export default {
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
-      "生物在你的視窗後面打開這台 Windows 的程式。你的滑鼠、鍵盤和正在用的視窗都不會被動到。那裡可以點擊、打字、按單一按鍵；Ctrl 或 Alt 快速鍵、滑鼠滾輪和選單大多不能用。你開口時，生物才會用你的視窗；你在那裡操作時它會等。工作階段停止時，有內容沒存檔的程式會留著。",
+      "Windows 上推薦用這個。生物在你的視窗後面打開程式，你的滑鼠、鍵盤和正在用的視窗都不會被動到。由生物打開的 VS Code、Obsidian 這類程式可以完整操作，其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。你開口時，生物才會用你的視窗；你在那裡操作時它會等。工作階段停止時，有內容沒存檔的程式會留著。",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
@@ -195,6 +198,9 @@ export default {
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝約需 {size} GB，之後的新桌面就會有。",
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
+    "computer.reason.runtime_missing":
+      "可以用，但生物在那裡讀不到文字：這台電腦缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
+    "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
     "computer.reason.reader_missing":
@@ -284,7 +290,7 @@ export default {
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":
-      "生物在你的窗口后面打开这台 Windows 的程序。你的鼠标、键盘和正在用的窗口都不会被动到。那里可以点击、打字、按单个按键；Ctrl 或 Alt 快捷键、鼠标滚轮和菜单大多不能用。你开口时，生物才会用你的窗口；你在那里操作时它会等。会话停止时，有内容没保存的程序会留着。",
+      "Windows 上推荐用这个。生物在你的窗口后面打开程序，你的鼠标、键盘和正在用的窗口都不会被动到。由生物打开的 VS Code、Obsidian 这类程序可以完整操作，其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。你开口时，生物才会用你的窗口；你在那里操作时它会等。会话停止时，有内容没保存的程序会留着。",
     "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
@@ -309,6 +315,9 @@ export default {
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装约需 {size} GB，之后的新桌面就会有。",
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
+    "computer.reason.runtime_missing":
+      "可以用，但生物在那里读不到文字：这台电脑缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
+    "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
     "computer.reason.reader_missing":
@@ -404,7 +413,7 @@ export default {
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
-      "クリーチャーがこの Windows のプログラムを、あなたのウィンドウの後ろで開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。クリック、文字入力、単独のキーは使えますが、Ctrl や Alt のショートカット、マウスホイール、メニューはほとんど使えません。あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
+      "Windows ではこれがおすすめです。クリーチャーがあなたのウィンドウの後ろでプログラムを開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作でき、ほかのほとんどのプログラムではクリックと文字入力ができます。Chrome と Edge ではクリックだけです。あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
@@ -432,6 +441,9 @@ export default {
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると約 {size} GB 使い、新しいデスクトップで使えるようになります。",
     "computer.reason.system_older":
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると追加されます。WSL で動いているデスクトップは先に終了しますが、ファイルは残ります。",
+    "computer.reason.runtime_missing":
+      "使えますが、クリーチャーはそこの文字を読めません。このコンピューターに Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
+    "computer.runtime.get": "Microsoft から入手",
     "computer.reason.words_missing":
       "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
     "computer.reason.reader_missing":
@@ -529,7 +541,7 @@ export default {
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
-      "크리처가 이 Windows의 프로그램을 내 창 뒤에서 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다. 클릭, 입력, 단일 키는 되지만 Ctrl이나 Alt 단축키, 마우스 휠, 메뉴는 대부분 되지 않습니다. 내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다. 세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
+      "Windows에서는 이것을 권장합니다. 크리처가 내 창 뒤에서 프로그램을 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다. 크리처가 연 VS Code, Obsidian 같은 프로그램은 모두 조작할 수 있고, 다른 프로그램은 대부분 클릭과 입력이 됩니다. Chrome과 Edge에서는 클릭만 됩니다. 내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다. 세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
@@ -555,6 +567,9 @@ export default {
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 약 {size} GB가 필요하며, 새 데스크톱부터 적용됩니다.",
     "computer.reason.system_older":
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 추가됩니다. WSL에서 실행 중인 데스크톱은 먼저 종료되고 파일은 남습니다.",
+    "computer.reason.runtime_missing":
+      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. 이 컴퓨터에 Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
+    "computer.runtime.get": "Microsoft에서 받기",
     "computer.reason.words_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 아직 읽지 못합니다. 다시 설치하면 읽을 수 있으며 약 {size} GB가 필요합니다.",
     "computer.reason.reader_missing":
@@ -654,7 +669,7 @@ export default {
     "computer.place.android.hint":
       "Jede Kreatur bekommt ein eigenes Telefon in Googles Emulator, ohne Fenster, getrennt von deinem Telefon und deinen Dateien. Der Projektordner ist nicht darauf.",
     "computer.place.windows.background.hint":
-      "Kreaturen öffnen Programme dieses Windows in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt. Klicken, Tippen und einzelne Tasten gehen dort. Tastenkürzel mit Strg oder Alt, das Mausrad und Menüs gehen meistens nicht. Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
+      "Unter Windows empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt. VS Code, Obsidian und ähnliche Programme lassen sich ganz bedienen, wenn eine Kreatur sie startet; in den meisten anderen gehen Klicken und Tippen, in Chrome und Edge nur Klicken. Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",
@@ -681,6 +696,9 @@ export default {
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten braucht etwa {size} GB; neue Desktops haben sie dann.",
     "computer.reason.system_older":
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
+    "computer.reason.runtime_missing":
+      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Auf diesem Computer fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
+    "computer.runtime.get": "Bei Microsoft holen",
     "computer.reason.words_missing":
       "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
     "computer.reason.reader_missing":

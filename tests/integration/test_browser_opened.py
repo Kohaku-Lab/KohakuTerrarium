@@ -52,17 +52,6 @@ setTimeout(() => { p.textContent = "Drawn a moment later" }, 700)</script>"""
 LINKS = '<title>Site</title><a href="/other" target="_blank" rel="noopener">Other</a>'
 
 
-class Reader(StepLLM):
-    """Remembers which tools it was offered at the last answer."""
-
-    offered: set[str] = set()
-
-    async def chat(self, messages, **kwargs):
-        self.offered = {tool.name for tool in kwargs.get("tools") or []}
-        async for piece in super().chat(messages, **kwargs):
-            yield piece
-
-
 @pytest.fixture
 def site():
     """Greets who comes with the cookie of its login page, a stranger without."""
@@ -106,7 +95,7 @@ class House:
         home = folder / name
         home.mkdir()
         (home / "config.yaml").write_text(CONFIG.format(name=name, more=more))
-        llm = Reader()
+        llm = StepLLM()
         handle = await self.engine.add_creature(str(home), llm=llm, pwd=str(folder))
         return Creature(handle.agent, llm)
 
@@ -122,12 +111,12 @@ def standing(creature: Creature) -> str:
 
 
 async def has_browser(creature: Creature) -> bool:
-    """What the next answer of the model finds, in the tools and in the prompt."""
+    """What holds after another turn, in the tools it may call and in what it is told."""
     result = await within(creature.agent.run("go on"), "a turn")
     assert result.ok, result.error
-    prompt = creature.llm.call_log[-1][0]["content"]
-    tools = "browser_navigate" in creature.llm.offered
-    assert tools == ("## Browser pages" in prompt)
+    schemas = creature.agent.controller.live_tool_schemas()
+    tools = "browser_navigate" in {tool.name for tool in schemas}
+    assert tools == ("## Browser pages" in creature.agent.get_system_prompt())
     return tools
 
 
@@ -253,7 +242,7 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     path = plain.agent.session_store.path
     await house.close()
 
-    llm = Reader()
+    llm = StepLLM()
     engine = await Terrarium.resume(str(path), llm=llm, pwd=str(tmp_path))
     (handle,) = engine.list_creatures()
     house = House(engine)

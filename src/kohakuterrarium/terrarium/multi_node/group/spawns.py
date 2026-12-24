@@ -81,7 +81,7 @@ class HostSpawns:
         The host is no choice: a worker does not decide what runs there.
         """
         names = sorted(self._group.service.connected_nodes())
-        rights = await self._rights()
+        rights = await self.account_rights()
         if rights.folders is None:
             return names
         return [name for name in names if rights.on(name).open_here.named]
@@ -162,7 +162,7 @@ class HostSpawns:
         finally:
             self.release(machine, held["ticket"])
 
-    async def _rights(self) -> CommandAuthority:
+    async def account_rights(self) -> CommandAuthority:
         """What the account of this node may do now; all without accounts."""
         renew = self._group.service.messages.renew
         if renew is None:
@@ -192,7 +192,7 @@ class HostSpawns:
         """Send the config over and have the machine start the creature."""
         service = self._group.service
         parts, gctx = await self._group._joined(machine, creature_id)
-        rights = await self._rights()
+        rights = await self.account_rights()
         pwd = order.get("pwd") or None
         if rights.folders is not None and pwd is None:
             pwd = rights.on(to).open_here.named[0]
@@ -237,7 +237,7 @@ class HostSpawns:
         """How the machine names the config, and the folder that was sent for it."""
         if "ref" in config:
             return config["ref"], None
-        root = self._folders.pop((machine, to, config["folder"]), "")
+        root = self._folders.get((machine, to, config["folder"]), "")
         if not root:
             raise SpawnRefused(_failed(to, "its config folder did not arrive"))
         return "/".join(filter(None, (root, config["path"]))), root

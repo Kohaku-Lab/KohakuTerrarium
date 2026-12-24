@@ -32,6 +32,15 @@ describe("fitViewport", () => {
     expect(s.y0).toBeGreaterThanOrEqual(0)
   })
 
+  it("goes a little below the legible floor where that shows the whole drawing", () => {
+    const tall = { x: 0, y: 0, width: 600, height: 1500 }
+    const vp = fitViewport(tall, canvas, null, 0.55)
+    const s = onScreen(vp, tall)
+    expect(vp.zoom).toBeGreaterThan(0.44)
+    expect(s.y0).toBeGreaterThanOrEqual(0)
+    expect(s.y1).toBeLessThanOrEqual(canvas.height)
+  })
+
   it("never zooms below the legible floor, and then keeps the drawing's top-left in view", () => {
     const huge = { x: 40, y: -30, width: 9000, height: 9000 }
     for (const m of [map, null]) {

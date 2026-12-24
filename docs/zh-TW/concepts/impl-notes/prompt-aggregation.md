@@ -55,7 +55,7 @@ tools:
 
 ### 區段的順序與條件
 
-`prompt/aggregator.py:aggregate_system_prompt` 依固定順序輸出這些區段，讓供應商端的 prompt 快取看到穩定的前綴：
+`prompt/aggregator.py:prompt_sections` 依固定順序輸出這些區段，讓供應商端的 prompt 快取看到穩定的前綴：
 
 | # | 區段 | 輸出條件 |
 | --- | --- | --- |
@@ -67,14 +67,28 @@ tools:
 | 6 | 外掛貢獻 | 已註冊的外掛回傳內容 |
 | 7 | `## Skills` | 技能 registry 不是空的 |
 | 8 | `## Working with the group` | 生物所在的圖有頻道或 wire |
-| 9 | `## Your team` | 生物與其他生物同在一張圖 |
-| 10 | `## Untrusted content` | `include_hints_in_prompt` |
-| 11 | `## Calling functions` | `tool_format != "native"` |
-| 12 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
-| 13 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或子代理；見下文 |
-| 14 | 工作目錄，一行 | `include_hints_in_prompt`，有在其中工作的可見工具，且基礎提示詞沒有寫出它 |
+| 9 | `## Your place in the group` | 同 8：它的名字、頻道與輸出 wire |
+| 10 | `## Your team` | 生物與其他生物同在一張圖 |
+| 11 | `## Untrusted content` | `include_hints_in_prompt` |
+| 12 | `## Calling functions` | `tool_format != "native"` |
+| 13 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
+| 14 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或子代理；見下文 |
+| 15 | 工作目錄，一行 | `include_hints_in_prompt`，有在其中工作的可見工具，且基礎提示詞沒有寫出它 |
 
-第 8 與第 9 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時刷新，因此不會過時。單獨的生物在這兩段花費零位元組；一接上線，區塊就會出現。
+第 8 至第 10 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時重新組合，因此不會過時。單獨的生物在這幾段花費零位元組；一接上線，區塊就會出現。這些區段不重複群組工具的描述已經說明的內容；隨每個頻道或 wire 改變的部分自成一個區段，所以告知這種改變時不必重述其餘部分。
+
+### 對話進行中的改變
+
+供應商從對話的開頭開始快取：先是工具，再是 system prompt，然後是訊息。所以請求一旦送出，KT 就讓那次請求的 system prompt、固定訊息與工具清單保持原樣。每次請求之前，`core/agent/prompt/` 會詢問外掛的 `get_prompt_content`，逐個區段比較模型已經知道的內容與現在成立的內容，把差異放在最新一則訊息旁邊，使用者看不到這段文字：
+
+- 新的或改變的區段給出全文；結束的、或恢復原樣的區段只用一行；
+- 關掉、隱藏或已移除的工具用一行說明。它的 schema 留在清單裡，但呼叫它不會執行；
+- schema 改變的工具，給出不同的參數；
+- 新的工具在供應商支援時以附加方式給出：Anthropic 自己的 API（Claude Opus 4.8、Sonnet 5.5、Haiku 5.5、Fable 5 及以後），以及 OpenAI 的 Responses WebSocket（GPT-5.4 及以後）。供應商仍拒絕這個請求時，KT 立刻把工具放進工具清單重新送出；直到 KT 結束為止，對這個供應商與模型都直接這樣做。
+
+兩次請求之間的多個改變合成一段附加；改了又改回來的不會產生附加。
+
+以下情況會重新建立 system prompt，附加內容隨之離開上下文：壓縮或清除之後、`update_system_prompt(..., replace=True)`、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時（`llm/cache_lifetime.py`：Claude 是 5 分鐘或 1 小時，GPT-5.6 起是 30 分鐘或 12 小時，更早的 GPT 與沒有說明的供應商是 24 小時）。恢復的工作階段沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
 
 ### schema 的建構
 

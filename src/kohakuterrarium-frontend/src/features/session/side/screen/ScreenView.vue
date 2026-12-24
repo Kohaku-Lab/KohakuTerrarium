@@ -1,6 +1,6 @@
 <template>
   <div ref="roomEl" class="relative flex-1 min-h-0 flex flex-col items-center p-2 bg-[var(--kg-code)]">
-    <canvas ref="imgEl" class="shrink-0 select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px` }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
+    <canvas ref="imgEl" class="shrink-0 select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px` }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" :data-kt-picture="usable ? null : 'screen'" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
     <div v-if="$slots.below" ref="belowEl" class="w-full shrink-0 px-1"><slot name="below" /></div>
     <!-- Takes the keys, the text of input methods and what is pasted. -->
     <textarea ref="keysEl" class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" />

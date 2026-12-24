@@ -141,11 +141,24 @@ picture is put together from the windows of the desk alone.
 - **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
   is only told to work in the background, its telemetry and update check are off, and its
   settings are never saved, as they lie in the home folder.
+- **Opening.** `hand/opening/` finds what an `open` step names as the Start menu would:
+  registered programs, the path, shortcuts, programs of the Store, files and addresses.
+- **The entrance.** A program that is a browser underneath (`has_entrance`) is started
+  with `--remote-debugging-pipe`: a pair of pipes, and no port that other programs could
+  use. `hand/entrance/` sends clicks, keys, text and the wheel to the page of its window;
+  dialogs of Windows and what lies beside the page go through the driver. The words of
+  the page come from the page and take the place of those read from the picture.
+  Such a program ends itself, with everything unsaved, when the other side of its
+  entrance closes. It therefore gets a copy of that side too and goes on without KT.
+  The pipe has room for 16 MB, as a full one would keep it from ending later. One that
+  already runs takes over the new start, without an entrance; Chrome and Edge keep it
+  shut on the user's own profile.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
   be fetched, or there is no onnxruntime for this Python, the place works without words.
-  A hand that already runs has them from its next start.
+  A hand that already runs has them from its next start. Reading also needs Microsoft's
+  Visual C++ runtime (`windows/runtime.py`): KT looks for it and links to the installer.
   `hand/words.py` loads the libraries before the hand listens: on Windows, loading them
   while a thread waits for the input never ends. What the hand has on `PYTHONPATH` is not
   passed on to the programs of the creature.

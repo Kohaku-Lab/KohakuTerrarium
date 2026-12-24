@@ -104,6 +104,7 @@
                 <div>
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
                   <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
+                  <p v-if="mcpNameTaken" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-1" role="status" data-test="mcp-name-taken">{{ t("settings.mcp.nameTaken") }}</p>
                 </div>
                 <div>
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
@@ -127,7 +128,7 @@
               </div>
               <div class="flex gap-2 mt-3">
                 <el-button type="primary" size="small" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" data-control="mcp.add" @click="addMCPServer">
-                  {{ t("settings.mcp.addServerButton") }}
+                  {{ t(mcpNameTaken ? "settings.mcp.replace" : "settings.mcp.addServerButton") }}
                 </el-button>
               </div>
             </div>
@@ -364,13 +365,11 @@ function configureDiscovery(name) {
 }
 
 async function loadKeys() {
-  try {
-    const data = await settingsAPI.getKeys(providerNode.value)
-    providerKeys.value = data.providers || []
-    keysPlace.value = data.stored_in ?? KEYS_FILE
-  } catch {
-    providerKeys.value = []
-  }
+  const node = providerNode.value
+  const data = await settingsAPI.getKeys(node).catch(() => ({}))
+  if (node !== providerNode.value) return
+  providerKeys.value = data.providers || []
+  keysPlace.value = data.stored_in ?? KEYS_FILE
 }
 
 function startEditKey(provider) {
@@ -628,6 +627,9 @@ const mcpForm = reactive({
   url: "",
 })
 
+/** A server that has the name already is replaced when the form is saved. */
+const mcpNameTaken = computed(() => mcpServers.value.some((server) => server.name === mcpForm.name))
+
 const mcpEditOpen = ref(false)
 const mcpEditTarget = ref(null)
 
@@ -651,6 +653,7 @@ async function loadMCP() {
 
 async function addMCPServer() {
   if (!mcpForm.name) return
+  const said = mcpNameTaken.value ? "settings.mcp.saved" : "settings.mcp.added"
   try {
     const stdio = mcpForm.transport === "stdio"
     const payload = {
@@ -661,7 +664,7 @@ async function addMCPServer() {
       url: stdio ? "" : mcpForm.url,
     }
     await settingsAPI.addMCP(payload)
-    ElMessage.success(t("settings.mcp.added", { name: mcpForm.name }))
+    ElMessage.success(t(said, { name: mcpForm.name }))
     mcpForm.name = ""
     mcpForm.command = ""
     mcpForm.argsStr = ""
@@ -711,6 +714,11 @@ function onOpenDrives() {
   border-radius: 0.75rem;
   outline: 2px solid var(--el-color-primary);
   outline-offset: 6px;
+}
+.settings-page .provider-row[data-place].kt-place-shown {
+  outline-offset: -2px;
+  margin-inline: -0.6rem;
+  padding-inline: 0.6rem;
 }
 </style>
 

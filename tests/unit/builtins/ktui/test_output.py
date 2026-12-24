@@ -24,6 +24,7 @@ class _View:
         names = ("bash_6ebd80", "read_fbce44", "keep_1")
         self.jobs = {name: Job(name, name, "tool") for name in names}
         self.rendered = []
+        self.unread = 0
         self.usage = Usage()
 
     def end_job(self, job_id, status, output=""):

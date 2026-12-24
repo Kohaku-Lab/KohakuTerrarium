@@ -1,9 +1,10 @@
 """``kt attach``: ktui on a session that runs in a KT server (``kt serve`` / ``kt web``).
 
 The server is ``--url``, else ``KT_SERVER_URL``, else the one ``kt serve`` recorded in
-``~/.kohakuterrarium/run/web.json``, else ``http://127.0.0.1:8001``. Without a session id
-the running sessions are listed to pick from (one is taken directly). Leaving ktui detaches:
-the session keeps running in the server.
+``~/.kohakuterrarium/run/web.json``, else ``http://127.0.0.1:8001``; the other servers of
+this user on this machine are looked at too when none was named. A session is named by its
+id or title. Without one the running sessions are listed to pick from (one is taken
+directly). Leaving ktui detaches: the session keeps running in the server.
 """
 
 import asyncio
@@ -13,8 +14,14 @@ from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
+from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
-from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
+from kohakuterrarium.builtins.ktui.servers import (
+    reach_servers,
+    running_everywhere,
+    server_url,
+)
+from kohakuterrarium.builtins.ktui.sessions import saved_name
 from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
@@ -78,6 +85,8 @@ async def _attach_once(
             why=exc,
         )
         print(said, file=sys.stderr)
+        if isinstance(exc, NotRunning) and exc.away is None:
+            print(_saved_note(session_id), end="", file=sys.stderr)
         return 1, "", None
     creatures = list(session.creatures.values())
     focus = next((c for c in creatures if creature in (c.name, c.creature_id)), None)
@@ -187,19 +196,46 @@ def attach_note(url: str, session_id: str) -> str:
     return f"{said}\n  kt attach {session_id}{where}"
 
 
-async def _choose(url: str, session_id: str | None) -> str | None:
-    if session_id:
-        return session_id
-    sessions = await running_sessions(url)
+def _saved_note(session_id: str) -> str:
+    """How a session that does not run is resumed, when it is saved here; else ""."""
+    if saved_name(session_id) != session_id:
+        return ""
+    said = say("It is saved. To resume it:")
+    return f"{said}\n  kt resume {session_id}\n"
+
+
+def _called(session: str, sessions: list[dict]) -> list[dict]:
+    """Those of the running ``sessions`` with this id or file name, else with this title."""
+    if found := [s for s in sessions if session in (s["session_id"], s["saved_name"])]:
+        return found
+    wanted = session.strip().casefold()
+    return [s for s in sessions if str(s.get("name") or "").casefold() == wanted]
+
+
+def _not_running(url: str | None, session: str) -> tuple[str, str]:
+    """The server to ask why ``session`` does not run, and its id where it is saved here."""
+    found = [] if url else reach_servers()[0]
+    found.sort(key=lambda one: not one.has_machines)
+    return found[0].url if found else server_url(url), saved_name(session) or session
+
+
+async def _choose(url: str | None, session: str | None) -> tuple[str, str] | None:
+    """The server and the id of the session that is meant; None when there is none."""
+    base = server_url(url)
+    sessions = await running_everywhere(url)
+    if session:
+        sessions = _called(session, sessions)
+        if not sessions:
+            return await asyncio.to_thread(_not_running, url, session)
     if not sessions:
         said = say(
-            "no running sessions at {url} (start one with `kt serve start`)", url=url
+            "no running sessions at {url} (start one with `kt serve start`)", url=base
         )
         print(said, file=sys.stderr)
         return None
     if len(sessions) == 1:
-        return str(sessions[0]["session_id"])
-    return await pick_running(url, sessions)
+        return sessions[0]["url"], str(sessions[0]["session_id"])
+    return await pick_running(base, sessions)
 
 
 def attach_cli(
@@ -211,14 +247,13 @@ def attach_cli(
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
         return 1
-    base = server_url(url)
-    require_scripted_server(base)
 
     async def main() -> int:
-        chosen = await _choose(base, session_id)
+        chosen = await _choose(url, session_id)
         if not chosen:
             return 1
-        return await attach_ktui(base, chosen, creature, renderer)
+        await asyncio.to_thread(require_scripted_server, chosen[0])
+        return await attach_ktui(*chosen, creature, renderer)
 
     try:
         return asyncio.run(main())

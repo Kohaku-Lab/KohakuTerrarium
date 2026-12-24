@@ -167,8 +167,8 @@ agent = await kt.Agent.build(
 )
 ```
 
-After construction you can extend a live agent; each call refreshes
-the system prompt so the controller actually sees the change:
+After construction you can extend a live agent; the model knows of each
+change from its next request on:
 
 ```python
 agent.add_tool(other_tool)

@@ -9,12 +9,15 @@ import time
 from typing import Any
 
 from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
+from kohakuterrarium.core.conversation.slips import beside_newest
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
     PluginContext,
 )
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
+
+_UNITS = {"turn": "model calls", "walltime": "seconds", "tool_call": "tool calls"}
 
 
 class BudgetPlugin(BasePlugin):
@@ -190,11 +193,7 @@ class BudgetPlugin(BasePlugin):
             for axis_name, state in self._pending
         ]
         self._pending.clear()
-        original = list(messages)
-        insert_at = 0
-        while insert_at < len(original) and original[insert_at].get("role") == "system":
-            insert_at += 1
-        return original[:insert_at] + injected + original[insert_at:]
+        return beside_newest(messages, injected)
 
     async def post_llm_call(
         self,
@@ -213,9 +212,8 @@ class BudgetPlugin(BasePlugin):
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> None:
         if self._budgets is not None and self._budgets.is_hard_walled():
-            axis = self._budgets.exhausted_axis() or "unknown"
             raise PluginBlockError(
-                f"Budget exhausted ({axis}). Tools are no longer available; "
+                f"{_used_up(self._budgets)}\nTools are no longer available; "
                 "return your final text answer."
             )
         return None
@@ -229,10 +227,20 @@ class BudgetPlugin(BasePlugin):
     async def pre_subagent_run(self, task: str, **kwargs: Any) -> str | None:
         if self._budgets is not None and self._budgets.is_hard_walled():
             raise PluginBlockError(
-                "Budget exhausted; sub-agent dispatch disabled. "
+                f"{_used_up(self._budgets)}\nSub-agent dispatch disabled. "
                 "Return your final text answer."
             )
         return task
+
+
+def _used_up(budgets: BudgetSet) -> str:
+    """Which budget ended the work, its number, and the option that sets it."""
+    name = budgets.exhausted_axis()
+    axis = getattr(budgets, name)
+    return (
+        f"Budget exhausted: the limit of {axis.hard:g} {_UNITS[name]} is reached "
+        f"(option {name}_budget of the plugin budget)."
+    )
 
 
 def _build_budget_set(opts: dict[str, Any]) -> BudgetSet | None:

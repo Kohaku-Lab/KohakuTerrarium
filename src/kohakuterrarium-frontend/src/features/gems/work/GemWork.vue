@@ -36,6 +36,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /** The list of a Gem, which the user edits as it does itself. */
 const props = defineProps({ items: { type: Array, required: true } })
+// `add` comes with a function to call with whether it was taken.
 const emit = defineEmits(["add", "change", "remove"])
 
 const OPEN = ["waiting", "open", "idea"]
@@ -50,9 +51,14 @@ const done = computed(() => props.items.filter((item) => !OPEN.includes(item.sta
 const comesBack = ({ state, wake }) => state === "open" && !!wake && wake.kind !== "once"
 const about = (item) => [comesBack(item) ? "" : t(`gems.work.${item.state}`), ruleText(item.wake, t, locale.locale), item.source === "user" ? t("gems.work.yours") : "", item.note].filter(Boolean).join(" · ")
 
+const adding = ref(false)
 function add() {
-  if (!what.value.trim()) return
-  emit("add", what.value.trim())
-  what.value = ""
+  const said = what.value
+  if (!said.trim() || adding.value) return
+  adding.value = true
+  emit("add", said.trim(), (taken) => {
+    adding.value = false
+    if (taken && what.value === said) what.value = ""
+  })
 }
 </script>

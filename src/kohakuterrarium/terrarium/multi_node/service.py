@@ -622,6 +622,7 @@ class MultiNodeTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
         reply_to: str | None = None,
     ) -> SentToChannel:
         """Send to a channel; for a worker that is silent or away the message waits."""
@@ -631,9 +632,14 @@ class MultiNodeTerrariumService(
             remote = self.service_for(node_id)
             if node_id == HOST_NODE or not remote.knows_message_ids:
                 return await remote.send_channel_message(
-                    graph_id, name, content, sender=sender, reply_to=reply_to
+                    graph_id,
+                    name,
+                    content,
+                    sender=sender,
+                    message_id=message_id,
+                    reply_to=reply_to,
                 )
-        message_id = generate_message_id()
+        message_id = message_id or generate_message_id()
         body = {
             "session_id": graph_id,
             "channel": name,

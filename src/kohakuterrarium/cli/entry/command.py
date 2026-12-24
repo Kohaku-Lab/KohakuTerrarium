@@ -83,6 +83,7 @@ def resume_command(args: argparse.Namespace) -> int:
             llm=args.llm,
             log_stderr=args.log_stderr,
             missing_images=args.missing_images,
+            here=args.here,
         )
 
     return run_and_follow(

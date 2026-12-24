@@ -1,11 +1,8 @@
 /**
- * Persist the macro shell's tab list + active id in localStorage.
+ * Persist the macro shell's tab list + active id in the browser (`keptTabs`).
  *
  * Replaces the earlier URL-query approach so the address bar stays
- * clean. localStorage is per-origin per-browser-profile, which matches
- * the user's mental model for "where were my tabs last time" better
- * than a URL — bookmarking the macro shell's tab list was never a
- * supported flow anyway.
+ * clean.
  *
  * Listens for the ``kt:tabs:dirty`` event the store dispatches on
  * every CRUD action (debounced 50 ms to coalesce bursts during reorder
@@ -15,48 +12,28 @@
 import { onBeforeUnmount, onMounted } from "vue"
 
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
+import { keepTabs, readKeptTabs } from "@/features/shell/tabs/store/keptTabs"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
-const STORAGE_KEY = "kt.tabs.state"
 const DEBOUNCE_MS = 50
 
 /** The kind of the tab this window opens on: the saved one, or the home tab. */
 export function restoredTabKind() {
-  try {
-    const { tabs = [], activeId } = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}
-    return tabs.find((tab) => tab.id === activeId)?.kind || "dashboard"
-  } catch {
-    return "dashboard"
-  }
+  const { tabs = [], activeId } = readKeptTabs() || {}
+  return tabs.find((tab) => tab.id === activeId)?.kind || "dashboard"
 }
 
 export function useTabPersistence() {
   const tabs = useTabsStore()
   let timer = null
 
-  function flushToStorage() {
-    try {
-      const snapshot = tabs.serializeToStorage()
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
-    } catch {
-      /* swallow — quota / privacy mode */
-    }
-  }
-
   function onDirty() {
     clearTimeout(timer)
-    timer = setTimeout(flushToStorage, DEBOUNCE_MS)
+    timer = setTimeout(() => keepTabs(tabs.serializeToStorage()), DEBOUNCE_MS)
   }
 
   function loadFromStorage() {
-    let snapshot = null
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      snapshot = raw ? JSON.parse(raw) : null
-    } catch {
-      snapshot = null
-    }
-    tabs.loadFromStorage(snapshot)
+    tabs.loadFromStorage(readKeptTabs())
     // Default Dashboard tab when the user has never opened anything,
     // so the shell never starts in a totally-empty state. Doing this
     // here rather than the host component guarantees ordering — the

@@ -21,6 +21,8 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     upsert_server,
 )
 
+_FROM_WHEN = "Creatures that run now keep the servers they started with."
+
 
 def logout_cli(name: str, agent_path: str | None = None) -> int:
     """Clear local OAuth credentials for a configured MCP server."""
@@ -84,6 +86,7 @@ def add_or_update_cli(name: str | None) -> int:
         print(str(e))
         return 1
     print(f"Saved MCP server: {server['name']}")
+    print(_FROM_WHEN)
     return 0
 
 
@@ -98,6 +101,7 @@ def delete_cli(name: str) -> int:
         print(f"MCP server not found: {name}")
         return 1
     print(f"Deleted MCP server: {name}")
+    print(_FROM_WHEN)
     return 0
 
 

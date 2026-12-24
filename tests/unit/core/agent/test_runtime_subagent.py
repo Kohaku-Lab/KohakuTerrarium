@@ -34,7 +34,7 @@ class _LLM(ScriptedLLM):
             yield "seen by viewer"
             return
         self.offered = [schema.name for schema in kwargs.get("tools") or []]
-        if last != "call":
+        if not last.endswith("call"):
             yield "done"
         elif self.native:
             self.last_tool_calls = [
@@ -97,7 +97,7 @@ async def test_subagent_is_callable_wherever_it_came_from(tmp_path, native, sour
         if native:
             assert llm.offered.count("viewer") == 1
         else:
-            assert llm.system.count("- `viewer`: Looks at things.") == 1
+            assert str(llm.call_log[-1]).count("- `viewer`: Looks at things.") == 1
 
 
 @pytest.mark.parametrize("native", [True, False])

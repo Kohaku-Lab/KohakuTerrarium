@@ -1,0 +1,200 @@
+"""``kt resume`` of a session that another machine has.
+
+The running KT, which the machine is connected to, has it go on there, and ktui shows it
+like ``kt attach``. Leaving ktui leaves the session running.
+"""
+
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
+
+from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
+from kohakuterrarium.cli.session_file import called, session_dir
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    ktui_unavailable,
+    typed_session,
+)
+from kohakuterrarium.utils.console import is_terminal
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.servers import Reached
+    from kohakuterrarium.session.resume.images import MissingImagesPolicy
+    from kohakuterrarium.studio.persistence.listed.rows import Row
+
+httpx = deferred_module("httpx")
+_servers = deferred_module("kohakuterrarium.builtins.ktui.servers")
+_reach = deferred_module("kohakuterrarium.studio.persistence.listed.reach")
+attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+read_session_meta = deferred(
+    "kohakuterrarium.session.readonly.metadata:read_session_meta"
+)
+
+_RENDERERS = {"cli": "inline", "plain": "inline", "tui": "fullscreen"}
+
+
+class _NotResumed(Exception):
+    """Why the server did not resume it, said to the user."""
+
+
+def resume_there(
+    row: "Row",
+    *,
+    pwd: str | None = None,
+    llm: str | None = None,
+    io_mode: str | None = None,
+    missing_images: "MissingImagesPolicy | None" = None,
+    reads_lines: bool = False,
+) -> int | None:
+    """Resume ``row`` on its machines and show it; the exit code.
+
+    None when no KT runs here and this computer has a part of the team: that part can
+    go on without the others.
+    """
+    name, machine = called(row.path), ", ".join(row.machines)
+    found, refused = _servers.reach_servers()
+    server = _best(row, found)
+    if server is None and row.here is not None:
+        alone = "KT is not running here, so only the creatures on this computer go on."
+        print(say(alone), file=sys.stderr)
+        return None
+    if server is None:
+        print(_no_server(name, machine, refused))
+    elif away := _reach.out_of_reach(row, server.status):
+        print(_reach.away_words(say, name, away))
+    elif reads_lines:
+        piped = '"{session}" is on {machine}, where you talk to it in a terminal; the input of this command is none.'
+        print(say(piped, session=name, machine=machine))
+    elif missing := ktui_unavailable():
+        print(missing)
+    else:
+        return _go_on(server.url, row, name, pwd, llm, io_mode, missing_images)
+    print(say("To go on with it on this computer instead:"))
+    print(f"  kt resume {_typed(row.path)} --here")
+    return 1
+
+
+def _best(row: "Row", found: "list[Reached]") -> "Reached | None":
+    """The KT that has a machine of ``row``, else one that had it, else any for workers."""
+    hosts = [one for one in found if one.has_machines]
+    for key in ("clients", "away"):
+        for one in hosts:
+            named = {machine["node_id"] for machine in one.status.get(key) or ()}
+            if named.intersection(row.machines):
+                return one
+    if hosts or row.here is not None:
+        return next(iter(hosts), None)
+    return next(iter(found), None)
+
+
+def _no_server(name: str, machine: str, refused: str) -> str:
+    if refused:
+        why = "KT did not let this command in: {why}. A host token goes into KT_HOST_TOKEN."
+        return say(why, why=reason(refused))
+    off = '"{session}" is on {machine}, and only a running KT reaches {machine}: start KT here first.'
+    return say(off, session=name, machine=machine)
+
+
+def _typed(path: Path) -> str:
+    try:
+        title = str(read_session_meta(path, keys=("name",)).get("name") or "")
+    except Exception:
+        title = ""
+    return typed_session(path, session_dir(), title)
+
+
+def _go_on(
+    url: str,
+    row: "Row",
+    name: str,
+    pwd: str | None,
+    llm: str | None,
+    io_mode: str | None,
+    missing_images: "MissingImagesPolicy | None",
+) -> int:
+    machine = ", ".join(row.machines)
+    resuming = 'Resuming "{session}" on {machine}…'
+    print(say(resuming, session=name, machine=machine), file=sys.stderr)
+    try:
+        with _servers.ask(url, None) as http:
+            session_id = _resumed(http, row, pwd, missing_images)
+            if llm:
+                _use_model(http, session_id, llm)
+    except (NotRepaired, KeyboardInterrupt) as exc:
+        if isinstance(exc, NotRepaired):
+            return exc.code
+        print(say("\nInterrupted"))
+        return 0
+    except (_NotResumed, httpx.HTTPError) as exc:
+        print(say("Error: {error}", error=reason(exc)))
+        return 1
+    return attach_cli(session_id, url, None, _RENDERERS.get(io_mode or ""))
+
+
+def _resumed(
+    http: Any,
+    row: "Row",
+    pwd: str | None,
+    missing_images: "MissingImagesPolicy | None",
+) -> str:
+    """Have the server resume the session, asking what it needs; the id it runs under."""
+    body: dict[str, Any] = {"pwd": pwd} if pwd else {}
+    if len(row.parts) == 1:
+        body["on_node"] = row.machines[0]
+    path = f"/api/sessions/{quote(row.names[0], safe='')}/resume"
+    while True:
+        answer = http.post(path, json=body)
+        if answer.is_success:
+            return str(answer.json()["session"]["session_id"])
+        detail = _detail(answer)
+        match detail.get("code"):
+            case "missing_resume_images":
+                confirmation = ask_about(detail, missing_images)
+                member = detail.get("member_id")
+                if member is None:
+                    body["image_repair_confirmation"] = confirmation
+                else:
+                    known = body.setdefault("member_image_repair_confirmations", {})
+                    known[member] = confirmation
+                    if confirmation is None:
+                        del known[member]
+            case "workspace_replacement_required" if not pwd:
+                body["pwd"] = _other_folder(detail)
+            case _:
+                raise _NotResumed(_servers.refusal(answer))
+
+
+def _detail(answer: Any) -> dict[str, Any]:
+    try:
+        detail = answer.json()["detail"]
+    except (KeyError, TypeError, ValueError):
+        return {}
+    return detail if isinstance(detail, dict) else {}
+
+
+def _other_folder(detail: dict[str, Any]) -> str:
+    """The folder on the machine to work in, as the one it had is gone there."""
+    print(reason(detail["message"]))
+    if not is_terminal(sys.stdin):
+        raise _NotResumed(say("Name another folder of that machine with --pwd."))
+    entered = input(say("Go on in which folder? (Enter leaves) ")).strip()
+    if not entered:
+        print(say("Resume cancelled."))
+        raise NotRepaired(0)
+    return entered
+
+
+def _use_model(http: Any, session_id: str, model: str) -> None:
+    """Give every creature of the running session ``model``."""
+    creatures = http.get(f"/api/sessions/active/{session_id}/creatures").json()
+    for one in creatures:
+        creature = quote(str(one.get("creature_id") or one.get("agent_id")), safe="")
+        at = f"/api/sessions/{session_id}/creatures/{creature}/model"
+        answer = http.post(at, json={"model": model})
+        if not answer.is_success:
+            raise _NotResumed(_servers.refusal(answer))
+
+
+__all__ = ["resume_there"]

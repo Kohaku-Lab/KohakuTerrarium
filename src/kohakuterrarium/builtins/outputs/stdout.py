@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import TextIO
 
-from kohakuterrarium.builtins.command_words.trigger import trigger_name
+from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
@@ -15,9 +15,12 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+trigger_name = deferred("kohakuterrarium.builtins.command_words.trigger:trigger_name")
 
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
@@ -127,11 +130,22 @@ class StdoutOutput(BaseOutputModule):
         """Log that stdout output has stopped."""
         logger.debug("Stdout output stopped")
 
+    def _begin(self) -> None:
+        with _full_disk_is_no_error():
+            prompt_line.leave()
+
+    async def on_processing_end(self) -> None:
+        """Show the prompt again under what a turn wrote while it stood."""
+        await self.flush()
+        with _full_disk_is_no_error():
+            prompt_line.again()
+
     async def write(self, content: str) -> None:
         """Write one complete output message."""
         if not content:
             return
 
+        self._begin()
         output = ""
         if not self._has_output and self.prefix:
             output += self.prefix
@@ -149,6 +163,7 @@ class StdoutOutput(BaseOutputModule):
         if not chunk:
             return
 
+        self._begin()
         if not self._streaming and not self._has_output and self.prefix:
             _write_safe(sys.stdout, self.prefix)
 
@@ -177,14 +192,17 @@ class StdoutOutput(BaseOutputModule):
     ) -> None:
         """Present side-conversation notices independently of assistant framing."""
         if activity_type == FILE_NOTE:
+            self._begin()
             _write_safe(sys.stderr, f"\n{detail}\n")
         if activity_type not in ("btw_started", "btw_result"):
             return
         job_id = metadata.get("job_id", "")
         status = "error" if metadata.get("error") else "side conversation"
         text = detail or str(metadata.get("error") or "")
+        self._begin()
         _write_safe(sys.stdout, f"\n[btw {job_id} · {status}]\n{text}\n[/btw]\n")
         _flush_safe(sys.stdout)
+        prompt_line.again()
 
     async def on_resume(self, events: list[dict]) -> None:
         """Render a bounded summary of live session history after resume."""
@@ -195,6 +213,7 @@ class StdoutOutput(BaseOutputModule):
         if not turns:
             return
 
+        self._begin()
         _write_safe(sys.stdout, f"\n--- Resumed session ({len(turns)} turns) ---\n")
         for turn in turns:
             if turn["user"]:

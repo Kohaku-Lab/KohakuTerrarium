@@ -52,8 +52,10 @@ WORDS = {
     "Show available commands": "사용할 수 있는 명령 표시",
     "List running jobs for the focused creature": "포커스된 크리처의 실행 중인 작업 나열",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "메모리 표시 또는 변경: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | clear"
     ),
+    "<name>": "<이름>",
+    "<text>": "<내용>",
     "List models or switch: /model [name]": "모델 나열 또는 전환: /model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "실행 중 모듈 옵션 나열, 확인, 켜기/끄기, 편집(플러그인 + 도구 + 제공자 기본 도구). /module enable|disable|set|edit|reset <name> …"
@@ -213,6 +215,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "시스템 프롬프트를 읽을 수 없습니다: {error}",
     "(system prompt is empty)": "(시스템 프롬프트가 비어 있음)",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "모델은 다음 부분을 메시지와 함께 전달받았습니다. 다음 압축 때 전송되는 프롬프트 자체에 들어갑니다: {parts}"
+    ),
     # /help
     "Available commands:": "사용할 수 있는 명령:",
     "Commands": "명령",

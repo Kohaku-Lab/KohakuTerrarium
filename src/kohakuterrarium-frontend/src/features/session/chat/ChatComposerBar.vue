@@ -32,9 +32,9 @@
 
     <ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" />
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
+    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
-        <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" />
+        <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" @stop="stopGuest" @leave="removeGuest" />
         <PhoneModelChip v-else-if="isCompact" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
@@ -58,15 +58,16 @@
 </template>
 
 <script setup>
+import { ElMessage } from "element-plus"
 import { computed, nextTick, ref, useId } from "vue"
 
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
-import { contentToEditableDraft } from "@/features/chat/composer/chatAttachments"
 import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
 import GuestPresence from "@/features/guests/GuestPresence.vue"
+import { guestsAPI } from "@/features/guests/guestsApi"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
@@ -77,9 +78,11 @@ import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
 import QueueEdit from "@/features/session/chat/QueueEdit.vue"
 import ViewingLine from "@/features/session/chat/ViewingLine.vue"
+import { findSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
@@ -110,6 +113,18 @@ const { t: it, locale } = useI18n()
 const t = useV2T()
 const { isCompact, byFinger } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)
+const session = findSessionV2()
+const guestCall = (work) => work.catch((err) => ElMessage.error(apiErrorDetail(err)))
+const stopGuest = () => guestCall(props.chat.send(it("guests.stopText"), { tab: props.tabKey }))
+const removeGuest = () =>
+  guestCall(
+    (async () => {
+      const tab = props.tabKey
+      await guestsAPI.remove(props.chat._instanceGraphId || props.chat._instanceId, guest.value.creature_id)
+      session?.leaveConversation(tab)
+      await session?.refresh()
+    })(),
+  )
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const attaching = ref(false)
@@ -176,22 +191,22 @@ async function startCommand() {
   composerEl.value?.focus()
 }
 
-function saveEdit(qm, parts) {
-  props.chat.editQueuedMessage(props.tabKey, qm.eventId, parts)
+async function saveEdit(qm, parts) {
+  const tab = props.tabKey
   editingId.value = null
+  if ((await props.chat.editQueuedMessage(tab, qm.eventId, parts)) !== false) return
+  props.composer.takeBack(tab, parts)
+  ElMessage.warning(t("composer.editTooLate"))
 }
 
 async function cancelQueued(qm) {
   const tab = props.tabKey
-  const { text, attachments: files } = contentToEditableDraft(qm.rawContent ?? qm.content ?? "")
-  const cancelled = await props.chat.cancelQueuedMessage(tab, qm.eventId)
-  if (!cancelled) sayNotTakenBack(t)
-  if (!cancelled || props.tabKey !== tab) return
-  if (files.length) attachments.value = [...attachments.value, ...files]
-  if (!text) return
-  const draft = inputText.value
-  inputText.value = draft ? `${draft}${draft.endsWith("\n") ? "" : "\n"}${text}` : text
-  props.composer.onInputChanged()
+  const taken = await props.chat.cancelQueuedMessage(tab, qm.eventId)
+  if (taken === false) sayNotTakenBack(t)
+  if (!taken) return
+  const before = inputText.value
+  props.composer.takeBack(tab, qm.rawContent ?? qm.content ?? "")
+  if (props.tabKey !== tab || inputText.value === before) return
   nextTick(() => {
     const box = composerEl.value?.textarea
     box?.focus()

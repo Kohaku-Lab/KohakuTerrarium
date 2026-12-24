@@ -1,7 +1,7 @@
 <template>
   <span ref="root" class="acting" :style="{ width: `${size}px`, height: `${size}px` }" :data-playing="playing" aria-hidden="true">
     <span ref="box" class="acting__box">
-      <img ref="still" :src="look.files.still || undefined" alt="" draggable="false" />
+      <img ref="still" :src="look.files.still || undefined" alt="" draggable="false" data-kt-decor />
       <canvas ref="sheet" class="acting__sheet" />
     </span>
   </span>

@@ -229,6 +229,8 @@ async def _add_members(
         name="root",
         config_data=root_data,
         base_dir=config.root.base_dir,
+        output_log=config.root.output_log,
+        output_log_size=config.root.output_log_size,
         place=config.root.place,
     )
     root = _build_recipe_creature(

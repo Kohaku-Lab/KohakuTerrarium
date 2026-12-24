@@ -129,14 +129,18 @@ export function useModelPresets() {
   }
 
   async function save(payload) {
+    const shown = editing.value
     try {
       const createOnly = mode.value === "new" || presetKey(payload) !== selectedKey.value
       await settingsAPI.saveProfile(createOnly ? { ...payload, create_only: true } : payload)
       ElMessage.success(t("settings.models.saved", { name: payload.name }))
-      selectedKey.value = `${payload.provider}/${payload.name}`
+      const key = `${payload.provider}/${payload.name}`
+      // Another model opened meanwhile stays open.
+      const stays = () => editing.value === shown
+      if (stays()) selectedKey.value = key
       await load()
-      const saved = presets.value.find((p) => presetKey(p) === selectedKey.value)
-      if (saved) select(saved)
+      const saved = presets.value.find((p) => presetKey(p) === key)
+      if (saved && selectedKey.value === key) select(saved)
     } catch (err) {
       ElMessage.error(err.response?.data?.detail || err.message || t("settings.models.saveFailed"))
     }

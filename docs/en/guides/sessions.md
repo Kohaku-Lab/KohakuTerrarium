@@ -23,7 +23,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
 | Copy it into a new one | | `/fork` | |
 | Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
-| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher | |
+| Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
@@ -36,7 +36,7 @@ The end of its chat says which of these it is:
 |---|---|---|
 | It finished its answer | The turn is over; a creature works on only while it has a task | Write to it, or give it a [goal](goal.md) to stay at |
 | A question with buttons | It [asks before a change](asking-before-changes.md), or has a question for you | Answer |
-| "Asks again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
+| "Trying again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
 | A red error | The model refused: a wrong key, no credit, a model that is not there | Repair it or choose another model, then send the message again |
 | **Stopped** and a reason | A [limit](cost.md#stop-at-a-limit) was reached, or it repeated one call without getting further | Write to it: say what to do instead, or change the limit |
 | **Continue** above the message box | KT ended while it worked | **Continue**, or write to it |
@@ -316,6 +316,9 @@ kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
 ```
+
+A session that a [worker](laboratory.md) has goes on on that worker, through the KT that runs on
+this computer; the list names its machine. `--here` goes on with it on this computer.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 

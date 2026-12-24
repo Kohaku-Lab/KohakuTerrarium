@@ -6,7 +6,8 @@
       </template>
     </el-popconfirm>
     <KButton v-if="place.status === 'can_set_up'" size="sm" variant="primary" :disabled="busy" data-action="set-up" @click="$emit('set-up')">{{ t("computer.setUp") }}</KButton>
-    <KButton v-if="place.status === 'ready' && place.reason" size="sm" :disabled="busy" data-action="set-up-again" @click="$emit('set-up')">{{ t(place.installs ? "computer.setUpAgain" : "computer.setUp") }}</KButton>
+    <a v-if="place.reason === 'runtime_missing'" :href="place.detail" target="_blank" rel="noopener noreferrer" class="kt-text-caption text-iolite dark:text-iolite-light">{{ t("computer.runtime.get") }}</a>
+    <KButton v-else-if="place.status === 'ready' && place.reason" size="sm" :disabled="busy" data-action="set-up-again" @click="$emit('set-up')">{{ t(place.installs ? "computer.setUpAgain" : "computer.setUp") }}</KButton>
     <el-switch v-if="place.status === 'ready' || place.chosen" :model-value="place.chosen" :disabled="busy" :aria-label="t(`computer.place.${place.id}`)" @change="$emit('choose', $event)" />
   </SettingsRow>
 </template>
@@ -27,7 +28,7 @@ defineEmits(["choose", "set-up", "clear"])
 const TELLS_HOW = new Set(["programs_missing"])
 
 const { t } = useI18n()
-const failed = computed(() => ["can_set_up", "ready"].includes(props.place.status) && Boolean(props.place.detail))
+const failed = computed(() => props.place.reason !== "runtime_missing" && ["can_set_up", "ready"].includes(props.place.status) && Boolean(props.place.detail))
 const status = computed(() => {
   const { status: now, reason, detail, size_mb: size, walled, shared } = props.place
   const gigabytes = ((size || 0) / 1000).toFixed(1)

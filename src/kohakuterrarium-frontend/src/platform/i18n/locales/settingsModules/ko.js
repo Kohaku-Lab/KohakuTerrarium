@@ -133,9 +133,10 @@ export default {
   "settings.moduleField.syscall.label": "하위 프로세스 기능",
   "settings.moduleField.syscall.doc": "하위 프로세스 작업의 기능 범위를 지정합니다.",
   "settings.moduleField.env.label": "환경 변수",
-  "settings.moduleField.env.doc": "하위 프로세스에 환경 변수를 전달하는 방식입니다.",
+  "settings.moduleField.env.doc":
+    "기록만 됩니다. 무엇을 선택하든 명령은 모든 환경 변수를 받습니다.",
   "settings.moduleField.tmp.label": "임시 디렉터리",
-  "settings.moduleField.tmp.doc": "하위 프로세스 임시 디렉터리의 처리 방식입니다.",
+  "settings.moduleField.tmp.doc": "기록만 됩니다. 명령은 시스템의 임시 디렉터리를 사용합니다.",
   "settings.moduleField.fs_deny.label": "접근 차단 경로",
   "settings.moduleField.fs_deny.doc": "더 넓은 파일 접근이 허용되어도 이 경로는 차단합니다.",
   "settings.moduleField.network_allowlist.label": "허용 호스트",
@@ -153,10 +154,10 @@ export default {
   "settings.moduleField.blocked_tools.doc": "이 도구 이름을 실행 전에 차단합니다.",
   "settings.moduleField.turn_budget.label": "회차 예산",
   "settings.moduleField.turn_budget.doc":
-    "{soft, hard}를 입력하며 hard > 0이면 활성화됩니다. YAML은 [soft, hard]도 지원하지만 편집기는 객체 형식을 사용합니다.",
+    "모델 호출 횟수를 {soft, hard}로 설정합니다. soft는 알리기만 하고 hard에 이르면 도구를 쓸 수 없습니다. hard가 없으면 알리기만 합니다.",
   "settings.moduleField.walltime_budget.label": "시간 예산(초)",
   "settings.moduleField.walltime_budget.doc":
-    "경과 시간 제한을 {soft, hard}로 설정합니다. 비워 두면 비활성화됩니다.",
+    "모델 호출에 걸린 시간(초)을 {soft, hard}로 설정합니다. 비워 두면 비활성화됩니다.",
   "settings.moduleField.tool_call_budget.label": "도구 호출 예산",
   "settings.moduleField.tool_call_budget.doc":
     "누적 도구 호출 제한을 {soft, hard}로 설정합니다. 비워 두면 비활성화됩니다.",
@@ -171,6 +172,9 @@ export default {
   "settings.moduleField.surface.label": "승인 표시 위치",
   "settings.moduleField.surface.doc": "승인 요청이 표시되는 위치입니다.",
   "settings.moduleField.size.placeholder": "auto 또는 너비x높이",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "응답 시간(초)",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "제안이 응답을 기다리는 시간입니다. 5~600초이며 비워 두면 120초입니다.",
   "settings.moduleInfo.plugin.sandbox.backend.label": "적용 모드",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "자동은 위반을 차단하고 감사는 기록만 하며 끄기는 적용을 비활성화합니다.",

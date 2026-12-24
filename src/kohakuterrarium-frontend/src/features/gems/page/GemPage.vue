@@ -22,7 +22,7 @@
       <main :key="view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
         <p v-if="error && !serverSilent && !node.isStopped" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
         <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed">
-          <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <button v-if="['model', 'key'].includes(gem.trouble?.kind)" type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: `gem:${id}`, name: gem.name }, then: wake })">{{ t("gems.setup.connect") }}</button>
+          <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <button v-if="['model', 'key', 'address'].includes(gem.trouble?.kind)" type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: `gem:${id}`, name: gem.name }, then: wake })">{{ t("gems.setup.connect") }}</button>
         </p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
@@ -115,7 +115,7 @@ watch([unopened, view], ([ids, shown]) => {
 })
 
 const onWork = {
-  add: (what) => act(gemsAPI.addWork(props.id, { what })),
+  add: async (what, answered) => answered(await act(gemsAPI.addWork(props.id, { what }))),
   change: (item, values) => act(gemsAPI.changeWork(props.id, item, values)),
   remove: (item) => act(gemsAPI.removeWork(props.id, item)),
 }

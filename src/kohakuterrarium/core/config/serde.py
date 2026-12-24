@@ -46,6 +46,11 @@ def stringify_paths(value: Any) -> Any:
 # states. Without it, an entry's empty ``tools`` and false ``can_modify`` say nothing.
 _STATED_ONLY = "subagents_stated_only"
 
+# In a packed config: ``temperature`` and ``reasoning_effort`` are there only when
+# the config writes them. Without it, these values of theirs say nothing.
+_KNOBS_STATED_ONLY = "knobs_stated_only"
+_UNSTATED_KNOBS = {"temperature": 0.7, "reasoning_effort": "medium"}
+
 
 def pack_agent_config(c: AgentConfig) -> dict[str, Any]:
     """Convert an agent configuration to wire-safe primitives."""
@@ -53,7 +58,7 @@ def pack_agent_config(c: AgentConfig) -> dict[str, Any]:
     packed["subagents"] = [
         {k: v for k, v in item.items() if v is not None} for item in packed["subagents"]
     ]
-    packed[_STATED_ONLY] = True
+    packed[_STATED_ONLY] = packed[_KNOBS_STATED_ONLY] = True
     return packed
 
 
@@ -75,6 +80,10 @@ def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
         if isinstance(payload.get(block), dict):
             payload[block] = dict(payload[block])
     move_former_embedding(payload)
+    if not d.get(_KNOBS_STATED_ONLY):
+        for knob, unstated in _UNSTATED_KNOBS.items():
+            if payload.get(knob) == unstated:
+                payload[knob] = None
 
     if "input" in payload and isinstance(payload["input"], dict):
         payload["input"] = InputConfig(**payload["input"])

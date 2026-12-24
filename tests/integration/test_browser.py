@@ -638,7 +638,7 @@ class TestBrowserIntegration:
             with pytest.raises(BrowserClosedError):
                 await plugin.runtime_services(None)["browser"].prepare(None)
             refused = await creature.call("browser_snapshot")
-            assert "Tool not registered: browser_snapshot" in refused
+            assert "browser_snapshot' is not available to this agent now" in refused
 
             # Enable again: a fresh browser serves the next call.
             await agent_toggle_plugin(agent, "browser", True)

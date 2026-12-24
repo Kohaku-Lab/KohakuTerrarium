@@ -14,8 +14,11 @@ import kohakuterrarium.studio.persistence.session_index.reconcile as reconcile_m
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.studio.persistence.session_index.first_said import (
+    first_said,
+    first_said_in,
+)
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
-    _first_user_input_preview,
     logger as reconcile_logger,
     read_entry_from_disk,
     reconcile,
@@ -39,6 +42,17 @@ def idx(tmp_path):
         yield i
     finally:
         i.close()
+
+
+def _said(text: str) -> dict:
+    return {"role": "user", "content": text}
+
+
+SUMMED_UP = {
+    "role": "assistant",
+    "content": "[Previous context summary (compact round 1)]\nMoss was planted.",
+    "metadata": {"compact_summary": True},
+}
 
 
 def _make_session(
@@ -129,57 +143,36 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
     assert idx.list(search="registered").total == 1
 
 
-# ── Preview probe (uses a real SessionStore) ──────────────────────
-
-
-class TestFirstUserInputPreview:
-
-    def test_preview_does_not_read_history_after_first_nonempty_input(
-        self, session_dir, monkeypatch
-    ):
-        with closing(SessionStore(session_dir / "long.kohakutr")) as store:
-            store.init_meta("sid", "agent", "", "", ["alice"])
-            store.append_event("worker", "user_input", {"content": "other agent"})
-            store.append_event("alice", "user_input", {"content": ""})
-            store.append_event("alice", "text", {"content": "before input"})
-            store.append_event("alice", "user_input", {"content": "first input"})
-            tail_keys = set()
-            for _ in range(100):
-                key, _ = store.append_event(
-                    "alice", "tool_result", {"output": "x" * 32768}
-                )
-                tail_keys.add(key)
-            store.flush()
-            reads = set()
-            vault_type = type(store.events)
-            original_get = vault_type.__getitem__
-
-            def record_read(vault, key):
-                if vault is store.events:
-                    reads.add(key.decode() if isinstance(key, bytes) else key)
-                return original_get(vault, key)
-
-            monkeypatch.setattr(vault_type, "__getitem__", record_read)
-            assert _first_user_input_preview(store) == "first input"
-            assert reads.isdisjoint(tail_keys)
-
-    def test_preview_observes_rewritten_input_and_primary_agent(self, session_dir):
-        with closing(SessionStore(session_dir / "edited.kohakutr")) as store:
-            store.init_meta("sid", "agent", "", "", ["alice", "bob"])
-            key, _ = store.append_event("alice", "user_input", {"content": "original"})
-            store.append_event("bob", "user_input", {"content": "second agent"})
-            assert _first_user_input_preview(store) == "original"
-            event = store.events[key]
-            store.events[key] = {**event, "content": "edited"}
-            assert _first_user_input_preview(store) == "edited"
-            store.meta["agents"] = ["bob", "alice"]
-            assert _first_user_input_preview(store) == "second agent"
-
-
 # ── read_entry_from_disk ─────────────────────────────────────────
 
 
 class TestReadEntryFromDisk:
+    @pytest.mark.parametrize(
+        "messages, first",
+        [
+            (None, "Plant the moss"),
+            ([_said("Plant the moss"), _said("Now the ferns")], "Plant the moss"),
+            ([_said("Plant the ferns"), _said("And water")], "Plant the ferns"),
+            ([], ""),
+            ([SUMMED_UP, _said("Now the ferns")], "Plant the moss"),
+        ],
+        ids=["not kept", "whole", "edited", "cleared", "compacted"],
+    )
+    def test_a_session_is_known_by_what_was_said_first(
+        self, session_dir, messages, first
+    ):
+        path = session_dir / "talk.kohakutr"
+        with closing(SessionStore(path)) as store:
+            store.init_meta("sid", "agent", "", "", ["alice", "bob"])
+            store.append_event("bob", "user_input", {"content": "to another one"})
+            for text in ("", "Plant the moss", "Now the ferns"):
+                store.append_event("alice", "user_input", {"content": text})
+            if messages is not None:
+                store.save_conversation("alice", messages)
+            store.flush()
+        entry = read_entry_from_disk(path)
+        assert (entry.preview, entry.shown) == (first, first)
+
     def test_corrupt_optional_rows_do_not_hide_readable_session(self, session_dir):
         path = session_dir / "partial.kohakutr"
         with closing(SessionStore(path)) as store:
@@ -361,28 +354,6 @@ def test_a_low_descriptor_limit_leaves_one_reader(monkeypatch, limit, readers):
     assert reconcile_mod._worker_budget() == readers
 
 
-def test_listing_preview_prefers_latest_snapshot_user_message(session_dir):
-    path = session_dir / "recent.kohakutr"
-    with closing(SessionStore(path)) as store:
-        store.init_meta("sid", "agent", "", "", ["alice"])
-        store.append_event("alice", "user_input", {"content": "hello"})
-        store.save_conversation(
-            "alice",
-            [
-                {"role": "user", "content": "hello"},
-                {"role": "user", "content": "Investigate rendering race"},
-                {"role": "assistant", "content": "Working"},
-                {
-                    "role": "user",
-                    "content": "tool output",
-                    "metadata": {"kind": "tool_results"},
-                },
-            ],
-        )
-        store.flush()
-    assert read_entry_from_disk(path).preview == "Investigate rendering race"
-
-
 @pytest.mark.parametrize(
     "snapshot",
     [
@@ -398,21 +369,16 @@ def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
         store.append_event("alice", "user_input", {"content": "deleted prompt"})
         store.save_conversation("alice", snapshot)
         store.flush()
-        assert (
-            reconcile_mod._listing_preview(
-                store, store.load_meta(), store.load_conversation
-            )
-            == ""
-        )
+        assert first_said_in(store, store.load_meta()) == ""
     assert read_entry_from_disk(path).preview == ""
 
 
 @pytest.mark.parametrize(
     "snapshot, expected",
     [
-        (None, None),
-        ("not json", None),
-        ({"unexpected": []}, None),
+        (None, "of the log"),
+        ("not json", "of the log"),
+        ({"unexpected": []}, "of the log"),
         ('{"messages": [{"role": "user", "content": "JSON prompt"}]}', "JSON prompt"),
         (
             [
@@ -431,7 +397,9 @@ def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
     ],
 )
 def test_snapshot_preview_compatibility(snapshot, expected):
-    assert reconcile_mod._snapshot_user_preview(snapshot) == expected
+    log = [{"type": "user_input", "content": "of the log"}]
+    meta = {"agents": ["alice"]}
+    assert first_said(meta, lambda _: snapshot, lambda _: log) == expected
 
 
 def _labelled_session(session_dir: Path) -> Path:
@@ -471,15 +439,15 @@ def test_entry_carries_title_summary_lifecycle_and_primary_exchange(session_dir)
     )
     assert entry.lifecycle == {"live": False, "stop_reason": "user"}
     assert entry.to_listing_dict()["stop_reason"] == "user"
-    assert entry.preview == "worker-only prompt"
+    assert entry.preview == "Look at the CI board"
 
 
 def test_listing_rows_search_the_new_text_and_judge_stop_reason(idx, session_dir):
     _labelled_session(session_dir)
     _make_session(session_dir, "plain", preview_text="unrelated")
     reconcile(idx, session_dir, full=True, workers=1)
-    assert idx.list(search="board").rows == []
-    for query in ("triage", "flaky", "windows", "retry"):
+    assert idx.list(search="worker-only").rows == []
+    for query in ("board", "triage", "flaky", "windows", "retry"):
         rows = idx.list(search=query).rows
         assert [r["filename"] for r in rows] == ["labelled.kohakutr"], query
     row = idx.get("labelled.kohakutr")

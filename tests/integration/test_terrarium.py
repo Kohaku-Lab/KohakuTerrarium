@@ -2094,11 +2094,15 @@ class TestTerrariumIntegration:
                 ),
             ],
             channels=[ChannelConfig(name="findings", channel_type="broadcast")],
-            root=RootConfig(config_data=_cfg("root"), base_dir=tmp_path),
+            root=RootConfig(
+                config_data=_cfg("root"), base_dir=tmp_path, output_log=True
+            ),
         )
 
         graph = await engine.apply_recipe(recipe)
         gid = graph.graph_id
+        assert engine.get_creature("root").output_log is not None
+        assert engine.get_creature("scout").output_log is None
 
         # Every creature landed in ONE graph: the two workers + root.
         assert graph.creature_ids == {"scout", "writer", "root"}

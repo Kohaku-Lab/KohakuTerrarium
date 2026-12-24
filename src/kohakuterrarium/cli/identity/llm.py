@@ -18,6 +18,7 @@ from kohakuterrarium.cli.config.prompts import (
 )
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import cells
+from kohakuterrarium.llm.profiles.backend_registry import model_fields
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     unresolved_model,
@@ -37,6 +38,14 @@ from kohakuterrarium.studio.identity.llm.profiles import (
 )
 from kohakuterrarium.studio.identity.settings import config_paths
 from kohakuterrarium.utils.config_dir import to_run
+
+# The fields of a preset that not every provider takes, with their questions.
+_ASKED = (
+    ("max_output", "Max output", _prompt_int, 16384),
+    ("temperature", "Temperature", _prompt_optional_float, None),
+    ("reasoning_effort", "Reasoning effort", _prompt, ""),
+    ("service_tier", "Service tier", _prompt, ""),
+)
 
 
 def list_cli(include_builtins: bool = False) -> int:
@@ -132,6 +141,7 @@ def add_or_update_cli(name: str | None = None) -> int:
         get_preset_definition(profile_name, provider_name) if profile_name else None
     )
 
+    sent = model_fields(load_backends()[provider_name].backend_type)
     profile = save_profile_record(
         name=profile_name,
         model=model,
@@ -139,16 +149,11 @@ def add_or_update_cli(name: str | None = None) -> int:
         max_context=_prompt_int(
             "Max context", existing.max_context if existing else 128000
         ),
-        max_output=_prompt_int(
-            "Max output", existing.max_output if existing else 16384
-        ),
-        temperature=_prompt_optional_float(
-            "Temperature", existing.temperature if existing else None
-        ),
-        reasoning_effort=_prompt(
-            "Reasoning effort", existing.reasoning_effort if existing else ""
-        ),
-        service_tier=_prompt("Service tier", existing.service_tier if existing else ""),
+        **{
+            field: ask(label, now) if field in sent else now
+            for field, label, ask, default in _ASKED
+            for now in [getattr(existing, field) if existing else default]
+        },
         extra_body=_prompt_optional_json(
             "Extra body JSON", existing.extra_body if existing else None
         ),

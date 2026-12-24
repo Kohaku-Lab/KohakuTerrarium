@@ -25,6 +25,7 @@ from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.kt_logger import KTLogger
+from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import LOG_STDERR
 
 try:
@@ -130,7 +131,7 @@ class ColoredFormatter(logging.Formatter):
         level = record.levelname
 
         # Base message
-        message = record.getMessage()
+        message = _mask_tokens(record.getMessage())
 
         # Add any extra fields (passed via logger.info("msg", extra_field=value))
         extras = []
@@ -159,22 +160,21 @@ class ColoredFormatter(logging.Formatter):
                 "taskName",
                 "message",
             ):
-                extras.append(f"{key}={value}")
+                extras.append(_mask_tokens(f"{key}={value}"))
 
         if extras:
             message = f"{message} [{', '.join(extras)}]"
 
-        # Format with colors
+        line = f"[{time_str}] [{module}] [{level}] {message}"
         if self.use_color:
-            color = COLORS.get(level, "")
-            reset = COLORS["RESET"]
-            return f"{color}[{time_str}] [{module}] [{level}] {message}{reset}"
-        else:
-            return f"[{time_str}] [{module}] [{level}] {message}"
+            line = f"{COLORS.get(level, '')}{line}{COLORS['RESET']}"
+        if record.exc_info and record.exc_info[0]:
+            line = f"{line}\n{self.formatException(record.exc_info)}"
+        return line
 
     def formatException(self, ei: Any) -> str:
         """Format exception with color if enabled."""
-        result = super().formatException(ei)
+        result = _mask_tokens(super().formatException(ei))
         if self.use_color:
             return f"{COLORS['ERROR']}{result}{COLORS['RESET']}"
         return result
@@ -193,13 +193,12 @@ _handler: logging.Handler | None = None
 #   "token": "<value>"  (single or double quoted, any value)
 # We keep the surrounding context so the operator can still see WHERE
 # in the log the token would have appeared.
-_TOKEN_QUERY_RE = re.compile(r"([?&]token=)[^\s&\"']+", re.IGNORECASE)
 _TOKEN_JSON_RE = re.compile(r'("token"\s*:\s*")[^"]+(")', re.IGNORECASE)
 _TOKEN_KV_RE = re.compile(r"(\btoken\s*[=:]\s*)[A-Za-z0-9._-]{8,}", re.IGNORECASE)
 
 
 def _mask_tokens(text: str) -> str:
-    """Replace any token-bearing substring in ``text`` with ``****``.
+    """Replace any token in ``text`` with ``****`` and take logins out of addresses.
 
     Best-effort regex masking — covers the three shapes the framework
     produces: WS-URL query (``?token=abc``), JSON dumps
@@ -207,7 +206,7 @@ def _mask_tokens(text: str) -> str:
     Wider patterns (env-var dumps, raw bearer headers) are not in
     scope; those should never reach log records in the first place.
     """
-    text = _TOKEN_QUERY_RE.sub(r"\1****", text)
+    text = hide_logins(text)
     text = _TOKEN_JSON_RE.sub(r"\1****\2", text)
     text = _TOKEN_KV_RE.sub(r"\1****", text)
     return text
@@ -242,8 +241,7 @@ class _TokenMaskingFilter(logging.Filter):
                     }
         except Exception:  # pragma: no cover - defensive
             # Never crash logging — better a leaked token than a crash
-            # loop. The pre-formatted ``record.message`` (set after
-            # format()) is also masked via the formatter path below.
+            # loop. The formatter masks the parts of a line as well.
             pass
         return True
 
@@ -527,12 +525,6 @@ def get_level_name() -> str:
     return logging.getLevelName(logging.getLogger("kohakuterrarium").level)
 
 
-def disable_colors() -> None:
-    """Disable colored output (useful for logging to files)."""
-    if _handler:
-        _handler.setFormatter(ColoredFormatter(use_color=False))
-
-
 class TUILogHandler(logging.Handler):
     """
     Log handler that routes records to a TUI session's Logs tab.
@@ -613,11 +605,3 @@ def disable_tui_logging() -> None:
         root_logger = logging.getLogger("kohakuterrarium")
         root_logger.removeHandler(_tui_handler)
         _tui_handler = None
-
-
-def suppress_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""
-
-
-def restore_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""

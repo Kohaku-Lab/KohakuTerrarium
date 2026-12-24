@@ -1,19 +1,25 @@
-"""Finding a KT server and its running sessions, for ``kt attach`` and the ``kt-ui``
+"""Finding a KT server and its sessions, for ``kt attach``, ``kt resume`` and the ``kt-ui``
 launcher: ``--url``, else ``KT_SERVER_URL``, else the server ``kt serve`` recorded in
-``web.json`` (see ``server_run_dir``), else ``http://127.0.0.1:8001``.
+``web.json`` (see ``server_run_dir``), else ``http://127.0.0.1:8001``. Where nobody named one,
+every other server of this user on this machine, the desktop app included, is asked too.
 """
 
+import asyncio
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import Any
+from urllib.parse import quote, urlsplit
 
-from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.utils.config_dir import server_run_dir
-from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.host_api import is_loopback, ports
 
 httpx = deferred_module("httpx")
+AppPass = deferred("kohakuterrarium.builtins.ktui.app_pass:AppPass")
+# kohakutui, which the words of ktui need, is optional for ``kt resume``
+say = deferred("kohakuterrarium.builtins.ktui.words:say")
 
 DEFAULT_URL = "http://127.0.0.1:8001"
 # A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
@@ -39,6 +45,60 @@ def server_url(explicit: str | None = None) -> str:
     except (OSError, ValueError):
         pass
     return DEFAULT_URL
+
+
+def local_urls(explicit: str | None = None) -> list[str]:
+    """Where to look for sessions: :func:`server_url`, then, when nobody named a server,
+    the others of this user on this machine."""
+    first = server_url(explicit)
+    if explicit or os.environ.get("KT_SERVER_URL"):
+        return [first]
+    known = urlsplit(first)
+    here = known.port if is_loopback(known.hostname or "") else None
+    others = (port for port in ports() if port != here)
+    return [first, *(f"http://127.0.0.1:{port}" for port in others)]
+
+
+@dataclass(frozen=True)
+class Reached:
+    """A KT that answered, and what it says of its machines (``/api/lab/status``)."""
+
+    url: str
+    status: dict[str, Any]
+
+    @property
+    def has_machines(self) -> bool:
+        return self.status.get("mode") == "lab-host"
+
+
+def reach_servers() -> tuple[list[Reached], str]:
+    """Every server of :func:`local_urls` that answers, and why one refused, "" for none.
+
+    Blocking.
+    """
+    found, refused = [], ""
+    for url in local_urls():
+        try:
+            with ask(url) as http:
+                response = http.get("/api/lab/status")
+                if response.status_code in (401, 403):
+                    refused = refused or f"{url}: {refusal(response)}"
+                    continue
+                found.append(Reached(url, response.raise_for_status().json()))
+        except (httpx.HTTPError, ValueError):
+            continue
+    return found, refused
+
+
+def refusal(response: "httpx.Response") -> str:
+    """Why the server did not do what it was asked, in its own words."""
+    try:
+        detail = response.json()["detail"]
+    except (KeyError, TypeError, ValueError):
+        return response.text or str(response.status_code)
+    if isinstance(detail, dict):
+        detail = detail.get("message") or detail
+    return str(detail)
 
 
 def server_log(url: str) -> Path | None:
@@ -71,12 +131,51 @@ def tail(path: Path, lines: int, max_bytes: int = 256 * 1024) -> list[str]:
     return text[-lines:]
 
 
-def _client(url: str) -> "httpx.AsyncClient":
+def _given(url: str, seconds: float | None = 5) -> dict[str, Any]:
     token = server_token()
-    headers = {"X-KT-Host-Token": token} if token else {}
     here = is_loopback(urlsplit(url).hostname or "")
-    timeout = httpx.Timeout(5, connect=_LOOPBACK_CONNECT_S if here else 5)
-    return httpx.AsyncClient(base_url=url, headers=headers, timeout=timeout)
+    return {
+        "base_url": url,
+        "headers": {"X-KT-Host-Token": token} if token else {},
+        "timeout": httpx.Timeout(seconds, connect=_LOOPBACK_CONNECT_S if here else 5),
+        "auth": AppPass(url),
+        "trust_env": not here,
+    }
+
+
+def _client(url: str) -> "httpx.AsyncClient":
+    return httpx.AsyncClient(**_given(url))
+
+
+def ask(url: str, seconds: float | None = 5) -> "httpx.Client":
+    """A client of the server at ``url`` that waits ``seconds`` for an answer; None: for
+    as long as it takes."""
+    return httpx.Client(**_given(url, seconds))
+
+
+async def rename_session(url: str, session_id: str, title: str) -> str | None:
+    """Gives a session that runs in the server its title; the error, or None."""
+    return await _change(url, "PUT", f"{_path(session_id)}/title", {"title": title})
+
+
+async def delete_session(url: str, session_id: str, *, artifacts: bool) -> str | None:
+    """Ends and deletes a session that runs in the server, on every machine that has a part
+    of it; the error, or None."""
+    query = f"?team=true&artifacts={str(artifacts).lower()}"
+    return await _change(url, "DELETE", _path(session_id) + query)
+
+
+def _path(session_id: str) -> str:
+    return f"/api/sessions/{quote(session_id, safe='')}"
+
+
+async def _change(url: str, method: str, path: str, body: Any = None) -> str | None:
+    try:
+        async with _client(url) as http:
+            response = await http.request(method, path, json=body, timeout=120)
+    except httpx.HTTPError as exc:
+        return str(exc) or type(exc).__name__
+    return refusal(response) if response.is_error else None
 
 
 async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
@@ -102,11 +201,38 @@ async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
 
 async def running_sessions(url: str) -> list[dict]:
     """The server's running sessions (``[]`` when it is not reachable)."""
+    listed = await _rows(url, "/api/sessions/active")
+    return [s for s in listed if s.get("session_id")]
+
+
+async def _rows(url: str, path: str) -> list[dict]:
     try:
         async with _client(url) as http:
-            response = await http.get("/api/sessions/active")
+            response = await http.get(path)
             response.raise_for_status()
             listed = response.json()
     except (httpx.HTTPError, ValueError):
         return []
-    return [s for s in listed or [] if isinstance(s, dict) and s.get("session_id")]
+    return [row for row in listed or [] if isinstance(row, dict)]
+
+
+async def _with_names(url: str) -> list[dict]:
+    """The running sessions, each with the name of its file as ``saved_name``."""
+    running, opened = await asyncio.gather(
+        running_sessions(url), _rows(url, "/api/sessions/open")
+    )
+    names = {row.get("runtime_id"): row.get("saved_name") for row in opened}
+    return [
+        {**one, "url": url, "saved_name": names.get(one["session_id"]) or ""}
+        for one in running
+    ]
+
+
+async def running_everywhere(url: str | None = None) -> list[dict]:
+    """The running sessions of every server of :func:`local_urls`, each once, with its
+    ``url`` and the ``saved_name`` of its file."""
+    found = await asyncio.gather(*map(_with_names, local_urls(url)))
+    sessions: dict[str, dict] = {}
+    for one in (one for some in found for one in some):
+        sessions.setdefault(one["session_id"], one)
+    return list(sessions.values())

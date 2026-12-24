@@ -1,16 +1,18 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { activeSection } from "@/features/settings/store/settingsNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { useI18n } from "@/platform/i18n/i18n"
 import { loadLocale } from "@/platform/i18n/locales"
 
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import ConversationMessage from "./ConversationMessage.js"
+import { AFTER_REFUSAL, saidInResult } from "./refusal.js"
 
 const row = (content) =>
   mount(ChatMessage, {
@@ -72,6 +74,68 @@ describe("an error in the chat", () => {
       const whole = mount(ConversationMessage, { props: { message } }).text()
       expect(whole).toMatch(/May 6[\s\S]*Weekly limit reached\./)
     }
+  })
+
+  describe("of a refusal of the model's service", () => {
+    const refusals = {
+      key: { kind: "key", service: "Acme", provider: "acme", said: "bad key" },
+      credit: { kind: "credit", service: "Acme", page: "https://acme.test/pay" },
+      context: { kind: "context", service: "Acme", model: "m" },
+      content: { kind: "content", service: "Acme" },
+      own: { kind: "away", service: "Acme", provider: "acme", own: true },
+    }
+    const ways = { model: vi.fn(), compact: vi.fn() }
+    const mounted = (refusal, provide = { [AFTER_REFUSAL]: ways }) => {
+      const event = { error_type: "APIStatusError", error: "Error code: 400", refusal }
+      const saved = [{ type: "processing_error", event_id: 1, ...event }]
+      const [message] = _replayEvents([], saved).messages
+      const props = { message, messageIdx: 0, tabId: "main" }
+      return mount(ChatMessage, { props, global: { provide } })
+    }
+    const buttons = (row) =>
+      row.findAll("[data-action]").map((b) => b.attributes("data-action").replace("refused-", ""))
+
+    it("offers what helps, the best first, and never the name of an exception", async () => {
+      const offered = Object.entries(refusals).map(([name, refusal]) => {
+        const row = mounted(refusal)
+        expect(row.text()).not.toMatch(/APIStatusError|Error code|chat\.refused|undefined/)
+        return [name, buttons(row)]
+      })
+      expect(Object.fromEntries(offered)).toEqual({
+        key: ["open", "model"],
+        credit: ["pay", "model"],
+        context: ["compact", "model"],
+        content: ["model"],
+        own: ["open", "model"],
+      })
+      await mounted(refusals.context).get("[data-action=refused-compact]").trigger("click")
+      expect(ways.compact).toHaveBeenCalledOnce()
+      await mounted(refusals.key).get("[data-action=refused-open]").trigger("click")
+      expect(activeSection.value).toBe("providers")
+    })
+
+    it("offers only what the person and the place can do", () => {
+      expect(buttons(mounted(refusals.key, {}))).toEqual(["open"])
+      useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+      expect(buttons(mounted(refusals.key))).toEqual(["model"])
+    })
+
+    it("shows a kind that a newer server tells by the server's own words", () => {
+      const row = mounted({ kind: "weather", service: "Acme" })
+      expect(row.text()).toContain("Error code: 400")
+    })
+
+    it("is told in the language of the user where a sub-agent met it", async () => {
+      await loadLocale("de")
+      useLocaleStore().locale = "de"
+      const { t } = useI18n()
+      const line = "Acme v1.2 does not accept the key. It said: No: it is not.\nThe rest."
+      const shown = saidInResult(t, `ERROR: ${line}`)
+      expect(shown).toContain(t("chat.refused.title.key", { service: "Acme v1.2" }))
+      expect(shown).toMatch(/No: it is not\.\s+The rest\.$/)
+      expect(saidInResult(t, "ERROR: file not found")).toBe("")
+      useLocaleStore().locale = "en"
+    })
   })
 
   describe("of a turn without a model", () => {
@@ -151,6 +215,17 @@ describe("an error in the chat", () => {
         expect(text).toContain("Gestoppt")
         expect(text).toContain("Derselbe Aufruf wurde 10-mal abgelehnt (bash)")
         expect(text).not.toContain("refused")
+      }
+    })
+
+    it("says first which budget is used up and where it is set", () => {
+      const why =
+        "Budget exhausted: the limit of 3 tool calls is reached (option tool_call_budget of the plugin budget)."
+      for (const text of texts({ ...end, stop_parts: { ...parts, why } })) {
+        expect(text).toMatch(
+          /^Gestoppt\s*Die Grenze von 3 Werkzeugaufrufen.*Werkzeuge & Plugins → budget/,
+        )
+        expect(text).not.toContain("exhausted")
       }
     })
 

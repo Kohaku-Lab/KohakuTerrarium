@@ -14,7 +14,12 @@ import {
   stripDock,
   withoutDock,
 } from "@/features/graph/model/layout/place/dock"
-import { flowEndpoints, layeredPlacement } from "@/features/graph/model/layout/place/elk"
+import {
+  beyondChannels,
+  flowEndpoints,
+  layeredPlacement,
+  NODE_SIZE,
+} from "@/features/graph/model/layout/place/elk"
 import { networkPlacement } from "@/features/graph/model/layout/place/network"
 import { directionOf, withHeadroom } from "@/features/graph/model/layout/route/ports"
 import { stackedTree, treePlacement } from "@/features/graph/model/layout/place/tree"
@@ -27,20 +32,42 @@ const layered =
   (p, ctx) =>
     layeredPlacement(p, direction, { ...variant, aspect: ctx.aspect })
 
-const FLOW = { modelOrder: true }
+/** The team on both sides of its channels; null where that is no other drawing. */
+const bothSides = (direction) => async (p, ctx) => {
+  const beyond = beyondChannels(p)
+  return beyond.size ? layeredPlacement(p, direction, { beyond, aspect: ctx.aspect }) : null
+}
 
-/** Candidate placements per view mode; each runs as (projection, {aspect}). */
+const FLOW = { modelOrder: true }
+/** Teams from this size on are also laid out with fewer in one layer. */
+const MANY = 9
+
+/** A big team in which few hand on work, in several columns about as wide as the viewport; else null. */
+const wrapped = (direction, variant) => async (p, ctx) => {
+  const count = p.nodes.length
+  if (count < MANY || p.edges.length * 2 > count) return null
+  const { width, height } = NODE_SIZE.stage
+  const [wide, high] = [width + 64, height + 36]
+  const rows = Math.sqrt((count * wide) / (high * ctx.aspect))
+  const most = Math.max(3, Math.round(direction === "DOWN" ? count / rows : rows))
+  return layeredPlacement(p, direction, { ...variant, most, aspect: ctx.aspect })
+}
+
+/** Candidate placements per view mode; each runs as (projection, {aspect}), and may have none. */
 export const CANDIDATES = Object.freeze({
   network: [
     { name: "layered-right", run: layered("RIGHT") },
     { name: "layered-right-bk", run: layered("RIGHT", { placement: "BRANDES_KOEPF" }) },
+    { name: "layered-right-sides", run: bothSides("RIGHT") },
     { name: "layered-down", run: layered("DOWN") },
     { name: "layered-down-bk", run: layered("DOWN", { placement: "BRANDES_KOEPF" }) },
+    { name: "layered-down-sides", run: bothSides("DOWN") },
     { name: "network", run: (p, ctx) => networkPlacement(p, ctx) },
   ],
   flow: [
     { name: "flow-right", run: layered("RIGHT", FLOW) },
     { name: "flow-right-bk", run: layered("RIGHT", { ...FLOW, placement: "BRANDES_KOEPF" }) },
+    { name: "flow-right-wrap", run: wrapped("RIGHT", FLOW) },
     { name: "flow-down", run: layered("DOWN", FLOW) },
     { name: "flow-down-bk", run: layered("DOWN", { ...FLOW, placement: "BRANDES_KOEPF" }) },
   ],
@@ -96,7 +123,7 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
     tried.push({ name, metrics })
     const entry = { ...placed, labels, chosen: name, metrics }
     if (!best || metrics.cost < best.metrics.cost) best = entry
-    const way = name.split(/[~+]/)[0].replace(/-bk$/, "")
+    const way = name.split(/[~+]/)[0].replace(/-(bk|sides|wrap)$/, "")
     if (!rivals.has(way) || metrics.cost < rivals.get(way).metrics.cost) rivals.set(way, entry)
   }
   const attempt = async (name, run) => {

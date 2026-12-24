@@ -85,6 +85,13 @@ WORDS = {
         "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
         "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     ),
+    "This session was on {machine} and goes on here now. What is still done on {machine} comes in as a branch once it is connected again. To work with it on {machine}, open it in the app or on the page of KT.": (
+        "這個工作階段原本在 {machine} 上，現在在這裡繼續。{machine} 上若還有新的進展，重新連上後會以分支加入。想在 {machine} 上繼續，請從 KT 的應用程式或網頁開啟。",
+        "这个会话原本在 {machine} 上，现在在这里继续。{machine} 上如果还有新的进展，重新连上后会以分支加入。想在 {machine} 上继续，请从 KT 的应用或网页打开。",
+        "このセッションは {machine} にありましたが、これからはここで続きます。{machine} でまだ進んだ分は、つながり直したときにブランチとして加わります。{machine} で続けるには、KT のアプリかページで開いてください。",
+        "이 세션은 {machine}에 있었고 이제 여기서 이어집니다. {machine}에서 더 진행된 내용은 다시 연결되면 브랜치로 들어옵니다. {machine}에서 이어 가려면 KT 앱이나 페이지에서 여세요.",
+        "Diese Sitzung lag auf {machine} und geht jetzt hier weiter. Was auf {machine} noch geschieht, kommt als Zweig dazu, sobald sie wieder verbunden ist. Um auf {machine} weiterzuarbeiten, öffne sie in der App oder auf der Seite von KT.",
+    ),
     "This turn was cut off before it was done.": (
         "這個回合還沒完成就中斷了。",
         "这个回合还没完成就中断了。",

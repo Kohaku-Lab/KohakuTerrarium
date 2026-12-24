@@ -31,26 +31,23 @@ from kohakuterrarium.builtins.cli_rich.creature_status import (
     StatusState,
 )
 
-_GROUP_ORDER: list[StatusState] = ["waiting", "working", "idle", "stopped", "failed"]
+_GROUP_ORDER: list[StatusState] = ["waiting", "working", "idle", "stopped"]
 _GROUP_LABEL: dict[StatusState, str] = {
     "waiting": "Needs input",
     "working": "Working",
     "idle": "Idle",
     "stopped": "Stopped",
-    "failed": "Failed",
 }
 _GROUP_STYLE: dict[StatusState, str] = {
     "waiting": "bold yellow",
     "working": "bold green",
     "idle": "dim",
     "stopped": "dim white",
-    "failed": "bold red",
 }
 _GLYPH: dict[StatusState, str] = {
     "working": "●",
     "idle": "○",
     "waiting": "⚠",
-    "failed": "✗",
     "stopped": "■",
 }
 

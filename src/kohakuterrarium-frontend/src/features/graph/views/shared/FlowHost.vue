@@ -33,6 +33,7 @@ import { useThemeStore } from "@/platform/theme/theme"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 import { GEM } from "@/design/format/colors"
+import { shownStatus } from "@/features/graph/graphTheme"
 import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
 import { usePinch } from "@/features/graph/views/shared/usePinch"
@@ -382,13 +383,13 @@ function onKeydown(e) {
   }
 }
 
-const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
+const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, asks: GEM.amber.main, outage: GEM.amber.main, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
 
 function minimapColor(node) {
   const target = node.data?.target
   if (node.type === "group") return "transparent"
   if (target?.kind === "channel") return GEM.aquamarine.main
-  if (target?.kind === "creature") return MINIMAP_STATUS[target.item.status] || GEM.amber.light
+  if (target?.kind === "creature") return MINIMAP_STATUS[shownStatus(target.item)] || GEM.amber.light
   return "#C5BFB7"
 }
 

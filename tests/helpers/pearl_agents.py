@@ -31,6 +31,7 @@ class RecordedAgent(AgentSlipsMixin):
         self.config = SimpleNamespace(name=name)
         self.session_store = store
         self._init_slips_state()
+        self._prompt_addition = None
         self.compact_rounds = 0
         self.controller = SimpleNamespace(conversation=Conversation())
         self.page = PageOutput()

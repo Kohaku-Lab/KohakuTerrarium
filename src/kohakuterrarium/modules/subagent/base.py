@@ -38,6 +38,7 @@ from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.recovery.outage import passing_fault
+from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import (
@@ -330,13 +331,15 @@ class SubAgent:
                 subagent_name=self.config.name,
                 error=str(e),
             )
+            refusal = refusal_of(e, self.llm)
+            why = refusal.plain() if refusal is not None else str(e)
             returns_at = self._tries.returns_at(e) if self._tries is not None else None
             later = (
                 f"\nThe service answers again at {returns_at}." if returns_at else ""
             )
             return SubAgentResult(
                 success=False,
-                error=f"{e}{later}",
+                error=f"{why}{later}",
                 turns=self._turns,
                 duration=self._calculate_duration(),
                 total_tokens=self._total_tokens,
@@ -701,9 +704,10 @@ class SubAgent:
 
     def _count_tokens(self, used: dict[str, Any]) -> None:
         """Add tokens, with the cost they carry, to those of this run."""
-        self._prompt_tokens += used.get("prompt_tokens", 0)
-        self._completion_tokens += used.get("completion_tokens", 0)
-        self._total_tokens += used.get("total_tokens", 0)
+        asked, answered = used.get("prompt_tokens", 0), used.get("completion_tokens", 0)
+        self._prompt_tokens += asked
+        self._completion_tokens += answered
+        self._total_tokens += used.get("total_tokens") or asked + answered
         self._cached_tokens += used.get("cached_tokens", 0)
         add_cost(self._cost, used)
 

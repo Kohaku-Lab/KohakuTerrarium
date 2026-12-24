@@ -3,7 +3,7 @@
 import re
 from collections.abc import Mapping
 from email.utils import formatdate
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from fastapi import Response
@@ -12,7 +12,9 @@ from starlette.types import Receive, Scope, Send
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.studio.attach.workspace.source import FileSource
-from kohakuterrarium.studio.persistence.raw_file import RawFile
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.persistence.raw_file import RawFile
 
 _ONE_RANGE = re.compile(r"bytes=\s*(\d*)\s*-\s*(\d*)\s*$")
 
@@ -61,7 +63,7 @@ def _part_of(wanted: str, size: int) -> tuple[int, int] | None:
     return None
 
 
-def raw_file_answer(raw: RawFile) -> Response:
+def raw_file_answer(raw: "RawFile") -> Response:
     """The file of a session, to be saved by the browser."""
     kind = "application/octet-stream"
     headers = untrusted_content_headers(kind)
@@ -84,7 +86,7 @@ class _Pieces(StreamingResponse):
 class _Raw(_Pieces):
     """Ends the file once it was sent or the client has left."""
 
-    def __init__(self, raw: RawFile, **options: Any) -> None:
+    def __init__(self, raw: "RawFile", **options: Any) -> None:
         super().__init__(raw.pieces, **options)
         self._raw = raw
 

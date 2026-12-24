@@ -244,7 +244,7 @@ def _lacks_turns(record: dict, events: list[dict]) -> bool:
     held: set[tuple[int, int]] = set()
     for message in record["messages"]:
         metadata = message.get("metadata") or {}
-        if _is_summary(message):
+        if is_summary(message):
             inputs = compact_source_path_from_event(metadata)
             if inputs is None:
                 return False
@@ -278,7 +278,7 @@ def _lacks_turns(record: dict, events: list[dict]) -> bool:
     return bool(missing) and _began_mid_answer(events, *min(missing))
 
 
-def _is_summary(message: dict) -> bool:
+def is_summary(message: dict) -> bool:
     content = message.get("content")
     return bool((message.get("metadata") or {}).get("compact_summary")) or (
         message.get("role") == "assistant"
@@ -295,7 +295,7 @@ def _summarized_results(
     Covers only results recorded on the checkpoint's own path at or below
     its watermark; a job still announced or pending in it is not included.
     """
-    if not any(_is_summary(message) for message in messages):
+    if not any(is_summary(message) for message in messages):
         return set()
     mentioned = set(delivered_jobs(messages))
     for message in messages:
@@ -516,7 +516,7 @@ def _missing_inbound(record: dict, events: list[dict]) -> int | None:
     pair = tuple(record["path"][-1])
     for message in record["messages"]:
         summed_up = compact_source_path_from_event(message.get("metadata") or {})
-        if _is_summary(message) and pair in (summed_up or ()):
+        if is_summary(message) and pair in (summed_up or ()):
             return None
     after_cut = record.get("context_cutoff_event_id", 0)
     last = next(
@@ -563,7 +563,7 @@ def _before_missing_input(record: dict, events: list[dict]) -> int:
         return watermark
     for message in record["messages"]:
         metadata = message.get("metadata") or {}
-        if _is_summary(message):
+        if is_summary(message):
             if pair in (compact_source_path_from_event(metadata) or ()):
                 return watermark
         elif message["role"] == "user" and metadata.get("kind") != "tool_results":
@@ -646,7 +646,7 @@ def _holds_unfinished_round(
 ) -> bool:
     """Whether the reply at ``last`` is that of the last, unfinished round."""
     reply = messages[last]
-    if _is_summary(reply) or not _ends_with_reply(messages, last):
+    if is_summary(reply) or not _ends_with_reply(messages, last):
         return False
     calls = _call_ids(reply)
     if not set(rounds[-1].calls) <= set(calls):

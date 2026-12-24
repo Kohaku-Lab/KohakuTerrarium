@@ -21,10 +21,6 @@ from tests.helpers.waiting import wait_until
 async def test_with_nothing_to_start_it_says_so_after_the_screen_is_given_back(
     monkeypatch, capsys
 ):
-    async def none_running(url):
-        return []
-
-    monkeypatch.setattr(mod, "running_sessions", none_running)
     monkeypatch.setattr(mod, "recent_sessions", list)
     monkeypatch.setattr(mod, "_runnable_items", list)
     app = App(backend="test", size=(80, 20), interrupt="event")
@@ -62,8 +58,8 @@ def dialog(monkeypatch, tmp_path):
     app = App(backend="test", size=(100, 24), interrupt="event")
     app.start()
 
-    async def run(name, *keys):
-        task = asyncio.create_task(mod._delete(app, name))
+    async def run(name, *keys, team=()):
+        task = asyncio.create_task(mod._delete(app, name, team))
         await wait_until(lambda: f"Delete {name}?" in "\n".join(app.screen()))
         shown = "\n".join(app.screen())
         app.inject(*({"key": key} for key in keys), {"key": "enter"})
@@ -130,6 +126,19 @@ async def test_the_files_on_another_machine_can_go_too(dialog, tmp_path):
     assert asked == {("far",): True, ("away",): False}
 
 
+async def test_a_session_on_two_machines_is_deleted_whole(dialog, tmp_path):
+    (tmp_path / "mirror").mkdir()
+    near = _saved(tmp_path, "near", ["cat.png"])
+    far = _saved(tmp_path / "mirror", "far")
+    store = SessionStore(str(far))
+    store.meta["on_node"] = "w1"
+    store.close()
+    shown = await dialog("near", "left", team=("near", "far"))
+    assert "other files: 1 (2 KB)" in shown and "copy on w1" in shown
+    assert not near.exists() and not far.exists()
+    assert [copy.session_ids for copy in waiting_copies(tmp_path)] == [("far",)]
+
+
 async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch):
     """Not under the names of the packages it comes from."""
     ready = [
@@ -137,10 +146,6 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
         for source, name in (("local", "helper"), ("kt-biome", "swe"))
     ]
 
-    async def none_running(url):
-        return []
-
-    monkeypatch.setattr(mod, "running_sessions", none_running)
     monkeypatch.setattr(mod, "recent_sessions", list)
     monkeypatch.setattr(starting, "enumerate_runnables", lambda: ready)
     app = App(backend="test", size=(100, 24), interrupt="event")

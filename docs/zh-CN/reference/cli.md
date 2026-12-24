@@ -124,6 +124,7 @@ Positional：
 | `--log-level` | 同 `kt run` | | |
 | `--log-stderr` | 同 `kt run` | `auto` | `on` 把日志也显示在终端。 |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 开 `kt ui` 的前端，`cli` 与 `plain` 开 rich CLI，`tui` 开全屏 TUI。没有终端时，`plain` 或不给旗标会读标准输入的每一行，和 `kt run` 一样。 |
+| `--here` | flag |（无）| 工作节点上的会话改在这台电脑上继续。不加时会在那个工作节点上继续。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
 | `--llm` | str | | 覆盖这次 resume 的 LLM profile。支持 variation 选择器简写。 |
 
@@ -131,6 +132,10 @@ Positional：
 
 - `.kohakutr` 与旧的 `.kt` 扩展名都接受、会自动去掉。
 - 有好几个符合时（例如两个同名的），会全部列出来让你选。
+- 工作节点上的会话也在列表里，并写出它的机器（`在 bay 上`）。它由这台电脑上运行中的 KT（`kt serve`
+  或应用）在那个工作节点上恢复，并像 `kt attach` 一样显示在 ktui 里：离开 ktui 后它会继续运行。
+  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；不读标准输入。`--pwd` 是工作节点上的文件夹。
+  工作节点离线或没有运行 KT 时，会用一句话说明，exit code 为 1。
 
 ### `kt list`
 
@@ -172,13 +177,13 @@ kt ui attach [session] [flags]
 | `--session`、`--no-session`、`--add`、`--channel` | 启动 | 同 `kt run`。 |
 | `--daemon` | 启动 | 在后台的 KT server 里运行会话。`/exit` 只会离开，会话继续；用 `kt ui attach` 回来。 |
 | `--url` | 启动、`attach` | 要使用的 KT server。默认是 `kt serve` 运行的那个。 |
-| `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
+| `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 这次运行的布局。 |
 
 ### `kt attach`
 
-在 ktui 里打开 KT server（`kt serve` / `kt web`）中运行的会话。离开时只会断开，会话继续。
+在 ktui 里打开 KT server（`kt serve`、`kt web`、应用）中运行的会话。离开时只会断开，会话继续。`session` 是它的标题或代号。
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
@@ -186,7 +191,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--url` | str | `kt serve` 的 server | 要连接的 KT server。 |
+| `--url` | str | 这台机器上的 server | 要连接的 KT server。 |
 | `--creature` | str |（无）| 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 这次运行的布局。 |
 
@@ -552,8 +557,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
   （CAS 检查）。字段形式：运行时字段（`enabled true`、
   `max_active_per_creature 8`）或 `registration:<name> on|off`（例如
   `registration:generic on`）。
-- `apply`：校验已保存设置能否解析；报告 `applied_live` /
-  `restart_required` / `rejected`（运行中的服务器在重启时才拾取有效文件）。
+- `apply`：校验已保存设置能否解析；报告
+  `restart_required` / `rejected`（运行中的服务器在重启时，或在设置页按**应用**后，才拾取有效文件）。
 
 ---
 
@@ -601,7 +606,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | Auto 优先用 jina-v5-nano。 |
+| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | `auto` 是 `model2vec`，没有它时用 `sentence-transformer`。 |
 | `--model` | str | 视 provider 而定 | 该 provider 对应的 model，含别名如 `@tiny`、`@best`、`@multilingual-best`。 |
 | `--dimensions` | int | （无） | Matryoshka 截断 (较短的向量)。 |
 

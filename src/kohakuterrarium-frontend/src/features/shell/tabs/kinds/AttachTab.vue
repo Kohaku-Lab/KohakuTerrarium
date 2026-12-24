@@ -57,7 +57,7 @@ const instances = useInstancesStore()
 const conversations = useConversationsStore()
 
 // Provide the scope for every per-instance store before resolving any
-// of them. ChatPanel + descendants will inject this scope and land on
+// of them. The chat and its descendants inject this scope and land on
 // the per-attach Pinia store rather than the legacy singleton — so two
 // attach tabs for two creatures of the same config (e.g. two
 // ``general`` instances) don't share state, WS, or messages.

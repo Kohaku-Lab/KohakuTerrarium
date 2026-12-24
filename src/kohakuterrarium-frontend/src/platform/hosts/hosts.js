@@ -54,7 +54,7 @@
  *     header when present, regardless of L4 state.
  */
 
-import { defineStore } from "pinia"
+import { defineStore, getActivePinia } from "pinia"
 
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 
@@ -103,6 +103,25 @@ const _normalisePage = (page) => ({
 
 const _nothingPersisted = () => ({ hosts: [], activeHostId: null, page: _normalisePage(null) })
 
+// The server this window is on, "" being the page's own: another window may be on another one.
+const WINDOW_KEY = "kt.hosts.window"
+
+function _hostOfWindow() {
+  try {
+    return sessionStorage.getItem(WINDOW_KEY)
+  } catch (_err) {
+    return null
+  }
+}
+
+function _keepHostOfWindow(id) {
+  try {
+    sessionStorage.setItem(WINDOW_KEY, id || "")
+  } catch (_err) {
+    // After a reload the window is on the server that was chosen last.
+  }
+}
+
 function _loadPersisted() {
   if (typeof localStorage === "undefined") return _nothingPersisted()
   try {
@@ -116,9 +135,8 @@ function _loadPersisted() {
     const hosts = Array.isArray(parsed.hosts)
       ? parsed.hosts.filter(_isValidHost).map(_normaliseHost)
       : []
-    const activeHostId = hosts.some((h) => h.id === parsed.activeHostId)
-      ? parsed.activeHostId
-      : null
+    const wanted = _hostOfWindow() ?? parsed.activeHostId
+    const activeHostId = hosts.some((h) => h.id === wanted) ? wanted : null
     return { hosts, activeHostId, page: _normalisePage(parsed.page) }
   } catch (_err) {
     return _nothingPersisted()
@@ -128,6 +146,9 @@ function _loadPersisted() {
 function _isValidHost(h) {
   return h && typeof h.id === "string" && typeof h.url === "string" && typeof h.name === "string"
 }
+
+// Whether this browser holds what the page last wanted to keep.
+let _kept = true
 
 function _persist(state) {
   if (typeof localStorage === "undefined") return
@@ -141,10 +162,17 @@ function _persist(state) {
         page: state.page,
       }),
     )
+    _kept = true
   } catch (_err) {
+    _kept = false
     // Quota exceeded / private mode — best-effort only.  The store
     // remains usable in-memory for the current session.
   }
+}
+
+/** The server in use, also before the page has its stores; null is the one it came from. */
+export function activeHostNow() {
+  return getActivePinia() ? useHostsStore().activeHostId : _loadPersisted().activeHostId
 }
 
 export const useHostsStore = defineStore("hosts", {
@@ -211,12 +239,19 @@ export const useHostsStore = defineStore("hosts", {
   actions: {
     /** Adopt credentials already persisted by another window without writing them back. */
     reloadFromStorage() {
-      const state = _loadPersisted()
-      if (
-        JSON.stringify(state) !==
-        JSON.stringify({ hosts: this.hosts, activeHostId: this.activeHostId, page: this.page })
-      )
-        this.$patch(state)
+      this._adopt(_loadPersisted())
+    },
+    _adopt({ hosts, activeHostId, page }) {
+      const next = { hosts, activeHostId, page }
+      const known = { hosts: this.hosts, activeHostId: this.activeHostId, page: this.page }
+      if (JSON.stringify(next) !== JSON.stringify(known)) this.$patch(next)
+    },
+    /** Take over what another window saved since; the host of this window stays its own. */
+    _takeSaved() {
+      if (!_kept || typeof localStorage === "undefined" || !localStorage.getItem(HOSTS_KEY)) return
+      const { hosts, page } = _loadPersisted()
+      const active = hosts.some((h) => h.id === this.activeHostId) ? this.activeHostId : null
+      this._adopt({ hosts, activeHostId: active, page })
     },
     /** Add a host.  Returns the new host's id.  Duplicates (same
      *  normalised URL) replace the existing entry's name/token but
@@ -235,6 +270,7 @@ export const useHostsStore = defineStore("hosts", {
       const trimmedToken = (token || "").trim()
       const trimmedAdmin = (adminToken || "").trim()
       const trimmedUser = (userToken || "").trim()
+      this._takeSaved()
       const existing = this.hosts.find((h) => h.url === normUrl)
       if (existing) {
         existing.name = trimmedName
@@ -263,6 +299,7 @@ export const useHostsStore = defineStore("hosts", {
     /** Remove a host by id.  Clears active selection if it was
      *  pointing at the removed host. */
     removeHost(id) {
+      this._takeSaved()
       const idx = this.hosts.findIndex((h) => h.id === id)
       if (idx === -1) return false
       this.hosts.splice(idx, 1)
@@ -274,6 +311,7 @@ export const useHostsStore = defineStore("hosts", {
     /** Switch active host.  Passing ``null`` reverts to same-origin
      *  mode.  Unknown ids are coerced to ``null`` for safety. */
     setActive(id) {
+      this._takeSaved()
       if (id === null || id === undefined) {
         this.activeHostId = null
       } else if (this.hosts.some((h) => h.id === id)) {
@@ -281,7 +319,13 @@ export const useHostsStore = defineStore("hosts", {
       } else {
         this.activeHostId = null
       }
+      this.stay()
       _persist(this.$state)
+    },
+
+    /** Keep this window on its server over a reload, whatever another one chooses. */
+    stay() {
+      _keepHostOfWindow(this.activeHostId)
     },
 
     /** Replace name / token / adminToken / pageKey on an existing host (URL is
@@ -291,6 +335,7 @@ export const useHostsStore = defineStore("hosts", {
      *  flow's intent is explicit. A ``null`` id is the page's own
      *  server, which has tokens but no name of its own. */
     updateHost(id, { name, token, adminToken, pageKey }) {
+      this._takeSaved()
       if (id === null) {
         if (typeof token === "string") this.page.token = token.trim()
         if (typeof adminToken === "string") this.page.adminToken = adminToken.trim()
@@ -315,6 +360,7 @@ export const useHostsStore = defineStore("hosts", {
      *  host record), so callers must hold that in the auth store
      *  instead.  Returns true when persisted. */
     setUserSession(id, { userToken, user }) {
+      this._takeSaved()
       const host = this.hosts.find((h) => h.id === id)
       if (!host) return false
       host.userToken = typeof userToken === "string" ? userToken.trim() : ""
@@ -325,6 +371,7 @@ export const useHostsStore = defineStore("hosts", {
 
     /** Clear the L4 session on the given host. */
     clearUserSession(id) {
+      this._takeSaved()
       const host = this.hosts.find((h) => h.id === id)
       if (!host) return false
       host.userToken = ""
