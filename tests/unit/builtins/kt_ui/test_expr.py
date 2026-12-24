@@ -20,11 +20,16 @@ from kohakuterrarium.builtins.kt_ui.expr import (
 
 def test_long_and_deep_expressions_are_refused():
     with pytest.raises(ExprError, match="longer than"):
-        parse("1+" * 1100 + "1")
+        parse("1+" * 33000 + "1")
     with pytest.raises(ExprError, match="nests too deeply"):
         parse("(" * 70 + "1" + ")" * 70)
     with pytest.raises(ExprError, match="nests too deeply"):
         parse("not " * 70 + "1")
+    # a chain is as deep as it is long: it must not end in a RecursionError
+    for chain in ("1+" * 9000 + "1", "a" + ".b" * 9000, "a" + "[0]" * 9000):
+        with pytest.raises(ExprError, match="nests too deeply"):
+            parse(chain)
+    assert evaluate("1+" * 120 + "1", {}) == 121
     with pytest.raises(ExprError) as info:
         parse(3)
     assert info.value.code == "syntax"
@@ -36,10 +41,8 @@ def test_step_limit_stops_runaway_evaluation():
     assert info.value.code == "limit"
 
 
-def test_non_ascii_names_are_a_syntax_error_not_a_hang():
-    with pytest.raises(ExprError) as info:
-        evaluate("é + 1", {})
-    assert info.value.code == "syntax"
+def test_names_of_any_language_and_digits_of_ascii():
+    assert evaluate("é + 租金", {"é": 1, "租金": 2}) == 3
     with pytest.raises(ExprError):
         evaluate("٣ + 1", {})
 

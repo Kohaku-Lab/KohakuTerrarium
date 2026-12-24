@@ -1,29 +1,23 @@
 <template>
   <!--
-    InlineUiBlock: one <ui> block from an assistant reply, drawn with the kt.ui
-    tree. While the reply streams it shows the last version that converted and
-    validated. Local problems (a bad prop, a bad node) are repaired so the rest
-    still draws, with a short note of what was skipped; only a block that cannot
-    be drawn at all shows an error box with its source, never breaking the rest
-    of the message.
+    InlineUiBlock: one <ui> block from an assistant reply, drawn with the kt.ui tree. What
+    cannot be drawn stands as words or as a small note in its place; only a block that holds
+    nothing at all shows its source instead.
   -->
   <div class="kt-inline-ui" :class="{ 'kt-inline-ui-page': page, 'kt-inline-ui-fill': fill }" data-test="inline-ui">
-    <div v-if="failure" class="kt-inline-ui-error" data-test="inline-ui-error">
-      <div class="text-[11px] text-coral">{{ t("chat.inlineUi.failed", { error: failure }) }}</div>
-      <details>
-        <summary class="text-[11px] text-warm-400 cursor-pointer">{{ t("chat.inlineUi.source") }}</summary>
-        <pre class="ktui-code"><code>{{ source }}</code></pre>
-      </details>
-    </div>
+    <MarkdownRenderer v-if="broken" :content="spokenWords(good?.root, scope)" :breaks="true" data-test="inline-ui-words" />
+    <details v-else-if="empty" class="kt-inline-ui-empty" data-test="inline-ui-error">
+      <summary class="kt-text-micro text-warm-400 cursor-pointer">{{ t("chat.inlineUi.failed") }}</summary>
+      <pre class="ktui-code"><code>{{ source }}</code></pre>
+    </details>
     <template v-else-if="good">
       <div v-if="page && canOpenCanvas" class="kt-inline-ui-actions">
         <el-button size="small" link type="primary" data-test="inline-ui-open-canvas" @click="openCanvas">{{ t("chat.openInCanvas") }}</el-button>
       </div>
-      <div v-if="skippedNote" class="text-[11px] text-amber px-1" data-test="inline-ui-skipped">{{ t("chat.inlineUi.skipped", { parts: skippedNote }) }}</div>
       <UiTree :widget="widget" :host="host" />
-      <div v-if="incomplete" class="text-[11px] text-amber px-1" data-test="inline-ui-incomplete">{{ t("chat.inlineUi.incomplete") }}</div>
+      <div v-if="incomplete" class="kt-text-micro text-amber px-1" data-test="inline-ui-incomplete">{{ t("chat.inlineUi.incomplete") }}</div>
     </template>
-    <div v-else class="text-[11px] text-warm-400 px-1" data-test="inline-ui-pending">{{ t("chat.inlineUi.building") }}</div>
+    <div v-else class="kt-text-micro text-warm-400 px-1" data-test="inline-ui-pending">{{ t("chat.inlineUi.building") }}</div>
   </div>
 </template>
 
@@ -31,13 +25,14 @@
 import { computed, onErrorCaptured, ref, shallowRef, watch } from "vue"
 import { ElButton } from "element-plus"
 
-import { MarkupError, convertMarkup } from "./markup.js"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { readMarkup } from "./markup/index.js"
 import UiTree from "./UiTree.vue"
 import { repairSpec } from "./repair.js"
+import { spokenWords } from "./spoken.js"
 import { useSharedT } from "@/platform/i18n/sharedT"
+import { buildScope } from "./runtime.js"
 import { shareSpec } from "./shareSpec.js"
-
-const MAX_SHOWN_ERRORS = 3
 
 const t = useSharedT()
 
@@ -55,48 +50,25 @@ const props = defineProps({
 const emit = defineEmits(["say", "open-canvas"])
 
 const good = shallowRef(null)
-const skipped = shallowRef([])
-const problem = ref("")
-const renderError = ref("")
+const cut = ref(false)
+const empty = ref(false)
+const broken = ref(false)
 
 const final = computed(() => props.closed || !props.streaming)
-// A reply that ended before the block's closing tag.
-const incomplete = computed(() => !props.closed && !props.streaming)
+// The reply ended inside a part of the block.
+const incomplete = computed(() => !props.closed && final.value && cut.value)
 const page = computed(() => good.value?.layout === "page")
-const failure = computed(() => renderError.value || (final.value ? problem.value : ""))
-const skippedNote = computed(() => (final.value ? describe(skipped.value) : ""))
-
-function describe(errors) {
-  return errors
-    .slice(0, MAX_SHOWN_ERRORS)
-    .map(([path, message]) => `${path}: ${message}`)
-    .join("; ")
-}
-
-function attempt(source, streaming) {
-  let spec
-  try {
-    spec = convertMarkup(source, { dropOpenDiagram: streaming, holdOpenHtml: streaming })
-  } catch (err) {
-    return { error: err instanceof MarkupError ? err.message : String(err?.message || err) }
-  }
-  const repaired = repairSpec(spec, t)
-  if (!repaired.fatal.length) return { spec: repaired.spec, skipped: repaired.skipped }
-  return { error: describe(repaired.fatal) }
-}
+const scope = computed(() => buildScope(good.value, props.binding?.state))
 
 watch(
   () => [props.source, final.value],
   () => {
-    const result = attempt(props.source, !final.value)
-    if (result.spec) {
-      good.value = shareSpec(good.value, result.spec)
-      skipped.value = result.skipped
-      problem.value = ""
-      renderError.value = ""
-    } else {
-      problem.value = result.error
-    }
+    const read = readMarkup(props.source, { streaming: !final.value })
+    const { spec, fatal } = repairSpec(read.spec)
+    cut.value = read.cut
+    empty.value = final.value && fatal.length > 0
+    broken.value = false
+    if (!fatal.length) good.value = shareSpec(good.value, spec)
   },
   { immediate: true },
 )
@@ -121,8 +93,8 @@ function openCanvas() {
   emit("open-canvas", { source: props.source, title: good.value?.title || "" })
 }
 
-onErrorCaptured((err) => {
-  renderError.value = err?.message || String(err)
+onErrorCaptured(() => {
+  broken.value = true
   return false
 })
 </script>
@@ -142,10 +114,5 @@ onErrorCaptured((err) => {
 .kt-inline-ui-actions {
   display: flex;
   justify-content: flex-end;
-}
-.kt-inline-ui-error {
-  border: 1px solid var(--color-border, rgba(160, 160, 160, 0.18));
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
 }
 </style>
