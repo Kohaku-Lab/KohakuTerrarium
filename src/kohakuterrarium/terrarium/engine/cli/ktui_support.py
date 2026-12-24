@@ -6,6 +6,7 @@ for the features ktui uses rather than a version, so any source checkout that ha
 """
 
 import importlib
+import re
 from inspect import signature
 from operator import attrgetter
 from pathlib import Path
@@ -57,19 +58,27 @@ def resume_command(io_mode: str | None) -> str:
     return "kt-ui resume" if io_mode == "ktui" else "kt resume"
 
 
-def resume_note(io_mode: str | None, path: Path, root: Path, title: str = "") -> str:
-    """What is said about a saved session on the way out: its title and the command that
-    resumes it, by name when it is in the session folder ``root``, else by path."""
-    session = (
-        normalize_session_stem(path)
-        if path.parent.resolve() == root.resolve()
-        else str(path)
-    )
-    if any(c.isspace() for c in session):
+# A title that every shell takes between double quotes as it is written.
+_TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)""")
+_ONE_WORD = re.compile(r"[\w./\\:@~-]+")
+
+
+def resume_note(
+    io_mode: str | None, path: Path, root: Path, title: str = "", shown: str = ""
+) -> str:
+    """What is said about a saved session on the way out: what it is called and the
+    command that resumes it, by title when it is in the session folder ``root``, else by
+    path. ``shown`` is what the lists call a session without a title."""
+    session = str(path)
+    if path.parent.resolve() == root.resolve():
+        typed = _TYPED_AS_IT_IS.fullmatch(title)
+        session = title if typed else normalize_session_stem(path)
+    if not _ONE_WORD.fullmatch(session):
         session = f'"{session}"'
     say = Say(system_language())
     kept = 'Session "{title}" saved. To resume:'
-    saved = say(kept, title=title) if title else say("Session saved. To resume:")
+    called = title or (shown if len(shown) <= 60 else f"{shown[:59]}…")
+    saved = say(kept, title=called) if called else say("Session saved. To resume:")
     return f"{saved}\n  {resume_command(io_mode)} {session}"
 
 

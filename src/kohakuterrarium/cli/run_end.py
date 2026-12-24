@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
-from kohakuterrarium.cli.session_file import session_dir
+from kohakuterrarium.cli.session_file import session_dir, shown_title
 from kohakuterrarium.core.events import EventType
 from kohakuterrarium.terrarium.engine.cli.ktui_support import resume_note
 from kohakuterrarium.utils.deferred import deferred
@@ -94,7 +94,8 @@ class RunEnd:
             return False
 
     def _announce(self) -> None:
-        note = resume_note(self._io_mode, self._path, session_dir(), self._title)
+        shown = shown_title(self._path)
+        note = resume_note(self._io_mode, self._path, session_dir(), self._title, shown)
         print(f"\n{note}", file=self._notes)
 
 
