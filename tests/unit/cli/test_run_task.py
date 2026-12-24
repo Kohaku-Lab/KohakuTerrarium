@@ -155,17 +155,18 @@ async def _last_forever():
 
 
 @pytest.mark.parametrize(
-    ("end", "code", "reason"), [(_refuse, 1, "wrong key"), (_last_forever, 124, "")]
+    ("end", "limit", "code", "reason"),
+    [(_refuse, "60", 1, "wrong key"), (_last_forever, "0.3", 124, "")],
 )
 def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
-    creature, kt, model, tmp_path, caplog, end, code, reason
+    creature, kt, model, tmp_path, caplog, end, limit, code, reason
 ):
     model(_Model(end))
     session = tmp_path / "task.kohakutr"
     root = logging.getLogger("kohakuterrarium")
     root.addHandler(caplog.handler)
     try:
-        words = ("--session", session, "--task", "hi", "--task-timeout", "0.3")
+        words = ("--session", session, "--task", "hi", "--task-timeout", limit)
         ended, out, err = kt(creature(), *words)
     finally:
         root.removeHandler(caplog.handler)

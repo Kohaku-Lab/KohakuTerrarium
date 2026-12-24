@@ -18,7 +18,6 @@ drive/
 ├── repository/          storage contract and orchestration
 │   ├── repository.py    contract, row types, pure builders
 │   ├── base.py  ops.py  rows.py
-│   ├── changes.py       tells who waits on a storage of each write
 ├── store/               SQLite-backed durable repository
 │   ├── store.py
 │   ├── migration.py

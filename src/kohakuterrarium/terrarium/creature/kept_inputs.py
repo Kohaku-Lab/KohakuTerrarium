@@ -20,7 +20,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # What a kept input consists of beside its id.
-KEPT_FIELDS = ("content", "branch_view", "viewing")
+KEPT_FIELDS = ("content", "branch_view", "viewing", "way")
 
 # Input that still runs; it belongs to the engine and outlives its client.
 _running: set[asyncio.Task] = set()

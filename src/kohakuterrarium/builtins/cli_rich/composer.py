@@ -286,8 +286,9 @@ class Composer:
             if buf.text.startswith("/"):
                 buf.start_completion(select_first=True)
                 return
-            behind = event.key_processor.input_queue
-            pasted = bool(buf.text) and self._pasting.goes_on(behind)
+            pasted = bool(buf.text) and self._pasting.goes_on(
+                self._pasting.read_behind(event)
+            )
             if self._on_focus_next is not None and not pasted:
                 if self._on_focus_next() or not buf.text:
                     return
@@ -317,7 +318,7 @@ class Composer:
             if buf.complete_state and buf.complete_state.current_completion:
                 buf.apply_completion(buf.complete_state.current_completion)
                 return
-            if self._pasting.takes_line(event.key_processor.input_queue):
+            if self._pasting.takes_line(self._pasting.read_behind(event)):
                 buf.insert_text("\n")
                 return
             text = buf.text

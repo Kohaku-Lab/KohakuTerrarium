@@ -15,7 +15,7 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatProblem,
     ChatRefused,
 )
-from kohakuterrarium.studio.chat.apps import chat_app_class
+from kohakuterrarium.studio.chat.apps import chat_app_class, title_of
 from kohakuterrarium.studio.chat.inbox import Clock, Inbox, Resident
 from kohakuterrarium.studio.chat.record import (
     KINDS,
@@ -34,6 +34,7 @@ OUTBOX_KEPT = 2000
 SOURCES_KEPT = 1000
 # The longest time a place may collect.
 LONGEST_WAIT_S = 3600
+LONGEST_ACT_S = 60
 
 
 class ChatDoor:
@@ -225,10 +226,12 @@ class ChatDoor:
         not_to: str = "",
         files: list[str] | None = None,
         quiet: bool = False,
+        reply_to: str = "",
     ) -> bool:
         """Send ``text`` to the places ``to``, else to every place of the user.
 
         ``source`` names where it comes from; what was sent once is not sent again.
+        ``reply_to`` is the message it answers, in the one place of ``to``.
         Returns whether it goes anywhere.
         """
         places = to if to is not None else [p.key for p in self.record.mine()]
@@ -244,19 +247,33 @@ class ChatDoor:
             places=places,
             files=files or [],
             quiet=quiet,
+            reply_to=reply_to,
         )
         return True
 
-    def react(self, place: Place, emoji: str) -> None:
-        """Put an emoji on the last message heard in ``place``."""
+    def react(self, place: Place, emoji: str, message: str = "") -> None:
+        """Put an emoji on ``message``, else on the last one read from ``place``."""
         self.symbols.used_in(emoji)
         self._put_out(
             source="",
             text="",
             user=False,
             places=[place.key],
-            react={"message": place.heard, "emoji": emoji},
+            react={"message": message or place.read or place.heard, "emoji": emoji},
         )
+
+    async def act(self, place: Place, name: str, arguments: dict[str, Any]) -> str:
+        """Let the app do an action of its own; what came of it."""
+        wire = self._wires.get(place.link)
+        if wire is None:
+            raise ChatRefused(f"{place.address} is not connected.")
+        doing = wire.app.act(place.target, name, arguments)
+        return await asyncio.wait_for(doing, LONGEST_ACT_S)
+
+    def app_of(self, place: Place) -> ChatApp | type[ChatApp]:
+        """What declares the limits and abilities of a place."""
+        wire = self._wires.get(place.link)
+        return wire.app if wire is not None else ChatApp
 
     def last_of_mine(self) -> Place | None:
         """The user's own place where they wrote last."""
@@ -288,6 +305,7 @@ class ChatDoor:
         self._broken.pop(link.id, None)
         try:
             kind = await asyncio.to_thread(chat_app_class, link.app)
+            link.title = await asyncio.to_thread(title_of, link.app)
             token = await asyncio.to_thread(stored_key, link.token_name)
             if not token:
                 raise ChatRefused(

@@ -201,8 +201,12 @@ started, and has two switches:
 | **Manage KT** | The whole KT, like a [Symbiont](symbionts.md) that manages it: sessions, creatures, their questions |
 
 After a change, refresh the tools of KT in ChatGPT or Claude; they do not look by themselves.
-**Remove** shuts one agent out at once and ends the commands it started; it has to be allowed
-again to come back. **Close** does this to all of them.
+**Remove** shuts one agent out at once, ends the commands it started and deletes their results;
+it has to be allowed again to come back. **Close** does this to all of them.
+
+Each agent sees the results of its own commands only. Of the others it sees what runs right now,
+without the output, and may stop what is in its way. Scripts that use the same key count as one
+agent.
 
 Phones and agents are separate: each side is opened and closed by itself. They may use the same
 way, and then share its address, or two different ones. An agent never reaches KT's own pages,

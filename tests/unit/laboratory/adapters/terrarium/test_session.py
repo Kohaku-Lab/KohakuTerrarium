@@ -51,6 +51,9 @@ class _FakeEngine:
         self.creatures = self._creatures
         self._removed: list[str] = []
 
+    def list_graphs(self) -> list:
+        return []
+
     async def adopt_session(
         self,
         path,

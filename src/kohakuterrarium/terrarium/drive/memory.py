@@ -35,6 +35,7 @@ class _MemoryDriveTransaction:
         self._repo = repo
         self._pending: list[Mutation] = []
         self.changed = False
+        self.written = None
 
     async def begin(self) -> None:
         self._pending = []

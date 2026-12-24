@@ -36,7 +36,8 @@ class DriveView:
     record: DriveRecord
     assignee_creature_id: str | None
     assignment_state: str | None
-    availability: str
+    # None while the machine of the Drive is away.
+    availability: str | None
     durability: str
     allowed_actions: tuple[str, ...] = ()
     pending_proposal_id: str | None = None

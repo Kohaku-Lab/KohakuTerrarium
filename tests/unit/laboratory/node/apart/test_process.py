@@ -32,7 +32,8 @@ async def test_the_process_that_started_early_is_used_unless_its_surroundings_ch
     monkeypatch.delenv(LAUNCH_ENV)
     used = NodeProcess(NodeOrder(str(tmp_path)))
     assert used.pid == early.pid
-    await used.stop(20)
+    # No host answers it: it still hears that it is to end, and is not killed.
+    assert await used.stop(20) == 0
 
     early = _started(start_early)
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "another"))

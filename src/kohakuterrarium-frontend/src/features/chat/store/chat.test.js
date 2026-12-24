@@ -561,6 +561,7 @@ describe("chat store — slash commands", () => {
     const [command, message] = wsSend.mock.calls.map(([frame]) => JSON.parse(frame))
     expect(command).toMatchObject({ type: "input", language: "ja" })
     expect(message).not.toHaveProperty("language")
+    expect(message.by).toBe("page")
   })
 
   it("keeps the newest forced inventory when an older request resolves last", async () => {

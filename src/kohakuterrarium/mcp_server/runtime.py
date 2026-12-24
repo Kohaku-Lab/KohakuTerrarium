@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 
 from kohakuterrarium.bootstrap.plugins import init_plugins
@@ -11,7 +12,7 @@ from kohakuterrarium.core.jobs.backgroundify import PromotionResult
 from kohakuterrarium.core.config.types import ToolConfigItem
 from kohakuterrarium.core.tools.execution_context import ExecutionBinding
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.job import JobResult
+from kohakuterrarium.core.jobs.job import JobResult, JobStatus
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.dispatch import (
@@ -29,6 +30,8 @@ from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 
 _EXECUTION_OPTIONS = {"max_output"}
+# Where a job keeps who asked for it.
+_CALLER = "caller"
 _UNSUPPORTED_HOOKS = (
     "pre_llm_call",
     "post_llm_call",
@@ -55,6 +58,28 @@ class JobOperationResult:
 
     data: dict[str, Any]
     outcome: Literal["ok", "not_found"] = "ok"
+
+
+def _caller_of(status: JobStatus) -> str:
+    return status.context.get(_CALLER, "")
+
+
+def _when(start: datetime) -> str:
+    """A moment for a reader in any time zone."""
+    return start.astimezone().isoformat(sep=" ", timespec="seconds")
+
+
+def _not_yours(status: JobStatus) -> str:
+    """What a caller hears about the job of another one."""
+    if status.is_complete:
+        return (
+            "This job is of another agent and is over; only that agent sees its result."
+        )
+    return (
+        f"This {status.type_name} job is of another agent and runs since "
+        f"{_when(status.start_time)}; only that agent sees its output, "
+        "and job_cancel stops it if it is in your way."
+    )
 
 
 class ToolCatalog:
@@ -151,8 +176,6 @@ class ToolRuntime(ToolCatalog):
         self._running = False
         self._closed = False
         self._calls: dict[asyncio.Task, str] = {}
-        # Who asked for each job that is not over.
-        self._callers: dict[str, str] = {}
         self._close_task: asyncio.Task[None] | None = None
         self._delegation_closed = False
         self.delegation = DelegationRuntime(
@@ -246,16 +269,21 @@ class ToolRuntime(ToolCatalog):
             self._calls.pop(task, None)
 
     async def end_caller(self, caller: str) -> None:
-        """End the calls and the jobs of one caller, and wait until they are over."""
+        """End the calls and the jobs of one caller, wait for that, and forget them."""
         calls = [task for task, by in self._calls.items() if by == caller]
         for task in calls:
             task.cancel()
         await asyncio.gather(*calls, return_exceptions=True)
-        jobs = [job_id for job_id, by in self._callers.items() if by == caller]
-        tasks = [self._handles[job_id].task for job_id in jobs]
-        for job_id in jobs:
+        store = self.executor.job_store
+        its = [s.job_id for s in store.get_all_statuses() if _caller_of(s) == caller]
+        tasks = [
+            self._handles[job_id].task for job_id in its if job_id in self._handles
+        ]
+        for job_id in its:
             await self.executor.cancel(job_id)
         await asyncio.gather(*tasks, return_exceptions=True)
+        for job_id in its:
+            store.forget(job_id)
 
     async def _call(self, name, args, caller):
         if name not in self.registry.list_tools():
@@ -273,15 +301,14 @@ class ToolRuntime(ToolCatalog):
         run_background = event.args.pop("run_in_background", False)
         job_id, task, direct = await start_tool_task(self.executor, event)
         handle = tool_background_handle(task, job_id, direct, run_background)
-        self._handles[job_id], self._callers[job_id] = handle, caller
-        task.add_done_callback(lambda _: self._over(job_id))
+        self._handles[job_id] = handle
+        # A call that never ran is not in the store.
+        if (status := self.executor.get_status(job_id)) is not None:
+            status.context[_CALLER] = caller
+        task.add_done_callback(lambda _: self._handles.pop(job_id, None))
         # No Controller completion delivery: all exported tools are DIRECT, and
         # promotion reuses that same job. Clients explicitly query retained results.
         return await handle.wait()
-
-    def _over(self, job_id: str) -> None:
-        self._handles.pop(job_id, None)
-        self._callers.pop(job_id, None)
 
     def job(self, job_id: str) -> dict[str, Any]:
         status = self.executor.get_status(job_id)
@@ -301,25 +328,48 @@ class ToolRuntime(ToolCatalog):
             },
         }
 
-    def jobs(self) -> list[dict[str, Any]]:
-        return [self.job(s.job_id) for s in self.executor.job_store.get_all_statuses()]
+    def jobs(self, caller: str = "") -> list[dict[str, Any]]:
+        """The retained jobs of one caller."""
+        jobs = self.executor.job_store.get_all_statuses()
+        return [self.job(s.job_id) for s in jobs if _caller_of(s) == caller]
+
+    def _jobs_of_others(self, caller: str) -> list[str]:
+        """What runs here for other callers, a line for each."""
+        return [
+            f"{s.type_name}, runs since {_when(s.start_time)}, job_id {s.job_id}, "
+            "of another agent"
+            for s in self.executor.job_store.get_all_statuses()
+            if _caller_of(s) != caller and not s.is_complete
+        ]
 
     async def job_operation(
-        self, operation: str, job_id: str | None = None, *, timeout: float = 10
+        self,
+        operation: str,
+        job_id: str | None = None,
+        *,
+        timeout: float = 10,
+        caller: str = "",
     ) -> JobOperationResult:
-        """Query or control a job without conflating missing handles and task failure."""
+        """Query or control a job without conflating missing handles and task failure.
+
+        Of another caller's job it says only whose it is; ``cancel`` works on any job.
+        """
         if operation not in {"status", "wait", "cancel", "promote"}:
             raise ValueError("Unknown job operation")
         if operation == "status" and job_id is None:
-            return JobOperationResult(
-                {"instance_id": self.instance_id, "jobs": self.jobs()}
-            )
+            data = {"instance_id": self.instance_id, "jobs": self.jobs(caller)}
+            if others := self._jobs_of_others(caller):
+                data["jobs_of_others"] = others
+            return JobOperationResult(data)
         if job_id is None:
             raise ValueError("job_id is required")
-        if self.executor.get_status(job_id) is None:
+        status = self.executor.get_status(job_id)
+        if status is None:
             return JobOperationResult(
                 {"job_id": job_id, "error": "Unknown job"}, "not_found"
             )
+        if operation != "cancel" and _caller_of(status) != caller:
+            return JobOperationResult({"job_id": job_id, "message": _not_yours(status)})
         if operation == "status":
             return JobOperationResult(self.job(job_id))
         if operation == "wait":

@@ -7,12 +7,13 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
   savedPicture: (pearl) => `picture of ${pearl.artifact}`,
 }))
 vi.mock("element-plus", () => ({
-  ElMessage: { error: vi.fn(), warning: vi.fn(), success: vi.fn() },
-  ElMessageBox: { confirm: vi.fn() },
+  ElMessage: { error: vi.fn(), warning: vi.fn() },
 }))
 
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
+import { UNDO_MS } from "@/features/attention/deleteWithUndo"
+import ToastCenter from "@/features/attention/ToastCenter.vue"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -29,6 +30,9 @@ const made = (id, session, extra = {}) => ({
   made_at: Date.now() / 1000 - 7200,
   artifact: "pearls/docs/a b.md",
   excerpt: `Text of ${id}`,
+  same_as: `${id} in ${session}`,
+  in_sessions: [session],
+  in_text: [],
   ...extra,
 })
 const answer = (pearls, unread = 0, total = pearls.length) => ({
@@ -37,6 +41,10 @@ const answer = (pearls, unread = 0, total = pearls.length) => ({
     s1: { name: "s1", title: "Reports", project: { id: "p", name: "limiter" }, node_id: "" },
     "s 2": { name: "s 2", title: "", summary: "Pictures", project: null, node_id: "box" },
   },
+  projects: [
+    { id: "p", name: "limiter" },
+    { id: "none", name: "" },
+  ],
   total,
   unread,
 })
@@ -101,7 +109,7 @@ describe("PearlsPage", () => {
     )
     const w = mount(PearlsPage)
     await flushPromises()
-    const shown = () => w.findAll(".pearl-tile b").map((b) => b.text())
+    const shown = () => w.findAll(".pearl-tile-open").map((title) => title.text())
     expect(shown()).toEqual(all.slice(0, 60).map((p) => p.title))
     all.unshift(made("new", "s1"))
     await w.find('[data-test="pearls-more"]').trigger("click")
@@ -136,7 +144,8 @@ describe("PearlsPage", () => {
     pearlsAPI.everywhere.mockImplementation(async ({ kind }) => {
       const pearls = there.filter((p) => !kind || p.kind === kind)
       const names = pearls.map((p) => [p.session, sessions[p.session]])
-      return { pearls, sessions: Object.fromEntries(names), total: pearls.length, unread: 0 }
+      const found = { pearls, sessions: Object.fromEntries(names), projects: [] }
+      return { ...found, total: pearls.length, unread: 0 }
     })
     vi.useFakeTimers()
     const open = () => mount(PearlsPage, { attachTo: document.body })
@@ -172,39 +181,99 @@ describe("PearlsPage", () => {
     w.unmount()
   })
 
-  it("deletes one after asking, also while its machine is away", async () => {
-    const picture = made("d2", "s 2", { kind: "image", in_chat: true })
-    let there = [made("d1", "s1"), picture]
-    pearlsAPI.everywhere.mockImplementation(async () => answer(there))
-    const questions = []
-    ElMessageBox.confirm.mockImplementation(async (question) => {
-      questions.push(mount({ render: () => question }).text())
-    })
+  it("marks the words that only the text has", async () => {
+    const excerpt = "…leaves are out, *trim* the hedge."
+    const link = "See [the plan](https://a.example/hedge)"
+    const code = "def prune(hedge):\n    return hedge"
+    const pearls = [
+      made("d1", "s1", { excerpt, in_text: ["hedge", "trim"] }),
+      made("c1", "s1", { kind: "code", excerpt: code, in_text: ["hedge"] }),
+      made("d2", "s1", { excerpt: "# Garden\n\nIn spring", in_text: [] }),
+      made("d3", "s1", { excerpt: link, in_text: ["hedge"] }),
+    ]
+    pearlsAPI.everywhere.mockResolvedValue(answer(pearls))
     const w = mount(PearlsPage)
     await flushPromises()
-    const remove = async (id) => {
-      await w.find(`[data-test="pearl-delete-${id}"]`).trigger("click")
-      await vi.dynamicImportSettled()
-      await flushPromises()
-    }
-    there = [picture]
-    pearlsAPI.removeSaved.mockResolvedValueOnce({ node: "box", node_waits: true })
+    const text = (id) => tile(w, id).find(".pearl-tile-text").text()
+    const marked = (id) =>
+      tile(w, id)
+        .findAll("mark")
+        .map((one) => one.text())
+    expect(text("d1")).toBe("…leaves are out, trim the hedge.")
+    expect(marked("d1")).toEqual(["trim", "hedge"])
+    expect(text("c1")).toBe("def prune(hedge):\n    return hedge")
+    expect(marked("c1")).toEqual(["hedge", "hedge"])
+    expect(text("d2")).toMatch(/^Garden In spring/)
+    expect(marked("d2")).toEqual([])
+    expect(marked("d3")).toEqual(["hedge"])
+  })
+
+  it("keeps to the project whose name on a card was clicked", async () => {
+    pearlsAPI.everywhere.mockResolvedValue(answer([made("d1", "s1"), made("d2", "s 2")]))
+    let w = mount(PearlsPage)
+    await flushPromises()
+    await w.find('[data-test="pearl-project-d1"]').trigger("click")
+    await flushPromises()
+    expect(pearlsAPI.everywhere.mock.lastCall[0]).toMatchObject({ project: "p" })
+    expect(tabs.createSession).not.toHaveBeenCalled()
+    w.unmount()
+    w = mount(PearlsPage)
+    await flushPromises()
+    expect(pearlsAPI.everywhere.mock.lastCall[0]).toMatchObject({ project: "p" })
+  })
+
+  it("deletes all copies a card stands for once the notice is over, and none on undo", async () => {
+    vi.useFakeTimers()
+    const twice = made("d1", "s1", { in_sessions: ["s1", "s 2"] })
+    const picture = made("i1", "s 2", { kind: "image", in_chat: true })
+    let there = [twice, picture]
+    pearlsAPI.everywhere.mockImplementation(async () => answer(there))
+    const notices = mount(ToastCenter)
+    let w = mount(PearlsPage)
+    await flushPromises()
+    const remove = (id) => w.find(`[data-test="pearl-delete-${id}"]`).trigger("click")
+
     await remove("d1")
-    expect(ElMessage.success.mock.lastCall[0]).toContain("The copy on box")
-    expect(pearlsAPI.removeSaved.mock.lastCall[0]).toMatchObject({
-      session: "s1",
-      creature: "lead",
-      pearl_id: "d1",
-    })
     expect(tile(w, "d1").exists()).toBe(false)
     expect(count(w)).toBe("1")
-    there = []
-    pearlsAPI.removeSaved.mockResolvedValueOnce({ node: "", node_waits: false })
-    await remove("d2")
-    expect(ElMessage.success.mock.lastCall[0]).not.toContain("box")
-    // Only a picture that a message shows stays there.
-    expect(questions.map((text) => text.includes("stays in the message"))).toEqual([false, true])
-    expect(questions[0]).toContain("Reports")
+    expect(notices.text()).toContain("Title d1")
+    expect(notices.text()).toContain("2 sessions")
+    await notices.find('[data-test="toast-action"]').trigger("click")
+    expect(tile(w, "d1").exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    expect(pearlsAPI.removeSaved).not.toHaveBeenCalled()
+
+    pearlsAPI.removeSaved.mockRejectedValueOnce(new Error("disk full"))
+    await remove("d1")
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    expect(notices.text()).toContain("disk full")
+    expect(tile(w, "d1").exists()).toBe(true)
+
+    pearlsAPI.removeSaved.mockImplementationOnce(async ({ in_sessions: from }) => {
+      expect(from).toEqual(["s1", "s 2"])
+      there = [picture]
+      return { node: "box", node_waits: true }
+    })
+    await remove("d1")
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    expect(notices.text()).toContain("The copy on box")
+    expect([tile(w, "d1").exists(), count(w)]).toEqual([false, "1"])
+
+    // Who comes back before the time is over does not see it either.
+    await remove("i1")
+    expect(notices.text()).toContain("stays in the message")
+    w.unmount()
+    let deleted
+    pearlsAPI.removeSaved.mockReturnValueOnce(
+      new Promise((resolve) => (deleted = () => resolve((there = [])))),
+    )
+    w = mount(PearlsPage)
+    await flushPromises()
+    expect(tile(w, "i1").exists()).toBe(false)
+    deleted()
+    await flushPromises()
+    expect(tile(w, "i1").exists()).toBe(false)
+    notices.unmount()
   })
 
   it("opens a pearl in its running session, or resumes the session first", async () => {
@@ -238,6 +307,7 @@ describe("PearlsPage", () => {
     await tile(w, "d2").trigger("click")
     await flushPromises()
     expect(ElMessage.error.mock.lastCall[0]).toContain("machine away")
-    expect(tile(w, "d2").attributes("disabled")).toBeUndefined()
+    expect(tile(w, "d2").attributes("aria-busy")).toBe("false")
+    expect(tile(w, "d2").find("button").attributes("disabled")).toBeUndefined()
   })
 })
