@@ -3,11 +3,12 @@ name: Android
 # Builds the Android APK + AAB.
 #
 # Two trigger modes:
-#   * On tag push (``v*``) → builds + signs + uploads to the matching
-#     GitHub Release.  Same release artifact stream as
-#     ``release.yml``'s desktop builds.
+#   * Called by ``release.yml`` once the GitHub release exists → builds
+#     + signs + adds the files to it.
 #   * On workflow_dispatch → builds unsigned APK for verification.
 #     The sandbox-fetch + briefcase build + test passes still run.
+#     Aimed at a tag it signs and adds the files to that release, which
+#     repeats a build that failed on the release day.
 #
 # CI-bundled-sandbox flow (the headline of this workflow):
 #   1. Set up Python + Briefcase Android prerequisites (JDK, Android SDK)
@@ -24,12 +25,10 @@ name: Android
 # CI populates ``packaging/android/bin/`` on every run.
 
 on:
-  push:
-    tags: ["v*"]
   pull_request:
     # PRs only run the lightweight ``validate-manifest`` job below
     # (the full Briefcase build is slow + needs Android SDK + NDK
-    # downloads).  The ``build`` job is gated to tags + dispatch.
+    # downloads).  The ``build`` job is gated to calls + dispatch.
     paths:
       - "packaging/android/**"
       - ".github/workflows/android.yml"
@@ -47,9 +46,9 @@ on:
         description: "Stamp this nightly version before building (X.Y.Z.devYYYYmmdd)"
         type: string
         default: ""
-  # release.yml calls this for a nightly: it builds ``ref`` stamped as
-  # ``version`` (and the matching version code), signed, and adds the
-  # result to the release ``release_tag``.
+  # release.yml calls this: it builds ``ref``, stamped as ``version`` (and the
+  # matching version code) for a nightly, signed, and adds the result to the
+  # release ``release_tag``.
   workflow_call:
     inputs:
       ref:
@@ -74,7 +73,7 @@ permissions:
 
 jobs:
   build:
-    # Heavy job: only on tag pushes + manual dispatch.  PRs hit the
+    # Heavy job: only for a release + manual dispatch.  PRs hit the
     # ``validate-manifest`` job below which is ~1 minute vs the full
     # build's ~15-30 minutes.
     if: github.event_name != 'pull_request'
@@ -214,13 +213,10 @@ jobs:
           briefcase build android
 
       - name: Package release (unsigned)
-        # Always run for tag pushes + manual dispatches.  When the
+        # Run for releases + signed or tagged dispatches.  When the
         # signing secrets are absent the ``Sign release artifacts``
         # step below short-circuits and the unsigned APK / AAB still
-        # land on the release for inspection.  ``ref_type`` rather than
-        # ``event_name`` so a workflow_dispatch aimed at a tag (how
-        # auto-patch-release.yml starts this build) behaves like the tag
-        # push it stands in for.
+        # land on the release for inspection.
         if: github.ref_type == 'tag' || inputs.sign
         run: |
           briefcase package android -p apk --adhoc-sign
@@ -394,19 +390,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Attach to release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/android/*
-          fail_on_unmatched_files: false
-
-      - name: Add to the nightly release
-        if: inputs.release_tag != ''
+      - name: Add to the release
+        if: inputs.release_tag != '' || github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ inputs.release_tag }}" dist/android/* \
+          gh release upload "${{ inputs.release_tag || github.ref_name }}" dist/android/* \
             --clobber -R "${GITHUB_REPOSITORY}"
 
   validate-manifest:

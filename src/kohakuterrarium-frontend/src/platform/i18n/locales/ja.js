@@ -1442,6 +1442,11 @@ export default {
   "software.build": "ビルド {id}",
   "software.status.current": "最新の状態です",
   "software.status.available": "バージョン {version} があります",
+  "software.status.reinstall": "新しいバージョン {version} は入れ直しが必要です",
+  "software.reinstall.how":
+    "新しい Python が必要ですが、更新では入りません。ウェブサイトから今の KT に上書きで入れてください。セッション、設定、パッケージは残ります。",
+  "software.status.container":
+    "KT はコンテナの中で動いています。更新するには新しいイメージを取得し、データが入っている同じボリュームでコンテナを作り直してください。",
   "software.status.unmanaged":
     "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
   "software.package.updates": "KT は {manager} で入れたので、更新も {manager} で行います:",

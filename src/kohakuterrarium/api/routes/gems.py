@@ -23,6 +23,12 @@ class GemBody(BaseModel):
     settings: dict[str, Any] | None = None
 
 
+class NewGemBody(GemBody):
+    """``page_zone``: the time zone of who sets it up, for settings that name none."""
+
+    page_zone: str = ""
+
+
 class RestBody(BaseModel):
     """``until`` left out: the next morning. ``end``: stop resting."""
 
@@ -52,9 +58,11 @@ async def list_gems(gems: AccountManagers = Depends(get_gems)) -> list[dict[str,
 
 @router.post("")
 async def create_gem(
-    body: GemBody, gems: AccountManagers = Depends(get_gems)
+    body: NewGemBody, gems: AccountManagers = Depends(get_gems)
 ) -> dict[str, Any]:
-    return await gems.ask("create", values=body.model_dump(exclude_none=True))
+    values = body.model_dump(exclude_none=True)
+    zone = values.pop("page_zone")
+    return await gems.ask("create", values=values, zone=zone)
 
 
 @router.get("/options")

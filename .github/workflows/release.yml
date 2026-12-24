@@ -188,6 +188,12 @@ jobs:
         run: |
           test -f src/kohakuterrarium/web_dist/index.html
 
+      # PyPI shows the README without the repository around it.
+      - name: Give the README whole addresses
+        run: |
+          python scripts/whole_links.py README.md \
+            --github-repo "${GITHUB_REPOSITORY}" --ref "${{ needs.meta.outputs.sha }}"
+
       - name: Build wheel and sdist
         run: |
           pip install build
@@ -363,9 +369,10 @@ jobs:
           VERSION: ${{ needs.meta.outputs.version }}
 
   # ── Aggregate sidecars into channel manifests ─────────────────────
+  # After github-release: the launcher and the one-line installers fetch the files named here.
   publish-channel-manifests:
     if: needs.meta.outputs.publish == 'true'
-    needs: [meta, release-ready, build-docker]
+    needs: [meta, release-ready, build-docker, github-release]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1094,7 +1101,7 @@ jobs:
   # ── GitHub Release (release-tree tarballs + desktop installers) ──
   github-release:
     if: needs.meta.outputs.publish == 'true'
-    needs: [meta, release-ready, publish-channel-manifests, package-indexes]
+    needs: [meta, release-ready, build-docker, package-indexes]
     runs-on: ubuntu-latest
     steps:
       # Checkout first: the action cleans its destination directory, which
@@ -1163,9 +1170,9 @@ jobs:
         with:
           subject-path: "release/*"
 
-      # A plain commit list beats ``generate_release_notes``: that groups by
-      # pull request, so direct pushes vanish and a branch collapses to one
-      # line regardless of how much landed in it.
+      # ``.github/release-notes/<tag>/en.md`` is the text of a release that has one. The
+      # others get a plain commit list: ``generate_release_notes`` groups by pull request,
+      # so direct pushes vanish and a branch collapses to one line.
       - name: Build release notes
         shell: bash
         run: |
@@ -1175,7 +1182,15 @@ jobs:
           if [ "${{ needs.meta.outputs.channel }}" = "nightly" ]; then
             intro=(--intro "Automatic nightly build. Channel: \`nightly\`. Version: \`${{ needs.meta.outputs.version }}\`.")
           fi
+          text=()
+          written=".github/release-notes/${{ needs.meta.outputs.tag }}/en.md"
+          if [ -f "${written}" ]; then
+            python scripts/whole_links.py "${written}" --out written.md \
+              --github-repo "${GITHUB_REPOSITORY}" --ref "${{ needs.meta.outputs.tag }}"
+            text=(--text written.md)
+          fi
           python scripts/release_notes.py \
+            "${text[@]}" \
             --since "${since}" \
             --until "${{ needs.meta.outputs.sha }}" \
             --github-repo "${GITHUB_REPOSITORY}" \
@@ -1319,16 +1334,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "winget refused $($package.Name)" }
           }
 
-  # ── Android nightly (signed APK + AAB, added to the nightly release) ──
-  # A formal release builds Android from its tag push instead. This runs
-  # after the release exists and does not gate it.
-  build-android-nightly:
-    if: needs.meta.outputs.publish == 'true' && needs.meta.outputs.channel == 'nightly'
+  # ── Android (signed APK + AAB, added to the release) ───────────────
+  # Runs after the release exists and does not gate it.
+  build-android:
+    if: needs.meta.outputs.publish == 'true'
     needs: [meta, github-release]
     uses: ./.github/workflows/android.yml
     with:
       ref: ${{ needs.meta.outputs.sha }}
-      version: ${{ needs.meta.outputs.version }}
+      version: ${{ needs.meta.outputs.stamp == 'true' && needs.meta.outputs.version || '' }}
       sign: true
       release_tag: ${{ needs.meta.outputs.tag }}
     secrets: inherit

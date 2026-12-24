@@ -22,6 +22,9 @@
         <button type="button" class="h-9 px-2.5 rounded-lg kt-text-body text-iolite hover:bg-iolite/10 flex items-center gap-1.5" data-test="gem-add-time" @click="addTime"><span class="i-carbon-add" />{{ t("gems.setup.addTime") }}</button>
       </div>
       <span :class="HINT">{{ t("gems.setup.timesHint") }}</span>
+      <span v-if="clock" class="flex flex-wrap items-center gap-x-2" :class="HINT" data-test="gem-other-clock"
+        >{{ t("gems.setup.otherClock", { time: clock }) }}<button type="button" :class="LINK" data-test="gem-use-clock" @click="draft.settings.timezone = zoneHere()">{{ t("gems.setup.useClock") }}</button></span
+      >
     </div>
   </div>
 </template>
@@ -29,10 +32,11 @@
 <script setup>
 import { computed } from "vue"
 
+import { otherClock, zoneHere } from "@/features/gems/model/clock"
 import { RHYTHMS, WAKES, costOf, roughly } from "@/features/gems/model/rhythm"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import DayLine from "@/features/gems/setup/DayLine.vue"
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { HINT, LABEL, LINK } from "@/features/gems/setup/words"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -42,6 +46,8 @@ const props = defineProps({
   // Rhythm → the times it has of its own.
   slots: { type: Object, required: true },
   standard: { type: String, default: "" },
+  // How far the clock of a Gems that lives is ahead of UTC, in minutes.
+  offset: { type: Number, default: null },
 })
 const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
@@ -55,6 +61,7 @@ const hint = computed(() => {
   if (!known.value?.price) return t("gems.setup.costUnknown")
   return t(known.value.subscription ? "gems.setup.costSubscription" : "gems.setup.costHint", { model: nameOfModel(model.value) })
 })
+const clock = computed(() => (props.offset === null || draft.value.settings.timezone === zoneHere() ? "" : otherClock(props.offset)))
 const own = (kind) => props.slots[kind] || ["09:00", "21:00"]
 const timesOf = (kind) => (kind === draft.value.settings.rhythm && draft.value.settings.slots.length ? draft.value.settings.slots : own(kind))
 const times = computed(() => timesOf(draft.value.settings.rhythm))
