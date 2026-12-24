@@ -1,6 +1,6 @@
 <template>
-  <section class="kt-v2-line border-t pt-4 flex flex-col gap-3" data-test="add-wiring">
-    <button type="button" class="kt-tap-around w-full flex items-start gap-2 text-left" :aria-expanded="open" data-test="add-wiring-toggle" @click="unfolded = !open">
+  <section ref="part" class="kt-v2-line border-t pt-4 flex flex-col gap-3" data-test="add-wiring">
+    <button type="button" class="kt-tap-around w-full flex items-start gap-2 text-left" :aria-expanded="open" data-test="add-wiring-toggle" @click="toggle">
       <span class="mt-0.5 shrink-0 text-warm-500" :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
       <span class="min-w-0 flex-1 flex flex-col gap-0.5">
         <span class="text-[13px] text-warm-800 dark:text-warm-100 break-words" data-test="add-wiring-told">{{ told }}</span>
@@ -38,7 +38,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import { isValidName } from "@/features/session/model/add/addPlan"
@@ -55,6 +55,7 @@ const props = defineProps({
 })
 
 const t = useV2T()
+const part = ref(null)
 const unfolded = ref(false)
 const newChannel = ref("")
 const newChannelError = ref("")
@@ -77,6 +78,12 @@ watch(
   () => props.form.kind,
   () => (newChannel.value = newChannelError.value = ""),
 )
+
+async function toggle() {
+  unfolded.value = !open.value
+  await nextTick()
+  if (unfolded.value) part.value?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+}
 
 function addNewChannel() {
   const { form } = props
