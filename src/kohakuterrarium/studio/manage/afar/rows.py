@@ -73,7 +73,12 @@ def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict
         # A host that does not know ``questions`` reads the one that waits.
         "question": waiting and _question_row(waiting),
         "questions": [
-            {**_question_row(one), "own_words": one.own_words, "waits": one.waits}
+            {
+                **_question_row(one),
+                "own_words": one.own_words,
+                "waits": one.waits,
+                "for_user": one.for_user,
+            }
             for one in questions
         ],
         "exchanges": (

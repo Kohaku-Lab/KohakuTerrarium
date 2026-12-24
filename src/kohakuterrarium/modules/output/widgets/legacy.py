@@ -273,14 +273,20 @@ class LegacyWidgetsMixin:
         """Mark one of the calls listed with a question as made."""
         record = self.registry.get(widget_id)
         done = [*(record.state.get("done") or () if record else ()), index]
+        await self.show_state(widget_id, done=done)
+
+    async def show_state(self, widget_id: str, **changed: Any) -> None:
+        """Show and record what changed on the card of a question."""
+        record = self.registry.get(widget_id)
+        state = {**(record.state if record is not None else {}), **changed}
         if record is not None:
-            record.state["done"] = done
+            record.state = state
         await self._router.emit_widget(
             OutputEvent(
                 type="widget_state",
                 id=widget_id,
                 update_target=widget_id,
-                payload={"state": {"done": done}},
+                payload={"state": state},
             )
         )
 

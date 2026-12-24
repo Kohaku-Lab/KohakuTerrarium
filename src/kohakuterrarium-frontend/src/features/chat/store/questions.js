@@ -19,12 +19,13 @@ const NOT_ENDED = {
   repliedBy: "",
 }
 
-/** Take in what changed of `message`: nobody waits any more, or a listed call was made. */
+/** Take in what changed of `message`: nobody waits any more, a listed call was made, a manager spoke. */
 export function patchQuestion(message, patch) {
   if (!isAsked(message)) return
   if (patch.left_open) message.payload = { ...message.payload, wait: false }
-  if (Array.isArray(patch.state?.done))
-    message.payload = { ...message.payload, done: patch.state.done }
+  for (const key of ["done", "said"])
+    if (Array.isArray(patch.state?.[key]))
+      message.payload = { ...message.payload, [key]: patch.state[key] }
 }
 
 /** Open `message` again when it is a question that had ended and is now asked with `payload`. */

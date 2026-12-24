@@ -23,6 +23,9 @@ the plain terminal.
 **For you to decide** in the left column lists what is open in every session; what somebody stands still
 for comes first. The row is there while something is open.
 
+Gems and outside agents that manage KT can answer plain questions for you. What is handed in for a yes is
+always yours to decide: what they say to it stands on the card under their name, and the card stays open.
+
 ## Look and talk to a place
 
 The card opens beside the chat with everything there is to look at: diffs, files, pictures, links and

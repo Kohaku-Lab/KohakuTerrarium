@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
-from kohakuterrarium.builtins.ktui.asked import answers, whole
+from kohakuterrarium.builtins.ktui.asked import answers, said_lines, whole
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.format import clock
@@ -55,6 +55,8 @@ class Question(Detail):
     def __init__(self, shell: "KtuiShell", pending: "Pending"):
         super().__init__(shell)
         self.pending = pending
+        # How many remarks of managers it shows; None until all else is there.
+        self._said: int | None = None
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
         change, about = pending.change(), pending.about
         if pending.spec is not None:
@@ -73,6 +75,13 @@ class Question(Detail):
                 )
             )
 
+    def refresh(self) -> None:
+        if self._said is None:
+            return
+        for line in said_lines(self.pending.spec or {}, self._said):
+            self.doc.add(Text(line))
+            self._said += 1
+
     def facts(self) -> str:
         pending = self.pending
         waited = clock(time.monotonic() - pending.created)
@@ -88,6 +97,8 @@ class Question(Detail):
     async def _fill(self, spec: dict[str, Any]) -> None:
         for part in await whole(spec, self.pending.view, self.shell):
             self.doc.add(part)
+        self._said = 0
+        self.refresh()
         labels = [label for _, label in answers(spec, clipped=False)]
         said = say("answers: {answers}", answers=" · ".join(labels))
         self.doc.add(Text(said, tone="muted"))

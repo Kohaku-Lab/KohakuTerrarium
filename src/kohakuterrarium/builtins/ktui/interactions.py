@@ -169,6 +169,14 @@ class Interactions:
         self.redraw()
         self.shell.refresh()
 
+    def remarked(self, event_id: str, said: list[dict[str, str]]) -> None:
+        """A manager said something to a question, which stays open."""
+        pending = self.find(event_id)
+        if pending is not None and pending.spec is not None:
+            pending.spec["said"] = said
+            self.redraw()
+            self.shell.refresh()
+
     def hold(
         self,
         view: "CreatureView",
@@ -541,6 +549,7 @@ class Interactions:
     async def _show_parts(self, pending: Pending, spec: dict[str, Any]) -> None:
         """Writes the question with its files into the conversation on screen."""
         parts = await asked.whole(spec, pending.view, self.shell)
+        parts += map(Text, asked.said_lines(spec))
         self.shell.chrome.to_chat()
         self.shell.focused.view.render("parts_notice", pending.title, parts)
 

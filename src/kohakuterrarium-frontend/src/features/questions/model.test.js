@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { withQuestionsBeside } from "@/features/chat/store/questions"
+import { patchQuestion, withQuestionsBeside } from "@/features/chat/store/questions"
 import {
   allShown,
   answerIn,
@@ -18,6 +18,13 @@ const asked = (number, payload = {}, more = {}) => ({
   interactive: true,
   payload: { question_id: "q_1a2b3c", number, wait: true, ...payload },
   ...more,
+})
+
+it("takes in what managers say to it beside the calls that were made", () => {
+  const message = asked(1)
+  patchQuestion(message, { state: { done: [0] } })
+  patchQuestion(message, { state: { said: [{ by: "Ruby", text: "wait" }] } })
+  expect(message.payload).toMatchObject({ done: [0], said: [{ by: "Ruby", text: "wait" }] })
 })
 
 describe("words typed in the chat", () => {

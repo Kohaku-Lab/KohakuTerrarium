@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
@@ -146,6 +147,7 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
             await _outside_agent(shop, word)
             await _machine_away(shop, word)
             await _done_once_it_is_back(shop, word, helper)
+            await _handed_in_there(shop, word)
             await _resumed_there(shop, word)
         finally:
             await shop.close()
@@ -321,6 +323,20 @@ async def _done_once_it_is_back(shop, word, helper):
     await wait_until(lambda: "Work finished: 42." in shop.said_to(shop.far()))
 
 
+async def _handed_in_there(shop, word):
+    """What is handed in for a yes the user decides; words from here stand on its card."""
+    await shop.asks_before_tools(False)
+    shop.from_now()
+    await shop.gem("kt_send", to=f"{word}/helper", text="hand in the fix")
+    woken = await shop.woken("Take the fix?")
+    handed = re.search(r"hands in (\S+) for the user to decide", woken)[1]
+    said = await shop.gem("kt_send", to=handed, text="It has no test yet")
+    assert "The user decides this one" in said and "has your answer" not in said
+    waiting = await shop.gem("kt_look", at="waiting")
+    assert handed in waiting and "for the user to decide" in waiting
+    assert "no test yet" not in shop.said_to(shop.far())
+
+
 async def _resumed_there(shop, word):
     """What ended with its machine, or was stopped, is brought back there by words."""
     service = shop.cluster.service
@@ -351,6 +367,7 @@ async def _resumed_there(shop, word):
 
     # A question outlives the end of its session; the answer brings that back.
     await shop.asks_before_tools(False)
+    assert _remarks(shop.far()) == {"Take the fix?": ["Ruby: It has no test yet"]}
     await shop.gem("kt_send", to=word, text="hand it in")
     await shop.woken("Take it in?")
     await shop.gem("kt_change", action="stop", at=word)
@@ -360,7 +377,21 @@ async def _resumed_there(shop, word):
     assert "has your answer" in said, said
     shop.only_there(word)
     await wait_until(lambda: "With pleasure" in shop.said_to(shop.far()), timeout=30)
+    waiting = await shop.gem("kt_look", at="waiting")
+    [handed] = re.findall(r"q_\S+", waiting)
+
+    # All that was said to it is there after the stops, and the user can still say yes.
+    await shop.gem("kt_send", to=f"{word}/{handed}", text="Now it has one")
+    assert _remarks(shop.far()) == {
+        "Take the fix?": ["Ruby: It has no test yet", "Ruby: Now it has one"]
+    }
+    router = shop.far().agent.output_router
+    assert router.submit_reply_with_status(UIReply(handed, "yes", {}))[0]
+    await wait_until(lambda: '"Take the fix?"] yes' in shop.said_to(shop.far()))
     assert "Nobody waits" in await shop.gem("kt_look", at="waiting")
+    assert "closed already" in await shop.gem(
+        "kt_send", to=f"{word}/{handed}", text="?"
+    )
 
     await shop.gem("kt_change", action="stop", at=word)
     await shop.cluster.stop_worker("w1")
@@ -368,6 +399,16 @@ async def _resumed_there(shop, word):
     said = await shop.gem("kt_send", to=word, text="are you there")
     assert f"{word} is on w1, which is away now" in said, said
     assert [g.graph_id for g in shop.here.list_graphs()] == [shop.life.ruby.session.id]
+
+
+def _remarks(creature) -> dict[str, list[str]]:
+    """What managers said to each open question, as a client that comes now gets it."""
+    desk = creature.agent.output_router.widgets.questions
+    return {
+        event.payload["title"]: [f"{one['by']}: {one['text']}" for one in said]
+        for event in desk.open_events()
+        if (said := event.payload.get("said"))
+    }
 
 
 _RECIPE = """\

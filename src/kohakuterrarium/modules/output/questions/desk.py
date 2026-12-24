@@ -16,6 +16,7 @@ from kohakuterrarium.modules.output.questions.model import (
     SUBMIT,
     YES,
     answer_message,
+    is_proposal,
     named,
     read_answer,
     split_version_id,
@@ -64,6 +65,8 @@ class QuestionDesk:
         # The newest version put here of each question, by question id.
         self._newest: dict[str, OpenQuestion] = {}
         self._granted: list[Granted] = []
+        # What managers said to a version, ``{"by", "text"}`` each.
+        self._said: dict[str, list[dict[str, str]]] = {}
         self._tasks: set[asyncio.Task] = set()
         self._any_open = False
         # Whether the session held no open question when it was attached.
@@ -114,7 +117,7 @@ class QuestionDesk:
                 id=one.id,
                 interactive=True,
                 payload={
-                    **one.spec,
+                    **self._spec_of(one),
                     "wait": self._waits(one.id),
                     "asked_at": self._time_of(one),
                     **({} if self._is_own(one) else {"inherited": True}),
@@ -127,6 +130,11 @@ class QuestionDesk:
         """What is open and was asked in this session, not in the one it was forked from."""
         return [one for one in self.open() if self._is_own(one)] if self.listed else []
 
+    def _spec_of(self, question: OpenQuestion) -> dict[str, Any]:
+        """All its card shows, with what managers said to it."""
+        said = self._said.get(question.id)
+        return {**question.spec, "said": said} if said else question.spec
+
     def _is_own(self, question: OpenQuestion) -> bool:
         store = getattr(self._agent, "session_store", None)
         read = getattr(store, "forked_at", None)
@@ -138,6 +146,10 @@ class QuestionDesk:
     def begin(self, clear: bool) -> None:
         """Take over the session just attached; ``clear`` when nothing in it is open."""
         self._began_clear = clear
+        store = getattr(self._agent, "session_store", None)
+        if not clear and hasattr(store, "open_questions_noted"):
+            noted = store.open_questions_noted().get(self._agent.config.name, ())
+            self._said |= {row["id"]: row["said"] for row in noted if row.get("said")}
         self.look()
 
     def look(self) -> None:
@@ -150,12 +162,15 @@ class QuestionDesk:
                 "text": str(one.spec.get("title") or ""),
                 "wait": self._waits(one.id),
                 "asked_at": self._time_of(one),
+                **({"for_user": True} if is_proposal(one.spec) else {}),
+                **({"said": self._said[one.id]} if one.id in self._said else {}),
             }
             for one in found
             if self._is_own(one)
         ]
         store = getattr(self._agent, "session_store", None)
-        noted = (id(store), [row["id"] for row in self.listed])
+        rows = [(row["id"], len(row.get("said", ()))) for row in self.listed]
+        noted = (id(store), rows)
         if noted == self._noted or not hasattr(store, "note_open_questions"):
             return
         name = self._agent.config.name
@@ -217,6 +232,17 @@ class QuestionDesk:
             self.deliver(message, f"{ANSWER_PREFIX}{question.id}")
         return "accepted"
 
+    def remark(self, version: str, text: str, by: str) -> bool:
+        """Keep what a manager says to an open question on its card; False if it is over."""
+        question = self.find(version)
+        if question is None:
+            return False
+        said = [*self._said.get(question.id, ()), {"by": by, "text": text}]
+        self._said[question.id] = said
+        self._keep(self._widgets.show_state(question.id, said=said))
+        self.look()
+        return True
+
     def note_answer(self, question: OpenQuestion, reply: UIReply) -> None:
         """Let the calls of a pressed yes run once each, those of an older one no more."""
         self._over(question)
@@ -252,7 +278,7 @@ class QuestionDesk:
             type=question.kind,
             id=question.id,
             interactive=True,
-            payload={**question.spec, "wait": False},
+            payload={**self._spec_of(question), "wait": False},
         )
         self._keep(self._widgets.show_again(event))
 

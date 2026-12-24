@@ -46,6 +46,13 @@ WORDS = {
         "답할 기한: {when}",
         "Bis {when}",
     ),
+    "{who} says: {text}": (
+        "{who} 說：{text}",
+        "{who} 说：{text}",
+        "{who}の意見：{text}",
+        "{who}의 의견: {text}",
+        "{who} sagt: {text}",
+    ),
     "It ran:": (
         "它執行過：",
         "它执行过：",

@@ -24,9 +24,12 @@ from kohakuterrarium.terrarium.service.direct import (
     answer_question,
     question_of,
     send_direct,
+    waits_with,
 )
+from kohakuterrarium.utils.page_links import page_address
 
 WOKEN = "You are woken when the session ends its turn, fails or asks something."
+WAITING = page_address("waiting")
 
 
 async def send(
@@ -94,11 +97,14 @@ async def send(
     said = await speak(service, caller, view, member, text)
     who = f"{member.name} in {view.word}"
     if said.asks:
-        answer = (
-            f"{who} reads it later: it still waits for the answer to "
-            f"{said.asks['id']}: {said.asks['text']} To answer, send to "
-            f"{said.asks['id']}."
-        )
+        answer = f"{who} reads it later: it still waits for "
+        if said.asks.get("for_user"):
+            answer += f"the user to decide {said.asks['id']}: {said.asks['text']}"
+        else:
+            answer += (
+                f"the answer to {said.asks['id']}: {said.asks['text']} To answer, "
+                f"send to {said.asks['id']}."
+            )
         return Outcome(answer, did=did)
     if said.held_for:
         answer = f"{who} {waits_for(said.held_for)}"
@@ -148,8 +154,17 @@ async def _answer(
     else:
         answer_question(question, text, user=caller.name)
     book.follow(view, always=False)
-    did = {"do": "answered", "session": view.word, "title": view.title, "text": text}
-    return Outcome(f"{question.creature.name} has your answer.", did=did)
+    did = "wrote" if question.for_user else "answered"
+    did = {"do": did, "session": view.word, "title": view.title, "text": text}
+    who = question.creature.name
+    if not question.for_user:
+        return Outcome(f"{who} has your answer.", did=did)
+    kept = (
+        f"Your words are on the card of {question.id}, under your name, for the user to "
+        f"read. The user decides this one; it is open under [For you to decide]({WAITING}). "
+        f"{who} has not read them: to tell it something, send to {view.word}/{who}."
+    )
+    return Outcome(kept, did=did)
 
 
 async def answer_there(
@@ -227,8 +242,8 @@ class Spoken:
     """How words to a creature fared: what it does, or the machine they wait for."""
 
     busy: bool = False
-    # The id and the text of a question that it waits with.
-    asks: dict[str, str] | None = None
+    # The question that it waits with, see :func:`waits_with`.
+    asks: dict[str, Any] | None = None
     held_for: str = ""
 
 
@@ -266,7 +281,7 @@ async def speak(
     if not creature.is_running:
         await engine.start(creature.creature_id)
     send_direct(creature, text, sender=caller.name, kind=kind, reply=reply)
-    return Spoken(busy, {"id": question.id, "text": question.text} if asks else None)
+    return Spoken(busy, waits_with(question) if asks else None)
 
 
 def _actions(given: Any) -> dict[str, dict[str, Any]]:

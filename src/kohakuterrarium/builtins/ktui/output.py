@@ -132,6 +132,10 @@ class KtuiOutput(BaseOutputModule):
             if event.payload.get("left_open"):
                 self.shell.interactions.goes_on(event.update_target)
                 return
+        said = (event.payload.get("state") or {}).get("said")
+        if event.type == "widget_state" and said:
+            self.shell.interactions.remarked(str(event.update_target), said)
+            return
         await render_widget_as_legacy(self, event)
 
     def on_widget_close(self, event: OutputEvent) -> None:

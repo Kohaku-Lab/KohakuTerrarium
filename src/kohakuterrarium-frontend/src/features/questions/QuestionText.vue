@@ -17,6 +17,10 @@
     </details>
     <p v-if="spec.undo" class="m-0 kt-text-caption kt-question-quiet" data-test="question-undo">{{ t("question.undo", { how: spec.undo }) }}</p>
     <p v-if="spec.until" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" data-test="question-until">{{ t("question.until", { when: spec.until }) }}</p>
+    <div v-for="(one, i) in spec.said || []" :key="`said-${i}`" class="kt-question-said" data-test="question-said">
+      <p class="m-0 kt-text-caption kt-question-quiet">{{ t("question.said", { who: one.by }) }}</p>
+      <p class="m-0 kt-text-body whitespace-pre-wrap">{{ one.text }}</p>
+    </div>
   </div>
 </template>
 
@@ -26,7 +30,7 @@ import { computed } from "vue"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What a question says: its text, the slot for what to look at, what a yes does, what was run and how to undo it. */
+/** What a question says: its text, the slot for what to look at, what a yes does, what was run, how to undo it and what managers said to it. */
 const props = defineProps({ spec: { type: Object, required: true }, full: { type: Boolean, default: false } })
 const { t } = useI18n()
 const done = computed(() => props.spec.done || [])
@@ -36,6 +40,11 @@ const failed = computed(() => (props.spec.ran_worked || []).filter((one) => one 
 <style scoped>
 .kt-question-quiet {
   color: var(--kg-muted);
+}
+.kt-question-said {
+  padding-left: 0.625rem;
+  border-left: 2px solid rgba(160, 160, 160, 0.4);
+  overflow-wrap: anywhere;
 }
 .kt-question-calls {
   margin: 0;

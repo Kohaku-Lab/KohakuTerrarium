@@ -42,13 +42,15 @@ def is_question_id(name: str) -> bool:
     )
 
 
+def is_proposal(spec: dict[str, Any]) -> bool:
+    """Whether something is handed in for a yes, which only the user gives."""
+    handed_in = spec.get("yes") or spec.get("then") or spec.get("show")
+    return bool(handed_in) and not spec.get("options")
+
+
 def takes_yes(spec: dict[str, Any]) -> bool:
-    """Whether a plain yes answers it: something is handed in, not asked for."""
-    if spec.get("options"):
-        return False
-    return bool(
-        spec.get("yes") or spec.get("then") or spec.get("show") or not spec.get("wait")
-    )
+    """Whether a plain yes answers it."""
+    return is_proposal(spec) or not (spec.get("options") or spec.get("wait"))
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,7 @@ def as_text(spec: dict[str, Any]) -> str:
         parts += ["After a yes, without asking again:", *_indented(spec["then"])]
     if spec.get("ran"):
         parts += ["It ran:", *(f"  {one}" for one in ran_lines(spec))]
+    parts += [f"{one['by']} says: {one['text']}" for one in spec.get("said") or ()]
     return "\n".join(parts)
 
 
@@ -223,6 +226,7 @@ __all__ = [
     "as_card",
     "as_text",
     "in_full",
+    "is_proposal",
     "is_question_id",
     "left_open",
     "named",

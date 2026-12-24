@@ -44,6 +44,7 @@ CLOSED_READ = 500
 LINE = 160
 PROBLEM = 400
 PEARLS = "/?open=pearls"
+FOR_USER = " (for the user to decide; what you send to it is kept on its card)"
 # Why a saved session is not running, where that was not the user's doing.
 _ENDED = {
     STOP_CRASH: "KT ended without notice while it ran",
@@ -117,7 +118,7 @@ def creature_state(member: Member) -> str:
     if question is not None and question.is_approval:
         return "waits for the user's approval"
     if question is not None:
-        return f"asks {question.id}: {cut(question.text)}"
+        return _asks(question)
     outage = turn.get("outage")
     if outage and not outage["who"]:
         at = _local_minute(outage["at"])
@@ -133,11 +134,15 @@ def creature_state(member: Member) -> str:
         state = "ready, its last turn is done"
     elif turn.get("job"):
         state = f"runs {turn['job']}"
-    asks = "".join(
-        f"; asks {one.id}: {cut(one.text.partition(chr(10))[0])}"
-        for one in member.questions
-    )
-    return state + asks
+    return "; ".join((state, *map(_asks, member.questions)))
+
+
+def _asks(question: Question) -> str:
+    """A question in a few words."""
+    title = cut(question.text.partition("\n")[0])
+    if question.for_user:
+        return f"hands in {question.id} for the user to decide: {title}"
+    return f"asks {question.id}: {title}"
 
 
 def member_line(member: Member) -> str:
@@ -198,7 +203,8 @@ def _asked_in_closed(reach: Reach, running: Collection[str]) -> list[str]:
     page = index.list(limit=CLOSED_READ, locations=locations)
     return [
         f'{row["name"]}/{one["id"]} from {one["creature"]} in {row["name"]} '
-        f'"{cut(row.get("title"), 60)}" (does not run): {one["text"]}'
+        f'"{cut(row.get("title"), 60)}" (does not run)'
+        f'{FOR_USER if one.get("for_user") else ""}: {one["text"]}'
         for row in page.rows
         if row["name"] not in running
         for one in row.get("questions") or ()
@@ -206,8 +212,8 @@ def _asked_in_closed(reach: Reach, running: Collection[str]) -> list[str]:
 
 
 def _question(question: Question, member: Member, view: SessionView) -> str:
-    line = f'{question.id} from {member.name} in {view.word} "{view.title}": '
-    line += question.text
+    line = f'{question.id} from {member.name} in {view.word} "{view.title}"'
+    line += f"{FOR_USER if question.for_user else ''}: {question.text}"
     if question.waits:
         line += " (stands still until it has the answer)"
     if question.choices:

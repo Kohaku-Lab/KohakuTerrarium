@@ -68,6 +68,7 @@ def read_session(view: SessionView, told: Baseline, quote: int) -> list[dict[str
                         "text": cut(question.text, quote),
                         "question": question.id,
                         "choices": choices,
+                        **({"for_user": True} if question.for_user else {}),
                     }
                 )
         state = turn.get("state")

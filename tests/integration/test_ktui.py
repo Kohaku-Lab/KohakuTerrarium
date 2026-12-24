@@ -28,7 +28,7 @@ from kohakutui import App
 from rich.cells import cell_len
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.deps import get_service_legacy, set_service
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -74,6 +74,10 @@ from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
 from kohakuterrarium.terrarium.engine.cli.ktui import run_engine_with_ktui
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw, show_in
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.direct import (
+    answer_question,
+    open_questions_of,
+)
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.setup import approvals
@@ -158,6 +162,10 @@ def _printer(folder: Path) -> str:
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
 
 
+# The event loop of each server of :func:`_served`, by its address.
+_loops: dict[str, asyncio.AbstractEventLoop] = {}
+
+
 @contextlib.contextmanager
 def _served(sessions: Path) -> Iterator[str]:
     """The address of a KT server of this process, its sessions kept in ``sessions``."""
@@ -165,13 +173,16 @@ def _served(sessions: Path) -> Iterator[str]:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    config = uvicorn.Config(
-        create_app(), host="127.0.0.1", port=port, log_level="warning"
-    )
+    app, url = create_app(), f"http://127.0.0.1:{port}"
+
+    async def served(scope, receive, send) -> None:
+        _loops[url] = asyncio.get_running_loop()
+        await app(scope, receive, send)
+
+    config = uvicorn.Config(served, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
-    url = f"http://127.0.0.1:{port}"
     try:
         for _ in range(200):
             try:
@@ -194,7 +205,7 @@ def _handed_in(folder: Path) -> str:
     )
 
 
-async def _work_handed_in(shell: KtuiShell, app: App, folder: Path) -> None:
+async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) -> None:
     """What the creature hands in and goes on without: it stands at the input and on the
     Work page with its files, may be put off, and own words reach the creature."""
     screen = lambda: "\n".join(app.screen())  # noqa: E731
@@ -209,6 +220,18 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path) -> None:
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
+    # What a manager says to it stands there, and it stays open for the user.
+
+    async def remark() -> None:
+        creature = get_service_legacy().engine.get_creature(
+            shell.focused.creature.creature_id
+        )
+        [handed] = open_questions_of(creature)
+        answer_question(handed, "too bright for me", user="Ruby")
+
+    said = asyncio.run_coroutine_threadsafe(remark(), _loops[url])
+    await asyncio.wait_for(asyncio.wrap_future(said), 10)
+    await _until(lambda: "Ruby says: too bright for me" in screen(), "the remark")
     app.inject({"key": "enter"})
     await _until(lambda: "2 In my own words" in screen(), "the same dialog there")
     app.inject({"text": "2"})
@@ -2719,7 +2742,7 @@ class TestKtuiWorkflow:
         await _until(lambda: "all of it" in screen(), "the reply to the others")
         assert said().count("hurry please") == screen().count("hurry please") == 3
         assert "queued" not in screen()
-        await _work_handed_in(shell, app, tmp_path)
+        await _work_handed_in(shell, app, tmp_path, url)
 
         await _type(app, "/help")
         await _until(lambda: "F1 lists every key" in screen(), "ktui's own help")

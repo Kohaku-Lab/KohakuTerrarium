@@ -58,7 +58,16 @@ def brief(spec: dict[str, Any]) -> str:
         parts.append(f"{say('After a yes, without asking again:')}\n{lines}")
     if spec.get("until"):
         parts.append(say("Until {when}", when=spec["until"]))
+    parts += said_lines(spec)
     return "\n".join(part for part in parts if part)
+
+
+def said_lines(spec: dict[str, Any], start: int = 0) -> list[str]:
+    """What managers said to it, from the remark at ``start`` on."""
+    return [
+        say("{who} says: {text}", who=one["by"], text=one["text"])
+        for one in (spec.get("said") or ())[start:]
+    ]
 
 
 def name_of(item: dict[str, Any]) -> str:

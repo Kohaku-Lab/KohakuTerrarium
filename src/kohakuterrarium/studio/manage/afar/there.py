@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.service.direct import (
     close_question,
     open_questions_of,
     question_of,
+    waits_with,
 )
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
@@ -69,7 +70,7 @@ async def write(
     asks = question is not None and not question.is_approval
     return {
         "busy": busy,
-        "asks": {"id": question.id, "text": question.text} if asks else None,
+        "asks": waits_with(question) if asks else None,
     }
 
 

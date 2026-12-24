@@ -1,14 +1,17 @@
 """E2E journey: a creature hands in work, and a person says what to change on the page.
 
 They look at the diff beside the chat, mark a line, get the next version with what is
-new in it, and say yes: the listed command runs without another question. A second
+new in it. An agent from outside that manages the KT leaves a remark on it, and the
+person still says yes: the listed command runs without another question. A second
 question is still in the list after the server was restarted, and is answered from there.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
 import json
+import re
 
+import httpx
 import pytest
 
 from tests.e2e._kt import Kt
@@ -67,6 +70,25 @@ plugins: [{name: permgate, options: {gated_tools: [bash]}}]
 """
 
 
+def _manager_says(server, words: str) -> str:
+    """An agent from outside writes to the open question; what it is told."""
+    code = server.post("/api/symbionts/invitations", {})["code"]
+    key = server.post("/api/link/join", {"code": code, "name": "claude"})["key"]
+
+    def call(tool: str, **args) -> str:
+        answer = httpx.post(
+            f"{server.url}/api/link/call",
+            json={"verb": "call", "body": {"tool": tool, "args": args}},
+            headers={"X-KT-Link-Key": key},
+            timeout=30,
+        )
+        assert answer.status_code == 200, answer.text
+        return answer.json()["text"]
+
+    asked = re.search(r"q_[0-9a-f]{6}-\d+", call("kt_look", at="waiting"))[0]
+    return call("kt_send", to=asked, text=words)
+
+
 def _press(button) -> None:
     """Answer; buttons do nothing for a moment after a question came."""
     button.wait_for(timeout=SHOWN)
@@ -118,6 +140,11 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         whole.get_by_text("menu.open()").wait_for(state="detached", timeout=SHOWN)
         whole.get_by_text("stale()").wait_for(timeout=SHOWN)
         page.get_by_text("say why").first.wait_for(timeout=SHOWN)
+        assert "The user decides this one" in _manager_says(server, "Fine by me")
+        whole.locator("[data-test=question-tab-text]").click()
+        remark = whole.locator("[data-test=question-said]")
+        remark.wait_for(timeout=SHOWN)
+        assert remark.inner_text().split("\n") == ["claude says", "Fine by me"]
         _press(whole.locator("[data-test=question-yes]"))
         # The command it listed runs, and nobody is asked for it.
         page.get_by_text("command=git --version").wait_for(timeout=SHOWN)
