@@ -12,7 +12,7 @@ import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { runtimeGraphAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
-import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { TOGETHER_MS, createChangePoller } from "@/platform/ws/serverChanges/poller"
 import { serverSilent } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
@@ -136,7 +136,8 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (refreshTimer) clearTimeout(refreshTimer)
     refreshTimer = setTimeout(() => {
       refreshTimer = null
-      refresh()
+      if (poll) poll.changed()
+      else refresh()
     }, delay)
   }
 
@@ -215,7 +216,9 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (refs !== 1) return
     refresh()
     connect()
-    poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS)
+    poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS, {
+      spacing: TOGETHER_MS,
+    })
     poll.start()
   }
 

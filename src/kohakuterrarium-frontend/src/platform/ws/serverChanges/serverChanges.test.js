@@ -144,6 +144,30 @@ describe("a poller with the change feed", () => {
     expect(ask).toHaveBeenCalledTimes(2)
   })
 
+  it("reads the first of many changes at once and the others together, the last one too", async () => {
+    const ask = vi.fn(async () => true)
+    const poller = start("runtime_graph", ask, { spacing: 2000 })
+    await pass(0)
+    last().accept()
+    await pass(BEAT)
+    ask.mockClear()
+    await pass(2000)
+    last().say("changed", "runtime_graph")
+    expect(ask).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < 9; i++) {
+      await pass(200)
+      if (i % 2) poller.changed()
+      else last().say("changed", "runtime_graph")
+    }
+    expect(ask).toHaveBeenCalledTimes(1)
+    await pass(200)
+    expect(ask).toHaveBeenCalledTimes(2)
+    last().say("changed", "runtime_graph")
+    useHostsStore().activeHostId = "other"
+    await pass(0)
+    expect(ask).toHaveBeenCalledTimes(3)
+  })
+
   it("shares one socket and names every kind once", async () => {
     start("projects", vi.fn())
     start("projects", vi.fn())
