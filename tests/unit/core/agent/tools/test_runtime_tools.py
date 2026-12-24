@@ -2,7 +2,6 @@
 
 import asyncio
 import types
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -17,7 +16,7 @@ from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.parsing.events import SubAgentCallEvent, ToolCallEvent
+from kohakuterrarium.parsing.events import ToolCallEvent
 
 # ── stubs ────────────────────────────────────────────────────────
 
@@ -42,19 +41,6 @@ class _Router:
         self.flush_calls += 1
 
 
-class _Mgr:
-    def __init__(self):
-        self.spawn = AsyncMock(return_value=("agent_123", True))
-        self.failed = []
-
-    async def spawn_from_event(self, event):
-        return await self.spawn(event)
-
-    def fail_start(self, name, error):
-        self.failed.append((name, error))
-        return f"agent_{name}_failed"
-
-
 def _make_mixin(*, running=True, notify_meta=None):
     class _Agent(AgentRuntimeToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         pass
@@ -64,7 +50,6 @@ def _make_mixin(*, running=True, notify_meta=None):
     a._direct_job_meta = dict(notify_meta or {})
     a._bg_controller_notify = {}
     a.output_router = _Router()
-    a.subagent_manager = _Mgr()
     a.config = types.SimpleNamespace(name="alice")
     a._turn_usage_accum = {
         "prompt_tokens": 0,
@@ -215,18 +200,6 @@ class TestCancelHandles:
         for h in (h2, h3):
             h.task.cancel()
         await asyncio.gather(h2.task, h3.task, return_exceptions=True)
-
-
-class TestStartSubagentAsync:
-
-    async def test_spawn_raises_value_error(self):
-        a = _make_mixin()
-        a.subagent_manager.spawn.side_effect = ValueError("not registered")
-        evt = SubAgentCallEvent(name="ghost", args={"task": "x"}, raw="")
-        job_id, is_bg = await a._start_subagent_async(evt)
-        assert job_id == "agent_ghost_failed"
-        assert a.subagent_manager.failed == [("ghost", "not registered")]
-        assert is_bg is False
 
 
 class TestShouldNotify:

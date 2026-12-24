@@ -112,6 +112,10 @@ async def test_removed_subagent_is_gone_from_the_next_turn(tmp_path, native):
         assert "viewer" not in llm.offered and "viewer" not in llm.system
         assert (await agent.run("call", timeout=20)).ok
         assert agent.subagent_manager._jobs == {}
+        if native:
+            # Providers refuse a call that no result follows.
+            (result,) = [m for m in llm.call_log[-1] if m["role"] == "tool"]
+            assert result["tool_call_id"] == "c1" and "viewer" in result["content"]
 
 
 async def test_same_name_replaces_and_survives_plugin_refreshes(tmp_path):

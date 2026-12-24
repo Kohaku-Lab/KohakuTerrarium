@@ -20,6 +20,7 @@ def test_an_empty_runtime_has_nothing_to_show(cfg_home):
         "bundled": None,
         "bundled_newer": False,
         "runtime_dir": str(paths.runtime_dir()),
+        "package": None,
     }
 
 

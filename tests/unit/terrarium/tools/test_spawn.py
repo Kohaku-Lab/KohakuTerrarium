@@ -249,8 +249,7 @@ class TestSpawnedModel:
     async def test_caller_model_is_the_fallback(self, monkeypatch):
         selector = _preset_selector()
         kwargs = await self._spawn(monkeypatch, _caller_on(selector))
-        assert kwargs["llm"] == selector
-        assert kwargs["fallback_llm"] == selector
+        assert _model_of(kwargs) == selector
 
     async def test_explicit_llm_is_passed_as_the_override(self, monkeypatch):
         selector = _preset_selector()

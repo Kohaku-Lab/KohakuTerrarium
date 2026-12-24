@@ -3548,7 +3548,9 @@ class TestModulesIntegration:
 
             index = anna.agent.controller.conversation.find_last_user_index()
             assert await anna.agent.edit_and_rerun(index, "thank you")
-            texts = [r.text for r in await plugin._ctx.conversation()]
-            assert "thank you" in texts and "thanks" not in texts
-            edited = (await plugin._ctx.conversation())[-2]
-            assert (edited.text, edited.source) == ("thank you", "cli")
+            said = {r.text: r for r in await plugin._ctx.conversation()}
+            assert "thanks" not in said
+            assert (said["thank you"].kind, said["thank you"].source) == (
+                "message",
+                "cli",
+            )

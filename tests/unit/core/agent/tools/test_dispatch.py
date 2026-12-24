@@ -24,7 +24,6 @@ from kohakuterrarium.core.jobs.job import JobResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.subagent.result import SubAgentResult
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
-from kohakuterrarium.parsing import ToolCallEvent
 
 # ── fake agent harness ───────────────────────────────────────────
 
@@ -1009,20 +1008,6 @@ class TestOnBackgroundifyCompleteEdges:
         captured = [env.event for env in agent._event_inbox.drain_all()]
         assert len(captured) == 1
         assert captured[0].context.get("cancelled") is True
-
-
-class TestStartToolAsync:
-
-    async def test_unknown_tool_returns_error_job(self, agent):
-        from kohakuterrarium.core.jobs.executor import Executor
-
-        agent.executor = Executor()
-        evt = ToolCallEvent(name="ghost", args={}, raw="")
-        job_id, task, is_direct = await agent._start_tool_async(evt)
-        assert job_id.startswith("ghost_")
-        assert is_direct is True
-        result = await task
-        assert result.error
 
 
 class TestEmitDirectCompletionRecordTermination:

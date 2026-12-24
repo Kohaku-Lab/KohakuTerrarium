@@ -19,6 +19,6 @@ def test_the_formats_that_rebuild_messages_keep_two_of_the_user_in_a_row():
         "SYSTEM",
         [{"role": "user", "content": pinned}, {"role": "user", "content": "hello"}],
     )
-    [first, second] = to_responses_input(messages)
+    [_system, first, second] = to_responses_input(messages)
     assert [part["type"] for part in first["content"]] == ["input_text", "input_image"]
     assert second["content"] == [{"type": "input_text", "text": "hello"}]
