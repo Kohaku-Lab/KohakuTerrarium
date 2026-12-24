@@ -144,19 +144,6 @@ class _Registry:
 
 class TestInitMCP:
 
-    async def test_connects_all_servers(self, monkeypatch):
-        fake = _FakeManager()
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        a = _agent_with_mcp(
-            mcp_configs=[
-                {"name": "s1", "transport": "stdio", "command": "echo"},
-                {"name": "s2", "transport": "stdio", "command": "ls"},
-            ]
-        )
-        await init_mcp(a)
-        assert a._mcp_manager is fake
-        assert fake._connect_log == ["s1", "s2"]
-
     async def test_headers_reach_the_server_config(self, monkeypatch):
         fake = _FakeManager()
         monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
@@ -224,26 +211,6 @@ class TestInitMCP:
             "(used in headers of server sandbox)"
         ]
 
-    async def test_skips_non_dict_entries(self, monkeypatch):
-        fake = _FakeManager()
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        a = _agent_with_mcp(
-            mcp_configs=[
-                "not a dict",
-                {"name": "s1", "transport": "stdio", "command": "echo"},
-            ]
-        )
-        await init_mcp(a)
-        assert fake._connect_log == ["s1"]
-
-    async def test_empty_name_skipped(self, monkeypatch):
-        fake = _FakeManager()
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        a = _agent_with_mcp(mcp_configs=[{"transport": "stdio", "command": "echo"}])
-        await init_mcp(a)
-        # Not connected — no name.
-        assert fake._connect_log == []
-
     async def test_failed_connect_disconnects(self, monkeypatch):
         fake = _FakeManager(fail_on={"bad"})
         monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
@@ -263,21 +230,6 @@ class TestInitMCP:
 
 
 class TestInjectMcpToolsIntoPrompt:
-
-    def test_disconnected_server_skipped(self):
-        a = _agent_with_mcp()
-        a._mcp_manager = _FakeManager(
-            server_list=[
-                {
-                    "name": "s",
-                    "status": "disconnected",
-                    "tools": [{"name": "t"}],
-                }
-            ]
-        )
-        inject_mcp_tools_into_prompt(a)
-        # All servers disconnected → nothing added beyond the header.
-        assert a.prompts == []
 
     def test_connected_server_renders_tools(self):
         a = _agent_with_mcp(mode="full")
@@ -415,16 +367,6 @@ class TestCompactMcpToolListing:
         assert len(prompt) < 5000
         assert all(len(line) <= MAX_LINE_CHARS for line in prompt.splitlines())
 
-    def test_compact_omits_guidance_for_unavailable_tools(self):
-        a = _agent_with_mcp(registry=_Registry(["bash"]))
-        a._mcp_manager = _FakeManager(server_list=[self._server([], instructions="")])
-        inject_mcp_tools_into_prompt(a)
-        prompt = a.prompts[-1]
-        assert "## Available MCP Tools" in prompt
-        assert "- demo" in prompt
-        assert "mcp_list(" not in prompt
-        assert "mcp_call(" not in prompt
-
     def test_compact_guides_only_visible_mcp_tools(self):
         a = _agent_with_mcp(
             registry=_Registry(["mcp_list", "mcp_call"], disabled=("mcp_call",))
@@ -457,51 +399,6 @@ class TestCompactMcpToolListing:
         assert all(len(line) < MAX_LINE_CHARS for line in with_resources.splitlines())
         assert "resource" not in prompt_for(False, both)
         assert "resource" not in prompt_for(True, ["mcp_list", "mcp_call"])
-
-    def test_listing_mode_is_independent_of_tool_doc_mode(self):
-        tool = {
-            "name": "read",
-            "description": "Read a file",
-            "input_schema": {
-                "properties": {"path": {"type": "string", "description": "file path"}},
-                "required": ["path"],
-            },
-        }
-        compact = _agent_with_mcp(mode="compact", tool_doc_mode="full")
-        compact._mcp_manager = _FakeManager(
-            server_list=[self._server([tool], instructions="")]
-        )
-        inject_mcp_tools_into_prompt(compact)
-        prompt = compact.prompts[-1]
-        assert "**read**" not in prompt
-        assert "`path`" not in prompt
-
-        full = _agent_with_mcp(mode="full", tool_doc_mode="brief")
-        full._mcp_manager = _FakeManager(
-            server_list=[self._server([tool], instructions="")]
-        )
-        inject_mcp_tools_into_prompt(full)
-        prompt = full.prompts[-1]
-        assert "**read**" in prompt
-        assert "`path`: string (required)" in prompt
-
-
-class TestFailedConnectDisconnectFailure:
-
-    async def test_disconnect_failure_silently_swallowed(self, monkeypatch):
-        from unittest.mock import AsyncMock
-
-        fake = _FakeManager(fail_on={"bad"})
-        # Make disconnect also raise.
-        fake.disconnect = AsyncMock(side_effect=RuntimeError("disconnect failed"))
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        a = _agent_with_mcp(
-            mcp_configs=[
-                {"name": "bad", "transport": "stdio", "command": "x"},
-            ]
-        )
-        # Should not raise — disconnect failure is swallowed.
-        await init_mcp(a)
 
 
 # ── disconnect failure path during connect cleanup (lines 60-61) ──

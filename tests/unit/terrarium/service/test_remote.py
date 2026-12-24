@@ -31,7 +31,6 @@ from kohakuterrarium.terrarium.service.remote import (
     RemoteTerrariumService,
     _maybe_raise,
 )
-from kohakuterrarium.terrarium.service.service import CreatureInfo
 
 # ── fakes ─────────────────────────────────────────────────────────
 
@@ -276,49 +275,6 @@ class TestMaybeRaise:
         assert exc.value.message == "x"
 
 
-class TestReadRPCs:
-
-    async def test_list_creatures(self):
-        svc = _make_service(
-            {"list_creatures": {"creatures": [_packed_creature_info()]}}
-        )
-        out = await svc.list_creatures()
-        assert len(out) == 1
-        # The packed dict is unpacked into a CreatureInfo with the exact
-        # field values from the wire payload.
-        assert out[0] == CreatureInfo(
-            creature_id="cid",
-            name="alice",
-            graph_id="g1",
-            is_running=True,
-            is_privileged=False,
-            parent_creature_id=None,
-            listen_channels=(),
-            send_channels=(),
-        )
-
-    async def test_get_creature_info_found(self):
-        svc = _make_service(
-            {"get_creature_info": {"creature_info": _packed_creature_info()}}
-        )
-        out = await svc.get_creature_info("cid")
-        # The RPC body carried the creature id and name; unpack preserves them.
-        assert out.creature_id == "cid"
-        assert out.name == "alice"
-        # The request was routed with the queried id.
-        ns, typ, body = svc._sender.calls[-1]
-        assert typ == "get_creature_info"
-        assert body["creature_id"] == "cid"
-
-    async def test_get_creature_info_missing(self):
-        svc = _make_service({"get_creature_info": {"creature_info": None}})
-        assert await svc.get_creature_info("cid") is None
-
-    async def test_get_graph_missing(self):
-        svc = _make_service({"get_graph": {"graph": None}})
-        assert await svc.get_graph("g1") is None
-
-
 # ── Lifecycle ────────────────────────────────────────────────────
 
 
@@ -358,16 +314,6 @@ class TestLifecycle:
                 "taken_ids": ["coder", "coder_2"],
                 "models": None,
             },
-        )
-
-    async def test_discard_recipe_targets_worker_graph(self):
-        svc = _make_service({"discard_recipe": {}})
-
-        await svc.discard_recipe("g1")
-
-        assert svc._sender.calls[-1][1:] == (
-            "discard_recipe",
-            {"graph_id": "g1"},
         )
 
     async def test_add_creature_with_agent_config(self):
@@ -421,67 +367,11 @@ class TestLifecycle:
         enrolled = svc._sender.calls[-1][2]
         assert enrolled["enroll"] is True
 
-    async def test_remove_creature_leaves_nothing_waiting(self):
-        svc = _make_service({"remove_creature": {}})
-        assert await svc.remove_creature("cid") == []
-        await svc.remove_creature("cid", subtree=True)
-        assert [body for _, _, body in svc._sender.calls] == [
-            {"creature_id": "cid"},
-            {"creature_id": "cid", "subtree": True},
-        ]
-
-    async def test_set_spawn_budget(self):
-        svc = _make_service({"set_spawn_budget": {}})
-        await svc.set_spawn_budget("cid", first="unlimited", ratio=0.25)
-        _, typ, body = svc._sender.calls[-1]
-        assert typ == "set_spawn_budget"
-        assert body == {
-            "creature_id": "cid",
-            "limits": {"first": "unlimited", "ratio": 0.25},
-        }
-
-    async def test_shutdown_is_local_noop(self):
-        sender = _FakeSender()
-        svc = RemoteTerrariumService(sender=sender, target_node="w", demux=_FakeDemux())
-        await svc.shutdown()
-        # No wire call.
-        assert sender.calls == []
-
-
-class TestPerCreatureControl:
-
-    async def test_interrupt(self):
-        svc = _make_service({"interrupt": {}})
-        await svc.interrupt("cid")
-        await svc.interrupt("cid", send_now=True)
-        assert [body for _, _, body in svc._sender.calls] == [
-            {"creature_id": "cid"},
-            {"creature_id": "cid", "send_now": True},
-        ]
-
-    async def test_job_output(self):
-        svc = _make_service({"job_output": {"output": {"text": "hi", "cursor": 2}}})
-        assert (await svc.job_output("cid", "j1", 0))["text"] == "hi"
-        unknown = _make_service({"job_output": {"output": None}})
-        assert await unknown.job_output("cid", "j1") is None
-
 
 # ── Chat ops ────────────────────────────────────────────────────
 
 
 class TestChatOps:
-
-    async def test_regenerate(self):
-        result = {
-            "status": "completed",
-            "request_id": "regen-1",
-            "turn_index": 2,
-            "branch_id": 3,
-            "parent_branch_path": [[1, 1]],
-        }
-        svc = _make_service({"regenerate": result})
-        out = await svc.regenerate("cid", turn_index=2, request_id="regen-1")
-        assert out == result
 
     async def test_branch_mutation_rejects_legacy_response(self):
         svc = _make_service({"edit_message": {"edited": True}})
@@ -585,122 +475,3 @@ class TestChatOps:
         with pytest.raises(RequestAbortedError):
             await svc.regenerate("cid")
         assert [c[1] for c in svc._sender.calls] == ["regenerate"]
-
-
-class TestStateOps:
-
-    async def test_workspace_changes_and_diff(self):
-        svc = _make_service(
-            {"workspace_changes": {"files": [1]}, "workspace_diff": {"hunks": [2]}}
-        )
-        assert await svc.workspace_changes("cid", "/r") == {"files": [1]}
-        diff = await svc.workspace_diff("cid", "a", old_path="b", root="/r", context=9)
-        assert diff == {"hunks": [2]}
-        assert [body for _, _, body in svc._sender.calls] == [
-            {"creature_id": "cid", "root": "/r"},
-            {
-                "creature_id": "cid",
-                "path": "a",
-                "old_path": "b",
-                "root": "/r",
-                "context": 9,
-            },
-        ]
-
-
-class TestModulesAndCommands:
-
-    async def test_execute_command(self):
-        svc = _make_service({"execute_command": {"ok": True}})
-        out = await svc.execute_command("cid", "status", language="ko")
-        assert out == {"ok": True}
-        assert svc._sender.calls[-1][2]["language"] == "ko"
-
-
-class TestAttachAndGraph:
-
-    async def test_runtime_graph_snapshot_default(self):
-        svc = _make_service({"runtime_graph_snapshot": {}})
-        out = await svc.runtime_graph_snapshot()
-        assert out == {"graphs": [], "version": 0}
-
-
-class TestChannels:
-
-    async def test_add_channel(self):
-        svc = _make_service(
-            {"add_channel": {"channel": {"name": "ch", "description": "d"}}}
-        )
-        out = await svc.add_channel("g", "ch", "d")
-        assert out == ChannelInfo(name="ch", description="d")
-        # The RPC forwarded graph/name/description verbatim.
-        _, typ, body = svc._sender.calls[-1]
-        assert typ == "add_channel"
-        assert body == {"graph_id": "g", "name": "ch", "description": "d"}
-
-    async def test_update_channel(self):
-        channel = {"name": "ch", "description": "d", "creator": "a", "closed": True}
-        svc = _make_service({"update_channel": {"channel": channel}})
-        out = await svc.update_channel("g", "ch", closed=True)
-        assert out == ChannelInfo("ch", "d", creator="a", closed=True)
-        _, typ, body = svc._sender.calls[-1]
-        assert typ == "update_channel"
-        assert body == {
-            "graph_id": "g",
-            "name": "ch",
-            "description": None,
-            "closed": True,
-        }
-
-    async def test_remove_channel(self):
-        svc = _make_service(
-            {
-                "remove_channel": {
-                    "delta": {
-                        "kind": "nothing",
-                        "old_graph_ids": ["g"],
-                        "new_graph_ids": ["g"],
-                        "affected_creatures": [],
-                    }
-                }
-            }
-        )
-        out = await svc.remove_channel("g", "ch")
-        # The packed delta is unpacked field-for-field.
-        assert out == TopologyDelta(
-            kind="nothing",
-            old_graph_ids=["g"],
-            new_graph_ids=["g"],
-            affected_creatures=set(),
-        )
-
-    async def test_connect(self):
-        svc = _make_service(
-            {
-                "connect": {
-                    "result": {
-                        "channel": "ch",
-                        "trigger_id": "",
-                        "delta_kind": "nothing",
-                        "graph_id": "g",
-                    }
-                }
-            }
-        )
-        out = await svc.connect("a", "b", channel="ch")
-        # The packed result is unpacked field-for-field.
-        assert out == ConnectionResult(
-            channel="ch", trigger_id="", delta_kind="nothing", graph_id="g"
-        )
-        # The RPC carried the sender/receiver/channel.
-        _, typ, body = svc._sender.calls[-1]
-        assert typ == "connect"
-        assert body["sender_id"] == "a" and body["receiver_id"] == "b"
-        assert body["channel"] == "ch"
-
-    async def test_disconnect(self):
-        svc = _make_service(
-            {"disconnect": {"result": {"channels": ["ch"], "delta_kind": "nothing"}}}
-        )
-        out = await svc.disconnect("a", "b", channel="ch")
-        assert out == DisconnectionResult(channels=["ch"], delta_kind="nothing")

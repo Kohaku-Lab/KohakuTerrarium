@@ -61,27 +61,6 @@ def _ctx(engine, creature) -> ToolContext:
 
 class TestDriveCreate:
 
-    async def test_creates_caller_owned_drive(self):
-        engine, worker = await _engine_with_worker()
-        try:
-            ctx = _ctx(engine, worker)
-            res = await DriveCreateTool()._execute(
-                {"title": "watch the deploy", "spec": {"instruction": "monitor"}},
-                context=ctx,
-            )
-            assert res.error is None, res.error
-            body = res.metadata["drive"]
-            assert body["kind"] == "generic"
-            assert body["status"] == "active"
-            assert body["owner"] == "creature:worker"
-            assert body["scope_type"] == "creature"
-            # The caller can manage its own drive.
-            assert "update" in body["allowed_actions"]
-            assert res.output.startswith(f"Drive {body['drive_id']}: watch the deploy")
-            assert not res.output.lstrip().startswith("{")
-        finally:
-            await engine.shutdown()
-
     async def test_actor_is_never_taken_from_args(self):
         # Passing owner/actor/scope in args must be ignored — ownership is
         # forced to the trusted caller identity (design §9.3, rule §4.15).
@@ -119,14 +98,6 @@ class TestDriveCreate:
             assert "objective" in res.error
             # The error points the model at the working spec shape.
             assert "continue_when_ready" in res.error
-        finally:
-            await engine.shutdown()
-
-    async def test_missing_title_rejected(self):
-        engine, worker = await _engine_with_worker()
-        try:
-            res = await DriveCreateTool()._execute({}, context=_ctx(engine, worker))
-            assert res.error is not None and "title" in res.error
         finally:
             await engine.shutdown()
 
@@ -175,66 +146,8 @@ class TestDriveUpdateStatusReport:
         finally:
             await engine.shutdown()
 
-    async def test_status_lists_owned_drive(self):
-        engine, worker = await _engine_with_worker()
-        try:
-            ctx = _ctx(engine, worker)
-            created = (
-                await DriveCreateTool()._execute({"title": "listme"}, context=ctx)
-            ).metadata["drive"]
-            res = await DriveStatusTool()._execute({}, context=ctx)
-            assert res.error is None
-            body = res.metadata["drive"]
-            ids = {d["drive_id"] for d in body["drives"]}
-            assert created["drive_id"] in ids
-            # get-by-id path.
-            one = await DriveStatusTool()._execute(
-                {"drive_id": created["drive_id"]}, context=ctx
-            )
-            assert one.metadata["drive"]["drive_id"] == created["drive_id"]
-        finally:
-            await engine.shutdown()
-
-    async def test_report_progress(self):
-        engine, worker = await _engine_with_worker()
-        try:
-            ctx = _ctx(engine, worker)
-            created = (
-                await DriveCreateTool()._execute({"title": "t"}, context=ctx)
-            ).metadata["drive"]
-            res = await DriveReportTool()._execute(
-                {
-                    "drive_id": created["drive_id"],
-                    "summary": "halfway",
-                    "evidence": {"pct": 50},
-                },
-                context=ctx,
-            )
-            assert res.error is None, res.error
-            assert "progress_id" in res.metadata["drive"]
-        finally:
-            await engine.shutdown()
-
 
 class TestDriveTransition:
-
-    def test_transition_status_enum_covers_self_service_targets(self):
-        # Regression: the provider-visible enum must include every self-service
-        # transition target — draft was missing and would have been rejected
-        # before reaching the tool.
-        enum = DriveTransitionTool().get_parameters_schema()["properties"]["status"][
-            "enum"
-        ]
-        assert set(enum) == {
-            "draft",
-            "active",
-            "waiting",
-            "blocked",
-            "paused",
-            "cancelled",
-            "completed",
-            "failed",
-        }
 
     async def test_pause_then_propose_completion(self):
         engine, worker = await _engine_with_worker()

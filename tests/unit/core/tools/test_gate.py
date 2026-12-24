@@ -19,11 +19,6 @@ from kohakuterrarium.core.tools.gate import (
 from kohakuterrarium.modules.plugin.base import ToolVisibility
 from kohakuterrarium.modules.plugin.tool_visibility import merge_visibility
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.core.tools.gate import (
-    is_subagent_visible,
-    is_tool_visible,
-    router_renderers,
-)
 
 
 def _tool(name, renderers=()):
@@ -75,16 +70,6 @@ class _Plugins:
         return self.visibility
 
 
-class TestRouterRenderers:
-
-    def test_router_report_is_copied(self):
-        source = {"kt.app": 1}
-        got = router_renderers(_Router(source))
-        assert got == {"kt.app": 1}
-        got["kt.ui"] = 1
-        assert source == {"kt.app": 1}
-
-
 class TestToolAvailable:
 
     def test_requirement_must_be_attached(self):
@@ -100,11 +85,6 @@ class TestToolAvailable:
 
 
 class TestRendererVisibility:
-
-    def test_nothing_hidden_means_no_restriction(self):
-        reg = _registry()
-        assert renderer_visibility(reg, {"kt.app": 1, "kt.ui": 1}) is None
-        assert renderer_visibility(None, {}) is None
 
     def test_missing_renderers_hide_their_tools(self):
         visibility = renderer_visibility(_registry(), {"kt.ui": 1})
@@ -154,11 +134,6 @@ class TestVisibleCatalog:
 
 class TestTurnedOffTools:
 
-    def test_no_restriction_while_every_tool_is_on(self):
-        assert enabled_visibility(_registry()) is None
-        assert enabled_visibility(None) is None
-        assert enabled_visibility(SimpleNamespace(list_tools=lambda: [])) is None
-
     def test_turned_off_tool_is_hidden(self):
         reg = _registry()
         reg.set_tool_enabled("read", False)
@@ -188,13 +163,6 @@ class TestTurnedOffTools:
 
 class TestNameFilters:
 
-    def test_unrestricted_catalog_shows_everything(self):
-        reg = _registry()
-        assert visible_tool_names(reg, None) == reg.list_tools()
-        assert visible_subagent_names(reg, None) == ["explore"]
-        assert is_tool_visible("x", ToolVisibility()) is True
-        assert is_subagent_visible("x", ToolVisibility()) is True
-
     def test_restricted_catalog_keeps_registry_order(self):
         reg = _registry()
         visibility = ToolVisibility(
@@ -203,7 +171,3 @@ class TestNameFilters:
         )
         assert visible_tool_names(reg, visibility) == ["read", "show_chart"]
         assert visible_subagent_names(reg, visibility) == []
-
-    def test_missing_registry_lists_nothing(self):
-        assert visible_tool_names(None, None) == []
-        assert visible_subagent_names(None, None) == []

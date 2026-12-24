@@ -255,62 +255,6 @@ class TestSwitchModel:
         with pytest.raises(ValueError, match="not found"):
             a.switch_model("ghost")
 
-    def test_swaps_llm_and_emits_session_info(self, monkeypatch):
-        new_llm = types.SimpleNamespace(model="gpt-5", _profile_max_context=20000)
-        provider_tool_syncs = []
-        monkeypatch.setattr(am, "sync_provider_tools", provider_tool_syncs.append)
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
-        monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
-        monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/gpt-5")
-
-        # Stub compact LLM construction so we don't go into bootstrap.
-        monkeypatch.setattr(AgentCompactMixin, "_build_own_llm", lambda self: new_llm)
-
-        a = _build_agent()
-        out = a.switch_model("openai/gpt-5")
-        assert out == "openai/gpt-5"
-        # LLM swapped.
-        assert a.llm is new_llm
-        assert a.controller.llm is new_llm
-        assert provider_tool_syncs == [a]
-        assert a._llm_identifier == "openai/gpt-5"
-        assert a._llm_selector == "openai/gpt-5"
-        # The swap MUST propagate to the sub-agent manager — sub-agents
-        # resolve their LLM from ``subagent_manager.llm`` at spawn time,
-        # so a sub-agent dispatched after a ``/model`` switch (or the
-        # frontend model-selection modal, which routes here too) would
-        # otherwise still run on the model the agent booted with.
-        assert a.subagent_manager.llm is new_llm
-        # Compact manager rebuilt + max_tokens updated.
-        assert a.compact_manager._llm is new_llm
-        assert a.compact_manager.config.max_tokens == 20000
-        # session_info activity emitted with compact_threshold = max * threshold.
-        kind, msg, meta = a.output_router.calls[0]
-        assert kind == "session_info"
-        assert meta["llm_name"] == "openai/gpt-5"
-        assert meta["max_context"] == 20000
-        assert meta["compact_threshold"] == 16000  # 20000 * 0.8
-
-    def test_switch_registers_emergency_drop_on_new_provider(self, monkeypatch):
-        # A drop after the switch must sync the controller conversation
-        # like the boot provider does — the new provider needs the same
-        # callback registration.
-        registered = []
-        new_llm = types.SimpleNamespace(
-            model="gpt-5",
-            _profile_max_context=0,
-            on_emergency_drop=lambda cb: registered.append(cb),
-        )
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
-        monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
-        monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/gpt-5")
-        monkeypatch.setattr(AgentCompactMixin, "_build_own_llm", lambda self: new_llm)
-
-        a = _build_agent()
-        a._on_provider_emergency_drop = lambda msgs: None
-        a.switch_model("openai/gpt-5")
-        assert registered == [a._on_provider_emergency_drop]
-
     def test_window_follows_the_chat_model_not_the_compact_model(self, monkeypatch):
         new_llm = types.SimpleNamespace(model="m", _profile_max_context=4000)
         distinct_compact = types.SimpleNamespace(

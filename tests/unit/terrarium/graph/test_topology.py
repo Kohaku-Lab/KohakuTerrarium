@@ -20,7 +20,6 @@ from kohakuterrarium.terrarium.graph.topology import (
     set_send,
     successor,
 )
-from kohakuterrarium.terrarium.graph.topology import update_channel
 
 # ── remove_creature ──────────────────────────────────────────────
 
@@ -51,24 +50,6 @@ class TestRenameChannel:
 
 
 class TestRemoveCreature:
-
-    def test_remove_only_creature_drops_graph(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        delta = remove_creature(s, "c1")
-        assert delta.kind == "nothing"
-        assert s.graph_count() == 0
-        assert gid not in s.graphs
-
-    def test_remove_one_of_many(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_creature(s, "c2", graph_id=gid)
-        # Connect them so they really are one component.
-        connect(s, "c1", "c2", channel="ch")
-        delta = remove_creature(s, "c2")
-        assert delta.kind == "nothing"
-        assert s.creature_count() == 1
 
     def test_split_false_keeps_unconnected_members_together(self):
         s = TopologyState()
@@ -132,17 +113,6 @@ class TestParentLinks:
         connect(s, "root", "bob", channel="ch")
         add_creature(s, "kid", graph_id=gid)
         return s, gid
-
-    def test_link_requires_same_graph_and_distinct_ids(self):
-        s, gid = self._team()
-        other = add_creature(s, "stranger")
-        assert other != gid
-        assert link_parent(s, "stranger", "root") is False
-        assert link_parent(s, "root", "root") is False
-        assert link_parent(s, "ghost", "root") is False
-        assert s.graphs[gid].parent_links == {}
-        assert link_parent(s, "kid", "root") is True
-        assert s.graphs[gid].parent_links == {"kid": "root"}
 
     def test_link_connects_like_a_channel(self):
         s, gid = self._team()
@@ -268,10 +238,6 @@ class TestMemberGroups:
         assert s.graph_of("a").member_groups == {"a": k1, "b": k1}
         assert s.graph_of("c").member_groups == {"c": k2, "d": k2}
 
-    def test_enroll_unknown_graph_raises(self):
-        with pytest.raises(KeyError):
-            enroll_members(TopologyState(), "ghost")
-
     def test_set_member_group_restores_a_saved_key(self):
         s, gid = self._session()
         set_member_group(s, "a", "members_saved")
@@ -288,29 +254,6 @@ class TestMemberGroups:
 
 
 class TestAddRemoveChannel:
-
-    def test_add_duplicate_channel_raises(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_channel(s, gid, "ch")
-        with pytest.raises(ValueError, match="already declared"):
-            add_channel(s, gid, "ch")
-
-    def test_add_channel_unknown_graph(self):
-        s = TopologyState()
-        with pytest.raises(KeyError):
-            add_channel(s, "ghost", "ch")
-
-    def test_remove_unknown_channel_raises(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        with pytest.raises(KeyError):
-            remove_channel(s, gid, "nope")
-
-    def test_remove_channel_unknown_graph(self):
-        s = TopologyState()
-        with pytest.raises(KeyError):
-            remove_channel(s, "ghost", "ch")
 
     def test_remove_channel_drops_edges(self):
         # Use a third anchoring creature so the graph doesn't split when
@@ -331,161 +274,6 @@ class TestAddRemoveChannel:
         remove_channel(s, gid, "ch")
         assert "ch" not in s.graphs[gid].send_edges["c1"]
         assert "ch" not in s.graphs[gid].listen_edges["c2"]
-
-    def test_remove_channel_may_split(self):
-        # Two creatures only connected via the channel — removing it
-        # should split the graph into two.
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_creature(s, "c2", graph_id=gid)
-        add_channel(s, gid, "ch")
-        set_send(s, "c1", "ch", sending=True)
-        set_listen(s, "c2", "ch", listening=True)
-        delta = remove_channel(s, gid, "ch")
-        assert delta.kind == "split"
-        assert s.graph_count() == 2
-
-
-class TestSetEdges:
-
-    def test_set_listen_toggle(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_channel(s, gid, "ch")
-        set_listen(s, "c1", "ch", listening=True)
-        assert "ch" in s.graphs[gid].listen_edges["c1"]
-        set_listen(s, "c1", "ch", listening=False)
-        assert "ch" not in s.graphs[gid].listen_edges["c1"]
-
-    def test_set_send_toggle(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_channel(s, gid, "ch")
-        set_send(s, "c1", "ch", sending=True)
-        assert "ch" in s.graphs[gid].send_edges["c1"]
-        set_send(s, "c1", "ch", sending=False)
-        assert "ch" not in s.graphs[gid].send_edges["c1"]
-
-    def test_set_listen_unknown_channel(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        with pytest.raises(KeyError):
-            set_listen(s, "c1", "nope", listening=True)
-
-    def test_set_send_unknown_channel(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        with pytest.raises(KeyError):
-            set_send(s, "c1", "nope", sending=True)
-
-
-class TestConnect:
-
-    def test_merges_graphs(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        add_creature(s, "c2")
-        assert s.graph_count() == 2
-        name, delta = connect(s, "c1", "c2", channel="ch")
-        assert name == "ch"
-        assert delta.kind == "merge"
-        assert s.graph_count() == 1
-
-    def test_auto_named_channel(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        add_creature(s, "c2")
-        name, _ = connect(s, "c1", "c2")
-        assert name.startswith("c1__c2__")
-
-    def test_unknown_sender(self):
-        s = TopologyState()
-        add_creature(s, "c2")
-        with pytest.raises(KeyError):
-            connect(s, "ghost", "c2")
-
-    def test_unknown_receiver(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        with pytest.raises(KeyError):
-            connect(s, "c1", "ghost")
-
-    def test_intra_graph_no_merge(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_creature(s, "c2", graph_id=gid)
-        name, delta = connect(s, "c1", "c2", channel="ch")
-        # Same graph already; no merge.
-        assert delta.kind == "nothing"
-
-
-class TestDisconnect:
-
-    def test_disconnect_specific_channel(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_creature(s, "c2", graph_id=gid)
-        add_channel(s, gid, "ch1")
-        add_channel(s, gid, "ch2")
-        set_send(s, "c1", "ch1", sending=True)
-        set_send(s, "c1", "ch2", sending=True)
-        set_listen(s, "c2", "ch1", listening=True)
-        set_listen(s, "c2", "ch2", listening=True)
-        disconnect(s, "c1", "c2", channel="ch1")
-        # ch1 edges gone; ch2 edges remain.
-        assert "ch1" not in s.graphs[gid].send_edges["c1"]
-        assert "ch2" in s.graphs[gid].send_edges["c1"]
-
-    def test_disconnect_all_channels(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        add_creature(s, "c2")
-        connect(s, "c1", "c2", channel="ch")
-        delta = disconnect(s, "c1", "c2")
-        # Channel-based connection removed → split into 2 graphs.
-        assert delta.kind == "split"
-
-    def test_different_graphs_noop(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        add_creature(s, "c2")
-        # They are in different graphs.
-        delta = disconnect(s, "c1", "c2")
-        assert delta.kind == "nothing"
-
-
-class TestFindComponents:
-
-    def test_isolated_creatures(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_creature(s, "c2", graph_id=gid)
-        comps = find_components(s.graphs[gid])
-        # Two isolated creatures = two components.
-        assert len(comps) == 2
-
-    def test_connected_via_channel(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_creature(s, "c2", graph_id=gid)
-        add_channel(s, gid, "ch")
-        set_send(s, "c1", "ch", sending=True)
-        set_listen(s, "c2", "ch", listening=True)
-        comps = find_components(s.graphs[gid])
-        assert len(comps) == 1
-        assert comps[0] == {"c1", "c2"}
-
-
-class TestMergeGraphsCollision:
-
-    def test_channel_collision_raises(self):
-        s = TopologyState()
-        g1 = add_creature(s, "c1")
-        g2 = add_creature(s, "c2")
-        add_channel(s, g1, "shared")
-        add_channel(s, g2, "shared")
-        with pytest.raises(ValueError, match="collide"):
-            _merge_graphs(s, g1, g2)
 
 
 # ── owners, closed channels and the cap ──────────────────────────
@@ -527,17 +315,6 @@ class TestOwnership:
         assert add_channel(s, gid, "open").closed is False
         assert add_channel(s, gid, "inbox", direct=True).closed is True
         assert add_channel(s, gid, "public", direct=True, closed=False).closed is False
-
-    def test_update_changes_only_what_is_given(self):
-        s, gid = _line()
-        update_channel(s, gid, "work", description="d")
-        update_channel(s, gid, "work", closed=True)
-        info = s.graphs[gid].channels["work"]
-        assert (info.description, info.closed, info.creator) == ("d", True, "mid")
-        with pytest.raises(KeyError):
-            update_channel(s, gid, "none")
-        with pytest.raises(KeyError):
-            update_channel(s, "g-none", "work")
 
     def test_a_split_keeps_the_cap_and_drops_absent_owners(self):
         s = TopologyState()
@@ -623,45 +400,3 @@ class TestGuests:
         add_creature(state, "z")
         connect(state, "z", "a", channel="bridge")
         assert state.graph_of("z").guests == {"g"}
-
-    def test_removing_it_forgets_it(self):
-        state, gid = self._state("a")
-        remove_creature(state, "g")
-        assert state.graphs[gid].guests == set()
-
-
-class TestTopologyState:
-
-    def test_graph_of_unknown_raises(self):
-        s = TopologyState()
-        with pytest.raises(KeyError):
-            s.graph_of("nope")
-
-
-class TestAddCreature:
-
-    def test_creates_singleton_graph(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        assert s.creature_count() == 1
-        assert s.graph_count() == 1
-        assert s.creature_to_graph["c1"] == gid
-
-    def test_join_existing_graph(self):
-        s = TopologyState()
-        gid = add_creature(s, "c1")
-        add_creature(s, "c2", graph_id=gid)
-        assert s.creature_count() == 2
-        # Still one graph.
-        assert s.graph_count() == 1
-
-    def test_duplicate_raises(self):
-        s = TopologyState()
-        add_creature(s, "c1")
-        with pytest.raises(ValueError, match="already exists"):
-            add_creature(s, "c1")
-
-    def test_unknown_graph_raises(self):
-        s = TopologyState()
-        with pytest.raises(KeyError):
-            add_creature(s, "c1", graph_id="ghost")

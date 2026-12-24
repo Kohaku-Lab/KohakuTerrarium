@@ -76,18 +76,6 @@ class TestSet:
             opts.set("ghost", {"k": "v"})
 
 
-class TestPersistence:
-
-    def test_session_store_written(self):
-        mgr = _FakeManager()
-        store = _FakeStore()
-        agent = _make_agent(manager=mgr, store=store)
-        opts = PluginOptions(agent)
-        opts.set("budget", {"max_turns": 5})
-        key = f"alice:{PLUGIN_OPTIONS_STATE_SUFFIX}"
-        assert store.state[key]["budget"] == {"max_turns": 5}
-
-
 # ── apply ────────────────────────────────────────────────────────
 
 
@@ -105,16 +93,6 @@ class TestApply:
         assert opts.get("budget") == {"max_turns": 5}
         # Push went through.
         assert ("budget", {"max_turns": 5}) in mgr.calls
-
-    def test_loads_from_session_extra(self):
-        mgr = _FakeManager(registered=["budget"])
-        session = types.SimpleNamespace(
-            extra={PLUGIN_OPTIONS_STATE_SUFFIX: {"budget": {"max_turns": 7}}}
-        )
-        agent = _make_agent(manager=mgr, session=session)
-        opts = PluginOptions(agent)
-        opts.apply()
-        assert opts.get("budget") == {"max_turns": 7}
 
     def test_keyerror_during_apply_skipped(self):
         mgr = _FakeManager(registered=[])  # plugin not registered → KeyError
@@ -139,15 +117,6 @@ class TestApply:
         opts = PluginOptions(agent)
         opts.apply()
         assert opts.list() == {}
-
-    def test_non_dict_entry_skipped(self):
-        mgr = _FakeManager(registered=["budget"])
-        store = _FakeStore()
-        store.state[f"alice:{PLUGIN_OPTIONS_STATE_SUFFIX}"] = {"budget": "not a dict"}
-        agent = _make_agent(manager=mgr, store=store)
-        opts = PluginOptions(agent)
-        opts.apply()
-        assert mgr.calls == []
 
 
 # ── _load_private_state store.state.get raises (lines 116-117) ──

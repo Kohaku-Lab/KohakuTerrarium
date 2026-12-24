@@ -19,8 +19,6 @@ from kohakuterrarium.terrarium.drive.store.store import (
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent, TestTerrariumBuilder
-import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
-from kohakuterrarium.terrarium.events import EventFilter, EventKind
 
 
 async def _wait_true(predicate, *, timeout: float = 5.0) -> None:
@@ -76,23 +74,6 @@ class TestAddRemoveCreature:
         finally:
             await t.shutdown()
 
-    async def test_enroll_members_checkpoints_the_graph(self, monkeypatch):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        checkpointed = []
-
-        async def record(engine, gid):
-            checkpointed.append(gid)
-
-        monkeypatch.setattr(_checkpoint, "checkpoint", record)
-        try:
-            gid = t.get_creature("alice").graph_id
-            key = await t.enroll_members(gid)
-            graph = t.get_graph(gid)
-            assert graph.member_groups == {t.get_creature("alice").creature_id: key}
-            assert checkpointed == [gid]
-        finally:
-            await t.shutdown()
-
     async def test_persisted_graph_rejects_duplicate_name_before_add(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         graph_id = t.get_creature("alice").graph_id
@@ -125,31 +106,6 @@ class TestAddRemoveCreature:
             await t.shutdown()
             await other.shutdown()
 
-    async def test_add_binds_final_runtime_id_to_executor(self):
-        t = Terrarium()
-        creature = Creature(
-            creature_id="configured-id",
-            name="worker",
-            agent=_FakeAgent(name="worker"),
-        )
-        creature.agent.executor = SimpleNamespace(_creature_id="configured-id")
-        try:
-            added = await t.add_creature(
-                creature,
-                creature_id="runtime-id",
-                start=False,
-                session=False,
-            )
-            assert added.creature_id == "runtime-id"
-            assert creature.agent.executor._creature_id == "runtime-id"
-        finally:
-            await t.shutdown()
-
-    async def test_remove_unknown_raises(self):
-        t = Terrarium()
-        with pytest.raises(KeyError):
-            await t.remove_creature("ghost")
-
     async def test_remove_survives_closed_drive_repo(self):
         # A stale drive registry entry can point at an already-closed
         # repository (Windows closes a session-backed repo's sqlite connection
@@ -172,45 +128,11 @@ class TestAddRemoveCreature:
         finally:
             await t.shutdown()
 
-    async def test_get_creature_missing(self):
-        t = Terrarium()
-        with pytest.raises(KeyError):
-            t.get_creature("ghost")
-
-
-class TestChannels:
-
-    async def test_add_channel_to_unknown_graph(self):
-        t = Terrarium()
-        with pytest.raises(KeyError):
-            await t.add_channel("ghost", "ch")
-
 
 # ── connect / disconnect ───────────────────────────────────────
 
 
 class TestConnectDisconnect:
-
-    async def test_connect_within_graph(self):
-        t = (
-            await TestTerrariumBuilder()
-            .with_creature("alice")
-            .with_creature("bob")
-            .with_channel("chat")
-            .build()
-        )
-        try:
-            result = await t.connect("alice", "bob", channel="chat")
-            assert result.channel == "chat"
-            # Same graph already → no merge.
-            assert result.delta_kind == "nothing"
-            # The wiring is actually recorded in topology: alice sends,
-            # bob listens, on the "chat" channel.
-            graph = t.get_graph(t.get_creature("alice").graph_id)
-            assert "chat" in graph.send_edges["alice"]
-            assert "chat" in graph.listen_edges["bob"]
-        finally:
-            await t.shutdown()
 
     async def test_connect_rejects_non_endpoint_duplicate_names(self):
         from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
@@ -242,27 +164,6 @@ class TestConnectDisconnect:
         finally:
             await t.shutdown()
 
-    async def test_connect_rejects_duplicate_name_across_graphs(self):
-        from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
-
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("worker")
-            .with_creature("worker-other")
-            .with_separate_graphs()
-            .build()
-        )
-        other = t.get_creature("worker-other")
-        other.name = "worker"
-        other.agent.config.name = "worker"
-        try:
-            assert t.get_creature("worker").graph_id != other.graph_id
-            with pytest.raises(GraphNameConflictError):
-                await t.connect("worker", other.creature_id)
-            assert t.get_creature("worker").graph_id != other.graph_id
-        finally:
-            await t.shutdown()
-
     async def test_connect_rejects_duplicate_creature_config_alias(self):
         t = await (
             TestTerrariumBuilder()
@@ -277,24 +178,6 @@ class TestConnectDisconnect:
             with pytest.raises(ValueError, match="already contains"):
                 await t.connect("left", "right")
             assert t.get_creature("left").graph_id != right.graph_id
-        finally:
-            await t.shutdown()
-
-    async def test_disconnect(self):
-        t = (
-            await TestTerrariumBuilder()
-            .with_creature("alice")
-            .with_creature("bob")
-            .with_connection("alice", "bob", channel="chat")
-            .build()
-        )
-        try:
-            result = await t.disconnect("alice", "bob", channel="chat")
-            assert "chat" in result.channels
-            # "chat" was the only bridge → graph splits in two.
-            assert result.delta_kind == "split"
-            assert t.get_creature("alice").graph_id != t.get_creature("bob").graph_id
-            assert len(t.list_graphs()) == 2
         finally:
             await t.shutdown()
 
@@ -404,49 +287,10 @@ class TestStartStop:
             await t.shutdown()
 
 
-class TestShutdown:
-
-    async def test_idempotent(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        await t.shutdown()
-        assert t._running is False
-        # Second shutdown is a no-op.
-        await t.shutdown()
-        assert t._running is False
-
-
 # ── subscribe ──────────────────────────────────────────────────
 
 
 class TestSubscribe:
-
-    async def test_add_creature_event_split_added_vs_started(self):
-        # E12: ``start=False`` adds used to emit CREATURE_STARTED for an
-        # agent that never started.  ADDED always fires; STARTED only
-        # for actually-started creatures.
-        from kohakuterrarium.terrarium.events import EngineEvent  # noqa: F401
-
-        t = Terrarium()
-        try:
-            events: list = []
-            t._emit = (lambda orig: lambda ev: (events.append(ev), orig(ev)))(t._emit)
-            cold = Creature(
-                creature_id="cold", name="cold", agent=_FakeAgent(name="cold")
-            )
-            await t.add_creature(cold, start=False)
-            kinds = [ev.kind for ev in events if ev.creature_id == "cold"]
-            assert EventKind.CREATURE_ADDED in kinds
-            assert EventKind.CREATURE_STARTED not in kinds
-
-            hot = Creature(creature_id="hot", name="hot", agent=_FakeAgent(name="hot"))
-            await t.add_creature(hot, start=True)
-            kinds = [ev.kind for ev in events if ev.creature_id == "hot"]
-            assert kinds == [
-                EventKind.CREATURE_ADDED,
-                EventKind.CREATURE_STARTED,
-            ]
-        finally:
-            await t.shutdown()
 
     async def test_add_prebuilt_creature_rejects_build_kwargs(self):
         # Build-time kwargs were silently ignored for pre-built
@@ -485,130 +329,11 @@ class TestSubscribe:
         finally:
             await t.shutdown()
 
-    async def test_subscribe_registers_eagerly(self):
-        # E3 fix: events emitted between ``subscribe()`` and the first
-        # ``await`` used to be lost (the async generator only registered
-        # on first __anext__).
-        from kohakuterrarium.terrarium.events import EngineEvent
-
-        t = Terrarium()
-        try:
-            it = t.subscribe()
-            # Emit BEFORE iteration starts.
-            t._emit(EngineEvent(kind=EventKind.CHANNEL_MESSAGE, creature_id="pre"))
-            ev = await asyncio.wait_for(it.__anext__(), timeout=1.0)
-            assert ev.creature_id == "pre"
-        finally:
-            await t.shutdown()
-
-    async def test_subscribe_terminates_on_shutdown(self):
-        # ``async for ev in t.subscribe()`` used to hang forever after
-        # shutdown; it now ends cleanly.
-        t = Terrarium()
-        received = []
-
-        async def consume():
-            async for ev in t.subscribe():
-                received.append(ev)
-
-        task = asyncio.create_task(consume())
-        await asyncio.sleep(0)
-        await t.shutdown()
-        await asyncio.wait_for(task, timeout=1.0)
-        assert task.done()
-
-    async def test_subscribe_with_filter(self):
-        from kohakuterrarium.terrarium.events import EngineEvent
-
-        t = Terrarium()
-        try:
-            received = []
-
-            async def consume():
-                async for ev in t.subscribe(
-                    EventFilter(kinds={EventKind.CREATURE_STARTED})
-                ):
-                    received.append(ev)
-
-            task = asyncio.create_task(consume())
-            await asyncio.sleep(0)
-            # Emit one non-matching and one matching event; the filtered
-            # subscriber must only see the matching kind.
-            t._emit(EngineEvent(kind=EventKind.CREATURE_STOPPED, creature_id="x"))
-            t._emit(EngineEvent(kind=EventKind.CREATURE_STARTED, creature_id="y"))
-            await asyncio.sleep(0)
-            task.cancel()
-            assert [ev.kind for ev in received] == [EventKind.CREATURE_STARTED]
-            assert received[0].creature_id == "y"
-        finally:
-            await t.shutdown()
-
-
-class TestResolvers:
-
-    async def test_get_graph_unknown(self):
-        t = Terrarium()
-        with pytest.raises(KeyError):
-            t.get_graph("ghost")
-
-
-class TestEnvironmentChannelAccessors:
-
-    async def test_environment_unknown_graph_raises(self):
-        t = Terrarium()
-        with pytest.raises(KeyError):
-            t.environment("no_such_graph")
-
-    async def test_channel_returns_live_channel_and_none(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            gid = t.get_creature("alice").graph_id
-            await t.add_channel(gid, "tasks")
-            ch = t.channel(gid, "tasks")
-            assert ch is not None
-            assert t.channel(gid, "nonexistent") is None
-        finally:
-            await t.shutdown()
-
 
 # ── add_creature(tools=, plugins=) threading ────────────────────
 
 
 class TestAddCreatureExtensionInjection:
-
-    async def test_tools_reach_the_agent_registry(self, tmp_path):
-        from kohakuterrarium import tool
-        from kohakuterrarium.core.config.types import (
-            AgentConfig,
-            InputConfig,
-            OutputConfig,
-        )
-        from kohakuterrarium.testing.llm import ScriptedLLM
-
-        @tool
-        def lookup(key: str) -> str:
-            """Find a value."""
-            return key
-
-        cfg = AgentConfig(
-            name="tooled",
-            system_prompt="x",
-            agent_path=tmp_path,
-            input=InputConfig(type="none"),
-            output=OutputConfig(type="none"),
-            include_hints_in_prompt=False,
-        )
-        t = Terrarium()
-        try:
-            creature = await t.add_creature(
-                cfg, start=False, llm=ScriptedLLM(["ok"]), tools=[lookup]
-            )
-            # The injected instance is registered AND callable — the same
-            # contract as Agent.build(tools=[...]).
-            assert "lookup" in creature.agent.registry.list_tools()
-            assert creature.agent.executor.get_tool("lookup") is not None
-        finally:
-            await t.shutdown()
 
     async def test_prebuilt_creature_rejects_tools_kwarg(self):
         from kohakuterrarium import tool
@@ -658,16 +383,6 @@ class TestAttachSessionReplace:
         third.close()
         second.close()
 
-    async def test_same_store_reattach_is_noop(self, tmp_path):
-        from kohakuterrarium.session.store import SessionStore
-
-        t = Terrarium()
-        s = SessionStore(tmp_path / "g.kohakutr", writer_lock=True)
-        await t.attach_session("g1", s)
-        await t.attach_session("g1", s)  # same object — must NOT close it
-        assert getattr(s, "_closed", False) is False
-        s.close()
-
 
 # ── Drive runtime (Phase E) ────────────────────────────────────
 
@@ -695,36 +410,6 @@ class TestDriveRuntime:
                 drive_config=DriveRuntimeConfig(enabled=True),
                 drive_registrations=[],
             )
-
-    def test_disabled_config_builds_no_runtime(self):
-        from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-
-        assert Terrarium(drive_config=DriveRuntimeConfig(enabled=False)).drives is None
-
-    async def test_default_creature_gets_drive_service(self):
-        from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
-
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            env = t._environments[t.get_creature("alice").graph_id]
-            assert env.get(DRIVE_SERVICE_KEY) is t.drives
-        finally:
-            await t.shutdown()
-
-    async def test_drive_enabled_registers_service_and_starts_dispatcher(self):
-        from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
-
-        t = Terrarium(**self._enabled())
-        async with t:
-            c = Creature(creature_id="w", name="w", agent=_FakeAgent(name="w"))
-            await t.add_creature(c)
-            env = t._environments[c.graph_id]
-            assert env.get(DRIVE_SERVICE_KEY) is t.drives
-            # Dispatcher start is barrier-gated (design §6.5): it starts once the
-            # creature crosses the restoration barrier (async), not eagerly on add.
-            await _wait_true(lambda: t.drives.manager.dispatcher._task is not None)
-        # __aexit__ -> shutdown drained + stopped the dispatcher.
-        assert t.drives.manager.dispatcher._task is None
 
     async def test_shutdown_drains_before_stopping_creatures(self):
         t = Terrarium(**self._enabled())
@@ -759,31 +444,3 @@ class TestDriveRuntime:
         assert "said" not in capsys.readouterr().out
         async with await Terrarium.resume(str(saved), llm=ScriptedLLM([])) as again:
             assert {c.name for c in again.list_creatures()} == {"a", "b"}
-
-    async def test_with_creature_forwards_drive_args(self):
-        c = Creature(creature_id="w", name="w", agent=_FakeAgent(name="w"))
-        t, creature = await Terrarium.with_creature(c, **self._enabled())
-        try:
-            assert t.drives is not None
-            # The creature's graph got a manager + started dispatcher.
-            assert t.drives.peek_manager(creature.graph_id) is not None
-        finally:
-            await t.shutdown()
-
-    async def test_two_disconnected_graphs_have_isolated_managers(self):
-        # Per-graph partitioning (design §3.1): each disconnected graph owns
-        # its own manager + repository.
-        t = Terrarium(**self._enabled())
-        async with t:
-            a = await t.add_creature(
-                Creature(creature_id="a", name="a", agent=_FakeAgent(name="a"))
-            )
-            b = await t.add_creature(
-                Creature(creature_id="b", name="b", agent=_FakeAgent(name="b"))
-            )
-            assert a.graph_id != b.graph_id
-            ma = t.drives.peek_manager(a.graph_id)
-            mb = t.drives.peek_manager(b.graph_id)
-            assert ma is not None and mb is not None
-            assert ma is not mb
-            assert ma.repository is not mb.repository

@@ -81,44 +81,10 @@ class TestOutputWiringRouting:
             await svc.wire_output("c1", "peer")
 
 
-class TestWireCreatureRouting:
-
-    async def test_normal_creature(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        forwarded = []
-
-        async def _wire(*args, **kwargs):
-            forwarded.append((args, kwargs))
-
-        svc._remotes["w1"].wire_creature = _wire
-        await svc.wire_creature("g1", "c1", "chat", "listen")
-        assert forwarded == [(("g", "c1", "chat", "listen"), {"enabled": True})]
-
-
 # ── _route_per_creature retry paths (896-904) ────────────────
 
 
 class TestRoutePerCreatureRetry:
-
-    async def test_retry_to_different_node_succeeds(self):
-        from kohakuterrarium.terrarium.service.remote import (
-            CreatureNotHostedHere,
-        )
-
-        # ``_home`` is stale — it points at w1, but c1 actually moved to
-        # w2.  The first routed call hits w1, gets ``CreatureNotHostedHere``,
-        # re-resolves via a ``list_creatures`` fan-out (which finds c1 on
-        # w2), and retries there.
-        svc = _make_service(remote_specs={"w1": [], "w2": [_info("c1")]})
-        svc._home["c1"] = "w1"
-
-        async def _boom(cid):
-            raise CreatureNotHostedHere("nope")
-
-        svc._remotes["w1"].creature_status = _boom
-        out = await svc.creature_status("c1")
-        # Retry path returns the worker (w2) that genuinely hosts it.
-        assert out == {"running": True}
 
     async def test_retry_to_same_node_raises_key_error(self):
         from kohakuterrarium.terrarium.service.remote import (

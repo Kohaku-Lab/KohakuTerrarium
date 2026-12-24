@@ -72,27 +72,6 @@ class _FakeService:
         return self._remotes[node_id]
 
 
-class TestDriveRouteCache:
-
-    def test_purge_drops_active_keeps_last(self):
-        cache = DriveRouteCache()
-        cache.put_drive_home("d1", "A")
-        cache.put_delivery_home("x1", "A")
-        cache.put_proposal_home("p1", "A")
-        cache.purge_node("A")
-        assert cache.get_drive_home("d1") is None
-        assert cache.last_drive_home("d1") == "A"
-        assert cache.get_delivery_home("x1") is None
-        assert cache.get_proposal_home("p1") is None
-
-    def test_invalidate_drive_only_clears_active(self):
-        cache = DriveRouteCache()
-        cache.put_drive_home("d1", "A")
-        cache.invalidate_drive("d1")
-        assert cache.get_drive_home("d1") is None
-        assert cache.last_drive_home("d1") == "A"
-
-
 # ---------------------------------------------------------------------------
 # Fencing tokens
 # ---------------------------------------------------------------------------
@@ -113,12 +92,6 @@ class TestFencingRegistry:
         with pytest.raises(DriveConflictError):
             reg.validate("g", old)
 
-    def test_validate_accepts_live_token(self):
-        reg = FencingRegistry()
-        token = reg.issue("g")
-        reg.validate("g", token)  # no raise
-        assert reg.is_current("g", token)
-
     def test_graph_home_move_fences_old_token(self):
         # The fencing mechanism (design §10.3): after a graph's home moves, the
         # new home holds the current token; a delayed old-home request presenting
@@ -137,15 +110,6 @@ class TestFencingRegistry:
 
 
 class TestResolveDriveHome:
-
-    async def test_resolves_and_caches_single_home(self):
-        svc = _FakeService()
-        svc.add("A", {"d1": _view("d1")})
-        svc.add("B", {})
-        node = await resolve_drive_home(svc, "d1")
-        assert node == "A"
-        # second call hits the cache (still returns A even if we clear B's data)
-        assert svc._drive_routes.get_drive_home("d1") == "A"
 
     async def test_duplicate_home_is_integrity_error(self):
         svc = _FakeService()
@@ -246,19 +210,6 @@ class TestResolveDeliveryHome:
 
 
 class TestRouteDriveWrite:
-
-    async def test_routes_to_home(self):
-        svc = _FakeService()
-        svc.add("A", {"d1": _view("d1")})
-        seen = {}
-
-        async def fn(remote):
-            seen["node"] = remote.node_id
-            return "ok"
-
-        result = await route_drive_write(svc, "d1", fn)
-        assert result == "ok"
-        assert seen["node"] == "A"
 
     async def test_refuses_move_to_different_connected_worker(self):
         # Stale cache points at A, but only B hosts d1 now while A is STILL

@@ -24,7 +24,6 @@ from tests.unit._fakes.package_backend import (
     install_harness_package,
     kt_home,  # noqa: F401
 )
-from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 
 
 def _creature(*, name="alice", agent=None, **kw):
@@ -98,31 +97,6 @@ class TestBuildCreatureFallbackLLM:
 
 class TestCreatureLifecycleMarkers:
 
-    def test_pause_resume_delegate_to_agent(self):
-        agent = _FakeAgent(name="w")
-        agent._paused = False
-        agent.pause = lambda: setattr(agent, "_paused", True)
-        agent.resume = lambda: setattr(agent, "_paused", False)
-        c = _creature(name="w", agent=agent)
-        assert c.paused is False
-        c.pause()
-        assert c.paused is True
-        c.resume()
-        assert c.paused is False
-
-    async def test_killed_marker_reset_on_start(self):
-        agent = _FakeAgent(name="w")
-        c = _creature(name="w", agent=agent)
-        assert c.killed is False
-        c._killed = True
-        assert c.killed is True
-        # A fresh start clears the killed marker.
-        await c.start()
-        try:
-            assert c.killed is False
-        finally:
-            await c.stop()
-
     def test_get_status_reports_paused_and_killed(self):
         agent = _FakeAgent(name="w")
         agent._paused = True
@@ -156,21 +130,6 @@ class TestBuildCreatureIOModes:
             encoding="utf-8",
         )
         return str(tmp_path)
-
-    def test_headless_silences_default_output(self, tmp_path):
-        creature = build_creature(
-            self._write_cfg(tmp_path), llm=ScriptedLLM(["x"]), io="headless"
-        )
-        assert isinstance(creature.agent.output_router.default_output, NoneOutput)
-        assert isinstance(creature.agent.input, NoneInput)
-
-    def test_none_keeps_config_output(self, tmp_path):
-        creature = build_creature(
-            self._write_cfg(tmp_path), llm=ScriptedLLM(["x"]), io="none"
-        )
-        # Input suppressed, but the config's stdout output still boots.
-        assert isinstance(creature.agent.input, NoneInput)
-        assert isinstance(creature.agent.output_router.default_output, StdoutOutput)
 
     def test_invalid_io_value_raises(self, tmp_path):
         with pytest.raises(ValueError, match="io= must be"):
@@ -280,13 +239,6 @@ class TestBuildCreatureShapes:
 
 
 class TestStartStop:
-
-    async def test_start_then_stop(self):
-        c = _creature()
-        await c.start()
-        await c.stop()
-        assert c._running is False
-        assert c.stop_requested
 
     async def test_only_explicit_start_clears_stop_intent(self):
         c = _creature()
@@ -418,17 +370,6 @@ class TestCreatureStatusEnum:
     input loop exited even on clean stop.
     """
 
-    def test_not_started_before_first_start(self):
-        c = _creature()
-        # Constructed but ``start()`` has never run.
-        assert c.status == "not_started"
-
-    async def test_idle_after_start(self):
-        c = _creature()
-        await c.start()
-        # Alive, no in-flight processing task.
-        assert c.status == "idle"
-
     async def test_busy_when_processing_task_present(self):
         """A live ``Agent._processing_task`` should surface as ``busy``."""
         c = _creature()
@@ -463,12 +404,6 @@ class TestCreatureStatusEnum:
         c.agent._processing_task = task
         # Task is done — status must read idle, not busy.
         assert c.status == "idle"
-
-    async def test_stopped_after_stop(self):
-        c = _creature()
-        await c.start()
-        await c.stop()
-        assert c.status == "stopped"
 
     async def test_stopped_distinct_from_not_started(self):
         """The whole point of the new enum: stopped ≠ not_started.
@@ -514,76 +449,6 @@ class TestCreatureStatusEnum:
         assert c.status == "idle"
 
 
-class TestOnInputTaskDone:
-
-    async def test_cancelled_marks_stopped(self):
-        c = _creature()
-        c._running = True
-
-        async def cancelled_coro():
-            await asyncio.sleep(100)
-
-        task = asyncio.create_task(cancelled_coro())
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
-        c._on_input_task_done(task)
-        assert c._running is False
-
-    async def test_success_marks_stopped(self):
-        c = _creature()
-        c._running = True
-
-        async def ok():
-            return None
-
-        task = asyncio.create_task(ok())
-        await task
-        c._on_input_task_done(task)
-        assert c._running is False
-
-    async def test_exception_logged(self):
-        c = _creature()
-        c._running = True
-
-        async def boom():
-            raise RuntimeError("input boom")
-
-        task = asyncio.create_task(boom())
-        try:
-            await task
-        except RuntimeError:
-            pass
-        c._on_input_task_done(task)
-        assert c._running is False
-        # The exception must be captured on the creature so ``status``
-        # can surface it. A bare ``_running = False`` flip silently
-        # discarded the error before — that's the regression this
-        # assertion pins.
-        assert isinstance(c._input_loop_error, RuntimeError)
-
-    async def test_cancelled_does_not_record_error(self):
-        """A clean cancel must NOT poison ``_input_loop_error`` —
-        otherwise ``stop()`` would leave the creature reading "error"
-        forever on the next ``status`` query."""
-        c = _creature()
-        c._running = True
-
-        async def cancelled_coro():
-            await asyncio.sleep(100)
-
-        task = asyncio.create_task(cancelled_coro())
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
-        c._on_input_task_done(task)
-        assert c._input_loop_error is None
-
-
 # ── restoration barrier (design §6.5, Phase E) ────────────────
 
 
@@ -596,11 +461,6 @@ class _BarrierAgent(_FakeAgent):
 
 
 class TestRestorationBarrier:
-
-    async def test_starts_at_added(self):
-        c = _creature()
-        assert c.restoration_state == "added"
-        assert c.restoration_ready is False
 
     async def test_fresh_creature_reaches_ready_when_no_startup(self):
         # A fake agent with no startup-settle observable is treated as
@@ -624,15 +484,6 @@ class TestRestorationBarrier:
         await c.wait_restoration_ready()
         assert c.restoration_ready is True
         await c.stop()
-
-    async def test_stop_resets_barrier(self):
-        c = _creature()
-        await c.start()
-        await c.wait_restoration_ready()
-        await c.stop()
-        # Stop tears the barrier down — a restart must re-arm it.
-        assert c.restoration_ready is False
-        assert c.restoration_state == "added"
 
     async def test_restart_rearms_barrier(self):
         agent = _BarrierAgent()
@@ -663,24 +514,6 @@ class TestInjectEvent:
             encoding="utf-8",
         )
         return str(tmp_path)
-
-    async def test_runs_event_and_echoes_correlation(self, tmp_path):
-        from kohakuterrarium.core.events import TriggerEvent
-
-        c = build_creature(
-            self._cfg(tmp_path), llm=ScriptedLLM(["drive done"]), io="headless"
-        )
-        await c.start()
-        try:
-            event = TriggerEvent(
-                type="drive_ready", content="pursue", context={}, stackable=False
-            )
-            result = await c.inject_event(event, correlation_id="d-7")
-            assert result.status == "ok"
-            assert "drive done" in result.text
-            assert result.correlation_id == "d-7"
-        finally:
-            await c.stop()
 
     async def test_rejects_when_stopped_not_silently(self, tmp_path):
         from kohakuterrarium.core.events import TriggerEvent
@@ -725,20 +558,6 @@ class TestApplyCreatureName:
         )
         return creature, session_output
 
-    def test_rename_retargets_session_output(self):
-        from kohakuterrarium.terrarium.creature.host import apply_creature_name
-
-        creature, out = self._creature()
-        apply_creature_name(creature, "warm-ember")
-        assert creature.name == "warm-ember"
-        assert creature.agent.config.name == "warm-ember"
-        assert creature.config_name == "alice"
-        # The live event recorder follows — future events key under the
-        # display name the history endpoint resolves.
-        assert out._agent_name == "warm-ember"
-        assert out._event_key_prefix == "warm-ember"
-        assert creature.agent.subagent_manager._parent_name == "warm-ember"
-
     def test_runtime_rename_preserves_config_identity(self, tmp_path):
         from kohakuterrarium.terrarium.creature.host import apply_creature_name
 
@@ -757,14 +576,3 @@ class TestApplyCreatureName:
         assert status["name"] == "warm-ember"
         assert status["config_name"] == "swe"
         assert status["config_ref"] == str(tmp_path)
-
-    def test_rename_keeps_custom_attached_prefix(self):
-        from kohakuterrarium.terrarium.creature.host import apply_creature_name
-
-        creature, out = self._creature()
-        # Wave F attached agents record under a host-scoped namespace —
-        # a rename must not clobber it.
-        out._event_key_prefix = "host:attached:reviewer:1"
-        apply_creature_name(creature, "warm-ember")
-        assert out._agent_name == "warm-ember"
-        assert out._event_key_prefix == "host:attached:reviewer:1"

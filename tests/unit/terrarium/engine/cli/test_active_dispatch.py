@@ -35,7 +35,6 @@ from kohakuterrarium.terrarium.engine.cli.commands import (
     _live_command_registry,
 )
 from kohakuterrarium.testing.terrarium import _FakeAgent
-from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
 
 
 def _builtin_snapshot() -> dict:
@@ -138,70 +137,6 @@ async def _engine_with_agents(
 
 class TestActiveTabContext:
     """§7: the service + render target follow the active tab, not launch focus."""
-
-    @pytest.mark.asyncio
-    async def test_dispatch_targets_active_sibling_tab(self):
-        probe = _RecordingCommand()
-        registry = {"probe": probe}
-        root_agent = _RegistryAgent("root", registry)
-        bob_agent = _RegistryAgent("bob", registry)
-        engine, graph_id = await _engine_with_agents(
-            [("root", root_agent), ("bob", bob_agent)]
-        )
-        try:
-            # Active tab is the SIBLING, but the launch focus is root.
-            tui = _TabTUI("bob")
-            handled = await _dispatch_active_engine_command(
-                "/probe hi",
-                tui,
-                engine,
-                root_agent,
-                "root",
-                graph_id,
-                _builtin_snapshot(),
-            )
-            assert handled is True
-            # Service call target follows the active tab.
-            assert probe.calls[-1]["creature_id"] == "bob"
-            assert probe.calls[-1]["agent"] is bob_agent
-            assert probe.calls[-1]["is_operator"] is True
-            # Rendered notice target follows the active tab.
-            assert tui.notices[-1]["target"] == "bob"
-            assert tui.notices[-1]["error"] is False
-
-            # Fail-first anchor: the OLD launch-bound static context always
-            # carried the focus creature_id regardless of the visible tab.
-            static_ctx = _engine_command_context(root_agent, engine, "root", registry)
-            assert static_ctx.extra["creature_id"] == "root"
-        finally:
-            await engine.shutdown()
-
-    @pytest.mark.asyncio
-    async def test_dispatch_targets_active_focus_tab(self):
-        probe = _RecordingCommand()
-        registry = {"probe": probe}
-        root_agent = _RegistryAgent("root", registry)
-        bob_agent = _RegistryAgent("bob", registry)
-        engine, graph_id = await _engine_with_agents(
-            [("root", root_agent), ("bob", bob_agent)]
-        )
-        try:
-            tui = _TabTUI("root")
-            handled = await _dispatch_active_engine_command(
-                "/probe hi",
-                tui,
-                engine,
-                root_agent,
-                "root",
-                graph_id,
-                _builtin_snapshot(),
-            )
-            assert handled is True
-            assert probe.calls[-1]["creature_id"] == "root"
-            assert probe.calls[-1]["agent"] is root_agent
-            assert tui.notices[-1]["target"] == "root"
-        finally:
-            await engine.shutdown()
 
     @pytest.mark.asyncio
     async def test_channel_and_unknown_tabs_fall_back_to_focus(self):

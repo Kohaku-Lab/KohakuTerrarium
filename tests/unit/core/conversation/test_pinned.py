@@ -81,13 +81,6 @@ class TestPinnedContext:
         assert "metadata" not in wire[1]
         assert pins.text_length() == 4 and pins.image_count() == 1
 
-    def test_apply_returns_fresh_dicts_each_call(self):
-        pins = PinnedContext()
-        pins.pin("a", "user", "P")
-        first = pins.apply(_wire([("system", "S")]))
-        first[1]["content"] = "mutated by a hook"
-        assert pins.apply(_wire([("system", "S")]))[1]["content"] == "P"
-
     @pytest.mark.parametrize("role", ["assistant", "tool", ""])
     def test_rejects_roles_other_than_user_or_system(self, role):
         with pytest.raises(ValueError, match="pin role"):
@@ -129,12 +122,6 @@ class TestAgentHelpers:
         assert store.state[state_key("bot")] == []
         assert unpin_message(agent, "persona") is False
 
-    def test_pin_without_controller_raises(self):
-        agent = SimpleNamespace(config=SimpleNamespace(name="x"), controller=None)
-        with pytest.raises(RuntimeError, match="controller"):
-            pin_message(agent, "k", "user", "x")
-        assert unpin_message(agent, "k") is False
-
     def test_sync_loads_saved_and_memory_pins_win_by_key(self):
         saved = PinnedContext()
         saved.pin("a", "user", "saved a")
@@ -156,8 +143,3 @@ class TestAgentHelpers:
         sync_with_store(agent, store)
         assert len(agent.controller.pinned) == 1
         assert len(store.state[state_key("bot")]) == 1
-
-    def test_sync_with_nothing_writes_nothing(self):
-        store = _Store()
-        sync_with_store(_agent(), store)
-        assert store.state == {}

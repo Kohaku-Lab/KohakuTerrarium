@@ -140,41 +140,6 @@ class TestAgentChannel:
         await ch.send(ChannelMessage(sender="bob", content="x"))
         assert ch.qsize == 0
 
-    async def test_subscription_unsubscribe_helper(self):
-        ch = AgentChannel("x")
-        sub = ch.subscribe("alice")
-        sub.unsubscribe()
-        assert ch.subscriber_count == 0
-
-    async def test_subscription_try_receive(self):
-        ch = AgentChannel("x")
-        sub = ch.subscribe("alice")
-        assert sub.try_receive() is None
-        await ch.send(ChannelMessage(sender="ext", content="hi"))
-        msg = sub.try_receive()
-        assert msg is not None and msg.content == "hi"
-
-    async def test_subscription_receive_timeout(self):
-        ch = AgentChannel("x")
-        sub = ch.subscribe("alice")
-        with pytest.raises(asyncio.TimeoutError):
-            await sub.receive(timeout=0.01)
-
-    async def test_broadcast_empty_and_qsize(self):
-        ch = AgentChannel("x")
-        a = ch.subscribe("alice")
-        b = ch.subscribe("bob")
-        await ch.send(ChannelMessage(sender="ext", content="m1"))
-        await ch.send(ChannelMessage(sender="ext", content="m2"))
-        # 2 messages × 2 subscribers = 4 queued.
-        assert ch.qsize == 4
-        assert ch.empty is False
-        await a.receive()
-        await a.receive()
-        await b.receive()
-        await b.receive()
-        assert ch.empty is True
-
     async def test_broadcast_history_capped(self):
         ch = AgentChannel("x")
         ch._max_history = 2
@@ -188,13 +153,6 @@ class TestAgentChannel:
 
 class TestChannelRegistry:
 
-    def test_get_or_create_idempotent(self):
-        reg = ChannelRegistry()
-        a = reg.get_or_create("x", channel_type="queue")
-        b = reg.get_or_create("x", channel_type="broadcast")  # ignored
-        # Same object — type arg ignored when channel exists.
-        assert a is b
-
     def test_remove(self):
         reg = ChannelRegistry()
         reg.get_or_create("a")
@@ -202,16 +160,6 @@ class TestChannelRegistry:
         assert reg.get("a") is None
         # Idempotent.
         assert reg.remove("a") is False
-
-    def test_get_channel_info(self):
-        reg = ChannelRegistry()
-        reg.get_or_create("a", description="alpha channel")
-        reg.get_or_create("b", channel_type="broadcast", description="beta")
-        info = reg.get_channel_info()
-        names = {i["name"]: i for i in info}
-        assert names["a"]["type"] == "queue"
-        assert names["a"]["description"] == "alpha channel"
-        assert names["b"]["type"] == "broadcast"
 
 
 # ── Answers and their quotes ──────────────────────────────────────

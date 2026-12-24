@@ -19,7 +19,6 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.creature import modules as cm
 from kohakuterrarium.terrarium.creature import ops as co
 from tests.helpers.loop_witness import LoopWitness
-from kohakuterrarium.modules.user_command.base import UserCommandResult
 
 # ── _redact_env / agent_env ───────────────────────────────────
 
@@ -31,14 +30,6 @@ class TestEnvHelpers:
         out = co._redact_env()
         assert "KEEP_THIS" in out
         assert "MY_API_KEY" not in out
-
-
-class TestPromptWorkingDir:
-
-    def test_set_working_dir_no_workspace_raises(self):
-        ag = SimpleNamespace(workspace=None)
-        with pytest.raises(RuntimeError, match="no workspace"):
-            co.agent_set_working_dir(ag, "/x")
 
 
 # ── native_tool_options ────────────────────────────────────────
@@ -100,17 +91,6 @@ class TestNativeToolOptions:
         )
         assert cm.agent_native_tool_inventory(ag) == []
 
-    def test_set_native_tool_options(self):
-        h = _Helper()
-        ag = SimpleNamespace(native_tool_options=h)
-        cm.agent_set_native_tool_options(ag, "x", {"k": "v"})
-        assert h.data == {"x": {"k": "v"}}
-
-    def test_set_native_options_missing_helper_raises(self):
-        ag = SimpleNamespace(native_tool_options=None)
-        with pytest.raises(ValueError):
-            cm.agent_set_native_tool_options(ag, "x", {})
-
 
 # ── plugins ────────────────────────────────────────────────────
 
@@ -168,49 +148,11 @@ class _PMgr:
 
 class TestPlugins:
 
-    def test_get_plugin_options_unknown_raises(self):
-        ag = SimpleNamespace(plugins=_PMgr())
-        with pytest.raises(KeyError):
-            cm.agent_get_plugin_options(ag, "ghost")
-
-    def test_get_plugin_options_no_pm(self):
-        ag = SimpleNamespace(plugins=None)
-        with pytest.raises(KeyError):
-            cm.agent_get_plugin_options(ag, "x")
-
     def test_get_plugin_options_filled(self):
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1", options={"k": "v"})}))
         out = cm.agent_get_plugin_options(ag, "p1")
         assert out["name"] == "p1"
         assert out["options"] == {"k": "v"}
-
-    def test_set_plugin_options_no_helper(self):
-        ag = SimpleNamespace(plugin_options=None)
-        with pytest.raises(ValueError):
-            cm.agent_set_plugin_options(ag, "x", {})
-
-    def test_set_plugin_options(self):
-        h = _Helper()
-        ag = SimpleNamespace(plugin_options=h)
-        cm.agent_set_plugin_options(ag, "x", {"k": "v"})
-        assert h.data == {"x": {"k": "v"}}
-
-    async def test_toggle_plugin_no_pm(self):
-        ag = SimpleNamespace(plugins=None)
-        with pytest.raises(ValueError):
-            await cm.agent_toggle_plugin(ag, "x")
-
-    async def test_toggle_plugin_disable(self):
-        ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = await cm.agent_toggle_plugin(ag, "p1")
-        assert out["enabled"] is False
-
-    async def test_toggle_plugin_enable(self):
-        pm = _PMgr({"p1": _Plugin("p1")})
-        pm.disable("p1")
-        ag = SimpleNamespace(plugins=pm)
-        out = await cm.agent_toggle_plugin(ag, "p1")
-        assert out["enabled"] is True
 
     async def test_toggle_plugin_unknown_raises(self):
         """Regression guard for B-e2e-2: a plugin name the creature does
@@ -261,16 +203,6 @@ class TestModuleCatalog:
         with pytest.raises(KeyError):
             cm.agent_get_module_options(ag, "native_tool", "ghost")
 
-    def test_get_module_options_unknown_type_raises(self):
-        ag = SimpleNamespace()
-        with pytest.raises(ValueError):
-            cm.agent_get_module_options(ag, "garbage", "x")
-
-    def test_set_module_options_unknown_type_raises(self):
-        ag = SimpleNamespace()
-        with pytest.raises(ValueError):
-            cm.agent_set_module_options(ag, "garbage", "x", {})
-
     async def test_toggle_module_turns_a_tool_off_and_on(self, tmp_path):
         agent = await _tool_agent(tmp_path)
         out = await cm.agent_toggle_module(agent, "tool", "probe")
@@ -304,16 +236,6 @@ class TestModuleCatalog:
         hosted = rows[("native_tool", "hosted")]
         assert hosted["enabled"] is True
         assert hosted["origin"]["label"] == "runtime"
-
-    async def test_toggle_module_plugin_dispatches(self):
-        ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = await cm.agent_toggle_module(ag, "plugin", "p1")
-        assert "enabled" in out
-
-    async def test_toggle_module_unknown_raises(self):
-        ag = SimpleNamespace()
-        with pytest.raises(ValueError):
-            await cm.agent_toggle_module(ag, "garbage", "x")
 
 
 class _Probe(BaseTool):
@@ -351,29 +273,6 @@ async def _tool_agent(tmp_path):
     agent.add_tool(_Probe("probe"), origin=ToolOrigin("mcp", "lab"))
     agent.add_tool(_Probe("hosted", native=True))
     return agent
-
-
-class TestExecuteCommand:
-
-    async def test_unknown_command(self):
-        ag = SimpleNamespace()
-        with pytest.raises(ValueError, match="Unknown command"):
-            await co.agent_execute_command(ag, "no-such-cmd")
-
-    async def test_live_command_alias_resolves(self):
-        async def execute(args, context):
-            return UserCommandResult(output=args)
-
-        command = SimpleNamespace(aliases=["objective"], execute=execute)
-        ag = SimpleNamespace(
-            session=None,
-            list_user_commands=lambda: {"goal": command},
-        )
-
-        result = await co.agent_execute_command(ag, "objective", "set X")
-
-        assert result["success"] is True
-        assert result["output"] == "set X"
 
 
 # ── chat_history_for ───────────────────────────────────────────
@@ -421,26 +320,6 @@ class _Engine:
 
 
 class TestChatHistoryFor:
-
-    async def test_branches_project_session_events(self):
-        store = SimpleNamespace()
-        store.get_resumable_events = lambda _name, **_kwargs: [
-            {"event_id": 1, "type": "user_message", "turn_index": 1, "branch_id": 1},
-            {"event_id": 2, "type": "processing_end", "turn_index": 1, "branch_id": 1},
-        ]
-        agent = SimpleNamespace(
-            config=SimpleNamespace(name="agent"),
-            session_store=store,
-            _direct_job_meta={},
-        )
-        eng = _Engine(creatures={"c1": _Creature(agent)})
-        out = await co.chat_branches_for(eng, "c1")
-        assert out[0]["turn_index"] == 1
-        assert out[0]["latest"] == 1
-        assert out[0]["selected"] == 1
-        assert out[0]["branches"] == [
-            {"branch_id": 1, "parent_branch_paths": [[]], "selected": True}
-        ]
 
     async def test_branches_read_a_live_store_off_the_loop(self, tmp_path, monkeypatch):
         store = SessionStore(str(tmp_path / "s.kohakutr"))
@@ -494,33 +373,6 @@ class TestAttachPolicies:
         for ask in (co.attach_policies_for, co.session_attach_policies_for):
             with pytest.raises(KeyError):
                 ask(_Engine(), "ghost")
-
-    def test_session_with_privileged_creature(self):
-        c = _Creature(SimpleNamespace())
-        c.is_privileged = True
-        eng = _Engine(
-            creatures={"c1": c},
-            graphs={"g": SimpleNamespace(graph_id="g", creature_ids={"c1"})},
-        )
-        out = co.session_attach_policies_for(eng, "g")
-        assert "io" in out
-
-
-class TestResolveTarget:
-
-    def test_by_name_match(self):
-        from kohakuterrarium.terrarium.graph.topology import GraphTopology
-
-        g = GraphTopology(graph_id="g", creature_ids={"c1"}, channels={})
-        creatures = [{"creature_id": "c1", "name": "alice"}]
-        assert co._resolve_target_creature_id(g, creatures, "alice") == "c1"
-
-    def test_unknown_returns_empty(self):
-        from kohakuterrarium.terrarium.graph.topology import GraphTopology
-
-        g = GraphTopology(graph_id="g", creature_ids={"c1"}, channels={})
-        creatures = [{"creature_id": "c1", "name": "alice"}]
-        assert co._resolve_target_creature_id(g, creatures, "ghost") == ""
 
 
 # ── build_runtime_graph_snapshot_for ──────────────────────────

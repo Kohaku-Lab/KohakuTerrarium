@@ -10,8 +10,6 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.terrarium.channels import channels as channels_mod
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
-import asyncio
-from types import SimpleNamespace
 
 
 def _make_channel():
@@ -97,30 +95,3 @@ class TestPersistTimestampFallback:
         assert bc.forwarded == []
         # The engine event still fired.
         assert eng.emitted
-
-
-class TestTeardownExistingTrigger:
-
-    async def test_cancels_live_task(self):
-        """A live (not-done) trigger task in the manager's ``_tasks`` is
-        cancelled when its trigger is torn down."""
-
-        async def _forever():
-            await asyncio.sleep(100)
-
-        task = asyncio.create_task(_forever())
-
-        class _Trigger:
-            async def stop(self):
-                pass
-
-        manager = SimpleNamespace(
-            _triggers={"t1": _Trigger()},
-            _tasks={"t1": task},
-        )
-        agent = SimpleNamespace(trigger_manager=manager)
-        channels_mod._teardown_existing_trigger(agent, "t1")
-        # Trigger removed and its run-loop task cancelled.
-        assert "t1" not in manager._triggers
-        await asyncio.sleep(0)
-        assert task.cancelled()

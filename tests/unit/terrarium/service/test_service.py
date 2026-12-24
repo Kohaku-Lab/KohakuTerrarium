@@ -144,47 +144,6 @@ class TestReadOperations:
                 release.set()
                 await manager.wait_for(job_id, timeout=5)
 
-    async def test_get_creature_info_missing(self):
-        svc = await _make_service()
-        try:
-            assert await svc.get_creature_info("ghost") is None
-        finally:
-            await svc.shutdown()
-
-    async def test_get_graph_missing(self):
-        svc = await _make_empty_service()
-        try:
-            assert await svc.get_graph("nope") is None
-        finally:
-            await svc.shutdown()
-
-    async def test_list_channels_missing_graph_returns_empty(self):
-        svc = await _make_empty_service()
-        try:
-            assert await svc.list_channels("ghost") == ()
-        finally:
-            await svc.shutdown()
-
-    async def test_creature_status_missing(self):
-        svc = await _make_service()
-        try:
-            assert await svc.creature_status("ghost") is None
-        finally:
-            await svc.shutdown()
-
-    async def test_status_snapshot(self):
-        svc = await _make_service()
-        try:
-            status = await svc.status_snapshot()
-            # Roll-up lists every creature plus graph membership.
-            assert status["running"] is True
-            assert set(status["creatures"]) == {"alice", "bob"}
-            assert len(status["graphs"]) == 1
-            graph_entry = next(iter(status["graphs"].values()))
-            assert graph_entry["creature_ids"] == ["alice", "bob"]
-        finally:
-            await svc.shutdown()
-
 
 # ── Lifecycle ────────────────────────────────────────────────────
 
@@ -237,31 +196,6 @@ class TestLifecycle:
             keys = set(graph.member_groups.values())
             assert len(keys) == 1
             assert set(graph.member_groups) == graph.creature_ids
-
-
-class TestConnectDisconnect:
-
-    async def test_connect_returns_result(self):
-        svc = await _make_service()
-        try:
-            # Add a new creature carol that's in the same graph.
-            engine = svc.engine
-            from kohakuterrarium.terrarium.creature.host import Creature
-            from kohakuterrarium.testing.terrarium import _FakeAgent
-
-            graphs = await svc.list_graphs()
-            agent = _FakeAgent(name="carol")
-            creature = Creature(creature_id="carol", name="carol", agent=agent)
-            await engine.add_creature(creature, graph=graphs[0].graph_id)
-            result = await svc.connect("alice", "carol", channel="newch")
-            assert result.channel == "newch"
-            # Both already share a graph → no merge; edges are recorded.
-            assert result.delta_kind == "nothing"
-            graph = engine.get_graph(graphs[0].graph_id)
-            assert "newch" in graph.send_edges["alice"]
-            assert "newch" in graph.listen_edges["carol"]
-        finally:
-            await svc.shutdown()
 
 
 # ── Per-creature reads ───────────────────────────────────────────

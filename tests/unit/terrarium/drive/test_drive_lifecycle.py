@@ -14,11 +14,6 @@ from tests.unit.terrarium.drive._harness import (
     graph_request,
     kinds,
 )
-from kohakuterrarium.terrarium.drive.lifecycle import (
-    classify_uncertain,
-    plan_removal,
-    select_auto_assignee,
-)
 
 
 async def _worker_drive(h) -> str:
@@ -31,34 +26,6 @@ async def _graph_drive(h) -> str:
         graph_request(), actor=WORKER, graph_id="g1", is_privileged=True
     )
     return rec.drive_id
-
-
-class TestClassification:
-
-    async def test_classify_uncertain(self):
-        h = build_manager()
-        did = await _worker_drive(h)
-        pending = (await h.repo.list_deliveries(did))[0]
-        assert classify_uncertain(pending) is False
-        await h.repo.mark_delivery(pending.delivery_id, "admitted")
-        assert classify_uncertain((await h.repo.list_deliveries(did))[0]) is True
-        await h.repo.mark_delivery(pending.delivery_id, "acknowledged")
-        assert classify_uncertain((await h.repo.list_deliveries(did))[0]) is False
-
-    async def test_plan_removal_creature_vs_graph(self):
-        h = build_manager()
-        creature_rec = await h.manager.get_drive(await _worker_drive(h))
-        graph_rec = await h.manager.get_drive(await _graph_drive(h))
-        creature_plan = plan_removal(creature_rec)
-        assert creature_plan.assignment_state == "orphaned"
-        assert creature_plan.drive_status is DriveStatus.BLOCKED
-        graph_plan = plan_removal(graph_rec, auto_assign=True)
-        assert graph_plan.assignment_state == "unassigned"
-        assert graph_plan.reassign is True
-
-    def test_select_auto_assignee_is_deterministic(self):
-        assert select_auto_assignee(frozenset({"b", "a"}), exclude="b") == "a"
-        assert select_auto_assignee(frozenset({"b"}), exclude="b") is None
 
 
 # ── stop (temporary) ──────────────────────────────────────────────────

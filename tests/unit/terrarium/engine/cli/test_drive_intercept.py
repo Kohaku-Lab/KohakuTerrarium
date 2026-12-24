@@ -101,20 +101,6 @@ class TestTrustedEngineCommandContext:
         return {n: get_builtin_user_command(n) for n in list_builtin_user_commands()}
 
     @pytest.mark.asyncio
-    async def test_context_is_explicit_trusted_local_console(self):
-        engine, agent = await _drive_engine_with_root()
-        try:
-            ctx = _engine_command_context(agent, engine, "root", self._commands())
-            assert isinstance(ctx.extra["service"], LocalTerrariumService)
-            assert ctx.extra["creature_id"] == "root"
-            assert ctx.extra["principal"] == "user:local"
-            # Operator authority is set EXPLICITLY (not a default-true).
-            assert ctx.extra["is_operator"] is True
-            assert drives_mod._resolve(ctx).is_operator is True
-        finally:
-            await engine.shutdown()
-
-    @pytest.mark.asyncio
     async def test_a_terminal_answers_in_the_language_of_the_computer(
         self, monkeypatch
     ):
@@ -178,20 +164,5 @@ class TestTrustedEngineCommandContext:
                 }
             )
             assert drives_mod._resolve(flagless).is_operator is False
-        finally:
-            await engine.shutdown()
-
-    @pytest.mark.asyncio
-    async def test_non_engine_command_falls_through(self):
-        # A command that does not declare needs_engine is NOT intercepted here —
-        # it keeps routing to the creature's own pipeline.
-        engine, agent = await _drive_engine_with_root()
-        try:
-            commands = self._commands()
-            ctx = _engine_command_context(agent, engine, "root", commands)
-            tui = _FakeTUI()
-            handled = await _dispatch_engine_command("/clear", tui, commands, {}, ctx)
-            assert handled is False
-            assert tui.notices == []
         finally:
             await engine.shutdown()

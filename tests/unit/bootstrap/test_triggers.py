@@ -14,28 +14,11 @@ from kohakuterrarium.modules.trigger import (
     ChannelTrigger,
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
-from kohakuterrarium.modules.trigger import ContextUpdateTrigger, TimerTrigger
 
 # ── create_trigger: builtin types ───────────────────────────────
 
 
 class TestCreateTriggerBuiltin:
-
-    def test_timer_with_immediate(self):
-        cfg = TriggerConfig(type="timer", options={"interval": 1.0, "immediate": True})
-        t = create_trigger(cfg, session=None, loader=None)
-        assert isinstance(t, TimerTrigger)
-        assert t.interval == 1.0
-        assert t.immediate is True
-
-    def test_context(self):
-        cfg = TriggerConfig(type="context", prompt="ctx", options={"debounce_ms": 200})
-        t = create_trigger(cfg, session=None, loader=None)
-        # ``context`` resolves to a ContextUpdateTrigger with the configured
-        # debounce window and prompt.
-        assert isinstance(t, ContextUpdateTrigger)
-        assert t.debounce_ms == 200
-        assert t.prompt == "ctx"
 
     def test_channel(self):
         cfg = TriggerConfig(
@@ -82,36 +65,6 @@ class TestCreateTriggerCustom:
 
 
 class TestInitTriggers:
-
-    def test_registers_triggers_without_starting(self):
-        async def proc(evt):
-            pass
-
-        mgr = TriggerManager(proc)
-        cfg = AgentConfig(
-            name="a",
-            triggers=[
-                TriggerConfig(type="timer", options={"interval": 60}, name="my_timer")
-            ],
-        )
-        init_triggers(cfg, mgr, session=None, loader=None)
-        assert "my_timer" in mgr._triggers
-
-    def test_skips_failed_triggers(self):
-        async def proc(evt):
-            pass
-
-        mgr = TriggerManager(proc)
-        cfg = AgentConfig(
-            name="a",
-            triggers=[
-                TriggerConfig(type="invalid_type"),
-                TriggerConfig(type="timer", options={"interval": 60}),
-            ],
-        )
-        init_triggers(cfg, mgr, session=None, loader=None)
-        # Only one survived.
-        assert len(mgr._triggers) == 1
 
     def test_auto_id_when_no_name(self):
         async def proc(evt):

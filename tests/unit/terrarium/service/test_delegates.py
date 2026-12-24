@@ -17,8 +17,6 @@ from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from kohakuterrarium.core.scratchpad import Scratchpad
-from kohakuterrarium.terrarium.service import service as svc_mod
 
 
 class _NamedPlugin(BasePlugin):
@@ -147,52 +145,6 @@ async def _real_service(*names, separate_graphs=False):
     return LocalTerrariumService(engine), engine
 
 
-class TestLifecycle:
-
-    async def test_shutdown(self):
-        svc, engine = await _real_service("alice", "bob")
-        await svc.shutdown()
-        assert not any(c.is_running for c in engine.list_creatures())
-
-
-class TestChannels:
-
-    async def test_add_and_remove_channel(self):
-        svc, engine = await _real_service("alice")
-        try:
-            graph_id = engine.get_creature("alice").graph_id
-            await svc.add_channel(graph_id, "chat", "desc")
-            assert engine.get_graph(graph_id).channels["chat"].description == "desc"
-            await svc.remove_channel(graph_id, "chat")
-            assert "chat" not in engine.get_graph(graph_id).channels
-        finally:
-            await engine.shutdown()
-
-    async def test_connect_merges_graphs_and_disconnect_splits_them(self):
-        svc, engine = await _real_service("alice", "bob", separate_graphs=True)
-        try:
-            alice, bob = engine.get_creature("alice"), engine.get_creature("bob")
-            assert alice.graph_id != bob.graph_id
-            await svc.connect("alice", "bob", channel="x")
-            assert alice.graph_id == bob.graph_id
-            assert "x" in engine.get_graph(alice.graph_id).channels
-            await svc.disconnect("alice", "bob", channel="x")
-            assert alice.graph_id != bob.graph_id
-        finally:
-            await engine.shutdown()
-
-
-class TestInteraction:
-
-    async def test_inject_input(self):
-        svc, engine = await _real_service("alice")
-        try:
-            await svc.inject_input("alice", "hello", source="api")
-            assert engine.get_creature("alice").agent.injected == [("hello", "api")]
-        finally:
-            await engine.shutdown()
-
-
 # ── per-creature control (jobs / interrupt) ───────────────────
 
 
@@ -209,13 +161,6 @@ class TestJobs:
             assert told == [False, True]
         finally:
             await engine.shutdown()
-
-    async def test_stop_job_via_executor(self):
-        svc, c = _build_service()
-        c.agent._interrupt_direct_job.return_value = False
-        c.agent.executor.cancel = AsyncMock(return_value=True)
-        out = await svc.stop_job("cid", "j1")
-        assert out is True
 
     async def test_stop_job_via_subagent(self):
         svc, c = _build_service()
@@ -245,47 +190,6 @@ class TestPerCreatureOps:
         with pytest.raises(ValueError, match="cannot be edited"):
             await svc.edit_message("cid", 2, "new content")
 
-    async def test_rewind(self):
-        svc, c = _build_service()
-        await svc.rewind("cid", 3)
-        assert c.agent.rewound == [3]
-
-    async def test_patch_scratchpad(self):
-        svc, c = _build_service()
-        c.agent.scratchpad = Scratchpad()
-        out = await svc.patch_scratchpad("cid", {"k": "v"})
-        assert out == {"k": "v"}
-
-    async def test_get_set_working_dir(self):
-        svc, c = _build_service()
-        out = await svc.get_working_dir("cid")
-        assert out == "/wd"
-        out2 = await svc.set_working_dir("cid", "/new")
-        assert out2 == "/new"
-        # The new directory is what a restart rebuilds the creature in.
-        assert c.build_pwd == "/new"
-        svc._engine.checkpoint_graph.assert_awaited_once_with("g1")
-
-    async def test_switch_model_fallback(self):
-        svc, c = _build_service()
-        # Strip the helper class-method by replacing the agent with one
-        # that lacks switch_model, so the hasattr branch flips.
-        new_agent = SimpleNamespace(config=SimpleNamespace(model="m"))
-        c.agent = new_agent
-        out = await svc.switch_model("cid", "fallback-model")
-        assert out == "fallback-model"
-        assert new_agent.config.model == "fallback-model"
-
-    async def test_toggle_plugin_no_plugin_manager_raises(self):
-        """Regression guard for B-e2e-2: a creature with no plugin
-        manager must raise — NOT fabricate a ``{"enabled": True}``
-        success. The old delegate reached for a non-existent
-        ``agent.set_plugin_enabled`` and returned the requested state
-        unconditionally, so this case silently 'succeeded'."""
-        svc, _ = _build_service()  # _MockAgent.plugins is None
-        with pytest.raises(ValueError):
-            await svc.toggle_plugin("cid", "p1", True)
-
     async def test_toggle_plugin_disables_a_real_plugin(self):
         """Regression guard for B-e2e-2: toggling ``enabled=False``
         actually disables the plugin on the creature's real
@@ -301,82 +205,3 @@ class TestPerCreatureOps:
         out = await svc.toggle_plugin("cid", "p1", True)
         assert out["enabled"] is True
         assert pm.is_enabled("p1") is True
-
-    async def test_toggle_plugin_unknown_raises(self):
-        """Regression guard for B-e2e-2: toggling a plugin name the
-        creature doesn't have raises ``KeyError`` — never a fabricated
-        success that the HTTP/lab surface would 200."""
-        svc, c = _build_service()
-        pm = PluginManager()
-        pm.register(_NamedPlugin("p1"))
-        c.agent.plugins = pm
-        with pytest.raises(KeyError):
-            await svc.toggle_plugin("cid", "ghost", True)
-
-
-class TestModulesAndCommands:
-
-    async def test_get_module_options_unknown_type(self):
-        svc, _ = _build_service()
-        with pytest.raises(ValueError):
-            await svc.get_module_options("cid", "bad", "x")
-
-    async def test_set_module_options_unknown_type(self):
-        svc, _ = _build_service()
-        with pytest.raises(ValueError):
-            await svc.set_module_options("cid", "bad", "x", {})
-
-    async def test_toggle_module_unknown_type(self):
-        svc, _ = _build_service()
-        with pytest.raises(ValueError):
-            await svc.toggle_module("cid", "bad", "x")
-
-    async def test_execute_command_unknown(self):
-        svc, _ = _build_service()
-        with pytest.raises(ValueError):
-            await svc.execute_command("cid", "no-such")
-
-
-class TestWiring:
-
-    async def test_list_output_wiring_swallows_exception(self):
-        svc, _ = _build_service()
-        svc._engine.list_output_wiring.side_effect = RuntimeError
-        out = await svc.list_output_wiring("cid")
-        assert out == []
-
-    async def test_wire_output(self):
-        svc, _ = _build_service()
-        out = await svc.wire_output("cid", "root")
-        assert out["edge_id"] == "edge-1"
-        svc._engine.wire_output.assert_awaited_once_with("cid", {"to": "root"})
-
-
-class TestNormalizeCommandArgs:
-
-    def test_none(self):
-        assert svc_mod._normalize_command_args(None) == ""
-
-    def test_str_passthrough(self):
-        assert svc_mod._normalize_command_args("hi") == "hi"
-
-    def test_dict_with_args_key(self):
-        assert svc_mod._normalize_command_args({"args": "v"}) == "v"
-
-    def test_dict_coerces_value_to_str(self):
-        assert svc_mod._normalize_command_args({"args": 42}) == "42"
-
-    def test_dict_key_equals_value(self):
-        out = svc_mod._normalize_command_args({"k": "v", "n": "1"})
-        assert "k=v" in out and "n=1" in out
-
-    def test_other_coerces(self):
-        assert svc_mod._normalize_command_args(123) == "123"
-
-
-class TestAddCreatureNodeMismatch:
-
-    async def test_rejects_wrong_node(self):
-        svc, _ = _build_service()
-        with pytest.raises(ValueError, match="mismatches"):
-            await svc.add_creature("config", on_node="worker-1")

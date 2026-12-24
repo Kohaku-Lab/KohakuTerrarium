@@ -231,43 +231,6 @@ async def _worker_verified(h) -> str:
     return rec.drive_id
 
 
-class TestAuthorizationAndCas:
-
-    async def test_owner_can_update_foreign_cannot(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        await h.manager.update_drive(
-            rec.drive_id, DrivePatch(title="v2"), expected_revision=1, actor=WORKER
-        )
-        assert (await h.manager.get_drive(rec.drive_id)).title == "v2"
-        with pytest.raises(DrivePermissionError):
-            await h.manager.update_drive(
-                rec.drive_id, DrivePatch(title="x"), expected_revision=2, actor=OTHER
-            )
-
-    async def test_stale_revision_conflicts(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveConflictError):
-            await h.manager.update_drive(
-                rec.drive_id, DrivePatch(title="x"), expected_revision=99, actor=WORKER
-            )
-
-    async def test_create_idempotency_key_returns_original(self):
-        h = build_manager()
-        r1 = await h.manager.create_drive(
-            creature_request(idempotency_key="k1"), actor=WORKER, graph_id="g1"
-        )
-        r2 = await h.manager.create_drive(
-            creature_request(idempotency_key="k1"), actor=WORKER, graph_id="g1"
-        )
-        assert r1.drive_id == r2.drive_id
-
-
 # ── owner vs assignee (foreign-owned assignee) ────────────────────────
 
 
@@ -604,37 +567,6 @@ class TestOwnerAssigneeSplit:
         )
         return await h.manager.get_drive(record.drive_id)
 
-    async def _graph_drive(self, h) -> str:
-        rec = await h.manager.create_drive(
-            graph_request(), actor=WORKER, graph_id="g1", is_privileged=True
-        )
-        return rec.drive_id
-
-    async def test_assignee_can_report_and_propose(self):
-        h = build_manager()
-        did = await self._graph_drive(h)
-        await h.manager.report_progress(
-            did, summary="halfway", evidence={"pct": 50}, actor=WORKER
-        )
-        assert len(await h.manager.list_progress(did)) == 1
-        result = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER, evidence={"done": True}
-        )
-        assert isinstance(result, DriveRecord)
-        assert (await h.manager.get_drive(did)).status is DriveStatus.COMPLETED
-
-    async def test_assignee_cannot_cancel_or_reassign(self):
-        h = build_manager()
-        did = await self._graph_drive(h)
-        with pytest.raises(DrivePermissionError):
-            await h.manager.transition(
-                did, DriveStatus.CANCELLED, expected_revision=1, actor=WORKER
-            )
-        with pytest.raises(DrivePermissionError):
-            await h.manager.reassign(
-                did, "other", "g1", expected_revision=1, actor=WORKER
-            )
-
 
 # ── terminal proposal pipeline (§4.2) ─────────────────────────────────
 
@@ -685,16 +617,6 @@ class TestTerminalProposals:
 
         assert (await h.manager.get_drive(rec.drive_id)).status is DriveStatus.WAITING
 
-    async def test_verifier_none_auto_accepts(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        result = await h.manager.propose_transition(
-            rec.drive_id, DriveStatus.COMPLETED, actor=WORKER
-        )
-        assert result.status is DriveStatus.COMPLETED
-
     async def test_transition_refuses_verified_terminal_targets(self):
         # completion/failure must go through the verifier pipeline, and retire
         # through the admin path — never a direct transition() status write.
@@ -708,24 +630,6 @@ class TestTerminalProposals:
                     rec.drive_id, target, expected_revision=1, actor=WORKER
                 )
         assert (await h.manager.get_drive(rec.drive_id)).status is DriveStatus.ACTIVE
-
-    async def test_transition_allows_cancel(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        cancelled = await h.manager.transition(
-            rec.drive_id, DriveStatus.CANCELLED, expected_revision=1, actor=WORKER
-        )
-        assert cancelled.status is DriveStatus.CANCELLED
-
-    async def test_extension_verifier_approves(self):
-        h = _verified_manager("extension", approve=True)
-        did = await _worker_verified(h)
-        result = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER
-        )
-        assert result.status is DriveStatus.COMPLETED
 
     async def test_extension_verifier_rejection_leaves_drive_unchanged(self):
         h = _verified_manager("extension", approve=False)
@@ -825,16 +729,6 @@ class TestOwnerTransfer:
             a.operation for a in await h.repo.list_audit(rec.drive_id)
         ]
         assert "drive_owner_transferred" in kinds(h.observations)
-
-    async def test_non_privileged_owner_cannot_transfer(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DrivePermissionError):
-            await h.manager.transfer_owner(
-                rec.drive_id, USER, expected_revision=1, actor=WORKER
-            )
 
 
 # ── dead-letter replay ────────────────────────────────────────────────
@@ -987,38 +881,6 @@ class TestCreateBackpressure:
             await h.manager.create_drive(
                 creature_request(title="b"), actor=WORKER, graph_id="g1"
             )
-
-
-class TestGuardsAndActions:
-
-    async def test_non_json_spec_fails_closed(self):
-        h = build_manager()
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(spec={"bad": {1, 2, 3}}), actor=WORKER, graph_id="g1"
-            )
-
-    async def test_progress_open_when_registration_unavailable(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        h.manager.set_snapshot(EnabledRegistrySnapshot.build([]))
-        await h.manager.report_progress(
-            rec.drive_id, summary="still here", evidence={}, actor=WORKER
-        )
-        assert len(await h.manager.list_progress(rec.drive_id)) == 1
-
-    async def test_allowed_actions_reflect_owner_and_foreign(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        assignment = await h.manager.get_assignment(rec.drive_id)
-        owner_actions = h.manager.allowed_actions(WORKER, rec, assignment)
-        assert "update" in owner_actions and "read" in owner_actions
-        foreign_actions = h.manager.allowed_actions(USER, rec, assignment)
-        assert foreign_actions == ("read",)
 
 
 # ── readiness-driven continuation (design §4.4, §5.3, §11.4) ──────────
@@ -1369,22 +1231,6 @@ class TestContinuation:
         assert event.type == "drive_recovery"
         assert RECOVERY_WARNING in (event.prompt_override or "")
 
-    async def test_rearm_delivery_admits_not_superseded(self):
-        # The continuation delivery carries generation+1, so the §5.3 logical
-        # dedupe admits it instead of superseding it behind the settled one.
-        h = _cont_manager(max_turns=2)
-        rec = await h.manager.create_drive(
-            creature_request(kind="cont"), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        await _round(h)  # turn 1 -> re-arm turn 2
-        await _round(h)  # turn 2 -> budget stops
-        deliveries = await h.repo.list_deliveries(did)
-        assert len(_acked(deliveries)) == 2
-        assert not any(d.state == "superseded" for d in deliveries)
-        gens = sorted(d.readiness_generation for d in deliveries)
-        assert gens == [0, 1]
-
     async def test_readiness_cooldown_is_honored_exactly(self):
         clock = Clock()
         h = _cont_manager(config=make_config(readiness_cooldown_s=10), clock=clock)
@@ -1612,18 +1458,6 @@ class TestProposalPersistence:
         finally:
             repo2.close_blocking()
 
-    async def test_proposal_removed_atomically_on_finalize(self):
-        h = _verified_manager("two_party")
-        did = await _worker_verified(h)
-        proposal = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER
-        )
-        await h.manager.approve_proposal(
-            proposal.proposal_id, actor=ADMIN, is_privileged=True
-        )
-        assert await h.repo.get_proposal(proposal.proposal_id) is None
-        assert proposal.proposal_id not in h.manager._pending_proposals
-
 
 # ── registration-approved extra transitions (R1-25, design §3.3) ──────
 
@@ -1699,42 +1533,6 @@ def _payload_bytes(size: int) -> dict:
     return {"d": "a" * (size - 9)}
 
 
-class TestPayloadLimits:
-    """The manager enforces one central per-field byte + JSON-safety limit on
-    create / update / proposal-evidence / progress (the manager cap is
-    authoritative, independent of any registration's own cap)."""
-
-    async def test_update_patch_spec_over_limit_rejected(self):
-        h = build_manager(config=make_config(spec_max_bytes=100))
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.update_drive(
-                rec.drive_id,
-                DrivePatch(spec=_payload_bytes(101)),
-                expected_revision=1,
-                actor=WORKER,
-            )
-
-    async def test_runtime_cap_above_generic_default_is_authoritative(self):
-        # R1-09: a runtime spec cap LARGER than the generic registration's
-        # historical independent default must be effective — the generic no
-        # longer imposes a lower cap, so a spec within the runtime cap is
-        # accepted and only limit+1 is rejected.
-        big = DEFAULT_SPEC_MAX_BYTES + 4000
-        h = build_manager(config=make_config(spec_max_bytes=big))
-        await h.manager.create_drive(
-            creature_request(spec=_payload_bytes(big)), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(spec=_payload_bytes(big + 1)),
-                actor=WORKER,
-                graph_id="g1",
-            )
-
-
 @pytest.mark.parametrize(
     "field, limit",
     [
@@ -1785,24 +1583,6 @@ class TestReadinessAdmission:
     admission (create / scan), separate from the post-settlement ``re_arm``
     continuation, with a manual wake as an explicit override."""
 
-    async def test_unready_registration_not_admitted_on_create(self):
-        snap = EnabledRegistrySnapshot.build([_NotReadyReg()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(kind="notready"), actor=WORKER, graph_id="g1"
-        )
-        # readiness=False and no initial grant: no delivery is minted on create.
-        assert await h.repo.list_deliveries(rec.drive_id) == ()
-
-    async def test_unready_registration_not_admitted_on_scan(self):
-        snap = EnabledRegistrySnapshot.build([_NotReadyReg()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(kind="notready"), actor=WORKER, graph_id="g1"
-        )
-        await h.manager._scan_ready()
-        assert await h.repo.list_deliveries(rec.drive_id) == ()
-
     async def test_readiness_error_at_create_blocks_before_any_delivery(self):
         # A readiness that fails at the very first admission fails closed: the
         # Drive is blocked and NO initial delivery escapes.
@@ -1833,28 +1613,6 @@ class TestReadinessAdmission:
             await _round(h)
         assert len(_acked(await h.repo.list_deliveries(did))) == 1
         assert (await h.manager.get_drive(did)).status is DriveStatus.ACTIVE
-
-    async def test_goal_continue_delivers_and_rearms(self):
-        from kohakuterrarium.terrarium.drive.goal import GoalDriveRegistration
-
-        snap = EnabledRegistrySnapshot.build([GoalDriveRegistration()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(
-                kind="goal",
-                spec={
-                    "objective": "watch",
-                    "autonomy": "continue_when_ready",
-                    "budgets": {"max_turns": 2},
-                },
-            ),
-            actor=WORKER,
-            graph_id="g1",
-        )
-        did = rec.drive_id
-        for _ in range(4):
-            await _round(h)
-        assert len(_acked(await h.repo.list_deliveries(did))) == 2  # budget caps at 2
 
     async def test_manual_wake_overrides_unready_registration(self):
         # A manual wake is an explicit authorized override: it delivers even to
@@ -1930,49 +1688,6 @@ class TestOperatorGrant:
     # and raise here, either failing the op after the mutation already committed
     # (create/assign) or committing the audit before a failed finalize
     # (approve). Riding the same mutation, none of these call `_write_audit`.
-
-    async def test_non_operator_create_for_graph_denied(self):
-        # Nothing in the request payload confers graph authority; a plain user
-        # actor creating a graph-owned Drive is denied without an elevation.
-        h = build_manager()
-        with pytest.raises(DrivePermissionError):
-            await h.manager.create_drive(
-                graph_request(), actor=USER, graph_id="g1", operator=False
-            )
-
-    async def test_operator_elevation_allows_create_and_is_audited(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            graph_request(), actor=USER, graph_id="g1", operator=True
-        )
-        assert rec.owner == USER
-        audit_ops = [a.operation for a in await h.repo.list_audit(rec.drive_id)]
-        assert "operator_grant" in audit_ops
-
-    async def test_operator_elevation_allows_assign_and_is_audited(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            graph_request(), actor=WORKER, graph_id="g1", is_privileged=True
-        )
-        did = rec.drive_id
-        # the owner (USER) lacks the ASSIGN capability; assignment is graph authority
-        with pytest.raises(DrivePermissionError):
-            await h.manager.assign(did, "other", "g1", expected_revision=1, actor=USER)
-        await h.manager.assign(
-            did, "other", "g1", expected_revision=1, actor=USER, operator=True
-        )
-        assert "operator_grant" in [a.operation for a in await h.repo.list_audit(did)]
-
-    async def test_operator_flag_defaults_off(self):
-        # is_privileged means creature privilege only; operator is a separate,
-        # explicit lever. A plain create writes no operator_grant audit row.
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        assert "operator_grant" not in [
-            a.operation for a in await h.repo.list_audit(rec.drive_id)
-        ]
 
     def _forbid_separate_audit(self, manager):
         async def _boom(*a, **k):

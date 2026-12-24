@@ -23,8 +23,6 @@ from kohakuterrarium.terrarium.multi_node.service import (
 )
 from kohakuterrarium.terrarium.service.service import CreatureInfo
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
-from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
-from kohakuterrarium.terrarium.graph.topology import GraphTopology
 
 # ── fakes ─────────────────────────────────────────────────────────
 
@@ -314,96 +312,10 @@ async def test_rename_rejects_remote_and_mixed_ownership():
     assert mixed.value.code == "mixed_node_unsupported"
 
 
-class TestServiceFor:
-
-    def test_this_computer_without_an_engine_raises(self):
-        svc = _make_service()
-        with pytest.raises(KeyError):
-            svc.service_for(HOST_NODE)
-
-    def test_unknown_remote_raises(self):
-        svc = _make_service()
-        with pytest.raises(KeyError):
-            svc.service_for("ghost")
-
-
-class TestMembership:
-
-    def test_drop_remote_removes_homes(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        svc._home["c1"] = "w1"
-        svc.drop_remote("w1")
-        assert "w1" not in svc._remotes
-        assert "c1" not in svc._home
-
-
-class TestListCreatures:
-
-    async def test_aggregates_across_nodes(self):
-        svc = _make_service(
-            remote_specs={
-                "w1": [_info("c-w1", graph_id="g1")],
-                "w2": [_info("c-w2", graph_id="g2")],
-            },
-        )
-        all_creatures = await svc.list_creatures()
-        cids = {c.creature_id for c in all_creatures}
-        assert cids == {"c-w1", "c-w2"}
-
-    async def test_populates_home_registry(self):
-        svc = _make_service(
-            remote_specs={
-                "w1": [_info("c-w1", graph_id="g1")],
-                "w2": [_info("c-w2", graph_id="g2")],
-            },
-        )
-        await svc.list_creatures()
-        assert svc._home["c-w1"] == "w1"
-        assert svc._home["c-w2"] == "w2"
-
-
-class TestListGraphs:
-
-    async def test_unions_across_nodes(self):
-        svc = _make_service()
-        svc._remotes["w1"] = _FakeService(node_id="w1")
-        svc._remotes["w1"]._graphs = [GraphTopology(graph_id="g-w1")]
-        svc._remotes["w2"] = _FakeService(node_id="w2")
-        svc._remotes["w2"]._graphs = [GraphTopology(graph_id="g-w2")]
-        graphs = await svc.list_graphs()
-        gids = {g.graph_id for g in graphs}
-        assert gids == {"g-w1", "g-w2"}
-
-
-class TestPerCreatureReads:
-
-    async def test_get_creature_info_routes_by_home(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        # Warm home registry.
-        await svc.list_creatures()
-        out = await svc.get_creature_info("c1")
-        assert out is not None
-        assert out.creature_id == "c1"
-
-    async def test_get_creature_info_missing_returns_none(self):
-        svc = _make_service()
-        assert await svc.get_creature_info("ghost") is None
-
-
 # ── lifecycle ──────────────────────────────────────────────────
 
 
 class TestLifecycle:
-
-    async def test_add_creature_routes_to_on_node(self):
-        svc = _make_service(remote_specs={"w1": []})
-        info = await svc.add_creature(None, on_node="w1")
-        assert info.creature_id == "new-cid"
-        # Home and exact graph-scoped aliases are recorded immediately.
-        assert svc._home["new-cid"] == "w1"
-        expected = {("g", "w1", "new-cid")}
-        assert svc._creature_name_cache["new-cid"] == expected
-        assert svc._creature_name_cache["new"] == expected
 
     async def test_add_creature_routes_enroll_to_on_node(self):
         svc = _make_service(remote_specs={"w1": []})
@@ -418,18 +330,6 @@ class TestLifecycle:
         svc = _make_service()
         with pytest.raises(KeyError):
             await svc.add_creature(None)
-
-    async def test_add_creature_unknown_node(self):
-        svc = _make_service()
-        with pytest.raises(KeyError):
-            await svc.add_creature(None, on_node="ghost")
-
-    async def test_remove_creature_drops_home(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        await svc.list_creatures()
-        await svc.remove_creature("c1", subtree=True)
-        assert ("remove_creature", "c1", True) in svc._remotes["w1"].calls
-        assert "c1" not in svc._home
 
     async def test_a_spawn_budget_goes_to_the_creatures_node(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})

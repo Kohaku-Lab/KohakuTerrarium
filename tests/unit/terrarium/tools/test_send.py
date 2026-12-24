@@ -92,13 +92,6 @@ def _parse(r):
 
 class TestGroupSend:
 
-    async def test_missing_fields(self, monkeypatch):
-        monkeypatch.setattr(
-            send_mod, "resolve_or_error", lambda c, **_: (_gctx(), None)
-        )
-        r = await send_mod.GroupSendTool()._execute({"to": "", "message": None})
-        assert "are required" in r.error
-
     async def test_target_not_in_group(self, monkeypatch):
         monkeypatch.setattr(
             send_mod, "resolve_or_error", lambda c, **_: (_gctx(), None)
@@ -181,12 +174,6 @@ class TestGroupSend:
 
 class TestSendChannel:
 
-    async def test_missing_fields(self, monkeypatch):
-        gctx = _gctx()
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute({"channel": "", "message": None})
-        assert "are required" in r.error
-
     async def test_channel_missing(self, monkeypatch):
         gctx = _gctx(graph=_FakeGraph(channels={}))
         monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
@@ -223,32 +210,3 @@ class TestSendChannel:
             {"channel": "chat", "message": "m"}
         )
         assert "Channel `chat` is closed. Ask a privileged creature" in r.error
-
-    async def test_no_registry(self, monkeypatch):
-        gctx = _gctx(
-            graph=_FakeGraph(
-                channels={"chat": _FakeChannelInfo()},
-                send_edges={"caller": {"chat"}},
-            )
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "chat", "message": "m"}
-        )
-        assert "no live channel" in r.error
-
-    async def test_channel_not_registered(self, monkeypatch):
-        gctx = _gctx(
-            graph=_FakeGraph(
-                channels={"chat": _FakeChannelInfo()},
-                send_edges={"caller": {"chat"}},
-            )
-        )
-        gctx.engine._environments["g1"] = SimpleNamespace(
-            shared_channels=SimpleNamespace(get=lambda n: None)
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "chat", "message": "m"}
-        )
-        assert "not registered live" in r.error

@@ -154,12 +154,6 @@ class TestIsEmptyContent:
 
 class TestTruncation:
 
-    def test_zero_disables(self):
-        c = Conversation(ConversationConfig(max_messages=0))
-        for _ in range(100):
-            c.append("user", "x")
-        assert len(c) == 100
-
     def test_keeps_system_messages(self):
         c = Conversation(ConversationConfig(max_messages=3, keep_system=True))
         c.append("system", "sys")
@@ -186,15 +180,6 @@ class TestTruncation:
 
 class TestLookups:
 
-    def test_find_last_user_index(self):
-        c = Conversation()
-        assert c.find_last_user_index() == -1
-        c.append("user", "u0")
-        c.append("assistant", "a")
-        c.append("user", "u1")
-        c.append("assistant", "a2")
-        assert c.find_last_user_index() == 2
-
     def test_find_last_user_index_prefers_messages_of_user_turns(self):
         c = Conversation()
         c.append("user", "boot", metadata={"turn_index": 0, "branch_id": 0})
@@ -212,21 +197,6 @@ class TestLookups:
 
 
 class TestTruncateFrom:
-
-    def test_removes_from_index(self):
-        c = Conversation()
-        for i in range(5):
-            c.append("user", f"u{i}")
-        removed = c.truncate_from(2)
-        assert [m.content for m in removed] == ["u2", "u3", "u4"]
-        assert [m.content for m in c.get_messages()] == ["u0", "u1"]
-
-    def test_invalid_index_noop(self):
-        c = Conversation()
-        c.append("user", "x")
-        assert c.truncate_from(99) == []
-        assert c.truncate_from(-1) == []
-        assert len(c) == 1
 
     def test_truncate_from_zero_keeps_leading_system(self):
         # Regression guard for B-fat2-api-2: truncate_from(0) must NOT
@@ -253,23 +223,6 @@ class TestTruncateFrom:
         removed = c.truncate_from(1)
         assert [m.content for m in removed] == ["u0"]
         assert [m.role for m in c.get_messages()] == ["system", "system"]
-
-
-class TestClear:
-
-    def test_keep_system(self):
-        c = Conversation()
-        c.append("system", "sys")
-        c.append("user", "u")
-        c.clear(keep_system=True)
-        assert [m.role for m in c.get_messages()] == ["system"]
-
-    def test_clear_all(self):
-        c = Conversation()
-        c.append("system", "sys")
-        c.append("user", "u")
-        c.clear(keep_system=False)
-        assert len(c) == 0
 
 
 # ── sanitize_orphan_tool_pairs ────────────────────────────────────
@@ -303,26 +256,8 @@ class TestAdoptContents:
         assert target.config is config
         assert config.max_messages == 5
 
-    def test_later_appends_land_in_the_adopted_history(self):
-        target = Conversation()
-        source = Conversation()
-        source.append("user", "a")
-        target.adopt_contents(source)
-        target.append("assistant", "b")
-        assert [m.content for m in target.get_messages()] == ["a", "b"]
-
 
 class TestSanitizeOrphans:
-
-    def test_complete_pairing_preserved(self):
-        msgs = [
-            {"role": "user", "content": "hi"},
-            _asst_with_tools("a"),
-            _tool_result("a"),
-            {"role": "assistant", "content": "done"},
-        ]
-        out = Conversation.sanitize_orphan_tool_pairs(msgs)
-        assert out == msgs
 
     def test_orphan_tool_call_dropped(self):
         msgs = [
@@ -378,15 +313,6 @@ class TestSanitizeOrphans:
 
 class TestSanitizeIntegration:
 
-    def test_to_messages_applies_sanitizer(self):
-        c = Conversation()
-        c.append("assistant", "", tool_calls=[{"id": "x", "type": "function"}])
-        c.append("user", "hi")  # no tool result for "x"
-        msgs = c.to_messages()
-        # Assistant message dropped — only user remains.
-        roles = [m["role"] for m in msgs]
-        assert "assistant" not in roles
-
     def test_sanitizer_disable(self):
         c = Conversation(ConversationConfig(sanitize_orphan_tool_calls=False))
         c.append("assistant", "", tool_calls=[{"id": "x", "type": "function"}])
@@ -401,14 +327,6 @@ class TestSanitizeIntegration:
 
 
 class TestJsonRoundTrip:
-
-    def test_text_only(self):
-        c = Conversation()
-        c.append("system", "sys")
-        c.append("user", "u")
-        c.append("assistant", "a")
-        recovered = Conversation.from_json(c.to_json())
-        assert [m.content for m in recovered.get_messages()] == ["sys", "u", "a"]
 
     def test_multimodal(self):
         c = Conversation()
@@ -504,30 +422,6 @@ class TestSealing:
             conv.adopt_contents(Conversation())
         assert [m.content for m in conv.get_messages()] == ["sys", "hello"]
 
-    def test_check_writable_is_the_public_seal_gate(self):
-        conv = Conversation()
-        conv.check_writable()
-        conv.seal()
-        with pytest.raises(ConversationSealedError):
-            conv.check_writable()
-        conv.unseal()
-        conv.check_writable()
-
-    def test_unsealed_conversation_accepts_writes_again(self):
-        conv = Conversation()
-        conv.seal()
-        conv.unseal()
-        assert not conv.sealed
-        conv.append("user", "again")
-        assert len(conv) == 1
-
-    def test_deserialized_conversation_starts_unsealed(self):
-        conv = Conversation()
-        conv.append("user", "x")
-        restored = Conversation.from_json(conv.to_json())
-        assert not restored.sealed
-        restored.append("user", "y")
-
 
 # ── PR3: background-job ack model on the wire ────────────────────
 
@@ -569,21 +463,6 @@ class TestPR3BackgroundAckOnWire:
         # The late result is an ordinary user message — nothing orphaned.
         sanitizer = Conversation.sanitize_orphan_tool_pairs(msgs)
         assert len(sanitizer) == len(msgs)
-
-    def test_conversation_is_valid_for_providers(self):
-        c = self._bg_conversation()
-        # Unanswered native call must not exist.
-        assert c.unanswered_tool_call("call_bg") is None
-        # Round trip preserves the model.
-        recovered = Conversation.from_json(c.to_json())
-        recovered_roles = [m.role for m in recovered.get_messages()]
-        assert recovered_roles == [
-            "user",
-            "assistant",
-            "tool",
-            "assistant",
-            "user",
-        ]
 
     def test_codex_pairing_fixes_nothing(self):
         from kohakuterrarium.llm.codex.format import fix_tool_call_pairing

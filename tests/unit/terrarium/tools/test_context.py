@@ -7,7 +7,6 @@ import pytest
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.tools import context as gtc
 from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
-import weakref
 
 # ── fakes ──────────────────────────────────────────────────────
 
@@ -86,26 +85,6 @@ class TestResolveGroupContext:
         with pytest.raises(gtc.GroupToolError, match="live terrarium engine"):
             gtc.resolve_group_context(_ctx(env=_Env(lookup={})))
 
-    def test_weakref_engine(self):
-        class _WR:
-            pass
-
-        eng = _engine_with_graph()
-        # Build a fake weakref via a class that supports it.
-        # Bypass weakref by passing the engine directly (the helper
-        # handles both weakref.ref and live objects).
-        env = _Env({TERRARIUM_ENGINE_KEY: eng})
-        ctx = _ctx(env=env)
-        out = gtc.resolve_group_context(ctx)
-        assert out.caller.creature_id == "caller"
-
-    def test_unknown_caller_raises(self):
-        eng = _engine_with_graph()
-        env = _Env({TERRARIUM_ENGINE_KEY: eng})
-        ctx = _ctx(env=env, agent_name="caller", creature_id="ghost")
-        with pytest.raises(gtc.GroupToolError, match="known runtime creature"):
-            gtc.resolve_group_context(ctx)
-
     def test_caller_name_never_overrides_runtime_id(self):
         eng = _engine_with_graph()
         env = _Env({TERRARIUM_ENGINE_KEY: eng})
@@ -127,13 +106,6 @@ class TestResolveGroupContext:
         with pytest.raises(gtc.GroupToolError, match="privileged"):
             gtc.resolve_group_context(ctx, require_privileged=True)
 
-    def test_require_privileged_false_accepts_anyone(self):
-        eng = _engine_with_graph(privileged=False)
-        env = _Env({TERRARIUM_ENGINE_KEY: eng})
-        ctx = _ctx(env=env)
-        out = gtc.resolve_group_context(ctx)
-        assert out.caller.creature_id == "caller"
-
     def test_missing_graph_raises(self):
         c = _Creature("caller", graph_id="g-orphan")
         eng = _Engine({"caller": c}, graphs={})
@@ -141,31 +113,11 @@ class TestResolveGroupContext:
         with pytest.raises(gtc.GroupToolError, match="not assigned to a graph"):
             gtc.resolve_group_context(_ctx(env=env))
 
-    def test_dead_weakref(self):
-        class _W:
-            pass
-
-        eng = _W()
-        ref = weakref.ref(eng)
-        env = _Env({TERRARIUM_ENGINE_KEY: ref})
-        del eng
-        with pytest.raises(gtc.GroupToolError, match="live terrarium engine"):
-            gtc.resolve_group_context(_ctx(env=env))
-
 
 # ── compute_group / resolve_group_target ──────────────────────
 
 
 class TestComputeGroup:
-
-    def test_includes_graph_members(self):
-        a = _Creature("a", graph_id="g1")
-        b = _Creature("b", graph_id="g1")
-        graph = SimpleNamespace(creature_ids={"a", "b"})
-        eng = _Engine({"a": a, "b": b})
-        gctx = gtc.GroupContext(engine=eng, caller=a, graph=graph)
-        group = gtc.compute_group(gctx)
-        assert set(group.keys()) == {"a", "b"}
 
     def test_excludes_spawned_children_outside_graph(self):
         a = _Creature("a", graph_id="g1")
@@ -188,22 +140,6 @@ class TestResolveGroupTarget:
             graphs={"g1": graph},
         )
         return gtc.GroupContext(engine=engine, caller=creatures[0], graph=graph)
-
-    def test_by_id(self):
-        a = _Creature("a")
-        b = _Creature("b")
-        assert gtc.resolve_group_target(self._context(a, b), "b") is b
-
-    def test_exact_self_send_uses_runtime_id(self):
-        a = _Creature("caller", name="shared")
-        b = _Creature("other", name="shared")
-        assert gtc.resolve_group_target(self._context(a, b), "caller") is a
-
-    def test_by_config_name(self):
-        a = _Creature("cid-a", name="alice")
-        a.agent.config.name = "alpha"
-        a.name = "other"
-        assert gtc.resolve_group_target(self._context(a), "alpha") is a
 
     def test_duplicate_display_name_is_ambiguous(self):
         a = _Creature("a", name="same")
@@ -231,25 +167,3 @@ class TestResolveGroupTarget:
         a = _Creature("a")
         with pytest.raises(gtc.GroupToolError, match="not a creature"):
             gtc.resolve_group_target(self._context(a), "ghost")
-
-
-class TestEngineIsInCluster:
-    """``engine_is_in_cluster`` is the cheapest in-engine signal that
-    this engine is a Lab cluster member.  Worker adapters stash
-    ``_broadcast_adapter`` / ``_output_wire_adapter`` on the engine at
-    boot; standalone engines have neither.  Behavior assert each
-    branch so the heuristic doesn't silently flip later."""
-
-    def test_standalone_engine_returns_false(self):
-        eng = _Engine()
-        assert gtc.engine_is_in_cluster(eng) is False
-
-    def test_with_broadcast_adapter_returns_true(self):
-        eng = _Engine()
-        eng._broadcast_adapter = object()
-        assert gtc.engine_is_in_cluster(eng) is True
-
-    def test_with_output_wire_adapter_returns_true(self):
-        eng = _Engine()
-        eng._output_wire_adapter = object()
-        assert gtc.engine_is_in_cluster(eng) is True

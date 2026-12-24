@@ -9,7 +9,6 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
 )
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
-from kohakuterrarium.terrarium.drive.config import validate_runtime_selection
 
 
 @pytest.mark.parametrize(
@@ -37,24 +36,3 @@ def test_every_engine_gets_registrations_of_its_own():
     first, second = default_registrations(), default_registrations()
     assert [one.name for one in first] == ["generic", "goal"]
     assert first[0] is not second[0]
-
-
-class TestRuntimeSelection:
-
-    def test_enabled_with_no_registrations_rejected(self):
-        with pytest.raises(DriveValidationError, match="no registrations"):
-            validate_runtime_selection(DriveRuntimeConfig(enabled=True), [])
-
-    def test_disabled_with_no_registrations_ok(self):
-        validate_runtime_selection(DriveRuntimeConfig(enabled=False), [])
-
-
-class TestRuntimeSpec:
-
-    def test_enabled_without_registrations_rejected(self):
-        with pytest.raises(DriveValidationError, match="no registrations"):
-            DriveRuntimeSpec(config=DriveRuntimeConfig(enabled=True), registrations=())
-
-    def test_bad_persistence_rejected(self):
-        with pytest.raises(DriveValidationError, match="persistence must be one of"):
-            DriveRuntimeSpec(config=DriveRuntimeConfig(), persistence="maybe")

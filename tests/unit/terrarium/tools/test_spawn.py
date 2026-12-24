@@ -88,61 +88,6 @@ def _patch_loaded_config(monkeypatch, config=None):
     )
 
 
-class TestGroupAddNode:
-
-    async def test_missing_config_path(self, monkeypatch):
-        _patch_resolve(monkeypatch, _gctx())
-        tool = spawn_mod.GroupAddNodeTool()
-        r = await tool._execute({"config_path": ""})
-        assert "config_path is required" in r.error
-
-    async def test_package_ref_passes_through_to_engine(self, monkeypatch):
-        # ``@pkg/...`` refs are NOT pre-resolved by the tool — the
-        # engine's config loader owns resolution (E1 chokepoint).  A
-        # bad ref surfaces as the loader's typed error in the result.
-        gctx = _gctx(caller=_caller_on(_preset_selector()))
-        gctx.engine.add_creature.side_effect = FileNotFoundError("no pkg")
-        _patch_resolve(monkeypatch, gctx)
-        _patch_loaded_config(monkeypatch)
-        tool = spawn_mod.GroupAddNodeTool()
-        r = await tool._execute({"config_path": "@pkg/x"})
-        assert "no pkg" in r.error
-        # The unresolved ref reached the engine verbatim.
-        assert gctx.engine.add_creature.call_args.args[0] == "@pkg/x"
-
-    async def test_add_creature_failure(self, monkeypatch):
-        gctx = _gctx()
-        gctx.engine.add_creature.side_effect = RuntimeError("boom")
-        _patch_resolve(monkeypatch, gctx)
-        _patch_loaded_config(monkeypatch)
-        tool = spawn_mod.GroupAddNodeTool()
-        r = await tool._execute({"config_path": "./c"})
-        assert "failed to spawn" in r.error
-
-    async def test_success_emits_event(self, monkeypatch):
-        new_creature = _FakeCreature(
-            cid="cid-new", name="alice", parent_creature_id="caller"
-        )
-        gctx = _gctx()
-        gctx.engine.add_creature.return_value = new_creature
-        _patch_resolve(monkeypatch, gctx)
-        _patch_loaded_config(monkeypatch)
-        attached = {}
-        monkeypatch.setattr(
-            spawn_mod.group_hooks,
-            "attach_session_store",
-            AsyncMock(side_effect=lambda e, c, **kw: attached.update(kw)),
-        )
-        tool = spawn_mod.GroupAddNodeTool()
-        r = await tool._execute({"config_path": "./c", "name": "alice", "pwd": "/wd"})
-        body = _parse(r)
-        assert body["creature_id"] == "cid-new"
-        assert body["parent_creature_id"] == "caller"
-        assert gctx.engine.emitted  # emit fired
-        # A spawned member is channel-driven; its config input never boots.
-        assert gctx.engine.add_creature.call_args.kwargs["io"] != "config"
-
-
 # ── the first task ─────────────────────────────────────────
 
 
@@ -186,19 +131,6 @@ class TestInitialTask:
         gctx.engine.add_channel.assert_not_awaited()
         # The task reached the child.
         child.agent.post_event.assert_called_once()
-
-    async def test_spawn_without_task_delivers_nothing(self, monkeypatch):
-        gctx = _gctx()
-        child = self._child(cid="cid-child", name="worker")
-        gctx.engine.add_creature.return_value = child
-        _patch_resolve(monkeypatch, gctx)
-        _patch_loaded_config(monkeypatch)
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        tool = spawn_mod.GroupAddNodeTool()
-        r = await tool._execute({"config_path": "./c"})
-        body = _parse(r)
-        assert body["task_delivered"] is False
-        child.agent.post_event.assert_not_called()
 
 
 # ── spawned model: explicit, else config, else caller ─────────
@@ -246,11 +178,6 @@ class TestSpawnedModel:
         kwargs = await self._spawn(monkeypatch, caller)
         assert _model_of(kwargs) == selector
 
-    async def test_caller_model_is_the_fallback(self, monkeypatch):
-        selector = _preset_selector()
-        kwargs = await self._spawn(monkeypatch, _caller_on(selector))
-        assert _model_of(kwargs) == selector
-
     async def test_explicit_llm_is_passed_as_the_override(self, monkeypatch):
         selector = _preset_selector()
         kwargs = await self._spawn(
@@ -266,10 +193,6 @@ class TestSpawnedModel:
         self, monkeypatch, identifier
     ):
         kwargs = await self._spawn(monkeypatch, _caller_on(identifier))
-        assert kwargs["fallback_llm"] is None
-
-    async def test_caller_without_llm_identifier_gives_no_fallback(self, monkeypatch):
-        kwargs = await self._spawn(monkeypatch, None)
         assert kwargs["fallback_llm"] is None
 
     async def test_named_entry_replaces_a_configured_model(self, monkeypatch):

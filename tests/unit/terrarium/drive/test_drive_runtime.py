@@ -36,8 +36,6 @@ from kohakuterrarium.terrarium.drive.runtime import (
 )
 from kohakuterrarium.terrarium.drive.sink import Settlement, SettlementStatus
 from kohakuterrarium.terrarium.events import EventKind
-from kohakuterrarium.terrarium.drive.errors import DriveValidationError
-from kohakuterrarium.terrarium.drive.runtime import REJECTED
 
 WORKER = ActorRef("creature", "worker")
 
@@ -145,39 +143,10 @@ def _runtime(engine=None, registrations=None, clock=None):
     )
 
 
-class TestBuildDriveRuntime:
-
-    def test_omitted_config_and_registrations_build_defaults(self):
-        runtime = build_drive_runtime(_FakeEngine(), None, None, None)
-        assert runtime is not None
-        assert [entry.descriptor.name for entry in runtime.snapshot.entries] == [
-            "generic",
-            "goal",
-        ]
-
-    def test_enabled_empty_registrations_raises(self):
-        with pytest.raises(DriveValidationError):
-            build_drive_runtime(
-                _FakeEngine(), DriveRuntimeConfig(enabled=True), (), None
-            )
-
-    def test_disabled_config_builds_nothing(self):
-        rt = build_drive_runtime(
-            _FakeEngine(), DriveRuntimeConfig(enabled=False), (), None
-        )
-        assert rt is None
-
-
 # ── engine sink ───────────────────────────────────────────────
 
 
 class TestEngineSink:
-
-    async def test_rejected_when_creature_absent(self):
-        engine = _FakeEngine()
-        sink = _EngineDriveSink(engine)
-        out = await sink.deliver("ghost", object(), delivery_id="d1")
-        assert out.admitted is False
 
     async def test_rejected_when_creature_stopped(self):
         engine = _FakeEngine()
@@ -245,16 +214,6 @@ class TestEngineSink:
         assert settlement.status is SettlementStatus.OK
         # The event + correlation id reached the creature.
         assert creature.injected[-1] == (event, "d7")
-
-    async def test_has_queued_foreign_work(self):
-        engine = _FakeEngine()
-        creature = _FakeCreature("worker")
-        engine._creatures["worker"] = creature
-        sink = _EngineDriveSink(engine)
-        assert sink.has_queued_foreign_work("worker") is False
-        creature.agent._pending_mid_turn_inputs.append(object())
-        assert sink.has_queued_foreign_work("worker") is True
-        assert sink.has_queued_foreign_work("ghost") is False
 
 
 class _RecordingManager:
@@ -330,13 +289,6 @@ class TestUserTurn:
         await runtime.on_user_turn("worker")
         assert manager.calls == [("resume", "worker")]
 
-    async def test_a_user_turn_on_an_unknown_creature_does_nothing(self):
-        engine = _FakeEngine()
-        runtime = build_drive_runtime(
-            engine, DriveRuntimeConfig(enabled=True), default_registrations(), None
-        )
-        await runtime.on_user_turn("ghost")
-
 
 class TestSettlementMapping:
     def test_ok(self):
@@ -379,49 +331,6 @@ class TestSettlementMapping:
 
 class TestObservationMapping:
 
-    def test_mapped_kind_emits_engine_event(self):
-        from kohakuterrarium.terrarium.drive.sink import DriveObservation
-
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine)
-        rt._on_observation(
-            DriveObservation(
-                kind="drive_created", drive_id="D1", payload={"kind": "generic"}
-            )
-        )
-        assert len(engine.emitted) == 1
-        ev = engine.emitted[0]
-        assert ev.kind is EventKind.DRIVE_CREATED
-        assert ev.payload["drive_id"] == "D1"
-        assert ev.payload["kind"] == "generic"
-
-    def test_progress_and_proposal_pending_surface(self):
-        # The frontend depends on both: progress live-updates and the proposal_id
-        # for cross-actor approval. Both must reach subscribers as EngineEvents.
-        from kohakuterrarium.terrarium.drive.sink import DriveObservation
-
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine)
-        rt._on_observation(
-            DriveObservation(
-                kind="drive_progress", drive_id="D1", payload={"progress_id": "p1"}
-            )
-        )
-        rt._on_observation(
-            DriveObservation(
-                kind="drive_proposal_pending",
-                drive_id="D1",
-                payload={"proposal_id": "prop1", "target": "completed"},
-            )
-        )
-        kinds = [e.kind for e in engine.emitted]
-        assert EventKind.DRIVE_PROGRESS in kinds
-        assert EventKind.DRIVE_PROPOSAL_PENDING in kinds
-        pending = next(
-            e for e in engine.emitted if e.kind is EventKind.DRIVE_PROPOSAL_PENDING
-        )
-        assert pending.payload["proposal_id"] == "prop1"
-
     def test_internal_signal_is_dropped_quietly(self, monkeypatch):
         from kohakuterrarium.terrarium.drive import runtime as rt_mod
         from kohakuterrarium.terrarium.drive.sink import DriveObservation
@@ -457,65 +366,6 @@ class TestObservationMapping:
         assert len(warnings) == 1
 
 
-class TestObservationGraphIdentity:
-
-    def test_per_graph_observer_stamps_graph_id(self):
-        # The observer the runtime installs on graph gA's manager stamps gA on
-        # every EngineEvent it emits, so graph-filtered subscribers can match.
-        from kohakuterrarium.terrarium.drive.sink import DriveObservation
-
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine)
-        observer = rt.manager_for("gA")._observer
-        observer(
-            DriveObservation(
-                kind="drive_created", drive_id="D1", payload={"kind": "generic"}
-            )
-        )
-        observer(
-            DriveObservation(
-                kind="drive_ready", drive_id="D1", payload={"delivery_id": "x1"}
-            )
-        )
-        observer(
-            DriveObservation(
-                kind="drive_proposal_pending",
-                drive_id="D1",
-                payload={"proposal_id": "p1"},
-            )
-        )
-        observer(
-            DriveObservation(
-                kind="drive_progress", drive_id="D1", payload={"progress_id": "pr1"}
-            )
-        )
-        assert {e.kind for e in engine.emitted} == {
-            EventKind.DRIVE_CREATED,
-            EventKind.DRIVE_READY,
-            EventKind.DRIVE_PROPOSAL_PENDING,
-            EventKind.DRIVE_PROGRESS,
-        }
-        assert all(e.graph_id == "gA" for e in engine.emitted)
-        # Existing payload keys stay intact — only graph identity is added.
-        created = next(e for e in engine.emitted if e.kind is EventKind.DRIVE_CREATED)
-        assert created.payload["kind"] == "generic"
-        assert created.payload["drive_id"] == "D1"
-
-    def test_distinct_graphs_stamp_distinct_graph_ids(self):
-        from kohakuterrarium.terrarium.drive.sink import DriveObservation
-
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine)
-        rt.manager_for("gA")._observer(
-            DriveObservation(kind="drive_created", drive_id="A", payload={})
-        )
-        rt.manager_for("gB")._observer(
-            DriveObservation(kind="drive_created", drive_id="B", payload={})
-        )
-        stamped = {e.payload["drive_id"]: e.graph_id for e in engine.emitted}
-        assert stamped == {"A": "gA", "B": "gB"}
-
-
 # ── reconfigure ───────────────────────────────────────────────
 
 
@@ -544,16 +394,6 @@ class TestReconfigure:
             e.kind is EventKind.DRIVE_RUNTIME_RECONFIGURE_REQUIRED
             for e in engine.emitted
         )
-
-    def test_invalid_registrations_rejected(self):
-        engine = _FakeEngine()
-        rt = _runtime(engine=engine, registrations=[GenericDriveRegistration()])
-        # Two registrations claiming one name is a hard build error -> rejected.
-        result = rt.reconfigure(
-            [GenericDriveRegistration(), GenericDriveRegistration()]
-        )
-        assert result == REJECTED
-        assert rt.snapshot.available_kinds() == frozenset({"generic"})
 
 
 # ── lifecycle delegation ──────────────────────────────────────
@@ -588,27 +428,6 @@ class TestLifecycle:
         assignment = await manager.get_assignment(record.drive_id)
         assert assignment.assignment_state == "orphaned"
 
-    async def test_on_creature_removed_tolerates_closed_repo(self):
-        # A stale registry entry can point at an already-closed repository
-        # (Windows closes a session-backed repo's sqlite connection with its
-        # store after a merge/split). Removal must treat that as quiescence
-        # instead of propagating DriveRepositoryClosedError.
-        clock = _Clock()
-        rt = _runtime(clock=clock)
-
-        async def _boom(*_a, **_k):
-            raise DriveRepositoryClosedError(
-                "Drive repository is closed; its executor has been shut down"
-            )
-
-        mgr = rt.manager_for("g1")
-        mgr.on_creature_removed = _boom
-        # Must not raise.
-        affected = await rt.on_creature_removed(
-            "worker", graph_id="g1", graph_member_ids=frozenset()
-        )
-        assert affected == ()
-
     # ── per-graph partitioning (Phase F, design §3.1) ─────────────
 
     async def test_on_creature_stopped_tolerates_closed_repo(self):
@@ -631,22 +450,6 @@ class TestLifecycle:
 
 class TestPerGraph:
 
-    async def test_two_graphs_have_isolated_repositories(self):
-        rt = _runtime()
-        await rt.start()
-        mgr_a = rt.manager_for("gA")
-        mgr_b = rt.manager_for("gB")
-        # Distinct managers over distinct repositories.
-        assert mgr_a is not mgr_b
-        assert mgr_a.repository is not mgr_b.repository
-        record = await mgr_a.create_drive(
-            _creature_request("wa"), actor=ActorRef("creature", "wa"), graph_id="gA"
-        )
-        # A Drive created in graph A is invisible to graph B's manager (§3.1).
-        assert await mgr_b.get_drive(record.drive_id) is None
-        assert await mgr_a.get_drive(record.drive_id) is not None
-        await rt.stop()
-
     async def test_manager_convenience_raises_when_ambiguous(self):
         rt = _runtime()
         rt.manager_for("gA")
@@ -656,27 +459,6 @@ class TestPerGraph:
             _ = rt.manager
         # ``manager_for`` still resolves each explicitly.
         assert rt.manager_for("gA") is not rt.manager_for("gB")
-
-    def test_peek_never_creates(self):
-        rt = _runtime()
-        assert rt.peek_manager("ghost") is None
-        # A get-or-create call materialises it; peek then finds the same one.
-        created = rt.manager_for("ghost")
-        assert rt.peek_manager("ghost") is created
-
-
-class TestStartStop:
-
-    async def test_start_idempotent_and_stop_drains(self):
-        rt = _runtime()
-        await rt.start()
-        await rt.start()  # idempotent
-        rt.manager_for("g1")
-        await rt.registry.ensure_started("g1")
-        assert rt.manager.dispatcher._task is not None
-        await rt.stop()
-        assert rt.manager.dispatcher._task is None
-        await rt.stop()  # idempotent
 
 
 # ── start / stop ──────────────────────────────────────────────

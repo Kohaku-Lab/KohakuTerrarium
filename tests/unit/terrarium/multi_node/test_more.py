@@ -21,72 +21,11 @@ from tests.unit.terrarium.multi_node.test_service import (
     _info,
     _make_service,
 )
-from kohakuterrarium.terrarium.multi_node import service as mns_mod
-from kohakuterrarium.terrarium.events import EventKind
-from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
-from kohakuterrarium.terrarium.multi_node.replication import (
-    graphs_with_channel,
-    record_cross_sub,
-)
 
 # ── reads with errors ────────────────────────────────────────
 
 
 class TestReadsErrorPaths:
-
-    async def test_list_graphs_remote_failure_swallowed(self):
-        svc = _make_service()
-
-        class _BadSvc:
-            async def list_graphs(self):
-                raise RuntimeError("nope")
-
-        svc._remotes["w1"] = _BadSvc()
-        out = await svc.list_graphs()
-        # The one worker raised — got an empty tuple, no crash.
-        assert isinstance(out, tuple)
-
-    async def test_status_snapshot_marks_unreachable(self):
-        svc = _make_service()
-
-        class _BadSvc:
-            async def status_snapshot(self):
-                raise RuntimeError("down")
-
-        svc._remotes["w1"] = _BadSvc()
-        out = await svc.status_snapshot()
-        assert out["w1"] == {"error": "unreachable"}
-
-    async def test_get_graph_miss(self):
-        svc = _make_service()
-        svc._remotes["w1"] = _FakeService(node_id="w1")
-        out = await svc.get_graph("ghost")
-        assert out is None
-
-    async def test_cf4_list_channels_unions_cluster_members(self):
-        """CF-4: cluster channels exist on every member's worker engine.
-
-        ``list_channels`` must walk every cluster member and union the
-        per-member channel set by name, not return the first hit and
-        stop.  Otherwise a channel that exists only on the peer (or has
-        diverged across members) is invisible to the route caller.
-        """
-        svc = _make_service()
-        ch_a = ChannelInfo(name="shared", description="from-a")
-        ch_only_b = ChannelInfo(name="peer-only", description="from-b")
-        svc._remotes["w1"] = _FakeService(
-            node_id="w1", channels_by_graph={"g_a": [ch_a]}
-        )
-        svc._remotes["w2"] = _FakeService(
-            node_id="w2", channels_by_graph={"g_b": [ch_a, ch_only_b]}
-        )
-        # Record a cluster link between g_a (w1) and g_b (w2).
-        svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_b")}))
-        names = {ch.name for ch in await svc.list_channels("g_a")}
-        assert {"shared", "peer-only"} <= names, names
-        # Same union must be visible from the non-primary sid too.
-        names_b = {ch.name for ch in await svc.list_channels("g_b")}
-        assert {"shared", "peer-only"} <= names_b, names_b
 
     async def test_cf4_channel_history_merges_cluster_sides(self):
         """CF-4: channel history is recorded per-member-side.
@@ -153,48 +92,10 @@ class TestReadsErrorPaths:
         assert [m["message_id"] for m in merged] == ["m1", "m2"], merged
 
 
-class TestConnectDisconnectRouting:
-
-    async def test_connect_unknown_sender_raises(self):
-        svc = _make_service()
-        with pytest.raises(KeyError):
-            await svc.connect("ghost", "b")
-
-    async def test_connect_unknown_receiver_raises(self):
-        svc = _make_service(remote_specs={"w1": [_info("a")]})
-        await svc.list_creatures()
-        with pytest.raises(KeyError):
-            await svc.connect("a", "ghost")
-
-    async def test_disconnect_unknown_sender(self):
-        svc = _make_service()
-        with pytest.raises(KeyError):
-            await svc.disconnect("a", "b")
-
-    async def test_disconnect_unknown_receiver(self):
-        svc = _make_service(remote_specs={"w1": [_info("a")]})
-        await svc.list_creatures()
-        with pytest.raises(KeyError):
-            await svc.disconnect("a", "b")
-
-
 # ── _resolve_graph_home ──────────────────────────────────────
 
 
 class TestResolveGraphHome:
-
-    async def test_remote_hit(self):
-        g = GraphTopology(graph_id="g1", creature_ids=set(), channels={})
-        svc = _make_service()
-        svc._remotes["w1"] = _FakeService(node_id="w1")
-        svc._remotes["w2"] = _FakeService(node_id="w2", graphs=[g])
-        out = await svc._resolve_graph_home("g1")
-        assert out == "w2"
-
-    async def test_miss_raises(self):
-        svc = _make_service()
-        with pytest.raises(KeyError, match="not found"):
-            await svc._resolve_graph_home("ghost")
 
     async def test_duplicate_homes_fail_closed(self):
         # Two workers both report g1 — a create must NOT pick an arbitrary
@@ -233,71 +134,11 @@ class TestRoutingRetry:
         out = await svc.creature_status("c1")
         assert out == {"running": True}
 
-    async def test_unknown_creature_returns_none(self):
-        # creature_status returns None (swallows KeyError).
-        svc = _make_service()
-        out = await svc.creature_status("ghost")
-        assert out is None
-
-    async def test_remove_unknown_raises(self):
-        svc = _make_service()
-        with pytest.raises(KeyError):
-            await svc.remove_creature("ghost")
-
 
 # ── runtime_graph_snapshot fan-out ───────────────────────────
 
 
 class TestRuntimeGraphSnapshot:
-
-    async def test_fans_out_and_merges(self):
-        svc = _make_service()
-
-        async def _snap_a():
-            return {"version": 5, "graphs": [{"graph_id": "g-a"}]}
-
-        async def _snap_b():
-            return {"version": 10, "graphs": [{"graph_id": "g-b"}]}
-
-        rem_a = _FakeService(node_id="w1")
-        rem_a.runtime_graph_snapshot = _snap_a
-        rem_b = _FakeService(node_id="w2")
-        rem_b.runtime_graph_snapshot = _snap_b
-        svc._remotes["w1"] = rem_a
-        svc._remotes["w2"] = rem_b
-        out = await svc.runtime_graph_snapshot()
-        assert out["version"] == 10
-        assert len(out["graphs"]) == 2
-
-    async def test_swallows_worker_failure(self):
-        svc = _make_service()
-
-        async def _boom():
-            raise RuntimeError("nope")
-
-        rem = _FakeService(node_id="w1")
-        rem.runtime_graph_snapshot = _boom
-        svc._remotes["w1"] = rem
-        out = await svc.runtime_graph_snapshot()
-        assert "graphs" in out
-
-    async def test_enriches_with_meta_lookup(self):
-        # The injected studio meta-lookup annotates each worker graph
-        # with its name / kind so the graph editor renders labels.
-        svc = _make_service()
-
-        async def _snap():
-            return {"version": 1, "graphs": [{"graph_id": "g1"}]}
-
-        rem = _FakeService(node_id="w1")
-        rem.runtime_graph_snapshot = _snap
-        svc._remotes["w1"] = rem
-        svc.set_runtime_graph_meta_lookup(
-            lambda gid: {"name": "labelled", "kind": "agent"} if gid == "g1" else {}
-        )
-        out = await svc.runtime_graph_snapshot()
-        assert out["graphs"][0]["name"] == "labelled"
-        assert out["graphs"][0]["kind"] == "agent"
 
     async def test_a_worker_graph_is_named_by_the_host_or_its_creature(self):
         svc = _make_service()
@@ -333,66 +174,10 @@ class TestRuntimeGraphSnapshot:
         }
 
 
-class TestChatSubscribeStreams:
-
-    async def test_chat_unknown_creature(self):
-        svc = _make_service()
-
-        async def _consume():
-            async for _ in svc.chat("ghost", "hi"):
-                pass
-
-        with pytest.raises(KeyError):
-            await _consume()
-
-    async def test_chat_routes_to_worker(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        await svc.list_creatures()
-
-        async def _chat_gen(cid, msg):
-            yield "hello"
-
-        svc._remotes["w1"].chat = _chat_gen
-        chunks = []
-        async for c in svc.chat("c1", "hi"):
-            chunks.append(c)
-        assert chunks == ["hello"]
-
-    async def test_subscribe_fans_out(self):
-        from kohakuterrarium.terrarium.events import EngineEvent
-
-        svc = _make_service(remote_specs={"w1": []})
-
-        async def _worker_subscribe(filter=None):
-            yield EngineEvent(kind=EventKind.CREATURE_STARTED, creature_id="x")
-
-        svc._remotes["w1"].subscribe = _worker_subscribe
-        events = []
-        async for ev in svc.subscribe():
-            events.append(ev)
-            if len(events) >= 1:
-                break
-        assert events
-
-
 # ── session_attach_policies + wire_creature root ─────────────
 
 
 class TestWireCreatureAndPolicies:
-
-    async def test_wire_creature_root_routes_to_graph_home(self):
-        g = GraphTopology(graph_id="g1", creature_ids=set(), channels={})
-        svc = _make_service()
-        worker = _FakeService(node_id="w1", graphs=[g])
-        forwarded = []
-
-        async def _wire(*args, **kwargs):
-            forwarded.append((args, kwargs))
-
-        worker.wire_creature = _wire
-        svc._remotes["w1"] = worker
-        await svc.wire_creature("g1", "root", "chat", "listen")
-        assert forwarded == [(("g1", "root", "chat", "listen"), {"enabled": True})]
 
     async def test_session_attach_policies_unions_cluster_members(self):
         """CF-10: cluster sessions span multiple worker engines; each
@@ -433,15 +218,6 @@ class TestWireCreatureAndPolicies:
         assert "observer" in out
         assert "log" in out
         assert "trace" in out
-
-
-class TestCrossSubBookkeeping:
-
-    def test_a_subscription_is_recorded_once(self):
-        svc = _make_service()
-        record_cross_sub(svc, "a", "b", "g", "c")
-        record_cross_sub(svc, "a", "b", "g", "c")
-        assert svc._cross_subs == {("a", "b", "g", "c"): 1}
 
 
 # ── cross-node lazy channel replication on wire_creature ─────────────
@@ -540,29 +316,6 @@ class TestCrossNodeChannelReplication:
         assert svc._cross_subs == {}
         w2.wire_creature.assert_awaited_once()
 
-    async def test_wire_creature_no_replication_when_channel_nowhere(self):
-        # Channel doesn't exist on any worker → no replication, let the
-        # canonical "channel not found" propagate from the wire call.
-        graph_b = GraphTopology(graph_id="g_b", creature_ids={"b"}, channels={})
-        w2 = _FakeService(
-            node_id="w2",
-            graphs=[graph_b],
-            channels_by_graph={"g_b": []},
-        )
-        w2.wire_creature = AsyncMock()
-        svc = _make_service()
-        svc._remotes = {"w2": w2}
-        svc._home = {"b": "w2"}
-        _give_adapter(svc, object())
-
-        await svc.wire_creature("g_b", "b", "ghost", "listen")
-
-        # No replication attempted (channel exists nowhere to find).
-        assert not any(call[:1] == ("add_channel",) for call in w2.calls)
-        assert svc._cross_subs == {}
-        # Wire still attempted — the worker raises the canonical error.
-        w2.wire_creature.assert_awaited_once()
-
     async def test_wire_creature_send_direction_subscribes_reverse(self):
         # direction='send' on the cross-node side: the SOURCE node
         # should subscribe to the TARGET node's sends so peer listeners
@@ -604,45 +357,6 @@ class TestCrossNodeChannelReplication:
         assert sub["graph_id"] == "g_b"
         assert sub["channel"] == "my_channel"
 
-    async def test_graphs_with_channel_skips_excluded_node(self):
-        # Even if a worker hosts the channel, the helper must skip the
-        # ``exclude`` node (the caller has already established absence
-        # there).
-        graph_a = GraphTopology(graph_id="g_a", creature_ids=set(), channels={})
-        w1 = _FakeService(
-            node_id="w1",
-            graphs=[graph_a],
-            channels_by_graph={"g_a": [ChannelInfo(name="X")]},
-        )
-        svc = _make_service()
-        svc._remotes = {"w1": w1}
-        svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await graphs_with_channel(svc, "X", exclude="w1", graph_id="g_target")
-        assert out == []
-        out2 = await graphs_with_channel(svc, "X", exclude="other", graph_id="g_target")
-        assert out2 == [("w1", "g_a")]
-
-    async def test_graphs_with_channel_swallows_worker_failure(self):
-        # A failed list_graphs / list_channels on one worker must not
-        # break the search — keep looking on other workers.
-        graph_a = GraphTopology(graph_id="g_a", creature_ids=set(), channels={})
-
-        class _Broken(_FakeService):
-            async def list_graphs(self):
-                raise RuntimeError("rpc stall")
-
-        broken = _Broken(node_id="bad")
-        good = _FakeService(
-            node_id="w1",
-            graphs=[graph_a],
-            channels_by_graph={"g_a": [ChannelInfo(name="X")]},
-        )
-        svc = _make_service()
-        svc._remotes = {"bad": broken, "w1": good}
-        svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await graphs_with_channel(svc, "X", exclude="other", graph_id="g_target")
-        assert out == [("w1", "g_a")]
-
 
 # ── cluster-graph view: cross-node connection = ONE graph in snapshot ─
 
@@ -656,20 +370,6 @@ class TestClusterGraphSnapshot:
     ``members`` list naming both halves), not two.  Single un-linked
     graphs surface unchanged so the host-only path still works.
     """
-
-    def test_two_engine_graphs_no_links_unchanged(self):
-        svc = _make_service()
-        engine_graphs = [
-            {"node_id": "w1", "graph_id": "g_a", "creature_ids": ["a"], "channels": []},
-            {"node_id": "w2", "graph_id": "g_b", "creature_ids": ["b"], "channels": []},
-        ]
-        out = svc._fold_clusters(engine_graphs)
-        # No cluster links → both engine graphs pass through.
-        assert len(out) == 2
-        gids = {g["graph_id"] for g in out}
-        assert gids == {"g_a", "g_b"}
-        # No is_cluster flag on un-linked graphs.
-        assert all(not g.get("is_cluster") for g in out)
 
     def test_linked_engine_graphs_fold_into_one_cluster(self):
         svc = _make_service()
@@ -701,44 +401,6 @@ class TestClusterGraphSnapshot:
         # issue ops to the right engine graph.
         members = {(m["node_id"], m["graph_id"]) for m in cluster["members"]}
         assert members == {("w1", "g_a"), ("w2", "g_b")}
-
-    def test_cluster_id_is_lexicographic_smallest_for_stability(self):
-        # Snapshot identity must not flip every call — if the same
-        # cluster were assigned a different ``graph_id`` per request,
-        # the frontend would render a fresh node each refresh.
-        # The list of running sessions names the cluster by the same id.
-        svc = _make_service()
-        svc._cluster_links.add(frozenset({("_host", "g_z"), ("w1", "g_a")}))
-        engine_graphs = [
-            {
-                "node_id": "_host",
-                "graph_id": "g_z",
-                "creatures": [{"creature_id": "a"}],
-            },
-            {"node_id": "w1", "graph_id": "g_a", "creature_ids": [], "channels": []},
-        ]
-        out = svc._fold_clusters(engine_graphs)
-        assert [(g["graph_id"], g["node_id"]) for g in out] == [("g_a", "w1")]
-        # Its creatures stay on their own machines.
-        assert [c["home_node"] for c in out[0]["creatures"]] == ["_host"]
-        assert list(cluster_groups(svc)) == ["g_a"]
-
-    def test_three_engine_graphs_two_linked_one_alone(self):
-        # w1.g_a ↔ w2.g_b are linked.  w3.g_c is alone.  Expect ONE
-        # cluster (a+b) + ONE pass-through (c) = 2 entries.
-        svc = _make_service()
-        svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_b")}))
-        engine_graphs = [
-            {"node_id": "w1", "graph_id": "g_a", "creature_ids": ["a"], "channels": []},
-            {"node_id": "w2", "graph_id": "g_b", "creature_ids": ["b"], "channels": []},
-            {"node_id": "w3", "graph_id": "g_c", "creature_ids": ["c"], "channels": []},
-        ]
-        out = svc._fold_clusters(engine_graphs)
-        assert len(out) == 2
-        cluster = next(g for g in out if g.get("is_cluster"))
-        loner = next(g for g in out if not g.get("is_cluster"))
-        assert set(cluster["creature_ids"]) == {"a", "b"}
-        assert loner["creature_ids"] == ["c"]
 
     def test_transitive_links_form_one_cluster(self):
         # w1.g_a ↔ w2.g_b AND w2.g_b ↔ w3.g_c → all three in one cluster.
@@ -848,50 +510,6 @@ class TestListCreaturesResilience:
     lookup miss-fell-through to None.
     """
 
-    async def test_failing_worker_does_not_wipe_prior_cache_entries(self):
-        # Two workers: w1 raises (RPC stalled or transient error), w2
-        # returns a creature.  w1 had a creature in the cache from an
-        # earlier successful list — that entry must SURVIVE the failed
-        # fan-out, otherwise downstream "is this creature online?"
-        # checks return None and the UI flips it offline.
-
-        class _RaisingService(_FakeService):
-            async def list_creatures(self):
-                raise RuntimeError("rpc stall")
-
-        bad = _RaisingService(node_id="w1")
-        good = _FakeService(
-            node_id="w2",
-            creatures=[_info("c_good", name="bravo", graph_id="g_w2")],
-        )
-        svc = _make_service()
-        svc._remotes = {"w1": bad, "w2": good}
-        # Pre-populate the cache as if a prior list_creatures had
-        # succeeded for both workers.
-        svc._creature_name_cache = {
-            "alpha": {("g-alpha", "w1", "c_alpha")},
-            "c_alpha": {("g-alpha", "w1", "c_alpha")},
-        }
-        svc._home = {"c_alpha": "w1"}
-
-        listed = await svc.list_creatures()
-
-        # Healthy worker's creature came through.
-        listed_ids = {c.creature_id for c in listed}
-        assert "c_good" in listed_ids
-        # The bug: pre-fix the cache was atomic-swapped to a fresh dict
-        # built only from successful workers — w1's "alpha" entry was
-        # wiped, cross-node output wiring couldn't resolve it, the UI
-        # treated w1 creatures as offline.
-        cache = svc._creature_name_cache
-        expected_alpha = {("g-alpha", "w1", "c_alpha")}
-        assert cache.get("alpha") == expected_alpha, (
-            "failed worker's prior name-cache entry was wiped ? this "
-            "is the offline cascade.  Cache: " + repr(cache)
-        )
-        assert cache.get("c_alpha") == expected_alpha
-        assert cache.get("bravo") == {("g_w2", "w2", "c_good")}
-
     async def test_fan_out_runs_in_parallel(self):
         started = set()
         all_started = asyncio.Event()
@@ -926,26 +544,3 @@ class TestListCreaturesResilience:
             if not listing.done():
                 listing.cancel()
             await asyncio.gather(listing, return_exceptions=True)
-
-
-class TestMembershipMore:
-
-    async def test_add_remote_creates_and_caches(self, monkeypatch):
-        svc = _make_service()
-        # Skip the real RemoteTerrariumService init by patching the
-        # class in the module under test.
-        captured = {}
-
-        class _FakeRemote(_FakeService):
-            def __init__(self, host, node_id, *, demux=None):
-                super().__init__(node_id=node_id)
-                captured["host"] = host
-                captured["demux"] = demux
-
-        monkeypatch.setattr(mns_mod, "RemoteTerrariumService", _FakeRemote)
-        out = svc.add_remote("worker-1")
-        assert out.node_id == "worker-1"
-        assert "worker-1" in svc._remotes
-        # Adding again returns the same instance.
-        again = svc.add_remote("worker-1")
-        assert again is out

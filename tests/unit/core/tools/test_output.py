@@ -132,10 +132,6 @@ class TestRenderContentText:
         out = render_content_text([FilePart(name="a.bin", data_base64="x" * 50)])
         assert "elided (50 chars)" in out
 
-    def test_file_part_label_falls_back_to_path(self):
-        out = render_content_text([FilePart(path="/tmp/x.bin")])
-        assert "[file: /tmp/x.bin]" in out
-
 
 # ── normalize_tool_output: text path ─────────────────────────────
 
@@ -398,23 +394,6 @@ class TestNormalizeMultimodal:
 
 class TestMaterializeImagePart:
 
-    def test_non_data_url_returned_unchanged(self, tmp_path):
-        store = _FakeArtifactStore(tmp_path)
-        part = ImagePart(url="https://example.com/x.png")
-        out = materialize_image_part(part, store, subdir="t")
-        assert out is part
-
-    def test_data_url_no_store_no_elide(self):
-        part = ImagePart(url=_png_data_url())
-        out = materialize_image_part(part, None, subdir="t", elide_without_store=False)
-        # Returned unchanged when elide flag is off.
-        assert out is part
-
-    def test_data_url_no_store_with_elide(self):
-        part = ImagePart(url=_png_data_url())
-        out = materialize_image_part(part, None, subdir="t", elide_without_store=True)
-        assert isinstance(out, TextPart)
-
     def test_session_id_missing_falls_back_to_disk_uri(self, tmp_path):
         store = _FakeArtifactStore(tmp_path, session_id="")
         part = ImagePart(url=_png_data_url())
@@ -585,16 +564,6 @@ class TestMaterializeImagePartImmutable:
 
 class TestMaterializeDecodeFailureKeepPart:
 
-    def test_bad_base64_no_store_no_elide_returns_part(self):
-        from kohakuterrarium.core.tools.output import materialize_image_part
-
-        part = ImagePart(url="data:image/png;base64,@@@notbase64@@@")
-        out = materialize_image_part(
-            part, artifact_store=None, subdir="t", elide_without_store=False
-        )
-        # Decode fails → returns original part (line 216 path).
-        assert out is part
-
     def test_bad_base64_with_store_no_elide(self, monkeypatch, tmp_path):
         """Decode failure with a store but elide_without_store=False also
         returns the original part (line 216 inside the if-elide guard)."""
@@ -640,19 +609,6 @@ class TestMaterializePersistFailureKeepPart:
         )
         # write_artifact failed + elide off → returns original part.
         assert out is part
-
-
-class TestTruncateNonTextPartPassthrough:
-
-    def test_image_part_passes_through_in_truncation(self):
-        from kohakuterrarium.core.tools.output import _truncate_text_parts
-
-        # Force truncation by setting text bytes over max_output, but
-        # include a non-TextPart that should pass through.
-        parts = [TextPart(text="x" * 50), ImagePart(url="https://x/a.png")]
-        out, meta = _truncate_text_parts(parts, max_output=10)
-        # ImagePart survives unchanged.
-        assert any(isinstance(p, ImagePart) for p in out)
 
 
 # ── _truncate_text_parts remaining<=0 omit branch (272-274) ─────

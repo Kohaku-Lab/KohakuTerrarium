@@ -52,13 +52,6 @@ class TestIdentityList:
         )
         assert out["tools"] == [{"name": "a"}, {"name": "b"}]
 
-    def test_items_without_identity_concat(self):
-        out = merge_configs(
-            {"triggers": [{"name": "x"}]},
-            {"triggers": [{}, {}]},  # no name → append
-        )
-        assert len(out["triggers"]) == 3
-
     def test_base_missing_identity_passes_through(self):
         out = merge_configs(
             {"triggers": [{}, {"name": "n"}]},

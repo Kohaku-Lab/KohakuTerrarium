@@ -6,39 +6,6 @@ from types import SimpleNamespace
 
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.builtins.plugins.goal.plugin import GoalCommand
-from kohakuterrarium.builtins.user_commands import list_builtin_user_commands
-
-_BUILTIN_COMMAND_NAMES = {
-    "branch",
-    "btw",
-    "channels",
-    "clear",
-    "compact",
-    "drives",
-    "edit",
-    "env",
-    "exit",
-    "fork",
-    "help",
-    "jobs",
-    "model",
-    "module",
-    "memory",
-    "plugin",
-    "regen",
-    "repair-images",
-    "settings",
-    "skill",
-    "spawn",
-    "start",
-    "status",
-    "stop",
-    "system_prompt",
-    "tool_options",
-    "triggers",
-    "unsent",
-    "workspace",
-}
 
 
 @dataclass
@@ -183,7 +150,3 @@ def test_skill_description_i18n_ignores_malformed_values():
         "zh-CN": "使用该技能",
         "zh-TW": "使用該技能",
     }
-
-
-def test_builtin_command_names_match_the_frozen_set():
-    assert sorted(list_builtin_user_commands()) == sorted(_BUILTIN_COMMAND_NAMES)

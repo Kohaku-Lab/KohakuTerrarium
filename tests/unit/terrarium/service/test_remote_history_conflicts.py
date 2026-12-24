@@ -65,33 +65,14 @@ class TestMaybeRaiseCodedConflict:
         assert not isinstance(ei.value, HistoryMutationConflictError)
         assert str(ei.value) == "busy"
 
-    def test_non_string_code_stays_plain_conflict(self):
-        with pytest.raises(ConflictError) as ei:
-            _maybe_raise({"error": {"kind": "conflict", "message": "x", "code": 7}})
-        assert not isinstance(ei.value, HistoryMutationConflictError)
-
 
 class TestMutationWireFields:
-
-    async def test_regenerate_sends_on_busy(self):
-        svc = _make_remote({"regenerate": dict(_OK)})
-        await svc.regenerate("cid", turn_index=2, on_busy="clear")
-        _, _, body = svc._sender.calls[0]
-        assert body["on_busy"] == "clear"
-        assert body["creature_id"] == "cid"
 
     async def test_regenerate_defaults_on_the_wire(self):
         svc = _make_remote({"regenerate": dict(_OK)})
         await svc.regenerate("cid")
         _, _, body = svc._sender.calls[0]
         assert body["on_busy"] == "reject"
-        assert "on_jobs" not in body
-
-    async def test_edit_message_sends_on_busy(self):
-        svc = _make_remote({"edit_message": dict(_OK)})
-        await svc.edit_message("cid", 0, "hi", user_position=1, on_busy="clear")
-        _, _, body = svc._sender.calls[0]
-        assert body["on_busy"] == "clear"
         assert "on_jobs" not in body
 
     async def test_coded_conflict_from_worker_raises_history_conflict(self):

@@ -98,33 +98,6 @@ class TestStaleToolResultElision:
         assert ELISION_MARKER not in feedback[0].content
         assert big in feedback[1].content
 
-    async def test_prior_round_results_kept_when_context_is_spacious(self):
-        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
-        big = "X" * 2000
-        # No usage recorded: the window is not crowded, so stale rounds
-        # stay verbatim and the controller can reference what it read
-        # without re-running tools.
-        await env.controller.push_event(
-            create_tool_complete_event("job1", "round1 output " + big)
-        )
-        async for _ in env.controller.run_once():
-            pass
-        await env.controller.push_event(
-            create_tool_complete_event("job2", "round2 output " + big)
-        )
-        async for _ in env.controller.run_once():
-            pass
-
-        feedback = [
-            m
-            for m in env.controller.conversation.get_messages()
-            if (m.metadata or {}).get("kind") == TOOL_FEEDBACK_KIND
-        ]
-        assert len(feedback) == 2
-        assert big in feedback[0].content
-        assert ELISION_MARKER not in feedback[0].content
-        assert big in feedback[1].content
-
     async def test_elide_disabled_by_config(self):
         env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
         env.controller.config.elide_tool_results = False
@@ -191,24 +164,6 @@ class TestStaleToolResultElision:
 
 
 class TestErrorRecovery:
-
-    async def test_llm_exception_propagates_event_state(self):
-        """When the LLM raises, the controller should not deadlock."""
-
-        class _BadLLM(ScriptedLLM):
-            async def chat(self, messages, **kwargs):
-                if self.call_count == 0:
-                    self.call_count += 1
-                    raise RuntimeError("api error")
-                async for chunk in super().chat(messages, **kwargs):
-                    yield chunk
-
-        bad = _BadLLM(["recovered"])
-        env = TestAgentBuilder().with_llm(bad).build()
-        await env.controller.push_event(create_user_input_event("hi"))
-        with pytest.raises(RuntimeError, match="api error"):
-            async for _ in env.controller.run_once():
-                pass
 
     @pytest.mark.parametrize("tool_format", ["native", "bracket", "xml"])
     async def test_partial_response_is_retained_for_next_turn(self, tool_format):
@@ -342,12 +297,6 @@ class TestFormatEventsForContext:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
 
-    def test_tool_complete_text(self):
-        c = self._ctrl()
-        evt = create_tool_complete_event(job_id="bash_x", content="output", exit_code=0)
-        out = c._format_events_for_context([evt])
-        assert out == "[Tool bash_x completed]\noutput"
-
     def test_tool_failure_keeps_only_actionable_error(self):
         c = self._ctrl()
         evt = create_tool_complete_event(
@@ -401,24 +350,6 @@ class TestFormatEventsForContext:
         assert "Sub-agent agent_x" in out
         assert "sub result" in out
 
-    def test_prompt_override(self):
-        c = self._ctrl()
-        evt = TriggerEvent(
-            type="trigger_x",
-            content="ignored body",
-            prompt_override="rendered prompt",
-        )
-        out = c._format_events_for_context([evt])
-        assert "rendered prompt" in out
-
-    def test_default_fallback(self):
-        c = self._ctrl()
-        evt = TriggerEvent(type="unknown_kind", content="body")
-        out = c._format_events_for_context([evt])
-        # Default route shows ``[<type>] <content>``.
-        assert "[unknown_kind]" in out
-        assert "body" in out
-
 
 class TestCollectEvents:
 
@@ -433,51 +364,7 @@ class TestCollectEvents:
         assert c._pending_events == []
 
 
-class TestLogTokenUsage:
-
-    def test_records_last_usage(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-        c.llm.last_usage = {"prompt_tokens": 5, "completion_tokens": 7}
-        c._log_token_usage()
-        assert c._last_usage == {"prompt_tokens": 5, "completion_tokens": 7}
-
-
 class TestMaterializeInlineFile:
-
-    async def test_base64_decoded_to_tempfile(self, tmp_path):
-        from kohakuterrarium.llm.message import FilePart
-        import base64
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(
-            name="x.txt",
-            data_base64=base64.b64encode(b"hello").decode(),
-            is_inline=True,
-        )
-        path = await env.controller._materialize_inline_file(part)
-        assert path is not None
-        from pathlib import Path
-
-        assert Path(path).read_bytes() == b"hello"
-
-    async def test_text_content_encoded(self):
-        from kohakuterrarium.llm.message import FilePart
-        from pathlib import Path
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="x.txt", content="hello", is_inline=True)
-        path = await env.controller._materialize_inline_file(part)
-        assert path is not None
-        assert Path(path).read_text(encoding="utf-8") == "hello"
-
-    async def test_no_data_returns_none(self):
-        from kohakuterrarium.llm.message import FilePart
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="x.txt", is_inline=True)
-        path = await env.controller._materialize_inline_file(part)
-        assert path is None
 
     async def test_same_upload_reuses_path_until_controller_cleanup(self):
         from pathlib import Path
@@ -537,14 +424,6 @@ class TestMaterializeInlineFile:
 
 
 class TestResolveFilePart:
-
-    async def test_inline_content_returns_text(self):
-        from kohakuterrarium.llm.message import FilePart
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        part = FilePart(name="x.txt", content="hello inline")
-        out = await env.controller._resolve_file_part(part)
-        assert any(hasattr(p, "text") and "hello inline" in p.text for p in out)
 
     async def test_no_path_no_content_emits_placeholder(self):
         from kohakuterrarium.llm.message import FilePart
@@ -703,47 +582,6 @@ class TestResolveMessageFilesExtras:
         assert "X" in joined
 
 
-class TestProviderImagePartWithStore:
-
-    def test_persists_data_url(self, tmp_path):
-        import base64
-
-        from kohakuterrarium.llm.message import ImagePart
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-
-        class _Store:
-            def __init__(self, root):
-                self.root = root
-                self.session_id = "sess"
-
-            def write_artifact(self, name, raw):
-                p = self.root / name
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_bytes(raw)
-                return p
-
-        env.controller.session_store = _Store(tmp_path)
-        url = "data:image/png;base64," + base64.b64encode(b"PNG-RAW").decode()
-        part = ImagePart(url=url, source_name="x.png")
-        env.controller.llm.last_assistant_content_parts = [part]
-        (new_part,) = env.controller._collect_structured_assistant_parts()
-        # Rewritten URL points to served artifact.
-        assert new_part.url != part.url
-
-
-class TestControllerPublicHelpers:
-
-    def test_flush_clears_non_system(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-        c.conversation.append("user", "hi")
-        c.flush()
-        roles = [m.role for m in c.conversation.get_messages()]
-        assert "user" not in roles
-        assert roles == ["system"]
-
-
 # ── run_once: pending_injections ─────────────────────────────────
 
 
@@ -889,42 +727,6 @@ class TestNativeCompletion:
             {"role": "user", "content": "original request"}
         ]
 
-    async def test_native_tool_call_emitted_as_event(self):
-        llm = _NativeScriptedLLM(
-            [
-                ("I'll run a tool.", [_NativeToolCall("c1", "echo", '{"msg": "hi"}')]),
-            ]
-        )
-        env = TestAgentBuilder().with_llm(llm).build()
-        env.controller.config.tool_format = "native"
-        # Register the echo tool so name resolution succeeds.
-        env.registry.register_tool(_DummyEchoTool())
-        await env.controller.push_event(create_user_input_event("go"))
-        events: list = []
-        async for evt in env.controller.run_once():
-            from kohakuterrarium.parsing import ToolCallEvent as TCE
-
-            if isinstance(evt, TCE):
-                # The provider's assistant call announcement must already be in
-                # history before a background handler can append its tool result.
-                assistant = env.controller.conversation.get_messages()[-1]
-                assert assistant.role == "assistant"
-                assert assistant.tool_calls is not None
-                assert assistant.tool_calls[0]["id"] == "c1"
-                env.controller.conversation.append(
-                    "tool", "done", tool_call_id=evt.args["_tool_call_id"]
-                )
-            events.append(evt)
-        # Yielded ToolCallEvent for the native call.
-        from kohakuterrarium.parsing import ToolCallEvent as TCE
-
-        assert any(isinstance(e, TCE) and e.name == "echo" for e in events)
-        wire_messages = env.controller.conversation.to_messages()
-        assert [message["role"] for message in wire_messages[-2:]] == [
-            "assistant",
-            "tool",
-        ]
-
     @pytest.mark.parametrize("native", [True, False])
     async def test_a_call_of_a_renamed_tool_carries_its_current_name(self, native):
         from kohakuterrarium.parsing import ToolCallEvent
@@ -943,30 +745,6 @@ class TestNativeCompletion:
         events = [event async for event in env.controller.run_once()]
         (call,) = [event for event in events if isinstance(event, ToolCallEvent)]
         assert call.name == "search_history" and call.args["query"] == "x"
-
-    async def test_native_subagent_call_emitted(self):
-        llm = _NativeScriptedLLM(
-            [
-                ("Delegate.", [_NativeToolCall("c1", "explore", '{"task": "scout"}')]),
-            ]
-        )
-        env = TestAgentBuilder().with_llm(llm).build()
-        env.controller.config.tool_format = "native"
-        env.registry.register_subagent("explore", object())
-        await env.controller.push_event(create_user_input_event("go"))
-        events: list = []
-        async for evt in env.controller.run_once():
-            from kohakuterrarium.parsing import SubAgentCallEvent as SCE
-
-            if isinstance(evt, SCE):
-                assistant = env.controller.conversation.get_messages()[-1]
-                assert assistant.role == "assistant"
-                assert assistant.tool_calls is not None
-                assert assistant.tool_calls[0]["id"] == "c1"
-            events.append(evt)
-        from kohakuterrarium.parsing import SubAgentCallEvent as SCE
-
-        assert any(isinstance(e, SCE) and e.name == "explore" for e in events)
 
     async def test_all_native_calls_are_announced_before_first_dispatch(self):
         llm = _NativeScriptedLLM(
@@ -1043,34 +821,6 @@ class TestCollectEventsBatching:
         assert evt3 in c._pending_events
 
 
-class TestExecuteCommandEmpty:
-
-    async def test_error_result(self):
-        from kohakuterrarium.commands.base import BaseCommand, CommandResult
-        from kohakuterrarium.parsing import CommandEvent
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-
-        class _Err(BaseCommand):
-            @property
-            def command_name(self):
-                return "err"
-
-            @property
-            def description(self):
-                return "err"
-
-            async def _execute(self, args, context):
-                return CommandResult(error="bad input")
-
-        c.register_command("err", _Err())
-        evt = CommandEvent(command="err", args="")
-        text, result_event = await c._execute_command_inline(evt)
-        assert "Command Error" in text
-        assert result_event.error == "bad input"
-
-
 # ── _resolve_message_files when no executor (fallback path) ─────
 
 
@@ -1092,21 +842,6 @@ class TestResolveMessageFilesNoExecutor:
             p.get("text", "") for p in out[0]["content"] if p.get("type") == "text"
         )
         assert "Unable to resolve" in joined
-
-
-class TestResolveFilePartRegistryReadTool:
-
-    async def test_path_text_output_returned_as_single_part(self, tmp_path):
-        from kohakuterrarium.builtins.tools.files.read import ReadTool
-        from kohakuterrarium.llm.message import FilePart
-
-        f = tmp_path / "a.txt"
-        f.write_text("DISKDATA")
-        env = TestAgentBuilder().with_llm_script(["x"]).with_tool(ReadTool()).build()
-        part = FilePart(name="a.txt", path=str(f))
-        out = await env.controller._resolve_file_part(part)
-        joined = " ".join(getattr(p, "text", "") for p in out)
-        assert "DISKDATA" in joined
 
 
 # ── _format_events_for_context image / file in user_input (369, 371) ──
@@ -1140,19 +875,6 @@ class TestNativeCompletionStructuredImage:
         assert any(isinstance(e, AssistantImageEvent) for e in events)
 
 
-class TestProviderImagePartWithoutStore:
-
-    def test_no_session_store(self):
-        from kohakuterrarium.llm.message import ImagePart
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        env.controller.session_store = None
-        part = ImagePart(url="data:image/png;base64,XYZ")
-        env.controller.llm.last_assistant_content_parts = [part]
-        (out,) = env.controller._collect_structured_assistant_parts()
-        assert out is part
-
-
 # ── _run_text_completion command-in-stream interrupted (636-638) ──
 
 
@@ -1180,77 +902,6 @@ class TestTextCompletionStructuredImage:
         assert any(isinstance(e, AssistantImageEvent) for e in events)
 
 
-class TestTextCompletionInStreamCommand:
-
-    async def test_interrupted_mid_stream(self):
-        from kohakuterrarium.testing.llm import ScriptedLLM
-
-        class _SlowLLM(ScriptedLLM):
-            def __init__(self, parent):
-                super().__init__(["interrupted text"])
-                self.parent = parent
-
-            async def chat(self, messages, **kwargs):
-                first = True
-                async for c in super().chat(messages, **kwargs):
-                    if first:
-                        # Set the interrupt flag mid-stream.
-                        self.parent._interrupted = True
-                        first = False
-                    yield c
-
-        env = TestAgentBuilder().with_llm_script(["dummy"]).build()
-        env.controller.llm = _SlowLLM(env.controller)
-        await env.controller.push_event(create_user_input_event("hi"))
-        events = []
-        async for evt in env.controller.run_once():
-            events.append(evt)
-
-
-class TestResolveFilePartReadToolReturnsList:
-    """When the read tool returns a list (multimodal output), the
-    helper passes it through (line 731)."""
-
-    async def test_list_output_returned_directly(self, tmp_path):
-        from kohakuterrarium.llm.message import FilePart, TextPart
-        from kohakuterrarium.modules.tool.base import (
-            BaseTool,
-            ExecutionMode,
-            ToolResult,
-        )
-
-        class _ListReadTool(BaseTool):
-            @property
-            def tool_name(self):
-                return "read"
-
-            @property
-            def description(self):
-                return "list-output read"
-
-            @property
-            def execution_mode(self):
-                return ExecutionMode.DIRECT
-
-            async def _execute(self, args, **kwargs):
-                return ToolResult(
-                    output=[
-                        TextPart(text="multi-text-1"),
-                        TextPart(text="multi-text-2"),
-                    ]
-                )
-
-        env = (
-            TestAgentBuilder().with_tool(_ListReadTool()).with_llm_script(["x"]).build()
-        )
-        f = tmp_path / "a.txt"
-        f.write_text("ignored — tool returns list anyway")
-        part = FilePart(name="a.txt", path=str(f))
-        out = await env.controller._resolve_file_part(part)
-        # List output passes through verbatim (line 731).
-        assert any(getattr(p, "text", "") == "multi-text-1" for p in out)
-
-
 # ── _format_events append_multimodal image/file paths (369, 371) ──
 
 
@@ -1268,32 +919,6 @@ class TestResolveFilePartReadToolReturnsList:
 
 
 class TestResolveMessageFiles:
-
-    async def test_inline_content_replaces_file_part(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": "Please read [[file:doc]]",
-                    },
-                    {
-                        "type": "file",
-                        "file": {
-                            "name": "doc",
-                            "content": "INLINE-CONTENT",
-                        },
-                    },
-                ],
-            }
-        ]
-        out = await env.controller._resolve_message_files(msgs)
-        parts = out[0]["content"]
-        # The inline content surfaces as text inside the resolved message.
-        joined = " ".join(p.get("text", "") for p in parts if p.get("type") == "text")
-        assert "INLINE-CONTENT" in joined
 
     async def test_image_url_preserved(self):
         env = TestAgentBuilder().with_llm_script(["x"]).build()

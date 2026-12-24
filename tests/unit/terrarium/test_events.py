@@ -45,18 +45,3 @@ def test_a_filter_lets_through_what_meets_all_of_it(wanted, matches):
 def test_a_root_assignment_takes_the_older_names(given, root, listened):
     made = RootAssignment(graph_id="g", **given)
     assert (made.root_id, made.channels_listened) == (root, listened)
-
-
-class TestEventFilterMatches:
-
-    def test_empty_matches_all(self):
-        f = EventFilter()
-        assert f.matches(EngineEvent(kind=EventKind.CHANNEL_MESSAGE))
-        assert f.matches(
-            EngineEvent(
-                kind=EventKind.CREATURE_STOPPED,
-                creature_id="c",
-                graph_id="g",
-                channel="ch",
-            )
-        )

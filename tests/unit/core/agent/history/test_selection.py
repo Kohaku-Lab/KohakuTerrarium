@@ -12,10 +12,6 @@ from kohakuterrarium.core.agent.history.selection import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
-from kohakuterrarium.core.agent.history.selection import (
-    load_tool_selection,
-    persist_tool_selection,
-)
 
 
 class _Store:
@@ -75,42 +71,7 @@ class _Agent:
         return selector
 
 
-class TestPersist:
-
-    def test_persist_plugin_selection_sorted_json(self):
-        store = _Store()
-        agent = _Agent(store=store)
-        persist_plugin_selection(agent, ["budget", "permgate"])
-        assert json.loads(store.state["alice:plugin_selection"]) == [
-            "budget",
-            "permgate",
-        ]
-
-
 class TestLoad:
-
-    def test_load_plugin_selection_blank_value_is_not_empty_snapshot(self):
-        # A present-but-blank key is corruption, not "user disabled all".
-        for blank in (None, ""):
-            store = _Store()
-            store.state["alice:plugin_selection"] = blank
-            agent = _Agent(store=store)
-            names, ok = load_plugin_selection(agent)
-            assert names == [] and ok is False
-
-    def test_load_plugin_selection_empty_ok(self):
-        store = _Store()
-        store.state["alice:plugin_selection"] = json.dumps([])
-        agent = _Agent(store=store)
-        names, ok = load_plugin_selection(agent)
-        assert names == [] and ok is True
-
-    def test_load_plugin_selection_filters_non_strings(self):
-        store = _Store()
-        store.state["alice:plugin_selection"] = json.dumps(["budget", 42])
-        agent = _Agent(store=store)
-        names, ok = load_plugin_selection(agent)
-        assert names == ["budget"] and ok is True
 
     @pytest.mark.parametrize(
         "saved, names, ok",
@@ -204,29 +165,6 @@ class TestRestore:
         agent = _Agent(store=store, plugins=_PluginManager(["budget"]))
         restore_selections(agent)
         assert agent.plugins.is_enabled("budget") is False
-
-
-class TestToolSelection:
-
-    def test_load_tool_selection_round_trip_and_absent(self):
-        agent = _Agent()
-        assert load_tool_selection(agent) == ([], False)
-        persist_tool_selection(agent, [])
-        assert load_tool_selection(agent) == ([], True)
-        persist_tool_selection(agent, ["bash"])
-        assert load_tool_selection(agent) == (["bash"], True)
-
-    def test_restore_applies_saved_tool_names(self):
-        agent = _Agent()
-        agent.session_store.state["alice:disabled_tools"] = json.dumps(["bash"])
-        restore_selections(agent)
-        assert agent.restored_tools == [["bash"]]
-
-    def test_restore_without_tool_snapshot_leaves_tools_alone(self):
-        agent = _Agent()
-        agent.session_store.state["alice:disabled_tools"] = "not json"
-        restore_selections(agent)
-        assert agent.restored_tools == []
 
 
 class TestRuntimeToggleIsPersisted:

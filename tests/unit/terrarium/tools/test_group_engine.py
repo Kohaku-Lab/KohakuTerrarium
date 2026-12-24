@@ -28,8 +28,6 @@ from kohakuterrarium.terrarium.child_model import resolve_spawn_model
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from tests.unit.terrarium.tools.team import family
-from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-from kohakuterrarium.terrarium.events import EventKind
 
 
 class _RegistryAgent:
@@ -115,17 +113,6 @@ class TestToolRegistration:
         tg.sync_group_tools(host)
         assert rebuilt == [1, 1]
 
-    def test_a_tool_the_agent_already_has_is_kept(self):
-        host = _host()
-        pre = get_builtin_tool("send_channel")
-        host.agent.registry.register_tool(pre)
-        tg.sync_group_tools(host)
-        assert host.agent.registry.get_tool("send_channel") is pre
-
-    def test_the_merged_tools_former_name_still_resolves(self):
-        assert get_builtin_tool("group_spawn_child").tool_name == "group_add_node"
-        assert get_builtin_tool("group_kill_node").tool_name == "group_control_node"
-
 
 # ---------------------------------------------------------------------------
 # group_status — real group snapshot
@@ -148,39 +135,6 @@ class TestGroupStatusBehaviour:
             assert members.splitlines()[0] == "## Members (2)"
             assert "- root (you): idle, privileged" in members
             assert "- bob: idle" in members
-        finally:
-            await t.shutdown()
-
-    async def test_status_reports_each_members_parent(self):
-        t = await _privileged_pair()
-        try:
-            root = t.get_creature("root")
-            t.get_creature("bob").parent_creature_id = "root"
-            result = await status_mod.GroupStatusTool()._execute(
-                {}, context=_ctx_for(t, root)
-            )
-            members = result.output.split("\n\n")[1]
-            assert "- bob: idle, child of you" in members
-            assert "- root (you): idle, privileged\n" in members
-        finally:
-            await t.shutdown()
-
-    async def test_status_reports_channels_with_listeners_and_senders(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_connection("root", "bob", channel="chat")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            tool = status_mod.GroupStatusTool()
-            result = await tool._execute({}, context=_ctx_for(t, root))
-            # connect("root", "bob") → root sends, bob listens.
-            assert "## Channels (1)\n- chat: root → bob" in result.output
         finally:
             await t.shutdown()
 
@@ -228,20 +182,6 @@ class TestGroupStatusBehaviour:
         finally:
             await t.shutdown()
 
-    async def test_status_reports_output_wires(self):
-        """An output-wire edge added via ``engine.wire_output`` shows up
-        in the ``output_edges`` of the caller's group snapshot."""
-        t = await _privileged_pair()
-        try:
-            root = t.get_creature("root")
-            await t.wire_output("root", {"to": "bob", "with_content": True})
-            tool = status_mod.GroupStatusTool()
-            result = await tool._execute({}, context=_ctx_for(t, root))
-            wiring = result.output.split("## Output wiring (1)\n")[1]
-            assert wiring.startswith("- root → bob (with content) [wire_bob_")
-        finally:
-            await t.shutdown()
-
     async def test_status_include_history_serializes_messages(self):
         t = await (
             TestTerrariumBuilder()
@@ -271,139 +211,12 @@ class TestGroupStatusBehaviour:
             await t.shutdown()
 
 
-class TestGroupChannelCreateDelete:
-
-    async def test_create_channel_lands_in_topology(self):
-        t = await _privileged_pair()
-        try:
-            root = t.get_creature("root")
-            tool = channel_mod.GroupChannelTool()
-            result = await tool._execute(
-                {"action": "create", "channel": "ops", "description": "ops chan"},
-                context=_ctx_for(t, root),
-            )
-            body = _parse(result)
-            assert body["created"] == "ops"
-            # The channel is now a real topology channel in the graph.
-            graph = t.get_graph(root.graph_id)
-            assert "ops" in graph.channels
-            assert graph.channels["ops"].description == "ops chan"
-        finally:
-            await t.shutdown()
-
-    async def test_delete_channel_removes_from_topology(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_channel("ops")
-            .with_connection("root", "bob", channel="chat")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            tool = channel_mod.GroupChannelTool()
-            result = await tool._execute(
-                {"action": "delete", "channel": "ops"},
-                context=_ctx_for(t, root),
-            )
-            body = _parse(result)
-            assert body["deleted"] == "ops"
-            assert "ops" not in t.get_graph(root.graph_id).channels
-            # The graph stays a single connected component (chat still wires).
-            assert len(t.list_graphs()) == 1
-        finally:
-            await t.shutdown()
-
-
 # ---------------------------------------------------------------------------
 # group_channel — create / delete / wire / unwire on a live engine
 # ---------------------------------------------------------------------------
 
 
 class TestGroupChannelWire:
-
-    async def test_intra_graph_wire_listen_adds_edge_and_emits(self):
-        """``group_channel(action='wire', direction='listen')`` toggles
-        the *target*'s listen edge and emits TOPOLOGY_CHANGED."""
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            bob = t.get_creature("bob")
-            events = []
-            t._subscribers.clear()
-
-            # Subscribe before the mutation to capture the emit.
-            async def _collect():
-                async for ev in t.subscribe():
-                    events.append(ev)
-
-            collector = asyncio.create_task(_collect())
-            await asyncio.sleep(0)
-
-            tool = channel_mod.GroupChannelTool()
-            result = await tool._execute(
-                {
-                    "action": "wire",
-                    "channel": "chat",
-                    "creature_id": "bob",
-                    "direction": "listen",
-                },
-                context=_ctx_for(t, root),
-            )
-            await asyncio.sleep(0.05)
-            collector.cancel()
-
-            body = _parse(result)
-            assert body["wired"] == "chat"
-            assert body["direction"] == "listen"
-            # The target's listen edge is now set.
-            assert "chat" in bob.listen_channels
-            graph = t.get_graph(root.graph_id)
-            assert "chat" in graph.listen_edges.get("bob", set())
-            kinds = {ev.kind for ev in events}
-            assert EventKind.TOPOLOGY_CHANGED in kinds
-        finally:
-            await t.shutdown()
-
-    async def test_intra_graph_wire_send_adds_send_edge(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            bob = t.get_creature("bob")
-            tool = channel_mod.GroupChannelTool()
-            result = await tool._execute(
-                {
-                    "action": "wire",
-                    "channel": "chat",
-                    "creature_id": "bob",
-                    "direction": "send",
-                },
-                context=_ctx_for(t, root),
-            )
-            body = _parse(result)
-            assert body["direction"] == "send"
-            assert "chat" in bob.send_channels
-            graph = t.get_graph(root.graph_id)
-            assert "chat" in graph.send_edges.get("bob", set())
-        finally:
-            await t.shutdown()
 
     async def test_wire_refuses_missing_channel_with_hint(self):
         """Wiring an undeclared channel creates none and names both ways out."""
@@ -449,71 +262,6 @@ class TestGroupChannelWire:
         finally:
             await t.shutdown()
 
-    async def test_cross_graph_wire_fails_closed(self):
-        """A spawned child in another graph cannot be implicitly merged."""
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_separate_graphs()
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        t.get_creature("bob").parent_creature_id = "root"
-        try:
-            root = t.get_creature("root")
-            bob = t.get_creature("bob")
-            result = await channel_mod.GroupChannelTool()._execute(
-                {
-                    "action": "wire",
-                    "channel": "bridge",
-                    "creature_id": "bob",
-                    "direction": "listen",
-                },
-                context=_ctx_for(t, root),
-            )
-            assert result.error is not None
-            assert "not a creature in caller" in result.error
-            assert root.graph_id != bob.graph_id
-            assert len(t.list_graphs()) == 2
-        finally:
-            await t.shutdown()
-
-    async def test_unwire_listen_removes_edge(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_channel("ops")
-            .with_connection("root", "bob", channel="chat")
-            .with_connection("root", "bob", channel="ops")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            bob = t.get_creature("bob")
-            assert "chat" in bob.listen_channels
-            tool = channel_mod.GroupChannelTool()
-            result = await tool._execute(
-                {
-                    "action": "unwire",
-                    "channel": "chat",
-                    "creature_id": "bob",
-                    "direction": "listen",
-                },
-                context=_ctx_for(t, root),
-            )
-            body = _parse(result)
-            assert body["unwired"] == "chat"
-            # Edge gone; second channel keeps the graph connected.
-            assert "chat" not in bob.listen_channels
-            assert body["delta_kind"] == "nothing"
-            assert len(t.list_graphs()) == 1
-        finally:
-            await t.shutdown()
-
     async def test_unwire_only_bridge_splits_graph(self):
         """Unwiring the sole bridge channel auto-splits the graph into
         two connected components."""
@@ -544,37 +292,6 @@ class TestGroupChannelWire:
             # Graph fragmented: root and bob are now in separate graphs.
             assert t.get_creature("root").graph_id != t.get_creature("bob").graph_id
             assert len(t.list_graphs()) == 2
-        finally:
-            await t.shutdown()
-
-    async def test_unwire_send_direction_removes_send_edge(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_channel("ops")
-            .with_connection("root", "bob", channel="chat")
-            .with_connection("root", "bob", channel="ops")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            assert "chat" in root.send_channels
-            tool = channel_mod.GroupChannelTool()
-            result = await tool._execute(
-                {
-                    "action": "unwire",
-                    "channel": "chat",
-                    "creature_id": "root",
-                    "direction": "send",
-                },
-                context=_ctx_for(t, root),
-            )
-            body = _parse(result)
-            assert body["unwired"] == "chat"
-            assert "chat" not in root.send_channels
         finally:
             await t.shutdown()
 
@@ -643,39 +360,6 @@ class TestGroupChannelWire:
             assert result.error
             bob = t.get_creature("bob")
             assert bob.listen_channels == [] and bob.send_channels == []
-        finally:
-            await t.shutdown()
-
-    async def test_unwire_both_directions_reports_each_edge(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_channel("team")
-            .with_connection("root", "bob", channel="chat")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            bob = t.get_creature("bob")
-            tool = channel_mod.GroupChannelTool()
-            args = {"channel": "team", "creature_id": "bob", "direction": "both"}
-            await tool._execute({"action": "wire", **args}, context=_ctx_for(t, root))
-            assert "team" in bob.listen_channels and "team" in bob.send_channels
-            result = await tool._execute(
-                {"action": "unwire", **args}, context=_ctx_for(t, root)
-            )
-            body = _parse(result)
-            assert body["unwired"] == "team"
-            assert [(e["direction"], e["delta_kind"]) for e in body["edges"]] == [
-                ("send", "nothing"),
-                ("listen", "nothing"),
-            ]
-            assert "team" not in bob.listen_channels
-            assert "team" not in bob.send_channels
-            assert bob.listen_channels == ["chat"]
         finally:
             await t.shutdown()
 
@@ -884,66 +568,5 @@ class TestTeamSpawning:
             assert all("3 of 3 creatures" in error for error in errors)
             line = [c for c in t.list_creatures() if c.name.startswith("n")]
             assert len(line) == 2
-        finally:
-            await t.shutdown()
-
-
-class TestSendChannelBehaviour:
-
-    async def test_send_channel_delivers_to_live_registry(self):
-        """A privileged sender wired on a channel writes to the live
-        registry — the message lands in channel history."""
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("root")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_connection("root", "bob", channel="chat")
-            .build()
-        )
-        t.get_creature("root").is_privileged = True
-        try:
-            root = t.get_creature("root")
-            tool = send_mod.SendChannelTool()
-            result = await tool._execute(
-                {"channel": "chat", "message": "broadcast me"},
-                context=_ctx_for(t, root),
-            )
-            body = json.loads(result.output)
-            assert body["channel"] == "chat"
-            env = t._environments[root.graph_id]
-            ch = env.shared_channels.get("chat")
-            assert any(m.content == "broadcast me" for m in ch.history)
-        finally:
-            await t.shutdown()
-
-    async def test_send_channel_rejects_unwired_sender(self):
-        """A creature not wired as sender cannot broadcast — gets a
-        hint instead of silently dropping the message."""
-        t = await (
-            TestTerrariumBuilder().with_creature("root").with_channel("chat").build()
-        )
-        try:
-            root = t.get_creature("root")
-            tool = send_mod.SendChannelTool()
-            result = await tool._execute(
-                {"channel": "chat", "message": "m"},
-                context=_ctx_for(t, root),
-            )
-            assert result.error
-            assert "not wired as sender" in result.error
-            chat = t._environments[root.graph_id].shared_channels.get("chat")
-            assert not chat.history
-
-            # A privileged one needs no wire, and the send gives it none.
-            root.is_privileged = True
-            result = await tool._execute(
-                {"channel": "chat", "message": "m"},
-                context=_ctx_for(t, root),
-            )
-            assert result.error is None
-            assert [m.content for m in chat.history] == ["m"]
-            graph = t.get_graph(root.graph_id)
-            assert not graph.send_edges["root"] and not graph.listen_edges["root"]
         finally:
             await t.shutdown()

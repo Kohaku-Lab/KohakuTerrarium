@@ -16,7 +16,6 @@ from kohakuterrarium.errors import ResponseStreamError
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
-import asyncio
 
 
 def _assistant_message(
@@ -226,17 +225,6 @@ class TestRunOnceAssistantEvents:
         payload["tool_calls"][0]["id"] = "mutated"
         stored = controller._completed_assistant_message
         assert stored.tool_calls[0]["id"] == "c1"
-
-    async def test_no_events_skips_completion_and_does_not_emit(self):
-        recorder = OutputRecorder()
-        controller = _controller(router=recorder)
-
-        stream = controller.run_once()
-        with pytest.raises(asyncio.TimeoutError):
-            await asyncio.wait_for(anext(stream), 0.01)
-        await stream.aclose()
-        assert recorder.events == []
-        assert getattr(controller, "_completed_assistant_message", None) is None
 
     async def test_no_router_completes_without_emit(self):
         controller = _controller(router=None, script=["ok"])

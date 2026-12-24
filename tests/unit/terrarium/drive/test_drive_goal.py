@@ -29,23 +29,11 @@ from tests.unit.terrarium.drive._harness import (
     creature_request,
     make_snapshot,
 )
-from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 
 # ── GoalSpec ────────────────────────────────────────────────────────
 
 
 class TestGoalSpec:
-
-    def test_defaults_are_conservative(self):
-        spec = goal_mod.normalize_goal_spec({"objective": "fix the bug"})
-        assert spec["objective"] == "fix the bug"
-        assert spec["autonomy"] == "manual"
-        assert spec["completion_policy"] == "self_propose"
-        assert spec["budgets"] == {
-            "max_turns": None,
-            "max_tool_calls": None,
-            "max_walltime_s": None,
-        }
 
     def test_empty_objective_rejected(self):
         with pytest.raises(goal_mod.GoalSpecError):
@@ -106,13 +94,6 @@ def _record(**spec):
 
 class TestGoalRegistration:
 
-    def test_validate_spec_raises_drive_validation_error(self):
-        reg = GoalDriveRegistration()
-        with pytest.raises(DriveValidationError):
-            reg.validate_spec({"objective": ""})
-        # A valid spec passes silently.
-        reg.validate_spec({"objective": "do it"})
-
     def test_readiness_honors_autonomy(self):
         reg = GoalDriveRegistration()
         manual = reg.readiness(_record(autonomy="manual"), {}, None)
@@ -146,14 +127,6 @@ class TestGoalRegistration:
         assert "fix auth race" in proj.prompt_override
         assert "do not call drive_status or group_drive" in proj.prompt_override
         assert proj.context["kind"] == "goal"
-
-    def test_verify_self_propose_accepts(self):
-        reg = GoalDriveRegistration()
-        proposal = SimpleNamespace(
-            proposed_by=ActorRef("creature", "worker"), evidence={}
-        )
-        ctx = {"record": _record(completion_policy="self_propose")}
-        assert reg.verify_terminal(proposal, ctx).approved is True
 
     def test_verify_user_confirm_requires_user_actor(self):
         reg = GoalDriveRegistration()

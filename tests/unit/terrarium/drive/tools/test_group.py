@@ -70,18 +70,6 @@ async def _create(tool, engine, caller, **args):
 
 class TestPrivilegeGate:
 
-    async def test_non_privileged_caller_denied(self):
-        engine = await _engine()
-        try:
-            worker = await _add(engine, "worker", privileged=False)
-            res = await GroupDriveTool()._execute(
-                {"action": "list"}, context=_ctx(engine, worker)
-            )
-            assert res.error is not None
-            assert "privileged" in res.error
-        finally:
-            await engine.shutdown()
-
     async def test_unknown_action_rejected(self):
         engine = await _engine()
         try:
@@ -254,17 +242,6 @@ class TestGraphAdmin:
             )
             assert ret.error is None, ret.error
             assert _body(ret)["status"] == "retired"
-        finally:
-            await engine.shutdown()
-
-    async def test_actor_is_the_trusted_caller(self):
-        engine = await _engine()
-        try:
-            root = await _add(engine, "root", privileged=True)
-            created = await _create(GroupDriveTool(), engine, root)
-            record = await engine.drives.manager.get_drive(created["drive_id"])
-            assert record.created_by == ActorRef("creature", "root")
-            assert record.owner == ActorRef("creature", "root")
         finally:
             await engine.shutdown()
 

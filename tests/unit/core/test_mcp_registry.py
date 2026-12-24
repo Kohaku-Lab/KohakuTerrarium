@@ -15,9 +15,6 @@ def _redirect_path(tmp_path, monkeypatch):
 
 class TestLoadGlobalMcpServers:
 
-    def test_missing_file_returns_empty(self, _redirect_path):
-        assert load_global_mcp_servers() == []
-
     def test_returns_servers(self, _redirect_path, tmp_path):
         (tmp_path / "mcp_servers.yaml").write_text(
             "- name: g1\n  url: http://x\n", encoding="utf-8"

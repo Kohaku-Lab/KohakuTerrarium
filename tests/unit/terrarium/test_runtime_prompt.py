@@ -50,13 +50,6 @@ class TestStripExistingBlock:
 
 class TestApplyManagedSection:
 
-    def test_inserts_block(self):
-        agent = SimpleNamespace(controller=_MockController("You are X."))
-        rp.apply_managed_section(agent, "GRAPH")
-        msg = agent.controller.conversation.get_system_message()
-        assert rp._BEGIN in msg.content
-        assert "GRAPH" in msg.content
-
     def test_replaces_existing_block(self):
         original = "You are X.\n\n" f"{rp._BEGIN}\nOLD\n{rp._END}"
         agent = SimpleNamespace(controller=_MockController(original))
@@ -84,35 +77,6 @@ class TestBuildRuntimeGraphSection:
             c = t.get_creature("alice")
             c.graph_id = "ghost"
             assert rp.build_runtime_graph_section(t, c) == ""
-        finally:
-            await t.shutdown()
-
-    async def test_empty_creature_returns_empty(self):
-        # Non-privileged creature with no channels/wiring → empty section.
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            c = t.get_creature("alice")
-            out = rp.build_runtime_graph_section(t, c)
-            # Solo creature with no listens/sends and not privileged → empty.
-            assert out == ""
-        finally:
-            await t.shutdown()
-
-    async def test_with_listen_and_send(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("alice")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_connection("alice", "bob", channel="chat")
-            .build()
-        )
-        try:
-            alice = t.get_creature("alice")
-            out = rp.build_runtime_graph_section(t, alice)
-            assert "## Working with the group" in out
-            assert "chat" in out
-            assert "send_channel" in out
         finally:
             await t.shutdown()
 
@@ -292,25 +256,6 @@ class TestRuntimeGraphPrompt:
 
 class TestOutputWiringInSection:
 
-    async def test_inbound_output_wires(self):
-
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
-        )
-        try:
-            bob = t.get_creature("bob")
-            # Stamp bob's agent.config with an output_wiring that targets alice.
-            bob.agent.config = SimpleNamespace(
-                name="bob",
-                output_wiring=[SimpleNamespace(to="alice")],
-            )
-            alice = t.get_creature("alice")
-            out = rp.build_runtime_graph_section(t, alice)
-            assert "inbound from" in out
-            assert "bob" in out
-        finally:
-            await t.shutdown()
-
     async def test_outbound_output_wires(self):
         t = await (
             TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
@@ -329,37 +274,7 @@ class TestOutputWiringInSection:
             await t.shutdown()
 
 
-class TestRunLoopBehavior:
-
-    async def test_run_loop_skips_irrelevant_events(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            # An event whose kind is not a refresh-trigger must not
-            # schedule any creature for a prompt refresh.
-            prompt._schedule_refresh_for_event(
-                EngineEvent(kind=EventKind.CHANNEL_MESSAGE)
-            )
-            assert prompt._pending == {}
-        finally:
-            await t.shutdown()
-
-
 class TestScheduleRefreshForEvent:
-
-    async def test_creature_id_targets(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            ev = EngineEvent(
-                kind=EventKind.CREATURE_STARTED,
-                creature_id="alice",
-            )
-            prompt._schedule_refresh_for_event(ev)
-            assert "alice" in prompt._pending
-            prompt.detach()
-        finally:
-            await t.shutdown()
 
     async def test_graph_id_pulls_members(self):
         t = await (

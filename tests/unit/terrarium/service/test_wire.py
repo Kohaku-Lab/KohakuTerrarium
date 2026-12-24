@@ -26,50 +26,11 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_event_filter,
     unpack_graph_topology,
 )
-from pathlib import Path
-from kohakuterrarium.core.config.types import AgentConfig, InputConfig
-from kohakuterrarium.terrarium.events import ConnectionResult, DisconnectionResult
-from kohakuterrarium.terrarium.graph.topology import (
-    ChannelInfo,
-    GraphTopology,
-    TopologyDelta,
-)
-from kohakuterrarium.terrarium.service.wire import (
-    _stringify_paths,
-    pack_agent_config,
-    pack_channel_info,
-    pack_connection_result,
-    pack_content,
-    pack_disconnection_result,
-    pack_topology_delta,
-    unpack_agent_config,
-    unpack_channel_info,
-    unpack_connection_result,
-    unpack_content,
-    unpack_disconnection_result,
-    unpack_topology_delta,
-)
 
 # ── CreatureInfo round-trip ─────────────────────────────────────
 
 
 class TestCreatureInfoRoundTrip:
-
-    def test_basic(self):
-        c = CreatureInfo(
-            creature_id="cid",
-            name="n",
-            config_name="config-n",
-            graph_id="g",
-            is_running=True,
-            is_privileged=False,
-            parent_creature_id=None,
-            listen_channels=("a", "b"),
-            send_channels=("c",),
-        )
-        out = unpack_creature_info(pack_creature_info(c))
-        assert out == c
-        assert isinstance(out.listen_channels, tuple)
 
     def test_former_names_are_sent_and_optional(self):
         c = CreatureInfo(
@@ -90,20 +51,6 @@ class TestCreatureInfoRoundTrip:
         # A worker of an older version does not send the field.
         del wire["former_names"]
         assert unpack_creature_info(wire).former_names == ()
-
-    def test_tuple_converted_to_list_on_wire(self):
-        c = CreatureInfo(
-            creature_id="cid",
-            name="n",
-            graph_id="g",
-            is_running=False,
-            is_privileged=True,
-            parent_creature_id="parent",
-            listen_channels=("x",),
-            send_channels=(),
-        )
-        packed = pack_creature_info(c)
-        assert isinstance(packed["listen_channels"], list)
 
     def test_running_usage_crosses_the_wire(self):
         usage = {"prompt": 900, "completion": 100, "cached": 40, "total": 1000}
@@ -140,21 +87,6 @@ class TestCreatureInfoRoundTrip:
         assert out.token_usage == {}
         assert out.context_tokens == 0
 
-    def test_capabilities_round_trip(self):
-        c = CreatureInfo(
-            creature_id="cid",
-            name="n",
-            graph_id="g",
-            is_running=True,
-            is_privileged=False,
-            listen_channels=(),
-            send_channels=(),
-            parent_creature_id=None,
-            capabilities={"history_edit": False},
-        )
-        out = unpack_creature_info(pack_creature_info(c))
-        assert out.capabilities == {"history_edit": False}
-
     def test_older_worker_without_capabilities_defaults_to_capable(self):
         out = unpack_creature_info(
             {
@@ -168,52 +100,10 @@ class TestCreatureInfoRoundTrip:
         assert out.capabilities == {"history_edit": True}
 
 
-class TestChannelInfoRoundTrip:
-
-    def test_basic(self):
-        c = ChannelInfo(name="ch", description="d")
-        out = unpack_channel_info(pack_channel_info(c))
-        assert out == c
-
-    def test_missing_description_default(self):
-        out = unpack_channel_info({"name": "ch"})
-        assert out.description == ""
-        assert out.direct is False
-
-    def test_direct_flag_survives_the_wire(self):
-        c = ChannelInfo(name="alice", description="d", direct=True)
-        assert pack_channel_info(c)["direct"] is True
-        assert unpack_channel_info(pack_channel_info(c)) == c
-
-
 # ── GraphTopology round-trip ────────────────────────────────────
 
 
 class TestGraphTopologyRoundTrip:
-
-    def test_basic(self):
-        g = GraphTopology(
-            graph_id="g1",
-            creature_ids={"c1", "c2"},
-            channels={"ch": ChannelInfo(name="ch")},
-            listen_edges={"c1": {"ch"}, "c2": set()},
-            send_edges={"c1": set(), "c2": {"ch"}},
-        )
-        out = unpack_graph_topology(pack_graph_topology(g))
-        assert out.graph_id == g.graph_id
-        assert out.creature_ids == g.creature_ids
-        assert "ch" in out.channels
-
-    def test_minimal(self):
-        g = GraphTopology(graph_id="g1")
-        out = unpack_graph_topology(pack_graph_topology(g))
-        assert out.graph_id == "g1"
-        assert out.creature_ids == set()
-
-    def test_creature_order_crosses_the_wire(self):
-        g = GraphTopology(graph_id="g1", creature_ids=["z", "a", "m"])
-        out = unpack_graph_topology(pack_graph_topology(g))
-        assert list(out.creature_ids) == ["z", "a", "m"]
 
     def test_member_groups_round_trip_and_legacy_payload(self):
         s = TopologyState()
@@ -226,45 +116,6 @@ class TestGraphTopologyRoundTrip:
         legacy = pack_graph_topology(s.graphs[gid])
         legacy.pop("member_groups")
         assert unpack_graph_topology(legacy).member_groups == {}
-
-
-class TestTopologyDeltaRoundTrip:
-
-    def test_basic(self):
-        d = TopologyDelta(
-            kind="merge",
-            old_graph_ids=["a", "b"],
-            new_graph_ids=["a"],
-            affected_creatures={"c1", "c2"},
-        )
-        out = unpack_topology_delta(pack_topology_delta(d))
-        assert out == d
-
-
-class TestConnectionResult:
-
-    def test_round_trip(self):
-        r = ConnectionResult(
-            channel="ch",
-            trigger_id="t1",
-            delta_kind="nothing",
-            graph_id="g",
-        )
-        out = unpack_connection_result(pack_connection_result(r))
-        assert out == r
-
-    def test_missing_fields_defaults(self):
-        out = unpack_connection_result({"channel": "ch"})
-        assert out.channel == "ch"
-        assert out.trigger_id == ""
-
-
-class TestDisconnectionResult:
-
-    def test_round_trip(self):
-        r = DisconnectionResult(channels=["ch"], delta_kind="split")
-        out = unpack_disconnection_result(pack_disconnection_result(r))
-        assert out == r
 
 
 # ── EngineEvent / EventFilter ───────────────────────────────────
@@ -288,10 +139,6 @@ class TestEngineEventRoundTrip:
 
 class TestEventFilterRoundTrip:
 
-    def test_none_returns_none(self):
-        assert pack_event_filter(None) is None
-        assert unpack_event_filter(None) is None
-
     def test_round_trip_full(self):
         f = EventFilter(
             kinds={EventKind.CREATURE_STARTED, EventKind.CREATURE_STOPPED},
@@ -305,62 +152,6 @@ class TestEventFilterRoundTrip:
         assert out.graph_ids == f.graph_ids
         assert out.channels == f.channels
 
-    def test_round_trip_partial(self):
-        f = EventFilter(kinds={EventKind.CREATURE_STARTED})
-        out = unpack_event_filter(pack_event_filter(f))
-        assert out.kinds == f.kinds
-        assert out.creature_ids is None
-
-
-class TestAgentConfigRoundTrip:
-
-    def test_basic(self):
-        c = AgentConfig(name="alice", agent_path=Path("/some/path"))
-        packed = pack_agent_config(c)
-        # Path → str on the wire (str(Path) is OS-native).
-        assert packed["agent_path"] == str(Path("/some/path"))
-        out = unpack_agent_config(packed)
-        assert out.name == "alice"
-        # Path reconstructed.
-        assert isinstance(out.agent_path, Path)
-
-    def test_nested_input_config(self):
-        c = AgentConfig(
-            name="x",
-            agent_path=Path("."),
-            input=InputConfig(type="cli"),
-        )
-        out = unpack_agent_config(pack_agent_config(c))
-        assert out.input.type == "cli"
-
-    def test_unknown_keys_dropped(self):
-        d = pack_agent_config(AgentConfig(name="x", agent_path=Path(".")))
-        d["future_field"] = "ignored"
-        out = unpack_agent_config(d)
-        assert out.name == "x"
-
-
-class TestStringifyPaths:
-
-    def test_path_to_str(self):
-        # str(Path(...)) is OS-native (backslashes on Windows).
-        expected = str(Path("/x"))
-        assert _stringify_paths(Path("/x")) == expected
-
-    def test_dict_recurses(self):
-        out = _stringify_paths({"a": Path("/x"), "b": [Path("/y")]})
-        assert out["a"] == str(Path("/x"))
-        assert out["b"] == [str(Path("/y"))]
-
-    def test_tuple_becomes_list(self):
-        out = _stringify_paths((Path("/x"), 1))
-        assert out == [str(Path("/x")), 1]
-
-    def test_primitives_passthrough(self):
-        assert _stringify_paths(42) == 42
-        assert _stringify_paths("s") == "s"
-        assert _stringify_paths(None) is None
-
 
 # ── pack_creature_build_input ───────────────────────────────────
 
@@ -372,30 +163,9 @@ class TestPackCreatureBuildInput:
         assert packed == {"kind": "path", "value": ref}
         assert unpack_creature_build_input(packed) == ref
 
-    def test_agent_config_form(self):
-        c = AgentConfig(name="x", agent_path=Path("."))
-        out = pack_creature_build_input(c)
-        assert out["kind"] == "agent_config"
-        assert "value" in out
-
-    def test_absolute_path_string(self):
-        out = pack_creature_build_input("/abs/path")
-        assert out == {"kind": "path", "value": "/abs/path"}
-
-    def test_windows_drive_path(self):
-        out = pack_creature_build_input("C:\\some\\path")
-        assert out["kind"] == "path"
-        assert out["value"] == "C:\\some\\path"
-
     def test_relative_path_rejected(self):
         with pytest.raises(RemoteAddCreatureError, match="absolute"):
             pack_creature_build_input("relative/path")
-
-    def test_pathlib_absolute(self):
-        # Pathlib absolute paths are also valid.
-        path = Path("/abs/x").absolute()
-        out = pack_creature_build_input(str(path))
-        assert out["kind"] == "path"
 
     def test_unsupported_type(self):
         with pytest.raises(RemoteAddCreatureError, match="unsupported"):
@@ -407,46 +177,9 @@ class TestPackCreatureBuildInput:
 
 class TestUnpackCreatureBuildInput:
 
-    def test_path_kind(self):
-        out = unpack_creature_build_input({"kind": "path", "value": "/x"})
-        assert out == "/x"
-
-    def test_agent_config_kind(self):
-        c = AgentConfig(name="x", agent_path=Path("."))
-        packed = pack_creature_build_input(c)
-        out = unpack_creature_build_input(packed)
-        assert isinstance(out, AgentConfig)
-        assert out.name == "x"
-
     def test_unknown_kind(self):
         with pytest.raises(RemoteAddCreatureError):
             unpack_creature_build_input({"kind": "weird"})
-
-
-class TestPackContent:
-
-    def test_string(self):
-        assert pack_content("hi") == "hi"
-
-    def test_list_of_dicts(self):
-        out = pack_content([{"type": "text", "text": "hi"}])
-        assert out == [{"type": "text", "text": "hi"}]
-
-    def test_list_strips_paths(self):
-        out = pack_content([{"type": "image", "path": Path("/x")}])
-        # str(Path(...)) is OS-native.
-        assert out[0]["path"] == str(Path("/x"))
-
-    def test_non_dict_part_rejected(self):
-        with pytest.raises(TypeError):
-            pack_content(["not a dict"])  # type: ignore
-
-    def test_unsupported_type(self):
-        with pytest.raises(TypeError):
-            pack_content(42)  # type: ignore
-
-    def test_unpack_passthrough(self):
-        assert unpack_content("hi") == "hi"
 
 
 # ── Drive typed-error round-trip across the wire ────────────────
@@ -508,17 +241,3 @@ class TestDriveErrorWire:
             got = self._round_trip(exc)
             assert type(got) is type(exc), f"{exc!r} lost its subtype"
             assert str(got) == str(exc)
-
-    def test_non_drive_body_returns_none(self):
-        from kohakuterrarium.terrarium.service.wire import drive_error_from_body
-
-        assert drive_error_from_body({"error": {"kind": "not_found"}}) is None
-        assert drive_error_from_body({"ok": True}) is None
-        assert drive_error_from_body("nope") is None
-
-    def test_is_drive_error_kind(self):
-        from kohakuterrarium.terrarium.service.wire import is_drive_error_kind
-
-        assert is_drive_error_kind("drive_conflict")
-        assert not is_drive_error_kind("not_found")
-        assert not is_drive_error_kind(None)

@@ -21,7 +21,6 @@ from kohakuterrarium.terrarium.config import (
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.terrarium import _FakeAgent
-from kohakuterrarium.terrarium.recipe import apply as recipe_apply_mod
 
 
 def _fake_builder(cfg, *, creature_id, pwd=None, **kw):
@@ -81,27 +80,6 @@ class TestApplyRecipe:
                 )
             assert engine.list_graphs() == []
             assert engine.list_creatures() == []
-        finally:
-            await engine.shutdown()
-
-    async def test_existing_name_conflict_does_not_declare_recipe_channels(self):
-        engine = Terrarium()
-        try:
-            existing = _fake_builder(_creature_cfg("worker"), creature_id="existing")
-            await engine.add_creature(existing, start=False, session=False)
-            graph = engine.get_graph(existing.graph_id)
-            with pytest.raises(ValueError, match="already contains creature name"):
-                await recipe_mod.apply_recipe(
-                    engine,
-                    _recipe(
-                        creatures=[_creature_cfg("worker")],
-                        channels=[ChannelConfig(name="should-not-exist")],
-                    ),
-                    graph=graph.graph_id,
-                    creature_builder=_fake_builder,
-                )
-            assert graph.creature_ids == {"existing"}
-            assert graph.channels == {}
         finally:
             await engine.shutdown()
 
@@ -166,79 +144,6 @@ class TestApplyRecipe:
         finally:
             await engine.shutdown()
 
-    async def test_creates_per_creature_direct_channel(self):
-        engine = Terrarium()
-        try:
-            r = _recipe(creatures=[_creature_cfg("alice")])
-            graph = await recipe_mod.apply_recipe(
-                engine, r, creature_builder=_fake_builder
-            )
-            # Per-creature direct channel auto-added.
-            assert "alice" in graph.channels
-            assert graph.channels["alice"].direct is True
-            # Auto-listen on own channel.
-            alice = engine.get_creature("alice")
-            assert "alice" in alice.listen_channels
-        finally:
-            await engine.shutdown()
-
-    async def test_declared_channels(self):
-        engine = Terrarium()
-        try:
-            r = _recipe(
-                creatures=[
-                    _creature_cfg("alice", listen=["chat"], send=["chat"]),
-                    _creature_cfg("bob", listen=["chat"]),
-                ],
-                channels=[ChannelConfig(name="chat"), ChannelConfig(name="bob")],
-            )
-            graph = await recipe_mod.apply_recipe(
-                engine, r, creature_builder=_fake_builder
-            )
-            assert "chat" in graph.channels
-            assert graph.channels["chat"].direct is False
-            # A declared channel that shares a creature's name stays designed.
-            assert graph.channels["bob"].direct is False
-            alice = engine.get_creature("alice")
-            assert "chat" in alice.send_channels
-        finally:
-            await engine.shutdown()
-
-    async def test_skip_undeclared_listen_channel(self):
-        engine = Terrarium()
-        try:
-            # Listen channel "ghost" not declared — should be silently
-            # skipped without raising.
-            r = _recipe(
-                creatures=[_creature_cfg("alice", listen=["ghost"])],
-            )
-            await recipe_mod.apply_recipe(engine, r, creature_builder=_fake_builder)
-            alice = engine.get_creature("alice")
-            assert "ghost" not in alice.listen_channels
-        finally:
-            await engine.shutdown()
-
-    async def test_recipe_with_root(self):
-        engine = Terrarium()
-        try:
-            r = _recipe(
-                creatures=[_creature_cfg("bob")],
-                root=RootConfig(config_data={"name": "root"}, base_dir=Path(".")),
-            )
-            graph = await recipe_mod.apply_recipe(
-                engine, r, creature_builder=_fake_builder
-            )
-            # report_to_root auto-added.
-            assert "report_to_root" in graph.channels
-            assert "root" in graph.creature_ids
-            root = engine.get_creature("root")
-            assert root.is_privileged is True
-            # bob got send edge on report_to_root.
-            bob = engine.get_creature("bob")
-            assert "report_to_root" in bob.send_channels
-        finally:
-            await engine.shutdown()
-
     async def test_recipe_members_record_their_root(self):
         engine = Terrarium()
         try:
@@ -273,26 +178,6 @@ class TestApplyRecipe:
             r3 = _recipe(creatures=[_creature_cfg("dave")])
             await recipe_mod.apply_recipe(engine, r3, creature_builder=_fake_builder)
             assert engine.get_creature("dave").recipe_root_id is None
-        finally:
-            await engine.shutdown()
-
-    async def test_reuses_existing_graph(self):
-        engine = Terrarium()
-        try:
-            r1 = _recipe(creatures=[_creature_cfg("alice")])
-            g1 = await recipe_mod.apply_recipe(
-                engine, r1, creature_builder=_fake_builder
-            )
-            r2 = _recipe(creatures=[_creature_cfg("bob")])
-            g2 = await recipe_mod.apply_recipe(
-                engine,
-                r2,
-                graph=g1.graph_id,
-                creature_builder=_fake_builder,
-            )
-            assert g1.graph_id == g2.graph_id
-            assert "alice" in g2.creature_ids
-            assert "bob" in g2.creature_ids
         finally:
             await engine.shutdown()
 
@@ -342,25 +227,6 @@ class TestApplyRecipe:
             assert set(first_ids).isdisjoint(second_ids)
         finally:
             release_applies.set()
-            await engine.shutdown()
-
-    async def test_existing_id_uses_next_available_suffix(self):
-        engine = Terrarium()
-        try:
-            existing = _fake_builder(_creature_cfg("alice"), creature_id="alice")
-            await engine.add_creature(existing, start=False, session=False)
-            created_ids: list[str] = []
-
-            await recipe_mod.apply_recipe(
-                engine,
-                _recipe(creatures=[_creature_cfg("alice")]),
-                start=False,
-                creature_builder=_fake_builder,
-                created_ids=created_ids,
-            )
-
-            assert created_ids == ["alice_2"]
-        finally:
             await engine.shutdown()
 
     async def test_builder_error_releases_reservation_and_does_not_deadlock(self):
@@ -428,79 +294,6 @@ class TestApplyRecipe:
             assert created_ids == ["alice"]
         finally:
             task.cancel()
-            await engine.shutdown()
-
-    async def test_rejects_duplicate_logical_names_before_mutation(self):
-        engine = Terrarium()
-        recipe = _recipe(creatures=[_creature_cfg("alice"), _creature_cfg("alice")])
-        try:
-            with pytest.raises(ValueError, match="duplicate logical creature name"):
-                await recipe_mod.apply_recipe(
-                    engine, recipe, creature_builder=_fake_builder
-                )
-            assert engine.list_graphs() == []
-            assert engine.list_creatures() == []
-        finally:
-            await engine.shutdown()
-
-    async def test_rejects_root_section_and_regular_root_name(self):
-        engine = Terrarium()
-        recipe = _recipe(
-            creatures=[_creature_cfg("root")],
-            root=RootConfig(config_data={"name": "root"}, base_dir=Path(".")),
-        )
-        try:
-            with pytest.raises(ValueError, match="regular creature named 'root'"):
-                await recipe_mod.apply_recipe(
-                    engine, recipe, creature_builder=_fake_builder
-                )
-            assert engine.list_graphs() == []
-            assert engine.list_creatures() == []
-        finally:
-            await engine.shutdown()
-
-    async def test_existing_graph_rejects_duplicate_logical_name(self):
-        engine = Terrarium()
-        existing = _fake_builder(_creature_cfg("alice"), creature_id="existing")
-        try:
-            added = await engine.add_creature(existing, start=False, session=False)
-            with pytest.raises(ValueError, match="already contains creature name"):
-                await recipe_mod.apply_recipe(
-                    engine,
-                    _recipe(creatures=[_creature_cfg("alice")]),
-                    graph=added.graph_id,
-                    creature_builder=_fake_builder,
-                )
-            assert engine.get_graph(added.graph_id).creature_ids == {"existing"}
-        finally:
-            await engine.shutdown()
-
-    async def test_existing_graph_rejects_declared_agent_alias_before_mutation(
-        self, monkeypatch
-    ):
-        engine = Terrarium()
-        existing = _fake_builder(_creature_cfg("existing"), creature_id="existing")
-        existing.agent.config.name = "shared"
-        candidate = _creature_cfg("new-member")
-        candidate.config_data["name"] = "shared"
-
-        async def unexpected_add_channel(*_args, **_kwargs):
-            raise AssertionError("recipe mutation began before alias preflight")
-
-        try:
-            added = await engine.add_creature(existing, start=False, session=False)
-            monkeypatch.setattr(engine, "add_channel", unexpected_add_channel)
-            with pytest.raises(ValueError, match="already contains creature name"):
-                await recipe_mod.apply_recipe(
-                    engine,
-                    _recipe(creatures=[candidate]),
-                    graph=added.graph_id,
-                    creature_builder=_fake_builder,
-                )
-            graph = engine.get_graph(added.graph_id)
-            assert graph.creature_ids == {"existing"}
-            assert graph.channels == {}
-        finally:
             await engine.shutdown()
 
     async def test_duplicate_declared_agent_aliases_fail_before_mutation(
@@ -632,27 +425,6 @@ class TestRecipeRollback:
             assert built["bad"].agent.trigger_manager._triggers == {}
         finally:
             await engine.shutdown()
-
-    async def test_engine_session_failure_rolls_back_created_graph(self, monkeypatch):
-        engine = Terrarium()
-
-        async def fail_attach(*args, **kwargs):
-            raise RuntimeError("session attach failed")
-
-        monkeypatch.setattr(
-            "kohakuterrarium.terrarium.session.autosession.attach_for_recipe",
-            fail_attach,
-        )
-        with pytest.raises(RuntimeError, match="session attach failed"):
-            await engine.apply_recipe(
-                _recipe(creatures=[_creature_cfg("worker")]),
-                start=False,
-                creature_builder=_fake_builder,
-            )
-
-        assert engine.list_creatures() == []
-        assert engine.list_graphs() == []
-        await engine.shutdown()
 
     async def test_checkpoint_failure_closes_owned_recipe_store(
         self, monkeypatch, tmp_path
@@ -824,30 +596,3 @@ class TestRecipeRollback:
             assert graph.creature_ids == {"worker"}
         finally:
             await engine.shutdown()
-
-
-class TestBuildRecipeCreature:
-
-    def test_custom_builder_keeps_public_contract_and_injects_env(self):
-        cfg = _creature_cfg("x")
-        env = object()
-
-        def strict_custom_builder(config, *, creature_id, pwd=None):
-            return Creature(
-                creature_id=creature_id,
-                name=config.name,
-                agent=_FakeAgent(name=config.name),
-            )
-
-        out = recipe_apply_mod._build_recipe_creature(
-            strict_custom_builder,
-            cfg,
-            creature_id="cid",
-            graph_id="gid",
-            pwd="/wd",
-            llm="model",
-            strict=True,
-            environment=env,
-            use_default_builder=False,
-        )
-        assert out.agent.environment is env

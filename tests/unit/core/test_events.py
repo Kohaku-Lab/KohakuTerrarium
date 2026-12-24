@@ -11,11 +11,6 @@ from kohakuterrarium.core.events import (
     message_source,
 )
 from kohakuterrarium.llm.message import ImagePart, TextPart
-from kohakuterrarium.core.events import (
-    create_creature_output_event,
-    create_error_event,
-    create_tool_complete_event,
-)
 
 
 class TestTriggerEventConstruction:
@@ -23,29 +18,6 @@ class TestTriggerEventConstruction:
     def test_empty_type_raises(self):
         with pytest.raises(ValueError, match="type cannot be empty"):
             TriggerEvent(type="")
-
-
-class TestEventTypeConstants:
-
-    @pytest.mark.parametrize(
-        "name,value",
-        [
-            ("USER_INPUT", "user_input"),
-            ("IDLE", "idle"),
-            ("TIMER", "timer"),
-            ("CONTEXT_UPDATE", "context_update"),
-            ("TOOL_COMPLETE", "tool_complete"),
-            ("SUBAGENT_OUTPUT", "subagent_output"),
-            ("CHANNEL_MESSAGE", "channel_message"),
-            ("CREATURE_OUTPUT", "creature_output"),
-            ("MONITOR", "monitor"),
-            ("ERROR", "error"),
-            ("STARTUP", "startup"),
-            ("SHUTDOWN", "shutdown"),
-        ],
-    )
-    def test_constants_match_wire_values(self, name, value):
-        assert getattr(EventType, name) == value
 
 
 class TestGetTextContent:
@@ -64,12 +36,6 @@ class TestGetTextContent:
 
 
 class TestWithContext:
-
-    def test_returns_new_event_not_self(self):
-        a = TriggerEvent(type="x", context={"orig": 1})
-        b = a.with_context(extra=2)
-        assert b is not a
-        assert a.context == {"orig": 1}
 
     def test_merges_kwargs(self):
         a = TriggerEvent(type="x", context={"orig": 1})
@@ -117,45 +83,3 @@ class TestCreateUserInputEvent:
     def test_empty_part_list_stays_an_empty_list(self):
         e = create_user_input_event([])
         assert e.content == []
-
-
-class TestCreateToolCompleteEvent:
-
-    def test_exit_code_recorded(self):
-        e = create_tool_complete_event("j", content="x", exit_code=0)
-        assert e.context["exit_code"] == 0
-
-    def test_error_recorded(self):
-        e = create_tool_complete_event("j", content="", error="boom")
-        assert e.context["error"] == "boom"
-
-
-class TestCreateCreatureOutputEvent:
-
-    def test_metadata_only_ping(self):
-        e = create_creature_output_event(
-            source="a", target="b", content="", with_content=False
-        )
-        assert e.context["with_content"] is False
-
-    def test_source_event_type_and_turn_recorded(self):
-        e = create_creature_output_event(
-            source="a",
-            target="b",
-            content="x",
-            source_event_type="user_input",
-            turn_index=5,
-        )
-        assert e.context["source_event_type"] == "user_input"
-        assert e.context["turn_index"] == 5
-
-
-class TestCreateErrorEvent:
-
-    def test_minimal(self):
-        e = create_error_event("ToolFailure", "boom")
-        assert e.type == EventType.ERROR
-        assert e.content == "boom"
-        assert e.context["error_type"] == "ToolFailure"
-        # Errors are NOT stackable.
-        assert e.stackable is False

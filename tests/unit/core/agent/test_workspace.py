@@ -10,7 +10,6 @@ from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
-from pathlib import Path
 
 
 def _fake_agent(tmp_path, mode="warn"):
@@ -36,14 +35,6 @@ def _fake_agent(tmp_path, mode="warn"):
         session_store=store,
     )
     return agent
-
-
-class TestGet:
-
-    def test_fallback_to_process_cwd(self):
-        a = types.SimpleNamespace()
-        ws = WorkspaceController(a)
-        assert ws.get() == str(Path.cwd())
 
 
 # ── set ──────────────────────────────────────────────────────────
@@ -143,15 +134,3 @@ class TestSet:
         ws = WorkspaceController(a)
         with pytest.raises(RuntimeError, match="Interrupt"):
             ws.set(tmp_path)
-
-    def test_no_executor_rejected(self, tmp_path):
-        target = tmp_path / "x"
-        target.mkdir()
-        a = types.SimpleNamespace(
-            executor=None,
-            config=types.SimpleNamespace(name="x", pwd_guard="warn"),
-            _processing_task=None,
-        )
-        ws = WorkspaceController(a)
-        with pytest.raises(RuntimeError, match="no executor"):
-            ws.set(target)

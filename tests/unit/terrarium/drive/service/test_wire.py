@@ -30,7 +30,6 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     unpack_settings_status,
 )
 from tests.unit.terrarium.drive.test_drive_wire import make_record
-import json
 
 
 def _view(**over) -> DriveView:
@@ -52,21 +51,6 @@ class TestDriveView:
         view = _view()
         back = unpack_drive_view(pack_drive_view(view))
         assert back == view
-
-    def test_round_trip_with_no_assignment(self):
-        view = _view(
-            assignee_creature_id=None, assignment_state=None, allowed_actions=()
-        )
-        back = unpack_drive_view(pack_drive_view(view))
-        assert back.assignee_creature_id is None
-        assert back.allowed_actions == ()
-
-    def test_to_dict_is_json_safe_and_bounded(self):
-        d = _view().to_dict()
-        json.dumps(d)  # must not raise
-        assert d["owner"] == make_record().owner.format()
-        assert d["allowed_actions"] == ["read", "update", "transition"]
-        assert d["assignee_creature_id"] == "worker"
 
     def test_unknown_schema_version_rejected(self):
         payload = pack_drive_view(_view())

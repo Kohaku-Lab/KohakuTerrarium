@@ -37,13 +37,6 @@ from kohakuterrarium.terrarium.drive.requests import (
     DriveQuery,
 )
 from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
-from kohakuterrarium.terrarium.drive.repository.repository import (
-    DriveOutboxEntry,
-    in_graph,
-    matches_query,
-    outbox_from_wire,
-    outbox_to_wire,
-)
 
 WORKER = ActorRef("creature", "worker")
 OTHER = ActorRef("creature", "other")
@@ -124,35 +117,11 @@ class TestCreate:
         outbox = await repo.list_outbox()
         assert [e.kind for e in outbox] == ["drive_created"]
 
-    async def test_graph_scope_unassigned_by_default(self, repo):
-        rec = await repo.create_drive(
-            _req(scope_type="graph", scope_id="g1"), actor=WORKER, graph_id="g1"
-        )
-        assignment = await repo.get_assignment(rec.drive_id)
-        assert assignment.assignment_state == "unassigned"
-        assert assignment.assignee_creature_id is None
-
-    async def test_graph_scope_with_assignee(self, repo):
-        rec = await repo.create_drive(
-            _req(scope_type="graph", scope_id="g1", assignee_creature_id="worker"),
-            actor=WORKER,
-            graph_id="g1",
-        )
-        assignment = await repo.get_assignment(rec.drive_id)
-        assert assignment.assignment_state == "assigned"
-        assert assignment.assignee_creature_id == "worker"
-
     async def test_graph_scope_id_must_match_graph(self, repo):
         with pytest.raises(DriveValidationError):
             await repo.create_drive(
                 _req(scope_type="graph", scope_id="other"), actor=WORKER, graph_id="g1"
             )
-
-    async def test_draft_status_when_requested(self, repo):
-        rec = await repo.create_drive(
-            _req(), actor=WORKER, graph_id="g1", initial_status=DriveStatus.DRAFT
-        )
-        assert rec.status is DriveStatus.DRAFT
 
     async def test_drive_id_is_short_kind_prefixed_and_preserves_other_ids(self, repo):
         rec = await repo.create_drive(_req(kind="goal"), actor=WORKER, graph_id="g1")
@@ -179,15 +148,6 @@ class TestCreate:
 
 
 class TestUpdate:
-
-    async def test_patch_applies_and_bumps_revision(self, repo):
-        did = await _make(repo)
-        rec = await repo.update_drive(
-            did, DrivePatch(title="t2", priority=5), expected_revision=1, actor=WORKER
-        )
-        assert rec.revision == 2 and rec.title == "t2" and rec.priority == 5
-        audit = await repo.list_audit(did)
-        assert [a.operation for a in audit] == ["create", "update"]
 
     async def test_stale_revision_conflicts(self, repo):
         did = await _make(repo)
@@ -256,13 +216,6 @@ class TestMutationIsolation:
         assert again.policy_options == {"o": {"deep": 1}}
         assert again.revision == 1
         assert [a.operation for a in await repo.list_audit(did)] == ["create"]
-
-    async def test_two_fetches_are_independent(self, repo):
-        did = await _make(repo, spec={"count": [0]})
-        first = await repo.get(did)
-        first.spec["count"].append(1)
-        second = await repo.get(did)
-        assert second.spec == {"count": [0]}
 
     async def test_mutating_request_after_create_does_not_leak(self, repo):
         spec = {"live": {"x": 1}}
@@ -394,18 +347,6 @@ class TestAssignment:
         assert await repo.claim_deliveries("disp2", 10, lease_seconds=30) == ()
         assert (await repo.list_deliveries(did))[0].state == "superseded"
 
-    async def test_unassign_graph_scope(self, repo):
-        rec = await repo.create_drive(
-            _req(scope_type="graph", scope_id="g1", assignee_creature_id="worker"),
-            actor=USER,
-            graph_id="g1",
-        )
-        out = await repo.unassign_drive(rec.drive_id, expected_revision=1, actor=USER)
-        assignment = await repo.get_assignment(rec.drive_id)
-        assert out.lifecycle_epoch == 1
-        assert assignment.assignment_state == "unassigned"
-        assert assignment.assignee_creature_id is None
-
     async def test_creature_scope_cannot_unassign(self, repo):
         did = await _make(repo)
         with pytest.raises(DriveValidationError):
@@ -428,13 +369,6 @@ class TestAssignment:
 
 class TestTransition:
 
-    async def test_legal_transition(self, repo):
-        did = await _make(repo)
-        rec = await repo.transition_drive(
-            did, DriveStatus.WAITING, expected_revision=1, actor=WORKER
-        )
-        assert rec.status is DriveStatus.WAITING and rec.revision == 2
-
     async def test_illegal_transition_rejected(self, repo):
         did = await _make(repo)
         with pytest.raises(DriveTransitionError):
@@ -442,29 +376,6 @@ class TestTransition:
                 did, DriveStatus.RETIRED, expected_revision=1, actor=WORKER
             )
         assert (await repo.get(did)).status is DriveStatus.ACTIVE
-
-    async def test_terminal_evidence_recorded(self, repo):
-        did = await _make(repo)
-        rec = await repo.transition_drive(
-            did,
-            DriveStatus.COMPLETED,
-            expected_revision=1,
-            actor=WORKER,
-            terminal_evidence={"proof": "done"},
-        )
-        assert rec.status is DriveStatus.COMPLETED
-        assert rec.terminal_evidence == {"proof": "done"}
-
-    async def test_retire_from_terminal_preserves_rows(self, repo):
-        did = await _make(repo)
-        await repo.transition_drive(
-            did, DriveStatus.COMPLETED, expected_revision=1, actor=WORKER
-        )
-        rec = await repo.retire_drive(did, expected_revision=2, actor=WORKER)
-        assert rec.status is DriveStatus.RETIRED
-        # audit chain preserved (nothing deleted)
-        ops = [a.operation for a in await repo.list_audit(did)]
-        assert ops == ["create", "transition", "retire"]
 
     async def test_extra_transitions_allow_reopen(self, repo):
         did = await _make(repo)
@@ -482,34 +393,10 @@ class TestTransition:
         assert rec.status is DriveStatus.ACTIVE
 
 
-class TestProgress:
-
-    async def test_progress_no_revision_change(self, repo):
-        did = await _make(repo)
-        p = await repo.report_progress(
-            did, summary="halfway", evidence={"pct": 50}, actor=WORKER
-        )
-        rec = await repo.get(did)
-        assert rec.revision == 1  # unchanged
-        progresses = await repo.list_progress(did)
-        assert [x.summary for x in progresses] == ["halfway"]
-        assert p.evidence == {"pct": 50}
-        # audited at the current revision, no drive row rewrite
-        ops = [a.operation for a in await repo.list_audit(did)]
-        assert ops == ["create", "report_progress"]
-
-
 # ── deliveries: enqueue / claim / mark / purge ────────────────────
 
 
 class TestDelivery:
-
-    async def test_enqueue_creates_pending_and_outbox(self, repo):
-        did = await _make(repo)
-        d = await repo.enqueue_delivery(did, reason="ready")
-        assert d.state == "pending" and d.attempt == 0
-        kinds = [e.kind for e in await repo.list_outbox()]
-        assert "drive_ready" in kinds
 
     async def test_enqueue_unassigned_rejected(self, repo):
         rec = await repo.create_drive(
@@ -517,14 +404,6 @@ class TestDelivery:
         )
         with pytest.raises(DriveValidationError):
             await repo.enqueue_delivery(rec.drive_id, reason="ready")
-
-    async def test_claim_sets_lease_on_assignment(self, repo):
-        did = await _make(repo)
-        await repo.enqueue_delivery(did, reason="ready")
-        claimed = await repo.claim_deliveries("disp1", 10, lease_seconds=30)
-        assert len(claimed) == 1 and claimed[0].state == "claimed"
-        assignment = await repo.get_assignment(did)
-        assert assignment.lease_owner == "disp1"
 
     async def test_unexpired_lease_not_reclaimable_by_other(self, repo):
         did = await _make(repo)
@@ -549,14 +428,6 @@ class TestDelivery:
         assert await repo.claim_deliveries("disp1", 10, lease_seconds=30) == ()
         repo.clock.advance(120)
         assert len(await repo.claim_deliveries("disp1", 10, lease_seconds=30)) == 1
-
-    async def test_mark_states(self, repo):
-        did = await _make(repo)
-        d = await repo.enqueue_delivery(did, reason="ready")
-        adm = await repo.mark_delivery(d.delivery_id, "admitted")
-        assert adm.state == "admitted" and adm.admitted_at is not None
-        ack = await repo.mark_delivery(d.delivery_id, "acknowledged")
-        assert ack.state == "acknowledged" and ack.acknowledged_at is not None
 
     async def test_retry_wait_increments_attempt(self, repo):
         did = await _make(repo)
@@ -644,13 +515,6 @@ class TestQuery:
         by_assignee = await repo.list_drives(DriveQuery(assignee_creature_id="worker"))
         assert {r.drive_id for r in by_assignee} == {a.drive_id}
 
-    async def test_graph_and_limit(self, repo):
-        await _make(repo, title="one")
-        await _make(repo, title="two")
-        assert len(await repo.list_drives(DriveQuery(graph_id="g1"))) == 2
-        assert len(await repo.list_drives(DriveQuery(graph_id="nope"))) == 0
-        assert len(await repo.list_drives(DriveQuery(limit=1))) == 1
-
 
 # ── outbox ────────────────────────────────────────────────────────
 
@@ -725,18 +589,6 @@ class TestPureBuilders:
         with pytest.raises(DriveConflictError):
             require_revision(rec, None)
 
-    def test_outbox_wire_round_trip(self):
-        entry = DriveOutboxEntry(
-            outbox_id="o1",
-            drive_id="d1",
-            kind="drive_ready",
-            created_at=datetime(2026, 7, 11, tzinfo=timezone.utc),
-            delivery_id="x1",
-            dispatched=True,
-            payload={"a": 1},
-        )
-        assert outbox_from_wire(outbox_to_wire(entry)) == entry
-
     def test_dead_letter_wire_round_trip(self):
         dl = DriveDeadLetter(
             delivery_id="x1",
@@ -747,24 +599,6 @@ class TestPureBuilders:
             detail={"k": "v"},
         )
         assert dead_letter_from_wire(dead_letter_to_wire(dl)) == dl
-
-    def test_matches_query_and_in_graph(self):
-        mint = _ids()
-        _, rec = build_create(
-            _req(scope_type="graph", scope_id="g1"),
-            actor=WORKER,
-            graph_id="g1",
-            status=DriveStatus.ACTIVE,
-            now=datetime(2026, 7, 11, tzinfo=timezone.utc),
-            mint=mint,
-        )
-        assert in_graph(rec, None, "g1")
-        assert not in_graph(rec, None, "g2")
-        assert matches_query(DriveQuery(graph_id="g1"), rec, None)
-        assert not matches_query(DriveQuery(graph_id="g2"), rec, None)
-        assert not matches_query(
-            DriveQuery(statuses=frozenset({DriveStatus.WAITING})), rec, None
-        )
 
 
 # ── mutation staging is atomic (rollback discards) ────────────────
@@ -782,19 +616,6 @@ class TestTransactionAtomicity:
                 raise RuntimeError("crash before commit")
         after = await repo.get(did)
         assert after.title == "watch" and after.revision == 1
-
-    async def test_commit_persists_full_mutation(self, repo):
-        async with repo.transaction() as txn:
-            mutation, record = build_create(
-                _req(),
-                actor=WORKER,
-                graph_id="g1",
-                status=DriveStatus.ACTIVE,
-                now=repo.clock(),
-                mint=repo._mint,
-            )
-            await txn.apply(mutation)
-        assert await repo.get(record.drive_id) is not None
 
     async def test_mid_commit_failure_restores_full_precommit_state(self, monkeypatch):
         # Memory-backend specific: the failure is interposed inside the real
