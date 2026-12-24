@@ -1,0 +1,27 @@
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
+
+
+class OrderLimit(BasePlugin):
+    name = "order_limit"
+
+    @classmethod
+    def option_schema(cls) -> dict:
+        return {
+            "most": {
+                "type": "int",
+                "default": 5,
+                "min": 1,
+                "doc": "How many plants one call may reserve.",
+            }
+        }
+
+    def __init__(self, most: int = 5):
+        super().__init__()
+        self.set_options({"most": most})
+
+    async def pre_tool_execute(self, args: dict, **kwargs) -> dict | None:
+        if kwargs.get("tool_name") != "reserve":
+            return None
+        if args.get("quantity", 0) > self.options["most"]:
+            raise PluginBlockError(f"At most {self.options['most']} in one call.")
+        return None

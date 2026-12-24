@@ -1,10 +1,11 @@
 """What a result shows of a page: the same things in fewer lines, and long pages."""
 
+import pymupdf
 import pytest
 
 from kohakuterrarium.browser import snapshot as snap
 from kohakuterrarium.browser.shown.long import long_view
-from kohakuterrarium.browser.shown.pdf import page_query, pdf_nodes
+from kohakuterrarium.browser.shown.pdf import local_pdf, page_query, pdf_nodes
 from kohakuterrarium.browser.shown.tidy import Tidy, tidy
 
 
@@ -102,6 +103,17 @@ def test_a_long_page_shows_dialogs_and_the_main_part_and_where_it_goes_on():
 )
 def test_the_page_a_pdf_address_names(url, query):
     assert page_query(url) == query
+
+
+def test_a_pdf_of_this_computer_is_read_from_its_file(tmp_path):
+    path = tmp_path / "my paper 紙.pdf"
+    with pymupdf.open() as document:
+        document.new_page().insert_text((50, 50), "Chapter one")
+        document.save(path)
+    pages = pdf_nodes(local_pdf(path.as_uri() + "#page=1"))
+    assert "Chapter one" in snap.to_text(pages)
+    assert local_pdf((tmp_path / "none.pdf").as_uri()) is None
+    assert local_pdf("http://a.test/x.pdf") is None
 
 
 @pytest.mark.parametrize("encoded", [None, "", "bm8gcGRm", "%%%"])

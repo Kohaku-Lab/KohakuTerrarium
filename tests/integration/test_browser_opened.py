@@ -30,6 +30,7 @@ from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
 )
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.browser_site import FixtureSite, browsers_env
 from tests.helpers.waiting import wait_until
@@ -142,7 +143,8 @@ async def has_browser(creature: Creature) -> bool:
 async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     """closed, only who names it has it, and an address is read all the same → opened for the creatures that run → another
     KT has the logins open, and then not → one signs in, another is known there, the third starts empty → a window without an opener is
-    the asker's → one gets a sandbox and leaves the shared browser → somebody ends the
+    the asker's → they open KT itself, a file and an address with a login, until one gets
+    a sandbox → its network ends and it leaves the shared browser → somebody ends the
     browser, and the next step opens it → KT restarts and the login is there → it is
     forgotten → the user signs in beside the creatures → one creature keeps the browser by hand, closed
     for the others → and after a restart too."""
@@ -209,9 +211,33 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     tabs = await named.call("browser_tabs", action="list")
     assert "/home" in tabs and "/other" not in tabs and "/login" not in tabs
 
+    # KohakuTerrarium itself, a file and an address with a login open, and the login
+    # shows nowhere. A sandbox closes all three, the first for the whole browser.
+    note = tmp_path / "note.html"
+    note.write_text("<title>Note</title><p>Bread and milk</p>", encoding="utf-8")
+    with_login = site.url("/home").replace("://", "://kim:tulip-55@")
+    host_api.announce(site.port)
+    assert "Bread and milk" in await named.call("browser_navigate", url=note.as_uri())
+    for one in (plain, named):
+        shown = await one.call("browser_navigate", url=with_login)
+        assert "Welcome back" in shown and "tulip" not in shown
+    await within(agent_toggle_plugin(named.agent, "sandbox"), "toggle")
+    assert "only http and https" in await named.call(
+        "browser_navigate", url=note.as_uri()
+    )
+    refused = await named.call("browser_navigate", url=with_login)
+    assert "embedded credentials" in refused and "tulip" not in refused
+    assert "Welcome back" not in await named.call(
+        "browser_navigate", url=site.url("/home")
+    )
+    assert standing(named) == "shared"
+    refused = await plain.call("browser_navigate", url=site.url("/other"))
+    assert "a creature in a sandbox works in this shared browser" in refused
+    host_api.withdraw(site.port)
+    assert "Other" in await plain.call("browser_navigate", url=site.url("/other"))
+
     # A creature whose sandbox starts to limit the network leaves the shared browser
     # by itself, and the others stay.
-    await within(agent_toggle_plugin(named.agent, "sandbox"), "toggle")
     plugins = named.agent.plugins
     plugins.get_plugin("sandbox").set_options({"network": "deny"})
     session = plugins.get_plugin("browser").session

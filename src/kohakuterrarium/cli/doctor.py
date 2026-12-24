@@ -11,15 +11,13 @@ import importlib
 import importlib.util
 
 from kohakuterrarium import validate
+from kohakuterrarium.cli.entry.window import installed_app
 from kohakuterrarium.cli.installs import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.errors import KTError, PackageError
-from kohakuterrarium.serving.desktop.webview_probe import (
-    describe as describe_native_window,
-)
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     package_backend,
@@ -33,10 +31,14 @@ from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.locations import missing_links, shown_name
 from kohakuterrarium.packages.resolve import link_missing, resolve_any_path
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.desktop.webview_probe import WINDOW, describe
 from kohakuterrarium.studio.persistence.moved import note_home
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
+from kohakuterrarium.utils.install.health import faults
+from kohakuterrarium.utils.install.words import say as say_install
+from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -79,7 +81,9 @@ def _compiled_packages() -> str:
         except ImportError as exc:
             broken.append(f"{name}: {exc}")
     if broken:
-        raise ImportError("; ".join([*broken, *filter(None, [missing_cpp_runtime()])]))
+        raise ImportError(
+            "; ".join([*broken, *filter(None, [missing_cpp_runtime(say_install)])])
+        )
     return ", ".join(loaded)
 
 
@@ -155,9 +159,13 @@ def doctor_cli(
 
     run(say("libraries of packages"), _package_libraries)
 
+    found = faults()
+    own = say("libraries of KT")
+    results.append((own, not found, "; ".join(fault_lines(found))))
+
     # Shim status is informational and never raises for missing installations.
     run(say("terminal shims"), shims_summary)
-    run(say("desktop window"), describe_native_window)
+    run(say("desktop window"), lambda: WINDOW if installed_app() else describe())
     run(say("compiled packages"), _compiled_packages)
 
     selector = llm or get_default_model() or None
@@ -227,6 +235,9 @@ def doctor_cli(
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))
+
+    if found:
+        print("\n".join(["", *repair_lines(found)]))
 
     print()
     print("\n".join(open_things_lines()))

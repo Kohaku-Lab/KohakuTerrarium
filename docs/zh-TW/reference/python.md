@@ -665,6 +665,7 @@ for pkg in packages.list_packages():
   `async with BrowserSession(...) as session:` 在離開時關閉它。
   沒有 `downloads_dir` 時下載會被取消。
   每個連線都會詢問 `external_check(host, port) -> str | None`（回傳原因即拒絕）。
+  `reach() -> Reach` 說明網頁以外還能打開什麼；不給時全部可以。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：
   在一個工作階段其他操作看不到的暫時分頁中載入 `url`，以資料形式回傳。
   URL 檢查、代理與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與工作階段共用
@@ -837,7 +838,7 @@ await kt.validate.ping("openai/gpt-5.5")
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。
   斷言介面：`call_count`、`call_log`、`last_messages`、`last_user_message`。
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`。
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`。
 - `OutputRecorder` (`testing.output`)：捕捉 `writes` (整段文字)、`streams`
   (串流的片段) 與 `activities`；`all_text` 與 `stream_text` 把它們接起來。
   `reset()` / `clear_all()`、`assert_text_contains(...)`、`assert_no_text()`、`assert_activity_count(...)`。

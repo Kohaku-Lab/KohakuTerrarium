@@ -406,7 +406,11 @@ class SandboxPlugin(BasePlugin):
 
     def _closed_ports(self) -> tuple[int, ...]:
         """Ports of local API servers this sandbox may not connect to."""
-        return () if self._host_api == "allow" else host_api_ports()
+        return () if self.opens_own_servers() else host_api_ports()
+
+    def opens_own_servers(self) -> bool:
+        """Whether the servers of this program may be reached."""
+        return self._host_api == "allow"
 
     def _check_glob(self, args: dict[str, Any], context: Any, cwd: Path) -> None:
         """Check the tool's actual base and literal pattern prefix."""
@@ -602,7 +606,8 @@ class SandboxNetworkPolicy:
     on the last options. ``check(host, port)`` returns ``None`` to allow or a
     short reason to refuse; in audit mode it logs the violation and allows.
     ``mode`` is the network level in force; ``judges_hosts`` is false while every
-    host may be reached. ``requires_os_confinement`` is true while
+    host may be reached; ``opens_own_servers`` is the ``host_api`` option.
+    ``requires_os_confinement`` is true while
     ``os_enforce=require`` is enforced: a process launched outside
     ``run_subprocess_exec`` would escape the kernel confinement it demands.
     """
@@ -620,6 +625,10 @@ class SandboxNetworkPolicy:
     @property
     def judges_hosts(self) -> bool:
         return self._plugin.judges_hosts()
+
+    @property
+    def opens_own_servers(self) -> bool:
+        return self._plugin.opens_own_servers()
 
     @property
     def requires_os_confinement(self) -> bool:

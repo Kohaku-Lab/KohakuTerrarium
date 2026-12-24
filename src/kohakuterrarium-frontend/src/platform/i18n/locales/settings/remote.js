@@ -21,10 +21,10 @@ export default {
       "A device stays paired until you remove it. A removed device is cut off at once and has to pair again.",
     "remote.device.unused": "Not used for 90 days. Remove it if you no longer have it.",
     "remote.kept":
-      "A paired device can do everything you do here, the terminal included. Only a new device has to be allowed at this computer.",
-    "remote.self.hint": "It can do everything you do at the computer, except allow a new device.",
+      "A paired device can do everything you do here, the terminal included. It can also allow a new device.",
+    "remote.self.hint": "It can do everything you do at the computer.",
     "remote.pair.compareThere":
-      "The new device shows a number. Compare it at the computer KT runs on, and allow the device there.",
+      "The new device shows a number. Compare it and allow the device at the computer KT runs on, or on a paired device.",
     "remote.public.title": "Requests from the internet",
     "remote.public.refused": "Refused: a request through {name}",
     "remote.public.unnamed": "a tunnel",
@@ -133,7 +133,7 @@ export default {
     "remote.pages.allowHint": "For one website in one browser. The page asks for the code.",
     "remote.pages.show": "Show a code",
     "remote.pages.compareThere":
-      "The page shows a number. Compare it at the computer KT runs on, and allow the page there.",
+      "The page shows a number. Compare it and allow the page at the computer KT runs on, or on a paired device.",
     "remote.pages.qr": "QR code for the page",
     "remote.pages.enter": "On the other page, add this KT as a server and enter this code:",
     "remote.pages.left": "Valid for {time}, for one page.",
@@ -176,9 +176,9 @@ export default {
       "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
     "remote.device.unused": "90 天沒有使用。如果已經不在你手上，請移除。",
     "remote.kept":
-      "配對過的裝置能做你在這裡能做的所有事，包括使用終端機。只有允許新裝置要在這台電腦上按。",
-    "remote.self.hint": "除了允許新裝置，在電腦上能做的事它都能做。",
-    "remote.pair.compareThere": "新裝置會顯示一組數字。請在執行 KT 的電腦上核對，並在那裡允許。",
+      "配對過的裝置能做你在這裡能做的所有事，包括使用終端機和允許新裝置。",
+    "remote.self.hint": "在電腦上能做的事它都能做。",
+    "remote.pair.compareThere": "新裝置會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.public.title": "來自網際網路的請求",
     "remote.public.refused": "已拒絕：經由 {name} 的請求",
     "remote.public.unnamed": "通道",
@@ -277,7 +277,7 @@ export default {
     "remote.pages.allow": "允許另一個網頁",
     "remote.pages.allowHint": "只對一個網站的一個瀏覽器有效。那個網頁會要求輸入代碼。",
     "remote.pages.show": "顯示代碼",
-    "remote.pages.compareThere": "那個網頁會顯示一組數字。請在執行 KT 的電腦上核對，並在那裡允許。",
+    "remote.pages.compareThere": "那個網頁會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.pages.qr": "給網頁用的 QR code",
     "remote.pages.enter": "在另一個網頁把這個 KT 新增為伺服器，然後輸入這個代碼：",
     "remote.pages.left": "還有 {time} 有效，只能用於一個網頁。",
@@ -318,9 +318,9 @@ export default {
       "设备配对后一直有效，直到你移除它。移除后它会立刻断开，要再用就得重新配对。",
     "remote.device.unused": "90 天没有使用。如果已经不在你手上，请移除。",
     "remote.kept":
-      "配对过的设备能做你在这里能做的所有事，包括使用终端。只有允许新设备要在这台电脑上按。",
-    "remote.self.hint": "除了允许新设备，在电脑上能做的事它都能做。",
-    "remote.pair.compareThere": "新设备会显示一组数字。请在运行 KT 的电脑上核对，并在那里允许。",
+      "配对过的设备能做你在这里能做的所有事，包括使用终端和允许新设备。",
+    "remote.self.hint": "在电脑上能做的事它都能做。",
+    "remote.pair.compareThere": "新设备会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
     "remote.public.title": "来自互联网的请求",
     "remote.public.refused": "已拒绝：经由 {name} 的请求",
     "remote.public.unnamed": "隧道",
@@ -419,7 +419,7 @@ export default {
     "remote.pages.allow": "允许另一个网页",
     "remote.pages.allowHint": "只对一个网站的一个浏览器有效。那个网页会要求输入代码。",
     "remote.pages.show": "显示代码",
-    "remote.pages.compareThere": "那个网页会显示一组数字。请在运行 KT 的电脑上核对，并在那里允许。",
+    "remote.pages.compareThere": "那个网页会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
     "remote.pages.qr": "给网页用的二维码",
     "remote.pages.enter": "在另一个网页把这个 KT 添加为服务器，然后输入这个代码：",
     "remote.pages.left": "还有 {time} 有效，只能用于一个网页。",
@@ -462,10 +462,10 @@ export default {
       "端末は、削除するまでペアリングされたままです。削除した端末はすぐに切断され、使うにはもう一度ペアリングが必要です。",
     "remote.device.unused": "90 日間使われていません。手元にない場合は削除してください。",
     "remote.kept":
-      "ペアリング済みの端末は、ターミナルを含め、ここでできることをすべて行えます。新しい端末の許可だけは、このコンピューターで行います。",
-    "remote.self.hint": "新しい端末の許可を除き、コンピューターでできることはすべてできます。",
+      "ペアリング済みの端末は、ターミナルや新しい端末の許可を含め、ここでできることをすべて行えます。",
+    "remote.self.hint": "コンピューターでできることはすべてできます。",
     "remote.pair.compareThere":
-      "新しい端末に番号が表示されます。KT が動いているコンピューターで番号を確かめ、そこで許可してください。",
+      "新しい端末に番号が表示されます。KT が動いているコンピューターかペアリング済みの端末で番号を確かめ、そこで許可してください。",
     "remote.public.title": "インターネットからのリクエスト",
     "remote.public.refused": "拒否しました：{name} 経由のリクエスト",
     "remote.public.unnamed": "トンネル",
@@ -578,7 +578,7 @@ export default {
       "1 つのサイトの 1 つのブラウザーだけに有効です。ページがコードを尋ねます。",
     "remote.pages.show": "コードを表示",
     "remote.pages.compareThere":
-      "ページに番号が表示されます。KT が動いているコンピューターで番号を確かめ、そこで許可してください。",
+      "ページに番号が表示されます。KT が動いているコンピューターかペアリング済みの端末で番号を確かめ、そこで許可してください。",
     "remote.pages.qr": "ページ用の QR コード",
     "remote.pages.enter":
       "別のページでこの KT をサーバーとして追加し、このコードを入力してください:",
@@ -623,10 +623,10 @@ export default {
       "기기는 제거할 때까지 페어링된 상태로 남습니다. 제거한 기기는 바로 연결이 끊기며, 다시 쓰려면 새로 페어링해야 합니다.",
     "remote.device.unused": "90일 동안 사용하지 않았습니다. 더 이상 갖고 있지 않다면 제거하세요.",
     "remote.kept":
-      "페어링한 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다. 새 기기를 허용하는 것만 이 컴퓨터에서 해야 합니다.",
-    "remote.self.hint": "새 기기를 허용하는 것 말고는 컴퓨터에서 하는 모든 일을 할 수 있습니다.",
+      "페어링한 기기는 터미널과 새 기기 허용을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
+    "remote.self.hint": "컴퓨터에서 하는 모든 일을 할 수 있습니다.",
     "remote.pair.compareThere":
-      "새 기기에 숫자가 나타납니다. KT가 실행되는 컴퓨터에서 비교하고 거기서 허용하세요.",
+      "새 기기에 숫자가 나타납니다. KT가 실행되는 컴퓨터나 페어링한 기기에서 비교하고 거기서 허용하세요.",
     "remote.public.title": "인터넷에서 온 요청",
     "remote.public.refused": "거부함: {name}을(를) 거친 요청",
     "remote.public.unnamed": "터널",
@@ -734,7 +734,7 @@ export default {
       "한 사이트의 한 브라우저에만 적용됩니다. 그 페이지가 코드를 묻습니다.",
     "remote.pages.show": "코드 표시",
     "remote.pages.compareThere":
-      "페이지에 숫자가 나타납니다. KT가 실행되는 컴퓨터에서 비교하고 거기서 허용하세요.",
+      "페이지에 숫자가 나타납니다. KT가 실행되는 컴퓨터나 페어링한 기기에서 비교하고 거기서 허용하세요.",
     "remote.pages.qr": "페이지용 QR 코드",
     "remote.pages.enter": "다른 페이지에서 이 KT를 서버로 추가하고 이 코드를 입력하세요:",
     "remote.pages.left": "{time} 동안 페이지 하나에만 유효합니다.",
@@ -779,10 +779,10 @@ export default {
       "Ein Gerät bleibt gekoppelt, bis du es entfernst. Ein entferntes Gerät wird sofort getrennt und muss neu gekoppelt werden.",
     "remote.device.unused": "Seit 90 Tagen nicht genutzt. Entferne es, wenn du es nicht mehr hast.",
     "remote.kept":
-      "Ein gekoppeltes Gerät kann alles, was du hier kannst, auch das Terminal nutzen. Nur ein neues Gerät muss an diesem Computer erlaubt werden.",
-    "remote.self.hint": "Es kann alles, was du am Computer kannst, nur kein neues Gerät erlauben.",
+      "Ein gekoppeltes Gerät kann alles, was du hier kannst, auch das Terminal nutzen. Es kann auch ein neues Gerät erlauben.",
+    "remote.self.hint": "Es kann alles, was du am Computer kannst.",
     "remote.pair.compareThere":
-      "Das neue Gerät zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, und erlaube das Gerät dort.",
+      "Das neue Gerät zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät, und erlaube das Gerät dort.",
     "remote.public.title": "Anfragen aus dem Internet",
     "remote.public.refused": "Abgelehnt: eine Anfrage über {name}",
     "remote.public.unnamed": "einen Tunnel",
@@ -897,7 +897,7 @@ export default {
     "remote.pages.allowHint": "Für eine Website in einem Browser. Die Seite fragt nach dem Code.",
     "remote.pages.show": "Code anzeigen",
     "remote.pages.compareThere":
-      "Die Seite zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, und erlaube die Seite dort.",
+      "Die Seite zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät, und erlaube die Seite dort.",
     "remote.pages.qr": "QR-Code für die Seite",
     "remote.pages.enter":
       "Füge dieses KT auf der anderen Seite als Server hinzu und gib diesen Code ein:",

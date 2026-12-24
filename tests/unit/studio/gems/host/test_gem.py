@@ -178,8 +178,9 @@ async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, 
     assert GIVEN in life.wakes(resting)[0]["reasons"]
 
 
+@pytest.mark.parametrize("restart", [False, True], ids=["running", "restarted"])
 @pytest.mark.parametrize("opening", ["not yet", "opening"])
-async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening):
+async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening, restart):
     read = len(life.minds.read)
     agent = ruby.session.creature.agent
     ruby.hear({"kind": "message", "wake": True, "title": "", "text": "help"} | WHO)
@@ -193,9 +194,12 @@ async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening):
     assert life.minds.read[read:] == [], "its model was never asked"
     assert life.wakes()[-1]["outcome"] == "interrupted"
     assert ruby.state() == "resting"
-    ruby.wake_now()
+    if restart:
+        await life.end()
+        await life.begin()
+    life.ruby.wake_now()
     await life.settled()
-    assert '> "help"' in life.minds.read[-1], "what it was not told is not lost"
+    assert life.minds.given.count('> "help"') == 1, "neither lost nor told twice"
 
 
 WHO = {"session": "s", "creature": "Friend", "path": ""}

@@ -402,7 +402,6 @@ _UNSUPPORTED_IMAGE_EXTENSIONS = frozenset(
         ".tiff",
         ".tif",
         ".ico",
-        ".svg",
         ".heif",
         ".heic",
         ".avif",

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from kohakuterrarium.browser.kept.browser import KeptBrowser, KeptElsewhereError
 from kohakuterrarium.browser.kept.run import Lease
 from kohakuterrarium.browser.launch import LaunchPlan
-from kohakuterrarium.browser.policy import NetworkPolicy
+from kohakuterrarium.browser.policy import NetworkPolicy, ReachNow
 from kohakuterrarium.browser.protocol import BrowserDriver, Driver, EventSink
 from kohakuterrarium.browser.proxy import (
     REJUDGE_INTERVAL_S,
@@ -67,7 +67,7 @@ class KeptDriver:
     browser of its own without logins, or none when there is no driver for it
     ``alone``. ``kept`` finds the kept browser at a launch.
     Its part ends as soon as ``may_share`` says no: rules of the creature's own do
-    not hold in a browser that it shares.
+    not hold in a browser that it shares. ``reach`` is what its pages may open now.
     """
 
     keeps_logins = True
@@ -77,8 +77,10 @@ class KeptDriver:
         kept: Callable[[], KeptBrowser],
         alone: Driver | None,
         may_share: Callable[[], bool],
+        reach: ReachNow | None = None,
     ) -> None:
         self._kept = kept
+        self._reach = reach
         self._may_share = may_share
         self._watch: asyncio.Task | None = None
         self._alone = alone
@@ -91,7 +93,7 @@ class KeptDriver:
 
     async def launch(self, plan: LaunchPlan, sink: EventSink) -> BrowserDriver:
         try:
-            lease, run = await self._kept().lease(plan, sink)
+            lease, run = await self._kept().lease(plan, sink, self._reach)
         except KeptElsewhereError:
             if self._alone is None:
                 raise

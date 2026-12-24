@@ -662,6 +662,7 @@ for pkg in packages.list_packages():
   `async with BrowserSession(...) as session:` 在退出时关闭它。
   没有 `downloads_dir` 时下载会被取消。
   每个连接都会询问 `external_check(host, port) -> str | None`（返回原因即拒绝）。
+  `reach() -> Reach` 说明网页以外还能打开什么；不给时全部可以。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：
   在一个会话其他操作看不到的临时标签页中加载 `url`，并以数据形式返回。
   URL 检查、代理与网络策略都与 `navigate` 相同。这不是隔离的读取：这个标签页与会话共用
@@ -833,7 +834,7 @@ await kt.validate.ping("openai/gpt-5.5")
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。
   断言接口：`call_count`、`call_log`、`last_messages`、`last_user_message`。
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`。
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`。
 - `OutputRecorder`（`testing.output`）：捕捉 `writes`（整段文字）、`streams`
   （流式的片段）与 `activities`；`all_text` 与 `stream_text` 把它们接起来。
   `reset()` / `clear_all()`、`assert_text_contains(...)`、`assert_no_text()`、`assert_activity_count(...)`。

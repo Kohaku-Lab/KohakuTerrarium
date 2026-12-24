@@ -62,6 +62,25 @@ describe("copyText", () => {
     expect(document.activeElement).toBe(button)
   })
 
+  it("starts within the click while the text is still on its way", async () => {
+    const written = []
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(types) {
+          this.types = types
+        }
+      },
+    )
+    clipboard({ write: async ([item]) => void written.push(item.types["text/plain"]) })
+    let arrive
+    const copying = copyText(new Promise((resolve) => (arrive = resolve)))
+    expect(written).toHaveLength(1)
+    arrive("the whole page")
+    await copying
+    expect(await (await written[0]).text()).toBe("the whole page")
+  })
+
   it("throws when nothing could be copied", async () => {
     clipboard(undefined)
     await expect(copyText("x")).rejects.toThrow()

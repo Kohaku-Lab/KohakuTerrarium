@@ -121,7 +121,7 @@ def get_files(
 
 
 def _is_scoped(session: str | None, creature: str | None) -> bool:
-    """Whether a read is confined to one creature; half a scope is an error."""
+    """Whether a read is on behalf of one creature; half a scope is an error."""
     if (session is None) != (creature is None) or "" in (session, creature):
         raise InvalidRequestError("session and creature must be given together")
     return session is not None
@@ -174,9 +174,9 @@ async def read_file(
 ):
     """Read a file and return its content with metadata.
 
-    With ``session`` and ``creature`` the read is confined to that creature's
-    working directory and its session's artifacts, on the machine that runs it, and
-    ``path`` may be relative.
+    With ``session`` and ``creature`` the file is read on the machine that runs that
+    creature: ``path`` may be relative to its working directory, or an artifact URL of
+    its session.
     """
     if not _is_scoped(session, creature):
         return await files.read(path)
@@ -206,8 +206,7 @@ async def read_file_raw(
 ):
     """Serve a file's bytes with its media type; how ``file://`` media loads.
 
-    ``session`` and ``creature`` confine the read as in :func:`read_file`; then only
-    a ``download`` may be larger than what a page shows. ``conversation`` and
+    ``session`` and ``creature`` name the reader as in :func:`read_file`; then only a ``download`` may be larger than what a page shows. ``conversation`` and
     ``speaker`` name the session and creature that show the file, so that it is read
     on their machine.
     """

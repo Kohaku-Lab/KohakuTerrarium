@@ -4,7 +4,7 @@
 
     <SettingsGroup v-if="requests.length" data-place="agents-requests" data-test="agent-requests">
       <SettingsRow v-for="one in requests" :key="one.id" :title="t('remote.ask.waits', { name: one.name })" :hint="one.host" :data-request="one.id">
-        <KButton v-if="remote.self.at_computer" size="sm" variant="primary" data-action="answer-agent" @click="remote.answering = one.id">{{ t("remote.ask.answer") }}</KButton>
+        <KButton v-if="remote.mayAnswer" size="sm" variant="primary" data-action="answer-agent" @click="remote.answering = one.id">{{ t("remote.ask.answer") }}</KButton>
         <span v-else class="kt-text-caption text-warm-500">{{ t("remote.agents.ask.there") }}</span>
       </SettingsRow>
     </SettingsGroup>

@@ -733,7 +733,8 @@ Sessions and reads:
   `async with BrowserSession(...) as session:` closes it on exit.
   Without `downloads_dir`, downloads are cancelled.
   `external_check(host, port) -> str | None` is asked for every
-  connection (a reason refuses it).
+  connection (a reason refuses it). `reach() -> Reach` says what may be opened
+  besides the web; without it everything is.
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`:
   load `url` in a temporary tab invisible to the session's other
   operations and return it as data. Same URL check, proxy and network
@@ -924,7 +925,7 @@ Module: `kohakuterrarium.testing`.
   `engine.add_creature(path, llm=...)`, `compose.agent(cfg, llm=...)`.
   Assertion surface: `call_count`, `call_log`,
   `last_messages`, `last_user_message`.
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`.
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`.
 - `OutputRecorder` (`testing.output`): captures `writes` (whole texts), `streams`
   (streamed pieces) and `activities`; `all_text` and `stream_text` join them.
   `reset()` / `clear_all()`, `assert_text_contains(...)`, `assert_no_text()`,

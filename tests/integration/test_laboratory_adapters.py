@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import shutil
+import time
 from contextlib import asynccontextmanager, nullcontext
 from functools import partial
 from pathlib import Path
@@ -1247,7 +1248,8 @@ class TestWorkerSessionResume:
     async def test_a_machine_that_died_ends_only_what_nobody_took_over(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
     ):
-        """It is back, and its own files lack the last events that it had sent."""
+        """It is back, and its own files lack the last events that it had sent. What
+        nobody took over runs there again."""
         monkeypatch.setattr(run_state, "BOOT_ID", "first process of w1")
         async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
             service, sessions = cluster.service, cluster.sessions
@@ -1311,8 +1313,11 @@ class TestWorkerSessionResume:
                     timeout=10,
                     what="the end of the last one",
                 )
-                now = await ends()
-                assert now == {**before, "left": "crash"}
+                deadline = time.monotonic() + 20
+                while (now := await ends())["left"] == "coming":
+                    assert time.monotonic() < deadline, "the last one stays away"
+                    await asyncio.sleep(0.05)
+                assert now == {**before, "left": None}
                 on = ("own", "here", "moved", "terminal")
                 assert [now[name] for name in on] == [None] * 4
                 assert now["closed"] == "user"

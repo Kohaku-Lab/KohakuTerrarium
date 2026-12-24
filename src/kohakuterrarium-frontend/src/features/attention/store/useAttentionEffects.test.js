@@ -276,6 +276,32 @@ describe("useAttentionEffects", () => {
     wrapper.unmount()
   })
 
+  it("shows it through the worker where a page may not, and opens what it is about", async () => {
+    // Chrome on Android: the constructor is there and always throws.
+    class Notification {
+      static permission = "granted"
+      constructor() {
+        throw new TypeError("Illegal constructor")
+      }
+    }
+    vi.stubGlobal("Notification", Notification)
+    const pages = new EventTarget()
+    const asked = []
+    const worker = { state: "activated", postMessage: (message) => asked.push(message) }
+    Object.assign(pages, { startMessages() {}, register: async () => ({ active: worker }) })
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: pages })
+    const wrapper = mountEffects()
+    const [ada, ben] = [vi.fn(), vi.fn()]
+    edgeState.listener({ kind: "told", title: "Ada", body: "One.", open: ada })
+    edgeState.listener({ kind: "told", title: "Ben", body: "Two.", open: ben })
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked[1]).toMatchObject({ title: "Ben", body: "Two." })
+    pages.dispatchEvent(new MessageEvent("message", { data: { notice: asked[1].notice } }))
+    expect([ada.mock.calls.length, ben.mock.calls.length]).toEqual([0, 1])
+    wrapper.unmount()
+    delete navigator.serviceWorker
+  })
+
   describe("approval buttons on the system notification", () => {
     const gate = {
       scope: "graph-a",

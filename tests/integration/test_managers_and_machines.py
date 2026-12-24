@@ -21,7 +21,6 @@ from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
 from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 
 from tests.helpers.gem_life import CREATURE, MONDAY, call, new_life
@@ -347,8 +346,7 @@ async def _resumed_there(shop, word):
     shop.from_now()
     await shop.cluster.start_worker("w1")
     await shop.woken("ended with KT on its machine")
-    await wait_until(lambda: word not in graph_homes(service))
-    assert word not in await shop.gem("kt_look")
+    # It is on its way back already; words that arrive meanwhile wait for that.
     said = await shop.gem("kt_send", to=word, text="the second one")
     assert f"in {word}" in said, said
     shop.only_there(word)
@@ -460,6 +458,16 @@ async def _started_by_a_gems(shop, helper, there):
     assert shop.folder_there() == there
     assert not creature.agent.plugins.is_enabled("permgate")
     await shop.woken("Counting", "Work finished: 42.")
+    assert f'"Counting" in {there} on w1: ' in await shop.gem("kt_look")
+    projects = await shop.gem("kt_look", at="projects")
+    assert f"{there.name}: {there} on w1, 1 sessions" in projects
+    assert f"[{there.name} on w1]" in await shop.gem("kt_look", at="recent")
+    [seen] = [
+        one
+        for one in (await shop.claude.handle("who", {}))["sessions"]
+        if one["title"] == "Counting"
+    ]
+    assert (seen["folder"], seen["machine"]) == (str(there), "w1")
     said = await shop.gem("kt_send", to=word, text="go on")
     assert "has it" in said, said
     await shop.gem("kt_change", action="stop", at=word)

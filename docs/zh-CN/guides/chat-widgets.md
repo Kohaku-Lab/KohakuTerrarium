@@ -121,7 +121,7 @@ Here is the split:
 </ui>
 ```
 
-### 工作目录里的文件
+### 生物的文件
 
 `image`、`gallery`、`table` 与 `chart` 可以用路径指定文件：
 
@@ -133,7 +133,7 @@ Here is the split:
 </ui>
 ```
 
-- `src` 是相对于生物工作目录的路径，或在工作目录里的绝对路径。同一个会话的 artifact 网址也可以。
+- `src` 是相对于生物工作目录的路径，或绝对路径。同一个会话的 artifact 网址也可以。
 - `table` 与 `chart` 读取 CSV、TSV、JSON（对象或列表组成的列表、`{columns, rows}` 对象，或由列表组成的对象）与
   JSON Lines。`columns` 以名称选择列并设置格式；`x` 与 `y` 指定图表的标签列与数值列。不写时，表格显示所有列，图表用
   第一列当标签，其他数值列各成一个系列。
@@ -141,7 +141,7 @@ Here is the split:
 - 网页界面在画出块时才读文件，所以刷新或恢复的会话会显示文件现在的内容。文件不存在或不能读取时，原位会显示
   消息。
 - 文件内容只留在浏览器的组件里，不会进入 `state` 或表达式，所以 `send` 带不走它。
-- 远程网址、`file:` 网址、网络共享、工作目录以外的文件（通过 `..` 或符号链接也一样）与其他会话的文件都会被拒绝。
+- 远程网址、`file:` 网址、工作目录以外的网络共享与其他会话的 artifact 都会被拒绝；只能用自己文件夹的账号看不到那以外的文件。
   块无法加载远程的跟踪像素。
 - 文件在运行这只生物的机器上读取。
 - 终端会画出图片；`table` 与 `chart` 的文件只打印出文件名。
@@ -230,7 +230,7 @@ plugins:
 - 页面里的 `localStorage` 是替代品：最多 48 KB，和 `kt.state` 一样跟着页面保留；`sessionStorage` 只到页面重新加载为止。
   连到网络的链接与 `window.open` 会经过 `kt.openLink`；`navigator.clipboard.writeText` 在点击之后可用。`alert`、`confirm`
   和 `prompt` 不会显示任何东西。
-- `<img src="photos/lake.png">` 会显示生物工作文件夹里的图片，条件是文件名出现在页面或它的 `data` 里。页面只拿到那张图片，
+- `<img src="photos/lake.png">` 会按照从生物工作文件夹算起的路径显示图片，条件是文件名出现在页面或它的 `data` 里。页面只拿到那张图片，
   不能读取或列出文件。
 - Content-Security-Policy 放在应用自己的标记之前。`connect-src` 永远是 `'none'`：应用不能 fetch、不能打开 WebSocket，也
   不能送 beacon。应用自己声明的政策只能让它更严格。

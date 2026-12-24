@@ -46,7 +46,7 @@ REASONS = {
     "name_invalid": "this is not a name like kt.example.com",
     "name_taken": "your domain already uses this name; choose another one",
     "network_changed": "this computer has another network address now",
-    "only_at_computer": "the server does not listen on this computer's 127.0.0.1",
+    "not_known_here": "the server does not listen on this computer's 127.0.0.1",
     "ngrok_missing": "ngrok is not installed; get it from https://ngrok.com/download",
     "ngrok_refused": "ngrok refused; see the code at https://ngrok.com/docs/errors",
     "no_network": "this computer is not on a network",

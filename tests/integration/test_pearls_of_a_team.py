@@ -119,7 +119,8 @@ async def test_a_privileged_creature_changes_the_pearls_of_the_others(tmp_path):
 
         # What the privileged one has not seen, it is shown first.
         two = [{"find": "One", "replace": "Two"}]
-        assert "Nothing was changed" in await team.canvas("boss", **edit, edits=two)
+        said = await team.canvas("boss", **edit, edits=two)
+        assert "Nothing was changed" in said and "made by alice" in said
         said = await team.canvas("boss", **edit, edits=two)
         assert f"doc {plan} is now version 2" in said
         # The pearl stays alice's, who reads of it and goes on from there.

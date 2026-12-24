@@ -1,7 +1,7 @@
 """Pairing one device: a one-time code, a number to compare, and an answer.
 
-The computer shows a code. The device that brings it gets a number and waits. The
-person at the computer sees the same number and allows or refuses. There is one code
+The computer shows a code. The device that brings it gets a number and waits. A person
+whom KT knows sees the same number and allows or refuses. There is one code
 and one waiting device at a time.
 """
 

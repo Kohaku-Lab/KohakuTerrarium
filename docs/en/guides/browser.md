@@ -430,7 +430,7 @@ creature is built.
 | `block_hosts` | list | `[]` | Hosts pages may never reach. Checked before `allow_hosts`. |
 | `allow_loopback` | bool | `true` | Allow `localhost` and other loopback addresses (local dev servers). |
 | `allow_private` | bool | `true` | Allow private-network addresses (10/8, 172.16/12, 192.168/16, carrier-grade NAT, IPv6 unique-local). |
-| `allow_host_api` | bool | `false` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
+| `allow_host_api` | bool | `true` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
 | `secrets` | map | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}`: the environment variable that holds it and the web origins it may be typed into, for `type` actions. See [Secrets](#secrets). |
 | `nav_timeout_s` | number | `30` | Navigation timeout, in seconds (above 0, at most 3600). |
 | `action_timeout_s` | number | `5` | Timeout of each action and page read, in seconds (above 0, at most 3600). An action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when that is longer. |
@@ -465,7 +465,7 @@ For each connection the proxy:
 4. resolves the host and refuses special addresses: loopback when
    `allow_loopback` is off; private, carrier-grade NAT and IPv6 unique-local when
    `allow_private` is off; the ports of KohakuTerrarium's own servers on this
-   machine unless `allow_host_api`; and always link-local (which includes the
+   machine when `allow_host_api` is off or the sandbox closes them; and always link-local (which includes the
    `169.254.169.254` cloud metadata address), unspecified, multicast and
    reserved ranges. An IPv4 address carried inside an IPv6 one is judged as
    the IPv4 address;
@@ -479,13 +479,20 @@ the URL and the reason. When a `browser_act` action leads to a blocked page
 (a link or form that redirects to a blocked host), that action is reported
 as failed, naming the host and the reason, the actions after it are not
 run, and the result says `Navigation blocked` and that the page did not
-load. `browser_navigate` also refuses non-web schemes
-(`file:`, `javascript:` …) and URLs with embedded credentials up front.
+load. `browser_navigate` refuses schemes such as `javascript:` up front.
 
-**Local dev servers.** Local apps can be opened without any option. Only
-KohakuTerrarium's own servers stay closed, so a page cannot drive them; to test the
-web UI itself set `allow_host_api: true`. To keep the rest of the internet out,
-set `allow_hosts`:
+**Local files and addresses with a login.** `file:` URLs of this computer open, network
+shares do not. In a URL such as `https://user:password@site.example/` the user name and
+the password are left out of what the tools answer, of the live view and of the log; the
+call itself stays in the conversation as the creature wrote it. For a creature with the
+sandbox plugin, and for an account that is limited to its own folder, neither opens.
+
+**Local dev servers.** Local apps can be opened without any option, and so can
+KohakuTerrarium itself: a creature that may not run commands can still press its buttons
+in the browser. `allow_host_api: false` closes it. With the sandbox plugin it is closed
+until the sandbox has `host_api: allow`; while such a creature works in the browser with
+the kept logins, the others cannot open KohakuTerrarium there either. To keep the rest of
+the internet out, set `allow_hosts`:
 
 ```yaml
 plugins:
@@ -865,8 +872,9 @@ kt run examples/agent-apps/web_tester --llm <model>
   `--reload` (uvicorn runs the reloaded app on a selector loop on Windows), or
   code that sets `WindowsSelectorEventLoopPolicy`. Start the server without
   `--reload`, or remove the policy.
-- **A navigation is blocked.** The error names the URL and the reason. For a
-  KohakuTerrarium server of your own set `allow_host_api: true`; for a host missing from `allow_hosts`, add it; check
+- **A navigation is blocked.** The error names the URL and the reason. When a
+  KohakuTerrarium server of your own does not open, see whether `allow_host_api` is off or the
+  sandbox lacks `host_api: allow`; for a host missing from `allow_hosts`, add it; check
   the sandbox's `network_allowlist` too. Link-local addresses cannot be
   allowed.
 - **"dialog pending" on every call.** A `confirm` or `prompt` dialog is open. Answer it with a `dialog` action in `browser_act` (`accept`
