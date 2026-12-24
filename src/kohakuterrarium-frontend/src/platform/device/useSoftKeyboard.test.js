@@ -17,6 +17,7 @@ beforeEach(() => {
   vi.stubGlobal("visualViewport", view)
   vi.stubGlobal("matchMedia", () => ({ matches: true }))
   vi.stubGlobal("scrollTo", vi.fn())
+  document.documentElement.scrollIntoView = () => (view.offsetTop = 0)
   window.innerWidth = 390
   window.innerHeight = 800
   document.body.innerHTML = "<textarea></textarea><input type='checkbox'>"
@@ -68,6 +69,7 @@ describe("useSoftKeyboard", () => {
     screen(800, 480)
     expect([isOpen.value, covered()]).toEqual([true, "320px"])
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+    expect(view.offsetTop).toBe(0)
     field.blur()
     expect([isOpen.value, covered()]).toEqual([false, "0px"])
   })
