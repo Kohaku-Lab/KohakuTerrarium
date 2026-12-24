@@ -4,7 +4,9 @@ import { effectScope } from "vue"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({ listOpen: vi.fn(async () => []) }))
+const outside = vi.hoisted(() => ({ list: vi.fn(), answer: vi.fn(async () => {}) }))
 vi.mock("@/platform/api/api", () => ({ sessionAPI: api }))
+vi.mock("@/features/symbionts/api", () => ({ symbiontsAPI: outside }))
 
 import {
   clearAttentionRegistry,
@@ -16,7 +18,7 @@ import {
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useChatStore } from "@/features/chat/store/chat"
 import { LOOK_MS, useWaitingNotices } from "@/features/shell/waiting/notices"
-import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
+import { _resetWaitingForTests, useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
@@ -45,6 +47,7 @@ beforeEach(() => {
   clearAttentionRegistry()
   _resetWaitingForTests()
   api.listOpen.mockClear()
+  outside.list.mockReset().mockResolvedValue({ symbionts: [], invitations: [] })
   told = []
   stop = subscribeAttentionEdges((edge) => told.push(edge))
   scope = effectScope()
@@ -78,6 +81,38 @@ it("tells of a new question in a session nobody opened, once, and leads there", 
   await list({ ...row("g2", ask("q2")), title: "Paint" })
   expect(told.map((edge) => edge.eventId)).toEqual(["q1", "q2"])
   expect(told[1].target).toBe("Paint · ada")
+})
+
+it("has what an agent that manages KT from outside asks, tells of it and leads to its page", async () => {
+  const asked = (...ids) => {
+    const questions = ids.map((id) => ({
+      id: `${id}-1`,
+      type: "ask_text",
+      spec: { question_id: id, number: 1, title: `Take ${id}?`, wait: false },
+    }))
+    return { symbionts: [{ id: "s1", name: "Ada", questions }] }
+  }
+  _resetWaitingForTests()
+  scope.stop()
+  setActivePinia(createPinia())
+  let arrive
+  outside.list.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+  scope = effectScope()
+  scope.run(useWaitingNotices)
+  await list()
+  arrive(asked("q_00000a"))
+  await flushPromises()
+  expect(told).toEqual([])
+  outside.list.mockResolvedValue(asked("q_00000a", "q_00000b"))
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(told.map((edge) => [edge.target, edge.summary])).toEqual([["Ada", "Take q_00000b?"]])
+  told[0].open()
+  expect(useTabsStore().tabs.map((tab) => tab.id)).toContain("symbiont:s1")
+
+  const waiting = useWaiting()
+  expect([waiting.all.value.length, waiting.items.value.length]).toEqual([2, 0])
+  waiting.answer(waiting.all.value[0], "yes", {})
+  expect(outside.answer).toHaveBeenCalledWith("s1", "q_00000a-1", "yes", {})
 })
 
 it("leaves a question of an open chat to that chat, also when it is closed", async () => {

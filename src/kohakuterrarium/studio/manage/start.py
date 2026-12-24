@@ -22,7 +22,12 @@ from kohakuterrarium.studio.manage.unattended import (
     mark_started,
     ungate,
 )
-from kohakuterrarium.studio.manage.views import SessionView, meant, sessions
+from kohakuterrarium.studio.manage.views import (
+    SessionView,
+    meant,
+    places_elsewhere,
+    sessions,
+)
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.owner import record_owner
 
@@ -95,7 +100,10 @@ async def _new_session(
         machine = HOST_NODE
     folder = ""
     if project:
-        folder, machine = await asyncio.to_thread(find_folder, project, reach, machine)
+        live = places_elsewhere(await sessions(service))
+        folder, machine = await asyncio.to_thread(
+            find_folder, project, reach, machine, live
+        )
     if machine not in ("", HOST_NODE):
         started = await _start_there(
             service,

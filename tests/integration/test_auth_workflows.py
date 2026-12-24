@@ -1102,7 +1102,11 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
     assert refused.headers["X-Auth-Required"] == "admin"
     made = client.post(f"{rotate}?account={alice_id}", headers=people["operator"])
     token = made.json()["token"]
-    with pytest.raises(Exception, match="(?i)token"):
+    # What the page of the operator puts into the command for alice's machine.
+    of_alice = f"/api/lab/joining/token?account={alice_id}"
+    assert get("operator", of_alice)["token"] == token
+    assert client.get(of_alice, headers=people["carol"]).status_code == 401
+    with pytest.raises(Exception, match="(?i)pass code"):
         client.portal.call(join, door, "w9", "a guess")
     worker = client.portal.call(join, door, "w2", token)
     engine, attacher = client.portal.call(_run_creatures_on, worker, config / "w2")

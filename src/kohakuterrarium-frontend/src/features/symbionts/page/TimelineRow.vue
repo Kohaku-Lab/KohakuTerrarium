@@ -1,6 +1,14 @@
 <template>
-  <li v-if="view.side === 'user'" class="py-1.5 flex justify-end" data-test="symbiont-user">
-    <p class="m-0 max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-md bg-iolite/12 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-line break-words select-text" :title="time">{{ view.text }}</p>
+  <li v-if="question" class="py-1.5" data-test="symbiont-question-row">
+    <UIEventBlock :message="question" @reply="({ actionId, values }) => $emit('answer', question.eventId, actionId, values)" />
+  </li>
+  <li v-else-if="view.side === 'user'" class="py-1.5 flex justify-end" data-test="symbiont-user">
+    <p class="m-0 max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-md bg-iolite/12 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-line break-words select-text" :title="time">
+      <template v-if="answered"
+        ><span class="block kt-text-caption text-warm-500">{{ answered.title }}</span
+        >→ {{ answered.text }}</template
+      ><template v-else>{{ view.text }}</template>
+    </p>
   </li>
   <li v-else-if="view.side === 'told'" class="py-1.5 min-w-0" data-test="symbiont-told">
     <MarkdownRenderer class="kt-text-body text-warm-800 dark:text-warm-100 select-text" :content="view.text" breaks :title="time" />
@@ -24,11 +32,13 @@ import { computed, ref } from "vue"
 import { changedText } from "@/features/settings/changed/changedText"
 import { clockTime, shown } from "@/features/symbionts/model/timeline"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
+import { answerIn } from "@/features/questions/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One entry: words between the user and the agent, or one line of what it did or heard. */
-const props = defineProps({ entry: { type: Object, required: true }, titles: { type: Object, required: true } })
-defineEmits(["open"])
+/** One entry: words between the user and the agent, its `question`, or one line of what it did or heard. */
+const props = defineProps({ entry: { type: Object, required: true }, titles: { type: Object, required: true }, question: { type: Object, default: null } })
+defineEmits(["open", "answer"])
 
 const { t } = useI18n()
 const open = ref(false)
@@ -36,6 +46,7 @@ const view = computed(() => {
   const entry = props.entry
   return shown(entry.do === "set" ? { ...entry, text: changedText(entry, t) } : entry)
 })
+const answered = computed(() => (props.entry.kind === "answered" ? answerIn(props.entry.text, t) : null))
 const session = computed(() => view.value.title || props.titles[view.value.session] || view.value.session)
 // A session of one creature has its name: it is said once, inside the sentence.
 const once = computed(() => !!view.value.session && session.value === view.value.who)
