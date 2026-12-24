@@ -18,6 +18,7 @@ from kohakuterrarium.session.artifact_sync.names import (
 from kohakuterrarium.session.pearls.read import hidden_files
 from kohakuterrarium.session.store.records.artifacts import (
     artifact_target,
+    deleted_state,
     put_artifact,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -35,9 +36,9 @@ class _Incoming:
 class ArtifactReceiver:
     """Writes files into the artifact folder ``folder_of`` names for a session.
 
-    A file gets its name once every piece arrived, so half a file is never seen. One
-    of a pearl that the user deleted from the copy, which ``store_for`` opens, is not
-    taken again before its machine deleted it too.
+    A file gets its name once every piece arrived, so half a file is never seen. The
+    content that was deleted here is not taken again; nor is any for a pearl deleted
+    from the copy, which ``store_for`` opens, before its machine deleted it too.
     """
 
     TYPES = frozenset({"artifacts", "artifact_piece", "artifact_end"})
@@ -101,7 +102,8 @@ def _missing(folder: Path, files: Mapping[str, list[int]]) -> list[str]:
         else:
             allowed.append(name)
     here = folder_files(folder, allowed)
-    return [name for name in allowed if here.get(name) != FileState(*files[name])]
+    lacks = [name for name in allowed if here.get(name) != FileState(*files[name])]
+    return [n for n in lacks if deleted_state(folder, n) != FileState(*files[n])]
 
 
 def _write(path: Path, offset: int, data: bytes) -> None:
@@ -115,6 +117,9 @@ def _keep(
     store: Any, folder: Path, incoming: _Incoming, name: str, sent: FileState
 ) -> bool:
     """Give a complete file its name; False when that is not possible now."""
+    if sent == deleted_state(folder, name):
+        incoming.partial.unlink(missing_ok=True)
+        return True
     if name in hidden_files(store):
         incoming.partial.unlink(missing_ok=True)
         return False

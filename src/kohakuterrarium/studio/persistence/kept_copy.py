@@ -131,21 +131,25 @@ class KeptCopy:
 
 async def kept_copy(service: Any, session_id: str, name: str) -> KeptCopy | None:
     """The copy for the creature called ``name``; None unless its machine is away."""
-    mirror = getattr(service, "mirror", None)
-    if mirror is None:
+    if getattr(service, "mirror", None) is None:
         return None
     absent = unheard_creature(service, name, session_id)
     if absent is None or absent.connected:
         return None
-    mirror.checkpoint(absent.graph_id)
-    path = mirror.path_of(absent.graph_id)
+    return await copy_from(service, absent.node, absent.graph_id, absent.creature_id)
+
+
+async def copy_from(
+    service: Any, node: str, graph_id: str, creature_id: str
+) -> KeptCopy | None:
+    """The copy for a creature of ``node``, whether that is there or not."""
+    if (mirror := getattr(service, "mirror", None)) is None:
+        return None
+    mirror.checkpoint(graph_id)
+    path = mirror.path_of(graph_id)
     meta = await asyncio.to_thread(_meta, path)
-    if meta is None:
-        return None
-    key = _record_key(service, absent.node, absent.creature_id, meta)
-    if key is None:
-        return None
-    return KeptCopy(path, absent.node, absent.graph_id, absent.creature_id, key)
+    key = meta and _record_key(service, node, creature_id, meta)
+    return KeptCopy(path, node, graph_id, creature_id, key) if key else None
 
 
 async def kept_copies(service: Any, session_id: str) -> list[KeptCopy]:
@@ -176,4 +180,4 @@ def _record_key(
     return next((name for name in names if name in recorded), None)
 
 
-__all__ = ["KeptCopy", "kept_copies", "kept_copy"]
+__all__ = ["KeptCopy", "copy_from", "kept_copies", "kept_copy"]

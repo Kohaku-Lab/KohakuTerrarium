@@ -48,6 +48,12 @@ def hidden_pearls(store: Any) -> list[dict[str, Any]]:
     ]
 
 
+def recorded_version(store: Any, agent: str, version_id: str) -> dict[str, Any] | None:
+    """The event that recorded ``version_id``, on any branch."""
+    rows = _recorded(store, agent, None, every=True)
+    return next((row for row in rows if row.get("version_id") == version_id), None)
+
+
 def hidden_files(store: Any) -> set[str]:
     """The artifacts that went with a deletion this file knows and does not record."""
     if not store.meta.get(HIDDEN_PEARLS):

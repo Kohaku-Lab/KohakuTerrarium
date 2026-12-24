@@ -19,6 +19,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.routes.persistence import pearls
 from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.sessions_v2.creatures import pearls as creature_pearls
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.base import NativeToolCall
@@ -198,6 +199,7 @@ async def _library(one):
     app.dependency_overrides[deps.resolve_request_session_dir] = lambda: one.sessions
     app.include_router(pearls.router, prefix="/api/pearls")
     app.include_router(resume.router, prefix="/api/sessions")
+    app.include_router(creature_pearls.router, prefix="/api/sessions")
     transport = httpx.ASGITransport(app=app)
     deps.set_service(one.service)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
@@ -215,6 +217,14 @@ def texts(folder: Path) -> set[str]:
         with suppress(OSError):
             found.add(file.read_text("utf-8"))
     return found
+
+
+def marks(folder: Path) -> dict[str, int]:
+    """The marks of deleted files below ``folder``, and the millisecond of each."""
+    return {
+        file.name: file.stat().st_mtime_ns // 10**6
+        for file in folder.rglob("*.deleted")
+    }
 
 
 async def wait_until_true(ask, expected, tries=100) -> None:
@@ -354,6 +364,136 @@ async def test_what_a_stopped_session_still_sends_brings_no_deleted_pearl_back(
         assert gone.json() == {"node": "", "node_waits": False}
         # Also before its machine deleted it, and while that still sends.
         assert [*shown, texts(folder), texts(copy)] == [{"# Kept"}] * 4
+
+
+@pytest.mark.parametrize("asked", ["library", "session"])
+@pytest.mark.parametrize("line", ["breaks after", "breaks before", "holds"])
+async def test_the_answer_is_true_when_the_line_to_the_running_session_breaks(
+    tmp_path, monkeypatch, asked, line
+):
+    """The line breaks around the answer, or a file crosses with the deletion."""
+    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+        there = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        sid, cid = there.session_id, there.creatures[0]["creature_id"]
+        store = one.engine.get_creature(cid).agent.session_store
+        ids = {}
+        for title in ("Old", "Kept"):
+            made = await one.service.make_pearl(
+                cid, kind="doc", title=title, content=f"# {title}"
+            )
+            ids[title] = made["pearl_id"]
+        copy = one.sessions / "mirror" / f"{sid}.artifacts"
+        folder = store.artifacts_dir
+        await wait_until(lambda: texts(copy) == {"# Old", "# Kept"})
+        in_session = f"/api/sessions/{sid}/creatures/{cid}/pearls"
+
+        async def shown() -> set[str]:
+            """What the Library and the session list."""
+            found = await http.get("/api/pearls", params={"refresh": True})
+            listed = {row["title"] for row in found.json()["pearls"]}
+            here = await http.get(in_session)
+            return listed | {pearl["title"] for pearl in here.json()["pearls"]}
+
+        assert await shown() == {"Old", "Kept"}
+
+        # Nothing of the deletion reaches the copy by itself.
+        go_on, arrived = asyncio.Event(), []
+        request, notify = one.client.request, one.client.notify_over
+
+        async def held_request(*args, **kwargs):
+            if line != "holds":
+                await go_on.wait()
+            elif kwargs["type"] == "artifact_end" and not arrived:
+                arrived.append("asked")
+                await go_on.wait()
+                await wait_until(
+                    lambda: any(
+                        e.get("change") == {"kind": "deleted"}
+                        for e in one.service.mirror.store_for(sid).get_events("far")
+                    )
+                )
+                answer = await request(*args, **kwargs)
+                arrived.append(texts(copy))
+                return answer
+            return await request(*args, **kwargs)
+
+        async def held_notify(*args, **kwargs):
+            if line != "holds":
+                await go_on.wait()
+            return await notify(*args, **kwargs)
+
+        monkeypatch.setattr(one.client, "request", held_request)
+        monkeypatch.setattr(one.client, "notify_over", held_notify)
+        if line == "holds":
+            # The same text saved again is on its way.
+            [file] = [f for f in folder.rglob("*.md") if "Old" in f.read_text("utf-8")]
+            store.write_artifact(file.relative_to(folder).as_posix(), b"# Old")
+            await wait_until(lambda: arrived)
+        call = one.service.node_call
+
+        async def cut_call(op, *args, **kwargs):
+            if op != "sessions.delete_pearl" or line != "breaks before":
+                return await call(op, *args, **kwargs)
+            one.wire.mute_worker()
+            asking = asyncio.create_task(call(op, *args, **kwargs))
+            await wait_until(lambda: texts(folder) == {"# Kept"})
+            await one.leave()
+            return await asking
+
+        monkeypatch.setattr(one.service, "node_call", cut_call)
+
+        at = f"/api/pearls/{sid}/far" if asked == "library" else in_session
+        gone = (await http.delete(f"{at}/{ids['Old']}")).json()
+        waits = line == "breaks before"
+        assert bool(gone.get("node_waits")) == waits
+        assert gone.get("node", "") == ("w1" if waits else "")
+        assert (texts(folder), texts(copy)) == ({"# Kept"}, {"# Kept"})
+        if asked == "session":
+            assert [pearl["title"] for pearl in gone["pearls"]] == ["Kept"]
+        if line == "holds":
+            go_on.set()
+            await wait_until(lambda: len(arrived) == 2)
+            assert arrived[1] == {"# Kept"}
+        elif not waits:
+            await one.leave()
+        assert await shown() == {"Kept"}
+        if line != "holds":
+            go_on.set()
+            await one.come_back()
+            await one.service.list_creatures()
+            await wait_until(lambda: marks(copy) == marks(folder))
+        assert await shown() == {"Kept"}
+        assert (texts(folder), texts(copy)) == ({"# Kept"}, {"# Kept"})
+
+
+async def test_the_same_text_kept_again_before_the_answer_stays(tmp_path, monkeypatch):
+    """Its file has the name of the deleted one, and is already in the copy."""
+    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+        there = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        sid, cid = there.session_id, there.creatures[0]["creature_id"]
+        again = {"kind": "doc", "title": "Again", "content": "# Same"}
+        first = await one.service.make_pearl(cid, **{**again, "title": "First"})
+        copy = one.sessions / "mirror" / f"{sid}.artifacts"
+        await wait_until(lambda: texts(copy) == {"# Same"})
+        call = one.service.node_call
+
+        async def slow_answer(op, *args, **kwargs):
+            answer = await call(op, *args, **kwargs)
+            if op == "sessions.delete_pearl":
+                await wait_until(lambda: marks(copy))
+                await one.service.make_pearl(cid, **again)
+                await wait_until(lambda: texts(copy) == {"# Same"})
+            return answer
+
+        monkeypatch.setattr(one.service, "node_call", slow_answer)
+        await http.delete(f"/api/pearls/{sid}/far/{first['pearl_id']}")
+        assert (texts(copy), marks(copy)) == ({"# Same"}, {})
+        found = await http.get("/api/pearls", params={"refresh": True})
+        assert [row["title"] for row in found.json()["pearls"]] == ["Again"]
 
 
 async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
