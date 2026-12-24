@@ -958,6 +958,10 @@ class TestNodeProcessIntegration:
             psutil.Process(hers.keeper.status.pid).kill()
             stopped = _until(lambda: _stopped(ann))
             assert stopped["next_try"] == int(clock.now() + 3600)
+            # What ended it may be a session: that one can be deleted meanwhile.
+            rows = ann.get("/api/sessions", params={"creature": "alice"}).json()
+            (name,) = [row["name"] for row in rows["sessions"]]
+            assert ann.delete(f"/api/sessions/{name}").status_code == 200
             assert ann.post("/api/node/start").json()["next_try"] is None
             _until(lambda: hers.keeper.status.state == "ready")
 

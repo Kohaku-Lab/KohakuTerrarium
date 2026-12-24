@@ -414,7 +414,12 @@ async def _free(files: list[Path], service: Any) -> None:
     with a lock error naming this same process. Ending the session first
     releases the store, the lock and the live-registry row.
     """
-    for session_id in await let_go(service, files):
+    try:
+        running = await let_go(service, files)
+    except NodeStoppedError:
+        # Nothing runs then, and what ended the node may be this very session.
+        running = []
+    for session_id in running:
         await _end(service, session_id)
     for path in files:
         row = _live.live_sessions().get(path)
