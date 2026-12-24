@@ -119,7 +119,10 @@ ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台
 | Claude Code | `claude mcp add --transport http kt <网址>`，再用 `/mcp` 登录 |
 | 不会登录的 agent | **其他 → 生成网址**：专用、含钥匙的网址。拿到这个网址的人就进得来 |
 
-你的账号要能加入自己的服务器：ChatGPT 的说明只写[商务、企业和教育方案](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)；Claude [每个方案都可以，免费方案一个](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)。
+你的账号要能加入自己的服务器：
+
+- ChatGPT：[商务、企业和教育方案](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)确定能用；商务方案要由管理员或所有者加入。其他方案 OpenAI 没有说明：在 `chatgpt.com/plugins` 按 **+**，没有 **Add custom MCP server** 就是你的账号还不能用。不用到设置里找开发者模式，用不到它。
+- Claude：[每个方案都可以，免费方案一个](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)。Team 和 Enterprise 要由所有者先加入。
 
 **临时网址**每次都不同。KT 结束或连接中断后，要在 ChatGPT 或 Claude 里移除 KT、用新网址重新加入，再允许一次。用你自己的域名或 ngrok 时，重新启动后会自动再打开，不会再问。
 
