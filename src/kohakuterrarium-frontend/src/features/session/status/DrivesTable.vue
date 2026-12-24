@@ -30,7 +30,7 @@
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="kt-text-caption px-2 py-1.5 text-warm-500">{{ row.kind || "—" }}</td>
-          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner) }}</td>
+          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner, names) }}</td>
           <td class="px-4 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ assigneeName(row.assignee_creature_id) }}</td>
         </tr>
       </tbody>

@@ -358,7 +358,8 @@ def _made(pearls: dict[str, Any]) -> list[str]:
 def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
     lines = []
     for exchange in exchanges:
-        lines.append(f"> {cut(exchange['user'], EXCHANGE)}")
+        by = f"{exchange['by'] or 'event'}: " if "by" in exchange else ""
+        lines.append(f"> {by}{cut(exchange['user'], EXCHANGE)}")
         lines.append(exchange["reply"] or "(no answer yet)")
     return lines
 

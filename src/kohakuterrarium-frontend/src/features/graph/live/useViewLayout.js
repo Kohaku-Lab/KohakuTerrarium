@@ -42,6 +42,8 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   let arranged = new Set()
   let arrangedFor = null
   let running = false
+  // The picture this kind of view was left with, while the same arrangement is shown again.
+  let leftWith = null
 
   if (!shownLast.has(view)) shownLast.set(view, new Map())
   const [memory, kind] = [shownLast.get(view), view.view]
@@ -82,8 +84,11 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     try {
       const aspect = view.viewportAspect
       const key = keyNow()
-      const result = recalled(key) || (await run(input.value, { aspect }))
+      const again = recalled(key)
+      const picture = (again && memory.get(kind).picture) || null
+      const result = again || (await run(input.value, { aspect }))
       if (mine !== token) return
+      leftWith = picture
       positions.value = result.boxes
       chosen.value = result.chosen || ""
       placedFor = target
@@ -137,6 +142,18 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     token += 1
   })
 
+  const picture = {
+    keep(shown) {
+      const last = memory.get(kind)
+      if (last) last.picture = shown
+    },
+    back() {
+      const shown = leftWith
+      leftWith = null
+      return shown
+    },
+  }
+
   const boxes = computed(() => {
     const out = new Map()
     for (const n of input.value.nodes) {
@@ -153,5 +170,5 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     return out
   })
 
-  return { boxes, routes, chosen, layoutError, fitSignal, layoutEnds, relayout }
+  return { boxes, routes, chosen, layoutError, fitSignal, layoutEnds, picture, relayout }
 }

@@ -8,12 +8,12 @@ replaced by a weaker fallback of a different source.
 import time
 from typing import Any
 
-from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 from kohakuterrarium.studio.identity.session_summary import (
     COMPACTION,
     HEURISTIC,
     LLM,
 )
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 
 SUMMARY_KEY = "summary"
 USER = "user"
@@ -21,14 +21,14 @@ _RANK = {HEURISTIC: 1, COMPACTION: 2, LLM: 3, USER: 4}
 
 
 def read_summary(store_or_meta: Any) -> dict:
+    """The saved summary record; empty without one that says what the session is about."""
     meta = getattr(store_or_meta, "meta", store_or_meta)
     try:
         value = meta.get(SUMMARY_KEY)
     except Exception:  # noqa: BLE001
         return {}
-    if not isinstance(value, dict) or not value.get("text"):
-        return {}
-    return {**value, "text": said_in_channel(str(value["text"]))}
+    text = saved_summary({SUMMARY_KEY: value})["text"]
+    return {**value, "text": text} if text else {}
 
 
 def should_replace(current: dict, source: str, configured: str) -> bool:

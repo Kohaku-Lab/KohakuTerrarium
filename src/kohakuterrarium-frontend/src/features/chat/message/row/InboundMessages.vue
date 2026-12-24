@@ -35,7 +35,7 @@
         <div v-else class="flex-1 min-w-0">
           <RoomQuote v-if="message.quote && !answered" one-line class="mb-0.5" :quote="message.quote" :id="target(message)" @jump="goTo(message)" />
           <component :is="scope || 'div'" v-bind="scope ? { sender: message.from } : {}">
-            <MarkdownRenderer :content="message.text" :origin="origin" />
+            <MarkdownRenderer :content="readableNote(message.text, t)" :origin="origin" />
           </component>
         </div>
       </div>
@@ -53,6 +53,7 @@ import { SENDER_SCOPE_KEY } from "./senderScope.js"
 import { MAX_BANNER_GROUPS } from "@/features/chat/message/backgroundResult"
 import { useI18n } from "@/platform/i18n/i18n"
 import { senderOf, sendersOf } from "@/features/chat/store/inbound/inboundGroups"
+import { readableNote } from "@/features/chat/store/inbound/senderNote"
 
 /** One bar for what other creatures sent, which opens to every message in its order. */
 const props = defineProps({
@@ -72,7 +73,7 @@ const open = ref(false)
 const last = computed(() => props.messages[props.messages.length - 1])
 const senders = computed(() => sendersOf(props.messages, t("chat.row.you")))
 const opens = computed(() => props.messages.length > 1 || !!last.value.text)
-const preview = computed(() => last.value.text.trim().split("\n", 1)[0].slice(0, 300))
+const preview = computed(() => readableNote(last.value.text, t).trim().split("\n", 1)[0].slice(0, 300))
 
 /** One message that answers another says so above itself. */
 const answered = computed(() => (props.messages.length === 1 && last.value.quote ? last.value : null))

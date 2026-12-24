@@ -83,7 +83,7 @@ async def compose(
         llm = None
         try:
             llm = llm_factory()
-            text = await llm_text(llm, messages, compaction) if llm else ""
+            text = await llm_text(llm, messages, compaction, first) if llm else ""
         except Exception as exc:  # noqa: BLE001 - a failed call falls back
             logger.warning("summary llm call failed", error=str(exc))
             text = ""
@@ -138,7 +138,12 @@ async def summarize(
         quick = heuristic_text(messages)
         if quick:
             current = await store.run(write_summary, store, quick, HEURISTIC, turns)
-    first = await store.run(first_said_in, store, meta, lambda _agent: messages)
+    first = await store.run(
+        first_said_in,
+        store,
+        meta,
+        lambda name: messages if name == primary else said_with(store, name),
+    )
     text, source = await compose(
         configured, messages, compaction, llm_factory, first, failed
     )
