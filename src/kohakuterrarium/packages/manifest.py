@@ -228,19 +228,26 @@ def _release_constraints(release_site: Path) -> list[str]:
 
 def _redirected_install_target(python: list[str], what: str) -> _InstallTarget | None:
     """Return the private-prefix plan when a shipped release's site must not be written."""
-    if not is_launcher_install() and package_install() is None:
+    owned = package_install() is not None
+    if not owned and not is_launcher_install():
         return None
     env = _probe_environment(python)
     site_dirs = [Path(p) for p in env.get("site_dirs") or []]
-    if site_dirs and all(
-        not _inside_macos_app(d) and _probe_writable(d, create=False) for d in site_dirs
+    # an update by a package manager replaces the folder, also where the user may write to it
+    if (
+        not owned
+        and site_dirs
+        and all(
+            not _inside_macos_app(d) and _probe_writable(d, create=False)
+            for d in site_dirs
+        )
     ):
         return None
     deps_dirs = [Path(p) for p in env.get("deps_dirs") or []]
     if not deps_dirs or not all(_probe_writable(d, create=True) for d in deps_dirs):
         raise PackageError(
             f"Cannot install Python dependencies ({what}): the interpreter's site-packages "
-            f"({', '.join(str(d) for d in site_dirs) or 'unknown'}) is not writable or is part of the app, and "
+            f"({', '.join(str(d) for d in site_dirs) or 'unknown'}) is not writable or is part of KohakuTerrarium, and "
             "KohakuTerrarium's package dependency directory "
             f"({', '.join(str(d) for d in deps_dirs) or 'unknown'}) cannot be written "
             f"either. Make {config_home()} writable and try again."
@@ -293,9 +300,10 @@ def _activate_installed_deps() -> None:
 def _pip_install(args: list[str], *, what: str) -> bool:
     """Install ``args`` into the interpreter environment, or a private prefix when redirected.
 
-    In launcher installs whose interpreter site-packages is read-only or part of a macOS
-    app, pip targets KohakuTerrarium's per-ABI prefix with the release's own distributions
-    pinned as constraints. Returns whether the install was redirected.
+    In installs of a package manager, and in launcher installs whose interpreter
+    site-packages is read-only or part of a macOS app, pip targets KohakuTerrarium's per-ABI
+    prefix with the release's own distributions pinned as constraints. Returns whether the
+    install was redirected.
     """
     python = python_command()
     target = _redirected_install_target(python, what)

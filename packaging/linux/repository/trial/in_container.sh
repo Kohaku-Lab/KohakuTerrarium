@@ -55,6 +55,13 @@ runs() {
     echo "$said"
     holds "$said"$'\n' "version:      $1"$'\n' || fail "KT is not $1"
 }
+# whether KT finds the Python library that a package of KT brought
+library() {
+    PYTHONPATH=$home/bootstrap "$home/python/bin/python3" -c "
+from kohakuterrarium.launcher.interpreter_mode import activate_release
+activate_release('$home/release/site-packages')
+import iniconfig" || fail "the library of a KT package is gone"
+}
 offered() { holds "$(versions "$package")" "$(cat /srv-newer)"; }
 
 prepare
@@ -80,6 +87,12 @@ curl -fsS http://127.0.0.1:8001/healthz; echo
 holds "$(curl -fsS http://127.0.0.1:8001/)" '<title>' || fail "no page"
 echo "up after $(($(date +%s) - start)) s"
 kt serve stop
+
+step "a package of KT with a Python library of its own"
+mkdir -p /tmp/extra
+printf 'name: extra\nversion: 1.0.0\npython_dependencies: [iniconfig]\n' > /tmp/extra/kohaku.yaml
+kt install /tmp/extra
+library
 
 step "files in the package's folder are only the package's"
 if [ $manager = apt ]; then dpkg -L "$package"; else rpm -ql "$package"; fi | sort > /tmp/listed
@@ -111,6 +124,7 @@ if [ -n "$newer" ]; then
     [ -n "$command" ] || fail "kt self-update names no command"
     bash -c "$command" < <(yes)
     runs "$newer"
+    library
 
     step "back to the version before, by its number"
     if [ $manager = apt ]; then apt-get install -y --allow-downgrades "$(exact "$package" "$(cat /srv-now)")"
