@@ -167,12 +167,13 @@ class AgentEventLoopMixin:
         active.append(capture)
         self.output_router.add_secondary(capture)
 
-    def _attach_folded_capture(self, capture: Any) -> None:
+    def _attach_folded_capture(self, capture: Any, *, joins: bool = True) -> None:
         if not isinstance(capture, ReplyCapture):
             return
         self._track_reply_capture(capture)
         capture.mark_queued()
-        self._join_active_turn(capture)
+        if joins:
+            self._join_active_turn(capture)
 
     def _attach_claimed_capture(self, capture: Any) -> None:
         if not isinstance(capture, ReplyCapture):
@@ -234,6 +235,7 @@ class AgentEventLoopMixin:
                 except Exception as e:
                     logger.error("Turn crashed in event consumer", exc_info=True)
                     self._record_rerun_execution_error(run[0].event, e)
+                    self._resolve_run(run, status="error")
                     self._reject_run(run, status="error")
                 turn_ended = True
         except asyncio.CancelledError:

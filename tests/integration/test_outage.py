@@ -187,8 +187,11 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             await world.waiting(1)
             await world.pass_time(34)
             await world.waiting(2)
+            # Also while the creature is paused.
+            creature.pause()
             await world.agent.inject_input("second thing", source="chat")
             await world.waiting(1)
+            creature.resume()
             assert "second thing" in json.dumps(server.chats[-1]["messages"])
             # So does one that a program sends with ``run``, for a turn of its own.
             asked = len(server.chats)

@@ -195,6 +195,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """
         ctx = event.context or {}
         is_rerun = bool(ctx.get("rerun"))
+        paused = getattr(self, "_paused", False)
         if not self._running:
             # A stopped agent must not report a dropped event as accepted.
             if event.type == "user_input" and getattr(self, "_strict", True):
@@ -205,28 +206,25 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             logger.debug("Dropping event, agent stopped", event_type=event.type)
             return None
 
-        if getattr(self, "_paused", False):
-            # A caller that waits for its turn is turned away instead of being
-            # held for the length of the pause.
-            if is_rerun or ctx.get("await_turn"):
-                logger.info("Rejecting ingress while paused", event_type=event.type)
-                return None
-            stamp_pending_id(event)
-            self._queue_event(EventEnvelope(event))
+        # A caller that waits for its turn is turned away instead of being
+        # held for the length of the pause.
+        if paused and (is_rerun or ctx.get("await_turn")):
+            logger.info("Rejecting ingress while paused", event_type=event.type)
             return None
 
-        if (
+        joins = (
             not is_rerun
             and not keeps_own_turn(event)
             and self._processing_lock.locked()
             and getattr(self, "_active_turn_open", True)
-        ):
+        )
+        if joins or paused:
             stamp_pending_id(event)
             if capture is not None:
-                self._attach_folded_capture(capture)
+                self._attach_folded_capture(capture, joins=joins)
             self._put_in_inbox(EventEnvelope(event, capture=capture))
             logger.info(
-                "Event folded into running turn",
+                "Event folded into running turn" if joins else "Event waits for resume",
                 event_type=event.type,
                 queued=len(self._event_inbox),
             )
@@ -760,16 +758,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     if text:
                         feedback_parts.append(text)
                         jobs = [job_id for job_id in handle_order if job_id in results]
-
-        # A direct job promoted to background mid-wait also defers this
-        # turn's output wire (deliverable — promoted directs are ordinary
-        # tools/sub-agents that report back). Record it so the guard sees it.
-        if had_promotions:
-            for jid, promoted_handle in handles.items():
-                if getattr(
-                    promoted_handle, "promoted", False
-                ) and self._bg_controller_notify.get(jid, True):
-                    self._expect_background_report(jid)
 
         # If promotions happened, the controller must continue so the model
         # sees the placeholder and can proceed working on other tasks.
