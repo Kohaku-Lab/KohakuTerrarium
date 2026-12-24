@@ -30,7 +30,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
@@ -44,6 +44,7 @@ from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
@@ -73,7 +74,7 @@ from kohakuterrarium.studio.persistence.session_index.refresh import (
 )
 from kohakuterrarium.studio.persistence.store import (
     all_versions_for_session,
-    disk_usage,
+    disk_usage_of,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import live as _live
@@ -88,7 +89,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 MAX_LIST_LIMIT = 500
 
@@ -101,13 +102,13 @@ class LeftFilesRequest(BaseModel):
 
 @router.get("/disk-usage")
 async def get_disk_usage(folders: SessionFolders = Depends(get_session_folders)):
-    """Return separate session, retained-artifact, and total disk usage.
+    """Return the session, retained-artifact and total disk usage of the caller's folders.
 
     The filesystem-only directory walk runs on the dedicated persistence
     executor so it cannot occupy the default thread pool shared by unrelated
     event-loop work.
     """
-    return await run_in_persistence_executor(disk_usage, folders.widest)
+    return await run_in_persistence_executor(disk_usage_of, folders.whole())
 
 
 @router.get("/left-files")
@@ -181,12 +182,12 @@ def _old_files(folders: SessionFolders) -> dict:
 
 @router.get("/stats")
 async def get_session_stats(folders: SessionFolders = Depends(get_session_folders)):
-    """Return aggregations from the cached session-index sidecar.
+    """Return aggregations over the sessions of the caller's list.
 
     No session store is opened. The synchronous KVault scan runs on the
     persistence executor to keep it off the event loop.
     """
-    return await run_in_persistence_executor(_stats_via_index, folders.widest)
+    return await run_in_persistence_executor(lambda: aggregate_stats(folders.index()))
 
 
 @router.get("/reading")
@@ -199,11 +200,6 @@ async def get_index_reading(folders: SessionFolders = Depends(get_session_folder
     now = (index_reading(folder) for folder, _owner in folders.listed())
     found = next((one for one in now if one is not None), None)
     return {"reading": None if found is None else asdict(found)}
-
-
-def _stats_via_index(session_dir: Path) -> dict:
-    """Read aggregate statistics through the session index of one folder."""
-    return aggregate_stats(get_session_index_default(session_dir))
 
 
 def _list_via_index(

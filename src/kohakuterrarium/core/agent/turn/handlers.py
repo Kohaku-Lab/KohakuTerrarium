@@ -1,6 +1,7 @@
 """Agent event handling, tool dispatch, and result collection."""
 
 import asyncio
+import json
 
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
@@ -36,6 +37,7 @@ from kohakuterrarium.core.events import (
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.outage import Tries, Woken, service_back_event
 from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
@@ -51,6 +53,7 @@ from kohakuterrarium.parsing import (
 )
 from kohakuterrarium.session.pearls.generated import keep_generated
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import says_yes
 
 _BG_PLACEHOLDER = (
     "Running in background — task delegated. "
@@ -72,6 +75,14 @@ def _provider_model(provider: object | None) -> str:
         return str(model)
     config = getattr(provider, "config", None)
     return str(getattr(config, "model", "") or "")
+
+
+def _add_round(said: SpokenText, answer: "_TurnResult", *, goes_on: bool) -> None:
+    """Add one answer of the model, as a new message unless it ``goes_on``."""
+    if not goes_on:
+        said.part()
+    for piece in answer.text_output:
+        said.add(piece)
 
 
 class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMixin):
@@ -257,7 +268,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 self._turn_usage_accum[k] = 0
 
     async def _run_controller_loop(
-        self, controller: Controller, all_round_text: list[str]
+        self, controller: Controller, said: SpokenText
     ) -> None:
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
         if self._mcp_start is not None:
@@ -283,11 +294,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             round_result = await self._run_single_turn(controller)
             if round_result.fault is not None:
                 goes_on = await self._wait_for_service(controller, round_result, tries)
-                all_round_text.extend(round_result.text_output)
+                _add_round(said, round_result, goes_on=bool(begun))
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
-            all_round_text.extend(round_result.text_output)
+            _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
             self._last_turn_text = [*begun, *round_result.text_output]
@@ -322,7 +333,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 round_result.native_tool_call_ids,
                 round_result.native_mode,
             )
-            if not should_continue:
+            if not should_continue and not controller.has_pending_events():
                 break
 
             # Mid-turn auto-compact: fire between loop iterations so
@@ -375,16 +386,20 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """
         handles: dict[str, BackgroundifyHandle] = {}
         handle_order: list[str] = []
-        round_text: list[str] = []
+        round_text = SpokenText()
         native_mode = getattr(controller.config, "tool_format", None) == "native"
         native_tool_call_ids: dict[str, str] = {}
 
         fault: Exception | None = None
+        self.executor.begin_answer()
         try:
             async for parse_event in controller.run_once():
                 if self._interrupt_requested:
+                    controller.keep_stopped_answer()
                     break
 
+                if isinstance(parse_event, (ToolCallEvent, SubAgentCallEvent)):
+                    round_text.part()
                 if isinstance(parse_event, ToolCallEvent):
                     await self._dispatch_tool_event(
                         parse_event,
@@ -408,13 +423,16 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     self._await_command_reading(parse_event)
                 else:
                     if isinstance(parse_event, TextEvent):
-                        round_text.append(parse_event.text)
+                        round_text.add(parse_event.text)
                         if parse_event.text.strip():
                             self._commands_answered = []
                     await self.output_router.route(parse_event)
                     if isinstance(parse_event, AssistantImageEvent):
                         title = parse_event.revised_prompt or ""
                         await keep_generated(self, [parse_event.url], title)
+        except asyncio.CancelledError:
+            controller.keep_stopped_answer()
+            raise
         except Exception as exc:
             if exc is not controller.model_fault:
                 raise
@@ -423,7 +441,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         return _TurnResult(
             handles=handles,
             handle_order=handle_order,
-            text_output=round_text,
+            text_output=round_text.parts,
             native_mode=native_mode,
             native_tool_call_ids=native_tool_call_ids,
             fault=fault,
@@ -447,15 +465,16 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     ) -> None:
         """Handle a ToolCallEvent: wrap in backgroundify and track."""
         # Plugins may rewrite or veto the call before any execution is scheduled.
-        vetoed = None
+        vetoed = parse_event.fault or None
         try:
-            parse_event = await run_pre_tool_dispatch(self, parse_event)
+            if vetoed is None:
+                parse_event = await run_pre_tool_dispatch(self, parse_event)
         except ToolDispatchBlocked as block:
             parse_event = block.event
             vetoed = f"[{block.plugin_name}] {block}"
 
         tool_call_id = parse_event.args.pop("_tool_call_id", None)
-        run_bg = parse_event.args.pop("run_in_background", False)
+        run_bg = says_yes(parse_event.args.pop("run_in_background", False))
         if vetoed is not None or not self.config.background_jobs:
             run_bg = False
 
@@ -511,6 +530,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             native_tool_call_ids[job_id] = tool_call_id
 
         if handle.promoted:
+            self.executor.let_go(job_id)
             if not executor_delivers_completion:
                 self._active_handles[job_id] = handle
             # A deliverable background tool defers this turn's output wire
@@ -573,13 +593,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Handle a SubAgentCallEvent: wrap in backgroundify and track."""
         if not self.config.background_jobs:
             parse_event.args["run_in_background"] = False
-        vetoed = None
+        vetoed = parse_event.fault or None
         try:
-            parse_event = await run_pre_subagent_dispatch(self, parse_event)
+            if vetoed is None:
+                parse_event = await run_pre_subagent_dispatch(self, parse_event)
         except PluginBlockError as block:
             vetoed = str(block) or "blocked by a plugin"
         sa_tool_call_id = parse_event.args.pop("_tool_call_id", None)
         full_task = parse_event.args.get("task", "")
+        if not isinstance(full_task, str):
+            full_task = "" if full_task is None else json.dumps(full_task)
+            parse_event.args["task"] = full_task
         # Announced below without yielding, as for a tool.
         await self._flush_output()
         job_id, is_bg = (
@@ -809,18 +833,18 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self,
         event: TriggerEvent,
         controller: Controller,
-        all_round_text: list[str],
+        said: str,
         *,
         publish_content: bool = True,
         failure: str = "",
     ) -> None:
-        """Finalize: flush output, notify processing end; ``failure`` is why it failed."""
+        """Finalize a turn that ``said`` something; ``failure`` is why it failed."""
         await self._flush_output()
 
         # Channel-triggered event notification
         trigger_channel = event.context.get("channel") if event.context else None
         trigger_sender = event.context.get("sender") if event.context else None
-        round_output = "".join(all_round_text).strip()
+        round_output = said.strip()
         interrupted = bool((event.context or {}).get("interrupted_by_user"))
         answered = []
         if "".join(self._last_turn_text).strip() and not interrupted:

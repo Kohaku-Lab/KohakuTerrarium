@@ -13,6 +13,7 @@ import { markRaw } from "vue"
 
 import { findWidgetRenderer, registerWidgetRenderer } from "@/ext/kinds/widgets.js"
 import { LEGACY_CHROME } from "./legacy/legacyShared.js"
+import { QUESTION_RENDERER } from "./widgetModel.js"
 
 export const BUILTIN_KEY = "builtin"
 
@@ -46,6 +47,15 @@ export function ensureBuiltinWidgetRenderers() {
       summary: (widget) => widget.title || "App",
       icon: () => "i-carbon-application-web text-warm-500",
     })
+  registerWidgetRenderer(QUESTION_RENDERER, viewOf(QUESTION_RENDERER), {
+    key: BUILTIN_KEY,
+    trust: "builtin",
+    surfaces: ["chat"],
+    announce: false,
+    icon: () => "i-carbon-help text-iolite",
+    summary: (w) => w.spec?.title || "",
+    bare: () => true,
+  })
   registerWidgetRenderer("kt.ui", viewOf("kt.ui"), {
     key: BUILTIN_KEY,
     trust: "builtin",

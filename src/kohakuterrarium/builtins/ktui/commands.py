@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     PLUGINS,
 )
 from kohakuterrarium.builtins.ktui.servers import stop_session
+from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
@@ -36,6 +37,7 @@ LOCAL_COMMANDS = [
         "args": "<path>",
         "desc": "attach a file to the next message",
     },
+    {"name": "sticker", "args": "[words]", "desc": "send a sticker"},
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
     {"name": "keys", "desc": "every key (also ? or F1)"},
     {
@@ -43,7 +45,7 @@ LOCAL_COMMANDS = [
         "desc": "start another creature or a team in a session of its own (this one is saved)",
     },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
-    {"name": "older", "desc": "load the older turns not shown"},
+    {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
@@ -179,6 +181,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "attach":
             shell.composing.attach(args)
             return
+        case "sticker":
+            await send_sticker(shell, args.strip())
+            return
         case "help" | "h" | "?":
             shown = help_text(entry, remote)
             view.render("markdown_notice", "/help", shown, False)
@@ -209,7 +214,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             await show_how(shell)
             return
         case "older":
-            await shell.messages.load_older(entry)
+            await shell.messages.load_older(entry, everything=args.strip() == "all")
             return
         case "rename":
             await shell.sessions.rename(args)

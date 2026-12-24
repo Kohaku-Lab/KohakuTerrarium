@@ -1,16 +1,16 @@
 <template>
   <section class="kt-prompt kt-v2-b flex flex-col min-h-0 rounded-[14px] border border-amber/50 shadow-lg text-warm-800 dark:text-warm-100" :data-test="`prompt-${item.key}`">
-    <div class="shrink-0 min-h-11 flex items-center gap-2 pl-3.5 pr-0.5 kt-text-emphasis">
+    <div class="shrink-0 min-h-11 flex items-center gap-2 pl-3 pr-0.5 kt-text-emphasis">
       <span class="i-carbon-warning-alt text-amber shrink-0" />
       <h3 class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[21px] font-normal"><PromptTitle :item="item" wrap /></h3>
-      <button v-if="collapsible" type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.ask.collapse')" data-test="prompt-collapse" @click="$emit('collapse')"><span class="i-carbon-chevron-down" /></button>
+      <button v-if="collapsible" type="button" class="w-11 h-11 pr-1.5 shrink-0 flex items-center justify-end rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.ask.collapse')" data-test="prompt-collapse" @click="$emit('collapse')"><span class="i-carbon-chevron-down" /></button>
     </div>
     <template v-if="approval">
       <div class="kt-prompt-body kt-v2-card kt-v2-line shrink min-h-[42px] mx-3 border !rounded-[9px] px-3 py-2" data-test="prompt-body">
-        <pre :class="TEXT" data-test="prompt-head">{{ excerpt ? excerpt.head : approval.text }}</pre>
+        <pre :class="TEXT" data-test="prompt-head"><WholeWords :text="excerpt ? excerpt.head : approval.text" /></pre>
         <template v-if="excerpt">
           <button type="button" class="w-full flex items-center gap-2 text-left kt-text-body font-medium text-iolite dark:text-iolite-light" data-test="prompt-read" @click="guard(() => $emit('read'))"><span class="i-carbon-overflow-menu-vertical shrink-0" />{{ readLabel }}</button>
-          <pre v-if="excerpt.tail" :class="TEXT" data-test="prompt-tail">{{ excerpt.tail }}</pre>
+          <pre v-if="excerpt.tail" :class="TEXT" data-test="prompt-tail"><WholeWords :text="excerpt.tail" /></pre>
           <p v-else class="m-0 kt-text-body leading-5 text-coral-shadow dark:text-coral-light" data-test="prompt-card-cut">{{ t("interaction.cut") }}</p>
         </template>
       </div>
@@ -18,10 +18,10 @@
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
       </div>
-      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3.5 text-left kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
+      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3 text-left kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
       <!-- A second tap on the line this card grew from lands here, and only opens the details. -->
-      <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 px-3.5 text-left kt-text-body text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
-        <span class="flex-1 min-w-0 truncate">{{ approval.cwd ? t("touch.ask.runsIn", { path: pathEnd(approval.cwd) }) : t("touch.ask.details") }}</span>
+      <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 pl-3 pr-1.5 text-left kt-text-body text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
+        <span class="flex-1 min-w-0 py-1.5 leading-5 [overflow-wrap:anywhere]">{{ approval.cwd ? t("touch.ask.runsIn", { path: pathEnd(approval.cwd, 34) }) : t("touch.ask.details") }}</span>
         <span class="i-carbon-chevron-right shrink-0" />
       </button>
     </template>
@@ -32,6 +32,7 @@
 <script setup>
 import { computed } from "vue"
 
+import WholeWords from "@/design/text/WholeWords"
 import { UIEventBlock } from "@/features/shell/touch/lazyParts"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { LONG_LINES, approvalOf, excerptOf, pathEnd } from "@/features/shell/waiting/approval"

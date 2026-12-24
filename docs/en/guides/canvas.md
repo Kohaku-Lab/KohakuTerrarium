@@ -75,11 +75,13 @@ The line at the top of the canvas holds:
 | **Open by itself** | [Shows the pearl on a tab of its own](#open-one-by-itself). |
 | **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
-A page cannot reach the internet on its own, your files or the rest of KT. A creature whose page asks for a
-file is told so when it makes the page. A page loads scripts, styles and
-fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
-creature as a message, only after you click in the page. The chat then has a line with the name of the page
-and of the message; click it to see what was sent.
+A page cannot reach the internet on its own or the rest of KT. Of your files it shows only pictures from the
+creature's working folder that it names itself, read while the session runs; a download takes them along.
+When a page asks for something that will not load, the creature is told so as it makes the page. Links ask
+you before they open. What a page stores, such as a high score or a list, is kept with it. A page loads
+scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in
+it can reach the creature as a message, only after you click in the page. The chat then has a line with the
+name of the page and of the message; click it to see what was sent.
 
 When a page does not work, a line above it says so; click it for the errors. You need not copy them: the
 creature reads them with your next message.
@@ -128,7 +130,8 @@ canvas**: it is shown there, but is not a pearl and has no versions. **Remove fr
 ## Where pearls are kept
 
 Pearls are kept in the [session](sessions.md), each creature's with that creature. Other creatures of the
-session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
+session can read them. You can change every one, a creature its own and those of the creatures it spawned, and a
+privileged creature those of the whole team; the maker then reads what was changed. A fork has its own copies, and
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
 The page **Pearls** lists the pearls of every session, running or not and on every machine, and finds

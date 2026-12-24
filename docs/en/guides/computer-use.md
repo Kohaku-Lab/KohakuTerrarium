@@ -40,13 +40,18 @@ creature has them.
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 3 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
+| Second Windows seat (experimental) | a second desktop of your Windows, with its own mouse and keyboard | Windows Pro, Enterprise or Education; an administrator once, and your password |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
-All but the second screen are set up by a button on the page. On the Linux desktops the creature
+A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
+
+With several places on, a creature works in the one you turned on first unless it, or you in
+the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
+to restart once.
 
 A place that is set up keeps working after an update of KohakuTerrarium. When something
 newer can be had for it, such as better reading of words, its row says so and has a
@@ -85,36 +90,41 @@ the programs are downloaded after you accept it.
 
 ### Windows programs in the background
 
-The creature opens programs of your Windows. Their windows open behind yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
-keys directly. Your mouse, your keyboard and the window you are in stay yours.
+The creature opens programs of your Windows. Their windows open behind yours, and
+KohakuTerrarium sends them clicks and keys directly, partly through
+[cua-driver](https://github.com/trycua/cua). Your mouse, your keyboard and the window you
+are in stay yours.
 
-| Works | Mostly does not work |
+| Works | Does not work |
 | --- | --- |
-| Clicks, straight drags, typing, single keys | Shortcuts that no menu names |
-| In programs with an ordinary Windows menu bar: its menus and the shortcuts written in them | Menus a program draws itself, except by clicks |
-| Scrolling in ordinary lists and text fields | The mouse wheel in other programs |
-| Dialogs, buttons, tool bars | Curved drags in one stroke |
+| Clicks, straight drags, typing, keys and shortcuts of a program | Shortcuts of Windows itself, such as Win+R |
+| Menus, dialogs, buttons, tool bars | Curved drags in one stroke |
+| The mouse wheel in most programs | Keys in some apps from the Store, such as Calculator |
 | Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
 
-VS Code, Obsidian and other programs that are a browser underneath have an entrance for
-developers. When the creature starts such a program, KohakuTerrarium opens that entrance
-for itself alone, and everything in the program then works. What was tried:
+What was tried:
 
 | Program | What works |
 | --- | --- |
-| VS Code, Obsidian, started by the creature | clicks, typing, shortcuts, wheel, menus |
-| The same, already running | clicks and menus; typing and shortcuts do not |
-| Notepad, Notepad++ | clicks, typing, menus and their shortcuts, wheel |
-| Paint, Calculator, File Explorer | clicks; in Paint also drawing and menus |
-| LibreOffice | clicks, typing, wheel; saving by its button; no menus and no shortcuts |
-| Chrome, Edge | clicks only; for websites use the [browser](browser.md) |
-| Windows Terminal | no typing; a creature runs commands with its own tools |
+| Notepad, Notepad++, LibreOffice Writer | clicks, typing, shortcuts, wheel, menus |
+| VS Code, Obsidian | the same, also when they were already running |
+| Chrome, Edge | the same, and page dialogs in KohakuTerrarium's own browser |
+| Paint | clicks, drawing, shortcuts, wheel, menus |
+| File Explorer | clicks, shortcuts, renaming |
+| Windows Terminal | typing, Enter, arrow keys, Ctrl+C |
+| Calculator | its buttons; no keys |
 | Discord, Slack, Microsoft Office | not tested |
 
-If VS Code or Obsidian is already running, a file the creature opens lands there. It then
-asks you to close the program, or changes the file with a script. When the session stops,
-VS Code closes and shows unsaved text again at its next start. When KohakuTerrarium is cut
-off in the middle of its work, the program goes on with everything in it.
+**Websites** open in KohakuTerrarium's own browser when the creature has the
+[browser](browser.md). You sign in there yourself with **Sign in to websites** in
+**Settings > Computer and browser**. When the creature has no browser, or KohakuTerrarium's
+own cannot open, your browser opens instead, with your logins; so does it when you ask for
+a window you have open.
+
+If VS Code or Obsidian is already running, a file the creature opens lands there. When the
+session stops, VS Code closes and shows unsaved text again at its next start. When
+KohakuTerrarium is cut off in the middle of its work, the program goes on with everything
+in it.
 
 Reading words needs Microsoft's Visual C++ runtime, which most computers have. Where it is
 missing, the row in the settings links to Microsoft's installer; all else works without it.
@@ -130,6 +140,44 @@ When something does not get through, the creature is told so and what to use ins
 - **At the end.** When the session stops, its own programs close, never a window of
   yours. One with unsaved work stays open and asks you whether to save.
 - **Your windows.** You see its windows on the task bar and can use them yourself.
+
+### The second Windows seat
+
+Experimental. A second desktop of your Windows, with a mouse, a keyboard and a front window
+of its own. Everything works there that works on a desktop: shortcuts, drags, menus, and
+programs that draw their whole window themselves, such as 3D, drawing and games. You do not
+see it on your monitors; you watch it, and work in it yourself, under **Screen** beside the
+chat.
+
+**Open the seat** in **Settings > Computer and browser** opens it: Windows asks for an administrator
+the first time, then for your Windows password, not the PIN. KohakuTerrarium never sees the
+password. A creature cannot open the seat; when it is closed, it is told that only you can.
+
+Know this before you open it:
+
+- **It is not isolated from you.** It runs under your Windows account, so creatures reach
+  your files, your programs and the websites you are signed in to there.
+- **Windows Home does not have it.**
+- **One seat per computer.** One creature at a time uses it, and one KohakuTerrarium.
+- **No restart or shutdown while it is open.** Sign the seat out first.
+- **The password again** after each restart of the computer, and perhaps after sleep.
+- **Programs that start with Windows** start there once more and need memory.
+- **Questions of Windows for an administrator** cannot be answered there.
+
+What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
+reset` leaves the seat as it is. On its row in the settings:
+
+- **Hear the seat** switches its sound at your speakers. Programs there go on playing.
+- **Go on** shows after the work was stopped. Your own mouse stays yours: should your pointer
+  ever move with what a creature does in the seat, the work there ends and stays
+  stopped until you press this. Should that happen by mistake, press it and
+  the work goes on.
+- **Sign the seat out** ends it with all of its programs. What is not saved is lost.
+- **Switch off** also turns the feature of Windows off, which needs the administrator again.
+
+With several graphics cards Windows may let a program in the seat draw on a slower one. The
+settings and the panel beside the chat then name the program and both cards, and the
+creature is told how to start it on the faster one.
 
 The second screen on Linux is not apart: programs there reach your files, as in a
 terminal, and it cannot be kept from the network. It works after
@@ -151,7 +199,8 @@ the settings:
 plugins:
   - name: computer
     options:
-      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background
+      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background,
+                                 # windows.seat
 ```
 
 ## Watch and work at the screen
@@ -176,10 +225,9 @@ worked there.
 What the creature did last is one line below the picture, without the text it typed.
 
 While the creature is in the middle of a list of steps, the picture says what it does now and
-shows **Take over**
-instead. It ends that list and gives you mouse and keyboard; the creature is told so and
-its next list waits until you press **Give back**. After three minutes without input the
-panel offers the return, after five it happens by itself. When you close the panel it
+has a button **Take over**. It ends that list and gives you mouse and keyboard; the creature
+is told so and its next list waits until you press **Give back**. After three minutes
+without input the panel offers the return, after five it happens by itself. When you close the panel it
 happens after ten seconds.
 
 When you stop a creature while a script of its runs, or the script runs out of time, the
@@ -210,8 +258,8 @@ new, empty desktop.
 
 ## Accounts
 
-Where accounts are on, a limited account has no computer, just as it has no
-terminal. Only an administrator changes the places and sees the list of desktops.
+Where accounts are on, only the creatures of administrators have a computer. An
+administrator also chooses the places and sees the list of desktops.
 
 ## See also
 

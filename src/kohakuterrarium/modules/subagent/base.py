@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     apply_context_repair,
     apply_emergency_drop,
+    picture_note,
 )
 from kohakuterrarium.core.budget import (
     BudgetExhausted,
@@ -28,7 +29,10 @@ from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.spoken import SpokenText
+from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import (
+    cut_error,
     discard_raw_output_file,
     normalize_tool_output,
     render_content_text,
@@ -37,8 +41,8 @@ from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_too
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
-from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import (
@@ -65,10 +69,13 @@ from kohakuterrarium.prompt.aggregator import (
     works_in_folder,
 )
 from kohakuterrarium.prompt.framework_hints import working_folder_line
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 from kohakuterrarium.utils.work_clock import within
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 
@@ -117,6 +124,8 @@ class SubAgent:
 
         self.on_tool_activity: Any = None
         self.on_checkpoint: Any = None
+        # Hears a line for the user about this run, a dict like that of a ``file_note``.
+        self.on_note: Callable[[dict[str, Any]], None] | None = None
         self._fork_policy: Any = None
         self._usage_offset: dict[str, int] = {}
 
@@ -145,14 +154,9 @@ class SubAgent:
                 self.executor.register_tool(tool)
 
         self.conversation = Conversation()
-        # The sub-agent's own provider fork reports refused content to this conversation.
-        if hasattr(llm, "on_context_repair"):
-            llm.on_context_repair(
-                lambda repair: apply_context_repair(self.conversation, repair)
-            )
 
         self._measured_prompt: Any = None
-        self._wire_overflow_recovery()
+        self._wire_recovery()
 
         # Messages are admitted between turns without changing task completion semantics.
         self._inbox: asyncio.Queue = asyncio.Queue()
@@ -192,8 +196,10 @@ class SubAgent:
             tool_format=tool_format or "bracket",
         )
 
-    def _wire_overflow_recovery(self) -> None:
-        """Keep the conversation in step when the provider shortens a refused request."""
+    def _wire_recovery(self) -> None:
+        """Keep the conversation in step with what the provider changes in a refused request."""
+        if hasattr(self.llm, "on_context_repair"):
+            self.llm.on_context_repair(self._repair_content)
         # A provider shared with another host already reports to that host.
         if getattr(self.llm, "_emergency_drop_callbacks", None) != []:
             return
@@ -203,6 +209,14 @@ class SubAgent:
         manager = self.compact_manager
         if manager is not None:
             self.llm._overflow_rescue = lambda: rescue_overflow(manager, self)
+
+    def _repair_content(self, repair: ContextRepair) -> None:
+        changed = apply_context_repair(self.conversation, repair)
+        if changed and repair.kind == "strip_media" and self.on_note is not None:
+            note = picture_note(self.llm, changed, repair.reason)
+            if self._audience == "user":
+                note["side"] = True
+            self.on_note({**note, "subagent": self.config.name})
 
     @staticmethod
     def _resolve_parser_format(tool_format: str | None) -> ToolCallFormat:
@@ -364,7 +378,7 @@ class SubAgent:
                 build_tool_schemas(self.registry)
             )
 
-        output_parts: list[str] = []
+        said = SpokenText()
         tools_used = self._tools_used = []
 
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
@@ -392,7 +406,9 @@ class SubAgent:
 
             with self._media_scope():
                 tool_calls, turn_output = await self._ask_model(native_tool_schemas)
-            output_parts.extend(turn_output)
+            said.part()
+            for piece in turn_output:
+                said.add(piece)
             if self.on_checkpoint:
                 self.on_checkpoint()
 
@@ -409,7 +425,7 @@ class SubAgent:
                 stop = await self._stopped_by_plugin()
                 if stop is not None and not self._inbox_has_pending():
                     return self._build_result(
-                        output_parts,
+                        said.text,
                         tools_used,
                         error=f"Stopped: {stop.reason}; work may be incomplete.",
                         limit_reached="stopped",
@@ -426,13 +442,13 @@ class SubAgent:
             break
         else:
             return self._build_result(
-                output_parts,
+                said.text,
                 tools_used,
                 error=f"Sub-agent reached its turn limit ({self.config.max_turns}); work may be incomplete.",
                 limit_reached="max_turns",
             )
 
-        return self._build_result(output_parts, tools_used)
+        return self._build_result(said.text, tools_used)
 
     def _setup_conversation(self, task: str) -> None:
         """Initialize conversation with system prompt and task."""
@@ -504,7 +520,7 @@ class SubAgent:
             await old.close()
         else:
             await release_forked_llm(old)
-        self._wire_overflow_recovery()
+        self._wire_recovery()
 
     async def _run_single_turn(
         self, native_tool_schemas: Any
@@ -513,7 +529,9 @@ class SubAgent:
         if self.compact_manager is not None:
             await self.compact_manager.ensure_fits()
         prompt_head = context_head(self.conversation)
-        messages = self.conversation.to_messages(slips=True)
+        messages = self.conversation.to_messages(
+            slips=True, known_names=self.registry.known_names()
+        )
         if self.plugins:
             messages = await self.plugins.run_pre_hooks(
                 "pre_llm_call",
@@ -568,37 +586,33 @@ class SubAgent:
             self.llm.last_tool_calls if hasattr(self.llm, "last_tool_calls") else []
         )
 
-        if native_calls:
-            tool_calls_data = []
-            for tc in native_calls:
-                tool_calls_data.append(
-                    {
-                        "id": tc.id,
-                        "type": "function",
-                        "function": {"name": tc.name, "arguments": tc.arguments},
-                    }
-                )
-                name, args = self.registry.current_call(
-                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
-                )
-                tool_calls.append(ToolCallEvent(name=name, args=args, raw=tc.arguments))
-                logger.info(
-                    "Sub-agent native tool call",
-                    subagent_name=self.config.name,
-                    tool_name=tc.name,
-                )
-            self.conversation.append(
-                "assistant",
-                assistant_content or "",
-                tool_calls=tool_calls_data,
-                extra_fields=getattr(self.llm, "last_assistant_extra_fields", {}) or {},
+        calls, extra_fields = read_native_calls(
+            native_calls,
+            self.conversation,
+            self.registry,
+            getattr(self.llm, "last_assistant_extra_fields", {}) or {},
+        )
+        for call in calls:
+            name, args = self.registry.current_call(
+                call.name, {**call.args, "_tool_call_id": call.id}
             )
-        else:
-            self.conversation.append(
-                "assistant",
-                assistant_content,
-                extra_fields=getattr(self.llm, "last_assistant_extra_fields", {}) or {},
+            tool_calls.append(
+                ToolCallEvent(
+                    name=name, args=args, raw=call.arguments, fault=call.fault
+                )
             )
+            logger.info(
+                "Sub-agent native tool call",
+                subagent_name=self.config.name,
+                tool_name=call.name,
+            )
+        announced = [call.announced() for call in calls]
+        self.conversation.append(
+            "assistant",
+            assistant_content,
+            extra_fields=extra_fields,
+            **({"tool_calls": announced} if announced else {}),
+        )
 
         self._log_turn_preview(assistant_content)
         self._accumulate_tokens()
@@ -855,14 +869,14 @@ class SubAgent:
 
     def _build_result(
         self,
-        output_parts: list[str],
+        said: str,
         tools_used: list[str],
         *,
         error: str | None = None,
         limit_reached: str | None = None,
     ) -> SubAgentResult:
         """Build the final SubAgentResult, saving conversation if possible."""
-        final_output = "".join(output_parts).strip()
+        final_output = said.strip()
         metadata = {"tools_used": tools_used}
         if limit_reached:
             metadata["limit_reached"] = limit_reached
@@ -919,6 +933,9 @@ class SubAgent:
     ) -> tuple[str | list[ContentPart], dict[str, Any] | None]:
         """The formatted result of one call, and what it changed in a file."""
         change: dict[str, Any] | None = None
+        if tool_call.fault:
+            self._note_call(tool_call, tool_call.fault, ran=False)
+            return f"[{tool_call.name}] Error: {tool_call.fault}", change
         tool = self.registry.get_tool(tool_call.name)
         if tool is None:
             logger.warning(
@@ -1029,7 +1046,7 @@ class SubAgent:
                     output_preview=(text_output or "")[:100].replace("\n", " "),
                 )
             else:
-                error = result.error or "Unknown error"
+                error = cut_error(result.error or "Unknown error", max_output)
                 content = f"[{tool_call.name}] Error: {error}"
                 logger.warning(
                     "Sub-agent tool failed",
@@ -1037,14 +1054,16 @@ class SubAgent:
                     tool_name=tool_call.name,
                     error=error,
                 )
-        except Exception as e:
-            content = f"[{tool_call.name}] Error: {str(e)}"
-            self._note_call(tool_call, str(e) or type(e).__name__)
+        except (Exception, SystemExit) as e:
+            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            fault = cut_error(fault_text(e), limit)
+            content = f"[{tool_call.name}] Error: {fault}"
+            self._note_call(tool_call, fault)
             logger.error(
                 "Sub-agent tool exception",
                 subagent_name=self.config.name,
                 tool_name=tool_call.name,
-                error=str(e),
+                error=fault,
             )
 
         return content, change

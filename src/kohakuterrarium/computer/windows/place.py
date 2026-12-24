@@ -27,7 +27,8 @@ from kohakuterrarium.computer.shared.reader_package import (
     ReaderPackage,
     runtime_for_here,
 )
-from kohakuterrarium.computer.windows.environment import of_a_shell_undone
+from kohakuterrarium.computer.windows.browser import DeskBrowser
+from kohakuterrarium.computer.windows.environment import KEPT, of_a_shell_undone
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
 from kohakuterrarium.computer.windows.runtime import runtime_link, runtime_there
 from kohakuterrarium.computer.windows.screen import WindowsScreen
@@ -43,30 +44,21 @@ STEPS = frozenset(
     | {"menu", "open", "run"}
 )
 ABOUT = (
-    "the user's own Windows. Your programs are the place to work: an `open` "
-    "step opens them behind the user's windows, by name such as notepad, or a file or "
-    "address; programs like VS Code take typing only when opened so. A window the user has open is there when they "
-    "ask for it: computer_look with `window` and its title lays it on your screen. "
-    "`run` is PowerShell in the project folder and reaches the user's files. "
-    "Clicks, straight drags, typing and single "
-    "keys work, and shortcuts that a menu of the program names. A `menu` step with text "
-    "such as File > Save chooses from a menu bar that closes when you click it. Where "
-    "a shortcut or the wheel does not work, use buttons in the window or a script. A program may open with documents the "
-    "user had open in it; work only in your own"
+    "the user's own Windows. Your programs are the place to work: an `open` step "
+    "opens them behind the user's windows, by name such as notepad, or a file or "
+    "address; websites open in KohakuTerrarium's own browser where you may use one. A "
+    "window the user has open is there when they ask for it: computer_look with "
+    "`window` and its title lays it on your screen. `run` is PowerShell in the "
+    "project folder and reaches the user's files. Clicks, straight drags, typing, "
+    "shortcuts and the wheel work in most programs; where one does not, the step says "
+    "what to use instead. Shortcuts of Windows itself do not. A `menu` step with text "
+    "such as File > Save chooses from a menu bar that closes when you click it. A "
+    "program may open with documents the user had open in it; work only in your own"
 )
 NO_WORDS = ". Words cannot be read out"
 NO_RUNTIME = (
     " or clicked by their text before the user has installed Microsoft's Visual C++ "
     "runtime from {link} and started the session again; work from the picture until then"
-)
-# Kept from the environment of KohakuTerrarium; the rest may hold keys.
-KEPT = (
-    *("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS"),
-    *("USERPROFILE", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH", "PUBLIC"),
-    *("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUSERSPROFILE", "TEMP", "TMP"),
-    *("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES"),
-    *("COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432", "PSMODULEPATH"),
-    *("COMPUTERNAME", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"),
 )
 SILENT = {
     "CUA_DRIVER_RS_TELEMETRY_ENABLED": "false",
@@ -95,6 +87,7 @@ class Running:
     desk: Desk
     hand: HandConnection
     since: str
+    browser: DeskBrowser
 
 
 async def _start_hand(folder: Path, environment: dict[str, str]) -> HandConnection:
@@ -188,8 +181,11 @@ class WindowsPlace:
                 folder = desk.folder or Path.home()
                 hand = await self._start_hand(folder, self._environment())
                 since = datetime.now(timezone.utc).isoformat()
-                self._running[name] = running = Running(desk, hand, since)
-        return await WindowsScreen.connect(running.hand)
+                browser = DeskBrowser(hand, folder)
+                running = Running(desk, hand, since, browser)
+                self._running[name] = running
+            running.browser.asks = desk.browser
+        return await WindowsScreen.connect(running.hand, running.browser)
 
     async def stop(self, desk: Desk) -> None:
         """Close the programs of the desk; their files stay where they are."""
@@ -202,6 +198,7 @@ class WindowsPlace:
         async with self._changing:
             running = self._running.pop(desk_id, None)
             if running is not None:
+                await running.browser.close()
                 await self._finish(running.hand)
 
     async def _finish(self, hand: HandConnection) -> None:

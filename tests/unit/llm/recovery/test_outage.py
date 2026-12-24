@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.errors import ConfigError, ResponseStreamError
+from kohakuterrarium.llm.recovery.errors import ErrorClass
 from kohakuterrarium.llm.recovery.outage import OutagePolicy, Turns, passing_fault
 
 NOW = 1_700_000_000.0
@@ -18,6 +19,15 @@ class _Refused(Exception):
             self.status_code = status
         self.body = {"error": {"message": message, **fields}}
         self.response = httpx.Response(status or 200, headers=headers)
+
+
+class _Stated(RuntimeError):
+    """An error of a package's provider, which says itself what kind it is."""
+
+    def __init__(self, error_class, resets_at=None):
+        super().__init__("the program behind it gave up")
+        self.error_class = error_class
+        self.raw_event = {"resets_at": resets_at}
 
 
 def _broken(code="response_unconfirmed", cause=None):
@@ -45,6 +55,8 @@ PASSES = {
     ),
     "broken stream": (_broken(), None),
     "failed response": (_broken("response_failed"), None),
+    "a package says: no service": (_Stated(ErrorClass.SERVER), None),
+    "a package says: limit": (_Stated(ErrorClass.RATE_LIMIT, NOW + 900), 900),
 }
 STAYS = {
     "key": _Refused(401, "Incorrect API key"),
@@ -59,6 +71,7 @@ STAYS = {
     ),
     "the answer was cut by its limit": _broken("response_incomplete"),
     "an error of KT": ValueError("unexpected keyword"),
+    "a package says: our mistake": _Stated(ErrorClass.USER_ERROR),
 }
 
 

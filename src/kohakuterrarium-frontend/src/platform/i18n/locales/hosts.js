@@ -80,6 +80,10 @@ export default {
     "hosts.login.noAdmin":
       "This server has no administrator yet. Create one on its computer, then log in here:",
     "hosts.login.wrong": "User name or password is not right.",
+    "hosts.login.wait": ({ seconds }) =>
+      seconds === 1
+        ? "Several wrong passwords in a row. You can try again in 1 second."
+        : `Several wrong passwords in a row. You can try again in ${seconds} seconds.`,
     "hosts.login.noAnswer": "The server does not answer.",
     "hosts.login.failed": "The login failed.",
     "hosts.add.title": "Add a server",
@@ -172,6 +176,7 @@ export default {
     "hosts.login.firstAdmin": "账号已开启，但还没有管理员。这个账号会成为管理员。",
     "hosts.login.noAdmin": "这台服务器还没有管理员。请在它的电脑上创建一个，再从这里登录：",
     "hosts.login.wrong": "用户名或密码不正确。",
+    "hosts.login.wait": "连续几次密码不正确。{seconds} 秒后可以再试。",
     "hosts.login.noAnswer": "服务器没有回应。",
     "hosts.login.failed": "登录失败。",
     "hosts.add.title": "添加服务器",
@@ -263,6 +268,7 @@ export default {
     "hosts.login.firstAdmin": "帳號已開啟，但還沒有管理員。這個帳號會成為管理員。",
     "hosts.login.noAdmin": "這台伺服器還沒有管理員。請在它的電腦上建立一個，再從這裡登入：",
     "hosts.login.wrong": "使用者名稱或密碼不正確。",
+    "hosts.login.wait": "連續幾次密碼不正確。{seconds} 秒後可以再試。",
     "hosts.login.noAnswer": "伺服器沒有回應。",
     "hosts.login.failed": "登入失敗。",
     "hosts.add.title": "新增伺服器",
@@ -361,6 +367,7 @@ export default {
     "hosts.login.noAdmin":
       "このサーバーにはまだ管理者がいません。サーバーのコンピューターで作成してから、ここでログインしてください:",
     "hosts.login.wrong": "ユーザー名またはパスワードが正しくありません。",
+    "hosts.login.wait": "パスワードの間違いが続きました。{seconds} 秒後にもう一度試せます。",
     "hosts.login.noAnswer": "サーバーが応答しません。",
     "hosts.login.failed": "ログインできませんでした。",
     "hosts.add.title": "サーバーを追加",
@@ -457,6 +464,7 @@ export default {
     "hosts.login.noAdmin":
       "이 서버에는 아직 관리자가 없습니다. 서버 컴퓨터에서 만든 다음 여기서 로그인하세요:",
     "hosts.login.wrong": "사용자 이름이나 비밀번호가 맞지 않습니다.",
+    "hosts.login.wait": "비밀번호가 여러 번 틀렸습니다. {seconds}초 후에 다시 시도할 수 있습니다.",
     "hosts.login.noAnswer": "서버가 응답하지 않습니다.",
     "hosts.login.failed": "로그인하지 못했습니다.",
     "hosts.add.title": "서버 추가",
@@ -552,6 +560,10 @@ export default {
     "hosts.login.noAdmin":
       "Dieser Server hat noch keinen Administrator. Lege ihn auf dem Computer des Servers an und melde dich dann hier an:",
     "hosts.login.wrong": "Benutzername oder Passwort stimmt nicht.",
+    "hosts.login.wait": ({ seconds }) =>
+      seconds === 1
+        ? "Mehrmals hintereinander ein falsches Passwort. In 1 Sekunde geht der nächste Versuch."
+        : `Mehrmals hintereinander ein falsches Passwort. In ${seconds} Sekunden geht der nächste Versuch.`,
     "hosts.login.noAnswer": "Der Server antwortet nicht.",
     "hosts.login.failed": "Die Anmeldung ist fehlgeschlagen.",
     "hosts.add.title": "Server hinzufügen",

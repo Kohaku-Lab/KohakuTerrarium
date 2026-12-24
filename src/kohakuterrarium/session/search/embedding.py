@@ -2,18 +2,73 @@
 
 import os
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
+from urllib.parse import urlsplit
 
 import numpy as np
 
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.refusal import Refusal
 
 httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
+
+
+MODEL_HUB = "huggingface.co"
+DEFAULT_API_URL = "https://api.openai.com/v1"
+# What the library of the hub raises when it has no such model for this user.
+_NO_MODEL = ("RepositoryNotFoundError", "GatedRepoError", "RevisionNotFoundError")
+# It is not on this computer, and the hub was not asked or did not answer.
+_NOT_FETCHED = ("LocalEntryNotFoundError", "OfflineModeIsEnabled")
+
+
+class EmbeddingRefusedError(KTError, ValueError):
+    """The service of an embedding model said no; ``refusal`` says to what."""
+
+    def __init__(self, refusal: Refusal, more: str = "") -> None:
+        super().__init__("\n".join(filter(None, [refusal.plain(), more])))
+        self.refusal = refusal
+
+
+@contextmanager
+def refusals_of(service: str, model: str) -> Iterator[None]:
+    """Raise what ``service`` refuses inside as an :class:`EmbeddingRefusedError`."""
+    try:
+        yield
+    except Exception as exc:
+        refusal = _refusal_of(exc, service, model)
+        if refusal is None:
+            raise
+        raise EmbeddingRefusedError(refusal) from exc
+
+
+def _refusal_of(exc: BaseException, service: str, model: str) -> Refusal | None:
+    names = {type(one).__name__ for one in _causes(exc)}
+    if names.intersection(_NO_MODEL):
+        return Refusal("model", service, model=model)
+    if refusal := service_refusal(exc, service, model=model):
+        return refusal
+    if names.intersection(_NOT_FETCHED):
+        return Refusal("unreached", service)
+    return None
+
+
+def _causes(exc: BaseException | None) -> Iterator[BaseException]:
+    while exc is not None:
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def _host_of(url: str) -> str:
+    return urlsplit(url).netloc or url
 
 
 class BaseEmbedder(ABC):
@@ -51,7 +106,8 @@ class Model2VecEmbedder(BaseEmbedder):
 
         logger.info("Loading Model2Vec", model=model_name)
         self.model_name = model_name
-        self._model = StaticModel.from_pretrained(model_name)
+        with refusals_of(MODEL_HUB, model_name):
+            self._model = StaticModel.from_pretrained(model_name)
         self.dimensions = self._model.dim
         logger.info("Model2Vec loaded", model=model_name, dimensions=self.dimensions)
 
@@ -90,7 +146,8 @@ class SentenceTransformerEmbedder(BaseEmbedder):
 
         logger.info("Loading SentenceTransformer", model=model_name)
         self.model_name = model_name
-        self._model = _load_for_retrieval(SentenceTransformer, model_name, device)
+        with refusals_of(MODEL_HUB, model_name):
+            self._model = _load_for_retrieval(SentenceTransformer, model_name, device)
         self._truncate_dim = dimensions
         # Probe models whose dimension accessor is unavailable.
         auto_dim = self._model.get_sentence_embedding_dimension()
@@ -121,7 +178,7 @@ class APIEmbedder(BaseEmbedder):
         self,
         api_key: str,
         model: str = "text-embedding-3-small",
-        base_url: str = "https://api.openai.com/v1",
+        base_url: str = DEFAULT_API_URL,
         dimensions: int | None = None,
     ):
         self._client = httpx.Client(
@@ -129,6 +186,7 @@ class APIEmbedder(BaseEmbedder):
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30.0,
         )
+        self._service = _host_of(base_url)
         self._model = self.model_name = model
         self.dimensions = dimensions or 1536
         self._request_dims = dimensions
@@ -141,13 +199,14 @@ class APIEmbedder(BaseEmbedder):
         if self._request_dims:
             body["dimensions"] = self._request_dims
 
-        resp = self._client.post("/embeddings", json=body)
-        resp.raise_for_status()
-        data = resp.json()
-
-        vecs = []
-        for item in sorted(data["data"], key=lambda x: x["index"]):
-            vecs.append(item["embedding"])
+        with refusals_of(self._service, self._model):
+            resp = self._client.post("/embeddings", json=body)
+            resp.raise_for_status()
+        try:
+            rows = sorted(resp.json()["data"], key=lambda row: row["index"])
+            vecs = [row["embedding"] for row in rows]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise EmbeddingRefusedError(Refusal("address", self._service)) from exc
 
         result = np.array(vecs, dtype=np.float32)
         if self.dimensions == 0:
@@ -320,15 +379,19 @@ def create_embedder(config: dict[str, Any] | None = None) -> BaseEmbedder:
 
         case "api":
             api_key = config.get("api_key", "")
+            base_url = config.get("base_url") or DEFAULT_API_URL
+            api_key_env = config.get("api_key_env") or "OPENAI_API_KEY"
             if not api_key:
-                api_key_env = config.get("api_key_env", "OPENAI_API_KEY")
                 api_key = os.environ.get(api_key_env, "")
             if not api_key:
-                raise ValueError("API embedding requires api_key or api_key_env")
+                raise EmbeddingRefusedError(
+                    Refusal("no_key", _host_of(base_url)),
+                    f"Give api_key, or set the environment variable {api_key_env}.",
+                )
             return APIEmbedder(
                 api_key=api_key,
                 model=config.get("model") or DEFAULT_API_MODEL,
-                base_url=config.get("base_url", "https://api.openai.com/v1"),
+                base_url=base_url,
                 dimensions=config.get("dimensions"),
             )
 

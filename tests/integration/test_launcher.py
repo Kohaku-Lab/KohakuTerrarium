@@ -3,9 +3,11 @@
 One single ``TestLauncherJourney`` class, one fat test method that
 drives:
 
-  settings → bundled first_install → run_update (no-op) → manifest
+  what a person reads when nothing can start, in their language
+  → settings → bundled first_install → run_update (no-op) → manifest
   fetch (urlopen monkeypatched) → run_update with full
-  download→extract→smoke→pointer-swap → rollback → reset
+  download→extract→smoke→pointer-swap → rollback
+  → KT moves to a newer Python, with releases for the old one → reset
   → the same home under a KT a package manager installed
   → what that KT no longer uses, listed and deleted.
 
@@ -24,12 +26,15 @@ function deeper.
 """
 
 import argparse
+import errno
 import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import tarfile
+import urllib.error
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -46,6 +51,9 @@ from kohakuterrarium.launcher import paths as _paths
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher import tree_ops as _tree
 from kohakuterrarium.launcher import update_runner as _runner
+from kohakuterrarium.launcher._lock import UpdateLock
+from kohakuterrarium.launcher.trouble import words as _words
+from kohakuterrarium.utils.language import prefer
 
 # ── urlopen fake: routes URLs to in-memory payloads ────────────────
 
@@ -99,9 +107,10 @@ class _Routes:
 # ── Tarball builder ─────────────────────────────────────────────────
 
 
-def _build_release_tarball(path, *, version: str) -> str:
+def _build_release_tarball(path, *, version: str, **said) -> str:
+    said = {"version": version, "build_id": "tb", **said}
     members = {
-        "manifest.json": json.dumps({"version": version, "build_id": "tb"}).encode(),
+        "manifest.json": json.dumps(said).encode(),
         "site-packages/kohakuterrarium/__init__.py": (
             f'__version__ = "{version}"\n'
         ).encode(),
@@ -156,6 +165,66 @@ class TestLauncherJourney:
         )
         # Stub smoke so we don't need a working python on the version tree.
         monkeypatch.setattr(_runner, "smoke_test_tree", lambda d: "stub-ok")
+
+        # ── 0. Nothing can start: the person reads why, in the language of the system.
+        monkeypatch.setenv("KT_LAUNCHER_TERMINAL", "1")
+        monkeypatch.setenv("LC_ALL", "zh_TW.UTF-8")
+
+        def read_by_the_person() -> str:
+            assert _boot.main([]) == 5
+            assert _tree.read_active_pointer() is None
+            return capsys.readouterr().err
+
+        def in_chinese(sentence: str) -> str:
+            text = _words.WORDS[sentence][0]
+            return text.format(folder=_paths.runtime_dir(), site=_feeds.SITE)
+
+        def no_network(*_, **__):
+            raise urllib.error.URLError(PermissionError(errno.EACCES, "firewall"))
+
+        # the disk refuses what the bundled release unpacks; it is not a network trouble
+        for number, sentence in (
+            (errno.ENOSPC, _words.DISK_FULL),
+            (errno.EACCES, _words.NOT_WRITABLE),
+        ):
+            with monkeypatch.context() as refused:
+                refused.setattr(_feeds.urllib.request, "urlopen", no_network)
+
+                def extract(*_, number=number, **__):
+                    raise OSError(number, "refused")
+
+                refused.setattr(tarfile.TarFile, "extract", extract)
+                assert in_chinese(sentence) in read_by_the_person()
+        with UpdateLock(_paths.lock_path()):
+            assert in_chinese(_words.BUSY) in read_by_the_person()
+        with monkeypatch.context() as offline:
+            offline.setattr(_paths, "_candidate_bundled_release_dirs", lambda: [])
+            offline.setattr(_feeds.urllib.request, "urlopen", no_network)
+            assert in_chinese(_words.NO_DOWNLOAD) in read_by_the_person()
+            only_other = {
+                "schema": 1,
+                "channel": "stable",
+                "releases": [
+                    {
+                        "version": "9.0.0",
+                        "artifacts": [
+                            {
+                                "platform": _feeds.current_platform_tag(),
+                                "py_abi": "cp30",
+                            }
+                        ],
+                    }
+                ],
+            }
+            offline.setattr(
+                _feeds.urllib.request,
+                "urlopen",
+                lambda *_, **__: _FakeResponse(json.dumps(only_other).encode()),
+            )
+            assert in_chinese(_words.NO_RELEASE) in read_by_the_person()
+        shutil.rmtree(_paths.manifest_cache_dir())
+        monkeypatch.delenv("KT_LAUNCHER_TERMINAL")
+        monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
 
         # ── 1. First install consumes the bundled tarball.
         result = _runner.first_install()
@@ -232,7 +301,7 @@ class TestLauncherJourney:
         assert frames[-1]["status"] == "ok", frames[-1]
         assert frames[-1]["version"] == "2.0.0"
         phases = [f["phase"] for f in frames[:-1]]
-        assert phases == ["resolve", "download", "smoke", "done"]
+        assert list(dict.fromkeys(phases)) == ["resolve", "download", "smoke", "done"]
         assert _tree.read_active_pointer().version == "2.0.0"
         assert _paths.version_dir("1.0.0").is_dir()  # prior preserved
         assert _paths.version_dir("2.0.0").is_dir()
@@ -248,6 +317,72 @@ class TestLauncherJourney:
         assert result.version == "1.0.0"
         assert _tree.read_active_pointer().version == "1.0.0"
 
+        # ── 5a. The app brings a newer Python: it runs what is there for that one, else
+        # the release it brings, even an older one; never one for the Python before.
+        former = _paths.version_dir("2.5.0")
+        (former / "site-packages" / "kohakuterrarium").mkdir(parents=True)
+        (former / "manifest.json").write_text(
+            json.dumps({"version": "2.5.0", "py_abi": "cp30"})
+        )
+        _tree.write_active_pointer("2.5.0")
+        assert _boot.prepare([]).version == "2.0.0"
+        assert _tree.read_active_pointer().version == "2.0.0"
+        for version in ("1.0.0", "2.0.0"):
+            shutil.rmtree(_paths.version_dir(version))
+        _tree.write_active_pointer("2.5.0")
+        assert _boot.prepare([]).version == "1.0.0"
+        assert _tree.read_active_pointer().version == "1.0.0"
+        assert _runner.rollback().ok is False
+
+        # ── 5b. The terminal shares the releases and brings none: what runs there is
+        # used, else one is fetched, whatever the pin and the update mode say.
+        monkeypatch.setattr(_paths, "_candidate_bundled_release_dirs", lambda: [])
+        _tree.write_active_pointer("2.5.0")
+        assert _boot.prepare([]).version == "1.0.0"
+        assert _tree.read_active_pointer().version == "2.5.0"
+        shutil.rmtree(_paths.version_dir("1.0.0"))
+        artifact = manifest["releases"][0]["artifacts"][0]
+        for_former = {
+            "version": "2.5.0",
+            "artifacts": [{**artifact, "py_abi": "cp30"}],
+        }
+        manifest["releases"].append(for_former)
+        routes.add(manifest_url, json.dumps(manifest).encode("utf-8"))
+        cfg = _settings.load()
+        cfg.pinned_version, cfg.update.mode = "2.5.0", "manual"
+        _settings.save(cfg)
+        assert _boot.prepare([]).version == "2.0.0"
+
+        # ── 5c. The newest release is only for another Python: KT starts as it is, and
+        # who asks for updates learns that it has to be installed anew.
+        cfg.pinned_version, cfg.update.mode = None, "auto-on-launch"
+        _settings.save(cfg)
+        newest = {**for_former, "version": "3.5.0"}
+        manifest["releases"].insert(0, newest)
+        routes.add(manifest_url, json.dumps(manifest).encode("utf-8"))
+        assert _boot.prepare([]).version == "2.0.0"
+        assert _runner.run_update().ok is False
+        with TestClient(app) as client:
+            probe = client.post("/api/app/feeds/probe").json()
+            assert (probe["reinstall"], probe["update_available"]) == ("3.5.0", False)
+            assert probe["latest_version"] == "3.5.0"
+        asked = argparse.Namespace(
+            check_only=False,
+            dry_run=False,
+            rollback=False,
+            channel=None,
+            feed_url=None,
+            pin=None,
+        )
+        prefer("de")
+        assert self_update_cli(asked) == 1
+        prefer(None)
+        said = capsys.readouterr().out
+        assert "3.5.0 braucht" in said and probe["site"] in said
+        monkeypatch.setattr(
+            _paths, "_candidate_bundled_release_dirs", lambda: [bundled]
+        )
+
         # ── 6. Reset wipes versions and re-runs first_install (bundled).
         result = _runner.reset()
         assert result.ok
@@ -255,6 +390,11 @@ class TestLauncherJourney:
         # After reset, only the bundled version exists on disk.
         installed = {p.version for p in _tree.list_installed_versions()}
         assert installed == {"1.0.0"}
+
+        # ── 6a. Somebody deleted the release that is in use: the app brings its own back.
+        shutil.rmtree(_paths.version_dir("1.0.0"))
+        assert _boot.prepare([]).version == "1.0.0"
+        assert _paths.version_dir("1.0.0").is_dir()
 
         # ── 7. Settings round-trip survived everything.
         cfg = _settings.load()
@@ -278,8 +418,9 @@ class TestLauncherJourney:
             assert state["active"]["version"] == "1.5.0"
             assert (state["installed"], state["package"]["update"]) == ([], update)
             probe = client.post("/api/app/feeds/probe").json()
+            # a package brings the Python that its newest release needs
             assert (probe["latest_version"], probe["update_available"]) == (
-                "2.0.0",
+                "3.5.0",
                 True,
             )
             for refused in ("update", "rollback"):
@@ -305,7 +446,7 @@ class TestLauncherJourney:
         )
         assert self_update_cli(asked) == 2
         said = capsys.readouterr().out
-        assert update in said and home in said and "2.0.0" in said
+        assert update in said and home in said and "3.5.0" in said
         assert _settings.load().channel == "stable"
 
         # ── 10. Leaving it touches neither the package, nor the other install, nor data.

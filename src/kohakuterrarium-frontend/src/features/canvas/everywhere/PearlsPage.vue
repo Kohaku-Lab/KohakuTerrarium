@@ -1,6 +1,6 @@
 <template>
   <div ref="root" class="kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="pearls">
-    <div class="max-w-5xl mx-auto px-3 sm:px-6 pb-5 flex flex-col gap-3">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pb-5 flex flex-col gap-3">
       <div class="kt-v2-canvas sticky top-0 z-2 [@media(max-height:480px)]:static flex flex-col gap-3 pb-2" :class="isCompact ? 'pt-2.5' : 'pt-5'">
         <header v-if="!isCompact" class="flex items-center gap-3">
           <h1 class="kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("pearl.list.title") }}</h1>
@@ -442,6 +442,7 @@ onBeforeUnmount(() => {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .pearl-tile-words button {
@@ -492,6 +493,7 @@ onBeforeUnmount(() => {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .pearl-tile-words .pearl-tile-project {

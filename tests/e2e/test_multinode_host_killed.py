@@ -623,7 +623,7 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
     }
     host, desk, bay = (
         Kt(tmp_path / name, [*said, *["Noted."] * 40])
-        for name, said in (("host", []), ("desk", []), ("bay", [speak] * 8))
+        for name, said in (("host", []), ("desk", []), ("bay", [speak] * 12))
     )
     door, port = f"127.0.0.1:{free_port()}", free_port()
 
@@ -642,12 +642,14 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         rows = answer.json()["creatures"] if answer.status_code == 200 else ()
         return {one["name"] for one in rows if "away_since" not in one}
 
-    def heard(server: Server, place: tuple[str, str]) -> int:
+    def read(server: Server, place: tuple[str, str], role: str) -> list[str]:
         path = f"/api/sessions/{place[0]}/creatures/{place[1]}/history"
         answer = server.http.get(path, params={"stream": "snapshot"})
         rows = answer.json()["messages"] if answer.status_code == 200 else ()
-        said = [str(one["content"]) for one in rows if one["role"] == "user"]
-        return str(said).count("tom speaks")
+        return [str(one["content"]) for one in rows if one["role"] == role]
+
+    def heard(server: Server, place: tuple[str, str]) -> int:
+        return str(read(server, place, "user")).count("tom speaks")
 
     times = {"lea": 0, "out": 0}
 
@@ -703,8 +705,42 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
                 hear(server, "out")
             with serve() as server:
                 hear(server, "out")
-        with serve() as server, join(desk, "desk"):
-            hear(server, "out")
+        with serve() as server:
+            with join(desk, "desk"):
+                hear(server, "out")
+                body = {"sender": tom[1], "receiver": places["lea"][1]}
+                server.post(
+                    f"/api/sessions/topology/{tom[0]}/connect",
+                    {**body, "channel": "plan"},
+                )
+                hear(server, "lea", "out")
+            # That machine is gone for good: the user resumes both on the host, and they
+            # hear what was said meanwhile.
+            wait_until_sync(lambda: there(server) == {"tom"}, what="the two away")
+            to = f"/api/sessions/{tom[0]}/creatures/{tom[1]}/input"
+            before = len(read(server, tom, "assistant"))
+            server.post(to, {"content": "Speak", "event_id": "to nobody"})
+            wait_until_sync(
+                lambda: len(read(server, tom, "assistant")) >= before + 2,
+                what="tom to have spoken",
+                timeout=30,
+            )
+            sessions = [session for session, _creature_id in places.values()]
+            team = [{"sid": tom[0], "on_node": "bay"}]
+            team += [{"sid": session, "on_node": "_host"} for session in sessions]
+            body = {
+                "on_node": "_host",
+                "members": team,
+                "member_pwd_overrides": dict.fromkeys(sessions, str(host.work)),
+            }
+            server.post(f"/api/sessions/{sessions[0]}/resume", body)
+            times.update({name: before + 1 for name, before in times.items()})
+            wait_until_sync(
+                lambda: {n: heard(server, at) for n, at in places.items()} == times,
+                what="both to hear what was said meanwhile",
+                timeout=30,
+            )
+            hear(server, "lea", "out")
 
 
 def test_a_start_that_was_cut_is_what_it_would_have_been(tmp_path):

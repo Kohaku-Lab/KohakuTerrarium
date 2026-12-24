@@ -47,14 +47,17 @@ function onPress(event) {
   putAway.blur()
 }
 
-function measure() {
+function measure(event) {
   const view = window.visualViewport
   const visible = view ? view.height * view.scale : window.innerHeight
   if (window.innerWidth !== tallest.width) tallest = { width: window.innerWidth, height: 0 }
   tallest.height = Math.max(tallest.height, visible, window.innerHeight)
 
   const hidden = window.innerHeight - visible
-  covered.value = isTouch() && isTyping() && hidden > KEYBOARD_MIN ? Math.round(hidden) : 0
+  // A tap elsewhere ends the typing before the keyboard goes: the page keeps its room until
+  // the view changes, so that what is tapped does not move away under the finger.
+  const typed = isTouch() && (isTyping() || (isOpen.value && event?.type !== "resize"))
+  covered.value = typed && hidden > KEYBOARD_MIN ? Math.round(hidden) : 0
   document.documentElement.style.setProperty("--kt-keyboard", `${covered.value}px`)
   // Safari scrolls the page to the field; the shell has already made room for it.
   // Chrome in desktop mode moves only its view of the page, which `scrollTo` leaves there.
@@ -62,7 +65,7 @@ function measure() {
     window.scrollTo(0, 0)
     if (view.offsetTop) document.documentElement.scrollIntoView()
   }
-  if (!bridged) setOpen(isTouch() && isTyping() && tallest.height - visible > KEYBOARD_MIN)
+  if (!bridged) setOpen(typed && tallest.height - visible > KEYBOARD_MIN)
 }
 
 function on(target, type) {

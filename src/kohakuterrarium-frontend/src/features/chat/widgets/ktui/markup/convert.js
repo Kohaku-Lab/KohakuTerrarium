@@ -528,8 +528,15 @@ function isProse(text) {
 export function readMarkup(source, { streaming = false } = {}) {
   const text = String(source ?? "").trimStart()
   if (!text.startsWith("<ui")) return { spec: {}, cut: false }
-  const tree = readTree(text, 0, !streaming)
-  return { spec: new Block(streaming).read(tree.root), cut: tree.cut }
+  try {
+    const tree = readTree(text, 0, !streaming)
+    return { spec: new Block(streaming).read(tree.root), cut: tree.cut }
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err
+    // nested too deeply: as it was written
+    const root = { type: "code", value: guard(text.trimEnd()), lang: "html" }
+    return { spec: { root }, cut: false }
+  }
 }
 
 /** The spec of one ``<ui>`` block, see ``readMarkup``. */

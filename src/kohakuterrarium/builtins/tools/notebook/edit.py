@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.edit import build_result_diff
-from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.notebook.utils import (
     NotebookEditFailure,
     NotebookError,
@@ -399,7 +399,7 @@ class NotebookEditTool(BaseTool):
         except NotebookError as e:
             return ToolResult(error=str(e))
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Notebook edit failed", error=str(e))
             return ToolResult(error=str(e))

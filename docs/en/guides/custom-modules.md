@@ -29,9 +29,9 @@ Contract (`kohakuterrarium.modules.tool.base`):
 - implement `tool_name`, `description`, and `_execute(args, **kwargs) -> ToolResult`
 - describe the arguments for the model in `parameters`, a JSON schema (or return it from `get_parameters_schema()`)
 - set `needs_context = True` if you want `context=ToolContext`
-- optionally override `execution_mode`
+- set `execution_mode = ExecutionMode.BACKGROUND` for work of minutes; without it the turn waits for the result
 - optionally provide `prompt_contribution()` for a short prompt hint
-- optionally mark `is_concurrency_safe = False` if this tool should be serialized against other unsafe tools
+- optionally mark `is_concurrency_safe = False` if its calls must keep their order with those of other unsafe tools in the same answer
 - set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking. When only some calls of the tool do, override `only_reads(args)` and return `True` for those
 - set `shows_draft = True` and override `draft(arguments)` to let clients show what a call writes while the model still writes it (`canvas` does)
 - optionally set `media_policy = MediaPolicy(...)` to say how images / video / audio in results are stored and shown
@@ -75,13 +75,14 @@ tools:
 
 Tool execution modes (set via `BaseTool.execution_mode`):
 
-- **direct**: awaited within the turn, result becomes a `tool_complete` event.
-- **background** (the default): submitted, returns a job id; result arrives later.
+- **direct** (the default): awaited within the turn, result becomes a `tool_complete` event.
+- **background**: submitted, returns a job id; result arrives later.
 - **stateful**: generator-like, yields intermediate results over multiple turns.
 
 Concurrency is a separate knob: set `is_concurrency_safe = False` on tools
 that mutate shared state unsafely (destructive shell commands, writes to the
-same resource, etc.). The executor will serialize those behind one shared lock.
+same resource, etc.). The executor runs the direct calls of such tools in the order of the answer; what
+goes to the background holds back no other call.
 
 Provider-native tools are a different category again. If you build one, set
 `is_provider_native = True` and `provider_support = frozenset({...})`; the
@@ -302,7 +303,7 @@ Contract (`kohakuterrarium.modules.output.base`):
 - `def on_activity(activity_type: str, detail: str)`: tool/subagent events
 - optional `async on_user_input(text)`, `async on_resume(events)`
 - class attribute `supports_interactive`: `True` when a person at this output can
-  answer questions (approvals, `ask_user`). Time limits then stand still while a
+  answer questions (approvals, `ask`). Time limits then stand still while a
   question is open. `False` means nobody can answer
 
 ```python

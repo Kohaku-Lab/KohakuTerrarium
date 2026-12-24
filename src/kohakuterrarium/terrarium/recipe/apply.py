@@ -15,10 +15,13 @@ from kohakuterrarium.terrarium.recipe.transaction import (
     rollback_shielded,
 )
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+note_gaps = deferred("kohakuterrarium.terrarium.recipe.notes:note_gaps")
 
 CreatureBuilder = Callable[..., Creature]
 logger = get_logger(__name__)
@@ -302,7 +305,11 @@ async def _wire_members(
             member = engine.get_creature(runtime_ids[creature_config.name])
             member.recipe_root_id = root_creature.creature_id
 
-    _wiring.install_output_wiring_resolver(engine)
+    resolver = _wiring.install_output_wiring_resolver(engine)
+    added = [engine.get_creature(creature_id) for creature_id in runtime_ids.values()]
+    if added:
+        graph = engine.get_graph(added[0].graph_id)
+        note_gaps(config, graph, engine._creatures, added, resolver)
 
 
 def _build_recipe_creature(

@@ -17,7 +17,6 @@ from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.looks import pick
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
@@ -26,6 +25,7 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.spawn.budget import (
@@ -34,11 +34,14 @@ from kohakuterrarium.terrarium.spawn.budget import (
     privileged_by_default,
     restore,
 )
+from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
     from kohakuterrarium.terrarium.graph.topology import GraphTopology
 
+
+bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 # What the new creature is given, or how to tell from the one that was built.
 CreatureSettings = Mapping[str, Any] | Callable[[Creature], Mapping[str, Any]]
@@ -164,6 +167,7 @@ async def add_creature(
     creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)
+    _take_answers(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
     minted = None
@@ -274,6 +278,19 @@ def _share_answerers(engine: "Terrarium", creature: Creature) -> None:
         router.ask_from_afar(
             lambda: any(answers(creature) for answers in tuple(engine._answerers))
         )
+
+
+def _take_answers(engine: "Terrarium", creature: Creature) -> None:
+    """An answer nobody waits for is a message, which also wakes the creature."""
+    router = getattr(creature.agent, "output_router", None)
+    if not isinstance(router, OutputRouter):
+        return
+
+    def deliver(message: str, input_id: str) -> None:
+        entry = {"id": input_id, "content": message}
+        run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
+
+    router.widgets.questions.deliver = deliver
 
 
 def _prepare_creature(

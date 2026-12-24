@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { RHYTHMS, WAKES, costOf, roughly } from "@/features/gems/model/rhythm"
+import { RHYTHMS, WAKES, costOf } from "@/features/gems/model/rhythm"
 
 const opus = { input: 4, cached: 0.2, cache_write: 5, output: 20 }
 
@@ -22,8 +22,4 @@ it("takes the plain input rate where a maker has no other", () => {
 it("computes nothing without a price, only how often the Gem wakes", () => {
   for (const price of [null, undefined]) expect(costOf("day", price)).toBeNull()
   expect(WAKES).toEqual({ patrol: 4, day: 5, steady: 12 })
-})
-
-it("rounds a guess as a guess", () => {
-  expect([12.4, 4.313, 0.0812].map(roughly)).toEqual(["12", "4.3", "0.08"])
 })

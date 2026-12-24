@@ -1,5 +1,6 @@
 """``group_add_node`` — spawn a creature below the caller."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -195,7 +196,10 @@ def _failed(asked: SpawnAsked, exc: Exception) -> str:
 async def _start_here(
     gctx: GroupContext, asked: SpawnAsked, pwd: str, place: dict[str, Any]
 ) -> ToolResult:
-    """Build, start and wire the creature, and give it its task."""
+    """Build, start and wire the creature, and give it its task.
+
+    When the call is cut off before the task is given, the creature is removed.
+    """
     caller, ref = gctx.caller, asked.config_path
     graph_id = caller.graph_id
 
@@ -237,30 +241,13 @@ async def _start_here(
     if model.live is not None and child.agent.llm is caller.agent.llm:
         child.agent.share_llm()
 
-    await group_hooks.attach_session_store(
-        gctx.engine, child, config_path=ref, config_type="agent"
-    )
-    undone = await _settle_then_start(gctx, child)
-    if undone:
-        return err(undone)
-    gctx.engine._emit(
-        EngineEvent(
-            kind=EventKind.PARENT_LINK_CHANGED,
-            creature_id=child.creature_id,
-            graph_id=child.graph_id,
-            payload={"parent": caller.creature_id, "change": "added"},
-        )
-    )
-    for channel in asked.channels:
-        failure = await _wire(gctx, child, channel, across=bool(place))
-        if failure:
-            return err(
-                f"spawned {child.name!r} ({child.creature_id}) but could not wire "
-                f"it to {channel!r}; no task was delivered: {failure}"
-            )
-    if asked.task:
-        task = explained(caller, asked.task, to=child)
-        deliver_direct(caller, child, task, SPAWN_KIND)
+    try:
+        failure = await _set_to_work(gctx, child, asked, across=bool(place))
+    except asyncio.CancelledError:
+        await _remove_shielded(gctx, child)
+        raise
+    if failure:
+        return err(failure)
     await gctx.engine.checkpoint_graph(child.graph_id)
     limit = spawn_limit(child)
     return ok(
@@ -278,6 +265,50 @@ async def _start_here(
             **model_payload(choice),
         }
     )
+
+
+async def _set_to_work(
+    gctx: GroupContext, child: Any, asked: SpawnAsked, *, across: bool
+) -> str:
+    """Start and wire the added ``child`` and give it its task; why not, or empty."""
+    caller = gctx.caller
+    await group_hooks.attach_session_store(
+        gctx.engine, child, config_path=asked.config_path, config_type="agent"
+    )
+    undone = await _settle_then_start(gctx, child)
+    if undone:
+        return undone
+    gctx.engine._emit(
+        EngineEvent(
+            kind=EventKind.PARENT_LINK_CHANGED,
+            creature_id=child.creature_id,
+            graph_id=child.graph_id,
+            payload={"parent": caller.creature_id, "change": "added"},
+        )
+    )
+    for channel in asked.channels:
+        failure = await _wire(gctx, child, channel, across=across)
+        if failure:
+            return (
+                f"spawned {child.name!r} ({child.creature_id}) but could not wire "
+                f"it to {channel!r}; no task was delivered: {failure}"
+            )
+    if asked.task:
+        task = explained(caller, asked.task, to=child)
+        deliver_direct(caller, child, task, SPAWN_KIND)
+    return ""
+
+
+async def _remove_shielded(gctx: GroupContext, child: Any) -> None:
+    """Remove a new creature, also when the call is cut off once more."""
+    if child.creature_id not in gctx.engine:
+        return
+    removal = asyncio.create_task(gctx.engine.remove_creature(child, split=False))
+    try:
+        await asyncio.shield(removal)
+    except asyncio.CancelledError:
+        await removal
+        raise
 
 
 async def _wire(gctx: GroupContext, child: Any, channel: str, *, across: bool) -> str:

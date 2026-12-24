@@ -3,7 +3,7 @@
 import asyncio
 from contextlib import suppress
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -13,6 +13,7 @@ from kohakuterrarium.api.routes.persistence.open_sessions import (
     build_open_session_rows,
     cluster_groups,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, WorkspaceMoveError
@@ -27,9 +28,10 @@ from kohakuterrarium.studio.persistence.projects.ops import build_view, live_loc
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class MoveSession(BaseModel):
@@ -100,7 +102,11 @@ async def move_session(
             await ask_live(service, "sessions.clear_move_error", runtime_id)
     saved_name = (row.get("saved_name") if row else None) or session_name
     path = resolve_session_path_in(saved_name, session_dir)
-    indexed = index.get(path.name) if path else None
+    # Of a stopped team the part moves whose folder is that of the session.
+    indexed = index.home_of(normalize_session_stem(path)) if path else None
+    if indexed and not runtime_id:
+        saved_name = indexed["name"]
+        path = resolve_session_path_in(saved_name, session_dir)
     source_node = normalize_node((row or indexed or {}).get("node_id"))
     if runtime_id and len(cluster_groups(service).get(runtime_id, ())) > 1:
         move.require_movable("mixed_node_unsupported")

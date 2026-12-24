@@ -5,12 +5,21 @@ This module is a thin formatter around
 so the HTTP API and the CLI cannot drift.
 """
 
+import sys
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
-from kohakuterrarium.packages.locations import is_local_project, shown_name
+from kohakuterrarium.packages.locations import (
+    get_package_root,
+    is_local_project,
+    missing_links,
+    shown_name,
+)
+from kohakuterrarium.packages.manifest import manifest_notes
+from kohakuterrarium.packages.resolve import link_missing
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     list_installed_packages,
@@ -25,10 +34,16 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.editor import edit_file
 from kohakuterrarium.utils.template import values_of
 
+asking = deferred("kohakuterrarium.packages.git_backend:asking")
 untried_note = deferred("kohakuterrarium.packages.install:untried_note")
 
 
 _KINDS = ("creatures", "terrariums")
+
+
+def _git_asks() -> AbstractContextManager[None]:
+    """Git may ask for a login while somebody sits at this terminal."""
+    return asking() if sys.stdin.isatty() else nullcontext()
 
 
 def _refused(text: object) -> None:
@@ -56,7 +71,11 @@ def list_cli(agents_path: str = "agents") -> int:
         if refs:
             start = "To start a creature: {command}"
             print(say(start, command=f"kt ui {refs[0]}") + "\n")
-    else:
+    if missing := missing_links():
+        for name, folder in missing.items():
+            print(reason(link_missing(name, folder)))
+        print()
+    if not packages and not missing:
         none = "No package is installed yet. Ready-made creatures: {command}"
         print(say(none, command="kt install @kt-biome"))
         print()
@@ -124,12 +143,13 @@ def install_cli(
     if ways:
         print(say("Installing {name}…", name=source), flush=True)
     try:
-        pkg_name = install_package_op(
-            source,
-            editable=editable,
-            name=name,
-            deps="never" if no_deps else "auto",
-        )
+        with _git_asks():
+            pkg_name = install_package_op(
+                source,
+                editable=editable,
+                name=name,
+                deps="never" if no_deps else "auto",
+            )
     except Exception as e:
         _refused(e)
         return 1
@@ -138,6 +158,8 @@ def install_cli(
         print(say(there if editable else "{name} is installed.", name=pkg_name))
     if note := untried_note(pkg_name):
         print(reason(note))
+    for note in manifest_notes(get_package_root(pkg_name)):
+        print(say("Warning: {text}", text=reason(note)))
     if not ways:
         return 0
     if commands := _ways_to_start(pkg_name):
@@ -161,7 +183,8 @@ def uninstall_cli(name: str) -> int:
 def update_cli(target: str | None = None, update_all: bool = False) -> int:
     """Update installed git-backed packages."""
     if update_all:
-        rc, messages, updated, skipped = update_all_packages_op()
+        with _git_asks():
+            rc, messages, updated, skipped = update_all_packages_op()
         for msg in messages:
             _print_outcome(msg)
         counted = "{updated} updated, {skipped} left as they are."
@@ -176,7 +199,8 @@ def update_cli(target: str | None = None, update_all: bool = False) -> int:
     if not name:
         print(say(_WHICH, command="kt update --all"))
         return 1
-    rc, msg = update_package_op(name)
+    with _git_asks():
+        rc, msg = update_package_op(name)
     _print_outcome(msg)
     return rc
 

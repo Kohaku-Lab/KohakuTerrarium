@@ -19,12 +19,6 @@ logger = get_logger(__name__)
 # Seconds a cancelled request waits for its close handshake before propagating.
 CANCEL_CLOSE_GRACE = 1.0
 
-
-def event_field(value: Any, name: str) -> Any:
-    """Read a wire field from SDK objects or JSON dictionaries."""
-    return value.get(name) if isinstance(value, dict) else getattr(value, name, None)
-
-
 MESSAGE_TOO_BIG = 1009
 
 # Frames that report on a request without carrying any of its output.

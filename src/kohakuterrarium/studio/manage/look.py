@@ -1,7 +1,7 @@
 """``kt_look``: what is going on in KT, in as few words as possible."""
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
@@ -36,11 +36,15 @@ from kohakuterrarium.studio.manage.views import (
 from kohakuterrarium.studio.persistence.projects import session_scope
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.service.direct import Question
 
 LISTED = 30
+# How many saved sessions, newest first, are looked through for open questions.
+CLOSED_READ = 500
 LINE = 160
 PROBLEM = 400
 PEARLS = "/?open=pearls"
+FOR_USER = " (for the user to decide; what you send to it is kept on its card)"
 # Why a saved session is not running, where that was not the user's doing.
 _ENDED = {
     STOP_CRASH: "KT ended without notice while it ran",
@@ -58,7 +62,10 @@ async def look(
     last = max(1, min(int(args.get("last") or 3), 20))
     own = session_name(service, caller.home) if caller.home else ""
     if (place := place_of(at)) is not None:
-        return Outcome(await know(service, reach, *place, search))
+        lines = int(args.get("last") or 0)
+        return Outcome(await know(service, reach, *place, search, lines))
+    if at == "page":
+        return Outcome(await look_at_page(service, reach, search))
     if search:
         return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
@@ -67,13 +74,15 @@ async def look(
             return Outcome(_running(views) + unknown)
         case "waiting":
             views, unknown = await _others(service, caller)
-            return Outcome(_waiting(views, caller) + unknown)
+            there = {own, *(view.word for view in views)}
+            closed = await asyncio.to_thread(_asked_in_closed, reach, there)
+            lines = [*_waiting(views, caller), *closed]
+            said = "\n".join(lines) or "Nobody waits for an answer."
+            return Outcome(said + unknown)
         case "recent":
             return Outcome(await asyncio.to_thread(_saved, reach, "", None, own))
         case "catalog":
             return Outcome(await asyncio.to_thread(_catalog))
-        case "page":
-            return Outcome(await look_at_page(service, reach))
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
     session, rest = split_address(at)
@@ -110,7 +119,7 @@ def creature_state(member: Member) -> str:
     if question is not None and question.is_approval:
         return "waits for the user's approval"
     if question is not None:
-        return f"asks {question.id}: {cut(question.text)}"
+        return _asks(question)
     outage = turn.get("outage")
     if outage and not outage["who"]:
         at = _local_minute(outage["at"])
@@ -123,8 +132,18 @@ def creature_state(member: Member) -> str:
     if state == "interrupted" and turn.get("cut_off"):
         return "cut off when KT ended; goes on when somebody writes to it"
     if state == "completed":
-        return "ready, its last turn is done"
-    return f"runs {turn['job']}" if turn.get("job") else state
+        state = "ready, its last turn is done"
+    elif turn.get("job"):
+        state = f"runs {turn['job']}"
+    return "; ".join((state, *map(_asks, member.questions)))
+
+
+def _asks(question: Question) -> str:
+    """A question in a few words."""
+    title = cut(question.text.partition("\n")[0])
+    if question.for_user:
+        return f"hands in {question.id} for the user to decide: {title}"
+    return f"asks {question.id}: {title}"
 
 
 def member_line(member: Member) -> str:
@@ -164,26 +183,46 @@ def _running(views: list[SessionView]) -> str:
     return "\n".join(lines) or "No session is running."
 
 
-def _waiting(views: list[SessionView], caller: Caller) -> str:
+def _waiting(views: list[SessionView], caller: Caller) -> list[str]:
     lines = []
     for view, member in ((view, one) for view in views for one in view.members):
-        question = member.question
-        if question is None:
-            continue
         away = f" ({member.machine} is away)" if member.away else ""
-        if question.is_approval:
-            if caller.kind == "symbiont":
+        for question in member.questions:
+            if not question.is_approval:
+                lines.append(_question(question, member, view) + away)
+            elif caller.kind == "symbiont":
                 about = f": {cut(question.detail, EXCHANGE)}" if question.detail else ""
                 line = f"{view.word}/{member.name} waits for approval of "
                 lines.append(f"{line}{question.tool}{about}{away}")
-            continue
-        line = f'{question.id} from {member.name} in {view.word} "{view.title}": '
-        line += question.text
-        if question.choices:
-            labels = (str(c.get("label") or c.get("id")) for c in question.choices)
-            line += f" [{' | '.join(labels)}]"
-        lines.append(line + away)
-    return "\n".join(lines) or "Nobody waits for an answer."
+    return lines
+
+
+def _asked_in_closed(reach: Reach, running: Collection[str]) -> list[str]:
+    """The open questions of saved sessions that do not run."""
+    index = saved_sessions(reach)
+    _, locations = session_scope(index, None, user_id=reach.user_id)
+    page = index.list(limit=CLOSED_READ, locations=locations)
+    return [
+        f'{row["name"]}/{one["id"]} from {one["creature"]} in {row["name"]} '
+        f'"{cut(row.get("title"), 60)}" (does not run)'
+        f'{FOR_USER if one.get("for_user") else ""}: {one["text"]}'
+        for row in page.rows
+        if row["name"] not in running
+        for one in row.get("questions") or ()
+    ]
+
+
+def _question(question: Question, member: Member, view: SessionView) -> str:
+    line = f'{question.id} from {member.name} in {view.word} "{view.title}"'
+    line += f"{FOR_USER if question.for_user else ''}: {question.text}"
+    if question.waits:
+        line += " (stands still until it has the answer)"
+    if question.choices:
+        labels = [str(c.get("label") or c.get("id")) for c in question.choices]
+        if question.own_words:
+            labels.append("or in your own words")
+        line += f" [{' | '.join(labels)}]"
+    return line
 
 
 async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
@@ -196,7 +235,10 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
             lines.append(f"\n{member_line(member)}. What was known last:")
             lines += await asyncio.to_thread(_known_last, member, last)
             continue
-        place = f" (on {member.machine})" if member.machine else ""
+        about = ", ".join(
+            filter(None, (member.model, member.machine and f"on {member.machine}"))
+        )
+        place = f" ({about})" if about else ""
         screens = ", ".join(member.screens)
         works = f"; its screen: {screens}" if screens else ""
         lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")

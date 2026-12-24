@@ -4,7 +4,8 @@ import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
+from kohakuterrarium.bootstrap.unknown import misnamed_hooks, no_plugin
 from kohakuterrarium.builtins.plugin_catalog import (
     is_default_on,
     list_catalog_plugins,
@@ -137,14 +138,18 @@ def _load_one(
     *,
     strict: bool = False,
     configured: bool = False,
+    package: str = "",
 ) -> BasePlugin | None:
     """Load one plugin.
 
-    One that cannot be used raises in strict mode; a ``configured`` one is noted.
+    One that cannot be used raises in strict mode; one that is ``configured`` or
+    comes with an installed ``package`` is noted.
     """
 
     def unusable(message: str, **log_fields: Any) -> None:
-        if strict or configured:
+        if package:
+            message = f"@{package}: {message}"
+        if strict or configured or package:
             config_problem(strict, message, plugin_name=name, **log_fields)
         else:
             logger.warning(message, plugin_name=name)
@@ -165,10 +170,7 @@ def _load_one(
             module, class_name = resolved
             ptype = "package"
         else:
-            unusable(
-                f"Plugin {name!r} not found in the builtin catalog "
-                "or any installed package"
-            )
+            unusable(no_plugin(name))
             return None
 
     if not module or not class_name:
@@ -198,6 +200,9 @@ def _load_one(
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if (configured or package) and not module.startswith("kohakuterrarium."):
+            for note in misnamed_hooks(plugin):
+                config_note(f"@{package}: {note}" if package else note)
         return plugin
 
     except ConfigError:
@@ -236,7 +241,7 @@ def _discover_package_plugins(
             name = plugin_def.get("name", "")
             if not name or name in already_loaded:
                 continue
-            plugin = _load_one(plugin_def, loader)
+            plugin = _load_one(plugin_def, loader, package=pkg["name"])
             if plugin:
                 manager.register(plugin)
                 manager.disable(name)  # Discovery must not activate policy implicitly.

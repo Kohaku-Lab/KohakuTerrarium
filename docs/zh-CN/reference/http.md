@@ -360,7 +360,7 @@ Query 参数：
 | `type` | str，可重复 | （无） | 只要这些类型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值返回 `400`。 |
 | `tool` | str | （无） | 只要这个工具的调用与结果。 |
 
-Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
+Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 说明为什么只用关键字搜索。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会用 live embedder，否则从 config 加载。
 
@@ -521,8 +521,28 @@ job 不存在时返回 404。
 
 - Query：`include_hidden`（bool，默认 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`。顺序：置顶在前，然后按 `last_active`
-  由新到旧，再按名字。
+  "running_count", "last_active"}}`。顺序：置顶在前；每一组里先是没有指定位置的项目
+  （按 `last_active` 由新到旧，再按名字），然后是其他项目，按保存的顺序。
+
+### `PUT /api/projects/order`
+
+- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`：同一个节点、同一个置顶组里显示的所有项目。发现的项目需要
+  `path` 和 `node`，并会因此保存下来。
+- Response：同 `GET /api/projects`。列表不完整时 `400`，id 不存在时 `404`。
+
+### `GET`、`PUT /api/projects/{id}/session-order`
+
+项目里已保存会话的顺序，以名称表示：`{"order": [str, ...]}`。第一次 `GET` 会按会话
+生成，最近用过的在前。
+
+### `PUT /api/sessions/{name}/project`
+
+把会话移到一个项目；它的生物从此在那个文件夹工作。
+
+- Body：`{"project_id": str}`。
+- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一轮结束才
+  移动时是 `202`。
 
 ### `POST /api/projects`
 
@@ -719,8 +739,9 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
+`node` 指定一台已连接的机器，列出那台机器的文件夹，而不是这台服务器的。
 
-Query 参数：`path` (选用)。
+Query 参数：`path` (选用)、`node` (选用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
@@ -1038,7 +1059,7 @@ body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-连线、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`，`error` 里是可读的原因（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+连线、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`。KT 知道原因时，`error` 的第一行说明那是什么意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接着是细节（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1120,6 +1141,9 @@ Response：`{"status": "removed", "name"}`。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 与 `inline_ui_state`：客户端能画哪些
   [小工具](../guides/chat-widgets.md)，以及里面发生的事。
 
+连接会在你已经接上生物之后才打开：这时再读取历史，两者之间就不会漏掉任何东西。如果某台机器三秒没有回应，连接会先打开，之后才送来
+`{"type": "attached"}`：收到时再读一次历史。
+
 服务器发送：
 
 - 首先是频道里已有的消息（`history: true`），接着每只生物各一个 `activity_type: "session_info"` 的 `activity`：模型、上下文
@@ -1178,7 +1202,7 @@ Response：`{"status": "removed", "name"}`。
   `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
-  回合开始、询问用户、继续或结束时，也会读取 `open_sessions`，最多每半秒一次。
+  回合开始、询问用户、继续或结束时，也会读取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/page`

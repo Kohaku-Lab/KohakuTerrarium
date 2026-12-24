@@ -448,7 +448,8 @@ Query params:
 | `type` | str, repeatable | (none) | Only these types of event: `user`, `text`, `tool_call`, `tool_result`, `trigger`, `channel`, `subagent`. Another value is a `400`. |
 | `tool` | str | (none) | Only calls and results of this tool. |
 
-Response: `{"session_name", "query", "mode", "k", "count", "results"}`.
+Response: `{"session_name", "query", "mode", "k", "count", "results", "warning"?}`.
+`warning` says why the search went by keywords only.
 Each result: `{content, round, block, agent, block_type, score, ts, tool_name, channel}`.
 
 Side effects: unindexed events get indexed (idempotent); uses the live
@@ -652,8 +653,30 @@ the last folder segment. `exists` is whether the folder exists on this host
 
 - Query: `include_hidden` (bool, default `false`).
 - Response: `{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`. Order: pinned first, then most recent
-  `last_active`, then name.
+  "running_count", "last_active"}}`. Order: pinned first; in each group the projects
+  without a place of their own (most recent `last_active`, then name), then the others in
+  the order that was saved.
+
+### `PUT /api/projects/order`
+
+- Body: `{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`: all displayed projects of one node and one pin group. `path` and
+  `node` of an entry are needed for a found project, which this saves.
+- Response: as `GET /api/projects`. `400` when the list is not complete, `404` for an
+  unknown id.
+
+### `GET`, `PUT /api/projects/{id}/session-order`
+
+The order of a project's saved sessions, as names: `{"order": [str, ...]}`. The first
+`GET` makes it from the sessions, the last used first.
+
+### `PUT /api/sessions/{name}/project`
+
+Move a session to a project; its creatures work in that folder from then on.
+
+- Body: `{"project_id": str}`.
+- Response: `{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`; `202` while the
+  move waits for the end of a turn.
 
 ### `POST /api/projects`
 
@@ -876,9 +899,10 @@ Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
-folder is the first of the `roots`.
+folder is the first of the `roots`. `node` names a connected machine whose folders are
+listed instead of this server's.
 
-Query params: `path` (optional).
+Query params: `path` (optional), `node` (optional).
 
 Response:
 `{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`.
@@ -1252,7 +1276,7 @@ Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false` with the readable cause in `error` (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1353,6 +1377,10 @@ From the client:
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
   and what happens in them.
 
+The connection opens once you are attached: read the history then, and nothing is
+missing between the two. When a machine does not answer for three seconds, the connection
+opens without that, and the frame `{"type": "attached"}` comes later: read the history again.
+
 From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`
@@ -1428,8 +1456,8 @@ route again instead of polling it. No content is sent.
 - Outbound: `{type: "watching", kinds}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another
-  frame. The lists are read every 4 seconds. `open_sessions` is also read, at most
-  every half second, when a turn on any machine begins, asks the user, goes on or ends.
+  frame. The lists are read every 4 seconds. `open_sessions` and `session:<id>` are also read,
+  at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
 
 ### `WS /ws/page`

@@ -1,32 +1,32 @@
 <template>
   <main v-text-place="'fileText'" class="h-full min-w-0 min-h-0 flex flex-col" data-test="v2-editor-column">
     <div class="h-9 shrink-0 flex items-center gap-0.5 px-2 border-b kt-v2-line overflow-x-auto scrollbar-none" @wheel="wheelAlong">
-      <button v-for="path in editor.openFilePaths" :key="path" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="!activeDiff && editor.activeFilePath === path ? 'bg-warm-100 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="path" @click="selectFile(path)">
+      <button v-for="path in editor.openFilePaths" :key="path" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="!activeExtra && editor.activeFilePath === path ? 'bg-warm-100 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="path" @click="selectFile(path)">
         <span v-if="editor.openFiles[path]?.dirty" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
         <span class="truncate">{{ baseName(path) }}</span>
         <span class="i-carbon-close kt-text-caption text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeFile(path)" />
       </button>
-      <button v-for="d in diffs" :key="d.id" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="activeDiff === d.id ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="d.path" @click="activeDiff = d.id">
-        <span class="i-carbon-compare shrink-0" />
+      <button v-for="d in extras" :key="d.id" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="activeExtra === d.id ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="d.path" @click="activeExtra = d.id">
+        <span class="shrink-0" :class="d.file ? (fileKind(d.path) === 'image' ? 'i-carbon-image' : 'i-carbon-document') : 'i-carbon-compare'" />
         <span class="truncate">{{ baseName(d.path) }}</span>
-        <span class="i-carbon-close kt-text-caption text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeDiff(d.id)" />
+        <span class="i-carbon-close kt-text-caption text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeExtra(d.id)" />
       </button>
       <span class="flex-1" />
-      <template v-if="!activeDiff && editor.activeFile">
+      <template v-if="!activeExtra && editor.activeFile">
         <button v-for="view in availableViews" :key="view.key" class="h-6 px-2 rounded kt-text-body flex items-center gap-1 shrink-0" :class="activeView?.key === view.key ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="view.label" :data-test="`ext-file-view-${view.id}`" @click="toggleView(view)"><span :class="view.icon" />{{ view.label }}</button>
         <button v-if="isMarkdown" class="h-6 px-2 rounded kt-text-body flex items-center gap-1 shrink-0" :class="richMarkdown ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" @click="toggleRich"><span :class="richMarkdown ? 'i-carbon-document' : 'i-carbon-code'" />{{ richMarkdown ? t("ws.rich") : t("ws.code") }}</button>
         <button class="h-6 px-2 rounded kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.revert") }}</button>
         <button class="h-6 px-2.5 rounded kt-text-body bg-iolite text-white disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.saveFile(editor.activeFilePath)">{{ t("ws.save") }}</button>
       </template>
-      <span v-else-if="currentDiff" class="kt-text-caption text-warm-400 font-mono truncate max-w-72" :title="currentDiff.path">{{ currentDiff.path }}</span>
-      <TextSizeButton v-if="currentDiff || editor.activeFile" place="fileText" class="w-7 h-7 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" />
+      <PathText v-else-if="currentDiff" class="kt-text-caption text-warm-400 font-mono max-w-72" :path="currentDiff.path" />
+      <TextSizeButton v-if="currentDiff || (!activeExtra && editor.activeFile)" place="fileText" class="w-7 h-7 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" />
     </div>
 
-    <div v-if="!activeDiff && editor.activeFile?.saveError" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b kt-text-caption text-coral" role="alert">
+    <div v-if="!activeExtra && editor.activeFile?.saveError" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b kt-text-caption text-coral" role="alert">
       <span class="i-carbon-warning-alt shrink-0" />
       <span class="flex-1 min-w-0 truncate">{{ t("ws.saveFailed", { error: editor.activeFile.saveError }) }}</span>
     </div>
-    <div v-if="!activeDiff && editor.activeFile?.conflict" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="alert">
+    <div v-if="!activeExtra && editor.activeFile?.conflict" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="alert">
       <span class="i-carbon-warning-alt shrink-0" />
       <span class="flex-1 min-w-0">{{ t("ws.conflict") }}</span>
       <button class="shrink-0 hover:underline" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.reload") }}</button>
@@ -37,6 +37,7 @@
       <DiffView v-if="currentDiff" :text-size="textSize('fileText')" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" @ask="askDiff">
         <template #mark="{ mark: part }"><AskAboutButton :keys="ASK_KEYS" @ask="askDiff(part)" @say="sayDiff(part, $event)" /></template>
       </DiffView>
+      <FileSide v-else-if="currentFile" :key="currentFile.id" :payload="currentFile.file" />
       <template v-else-if="editor.activeFile">
         <FileViewHost v-if="activeView" :key="activeView.key" :style="textZoom('fileText')" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
         <VditorEditor v-else-if="isMarkdown && richMarkdown" ref="richEl" :text-size="textSize('fileText')" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
@@ -57,6 +58,7 @@
 import { ElMessageBox } from "element-plus"
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace } from "@/features/canvas/pointing/fileReference"
@@ -73,6 +75,7 @@ import { baseName, languageOf } from "@/features/session/model/workspace/languag
 import { useV2T } from "@/features/session/model/v2Strings"
 import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
+import FileSide from "@/features/session/side/FileSide.vue"
 import ChangeBar from "@/features/session/workspace/ChangeBar.vue"
 import ChangeStrip from "@/features/session/workspace/ChangeStrip.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
@@ -87,8 +90,8 @@ import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * The workspace editor: open-file tabs of the session's editor store,
- * Monaco (or the rich markdown editor), and read-only diff tabs for an
- * agent edit's before / after. Marked lines can go into the draft; `ask` is
+ * Monaco (or the rich markdown editor), read-only diff tabs for an agent
+ * edit's before / after, and tabs of pictures and other files it cannot edit. Marked lines can go into the draft; `ask` is
  * emitted before they do. Lines that creatures changed carry a mark with its undo.
  */
 const emit = defineEmits(["ask"])
@@ -98,17 +101,22 @@ const ctx = useSessionV2()
 const editor = useEditorStore()
 const about = useAskAbout(ctx)
 const ASK_KEYS = displayAccelerator("CommandOrControl+I")
-const diffs = ref([])
-const activeDiff = ref(null)
+const extras = ref([])
+const activeExtra = ref(null)
 const richFiles = ref(new Set())
 let diffSeq = 0
+// The kinds of files that are opened as text.
+const EDITED = ["text", "markdown", "html"]
 
-const currentDiff = computed(() => diffs.value.find((d) => d.id === activeDiff.value) || null)
+const current = computed(() => extras.value.find((d) => d.id === activeExtra.value) || null)
+const currentDiff = computed(() => (current.value?.file ? null : current.value))
+const currentFile = computed(() => (current.value?.file ? current.value : null))
 const isMarkdown = computed(() => /\.(md|markdown|mdx)$/i.test(editor.activeFilePath || ""))
 const richMarkdown = computed(() => richFiles.value.has(editor.activeFilePath))
 
 function selectFile(path) {
-  activeDiff.value = null
+  activeExtra.value = null
+  wanted = path
   editor.selectFile(path)
 }
 
@@ -127,32 +135,56 @@ async function closeFile(path) {
   editor.closeFile(path)
 }
 
+// The source of a picture that is shown was opened.
+watch(
+  () => editor.activeFilePath,
+  (path) => path && path === currentFile.value?.path && (activeExtra.value = null),
+)
+
 const inFolder = (path) => fullPath(ctx.instance.value?.pwd || "", path)
 /** The open tab of the file at `path`, whatever way it is spelled, or `path` for a new one. */
 const tabOf = (path) => editor.openFilePaths.find((open) => pathKey(fullPath("", open)) === pathKey(fullPath("", path))) || path
 
-function openFile(path) {
-  activeDiff.value = null
+// The file the user asked for last.
+let wanted = ""
+
+/** Open a file of the workspace; one that the editor cannot show gets a view of its own, which also says why. */
+async function openFile(path) {
+  activeExtra.value = null
   const whole = inFolder(path)
-  editor.openFile(tabOf(whole === fullPath("", path) ? path : whole))
+  const at = tabOf(whole === fullPath("", path) ? path : whole)
+  wanted = at
+  if (EDITED.includes(fileKind(at)) || defaultFileView(at)) {
+    await editor.openFile(at)
+    if (editor.openFiles[at] || wanted !== at) return
+  }
+  showFile(at)
+}
+
+function showFile(path) {
+  const id = `file:${editor.node}:${pathKey(fullPath("", path))}`
+  const scope = { session: ctx.instanceId.value, creature: "" }
+  if (!extras.value.some((one) => one.id === id)) extras.value = [...extras.value, { id, path, file: { path, machine: editor.node, scope } }]
+  activeExtra.value = id
 }
 
 function showDiff({ path, old, new: next }) {
-  const existing = diffs.value.find((d) => d.path === path && d.old === old && d.new === next)
+  wanted = ""
+  const existing = extras.value.find((d) => d.path === path && d.old === old && d.new === next)
   if (existing) {
-    activeDiff.value = existing.id
+    activeExtra.value = existing.id
     return
   }
   const id = `diff:${++diffSeq}`
-  diffs.value = [...diffs.value, { id, path, old, new: next }]
-  activeDiff.value = id
+  extras.value = [...extras.value, { id, path, old, new: next }]
+  activeExtra.value = id
 }
 
 // The lines the user marked in the open file: `{from, to, quote}`.
 const mark = shallowRef(null)
 const opened = computed(() => {
   const file = editor.activeFile
-  if (activeDiff.value || !file) return null
+  if (activeExtra.value || !file) return null
   const { from, to, quote } = mark.value || {}
   return { path: editor.activeFilePath, machine: file.node, unsaved: file.dirty, ...(from ? { lines: [from, to], quote } : {}) }
 })
@@ -215,7 +247,7 @@ watch(
 
 /** Open a text file that a conversation names, at its lines; false for what the editor cannot show. */
 async function openNamed({ path, line, endLine, place: said, machine, scope }) {
-  if (!["text", "markdown", "html"].includes(fileKind(path))) return false
+  if (!EDITED.includes(fileKind(path))) return false
   const node = machine || creaturePlace(ctx, scope.creature).node
   try {
     if (!machine) path = (await readWorkspaceText(scope, path)).path
@@ -227,7 +259,7 @@ async function openNamed({ path, line, endLine, place: said, machine, scope }) {
   await editor.openFile(path, node)
   if (editor.activeFilePath !== path) return false
   if (wasOpen) await editor.syncFromDisk(path)
-  activeDiff.value = null
+  activeExtra.value = null
   if (!line && !said) return true
   showCode(path)
   const lines = said?.lines || (line ? [line, endLine || line] : null)
@@ -236,9 +268,9 @@ async function openNamed({ path, line, endLine, place: said, machine, scope }) {
   return true
 }
 
-function closeDiff(id) {
-  diffs.value = diffs.value.filter((d) => d.id !== id)
-  if (activeDiff.value === id) activeDiff.value = diffs.value.at(-1)?.id || null
+function closeExtra(id) {
+  extras.value = extras.value.filter((d) => d.id !== id)
+  if (activeExtra.value === id) activeExtra.value = extras.value.at(-1)?.id || null
 }
 
 const viewChoice = ref({})
@@ -272,7 +304,7 @@ function toggleRich() {
 
 const codeEl = ref(null)
 const fileMarks = useFileMarks(ctx)
-const showsCode = computed(() => !activeDiff.value && editor.activeFile && !activeView.value && !(isMarkdown.value && richMarkdown.value))
+const showsCode = computed(() => !activeExtra.value && editor.activeFile && !activeView.value && !(isMarkdown.value && richMarkdown.value))
 const marks = computed(() => {
   const file = editor.activeFile
   return showsCode.value ? fileMarks.marksIn({ path: editor.activeFilePath, node: file.node, text: file.content, saved: file.diskContent }) : []

@@ -25,6 +25,8 @@ from kohakuterrarium.studio.manage.know.settings.write.kinds import (
     switch,
     whole,
 )
+from kohakuterrarium.studio.manage.unattended import GATE
+from kohakuterrarium.studio.manage.views import sessions
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils import log_files
@@ -198,12 +200,34 @@ async def _choose_asking(here: Any, new: dict[str, Any]) -> None:
     approvals.choose(new["ask"] is not False)
 
 
+async def go_on_without_asking(here: Any) -> list[str]:
+    """The running creatures of the user that do not ask, while new ones do."""
+    if here.service is None or not approvals.asks():
+        return []
+    free = [
+        f'"{view.title}" ({view.word}/{one.name})'
+        for view in await sessions(here.service)
+        if not view.started_by
+        for one in view.members
+        if one.asks is False
+    ]
+    if not free:
+        return []
+    return [
+        f"These go on without asking: {', '.join(free)}. When the user means them too: "
+        f'kt_change(action=\'switch\', at=SESSION/CREATURE, args={{"name": "{GATE}", '
+        '"on": true}) for each. Tell the user which ones ask now and which do not.'
+    ]
+
+
 APPROVALS = group(
     [Value("ask", "on or off", lambda here: approvals.asks(), switch)],
     _choose_asking,
     "Off holds for every creature at once, with what is being asked now. On holds for "
     "every new session, and at once for those that began while it was on; one that "
-    "began while it was off goes on without asking.",
+    "began while it was off goes on without asking. A session that a Gems or an agent "
+    "outside KT starts never asks, for nobody sits in front of it.",
+    leaves=go_on_without_asking,
 )
 
 __all__ = [
@@ -214,4 +238,5 @@ __all__ = [
     "MODELS",
     "SPAWN",
     "SUMMARIES",
+    "go_on_without_asking",
 ]

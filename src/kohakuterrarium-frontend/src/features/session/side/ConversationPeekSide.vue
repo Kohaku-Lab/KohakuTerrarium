@@ -26,6 +26,7 @@ import { tabLabel } from "@/features/session/model/creatureKeys"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
 
 /** A read-only view of another conversation (`payload.key`, a creature or `ch:<name>`) beside the chat, tail-windowed. */
@@ -34,6 +35,7 @@ const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 const ctx = useSessionV2()
 const t = useV2T()
 provide("chatStore", ctx.chat)
+useStickerMarks()
 provide(SENDER_SCOPE_KEY, SenderFiles)
 
 const key = computed(() => props.payload.key || "")

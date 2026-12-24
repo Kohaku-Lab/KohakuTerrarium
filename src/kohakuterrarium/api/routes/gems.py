@@ -2,15 +2,16 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import Depends, Query
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_optional_user, refuse_anonymous
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.managers.keeper import AccountManagers
+from kohakuterrarium.api.routing import Router
 
-router = APIRouter()
+router = Router()
 
 
 class GemBody(BaseModel):
@@ -21,6 +22,12 @@ class GemBody(BaseModel):
     purpose: str | None = None
     looks_after: list[str] | None = None
     settings: dict[str, Any] | None = None
+
+
+class NewGemBody(GemBody):
+    """``page_zone``: the time zone of who sets it up, for settings that name none."""
+
+    page_zone: str = ""
 
 
 class RestBody(BaseModel):
@@ -52,9 +59,11 @@ async def list_gems(gems: AccountManagers = Depends(get_gems)) -> list[dict[str,
 
 @router.post("")
 async def create_gem(
-    body: GemBody, gems: AccountManagers = Depends(get_gems)
+    body: NewGemBody, gems: AccountManagers = Depends(get_gems)
 ) -> dict[str, Any]:
-    return await gems.ask("create", values=body.model_dump(exclude_none=True))
+    values = body.model_dump(exclude_none=True)
+    zone = values.pop("page_zone")
+    return await gems.ask("create", values=values, zone=zone)
 
 
 @router.get("/options")

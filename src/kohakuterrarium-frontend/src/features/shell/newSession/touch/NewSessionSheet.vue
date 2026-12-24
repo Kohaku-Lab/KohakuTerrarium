@@ -1,15 +1,15 @@
 <template>
   <WhoSheet v-if="page === 'who'" :kind="kind" :picked="configPath" :on-node="onNode" @close="close" @back="page = ''" @pick="pickWho" />
-  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :remote="onNode !== '_host'" @close="close" @back="page = ''" @pick="pickFolder" />
+  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :node="onNode" @close="close" @back="page = ''" @pick="pickFolder" />
   <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
       <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="!byFinger" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><span class="flex-1" /></template>
-        <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
+        <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
-        <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send'" /></template>
+        <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send points-right'" /></template>
       </ChatComposer>
       <p v-if="error" class="m-0 pt-2 px-1 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="new-error">{{ error }}</p>
     </div>
@@ -40,6 +40,7 @@ import SitePicker from "@/features/cluster/SitePicker.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { quickStarts } from "@/features/lab/model/quickStarts"
 import { attachmentErrorText, namePastedFile } from "@/features/chat/composer/chatAttachments"
+import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
 import { lastConfig } from "@/features/shell/newSession/lastConfig"
@@ -52,6 +53,7 @@ import { configAPI, sessionAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { ChatComposer } from "@kohakuterrarium/chat-ui"
 
 /**
@@ -178,15 +180,19 @@ async function loadChoices() {
   } catch {
     /* the catalog still offers some */
   }
-  if (!who.value.length) {
-    try {
-      catalog.value = (await configAPI.listCreatures({ onNode: onNode.value })) || []
-    } catch {
-      /* "All" says what went wrong */
-    }
-  }
+  await loadCatalog()
   loading.value = false
 }
+
+async function loadCatalog() {
+  if (who.value.length) return
+  try {
+    catalog.value = (await configAPI.listCreatures({ onNode: onNode.value })) || []
+  } catch {
+    /* "All" says what went wrong */
+  }
+}
+useServerChanged(["packages"], loadCatalog)
 onMounted(() => {
   composerEl.value?.focus?.()
   loadChoices()

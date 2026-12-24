@@ -16,6 +16,9 @@ export const LEGACY_KINDS = Object.freeze([
   "notification",
 ])
 
+/** Draws a question of the tool `ask`, whatever legacy kind it came as. */
+export const QUESTION_RENDERER = "kt.question"
+
 export function legacyRendererId(kind) {
   return `kt.${kind}`
 }
@@ -38,8 +41,8 @@ export function isOpenQuestion(message) {
   )
 }
 
-/** The widget of a legacy UI event; `awayAt` names the machine it waits for. */
-export function widgetFromLegacyMessage(message, awayAt = "") {
+/** The widget of a legacy UI event; `awayAt` names the machine it waits for, `machine` another one it comes from. */
+export function widgetFromLegacyMessage(message, awayAt = "", machine = "") {
   const resolution = {
     replied: message.replied === true,
     superseded: message.superseded === true,
@@ -49,16 +52,21 @@ export function widgetFromLegacyMessage(message, awayAt = "") {
     repliedValues: message.repliedValues || null,
     // Who answered in the user's place, as a Gem or an outside agent.
     repliedBy: message.repliedBy || "",
+    // How a question of `ask` ended that was not answered: `settled` or `replaced`.
+    ended: message.ended || "",
     awayAt: message.interactive === true ? awayAt : "",
   }
   return {
     id: message.eventId,
-    renderer: legacyRendererId(message.uiEventType),
+    renderer: message.payload?.question_id
+      ? QUESTION_RENDERER
+      : legacyRendererId(message.uiEventType),
     version: 1,
     title: "",
     spec: message.payload || {},
     state: {},
     surface: "chat",
+    machine,
     interactive: message.interactive === true,
     awaiting: message.interactive === true && !ENDINGS.some((flag) => resolution[flag]),
     closed: ENDINGS.some((flag) => resolution[flag]),

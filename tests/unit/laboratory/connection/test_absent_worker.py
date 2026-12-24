@@ -297,6 +297,40 @@ async def test_what_a_worker_joins_and_parts_while_it_is_away_holds_when_it_is_b
             await pairs.are_two_teams()
 
 
+@pytest.mark.usefixtures("soon")
+async def test_a_session_that_splits_while_its_worker_is_away_hears_on():
+    """Fault: the part that was cut off no longer heard its partner on w2."""
+    async with two_workers() as (service, engines, w1, _w2):
+        pairs = TwoPairs(service, engines)
+        pairs.w1 = w1
+        far_b, far_c, b, c = [
+            await engines[node].add_creature(AgentConfig(name=name))
+            for name, node in (
+                ("far_b", "w1"),
+                ("far_c", "w1"),
+                ("b", "w2"),
+                ("c", "w2"),
+            )
+        ]
+        pairs.far_b, pairs.far_c, pairs.b, pairs.c = far_b, far_c, b, c
+        await engines["w1"].connect(far_b, far_c, channel="far")
+        await service.list_creatures()
+        for near, far in ((b, far_b), (c, far_c)):
+            for one, other in ((near, far), (far, near)):
+                await service.connect(
+                    one.creature_id, other.creature_id, channel=f"with-{near.name}"
+                )
+        await service.leave()
+        await engines["w1"].disconnect(far_b, far_c, channel="far")
+        assert far_b.graph_id != far_c.graph_id
+        await pairs.is_back()
+        # What the page asks for all the time.
+        for _again in range(2):
+            await service.list_creatures()
+            await service.group.kin.settled()
+        await pairs.are_two_teams()
+
+
 async def test_what_an_absent_worker_runs_stays_its_own_until_the_user_moves_it():
     async with two_workers() as (service, engines, _w1, w2):
         alice = await service.add_creature(AgentConfig(name="alice"), on_node="w1")

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view_state import Job
 
-NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
+NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "drives"
 MEMORY = "memory"
 TEAM_MEMORY = "memory, shared with the team"
 KEPT_MEMORY = "memory, kept for later sessions"
@@ -61,7 +61,7 @@ def groups(
 
 
 def waiting(shell: "KtuiShell") -> list[Entry]:
-    """Approvals and questions, the oldest first."""
+    """Approvals and questions, those that somebody stands still for first."""
     now = time.monotonic()
     return [
         Entry(
@@ -69,18 +69,19 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
             about=p.title,
             kind=clock(now - p.created),
             action=f"ask:{p.id}",
-            icon="!",
-            tone="attention",
+            icon="!" if p.waits else "?",
+            tone="attention" if p.waits else "accent",
         )
         for p in shell.interactions.items
     ]
 
 
-def running(shell: "KtuiShell") -> list[Entry]:
-    """Tool calls and sub-agents at work, the oldest first."""
-    now = time.monotonic()
+def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
+    """Tool calls and sub-agents at work, the oldest first (``of``: only one creature's)."""
     found = []
     for cid, entry in shell.entries.items():
+        if of and cid != of:
+            continue
         for job in entry.view.jobs.values():
             if job.asks:
                 continue
@@ -88,7 +89,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
             made = Entry(
                 name=job.name,
                 about=one_line(job.where if job.waiting_for else job.detail, 120),
-                kind=clock(now - job.started),
+                kind=clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",
                 tone="running",
@@ -100,7 +101,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
 def finished(
     shell: "KtuiShell", drives: list[dict], at: str = "", read: "Job | None" = None
 ) -> list[Entry]:
-    """Tool calls that took a while, sub-agents and goals, the newest first, with the one
+    """Tool calls that took a while, sub-agents and drives, the newest first, with the one
     the list is on (see :func:`groups`)."""
     found = []
     for cid, entry in shell.entries.items():
@@ -145,7 +146,7 @@ def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
 
 
 def changed(change: dict[str, Any], names: dict[str, str]) -> str:
-    """What happened to a goal last and who did it."""
+    """What happened to a drive last and who did it."""
     text, who = change_text(change, names), actor_text(change["by"], names)
     if text.endswith(f" by {who}"):
         return say(text.removesuffix(who) + "{who}", who=say(who))

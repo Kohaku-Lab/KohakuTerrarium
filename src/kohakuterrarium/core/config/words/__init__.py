@@ -9,11 +9,13 @@ from collections.abc import Collection
 from functools import lru_cache
 
 from kohakuterrarium.core.config.words import (
+    computer,
     files,
     kinds,
     notes,
     parts,
     pieces,
+    recipes,
     settings,
 )
 from kohakuterrarium.utils.language import system_language
@@ -36,7 +38,13 @@ def _ordered(table: Table) -> Table:
 
 
 SENTENCES = _ordered(
-    files.WORDS | kinds.WORDS | notes.WORDS | parts.WORDS | settings.WORDS
+    computer.WORDS
+    | files.WORDS
+    | kinds.WORDS
+    | notes.WORDS
+    | parts.WORDS
+    | recipes.WORDS
+    | settings.WORDS
 )
 PIECES = _ordered(pieces.WORDS)
 
@@ -71,7 +79,7 @@ _PLACES = 5
 # A field that holds a sentence, one that holds a piece, and one that may.
 _SAID = frozenset({"said"})
 _PIECE = frozenset({"wanted", "part"})
-_MAYBE = frozenset({"given", "key", "needs", "hint", "why", "cause"})
+_MAYBE = frozenset({"command", "given", "key", "needs", "hint", "why", "cause"})
 
 
 @lru_cache(maxsize=None)

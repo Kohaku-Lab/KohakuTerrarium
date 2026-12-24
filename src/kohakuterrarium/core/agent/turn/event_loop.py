@@ -8,6 +8,7 @@ processing lock allows shutdown to join an in-flight turn.
 import asyncio
 from typing import Any
 
+from kohakuterrarium.core.agent.missing_folder import tell_folder_gone
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
@@ -28,6 +29,7 @@ from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.outage import OutageDesk
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.core.ways import way_said
@@ -35,13 +37,15 @@ from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.llm.recovery.outage import passing_fault
-from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
 from kohakuterrarium.skills.hints import inject_skill_path_hint
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 from kohakuterrarium.utils.work_clock import WaitGroup, counting
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 # Fixed cooperative yields coalesce synchronous tool admission with
@@ -80,6 +84,8 @@ class AgentEventLoopMixin:
         self._active_turn_open = True
         # The envelope number of the rerun that opened the running turn, or 0.
         self._rerun_number = 0
+        # Whether the controller has the events of the running turn.
+        self._events_told = False
         self._startup_output = StartupOutput()
         # Live chat reply captures this agent still writes into.
         self._reply_captures: set[ReplyCapture] = set()
@@ -298,6 +304,7 @@ class AgentEventLoopMixin:
                 self._rerun_number = (
                     run[0].number if primary.context.get("rerun") else 0
                 )
+                self._events_told = False
                 try:
                     if not self._running:
                         self._reject_run(run, status="rejected")
@@ -315,6 +322,9 @@ class AgentEventLoopMixin:
                     interrupted = bool(
                         primary.context.get("interrupted_by_user")
                     ) or any(env.withdrawn for env in run)
+                except Exception as exc:
+                    await self._tell_broken_turn(run, exc)
+                    raise
                 finally:
                     self._startup_output.end_turn()
                     self._turn_lock_holder = None
@@ -345,6 +355,29 @@ class AgentEventLoopMixin:
             status="interrupted" if interrupted else "ok",
             interrupted=bool(primary.context.get("interrupted_by_user")),
         )
+
+    async def _tell_broken_turn(self, run: list[EventEnvelope], exc: Exception) -> None:
+        """Keep the events of a turn that broke outside its rounds, and say why."""
+        error_type, error = type(exc).__name__, fault_text(exc)
+        try:
+            if not self._events_told:
+                for env in run:
+                    await self.controller.push_event(env.event)
+            await self._keep_unread(self.controller)
+            self.output_router.notify_activity(
+                "processing_error",
+                f"[{error_type}] {error}",
+                metadata={"error_type": error_type, "error": error},
+            )
+            await self.output_router.emit(OutputEvent(type="processing_end"))
+        except Exception:
+            logger.error("Broken turn not told in full", exc_info=True)
+
+    async def _keep_unread(self, controller) -> None:
+        """Put what the turn took and no request carried into the conversation."""
+        run = getattr(self, "_active_event_run", None) or []
+        withdrawn = frozenset(id(env.event) for env in run if env.withdrawn)
+        await controller.take_left_events(withdrawn)
 
     async def _take_late_arrivals(self, events: list[TriggerEvent]) -> None:
         """Add what arrived while the turn was opening to its first model call."""
@@ -428,6 +461,7 @@ class AgentEventLoopMixin:
                     )
                     if self._session_output is not None:
                         self._session_output.not_saved(exc)
+            await tell_folder_gone(self)
 
         if (
             primary.type == "user_input"
@@ -614,6 +648,7 @@ class AgentEventLoopMixin:
         self._note_turn_events(events)
         for event in events:
             await controller.push_event(event)
+        self._events_told = True
         await self.output_router.emit(
             OutputEvent(
                 type="processing_start",
@@ -628,10 +663,8 @@ class AgentEventLoopMixin:
             env.withdrawn for env in getattr(self, "_active_event_run", None) or []
         ):
             self._interrupt_active_turn()
-        all_round_text: list[str] = []
-        loop_task = asyncio.create_task(
-            self._run_controller_loop(controller, all_round_text)
-        )
+        said = SpokenText()
+        loop_task = asyncio.create_task(self._run_controller_loop(controller, said))
         self._processing_task = loop_task
         model_failed = response_stream_failed = False
         failure = ""
@@ -666,8 +699,12 @@ class AgentEventLoopMixin:
             )
             metrics.observe_error("controller")
         finally:
+            if self._interrupt_requested:
+                for job_id in list(self._active_handles):
+                    self._interrupt_direct_job(job_id)
             self._release_direct_collectors(settle_uncollected=model_failed)
             self._processing_task = None
+        await self._keep_unread(controller)
         if model_failed and self._interrupt_finalizers:
             # Settle direct results before the turn snapshot. The wait is
             # cancellable independently of the finalizers that own the jobs.
@@ -689,7 +726,7 @@ class AgentEventLoopMixin:
         await self._finalize_processing(
             primary,
             controller,
-            all_round_text,
+            said.text,
             publish_content=not response_stream_failed,
             failure=failure,
         )

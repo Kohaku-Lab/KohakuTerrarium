@@ -24,10 +24,8 @@ def readable_refusals(where: str) -> Iterator[None]:
     """Say what to do when the machine is too old to answer."""
     try:
         yield
-    except NodeOperationError:
-        raise WorkspaceFileError(
-            "remote", f"Update KohakuTerrarium on {where} to use its files from here"
-        ) from None
+    except NodeOperationError as exc:
+        raise WorkspaceFileError("remote", str(exc)) from None
 
 
 async def send_upload(
@@ -65,6 +63,9 @@ class NodeFiles:
 
     async def tree(self, root: str, depth: int) -> dict[str, Any]:
         return await self._call("tree", root=root, depth=depth)
+
+    async def browse(self, path: str | None) -> dict[str, Any]:
+        return await self._call("browse", path=path)
 
     async def find(self, root: str, query: str) -> dict[str, Any]:
         return await self._call("find", root=root, query=query)

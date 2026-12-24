@@ -19,7 +19,10 @@ from kohakuterrarium.builtins.cli_rich.blocks.message import AssistantMessageBlo
 from kohakuterrarium.builtins.cli_rich.blocks.tool import ToolCallBlock
 from kohakuterrarium.builtins.cli_rich.live_region import render_to_ansi
 from kohakuterrarium.builtins.cli_rich.runtime import spawn
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_service_error,
+)
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.llm.message import content_display_text
@@ -340,7 +343,8 @@ class SessionReplay:
             error = data.get("error")
             exit_code = data.get("exit_code", 0)
             if error or exit_code not in (0, None):
-                block.set_error(str(error or output or f"exit {exit_code}"))
+                said = str(error or output or f"exit {exit_code}")
+                block.set_error(said_service_error(said, block.name))
             else:
                 block.set_done(output)
             # Match live tool separator behavior during replay.
@@ -386,7 +390,7 @@ class SessionReplay:
                 for child in parent.children:
                     if child.name == tool_name and child.status == "running":
                         if activity == "tool_error":
-                            child.set_error(detail)
+                            child.set_error(said_service_error(detail, tool_name))
                         else:
                             child.set_done(detail)
                         break

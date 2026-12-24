@@ -49,7 +49,7 @@ export default {
   "workspaceResume.cancel": "取消",
   "workspaceResume.chooseFolder": "選擇目錄",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `請輸入機器 ${node} 上的現有目錄。恢復前會先驗證該目錄。`,
+    `${node} 沒有列出它的資料夾。請輸入那裡現有資料夾的路徑。`,
   "workspaceResume.remotePathPlaceholder": "那台機器上的絕對目錄路徑",
   "common.back": "返回",
   "common.close": "關閉",
@@ -88,7 +88,7 @@ export default {
   "sessions.loading": "正在載入工作階段...",
   "sessions.failedTitle": "載入工作階段失敗",
   "sessions.noSaved": "沒有已儲存的工作階段",
-  "sessions.noSavedHint": "實例執行時會自動儲存工作階段。",
+  "sessions.noSavedHint": "KT 會自動儲存每個工作階段。用「新工作階段」開始一個。",
   "sessions.searchPlaceholder": "依名稱、設定、生物、預覽內容搜尋工作階段...",
   "sessions.noMatch": '找不到符合 "{query}" 的工作階段',
   "sessions.agentCount": ({ count }) => `${count} 個生物`,
@@ -242,6 +242,11 @@ export default {
   "software.build": "建置 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.reinstall": "新版本 {version} 需要重新安裝",
+  "software.reinstall.how":
+    "它需要更新的 Python，而更新無法帶來 Python。請從網站直接安裝在現有的 KT 上面；工作階段、設定和套件都會保留。",
+  "software.status.container":
+    "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
   "software.status.unmanaged":
     "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",
@@ -596,6 +601,7 @@ export default {
   "app.loading": "正在載入應用程式…",
   "app.scriptError": "應用程式發生錯誤：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "無法從 {host} 載入：頁面沒有網路，只能用已知的主機。",
   "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
   "app.openLinkTitle": "開啟應用程式中的連結？",
@@ -609,7 +615,7 @@ export default {
   "chat.queued": "排隊中",
   "chat.waitingResult": "{name} 的結果",
   "chat.waitingTrigger": "觸發器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驅力",
   "chat.queueSendNow": "立即傳送（中斷目前回覆）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 個待處理請求等待回覆" : `有 ${count} 個待處理請求等待回覆`,

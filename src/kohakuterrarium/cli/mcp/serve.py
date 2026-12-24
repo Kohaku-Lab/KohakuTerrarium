@@ -46,6 +46,14 @@ _NO_WORKSPACE = (
     "There is no workspace yet: run kt mcp-serve start in the folder of your project, "
     "or kt mcp-serve workspace add NAME PATH."
 )
+_NOT_REACHED = (
+    "It runs on this computer, but the public address does not answer yet. It keeps "
+    "trying; see how it is with: kt mcp-serve status"
+)
+_NOT_CONNECTED = (
+    "It runs on this computer, but the tunnel is not connected yet. It keeps trying; "
+    "see how it is with: kt mcp-serve status"
+)
 _REPLACE = "The address is a new one: replace the URL in ChatGPT."
 _SHARED = (
     "KT's own page has this address open too, so an agent may reach either of the two; "
@@ -243,9 +251,13 @@ def mcp_serve_cli(args) -> int:
                     print(f"  {key}: {change['running']!r} -> {change['configured']!r}")
             if result.get("address_shared"):
                 print(_SHARED_NGROK if result["tunnel"] == "ngrok" else _SHARED)
+            starts = command in {"start", "restart"}
+            if starts and result.get("local_ready") and not result.get("public_ready"):
+                openai = result["tunnel"] == "openai"
+                print(_NOT_CONNECTED if openai else _NOT_REACHED)
             if result.get("error"):
                 print(result["error"])
-            if command in {"start", "restart"} and result.get("public_ready"):
+            if starts and result.get("public_ready"):
                 _print_connection(
                     store,
                     replaced=command == "restart"

@@ -4,8 +4,6 @@ import { createMockHost } from "./live2dTestHost"
 import {
   normalizePreferences,
   updatePreferences,
-  toggleAppearance,
-  fittedSize,
   PREFERENCES_KEY,
 } from "../../../../../../examples/packages/live2d_pet/ui/preferences.js"
 import {
@@ -43,16 +41,6 @@ it("migrates the old switch into three modes and persists a registered catalog p
     updatePreferences(prefs, { models: { dragon: { actionSet: sets.sets.deepseek } } }).models
       .dragon.actionSet,
   ).toBeNull()
-})
-
-it("shares settings between distinct contribution facades of one package", () => {
-  const host = createMockHost({ package: "live2d-pet-demo" })
-  const facade = () => new Proxy({}, { get: (_, property) => host.kt[property] })
-  const first = settingsFor(facade())
-  const second = settingsFor(facade())
-  first.update({ model: "deepseek", debug: true })
-  expect(second.state.value.model).toBe("deepseek")
-  expect(second.state.value.debug).toBe(true)
 })
 
 it("validates persisted choices, saves per model, migrates once, and restores after recreating the store", () => {
@@ -96,26 +84,6 @@ it("validates persisted choices, saves per model, migrates once, and restores af
   })
   blocked.update({ model: "deepseek" })
   expect(blocked.state.value.model).toBe("deepseek")
-})
-
-it("keeps exclusive appearances and safe proportional sizes", () => {
-  let prefs = normalizePreferences({
-    version: 1,
-    model: "../../unknown",
-    debug: "true",
-    models: { dragon: { scale: Infinity } },
-  })
-  expect(prefs).toMatchObject({ model: "dragon", debug: false, models: { dragon: { scale: 1 } } })
-  prefs = updatePreferences(prefs, { models: { dragon: { expressions: ["抬手2", "开扇", "变"] } } })
-  expect(toggleAppearance(prefs, "dragon", "抬手2")).toEqual(["变"])
-  expect(toggleAppearance(prefs, "dragon", "抬手")).toEqual(["开扇", "变", "抬手"])
-  const [width, height] = fittedSize(
-    updatePreferences(prefs, { models: { dragon: { scale: 9 } } }),
-    500,
-    500,
-  )
-  expect(height).toBeLessThanOrEqual(484)
-  expect(width / height).toBeCloseTo(500 / 671, 2)
 })
 
 it("provides production settings without a renderer, synchronizes live changes, and gates debug preview", async () => {

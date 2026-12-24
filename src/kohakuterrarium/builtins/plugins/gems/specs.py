@@ -22,14 +22,14 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 "at": _text(
                     "A session, session/creature, session/#channel or project; "
                     "'waiting', 'recent', 'catalog', 'projects', 'machines'; "
-                    "'guide' (documentation; a page: 'guide/NAME'); 'settings' "
-                    "(one: 'settings/NAME'); 'usage' (tokens, cost, "
-                    "subscriptions; 'usage/30': 30 days); 'page' (the open page "
-                    "and its controls). Empty: what runs."
+                    "'guide' (docs; a page: 'guide/NAME'); 'settings' "
+                    "(one: 'settings/NAME'); 'usage' (tokens, cost; "
+                    "'usage/30': 30 days); 'log' (errors of KT); 'page' "
+                    "(what is open). Empty: what runs."
                 ),
                 "search": _text(
-                    "Words to find in all sessions; with at='guide' or "
-                    "'settings' in these."
+                    "Words to find in all sessions; with at='guide', "
+                    "'settings', 'log' or 'page' there."
                 ),
                 "last": {
                     "type": "integer",
@@ -107,6 +107,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                         "end",
                         "rename",
                         "model",
+                        "switch",
                         "add_creature",
                         "remove_creature",
                         "channel",
@@ -203,6 +204,7 @@ TOPICS = {
 | end | | finishes the conversation; it stays in the history |
 | rename | name | the title the user reads |
 | model | model | the model of that creature |
+| switch | name, on? | a tool or plugin of that creature on or off; permgate makes it ask before it changes something |
 | add_creature | with, name?, listen?, send? | a creature from the catalog joins the session |
 | remove_creature | with_its_team? | it leaves; with its team if true |
 | channel | name, do?, description?, listen?, send? | creates (or `do: "remove"`) a channel; lists of creatures that listen and send |

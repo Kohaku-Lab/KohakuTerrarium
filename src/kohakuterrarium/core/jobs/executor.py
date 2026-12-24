@@ -13,6 +13,7 @@ from kohakuterrarium.core.tools.execution_context import (
     ExecutorContextMixin,
 )
 from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
+from kohakuterrarium.core.jobs.call_order import CallOrder, OrderedCall
 from kohakuterrarium.core.jobs.durable import commit_records
 from kohakuterrarium.core.jobs.job import (
     USER_STOPPED,
@@ -24,9 +25,12 @@ from kohakuterrarium.core.jobs.job import (
     generate_job_id,
 )
 from kohakuterrarium.core.jobs.label import call_subject
-from kohakuterrarium.core.jobs.serial_lock import LockedCall, SerialLock
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
-from kohakuterrarium.core.tools.output import normalize_tool_result, with_note
+from kohakuterrarium.core.tools.output import (
+    cut_error,
+    normalize_tool_result,
+    with_note,
+)
 from kohakuterrarium.llm.media.reference import store_media_scope
 from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
@@ -37,7 +41,9 @@ from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.text import fault_text, says_yes
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 from kohakuterrarium.utils.work_clock import WorkClock, counting, within
 
 logger = get_logger(__name__)
@@ -68,11 +74,9 @@ class Executor(ExecutorContextMixin):
         self._queue_completion_events = queue_completion_events
         self._event_queue: asyncio.Queue[TriggerEvent] = asyncio.Queue()
 
-        # Unsafe tools share one lock to protect mutable resources while safe
-        # tools remain parallel.
-        self._serial_lock = SerialLock(self._show_lock_wait)
-        # Seconds a call waits for that lock before it answers that it did not start.
-        self.lock_wait_seconds = 60.0
+        # Tools that change shared state run in the order of the answer; the others
+        # remain parallel.
+        self._order = CallOrder(self._show_wait)
         # Given a job id, returns what moves that job to the background, or
         # ``None`` when the job has to end within its turn.
         self.background_mover: Callable[[str], Callable[[], Any] | None] | None = None
@@ -115,15 +119,20 @@ class Executor(ExecutorContextMixin):
         args: dict[str, Any],
         job_id: str | None = None,
         is_direct: bool = False,
+        asker: str = "",
     ) -> str:
         """Submit a tool for execution and return its job id.
 
         ``is_direct`` skips the completion callback and event queue, for tools
-        the processing loop awaits itself. Raises ValueError for an unknown tool.
+        the processing loop awaits itself. ``asker`` tells several clients apart:
+        their calls have no order among each other. Raises ValueError for an unknown
+        tool.
         """
         tool = self._tools.get(tool_name)
         if tool is None:
-            raise ValueError(f"Tool not registered: {tool_name}")
+            raise ValueError(
+                REMOVED_TOOLS.get(tool_name) or f"Tool not registered: {tool_name}"
+            )
 
         if job_id is None:
             job_id = generate_job_id(
@@ -140,7 +149,19 @@ class Executor(ExecutorContextMixin):
         )
         self.job_store.register(status)
 
-        task = asyncio.create_task(self._run_tool(job_id, tool, args, is_direct))
+        call = None
+        # Only tools that declare unsafe shared-state access have an order.
+        ordered = isinstance(tool, BaseTool) and not tool.is_concurrency_safe
+        # Calls of older sessions may ask to have no order.
+        if ordered and not says_yes(args.get("allow_concurrent")):
+            call = OrderedCall(job_id, tool_name, call_subject(args), asker)
+            self._order.enter(call)
+            if not is_direct:
+                self.let_go(job_id)
+
+        task = asyncio.create_task(
+            self._run_tool(job_id, tool, args, is_direct, call, asker)
+        )
         self._tasks[job_id] = task
         task.add_done_callback(
             lambda completed, jid=job_id, direct=is_direct: self._finalize_task(
@@ -153,100 +174,61 @@ class Executor(ExecutorContextMixin):
         return job_id
 
     async def submit_from_event(
-        self, event: ToolCallEvent, is_direct: bool = False
+        self, event: ToolCallEvent, is_direct: bool = False, asker: str = ""
     ) -> str:
         """Submit a parsed tool-call event and return its job id."""
-        return await self.submit(event.name, event.args, is_direct=is_direct)
+        return await self.submit(
+            event.name, event.args, is_direct=is_direct, asker=asker
+        )
+
+    def begin_answer(self) -> None:
+        """The calls submitted from now on do not wait for those before."""
+        self._order.begin_answer()
+
+    def let_go(self, job_id: str) -> None:
+        """Let the calls behind this one start: it goes on in the background."""
+        self._order.let_go(job_id)
+
+    def let_go_later(self, job_id: str, seconds: float) -> None:
+        """Let the calls behind this one start in ``seconds``, also if it never ends."""
+        asyncio.get_running_loop().call_later(seconds, self.let_go, job_id)
 
     def _set_output_file(self, job_id: str, path: Path) -> None:
         status = self.job_store.get_status(job_id)
         if status is not None:
             status.output_file = path
 
-    async def _run_locked(
-        self,
-        call: LockedCall,
-        args: dict[str, Any],
-        execute: Callable[[dict[str, Any]], Any],
-    ) -> ToolResult:
-        """Run ``execute`` while ``call`` holds the serial lock.
-
-        The wait ends after ``lock_wait_seconds`` and takes nothing from a time
-        limit in ``args``.
-        """
+    async def _wait_for_turn(self, call: OrderedCall) -> None:
+        """Wait for the calls before ``call``; that takes nothing from its time limit."""
         started = time.monotonic()
-        taken = await self._serial_lock.acquire(call, self.lock_wait_seconds)
         try:
-            wait_ms = (time.monotonic() - started) * 1000.0
-            # Ignore sub-millisecond contention to avoid noisy telemetry.
-            if wait_ms >= 1.0:
-                self._emit_tool_wait(call.tool_name, wait_ms, "serial_lock")
-            if not taken:
-                return self._still_locked(call)
-            return await execute(args)
+            await self._order.wait(call)
         finally:
-            self._serial_lock.release(call)
-
-    def _still_locked(self, call: LockedCall) -> ToolResult:
-        """The answer to a call that waited for the lock in vain."""
-        holder = self._serial_lock.holder
-        metadata = {
-            "blocked": True,
-            "blocked_by": "concurrency_lock",
-            "command_started": False,
-        }
-        # Clients of a bound executor stop jobs themselves, and only bash shows them
-        # the argument that skips the lock.
-        stop_call = "job_cancel" if self.binding else "stop_task"
-        may_skip = self.binding is None or call.tool_name == "bash"
-        if holder is None:
-            who, stop = "Other calls hold", ""
-        else:
-            held = round(time.monotonic() - holder.since)
-            who = f"For {held} s job {holder} has held"
-            stop = f', stop it with {stop_call}(job_id="{holder.job_id}")'
-            metadata["waited_for"] = holder.job_id
-        skip = (
-            ", or repeat this call with allow_concurrent=true if the two do not "
-            "touch the same files"
-            if may_skip
-            else ""
-        )
-        return ToolResult(
-            error=f"Not started. {who} the lock that bash, write and edit calls "
-            f"share. Wait for its result{stop}{skip}.",
-            metadata=metadata,
-        )
+            wait_ms = (time.monotonic() - started) * 1000.0
+            # Ignore sub-millisecond waits to avoid noisy telemetry.
+            if wait_ms >= 1.0:
+                self._emit_tool_wait(call.tool_name, wait_ms, "call_order")
 
     def background_note(self, job_id: str) -> str:
-        """Where the output of a job that goes on is, and which calls wait for it."""
-        note = ""
+        """Where the output of a job that goes on is."""
         status = self.job_store.get_status(job_id)
-        if status is not None and status.output_file is not None:
-            note += f" Its output so far: {status.output_file}."
-        holder = self._serial_lock.holder
-        if holder is not None and holder.job_id == job_id:
-            note += (
-                " Until it ends it holds the lock that bash, write and edit calls "
-                f'share: stop it with stop_task(job_id="{job_id}"), or pass '
-                "allow_concurrent=true to calls that do not touch the same files."
-            )
-        return note
+        if status is None or status.output_file is None:
+            return ""
+        return f" Its output so far: {status.output_file}."
 
-    def _show_lock_wait(self, call: LockedCall, holder: LockedCall | None) -> None:
+    def _show_wait(self, call: OrderedCall, other: OrderedCall | None) -> None:
         """Tell the user interfaces whom ``call`` waits for, or that it goes on."""
         status = self.job_store.get_status(call.job_id)
         if status is not None:
-            status.waiting_for = holder.job_id if holder else ""
-        self._emit_waiting_for(call, holder)
+            status.waiting_for = other.job_id if other else ""
+        self._emit_waiting_for(call, other)
 
-    def lock_waits(self) -> dict[str, dict[str, str]]:
-        """For each job shown as waiting for the lock, the job that holds it."""
-        holder = self._serial_lock.holder
-        if holder is None:
-            return {}
-        shown = {"id": holder.job_id, "tool": holder.tool_name, "about": holder.about}
-        return {job.job_id: shown for job in self.get_running_jobs() if job.waiting_for}
+    def call_waits(self) -> dict[str, dict[str, str]]:
+        """For each job shown as waiting for its turn, the job it waits for."""
+        return {
+            job_id: {"id": other.job_id, "tool": other.tool_name, "about": other.about}
+            for job_id, other in self._order.waits().items()
+        }
 
     @contextmanager
     def _moving_to_background(self, move: Callable[[], Any] | None, seconds: float):
@@ -288,6 +270,8 @@ class Executor(ExecutorContextMixin):
         tool: Tool,
         args: dict[str, Any],
         is_direct: bool = False,
+        call: OrderedCall | None = None,
+        asker: str = "",
     ) -> JobResult:
         """Run a tool and update status."""
         try:
@@ -313,7 +297,7 @@ class Executor(ExecutorContextMixin):
                 return self._refuse(job_id, error_msg, output_msg, is_direct)
 
             await commit_records(getattr(self._agent, "session_store", None))
-            context = self._build_tool_context()
+            context = self._build_tool_context(asker)
             context.job_id = job_id
             context.report_output_file = partial(self._set_output_file, job_id)
 
@@ -323,11 +307,6 @@ class Executor(ExecutorContextMixin):
                 tool, args, job_id=job_id, context=context
             )
 
-            # Only tools that declare unsafe shared-state access are serialized.
-            needs_lock = isinstance(tool, BaseTool) and not tool.is_concurrency_safe
-            allow_concurrent = (
-                str(args.get("allow_concurrent", "")).strip().lower() == "true"
-            )
             # Session images a tool reads are in the folder of the agent's own session.
             store = getattr(context.agent, "session_store", None)
             with (
@@ -338,9 +317,13 @@ class Executor(ExecutorContextMixin):
                 move = self._mover_of(job_id, tool, args)
                 context.open_ended = move is not None
 
+                def move_on() -> None:
+                    move()
+                    self.let_go(job_id)
+
                 async def execute(call_args: dict[str, Any]) -> ToolResult:
                     seconds = tool.config.background_after if move else 0.0
-                    with self._moving_to_background(move, seconds):
+                    with self._moving_to_background(move and move_on, seconds):
                         return await exec_fn(call_args, context=context)
 
                 timeout_error = None
@@ -350,10 +333,9 @@ class Executor(ExecutorContextMixin):
                     )
                 if timeout_error is not None:
                     result = ToolResult(error=timeout_error)
-                elif needs_lock and not allow_concurrent:
-                    call = LockedCall(job_id, tool.tool_name, call_subject(args))
-                    result = await self._run_locked(call, args, execute)
                 else:
+                    if call is not None:
+                        await self._wait_for_turn(call)
                     result = await execute(args)
             if notes and result.success:
                 result.output = with_note(result.output, "\n".join(notes))
@@ -361,6 +343,8 @@ class Executor(ExecutorContextMixin):
             if isinstance(result.metadata, dict):
                 made_of = result.metadata.pop(MADE_OF, None)
             max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            if result.error is not None:
+                result.error = cut_error(result.error, max_output)
             normalized, metadata = normalize_tool_result(
                 tool,
                 result,
@@ -437,23 +421,25 @@ class Executor(ExecutorContextMixin):
             logger.info("Tool blocked by plugin", job_id=job_id, error=str(block))
             return self._refuse(job_id, str(block), "", is_direct)
 
-        except Exception as e:
-            logger.error("Tool execution failed", job_id=job_id, error=str(e))
+        except (Exception, SystemExit) as e:
+            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            error = cut_error(fault_text(e), limit)
+            logger.error("Tool execution failed", job_id=job_id, error=error[:500])
 
             self.job_store.update_status(
                 job_id,
                 state=JobState.ERROR,
-                error=str(e),
+                error=error,
             )
 
-            job_result = JobResult(job_id=job_id, error=str(e))
+            job_result = JobResult(job_id=job_id, error=error)
             self.job_store.store_result(job_result)
 
             if not is_direct:
                 event = create_tool_complete_event(
                     job_id=job_id,
                     content="",
-                    error=str(e),
+                    error=error,
                 )
                 self._publish_completion(event)
 
@@ -491,6 +477,7 @@ class Executor(ExecutorContextMixin):
         is_direct: bool,
     ) -> None:
         """Release completed tasks and record cancellation before coroutine entry."""
+        self.let_go(job_id)
         if self._tasks.get(job_id) is task:
             self._tasks.pop(job_id, None)
         if not task.cancelled() or self.job_store.get_result(job_id) is not None:

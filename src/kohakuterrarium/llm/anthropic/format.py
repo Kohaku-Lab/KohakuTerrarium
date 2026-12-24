@@ -15,12 +15,11 @@ from kohakuterrarium.llm.catalog_endpoints import (
 )
 from kohakuterrarium.llm.base import NativeToolCall, ToolSchema, added_schemas
 from kohakuterrarium.llm.cache_lifetime import ANTHROPIC as ANTHROPIC_LIFETIMES
-from kohakuterrarium.llm.message import ADDED_TOOLS_KEY
+from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, KT_CONTENT_KEY
 
 # Preserve the historical import path; pairing logic lives in anthropic_pairing.
 __all__ = ["SYNTHETIC_TOOL_RESULT_TEXT", "fix_anthropic_tool_block_pairing"]
 
-KT_CONTENT_KEY = "_kt_anthropic_content"
 DATA_IMAGE_RE = re.compile(r"^data:(?P<mime>[^;,]+);base64,(?P<data>.*)$", re.S)
 INTERNAL_EXTRA_KEYS = {
     "auth_as_bearer",

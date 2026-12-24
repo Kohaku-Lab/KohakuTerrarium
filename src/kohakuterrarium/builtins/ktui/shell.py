@@ -57,7 +57,8 @@ from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.ktui.words import say, tell
+from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
@@ -99,6 +100,7 @@ class KtuiShell(ShellInput):
     ):
         self.engine = engine
         self.config = config
+        config.on_unsaved = self._tell_unsaved
         full_screen = full_screen or config.renderer == "fullscreen"
         mode = "fullscreen" if full_screen else "inline"
         self.app = app or App(
@@ -165,6 +167,10 @@ class KtuiShell(ShellInput):
         # what became of a session in a server that was stopped from here
         self.stopped = ""
 
+    def _tell_unsaved(self, error: Exception) -> None:
+        why = reason_of(error)
+        self.app.notify(say("The settings could not be saved: {why}", why=why), "error")
+
     def _models_read(self) -> None:
         self.chrome.pages.settings.models_changed()
         self.palette.reread()
@@ -188,6 +194,9 @@ class KtuiShell(ShellInput):
         )
         view.headed = self.follows_another and view.focused
         view.usage.model = model_id(creature.agent)
+        if not getattr(self.engine, "keeps_running", False):
+            # what the agent told of itself when it started, before ktui was its output
+            view.usage.take_sizes(context_figures(creature.agent))
         store = getattr(creature.agent, "session_store", None)
         view.saved = store is not None
         if getattr(self.engine, "keeps_running", False):
@@ -256,7 +265,7 @@ class KtuiShell(ShellInput):
             if joined and cid not in self.entries:
                 self.attach(creature)
                 self.app.notify(
-                    say("{name} joined · @{name} or ↓", name=creature.name), "info"
+                    say("{name} joined · @{name} or alt+↓", name=creature.name), "info"
                 )
         if self.focus_id in self.entries and self.focus_id not in alive:
             # the focus is leaving: back to its chat first (a shown channel or page gives
@@ -375,6 +384,7 @@ class KtuiShell(ShellInput):
                 self.focused.output.on_saved(saved)
             if not getattr(self.engine, "keeps_running", False):
                 for entry in self.entries.values():
+                    entry.output.show_open()
                     self.tell_config_notes(entry)
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
@@ -408,7 +418,7 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        for note in getattr(entry.agent, "config_notes", ()):
+        for note in getattr(entry.creature, "config_notes", ()):
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
 
     def exit(self) -> None:
@@ -536,7 +546,8 @@ class KtuiShell(ShellInput):
             case "escape":
                 self.keys.escape()
             case "jobs":
-                self.spawn(self.board.open(jobs_only=True))
+                running = any(e.view.jobs for e in self.entries.values())
+                self.spawn(self.board.open("jobs" if running else None))
             case "answer":
                 # an open choice, such as one of setup, is what waits
                 if self.interactions.current or not self.dialogs:
@@ -611,11 +622,16 @@ class KtuiShell(ShellInput):
             await asyncio.gather(holding, return_exceptions=True)
 
     async def dialog(
-        self, spec: Component, on_open: Callable[[Node], Any] | None = None
+        self,
+        spec: Component,
+        on_open: Callable[[Node], Any] | None = None,
+        unseen: float = 0.0,
     ) -> Any:
-        """Opens a dialog and waits for its answer; the key line knows what is open."""
+        """Opens a dialog and waits for its answer; the key line knows what is open. It
+        takes no key before it was on screen for ``unseen`` seconds."""
         self.palette.close(refocus=False)
-        task = asyncio.create_task(self.app.run_dialog_async(spec, on_open=on_open))
+        opened = self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+        task = asyncio.create_task(opened)
         self._dialogs.append(task)
         self.refresh()
         try:

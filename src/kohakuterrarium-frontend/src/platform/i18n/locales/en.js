@@ -52,7 +52,7 @@ export default {
   "workspaceResume.cancel": "Cancel",
   "workspaceResume.chooseFolder": "Choose folder",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `Enter an existing directory on ${node}. It will be validated before resume.`,
+    `${node} does not list its folders. Type the path of one that exists there.`,
   "workspaceResume.remotePathPlaceholder": "Absolute directory path on that machine",
   "common.clear": "Clear",
   "common.confirm": "Confirm",
@@ -100,7 +100,7 @@ export default {
   "sessions.loading": "Loading sessions...",
   "sessions.failedTitle": "Failed to load sessions",
   "sessions.noSaved": "No saved sessions",
-  "sessions.noSavedHint": "Sessions are saved automatically when instances run.",
+  "sessions.noSavedHint": "KT saves every session by itself. Start one with “New session”.",
   "sessions.searchPlaceholder": "Search sessions by name, config, creatures, preview...",
   "sessions.noMatch": 'No sessions match "{query}"',
   "sessions.agentCount": ({ count }) => `${count} creature${count === 1 ? "" : "s"}`,
@@ -242,6 +242,11 @@ export default {
   "software.build": "build {id}",
   "software.status.current": "You're up to date",
   "software.status.available": "Version {version} is available",
+  "software.status.reinstall": "Version {version} is out and has to be installed",
+  "software.reinstall.how":
+    "It needs a newer Python, which an update cannot bring. Install KT from the website over this one: sessions, settings and packages stay.",
+  "software.status.container":
+    "KT runs in a container here. To update it, get the new image and make the container again with the same volume, which holds the data.",
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.package.updates": "KT was installed by {manager}, which also updates it:",
@@ -616,6 +621,7 @@ export default {
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
   "app.errorAtLine": "line {line}: {message}",
+  "app.notLoaded": "Nothing loads from {host}: a page has no network and only known hosts.",
   "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
   "app.openLinkTitle": "Open link from the app?",

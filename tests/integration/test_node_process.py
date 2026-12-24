@@ -53,14 +53,14 @@ SLOW = {"response": "word " * 400, "delay_per_chunk": 0.1, "chunk_size": 5}
 ASKS = {
     "match": "which colour",
     "response": "Let me think. " * 8
-    + "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+    + "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
     "delay_per_chunk": 0.1,
     "chunk_size": 5,
 }
 CREATURE = """name: {name}
 system_prompt: You help.
 tool_format: bracket
-tools: [{{name: ask_user, type: builtin}}]
+tools: [{{name: ask, type: builtin}}]
 input: {{type: none}}
 output: {{type: none}}
 """
@@ -736,6 +736,25 @@ class TestNodeProcessIntegration:
             assert gone.status_code == 200, gone.text
             assert not file.exists() and not client.get("/api/sessions/active").json()
 
+            # A recipe says there too what it connects to nothing.
+            team = tmp_path / "team"
+            team.mkdir()
+            (team / "terrarium.yaml").write_text(
+                "terrarium:\n  creatures:\n    - {name: carol, output_wiring: [bobb],"
+                " base_config: ../bob}\n    - {name: bob, base_config: ../bob}\n"
+            )
+            made = client.post(
+                "/api/sessions/active/terrariums", json={"config_path": str(team)}
+            )
+            assert made.status_code == 200, made.text
+            url = f"/api/sessions/active/{made.json()['terrarium_id']}"
+            [note] = [
+                n
+                for c in client.get(url).json()["creatures"]
+                for n in c["config_notes"]
+            ]
+            assert note["of_recipe"] and "'bobb'" in note["text"]
+
     def test_an_accounts_process_ends_while_nobody_needs_it(
         self, world, tmp_path, monkeypatch, caplog
     ):
@@ -762,11 +781,14 @@ class TestNodeProcessIntegration:
             return app.state.scopes.peek(client.get("/api/auth/me").json()["id"])
 
         looking, ask = threading.Event(), managers_module.ask_here
+        held = threading.Event()
 
         async def ask_here(service, name, **args):
             if name != "gems.tend" or service is not hers.service:
                 return await ask(service, name, **args)
             looking.set()
+            while held.is_set():
+                await asyncio.sleep(0.01)
             try:
                 return await ask(service, name, **args)
             finally:
@@ -894,8 +916,16 @@ class TestNodeProcessIntegration:
             # The process of an account ends with its being active, and is there again,
             # with its sessions, before anybody asks for it.
             account, pid = f"/api/auth/users/{his_id}", his.keeper.status.pid
+            # A look at the Gems of both, which began before, does not bring it back.
+            _until(lambda: not looking.is_set())
+            held.set()
+            look = ann.portal.start_task_soon(app.state.gem_keeper.tend)
+            assert looking.wait(20)
             assert ann.patch(account, json={"is_active": False}).status_code == 200
             _until(lambda: not psutil.pid_exists(pid))
+            held.clear()
+            look.result(20)
+            assert not [r for r in caplog.records if r.name.endswith("managers.keeper")]
             assert app.state.scopes.peek(his_id) is None
             assert ann.patch(account, json={"is_active": True}).status_code == 200
             back = _until(lambda: app.state.scopes.peek(his_id))

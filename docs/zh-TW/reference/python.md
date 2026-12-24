@@ -84,6 +84,7 @@ kt.__version__    # the version of KT
   - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
   - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已啟動的 agent。
+  - `WrongLoopError(KTError, RuntimeError)`：從 agent 所在的 event loop 以外的 loop 要求一輪。
   - `ShutdownIncompleteError(KTError, TimeoutError)`：`stop` 在所有 task 結束之前就回傳；`report` 是 `ShutdownReport`。
   - `ConversationSealedError(KTError, RuntimeError)`：這樣停止之後還有東西要寫進對話。
   - `HistoryMutationConflictError(ConflictError)`：現在不能編輯、重新產生或切換分支，例如輪次正在進行；帶有 `code` 與 `data`。
@@ -277,7 +278,7 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
     `"stopped"`（外掛結束了該輪；`error` 寫明原因）|
     `"rejected"`（這一輪沒有執行：agent 已停止或暫停）。
   - `ok: bool`：property，等於 `status == "ok"`。
-  - `text: str`：串接後的 assistant 文字。
+  - `text: str`：生物說的全部文字，工具呼叫前後的話之間空一行。串流裡的 `TextChunk` 則是模型寫出來的原樣。
   - `error: str | None`：status 非 ok 時的失敗細節。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活動。
   - `activities: list[Activity]`：該輪次的所有非文字事件。
@@ -291,8 +292,9 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文字事件 (`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
-  `processing_end`、`processing_error`、`session_info`、`ask_user`、
-  帶有 `url` 的 `assistant_image`…)。
+  `processing_end`、`processing_error`、`session_info`、`ask_text`、
+  帶有 `url` 的 `assistant_image`、
+  工作階段在回答之外要說的 `file_note`，例如某個外掛失敗了…)。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的終結事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：串流產出的 union。
 - `AgentEventStream`：`Creature.attach()` 背後的觀察者：
@@ -805,7 +807,10 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
   完整的 dry-run 建構 (`strict=True`、headless IO、不啟動)。
   `ValidationReport`：`name`、`config_path`、`model_identifier`、
-  `tools`、`plugins`、`subagents`、`warnings`（沒有意義的子代理欄位）。
+  `tools`、`plugins`、`subagents`、`warnings`（設定裡寫了但 KT 不會用到的內容）。
+- `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
+  對配方的整個團隊做同樣的檢查，接線與實際執行時相同。`TeamReport`：`name`、
+  `config_path`、`creatures`（每個成員一份 `ValidationReport`）、`channels`、`warnings`。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   跑一次最小的 LLM 來回；回傳回覆文字。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：送出一個短請求，回傳最先收到的文字；

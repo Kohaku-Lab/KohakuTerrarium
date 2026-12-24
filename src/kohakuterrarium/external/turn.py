@@ -33,6 +33,7 @@ from kohakuterrarium.llm.message import (
     TextPart,
     normalize_content_parts,
 )
+from kohakuterrarium.llm.recovery.refusal import refusal_of, stated_refusal
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -169,6 +170,7 @@ class ExternalTurnMixin:
         if any(env.withdrawn for env in getattr(self, "_active_event_run", None) or []):
             self._interrupt_active_turn()
         self.host._begin_turn()
+        self.executor.begin_answer()
         failure = ""
         turn_task = asyncio.create_task(self._drive_external_turn(inputs))
         self._processing_task = turn_task
@@ -182,10 +184,13 @@ class ExternalTurnMixin:
             failure = f"{error_type}: {e}"
             self._record_rerun_execution_error(primary, e)
             logger.error("External turn error", error_type=error_type, error=str(e))
+            metadata = {"error_type": error_type, "error": str(e)}
+            if stated_refusal(e):
+                refusal = replace(refusal_of(e, self.llm), again=True)
+                metadata["refusal"] = refusal.to_dict()
+                failure = refusal.plain()
             self.output_router.notify_activity(
-                "processing_error",
-                f"[{error_type}] {e}",
-                metadata={"error_type": error_type, "error": str(e)},
+                "processing_error", f"[{error_type}] {e}", metadata=metadata
             )
             metrics.observe_error("controller")
         finally:
@@ -203,7 +208,7 @@ class ExternalTurnMixin:
         await self._finalize_processing(
             primary,
             controller,
-            list(self._last_turn_text),
+            self.host.turn_text,
             failure=failure or self.host.turn_error,
         )
 

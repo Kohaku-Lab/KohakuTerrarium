@@ -12,12 +12,13 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.identity import api_keys as _api_keys_mod
 from kohakuterrarium.studio.identity.drive_settings import (
     settings as _drive_settings_mod,
@@ -39,7 +40,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 _KIND_BY_SUFFIX: dict[str, Literal["yaml", "json", "text"]] = {

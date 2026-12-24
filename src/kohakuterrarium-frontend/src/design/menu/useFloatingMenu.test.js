@@ -136,28 +136,6 @@ describe("useFloatingMenu", () => {
     expect(menu.style.top).toBe(`${100 / expected}px`)
   })
 
-  it("preserves the root zoom when layout dimensions round to integer CSS pixels", async () => {
-    document.documentElement.style.zoom = "1.05"
-    const { wrapper, menu } = mountMenu(ref({ x: 903, y: 420, align: "end" }))
-    vi.spyOn(wrapper.element, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 0, 2301, 1031),
-    )
-    Object.defineProperties(wrapper.element, {
-      offsetWidth: { value: Math.round(2301 / 1.05) },
-      offsetHeight: { value: Math.round(1031 / 1.05) },
-    })
-    vi.spyOn(menu, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 192.25 * 1.05, 140))
-    Object.defineProperty(menu, "offsetWidth", { value: 192 })
-    window.dispatchEvent(new Event("resize"))
-    expect(parseFloat(menu.style.left)).toBeCloseTo(903 / 1.05 - 192.25, 5)
-    expect(parseFloat(menu.style.top)).toBeCloseTo(400, 5)
-
-    const renderedZoom = Math.fround(1.05)
-    Object.defineProperty(wrapper.element, "currentCSSZoom", { value: renderedZoom })
-    window.dispatchEvent(new Event("resize"))
-    expect(parseFloat(menu.style.top) * renderedZoom).toBeCloseTo(420, 8)
-  })
-
   it.each([
     [401, 199, 100, 80],
     [399, 201, 100, 80],

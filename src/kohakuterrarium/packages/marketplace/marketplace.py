@@ -20,6 +20,7 @@ import os
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -34,9 +35,11 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceVersion,
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
+
+Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
 
 if TYPE_CHECKING:
     from packaging.version import Version
@@ -467,8 +470,17 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
 
     _unanswered = silent
     if not any_success and not cache:
+        hosts = [urlsplit(source.url).netloc for source in sources]
+        why = next(iter(silent.values()), "")
+        told = [Refusal("unreached", host, said=why).plain() for host in hosts[:1]]
         raise MarketplaceUnavailableError(
-            "Could not reach any configured marketplace source and no cache is available"
+            "\n".join(
+                [
+                    *told,
+                    "Could not reach any configured marketplace source and no cache "
+                    "is available",
+                ]
+            )
         )
 
     await asyncio.to_thread(_save_disk_cache, new_cache)

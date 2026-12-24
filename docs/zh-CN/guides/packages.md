@@ -124,8 +124,7 @@ my-pack/
   terrariums/research_team/terrarium.yaml
   prompts/house-rules.md
   skills/repo-surgery/SKILL.md
-  my_pack/                     # installable python package
-    __init__.py
+  my_pack/                     # 你的 Python 代码；KT 从这里导入，不用 pip 安装
     tools/my_tool.py
     plugins/my_guard.py
     io/mail.py
@@ -136,6 +135,24 @@ my-pack/
 
 Python 模块按点路径解析（`my_pack.tools.my_tool:MyTool`）。配置经
 `@my-pack/creatures/researcher` 解析。
+
+这个包或别的包里的生物，用 `name` 加上 `type: package` 使用清单列出的东西：
+
+```yaml
+# creatures/researcher/config.yaml
+tools:
+  - name: my_tool
+    type: package
+plugins:
+  - name: my_guard
+    type: package
+    options:
+      limit: 5
+```
+
+改了之后：配置从下一个使用那只生物的会话生效。Python 代码和 `kohaku.yaml` 从 KT 的进程下次启动时生效：`kt run` 就是下一次命令；服务器用 `kt serve restart`；生物有自己的进程时，也可以用设置 → **生物运行** → **重新启动生物**。
+
+[第一个包](../tutorials/first-package.md)会带你完整走一遍。
 
 `python_dependencies`（加上 `requirements.txt`，如果有）由
 `kt install` 通过 `sys.executable -m pip` 安装，也就是装进
@@ -153,6 +170,7 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 
 - `io:`：经包解析的输入/输出模块类
 - `chat_apps:`：用来联系 Gems 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
+- `stickers:`：[贴纸包](stickers.md#自己的贴纸包)，写 `name` 和文件夹的 `path`
 - `triggers:`：经包解析的触发器类
 - `skills:`：可被生物发现的过程性技能包（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 命令
@@ -221,6 +239,16 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external`（或 `none`）表示后端自行处理登录：
   KohakuTerrarium 不会为它索取、保存或检查 API 密钥，`kt login <name>`
   只打印一条提示。
+- 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
+
+  ```python
+  error = LLMNotConfiguredError("my-program is not signed in")
+  error.refusal = {"kind": "sign_in", "command": "my-program login"}
+  raise error
+  ```
+
+  `kind` 是 `sign_in`（附上在终端里执行的 `command`）、`program`（没有安装、版本太旧或无法启动）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 里的其他种类。`said` 是服务的原话，`note` 是包自己的话。没有这个属性的错误，按 `status_code` 和文字判断。额度什么时候恢复，从 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 读取。
+- 属性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一个）决定 KT 在错误之后怎么做，不看文字：`SERVER` 或 `RATE_LIMIT` 会让生物[等服务恢复](models-and-keys.md#模型没有回答时)再问一次。不要在 provider 里自己等很久，用户看不到。
 - 发现阶段只读取清单；模块在第一次构建该后端的 profile 时才导入。
 - 在后端条目里写 `model_discovery: true`，并在类上提供异步类方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`
@@ -490,6 +518,7 @@ triggers:
   用 `kt update` 更新。改源（可编辑）或重装（复制）。
 - **`kt update` 说 "installed at pinned version"。** 你安装时指名了那个版本。执行
   `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
+- **“没有这个仓库，或它是私有的”。** 检查地址。私有的要先在运行 KT 的电脑上登录 Git，例如用 `gh auth login`。在终端里 Git 可以问你账号；从网页或 app 安装时不会停下来等你输入。
 - **`kt update` 说 "local modifications"。** 有东西（多半是 Studio 编辑器）改了已安装包
   里的文件。提交或丢弃这些修改，或重新安装。
 - **`python_dependencies` 没装上。** 确认 `kt install` 在当前环境有

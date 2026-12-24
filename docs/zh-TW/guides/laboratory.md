@@ -35,10 +35,9 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 
 - 你想讓生物在和 UI 不同的機器上執行（GPU 機器、sandbox VM、
   雲端節點）。
-- 你需要每隻生物有**自己的** OAuth 登入（Codex、ChatGPT
-  訂閱）：OAuth 是行程綁定的，不能共享，而 worker 上的
-  local-first identity 模型代表每個 worker 可以持有自己的
-  token。
+- 你想讓某台機器用**自己的**登入（例如另一份 Codex 或 ChatGPT
+  訂閱）。沒有自己登入的 worker 會借用
+  [主機的登入](#每個-worker-的-provider-憑證)。
 - 你想讓生物的檔案系統動作（workspace 檔案、subprocess shell、
   MCP 伺服器）落在和 dashboard 不同的主機上。
 
@@ -108,7 +107,8 @@ kt serve start --mode lab-host \
   生物照常在主機上執行，除非你為它選擇一個 worker。
 - `--lab-bind host:port`：worker 連線到的 WebSocket 端點。
   使用 worker 可達的 bind 位址；生產環境請放在 nginx /
-  Cloudflare 後面做 TLS 終結。
+  Cloudflare 後面做 TLS 終結。預設是 `127.0.0.1:8100`，只有這台
+  電腦連得到。
 - `--lab-token`：shared secret。每個 worker 在 Hello
   handshake 中出示這個；token 不符會被拒絕。未指定時主機會自己產生
   一個，存在 `<KT_CONFIG_DIR>/host-token`，並顯示 worker 加入所用的
@@ -121,6 +121,11 @@ kt serve start --mode lab-host \
 網頁 UI 仍然在 `--host:--port`（預設 `127.0.0.1:8001`）服務，
 與單機模式完全一樣；`--lab-bind` 是給 worker 連線的*第二個*
 listener。
+
+`kt host` 是簡短的寫法，給一開始就要讓其他機器連到的伺服器用：它留在前景，網頁在
+`0.0.0.0:8001`，worker 的埠在 `0.0.0.0:8100`。`kt serve start` 的旗標，以及
+`kt host` 的埠、token 和設定資料夾，也可以寫在環境變數或 `host.yaml` 裡，見
+[不用旗標的伺服器設定](../reference/cli.md#不用旗標的伺服器設定)。
 
 ## 連接一個 worker
 
@@ -148,6 +153,11 @@ kt lab-client \
   token 與 session 檔案才不會撞在一起。從 worker 使用 Codex
   時，這是唯一合理的做法。
 - `--session-dir`：選用 override；預設 `<home-dir>/sessions`。
+- `--heartbeat-interval`：兩次心跳之間的秒數，預設 5。
+- `--log-level`：worker 寫進記錄的等級，預設 `INFO`。
+
+`kt client` 是同一個指令。位址、token、名稱和其他設定也可以來自環境變數或 `client.yaml`，見
+[不用旗標的伺服器設定](../reference/cli.md#不用旗標的伺服器設定)。
 
 worker 連上後，會出現在設定 → **機器**，以及每一個**執行於**清單裡。
 
@@ -159,7 +169,8 @@ token，請重新啟動它。
 主機和 worker 可以執行不同版本的 KohakuTerrarium。只看 laboratory
 版本，它是一個單獨的編號：worker 的可以和主機相同或更低。更高的會被
 拒絕，並顯示 "the host is older than this machine: update
-KohakuTerrarium on the host"。所以更新時先更新主機。`GET
+KohakuTerrarium on the host"。所以更新時先更新主機。因此不能加入的機器，
+會列在主機的設定 → **機器**裡。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
 
@@ -172,7 +183,8 @@ KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 之前它是關著的。打開的方式有三種：
 
 - 設定 → **機器**：每台連線中的機器有一個開關。
-- **啟動用戶端…** 視窗：勾選之後會寫出下面的指令。
+- 設定 → **機器** → **加一台機器** → **名稱與啟動…**：勾選**每次登入那台電腦時，自己連回來**，
+  複製到的指令就會這樣做。
 - 在 worker 的電腦上：
 
 ```bash
@@ -233,8 +245,8 @@ worker 使用 `wss://` 位址。對 KohakuTerrarium 來說 VPN 和其他網路�
 - **Host**：key + Codex token 落在主機（lab-host 行程的
   `--home-dir`）。
 - **某個 worker 的名字**：key + Codex 登入透過 Lab APP 路由
-  到該 worker；worker 寫到自己 `--home-dir/api_keys.yaml`，
-  並啟動自己的 OAuth 瀏覽器流程。
+  到該 worker；worker 寫到自己的 `--home-dir`。登入
+  [Codex](#在-worker-上用-codex) 時，頁面會顯示 worker 的網址和代碼。
 
 Local-first 的查找代表 `worker-gpu-1` 上的生物會這樣找它的
 OpenAI key：
@@ -662,7 +674,8 @@ worker 側以 WARNING 等級記錄，不會出現在主機的 log 裡。
 | 生物執行在主機而不是 worker 上 | 請求沒有帶 `on_node`。請選擇該 worker；recipe 會完整執行在所選的機器上，不會自動拆分到多台機器。 |
 | Worker 連上後立刻斷線 | Token 不符。Hello/Welcome handshake 會以 INFO 等級記錄拒絕。 |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 存下的檔案沒有記錄是哪一隻生物。請重新啟動那隻生物。 |
-| Codex `re-login due to process mismatch` 錯誤 | worker 自己的 Codex 登入已在別處更新。在 **worker 上**透過設定 → **供應商**（**管理位置**設為該 worker）登入 Codex。 |
+| `The host has no valid Codex login to lend to this machine` | worker 沒有自己的 Codex 登入，主機的又不存在或已過期。在主機上登入（`kt login codex`），再選一次模型；或者[在 worker 上登入](#在-worker-上用-codex)。 |
+| `Codex subscription login expired. Run: kt login codex` | worker 自己的登入已經失效。請再[在 worker 上登入](#在-worker-上用-codex)一次。 |
 | `worker 'X' is not a connected lab node`（resume 時） | Worker 斷線了。用 `kt lab-client …` 重連後重試。 |
 | 遠端 spawn 時 `add_creature("./creature/")` 路徑形式失敗 | worker 看不到這個路徑。請共享檔案系統，或先呼叫 `studio.deploy.deploy_creature_to_node(...)`。 |
 

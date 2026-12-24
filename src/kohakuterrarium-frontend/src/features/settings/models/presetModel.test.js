@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { cloneOf, formatCount, freeName, presetKey } from "./presetModel"
+import { cloneOf, freeName } from "./presetModel"
 
 const PRESETS = [
   { name: "b", model: "mb", provider: "openai", source: "preset", available: true },
@@ -28,12 +28,5 @@ describe("preset model helpers", () => {
     expect(copy).toMatchObject({ name: "a-custom", source: "user", is_default: false })
     copy.extra_body.x.y = 2
     expect(base.extra_body.x.y).toBe(1)
-  })
-
-  it("formats counts and keys", () => {
-    expect(formatCount(128000)).toBe("128k")
-    expect(formatCount(1000000)).toBe("1M")
-    expect(formatCount(0)).toBe("")
-    expect(presetKey({ login_provider: "x", name: "n" })).toBe("x/n")
   })
 })

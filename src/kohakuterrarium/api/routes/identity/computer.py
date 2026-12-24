@@ -5,18 +5,19 @@ Everything takes ``node`` for a connected machine; without it this one is meant.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter(dependencies=[Depends(verify_admin_token)])
+router = Router(dependencies=[Depends(verify_admin_token)])
 
 
-async def _ask(service: TerrariumService, node: str, name: str, **args: Any) -> Any:
+async def _ask(service: TerrariumService, node: str, name: str, /, **args: Any) -> Any:
     try:
         return await service.node_call(
             f"computer.{name}", args, node=node or service.node_id
@@ -74,6 +75,24 @@ async def set_up_place(
     """Begin to set a place up; ``GET`` tells its stage and how it ended."""
     more = {"accepted": body.accepted} if body is not None and body.accepted else {}
     return await _ask(service, node, "set_up", place=place, **more)
+
+
+class ControlBody(BaseModel):
+    """One control of a place, by the name it has under ``controls``."""
+
+    name: str
+    value: Any
+
+
+@router.post("/computer/places/{place}/control")
+async def control_place(
+    place: str,
+    body: ControlBody,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+) -> dict[str, Any]:
+    """Use a control that only this place has."""
+    return await _ask(service, node, "control", place=place, **body.model_dump())
 
 
 @router.delete("/computer/places/{place}")

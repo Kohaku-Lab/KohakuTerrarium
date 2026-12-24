@@ -8,12 +8,13 @@ imply that the running Drive runtime has accepted the new configuration.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import get_service, has_accounts
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.identity.drive_settings.settings import APPLIED_LIVE
 from kohakuterrarium.studio.nodes import (
     _LocalNodeDriveSettings,
@@ -21,7 +22,7 @@ from kohakuterrarium.studio.nodes import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 _LOCAL_NODES = {None, "", "_host"}
 

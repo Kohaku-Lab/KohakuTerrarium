@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { formatTokens, hudRows, hudSession, sessionsToFetch } from "./hudModel"
+import { formatTokens, hudSession, sessionsToFetch } from "./hudModel"
 
 describe("formatTokens", () => {
   it("keeps small counts exact and shortens large ones", () => {
@@ -36,30 +36,6 @@ describe("hudSession", () => {
       { name: "root", running: true, model: "gpt", tokens: 1500, context: 300 },
       { name: "c2", running: false, model: "m2", tokens: 500, context: 0 },
     ])
-  })
-
-  it("survives a session without creatures or usage", () => {
-    expect(hudSession({ session_id: "s2" })).toMatchObject({
-      id: "s2",
-      name: "s2",
-      running: false,
-      tokens: 0,
-      creatures: [],
-    })
-    expect(hudSession(null).id).toBe("")
-  })
-})
-
-describe("hudRows", () => {
-  it("puts working sessions first and drops missing ones", () => {
-    const rows = hudRows([
-      { session_id: "idle", creatures: [{ name: "a" }] },
-      null,
-      { session_id: "busy", creatures: [{ name: "b", running: true }] },
-      { creatures: [] },
-    ])
-
-    expect(rows.map((row) => row.id)).toEqual(["busy", "idle"])
   })
 })
 

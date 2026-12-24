@@ -26,14 +26,12 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 **`bash`**：執行 shell 命令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr，並在達到上限時截斷。直接執行。
 
-- 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）、
-  `allow_concurrent`（不等一次一個的鎖）。
+- 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）。
 - 沒給 `timeout` 時，執行超過 60 秒的指令會轉到背景繼續跑，結果在之後的回合送達；給了
   `timeout` 則到時結束。子代理、`background_jobs: false`、外部 agent 與 `kt mcp-serve`
   沒有背景可轉，這種指令在 60 秒後結束。
-- `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只執行一個，在背景的指令也算。
-  等了 60 秒還輪不到的呼叫不會開始（等待不算進它的 `timeout`），並回答它在等哪個工作；生物可以繼續等、用
-  `stop_task` 停掉它，或加上 `allow_concurrent=true` 重來。等待期間，網頁與終端介面會顯示在等哪個工作。
+- 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按寫下的順序執行；等待不算進
+  `timeout`，期間網頁與終端介面會顯示在等哪個工作。在背景執行的不會擋住其他呼叫。
 
 **`python`**：執行 Python 子程序。在生物的工作目錄執行。直接執行。
 
@@ -175,15 +173,9 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 ### 互動與記憶
 
-**`ask_user`**：在使用者打開的介面裡提出一個自由回答的問題，並等待回答。沒有介面連著時立刻返回。
+**`ask`**：問使用者：一個問題、一個選擇，或把做好的東西交給使用者點頭。使用者按按鈕或用自己的話回答。有 `wait` 時答案就是結果；沒有時呼叫返回一個 id，答案以訊息送來。`ask_user` 是它的舊名，在設定與呼叫中仍然有效；設定裡的 `show_card` 會被略過。見[提案](../guides/proposals.md)。
 
-- 參數：`question`（必填）、`placeholder`、`multiline`、
-  `timeout_s`（預設不限）、`surface`（`chat` 或 `modal`）。
-
-**`show_card`**：顯示一張卡片，可以帶按鈕，並返回按下的按鈕。沒有按鈕、或只有連結的卡片不會等待。
-
-- 參數：`title`（必填）、`subtitle`、`icon`、`accent`、`body`（Markdown）、`fields`（`{label, value}`）、
-  `footer`、`actions`（`{id, label, style?, url?}`）、`wait_for_reply`、`timeout_s`。
+- 參數：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`。
 
 **`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 
@@ -354,8 +346,9 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你正在對話的生物。外掛與套件會加入更多，
 例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#指令) 也有自己的指令。
 
-指令以網頁介面的語言回答；在終端裡則用電腦的語言（`LC_ALL`、`LC_MESSAGES`、`LANG`）：英文、繁體中文、
-簡體中文、日文、德文或韓文。設定 `LC_ALL=en_US.UTF-8` 就會以英文回答。
+指令以網頁介面的語言回答；在終端裡則用電腦的語言：英文、繁體中文、簡體中文、日文、德文或韓文。
+先看 `LC_ALL`、`LC_MESSAGES`、`LANG`，再看 Windows 或 macOS 的顯示語言；顯示語言不在這六種之內時，
+看地區設定的語言，都沒有就用英文。設定 `LC_ALL=en_US.UTF-8` 就會以英文回答。
 
 | 指令 | 別名 | 用途 |
 |---|---|---|

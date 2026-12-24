@@ -17,7 +17,7 @@
         <span class="min-w-0 flex-1">
           <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
           <span v-if="r.description" class="kt-text-caption text-warm-500 line-clamp-2">{{ r.description }}</span>
-          <span class="block kt-text-micro font-mono text-warm-400 truncate">{{ r.path }}</span>
+          <PathText class="kt-text-micro font-mono text-warm-400" :path="r.path" />
         </span>
       </button>
     </div>
@@ -27,12 +27,14 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { bringCreatures } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * A filterable single-choice list of creature configs (`kind="creature"`) or
@@ -71,15 +73,15 @@ function openLibrary() {
 let request = 0
 async function load() {
   const id = ++request
-  rows.value = []
   error.value = ""
   if (props.siteRequired && !props.onNode) {
     loading.value = false
+    rows.value = []
     error.value = t("add.err.site")
     return
   }
-  loading.value = true
   const list = () => (props.kind === "terrarium" ? configAPI.listTerrariums() : props.onNode ? configAPI.listCreatures({ onNode: props.onNode }) : configAPI.listCreatures())
+  loading.value = !rows.value.length
   try {
     let data = await list()
     // A link can open this before the first run has shown its own page.
@@ -99,7 +101,14 @@ watch(
     if (row) emit("picked", row)
   },
 )
-watch(() => [props.kind, props.onNode, props.siteRequired], load)
+watch(
+  () => [props.kind, props.onNode, props.siteRequired],
+  () => {
+    rows.value = []
+    load()
+  },
+)
+useServerChanged(["packages"], load)
 onMounted(load)
 onBeforeUnmount(() => {
   request += 1

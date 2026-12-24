@@ -261,6 +261,11 @@ converting full history, including after reconnect or session resume.
 default: replay only for model names starting with `deepseek-` or `deepseek/`
 (case-insensitive). Other value types are rejected by Responses conversion.
 
+One answer may hold several messages, a progress update and then the result. They
+are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azure
+OpenAI each goes back as its own message with its `phase` (`commentary` or
+`final_answer`); other endpoints get the text without it.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions
@@ -677,7 +682,8 @@ Available template variables (both formats): `source`, `target`,
 
 When the source's turn failed, was stopped by a plugin or interrupted, a note such
 as `[Note: the sender did not finish this turn. It was interrupted.]`
-follows the rendered text, with any template. A finished turn has no note. Creatures
+follows the rendered text, with any template. A finished turn has no note, unless
+it ended without a word: then the note says that. Creatures
 wired in a circle do not keep waking each other: one that fails again because of a
 failure it reported itself tells nobody.
 
@@ -919,6 +925,22 @@ happens when the process ends is in
 
 ---
 
+## Places and moved folders (`places.json`)
+
+`~/.kohakuterrarium/places.json` lists the folders this KT was at: its own, the home folder of the user and
+the session folder. KT writes it when it starts at a new place, and finds saved paths by it. `moved` holds
+the folders told with [`kt config moved`](cli.md#kt-config-moved):
+
+```json
+{
+  "places": [
+    {"home": "C:\\Users\\ann\\.kohakuterrarium", "user": "C:\\Users\\ann", "sessions": "C:\\Users\\ann\\.kohakuterrarium\\sessions"},
+    {"home": "/home/bob/.kohakuterrarium", "user": "/home/bob", "sessions": "/home/bob/.kohakuterrarium/sessions"}
+  ],
+  "moved": {"D:\\work\\shop": "/home/bob/code/shop"}
+}
+```
+
 ## Log files (`logs.json`)
 
 Each process of KT that has something to log makes a file in `~/.kohakuterrarium/logs/`.
@@ -1003,6 +1025,12 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_log` | bool | `false` | Keep what the creature says and does lately in memory, for programs that use KT as a library: [`creature.get_log_entries()` and `creature.get_log_text()`](python.md). It is kept where the creature runs, and starts empty after a resume. |
 | `output_log_size` | int | `100` | How many entries the log keeps; the oldest drops out. An entry is a text or an activity, such as a tool call. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
+
+A recipe also runs when it names something its team does not have: a channel in
+`listen` or `can_send` that is neither declared nor the name of a member, or an
+`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
+and for a `name` under `root:`, which is always called `root`.
 
 Channel entry fields:
 
@@ -1621,6 +1649,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
+| `stickers` | list | `[{name, path}]`: [sticker packs](../guides/stickers.md#a-pack-of-your-own), each the folder with its `stickers.json`. |
 | `llm_backends` | list | [LLM backends](../guides/packages.md#custom-llm-backends-llm_backends) that add a `backend_type`. |
 | `ui` | dict | Parts of the web page. See [UI extensions](../guides/ui-extensions.md). |
 | `skills` | list | `[{name, path, description?}]`: contributed procedural skill bundles. |

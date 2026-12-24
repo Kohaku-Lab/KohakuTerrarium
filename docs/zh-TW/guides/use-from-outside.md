@@ -5,11 +5,15 @@ tags:
   - guides
   - deployment
   - mobile
+  - phone
+  - remote
 ---
 
 # 在外面使用
 
 這一頁說明怎麼在手機、平板或另一台電腦上使用你的 KT，以及怎麼[讓 ChatGPT 這類 agent 使用這台電腦](#讓-agent-使用這台電腦)。生物仍在這台電腦上執行；要讓生物也在第二台電腦上執行，請看 [Laboratory](laboratory.md)。
+
+在家裡走自己的網路，出門在外走 Cloudflare 或 ngrok，見[連線方式](#連線方式)。
 
 電腦上的開關會為其他裝置打開一個網址。用手機掃描 QR code、核對數字，再允許手機。整個過程不需要密碼。
 

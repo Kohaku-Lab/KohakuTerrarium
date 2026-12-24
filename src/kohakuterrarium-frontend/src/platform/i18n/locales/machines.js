@@ -46,6 +46,7 @@ export default {
     "machine.awaySince": "{machine} is away since {time}.",
     "machine.sinceShort": "away since {time}",
     "machine.awayShort": "away",
+    "machine.newer": "Has a newer KohakuTerrarium. Update the one here, then start it there again.",
     "machine.awayTitle": "Away",
     "machine.noSessions": "No session waits for it.",
     "machine.wait": "Wait until it is back, or resume the session on another machine.",
@@ -58,7 +59,7 @@ export default {
     "machine.takeover.choose": "Machine to resume on",
     "machine.takeover.resumeOn": "Resume on {machine}",
     "machine.takeover.onReturn":
-      "When {machine} returns, its copy stops; what it did alone is kept as a separate session.",
+      "When {machine} returns, its copy stops; what it did alone becomes a branch of this session.",
     "machine.status.online": "connected",
     "machine.status.silent": "does not answer",
     "machine.status.unknown": "unknown",
@@ -128,6 +129,7 @@ export default {
     "machine.awaySince": "{machine} 從 {time} 起不在線。",
     "machine.sinceShort": "{time} 起不在線",
     "machine.awayShort": "不在線",
+    "machine.newer": "那裡的 KohakuTerrarium 比較新。先更新這裡的，再到那裡重新啟動。",
     "machine.awayTitle": "不在線",
     "machine.noSessions": "沒有工作階段在等它。",
     "machine.wait": "可以等它回來，或在另一台機器上繼續這個工作階段。",
@@ -140,7 +142,7 @@ export default {
     "machine.takeover.choose": "要在哪台機器上繼續",
     "machine.takeover.resumeOn": "在 {machine} 上繼續",
     "machine.takeover.onReturn":
-      "{machine} 回來後，它那一份會停止；它獨自做過的事會另存成一個工作階段。",
+      "{machine} 回來後，它那一份會停止；它獨自做過的事會成為這個工作階段的一個分支。",
     "machine.status.online": "已連線",
     "machine.status.silent": "沒有回應",
     "machine.status.unknown": "未知",
@@ -208,6 +210,7 @@ export default {
     "machine.awaySince": "{machine} 从 {time} 起不在线。",
     "machine.sinceShort": "{time} 起不在线",
     "machine.awayShort": "不在线",
+    "machine.newer": "那里的 KohakuTerrarium 比较新。先更新这里的，再到那里重新启动。",
     "machine.awayTitle": "不在线",
     "machine.noSessions": "没有会话在等它。",
     "machine.wait": "可以等它回来，或在另一台机器上继续这个会话。",
@@ -220,7 +223,7 @@ export default {
     "machine.takeover.choose": "要在哪台机器上继续",
     "machine.takeover.resumeOn": "在 {machine} 上继续",
     "machine.takeover.onReturn":
-      "{machine} 回来后，它那一份会停止；它独自做过的事会另存为一个会话。",
+      "{machine} 回来后，它那一份会停止；它独自做过的事会成为这个会话的一个分支。",
     "machine.status.online": "已连接",
     "machine.status.silent": "没有回应",
     "machine.status.unknown": "未知",
@@ -296,6 +299,8 @@ export default {
     "machine.awaySince": "{machine} は {time} から接続されていません。",
     "machine.sinceShort": "{time} から未接続",
     "machine.awayShort": "未接続",
+    "machine.newer":
+      "そちらの KohakuTerrarium のほうが新しいです。ここを更新してから、そちらで起動し直してください。",
     "machine.awayTitle": "未接続のマシン",
     "machine.noSessions": "待っているセッションはありません。",
     "machine.wait": "戻るまで待つか、別のマシンでこのセッションを再開できます。",
@@ -308,7 +313,7 @@ export default {
     "machine.takeover.choose": "再開するマシン",
     "machine.takeover.resumeOn": "{machine} で再開",
     "machine.takeover.onReturn":
-      "{machine} が戻ると、そちらのコピーは停止し、単独で行った分は別のセッションとして残ります。",
+      "{machine} が戻ると、そちらのコピーは停止し、単独で行った分はこのセッションのブランチになります。",
     "machine.status.online": "接続中",
     "machine.status.silent": "応答なし",
     "machine.status.unknown": "不明",
@@ -387,6 +392,8 @@ export default {
     "machine.awaySince": "{machine}이(가) {time}부터 연결되어 있지 않습니다.",
     "machine.sinceShort": "{time}부터 연결 끊김",
     "machine.awayShort": "연결 끊김",
+    "machine.newer":
+      "그쪽 KohakuTerrarium이 더 새 버전입니다. 여기를 먼저 업데이트한 뒤 그쪽에서 다시 시작하세요.",
     "machine.awayTitle": "연결이 끊긴 컴퓨터",
     "machine.noSessions": "기다리는 세션이 없습니다.",
     "machine.wait": "돌아올 때까지 기다리거나 다른 컴퓨터에서 이 세션을 이어갈 수 있습니다.",
@@ -399,7 +406,7 @@ export default {
     "machine.takeover.choose": "이어갈 컴퓨터",
     "machine.takeover.resumeOn": "{machine}에서 이어가기",
     "machine.takeover.onReturn":
-      "{machine}이(가) 돌아오면 그쪽 사본은 멈추고, 혼자 한 일은 별도의 세션으로 남습니다.",
+      "{machine}이(가) 돌아오면 그쪽 사본은 멈추고, 혼자 한 일은 이 세션의 분기가 됩니다.",
     "machine.status.online": "연결됨",
     "machine.status.silent": "응답 없음",
     "machine.status.unknown": "알 수 없음",
@@ -479,6 +486,8 @@ export default {
     "machine.awaySince": "{machine} ist seit {time} nicht verbunden.",
     "machine.sinceShort": "fort seit {time}",
     "machine.awayShort": "fort",
+    "machine.newer":
+      "Hat ein neueres KohakuTerrarium. Erst hier aktualisieren, dann dort neu starten.",
     "machine.awayTitle": "Nicht verbunden",
     "machine.noSessions": "Keine Sitzung wartet auf sie.",
     "machine.wait":
@@ -492,7 +501,7 @@ export default {
     "machine.takeover.choose": "Maschine zum Fortsetzen",
     "machine.takeover.resumeOn": "Auf {machine} fortsetzen",
     "machine.takeover.onReturn":
-      "Kommt {machine} zurück, hält ihre Kopie an; was sie allein getan hat, bleibt als eigene Sitzung erhalten.",
+      "Kommt {machine} zurück, hält ihre Kopie an; was sie allein getan hat, wird ein Zweig dieser Sitzung.",
     "machine.status.online": "verbunden",
     "machine.status.silent": "antwortet nicht",
     "machine.status.unknown": "unbekannt",

@@ -192,7 +192,14 @@ button {
   -webkit-appearance: none;
 }
 
+/* A cut name keeps its beginning, also one that is written from right to left. */
+.truncate:not([dir]),
+[class*="line-clamp-"]:not([dir]) {
+  unicode-bidi: plaintext;
+}
+
 html {
+  text-align: left;
   font-family: var(--font-sans);
   font-size: var(--kt-reading-root-size, 16px);
   line-height: 1.6;
@@ -224,6 +231,12 @@ html {
      enabled via the viewport meta.  This stops a fast double-tap on
      buttons from accidentally zooming the whole viewport. */
   touch-action: manipulation;
+}
+/* A browser that puts its bar away leaves the page more height. */
+@media (pointer: coarse) {
+  html {
+    height: 100dvh;
+  }
 }
 
 body {
@@ -385,13 +398,17 @@ body {
       [class*="i-carbon-"],
       .kt-tap-around,
       .kt-choice,
-      .kt-choice > *
+      .kt-choice > *,
+      .kt-graph-port
     ) {
     min-width: 44px;
     min-height: 44px;
   }
   .kt-tap :is(.kt-chat-composer__shell.is-stacked, .kt-chat-composer__toolbar) {
     column-gap: 0;
+  }
+  .kt-tap .kt-chat-composer__primary.is-stop + .kt-chat-composer__primary {
+    margin-left: 8px;
   }
   .kt-tap .el-input {
     --el-input-height: 44px;
@@ -570,6 +587,24 @@ body {
     & .el-input-number__increase {
       border-radius: 0 var(--el-border-radius-base) var(--el-border-radius-base) 0;
     }
+  }
+  /* A dialog stands above the keyboard. */
+  .el-overlay-dialog,
+  .el-overlay-message-box {
+    bottom: var(--kt-keyboard, 0px);
+  }
+  /* One that asks for words opens where its field stays in view: a browser that has to
+     bring the field up moves the whole page. */
+  .el-message-box:has(.el-message-box__input:not([style*="none"])) {
+    margin-top: 2.5rem;
+    vertical-align: top;
+  }
+  .el-message-box__btns .el-button {
+    min-width: 72px;
+    min-height: 44px;
+  }
+  .el-message-box__input .el-input {
+    --el-input-height: 44px;
   }
   .el-select-dropdown__item {
     height: auto;
@@ -903,6 +938,11 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 .el-checkbox {
   --el-checkbox-input-border: 1px solid var(--kg-mark-off);
 }
+.el-dialog__title,
+.el-drawer__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .el-radio {
   --el-radio-input-border: 1px solid var(--kg-mark-off);
 }
@@ -915,6 +955,7 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 }
 input:placeholder-shown {
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 /* Element Plus specific component overrides */

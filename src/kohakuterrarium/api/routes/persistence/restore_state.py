@@ -5,16 +5,20 @@ last outcome, and the sessions of workers that did not come back; ``POST .../ret
 resumes one failed row now; ``POST .../dismiss`` drops a row so it is not restored again.
 """
 
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import get_present_service
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
+from kohakuterrarium.api.routing import Router
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.routes.persistence.coming_rows import is_back, is_restoring
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     leave_to_user,
@@ -31,11 +35,25 @@ from kohakuterrarium.studio.sessions.live.restore import restore_row
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.returns import Place
 
-router = APIRouter()
+router = Router()
 
 
 class RestoreTarget(BaseModel):
     path: str
+
+
+def shown_paths(
+    request: Request,
+    paths: HostPaths = Depends(get_host_paths),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> Callable[[str], bool]:
+    """Dependency: whether a session file is one the caller may be told of."""
+    accounts = get_auth_config(request).multi_user_enabled
+
+    def shown(path: str) -> bool:
+        return not paths.refuses(path) and (not accounts or folders.holds(path))
+
+    return shown
 
 
 def _row_view(row: dict) -> dict:
@@ -78,7 +96,7 @@ def _on_a_worker(service: Any, path: str) -> Place | None:
 @router.get("/restore-state")
 async def restore_state(
     request: Request,
-    paths: HostPaths = Depends(get_host_paths),
+    shown: Callable[[str], bool] = Depends(shown_paths),
     service: Any = Depends(get_present_service),
 ) -> dict:
     return {
@@ -87,12 +105,12 @@ async def restore_state(
         "outcomes": [
             outcome
             for outcome in getattr(request.app.state, "restore_outcomes", []) or []
-            if not paths.refuses(outcome.get("path") or "")
+            if shown(outcome.get("path") or "")
         ],
         "rows": [
             _row_view(row)
             for row in live_sessions().rows()
-            if not paths.refuses(row.get("path") or "")
+            if shown(row.get("path") or "")
         ]
         + failed_on_workers(service),
     }
@@ -103,9 +121,11 @@ async def restore_state(
 async def retry_restore(
     target: RestoreTarget,
     request: Request,
+    shown: Callable[[str], bool] = Depends(shown_paths),
     service: Any = Depends(get_present_service),
 ) -> dict:
     """Resume one row again; requests for a row already being retried share it."""
+    _must_be_shown(shown, target.path)
 
     async def retry() -> dict:
         if (place := _on_a_worker(service, target.path)) is None:
@@ -118,6 +138,11 @@ async def retry_restore(
         return {"path": target.path, "status": "failed", "error": why.error}
 
     return await resume_coordinator.run(f"restore:{path_key(target.path)}", retry)
+
+
+def _must_be_shown(shown: Callable[[str], bool], path: str) -> None:
+    if not shown(path):
+        raise HTTPException(status_code=404, detail="no live-session row for that path")
 
 
 async def _retry_restore(target: RestoreTarget, request: Request) -> dict:
@@ -147,8 +172,11 @@ async def _retry_restore(target: RestoreTarget, request: Request) -> dict:
 
 @router.post("/restore-state/dismiss")
 async def dismiss_restore(
-    target: RestoreTarget, service: Any = Depends(get_present_service)
+    target: RestoreTarget,
+    shown: Callable[[str], bool] = Depends(shown_paths),
+    service: Any = Depends(get_present_service),
 ) -> dict:
+    _must_be_shown(shown, target.path)
     if (place := _on_a_worker(service, target.path)) is not None:
         leave_to_user(service, place)
         return {"removed": True}

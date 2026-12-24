@@ -8,14 +8,18 @@ shown in the Studio UI. Reuses the existing
 ``kohakuterrarium.packages.walk.get_package_modules`` helpers.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import HTTPException
 
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import get_package_modules
-from kohakuterrarium.studio.catalog.packages.packages import list_installed_packages
+from kohakuterrarium.studio.catalog.packages.packages import (
+    list_installed_packages,
+    list_missing_packages,
+)
 
-router = APIRouter()
+router = Router()
 
 
 # These manifest keys map directly to discovery endpoints. ``skills`` remains
@@ -44,9 +48,13 @@ def _require_package_root(name: str):
 
 
 @router.get("")
-async def list_all_packages() -> list[dict]:
-    """Return a summary of every installed kt package."""
-    return list_installed_packages()
+async def list_all_packages(with_missing: bool = False) -> list[dict]:
+    """Return a summary of every installed kt package.
+
+    ``with_missing`` adds the linked ones whose folder is not there, ``missing`` true.
+    """
+    missing = list_missing_packages() if with_missing else []
+    return [*list_installed_packages(), *missing]
 
 
 @router.get("/{name}")

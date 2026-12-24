@@ -10,15 +10,20 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
-from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, live_exchanges, pearls_of
-from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.manage.afar.rows import (
+    EXCHANGE,
+    live_exchanges,
+    model_of,
+    pearls_of,
+)
+from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.node.sessions.handles import session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.naming import root_id
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.terrarium.creature.screens import screens_of
-from kohakuterrarium.terrarium.service.direct import Question, question_of
+from kohakuterrarium.terrarium.service.direct import Question, open_questions_of
 
 
 @dataclass
@@ -37,7 +42,12 @@ class Member:
     # Why its last turn failed.
     problem: str = ""
     screens: Collection[str] = ()
-    question: Question | None = None
+    # As ``provider/name``; empty when it has no name.
+    model: str = ""
+    # Whether it asks before it changes something; ``None`` when that is not known.
+    asks: bool | None = None
+    # All it asks, what it stands still for first.
+    questions: list[Question] = field(default_factory=list)
     # Empty for this computer.
     machine: str = ""
     away: bool = False
@@ -63,7 +73,9 @@ class Member:
             turn=creature.turn_status() or {},
             problem=creature.turn_problem,
             screens=screens_of(creature.agent),
-            question=question_of(creature),
+            model=model_of(creature.agent),
+            asks=asks_first(creature),
+            questions=open_questions_of(creature),
             creature=creature,
         )
 
@@ -82,6 +94,8 @@ class Member:
             turn=row["turn"],
             problem=row.get("problem", ""),
             screens=row.get("screens", ()),
+            model=row.get("model", ""),
+            asks=row.get("asks"),
             machine=part["machine"],
             away=part["away"],
             saved=part["path"],
@@ -89,10 +103,17 @@ class Member:
             kept=row["exchanges"],
             pearls=row.get("pearls", {}),
         )
-        if asked := row["question"]:
-            choices = tuple(asked["choices"])
-            member.question = Question(**{**asked, "choices": choices}, creature=member)
+        asked = [row["question"]] if row["question"] else []
+        for one in row.get("questions", asked):
+            choices = tuple(one["choices"])
+            question = Question(**{**one, "choices": choices}, creature=member)
+            member.questions.append(question)
         return member
+
+    @property
+    def question(self) -> Question | None:
+        """What it stands still for."""
+        return next((one for one in self.questions if one.waits), None)
 
     def exchanges(self, count: int) -> list[dict[str, Any]]:
         """The last exchanges; of one elsewhere those that were asked for."""

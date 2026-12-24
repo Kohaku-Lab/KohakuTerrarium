@@ -29,9 +29,9 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作�
 - 实现 `tool_name`、`description` 与 `_execute(args, **kwargs) -> ToolResult`
 - 在 `parameters` 用 JSON schema 向模型说明参数 (或由 `get_parameters_schema()` 返回)
 - 需要 `context=ToolContext` 时设 `needs_context = True`
-- 选用：覆盖 `execution_mode`
+- 要跑好几分钟的工作设 `execution_mode = ExecutionMode.BACKGROUND`；没有设置时，回合会等结果
 - 选用：以 `prompt_contribution()` 提供简短的 prompt 提示
-- 选用：工具必须与其他不安全的工具依序运行时，标记 `is_concurrency_safe = False`
+- 选用：工具的调用必须与同一次回答里其他不安全的工具保持顺序时，标记 `is_concurrency_safe = False`
 - 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
 - 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆写 `only_reads(args)`，对那些调用返回 `True`
@@ -75,11 +75,11 @@ tools:
 
 工具运行模式（以 `BaseTool.execution_mode` 设置）：
 
-- **direct**：在同一回合 await，结果变成 `tool_complete` 事件。
-- **background** (默认)：发送后返回 job id，结果晚点再到。
+- **direct** (默认)：在同一回合 await，结果变成 `tool_complete` 事件。
+- **background**：发送后返回 job id，结果晚点再到。
 - **stateful**：类似 generator，跨回合 yield 中间结果。
 
-并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会用一把共享的锁让它们依序运行。
+并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会按回答里的顺序运行这类工具的直接调用；转到后台的不会挡住其他调用。
 
 Provider-native 工具又是另一类。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由 provider 在连接的另一端处理。
 
@@ -264,7 +264,7 @@ input:
 - `async on_processing_start()`、`async on_processing_end()`
 - `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
 - 选用：`async on_user_input(text)`、`async on_resume(events)`
-- 类别属性 `supports_interactive`：有人能在这个输出上回答问题（审批、`ask_user`）时设为
+- 类别属性 `supports_interactive`：有人能在这个输出上回答问题（审批、`ask`）时设为
   `True`；问题等待回答期间，时间限制暂停计时。`False` 表示没有人能回答
 
 ```python

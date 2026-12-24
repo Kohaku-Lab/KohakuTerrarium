@@ -17,7 +17,6 @@ import { setup } from "@/features/setup/state"
 import { keepingAwake } from "@/features/shell/desktop/useKeepAwake"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { openDesktopSettings } from "@/features/shell/desktop/desktopSettings"
 
 const ElSwitch = {
   props: ["modelValue"],
@@ -87,17 +86,6 @@ describe("DesktopStatusChip", () => {
     expect(wrapper.find('[data-test="desktop-chip-dot"]').exists()).toBe(true)
   })
 
-  it("loses the dot once the first-run card was dismissed, and says what is off or unset", async () => {
-    shell({ firstRunDismissed: true, restorePopouts: false })
-    const wrapper = mount(DesktopStatusChip)
-    await flushPromises()
-    expect(wrapper.find('[data-test="desktop-chip-dot"]').exists()).toBe(false)
-    const lines = wrapper.get('[data-test="desktop-chip"]').attributes("title").split("\n")
-    expect(lines[1]).toContain("desktop.chip.off")
-    expect(lines[2]).toContain("desktop.chip.off")
-    expect(lines[3]).toContain("desktop.chip.notSet")
-  })
-
   it("shows a cup, not the sun of the theme, and says so first while it keeps the computer awake", async () => {
     shell()
     const wrapper = mount(DesktopStatusChip)
@@ -132,24 +120,6 @@ describe("DesktopStatusChip", () => {
     expect(tabs.focusedGroup.activeId).toBe("settings")
     await vi.waitFor(() => expect(target.scrollIntoView).toHaveBeenCalled())
     target.remove()
-  })
-})
-
-describe("openDesktopSettings", () => {
-  it("gives up quietly when the section never renders", async () => {
-    vi.useFakeTimers()
-    const frames = []
-    vi.stubGlobal("requestAnimationFrame", (callback) => frames.push(callback))
-    openDesktopSettings()
-    let count = 0
-    while (frames.length && count < 200) {
-      frames.shift()()
-      count += 1
-    }
-    expect(count).toBeGreaterThan(1)
-    expect(count).toBeLessThan(200)
-    vi.unstubAllGlobals()
-    vi.useRealTimers()
   })
 })
 
@@ -238,15 +208,6 @@ describe("DesktopFirstRun terminal command", () => {
     shimsApi.status.mockResolvedValue(shimsStatus())
   })
 
-  it("shows the terminal command row when the local app supports it", async () => {
-    shell()
-    const wrapper = mountFirstRun()
-    await flushPromises()
-    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(true)
-    expect(wrapper.get('[data-first-run="terminal"] .switch').attributes("data-on")).toBe("false")
-    wrapper.unmount()
-  })
-
   it("keeps the terminal command off until the switch is clicked", async () => {
     shell()
     shimsApi.install.mockResolvedValue(shimsStatus({ installed: COMMANDS, on_path: true }))
@@ -291,39 +252,6 @@ describe("DesktopFirstRun terminal command", () => {
 
     expect(wrapper.find("[data-first-run-terminal-error]").text()).toBe("read-only home")
     expect(wrapper.get('[data-first-run="terminal"] .switch').attributes("data-on")).toBe("false")
-    wrapper.unmount()
-  })
-
-  it("hides the terminal command row when the app does not support shims", async () => {
-    shell()
-    shimsApi.status.mockResolvedValue(shimsStatus({ supported: false }))
-    const wrapper = mountFirstRun()
-    await flushPromises()
-    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("hides the terminal command row in source development", async () => {
-    const invoke = vi.fn(async (name) => {
-      if (name === "get_desktop_capabilities")
-        return { surface: "desktop", protocol: 1, sourceDevelopment: true }
-      return null
-    })
-    window.__TAURI_INTERNALS__ = { invoke }
-    const wrapper = mountFirstRun()
-    await flushPromises()
-    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
-    expect(shimsApi.status).not.toHaveBeenCalled()
-    wrapper.unmount()
-    delete window.__TAURI_INTERNALS__
-  })
-
-  it("hides the terminal command row when the server cannot manage shims", async () => {
-    shell()
-    shimsApi.status.mockRejectedValue(new Error("404"))
-    const wrapper = mountFirstRun()
-    await flushPromises()
-    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

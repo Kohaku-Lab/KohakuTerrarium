@@ -4,7 +4,7 @@
     <ul v-if="open" class="m-0 p-0 min-w-0 flex-1 list-none space-y-1 max-h-[30vh] overflow-y-auto">
       <li v-for="(line, index) in lines" :key="index" class="break-words" data-test="config-note">{{ line }}</li>
     </ul>
-    <button v-else type="button" class="min-w-0 flex-1 truncate border-none bg-transparent p-0 text-left text-inherit" :title="notes[0].said" data-test="config-note" @click="open = true">{{ sentence(notes[0], withoutFolder(notes[0].said)) }}</button>
+    <button v-else type="button" class="min-w-0 flex-1 truncate border-none bg-transparent p-0 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 text-left text-inherit" :title="notes[0].said" data-test="config-note" @click="open = true">{{ sentence(notes[0], withoutFolder(notes[0].said)) }}</button>
     <button v-if="open || notes.length > 1" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" :aria-expanded="open" data-test="config-notes-more" @click="open = !open">{{ open ? t("configNotes.less") : t("configNotes.more", { n: notes.length - 1 }) }}</button>
     <button type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 mt-0.5 text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="t('configNotes.close')" :aria-label="t('configNotes.close')" data-test="config-notes-close" @click="close"><span class="i-carbon-close block kt-text-emphasis" /></button>
   </div>
@@ -36,7 +36,7 @@ const open = ref(false)
 const withoutFolder = (said) => said.replace(FOLDER, "")
 
 function sentence({ names }, note) {
-  if (instance.value.creatures.length < 2) return note
+  if (instance.value.creatures.length < 2 || !names.length) return note
   const more = names.length - NAMES
   const shown = more > 0 ? [...names.slice(0, NAMES), t("configNotes.more", { n: more })] : names
   return t("configNotes.of", { names: listText(shown, locale.value), note })

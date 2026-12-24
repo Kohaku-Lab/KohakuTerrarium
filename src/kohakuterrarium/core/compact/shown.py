@@ -37,7 +37,8 @@ def writer_words(data: Mapping[str, Any]) -> str:
     failed = data.get("failed_model")
     if not isinstance(failed, Mapping):
         return f"by {name}" if name else ""
-    told = f"{failed.get('model')} failed ({failed.get('error')})"
+    why = str(failed.get("error") or "").rstrip(".")
+    told = f"{failed.get('model')} failed ({why})"
     return f"{told}, so {name} wrote it" if name else told
 
 

@@ -180,9 +180,9 @@ Tools come in three execution modes:
 | `BACKGROUND` | Long-running (seconds+). Returns a job handle; result arrives as a later event. The LLM can keep working. | `bash` (long commands), sub-agents |
 | `STATEFUL` | Multi-turn interaction. The tool yields; the agent reacts; the tool yields again. | Stateful wizards, REPLs |
 
-`BaseTool` defaults to `BACKGROUND`. Override `execution_mode` (as the
-sample does) when that is wrong. Pure-compute, sub-100-ms tools should
-be `DIRECT`.
+`DIRECT` is the default, so the sample could leave `execution_mode` out. A
+tool that works for minutes says `BACKGROUND`. KT 2.x had `BACKGROUND` as the
+default: a package that still supports it writes the mode down in every tool.
 
 The execution pipeline is in
 [How we implement it in the tool concept](../concepts/modules/tool.md#how-we-implement-it).

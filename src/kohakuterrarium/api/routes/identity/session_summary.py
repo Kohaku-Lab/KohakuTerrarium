@@ -3,9 +3,10 @@
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.identity.session_summary import (
     SOURCES,
     load_settings,
@@ -13,7 +14,7 @@ from kohakuterrarium.studio.identity.session_summary import (
 )
 from kohakuterrarium.utils.switches import SUMMARY_SOURCE
 
-router = APIRouter()
+router = Router()
 
 
 def _view() -> dict[str, Any]:

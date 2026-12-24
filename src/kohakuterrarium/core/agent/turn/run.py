@@ -10,7 +10,12 @@ import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
-from kohakuterrarium.errors import AgentNotRunningError, TurnError, TurnTimeoutError
+from kohakuterrarium.errors import (
+    AgentNotRunningError,
+    TurnError,
+    TurnTimeoutError,
+    WrongLoopError,
+)
 from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.turn import (
@@ -398,7 +403,14 @@ class AgentTurnMixin:
         self, event: TriggerEvent, capture: TurnCapture
     ) -> EventEnvelope:
         """Enqueue one owned request, or settle rejected admission immediately."""
-        future = asyncio.get_running_loop().create_future()
+        loop = asyncio.get_running_loop()
+        if self._running and getattr(self, "_loop", loop) is not loop:
+            raise WrongLoopError(
+                f"Agent {self.config.name!r} runs in another event loop. From another "
+                "thread use asyncio.run_coroutine_threadsafe(agent.run(...), loop) with "
+                "the loop that started it; asyncio.run() makes a new loop each time"
+            )
+        future = loop.create_future()
         env = EventEnvelope(event, future=future, capture=capture)
         if not self._running:
             if event.type == "user_input" and getattr(self, "_strict", True):
@@ -477,7 +489,7 @@ class AgentTurnMixin:
             if env is not None and not env.withdrawn:
                 await self._withdraw_awaiting(env)
             raise
-        except AgentNotRunningError:
+        except (AgentNotRunningError, WrongLoopError):
             # Caller misuse, not a turn failure — keep the type.
             raise
         except Exception as exc:

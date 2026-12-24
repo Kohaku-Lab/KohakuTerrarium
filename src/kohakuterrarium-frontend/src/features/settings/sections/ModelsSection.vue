@@ -8,8 +8,8 @@
       </SectionShell>
     </div>
     <div v-if="open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
-      <div class="max-w-4xl mx-auto w-full px-8 pt-6 tight:px-3 tight:pt-3 flex flex-col gap-4 min-h-full">
-        <KButton variant="ghost" class="self-start -ml-3 max-md:!hidden" data-models-back @click="models.back"><span class="i-carbon-arrow-left" />{{ title }}</KButton>
+      <div class="max-w-4xl mx-auto w-full px-8 pt-6 tight:px-4 tight:pt-3 flex flex-col gap-4 min-h-full">
+        <KButton v-if="!isCompact" variant="ghost" class="self-start -ml-3 max-md:!hidden" data-models-back @click="models.back"><span class="i-carbon-arrow-left" />{{ title }}</KButton>
         <ModelEditor class="flex-1 pb-6" v-bind="editor" @save="models.save" @cancel="models.close" @clone="(model) => models.startFrom(model)" @delete="models.remove" @use="(kind) => use(kind, models.editing.value)" @configure="configure" />
       </div>
     </div>
@@ -33,6 +33,7 @@ import { useModelPresets } from "@/features/settings/models/useModelPresets"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
 import { connectModel } from "@/features/setup/state"
+import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
@@ -45,6 +46,8 @@ const props = defineProps({
 const emit = defineEmits(["configure"])
 
 const { t } = useI18n()
+// The header of the touch shell has the way back.
+const { isCompact } = useDensity()
 const models = useModelPresets()
 const inUse = useModelsInUse()
 const query = ref("")

@@ -439,9 +439,10 @@ src/kohakuterrarium/
 │   ├── tools/                # ~30 general tool classes, families as sub-packages:
 │   │                         # files/ (read, write, edit, multi_edit, glob, grep, tree),
 │   │                         # bash/, notebook/ (read, edit), web/ (fetch, search),
-│   │                         # media/ (image_gen, video_gen), canvas/ (pages, docs, code, images);
-│   │                         # singles: python, info, ask_user, scratchpad_tool,
-│   │                         # send_message, stop_task, search_history, skill, show_card, …
+│   │                         # media/ (image_gen, video_gen), canvas/ (pages, docs, code, images),
+│   │                         # ask/ (questions and work handed in to the user);
+│   │                         # singles: python, info, scratchpad_tool,
+│   │                         # send_message, stop_task, search_history, skill, …
 │   │                         #: group_* terrarium tools live in terrarium/tools/
 │   ├── subagents/            # Built-in sub-agent configs
 │   │                         # (critic, explore, fork, summarize,
@@ -593,6 +594,8 @@ src/kohakuterrarium/
 │   │                         #   documentation and every group of settings, for their user
 │   ├── gems/                 # Gems: creatures that wake by themselves and look after KT
 │   └── symbionts/            # agents outside KT that manage it through kt-link
+│
+├── stickers/                 # sticker packs: reading, finding one by a mood, KT's own to download
 │
 ├── link/                     # client of kt-link: an outside agent joins a session or KT
 │

@@ -82,7 +82,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   await part("diary-quiet-more").trigger("click")
   expect(part("diary-quiet").text()).toContain("All tests are green.")
   await part("diary-more").trigger("click")
-  expect(part("diary-wake").text()).toContain("stop s1/helper")
+  expect(part("diary-wake").text()).toContain("s1 · stopped this session")
   expect(part("diary-wake").text()).toContain("Wrote to Notes: Go on.")
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
   URL.createObjectURL = () => "blob:x"
@@ -291,6 +291,25 @@ it("saves quiet hours and notices with the settings", async () => {
     quiet_to: "08:00",
     app_notices: false,
   })
+})
+
+it("offers the time of this device to a Gems with another clock", async () => {
+  const offset = -new Date().getTimezoneOffset()
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+  gems.get.mockResolvedValue({ ...gemRow(), utc_offset: offset })
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  expect(part("gem-other-clock").exists()).toBe(false)
+  wrapper.unmount()
+
+  gems.get.mockResolvedValue({ ...gemRow(), utc_offset: offset - 60 })
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  await part("gem-use-clock").trigger("click")
+  await part("gem-save").trigger("click")
+  expect(gems.change.mock.calls[0][1].settings.timezone).toBe(here)
 })
 
 it("begins at the chat apps once when the setup asked for one", async () => {

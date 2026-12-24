@@ -62,9 +62,10 @@
           </span>
           <span v-else-if="testResult && !testResult.ok" class="kt-text-caption text-coral">
             <span class="i-carbon-warning-alt-filled mr-1 align-middle" />
-            {{ testResult.error || t("settings.mcp.testFailed") }}
+            {{ testRefused ? t("settings.mcp.testFailed") : testResult.error || t("settings.mcp.testFailed") }}
           </span>
         </div>
+        <p v-if="testRefused" class="m-0 mt-1 kt-text-caption break-words whitespace-pre-line text-warm-600 dark:text-warm-300" data-test="mcp-refused">{{ testRefused }}</p>
       </div>
 
       <!-- Usage block -->
@@ -79,10 +80,11 @@
           </el-button>
         </div>
         <ul v-if="usage.length" class="list-none mt-2 space-y-1 kt-text-caption font-mono">
-          <li v-for="u in usage" :key="u.path" class="text-warm-500 truncate">
-            <span v-if="u.kind === 'creature'" class="i-carbon-bot mr-1 align-middle" />
-            <span v-else class="i-carbon-network-4 mr-1 align-middle" />
-            {{ u.name }} <span class="text-warm-400">— {{ u.path }}</span>
+          <li v-for="u in usage" :key="u.path" class="flex items-center gap-1 text-warm-500">
+            <span v-if="u.kind === 'creature'" class="i-carbon-bot shrink-0" />
+            <span v-else class="i-carbon-network-4 shrink-0" />
+            <span class="max-w-[50%] shrink-0 truncate">{{ u.name }}</span
+            ><PathText class="text-warm-400" :path="u.path" />
           </li>
         </ul>
         <p v-else-if="!loadingUsage" class="mt-2 kt-text-caption text-warm-400">{{ t("settings.mcp.usageNone") }}</p>
@@ -105,6 +107,8 @@
 import { computed, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
+import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
@@ -136,6 +140,7 @@ const transportOptions = MCP_TRANSPORT_OPTIONS
 const saving = ref(false)
 const testing = ref(false)
 const testResult = ref(null)
+const testRefused = computed(() => (testResult.value?.ok ? "" : saidOfService(t, testResult.value?.error)))
 const usage = ref([])
 const loadingUsage = ref(false)
 

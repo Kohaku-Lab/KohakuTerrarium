@@ -41,6 +41,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
     build_hello,
     parse_reject,
     parse_welcome,
+    too_old,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -77,6 +78,10 @@ class BlockedError(ClientError):
     """Raised when the host rejects with ``reason='blocked'``."""
 
 
+class HostNotReadyError(ClientError):
+    """Raised when the host rejects with ``reason='not_yet'``: it is not set up."""
+
+
 class RequestTimeoutError(TimeoutError):
     """Raised by :meth:`ClientConnector.request` when no response arrives.
 
@@ -108,6 +113,10 @@ class ServiceNotAvailableError(RequestEndedError):
     """The other node has no such service or operation now; the next request asks again."""
 
 
+class OperationUnknownError(ServiceNotAvailableError):
+    """The KohakuTerrarium of the other node is too old to know this request."""
+
+
 class RequestFailedError(RequestEndedError):
     """The other node failed while it served the request; its log has the cause."""
 
@@ -136,9 +145,7 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
                 f"node {to_node!r} does not offer {namespace!r}"
             )
         case "unknown_type":
-            raise ServiceNotAvailableError(
-                f"node {to_node!r} does not offer {namespace}/{type}"
-            )
+            raise OperationUnknownError(too_old(to_node))
         case "handler_failed":
             raise RequestFailedError(f"{namespace}/{type} failed on node {to_node!r}")
         case "not_connected":
@@ -227,7 +234,8 @@ class ClientConnector:
     async def start(self) -> None:
         """Start the connector. Returns after the first successful handshake.
 
-        When the host refuses it (auth, protocol mismatch, name),
+        A host that is away or not set up yet is waited for. When it refuses the
+        handshake (auth, protocol mismatch, name),
         the matching :class:`ClientError` subclass is raised and the
         connector stops.
         """
@@ -472,6 +480,14 @@ class ClientConnector:
                         self._first_connect_error = exc
                         self._first_connect_done.set()
                         return
+                except HostNotReadyError as exc:
+                    if refusal != str(exc):
+                        _log.warning(
+                            "the host does not take this worker yet",
+                            client_name=self._config.client_name,
+                            detail=str(exc),
+                        )
+                    refusal = str(exc)
                 except (ConnectionRefused, OSError, ConnectionClosed) as exc:
                     _log.debug("transient connect error: %s", exc)
                 except Exception:
@@ -565,17 +581,20 @@ class ClientConnector:
                 match reject.reason:
                     case "auth_failed":
                         raise AuthFailedError(reject.detail or "auth failed")
+                    case "not_yet":
+                        raise HostNotReadyError(reject.detail or "not set up")
                     case "protocol_mismatch":
                         raise ProtocolMismatchError(
                             "the host is older than this machine: update "
-                            f"KohakuTerrarium on the host ({reject.detail})"
+                            "KohakuTerrarium on the host with `kt self-update`, start "
+                            f"it again, and then this worker ({reject.detail})"
                         )
                     case "invalid_name":
                         raise InvalidNameError(reject.detail or "invalid name")
                     case "blocked":
                         raise BlockedError(
                             "this machine is blocked on the host; it can be "
-                            f"unblocked in Settings, Sites ({reject.detail})"
+                            f"unblocked in Settings, Machines ({reject.detail})"
                         )
                     case "name_conflict":
                         raise NameConflictError(reject.detail or "name conflict")
@@ -796,10 +815,12 @@ __all__ = [
     "BlockedError",
     "ClientConnector",
     "ClientError",
+    "HostNotReadyError",
     "InvalidNameError",
     "NameConflictError",
     "ProtocolMismatchError",
     "RequestAbortedError",
+    "OperationUnknownError",
     "RequestEndedError",
     "RequestFailedError",
     "RequestRefusedError",

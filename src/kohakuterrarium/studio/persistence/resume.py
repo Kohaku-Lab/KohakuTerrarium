@@ -221,10 +221,7 @@ async def _resume(
     _live.track(engine)
     if store is not None:
         stores_for(service)[sid] = store
-        index_dir = Path(store.path).parent
-        if index_dir.name == "mirror":
-            index_dir = index_dir.parent
-        await asyncio.to_thread(_index_hooks.attach, sid, store, index_dir)
+        await asyncio.to_thread(_index_hooks.attach, sid, store)
     _summary.track(engine)
     if classes or inputs:
         await apply_run_classes(

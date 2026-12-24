@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootEl" class="relative mx-3 mb-1.5">
+  <div ref="rootEl" class="relative ml-3 mb-1.5">
     <button type="button" class="kt-v2-edge w-full min-h-9 py-1 px-2.5 rounded-lg border flex items-center gap-2 text-left hover:border-iolite/60 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40" :title="ws.root || ''" :aria-expanded="open" data-test="studio-ws-switch" @click="open = !open">
       <span :class="ws.summary?.is_project ? 'i-carbon-home' : 'i-carbon-folder'" class="text-warm-500 shrink-0" />
       <span class="min-w-0 flex-1">
@@ -18,15 +18,15 @@
         <div :class="HEAD">{{ t("studioApp.ws.packages") }}</div>
         <button v-for="p in packages" :key="p.name" type="button" role="menuitem" :class="ROW" :data-test="`studio-ws-pkg-${p.name}`" @click="pick(`@${p.name}`)">
           <span class="i-carbon-box text-warm-500 shrink-0" />
-          <span class="flex-1 truncate">{{ p.name }}</span>
-          <span class="font-mono kt-text-caption text-warm-400">@{{ p.name }}</span>
+          <span class="flex-1 min-w-0 truncate">{{ p.name }}</span>
+          <span class="shrink-0 max-w-[45%] truncate font-mono kt-text-caption text-warm-400">@{{ p.name }}</span>
         </button>
       </template>
       <template v-if="recent.length">
         <div :class="HEAD">{{ t("studioApp.ws.recent") }}</div>
         <button v-for="path in recent" :key="path" type="button" role="menuitem" :class="ROW" :title="path" @click="pick(path)">
           <span class="i-carbon-folder text-warm-500 shrink-0" />
-          <span class="flex-1 truncate font-mono kt-text-caption">{{ path }}</span>
+          <PathText class="flex-1 font-mono kt-text-caption" :path="path" />
         </button>
       </template>
       <div class="kt-v2-line border-t my-1" />
@@ -42,6 +42,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import FolderPickerDialog from "@/features/studio/common/FolderPickerDialog.vue"
 import { workspaceLabel } from "@/features/studio/app/studioKinds"
 import { PROJECT_REF } from "@/features/studio/app/useStudioRoute"

@@ -59,6 +59,14 @@ active too if it is newer than the one in use.
 Without a carried release, as in the one-line install, the first start downloads the newest release of
 the channel. Without network it stops with the message that the first launch needs it.
 
+### A newer Python
+
+A release is built for one version of Python, and the app or the one-line install brings that Python.
+KohakuTerrarium runs only releases for its own Python. When the newest release needs a newer one, the
+update says so: install KohakuTerrarium again, over the one you have. Sessions, settings and packages
+stay, and the libraries that packages need are installed again at the next start. With a system package
+(apt, dnf, brew, winget) the Python comes with the update.
+
 ## Updating
 
 | Surface | How |
@@ -222,12 +230,18 @@ update such an install: `pip`, `pipx`, or `git pull` in your checkout.
 
 | Failure | What happens |
 |---|---|
-| Tarball sha256 mismatch | Partial dir removed, abort with "Download corrupted" |
-| Smoke test fails on new version | Partial dir removed, active version untouched |
-| Disk full mid-extract | Partial dir removed |
-| Pointer file corrupted | Launcher scans `versions/` and recovers the newest valid one |
-| Manifest URL returns 5xx | Use cached manifest if fresh (<24h) else surface error |
-| Both `versions/` and bundled-release missing | "Network required" error, no silent brick |
+| The downloaded file does not match its sha256 | It is deleted; the active version stays |
+| The new version fails its smoke test | It is deleted; the active version stays |
+| The disk is full, or the folder may not be written to | What was half unpacked is deleted; an installed version starts as usual |
+| The pointer file is unreadable | The shipped release is unpacked again, else the newest one is downloaded |
+| The folder of the active version is missing | The highest other version that runs here starts, else the shipped or the newest one is installed |
+| The manifest cannot be fetched | The manifest fetched last is used, else the update ends with an error |
+
+When nothing can start, the launcher says why in one sentence, in the language of your
+system (English, 中文, 日本語, 한국어, Deutsch): no version runs here, none could be
+downloaded, the disk is full, the folder may not be written to, or another start is under
+way. The sentence appears in the terminal, on the loading page of the desktop app, or in a
+message box where there is neither. The technical reason is in `logs/launcher.log`.
 
 ## See also
 

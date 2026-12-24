@@ -48,8 +48,10 @@ from kohakuterrarium.core.memory.compaction import (
 )
 from kohakuterrarium.core.token_ledger import count_beside, reset_context_tokens
 from kohakuterrarium.utils.async_utils import let_loop_run
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 # Defaults for auto-compaction.
@@ -177,7 +179,8 @@ class CompactManager:
             return False
         if self._last_compact_time:
             elapsed = time.time() - self._last_compact_time
-            if elapsed < self.config.cooldown_seconds:
+            # A clock that was set back counts as no pause at all.
+            if 0 <= elapsed < self.config.cooldown_seconds:
                 return False
 
         if prompt_tokens <= 0:
@@ -239,7 +242,8 @@ class CompactManager:
         from a round that started pre-splice)."""
         if not self._last_compact_time or not self._controller:
             return False
-        if time.time() - self._last_compact_time > STALE_USAGE_WINDOW_SECONDS:
+        since = time.time() - self._last_compact_time
+        if not 0 <= since <= STALE_USAGE_WINDOW_SECONDS:
             return False
         try:
             messages = self._controller.conversation.get_messages()
@@ -749,8 +753,12 @@ class CompactManager:
             also = ""
             if writing.failed:
                 also = " ({model} before it: {error})".format(**writing.failed)
-            self._last_summary_error = (
-                f"Summarization LLM call failed: {e}{also}. Context was NOT modified."
+            refusal = refusal_of(e, self._llm)
+            self._last_summary_error = "\n".join(
+                [
+                    *([refusal.plain()] if refusal else []),
+                    f"Summarization LLM call failed: {e}{also}. Context was NOT modified.",
+                ]
             )
             logger.error(
                 "Summarization LLM call failed",

@@ -288,12 +288,6 @@
     "reason": "Read tool implementation is loaded only for inline file-part fallback."
   },
   {
-    "file": "src/kohakuterrarium/serving/desktop/server.py",
-    "function": "create_app",
-    "target": "kohakuterrarium.api.app",
-    "reason": "Desktop child defers the complete API route graph until server startup."
-  },
-  {
     "file": "src/kohakuterrarium/serving/web.py",
     "function": "create_app",
     "target": "kohakuterrarium.api.app",
@@ -316,12 +310,6 @@
     "function": "_run",
     "target": "kohakuterrarium.studio.identity.drive_settings",
     "reason": "Drive settings are loaded only when constructing the runtime engine."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/run.py",
-    "function": "_run",
-    "target": "kohakuterrarium.terrarium.config",
-    "reason": "Recipe parsing is loaded only when terminal runtime startup begins."
   },
   {
     "file": "src/kohakuterrarium/cli/run.py",

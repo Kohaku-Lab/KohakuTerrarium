@@ -217,7 +217,13 @@ _RAW_BODY_LIMIT = 2000
 
 
 def classify_openai_error(exc: BaseException) -> ErrorClass:
-    """Classify SDK and compatible-provider errors without exact class coupling."""
+    """Classify SDK and compatible-provider errors without exact class coupling.
+
+    An error whose ``error_class`` is an :class:`ErrorClass` has said it itself.
+    """
+    stated = getattr(exc, "error_class", None)
+    if isinstance(stated, ErrorClass):
+        return stated
     if isinstance(exc, (LLMNotConfiguredError, MediaReferenceError)):
         return ErrorClass.USER_ERROR
     if isinstance(exc, ForeignAnswerError) and exc.status_code is None:
@@ -314,8 +320,12 @@ def own_words(exc: BaseException) -> str:
         ),
         "",
     )
-    if not said:
-        said = _CODE.sub("", str(exc))
+    return said_words(said or str(exc))
+
+
+def said_words(said: str) -> str:
+    """``said`` in one line, without the wrapping of a client library or a web page."""
+    said = _CODE.sub("", said)
     if title := _TITLE.search(said):
         said = title[1]
     said = " ".join(_TAG.sub(" ", _HIDDEN.sub(" ", said)).split())

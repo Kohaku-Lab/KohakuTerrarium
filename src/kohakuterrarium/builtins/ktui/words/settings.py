@@ -590,13 +590,6 @@ WORDS = {
         "ein Ton zu jeder Mitteilung",
     ),
     # /config
-    "Settings · ←→ change · enter apply": (
-        "設定 · ←→ 更改 · enter 套用",
-        "设置 · ←→ 更改 · enter 应用",
-        "設定 · ←→ 変更 · enter 適用",
-        "설정 · ←→ 변경 · enter 적용",
-        "Einstellungen · ←→ ändern · enter anwenden",
-    ),
     "type to filter settings": (
         "輸入以篩選設定",
         "输入以筛选设置",
@@ -652,6 +645,13 @@ WORDS = {
         "（未設定）",
         "(설정 안 됨)",
         "(nicht gesetzt)",
+    ),
+    "needs no key": (
+        "不需要金鑰",
+        "不需要密钥",
+        "キーは不要",
+        "키 필요 없음",
+        "braucht keinen Schlüssel",
     ),
     "signed in": ("已登入", "已登录", "ログイン済み", "로그인됨", "angemeldet"),
     "not signed in": (

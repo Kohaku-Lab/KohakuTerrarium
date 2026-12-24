@@ -37,10 +37,9 @@ Let other machines join when:
 
 - You want to run creatures on a different machine than the one
   serving the UI (a GPU box, a sandbox VM, a cloud node).
-- You need each creature to have its **own** OAuth login (Codex,
-  ChatGPT subscription); OAuth is process-bound so it cannot be
-  shared, and the local-first identity model on a worker means each
-  worker can hold its own tokens.
+- You want a machine to use a login of its **own** (another Codex or
+  ChatGPT subscription, say). A worker without one borrows
+  [the logins of the host](#per-worker-provider-credentials).
 - You want a creature's filesystem actions (workspace files,
   subprocess shells, MCP servers) to land on a different host than
   the dashboard.
@@ -122,6 +121,7 @@ Flags:
 - `--lab-bind host:port`: the WebSocket endpoint workers connect
   to. Use a bind address reachable from your workers; for
   production put it behind nginx / Cloudflare with TLS termination.
+  Default: `127.0.0.1:8100`, which only this computer reaches.
 - `--lab-token`: shared secret. Every worker presents this in its
   Hello handshake; mismatched tokens are rejected. Without it the
   host makes one, keeps it in `<KT_CONFIG_DIR>/host-token` and shows
@@ -135,6 +135,12 @@ Flags:
 The web UI still serves on `--host:--port` (default `127.0.0.1:8001`)
 exactly as in standalone mode; `--lab-bind` is a *second* listener for
 worker connections.
+
+`kt host` is the short form for a server that other machines reach at once: it stays in
+the foreground, with the web page at `0.0.0.0:8001` and the workers' port at
+`0.0.0.0:8100`. The flags of `kt serve start`, and port, token and config folder of
+`kt host`, can also stand in environment variables or in `host.yaml`: see
+[Settings of a server without flags](../reference/cli.md#settings-of-a-server-without-flags).
 
 ## Connect a worker
 
@@ -163,6 +169,12 @@ Flags:
   Codex from a worker.
 - `--session-dir`: optional override; defaults to
   `<home-dir>/sessions`.
+- `--heartbeat-interval`: seconds between two signs of life, by default 5.
+- `--log-level`: what the worker writes to its log, by default `INFO`.
+
+`kt client` is the same command. Address, token, name and the rest can also come from
+environment variables or `client.yaml`: see
+[Settings of a server without flags](../reference/cli.md#settings-of-a-server-without-flags).
 
 When the worker connects, it appears under Settings → **Machines** and in
 every **Run on** list.
@@ -176,7 +188,8 @@ The host and its workers may run different KohakuTerrarium versions. Only the
 laboratory version counts, a number of its own: a worker's may be the same as
 the host's or lower. A worker with a higher one is refused and says "the host
 is older than this machine: update KohakuTerrarium on the host". So when you
-update, update the host first. `GET /api/lab/status` gives `lab_version` and
+update, update the host first. On the host, Settings > **Machines** names a
+machine that could not join for this reason. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
 A worker that still runs KohakuTerrarium 2 connects and its sessions can be
@@ -188,7 +201,8 @@ On Windows, macOS and Linux a worker can come back by itself whenever you log in
 computer. It is off until you switch it on, in one of three ways:
 
 - Settings → **Machines**: a switch for each connected machine.
-- The **Spawn client…** dialog: tick the box, and it writes the command below.
+- Settings → **Machines** → **Add a machine** → **Name and start…**: tick **Join again
+  whenever you log in to that computer**, and the command you copy does it.
 - On the worker's computer:
 
 ```bash
@@ -258,8 +272,8 @@ node whose credential store you're editing.
 - **Host**: keys + Codex tokens land on the host (the lab-host
   process's `--home-dir`).
 - **A worker name**: keys + Codex login route to that worker via
-  Lab APP; the worker writes to its OWN `--home-dir/api_keys.yaml`
-  and starts its OWN OAuth browser flow.
+  Lab APP; the worker writes to its OWN `--home-dir`. For
+  [Codex](#codex-on-a-worker) the page shows an address and a code of the worker.
 
 The local-first lookup means a creature on `worker-gpu-1` looks up
 its OpenAI key in:
@@ -752,7 +766,8 @@ won't appear in the host's logs.
 | A creature runs on the host instead of a worker | The request named no `on_node`. Pick the worker under **Run on**. A recipe runs wholly on the machine you pick; it is not split across machines automatically. |
 | Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The saved file does not say which creature it belongs to. Start the creature again. |
-| Codex `re-login due to process mismatch` errors | The worker's own Codex login was renewed elsewhere. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
+| `The host has no valid Codex login to lend to this machine` | The worker has no Codex login of its own, and the one of the host is missing or has expired. Log in on the host (`kt login codex`), then choose the model again; or [log in on the worker](#codex-on-a-worker). |
+| `Codex subscription login expired. Run: kt login codex` | The worker's own login ended. [Log in on the worker](#codex-on-a-worker) again. |
 | `worker 'X' is not a connected lab node` (resume) | Worker disconnected. Reconnect via `kt lab-client …` and retry. |
 | Path-form `add_creature("./creature/")` fails on a remote spawn | The worker can't see that path. Either share the filesystem or `studio.deploy.deploy_creature_to_node(...)` first. |
 

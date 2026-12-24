@@ -55,6 +55,7 @@ store/
     ├── channels.py      ChannelRecordsMixin
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
+    ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
     ├── plugin_state.py                          what plugins keep: keys, and what a fork takes along
     ├── state_rows.py    StateRowsMixin          tells of written rows; which go to a host's copy
     ├── artifacts.py     session-local binary artifacts

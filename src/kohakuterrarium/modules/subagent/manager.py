@@ -25,7 +25,7 @@ from kohakuterrarium.modules.subagent.live import LiveChildrenMixin
 from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
-    fork_tool_context,
+    child_tool_context,
     load_and_wrap_plugins,
     resolve_llm,
 )
@@ -33,6 +33,7 @@ from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import says_yes
 
 logger = get_logger(__name__)
 
@@ -68,6 +69,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         self._on_complete: Callable[[Any], None] | None = None
         self._on_tool_activity: Callable[[str, str, str, str], None] | None = None
+        self.on_note: Callable[[dict[str, Any]], None] | None = None
         self._parent_executor: Any = None
         self._host_agent: Any = None
         self._capture_context: Any = None
@@ -295,6 +297,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
             subagent.on_tool_activity = _forward_activity
 
+        subagent.on_note = self.on_note
+
         known = getattr(self._host_agent, "known_files", None)
         if snapshot is None:
             task = with_note(task, task_note(task, known))
@@ -309,10 +313,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 subagent.working_folder,
                 known,
             )
-            subagent._build_tool_context = (
-                fork_tool_context(builder, subagent)
-                if snapshot is not None
-                else builder
+            subagent._build_tool_context = child_tool_context(
+                builder, subagent, forked=snapshot is not None
             )
 
         if self._session_store:
@@ -356,7 +358,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
     async def spawn_from_event(self, event: SubAgentCallEvent) -> tuple[str, bool]:
         """Spawn from a parsed call while preserving the model's wait intent."""
         task = event.args.get("task", event.args.get("content", ""))
-        is_background = event.args.pop("run_in_background", True)
+        is_background = says_yes(event.args.pop("run_in_background", True))
         job_id = await self.spawn(event.name, task, background=True)
         return job_id, is_background
 

@@ -17,10 +17,11 @@ from kohakuterrarium.builtins.command_words.turn_error import (
 )
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Recorded
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
+    headed,
     model_shown,
     one_line,
     parse_detail,
@@ -107,6 +108,7 @@ class KtuiOutput(BaseOutputModule):
         self._take_held(self._held.keys() - self.view.waiting_ids)
         self.view.processing = True
         self.view.turn_began = time.monotonic()
+        self.view.turn_starts()
         self.view.render("status_on")
         self.shell.refresh()
 
@@ -115,6 +117,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("status_off")
         # direct calls finish inside the turn, so a cell still open now never will
         self.view.render("close_open", say("no result"))
+        self.view.turn_ends()
         self.shell.refresh()
         self.shell.turn_finished(self.view)
 
@@ -124,6 +127,14 @@ class KtuiOutput(BaseOutputModule):
         if self.shell.tool_widgets.handles(event):
             self.shell.tool_widgets.handle(event, self._router, self.view.ui, self)
             self.shell.refresh()
+            return
+        if event.type == "widget" and event.update_target:
+            if event.payload.get("left_open"):
+                self.shell.interactions.goes_on(event.update_target)
+                return
+        said = (event.payload.get("state") or {}).get("said")
+        if event.type == "widget_state" and said:
+            self.shell.interactions.remarked(str(event.update_target), said)
             return
         await render_widget_as_legacy(self, event)
 
@@ -195,6 +206,14 @@ class KtuiOutput(BaseOutputModule):
         self._count_unshown()
         self.shell.refresh()
 
+    def show_open(self) -> None:
+        """What the creature asked the user before this ktui looked."""
+        held = getattr(self.agent, "session_store", None)
+        if (questions := getattr(held, "questions", None)) is None:
+            questions = self.agent.output_router.widgets.questions.open_events()
+        read_at = getattr(held, "questions_at", None)
+        self.shell.interactions.hold(self.view, self._router, questions, read_at)
+
     def on_saved(self, part: Part) -> None:
         """Draws the last turns of a session that was resumed."""
         with self.shell.app.batch():
@@ -216,6 +235,7 @@ class KtuiOutput(BaseOutputModule):
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
+        self.show_open()
         view, running = self.view, self.agent.processing
         before = view.usage
         known = {
@@ -379,8 +399,8 @@ class KtuiOutput(BaseOutputModule):
             case "tool_waiting":
                 job = view.jobs.get(job_id)
                 if job is not None:
-                    job.waiting_for = _waited_for(md)
-                    job.holder = str(md.get("waiting_for") or "")
+                    holder = str(md.get("waiting_for") or "")
+                    job.now(waiting_for=_waited_for(md), holder=holder)
                     view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
@@ -448,8 +468,9 @@ class KtuiOutput(BaseOutputModule):
                     None,
                 )
             case "file_note":
-                note = file_note_line(md["note"]) if md.get("note") else detail
-                view.render("notice", note, "attention", None)
+                note = md.get("note") or {}
+                line = file_note_line(note) if note else detail
+                view.render("notice", line, note_tone(note), None)
             case "session_saved":
                 view.render(
                     "notice", say("This session is saved again."), "muted", None
@@ -463,7 +484,7 @@ class KtuiOutput(BaseOutputModule):
                     md.get("returns_at"),
                     md.get("refusal"),
                 )
-                view.render("error", ": ".join(said))
+                view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")
@@ -544,7 +565,7 @@ def _waited_for(md: dict) -> str:
 
 
 def _took(job: Job | None) -> float:
-    return time.monotonic() - job.started if job is not None else 0.0
+    return job.took() if job is not None else 0.0
 
 
 def _command(md: dict) -> str:

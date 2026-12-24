@@ -5,10 +5,15 @@ import importlib.util
 import inspect
 import sys
 from collections.abc import Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
-from kohakuterrarium.core.config.check.wording import A_MAPPING, wrong_kind
+from kohakuterrarium.core.config.check.wording import (
+    A_MAPPING,
+    did_you_mean,
+    wrong_kind,
+)
+from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import (
     ensure_module_importable,
     package_for_module,
@@ -41,6 +46,51 @@ def _as_taken(cls: Any, options: dict[str, Any]) -> dict[str, Any]:
     named = {key: value for key, value in options.items() if key in taken}
     rest = {key: value for key, value in options.items() if key not in taken}
     return {**named, "options": rest} if rest else named
+
+
+def _is_part(name: str | None, module_path: str) -> bool:
+    """Whether ``name`` is the dotted ``module_path`` or a package it lies in."""
+    return bool(name) and f"{module_path}.".startswith(f"{name}.")
+
+
+def _written_as_file(module_path: str) -> str:
+    """The dotted name for a ``module`` that is written as a path, or ``""``."""
+    if "/" not in module_path and "\\" not in module_path:
+        return ""
+    parts = PurePosixPath(module_path.replace("\\", "/").removesuffix(".py")).parts
+    return ".".join(part for part in parts if part not in (".", "..", "/"))
+
+
+def _needs(module_path: str, error: ModuleNotFoundError) -> str:
+    """The sentence about a library that the code of ``module_path`` imports."""
+    return (
+        f"{module_path} needs the Python module '{error.name}', which is not "
+        "installed. Install its library; a package names it under "
+        "`python_dependencies` in its kohaku.yaml"
+    )
+
+
+def _why_not_imported(module_path: str, error: ImportError) -> str:
+    if not isinstance(error, ModuleNotFoundError):
+        return f"Cannot import package '{module_path}': {error}"
+    if not _is_part(error.name, module_path):
+        return _needs(module_path, error)
+    package = package_for_module(module_path)
+    if package is None:
+        return (
+            f"Cannot import package '{module_path}'. Make sure it's installed: {error}"
+        )
+    root = get_package_root(package)
+    return f"There is no Python module '{error.name}' in {root}"
+
+
+def _classes_of(module: Any) -> list[str]:
+    """The classes that a module defines itself."""
+    return [
+        name
+        for name, value in vars(module).items()
+        if isinstance(value, type) and value.__module__ == module.__name__
+    ]
 
 
 class CodeLeftOutError(ModuleLoadError):
@@ -130,6 +180,8 @@ class ModuleLoader:
                     raise ModuleLoadError(f"Unknown module type: {module_type}")
         except ModuleLoadError:
             raise
+        except ModuleNotFoundError as e:
+            raise ModuleLoadError(_needs(module_path, e)) from e
         except Exception as e:
             raise ModuleLoadError(
                 f"Failed to load {class_name} from {module_path}: {e}"
@@ -201,6 +253,7 @@ class ModuleLoader:
         if not hasattr(module, class_name):
             raise ModuleLoadError(
                 f"Class '{class_name}' not found in module {rel_path}"
+                f"{did_you_mean(class_name, _classes_of(module))}"
             )
 
         cls = getattr(module, class_name)
@@ -281,17 +334,19 @@ class ModuleLoader:
 
     def _load_from_package(self, module_path: str, class_name: str) -> type:
         """Load class from installed package."""
+        if dotted := _written_as_file(module_path):
+            raise ModuleLoadError(
+                f"`module` in a package is a dotted name, not a file: write {dotted}"
+            )
         try:
             module = self._import_package_module(module_path)
         except ImportError as e:
-            raise ModuleLoadError(
-                f"Cannot import package '{module_path}'. "
-                f"Make sure it's installed: {e}"
-            ) from e
+            raise ModuleLoadError(_why_not_imported(module_path, e)) from e
 
         if not hasattr(module, class_name):
             raise ModuleLoadError(
                 f"Class '{class_name}' not found in package {module_path}"
+                f"{did_you_mean(class_name, _classes_of(module))}"
             )
 
         cls = getattr(module, class_name)
@@ -304,13 +359,20 @@ class ModuleLoader:
 
     @staticmethod
     def _import_package_module(module_path: str) -> Any:
-        """Import a dotted module, retrying once after locating its installed package."""
+        """Import a dotted module, retrying once after locating its installed package.
+
+        A folder of the same name in the working directory does not hide the package.
+        """
         try:
             return importlib.import_module(module_path)
         except ModuleNotFoundError as e:
-            top = module_path.split(".", 1)[0]
-            if e.name != top or not ensure_module_importable(module_path):
+            if not _is_part(e.name, module_path) or not ensure_module_importable(
+                module_path
+            ):
                 raise
+            top = module_path.split(".", 1)[0]
+            if getattr(sys.modules.get(top), "__file__", None) is None:
+                sys.modules.pop(top, None)
             importlib.invalidate_caches()
             return importlib.import_module(module_path)
 

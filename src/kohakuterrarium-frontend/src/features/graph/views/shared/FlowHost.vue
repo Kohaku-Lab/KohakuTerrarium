@@ -1,6 +1,6 @@
 <template>
-  <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown" @dragstart="onNativeDrag" @pointerdown.capture="answered = false">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+  <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown" @dragstart="onNativeDrag" @pointerdown.capture="onPress">
+    <VueFlow :id="flowId" :nodes="shownNodes" :edges="shownEdges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
       <template #zoom-pane><slot name="zoom" /></template>
       <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
       <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
@@ -36,6 +36,7 @@ import { GEM } from "@/design/format/colors"
 import { shownStatus } from "@/features/graph/graphTheme"
 import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
+import { useElements } from "@/features/graph/views/shared/useElements"
 import { usePinch } from "@/features/graph/views/shared/usePinch"
 import { useTyping } from "@/features/graph/views/shared/useTyping"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
@@ -63,7 +64,8 @@ const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-sea
 
 const { t } = useI18n()
 const theme = useThemeStore()
-const { fitView, getNodes, getViewport, project, screenToFlowCoordinate, setViewport, viewport } = useVueFlow(props.flowId)
+const { findEdge, findNode, fitView, getNodes, getViewport, project, screenToFlowCoordinate, setViewport, viewport } = useVueFlow(props.flowId)
+const { shownNodes, shownEdges } = useElements({ nodes: () => props.nodes, edges: () => props.edges, findNode, findEdge })
 const edgeTypes = { graph: markRaw(GraphEdge) }
 
 // SVG presentation attributes cannot read CSS variables, so the warm-scale values are passed directly.
@@ -87,6 +89,7 @@ useTyping({ el: rootEl, size: canvasSize, open: keyboard.isOpen, getViewport, se
 let resizeObserver = null
 let refitTimer = null
 onMounted(() => {
+  if (rootEl.value && !keyboard.isOpen.value) props.view.setViewportSize(rootEl.value.clientWidth, rootEl.value.clientHeight)
   if (typeof ResizeObserver === "undefined" || !rootEl.value) return
   resizeObserver = new ResizeObserver(([entry]) => {
     canvasSize.value = { width: entry.contentRect.width, height: entry.contentRect.height }
@@ -112,33 +115,51 @@ const sameViewport = (a, b) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 
 // A drag publishes live positions to the view store, so backdrops and edges follow it
 // and a status refresh mid-drag re-renders the node where the pointer has it.
 let drag = null
+// Where the pointer came down. A drag begins only some way from there, for a finger farther than for a mouse.
+let pressed = null
+
+function onPress(event) {
+  answered = false
+  pressed = { x: event.clientX, y: event.clientY }
+}
+
+/** How far the pointer had gone from where it took the node when the drag began, in canvas units. */
+function slipOf(event) {
+  const at = event?.touches?.[0] || event
+  const { zoom } = viewport.value
+  return pressed && at ? { x: (at.clientX - pressed.x) / zoom, y: (at.clientY - pressed.y) / zoom } : { x: 0, y: 0 }
+}
 
 function groupMembers(node) {
   const g = node.data?.group
   return g ? [...g.creatureIds, ...g.channelIds, ...(g.extraIds || [])] : []
 }
 
-function onNodeDragStart({ node }) {
+function onNodeDragStart({ node, event }) {
   const at = new Map(props.nodes.map((n) => [n.id, n.position]))
   const members = node.type === "group" ? groupMembers(node).filter((id) => at.has(id)) : []
-  drag = { id: node.id, origin: { ...node.position }, members: members.map((id) => [id, { ...at.get(id) }]) }
+  drag = { id: node.id, origin: { ...node.position }, slip: slipOf(event), members: members.map((id) => [id, { ...at.get(id) }]) }
 }
 
 function dragTargets(node) {
   if (!drag || drag.id !== node.id) return {}
-  if (!drag.members.length) return node.type === "group" ? {} : { [node.id]: { x: node.position.x, y: node.position.y } }
-  const dx = node.position.x - drag.origin.x
-  const dy = node.position.y - drag.origin.y
+  const { origin, slip } = drag
+  if (!drag.members.length) return node.type === "group" ? {} : { [node.id]: { x: node.position.x + slip.x, y: node.position.y + slip.y } }
+  const dx = node.position.x - origin.x + slip.x
+  const dy = node.position.y - origin.y + slip.y
   return Object.fromEntries(drag.members.map(([id, p]) => [id, { x: p.x + dx, y: p.y + dy }]))
 }
 
+// Where the drag has brought its nodes. Read once per step: Vue Flow then holds the places given here, not its own.
+let brought = {}
 function onNodeDrag({ node }) {
-  props.view.setDragPositions(dragTargets(node))
+  brought = dragTargets(node)
+  props.view.setDragPositions(brought)
 }
 
-function onNodeDragStop({ node }) {
-  const final = dragTargets(node)
-  if (Object.keys(final).length) props.view.rememberPositions(final)
+function onNodeDragStop() {
+  if (Object.keys(brought).length) props.view.rememberPositions(brought)
+  brought = {}
   props.view.setDragPositions(null)
   drag = null
 }

@@ -28,6 +28,7 @@ from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.locations import is_entry
 from kohakuterrarium.packages.locations import is_local_project
+from kohakuterrarium.packages.locations import is_package_name
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.locations import remove_link
 from kohakuterrarium.packages.locations import write_link
@@ -50,6 +51,13 @@ def _check_deps_policy(deps: str) -> None:
         raise PackageError(
             f"Unknown deps policy: {deps!r} (expected one of {DEP_POLICIES})"
         )
+
+
+def _checked_name(name: str) -> str:
+    """``name`` when a package can be installed under it."""
+    if not is_package_name(str(name)):
+        raise PackageError(f"{str(name)!r} cannot be the name of a package")
+    return name
 
 
 def ensure(spec: str, *, deps: str = "auto") -> str:
@@ -232,7 +240,7 @@ def install_package(
     else:
         raise ValueError(
             f"Cannot install from: {hide_logins(source)}. "
-            "Provide a git URL or local directory path."
+            "Give @name for the marketplace, a git address, or a folder."
         )
 
 
@@ -391,7 +399,7 @@ def update_package(name: str, *, deps: str = "auto") -> str:
     try:
         git_backend.pull_repo(target)
     except RuntimeError as e:
-        raise PackageError(f"Git pull failed for {name}: {e}") from e
+        raise PackageError(str(e)) from e
 
     _validate_package(target, name)
     _install_python_deps(target, deps=deps)
@@ -474,7 +482,7 @@ def _install_from_git(
         contract cross-backend without per-backend "is this the same
         ref?" probing.
     """
-    name = name_override or _repo_name(url)
+    name = _checked_name(name_override or _repo_name(url))
     target = _packages_dir() / name
 
     if target.exists():
@@ -646,7 +654,7 @@ def _install_from_local(
     A folder that lies where the package is installed is used as it is.
     """
     manifest = _load_manifest(source)
-    name = name_override or manifest.get("name", source.name)
+    name = _checked_name(name_override or manifest.get("name", source.name))
     target = _packages_dir() / name
 
     if _is_same_folder(source, target):

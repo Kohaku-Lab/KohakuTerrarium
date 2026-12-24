@@ -2,8 +2,8 @@
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab-touch">
     <TouchHeader root>
       <template #title>
-        <div class="flex-1 min-w-0 flex items-center gap-2 pl-2.5">
-          <BrandMark class="w-[30px] h-[30px] rounded-full shrink-0" />
+        <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
+          <BrandMark class="round-left w-[30px] h-[30px] rounded-full shrink-0" />
           <span class="flex-1 min-w-0 h-[26px] overflow-hidden flex flex-wrap"
             ><span class="w-0 h-[26px]" />
             <h1 class="text-[17px] leading-[26px] font-semibold whitespace-nowrap" data-test="lab-brand"><span class="text-[var(--kt-color-amber)]">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1></span
@@ -18,14 +18,14 @@
 
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-      <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
-      <div v-if="sessions.length" class="px-3 py-3 empty:hidden"><ConnectLine /></div>
+      <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
+      <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <EarlyRows touch />
-      <template v-if="items.length">
-        <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
-        <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
+      <template v-if="open.length">
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
+        <WaitingRow v-for="item in open" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
       <template v-if="sessions.length">
@@ -41,7 +41,7 @@
       <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })" />
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
-      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t("sessions.noSaved") }}</p>
+      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t(recent.error.value ? "sessions.failedTitle" : "sessions.noSaved") }}</p>
       <div v-for="r in settled ? saved : []" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
@@ -64,7 +64,7 @@
       <div class="h-3" />
     </div>
 
-    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-3 py-2">
+    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 py-2">
       <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" data-control="session.new" @click="$emit('new', null)">
         <span class="flex-1 min-w-0 leading-snug line-clamp-2">{{ t("touch.lab.start") }}</span>
         <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>
@@ -77,12 +77,13 @@
 </template>
 
 <script setup>
-import { computed, inject, ref } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
 import SitePopover from "@/features/cluster/SitePopover.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
+import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import AwayRows from "@/features/lab/touch/AwayRows.vue"
 import LabCap from "@/features/lab/touch/LabCap.vue"
@@ -141,24 +142,31 @@ const projects = useProjectsStore()
 const waiting = useWaiting()
 const go = inject(GO, tabs.openTab)
 
+const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
+
 const items = waiting.items
+const open = waiting.all
 // Who waits stands above the sessions: shown later, it would move them under a finger.
 const ready = computed(() => conversations.runningKnown || conversations.rows.length > 0)
 // The same for the sessions below the projects.
 const settled = computed(() => projects.loaded || !!projects.error)
+// Asked for together with the sessions, since the list waits for both.
+onMounted(() => projects.startPolling())
+onBeforeUnmount(() => projects.stopPolling())
 const { line } = useIndexReading(() => !ready.value || !settled.value || props.recent.loading.value)
 const sitesOpen = ref(false)
 const moreId = ref(null)
 const readingKey = ref("")
 const reading = computed(() => items.value.find((item) => item.key === readingKey.value) || null)
-const sessions = computed(() => props.bench.sessions.value)
+const sessions = useUsedOrder(
+  () => props.bench.sessions.value,
+  (s) => rowOf(s.id)?.last_active,
+)
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
 const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)).slice(0, SAVED_SHOWN))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
-
-const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
 
 /** Every saved session, or those of one project. */
 const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-sessions", project })

@@ -26,13 +26,6 @@ describe("orthogonal routes", () => {
     ])
   })
 
-  it("shifts attach points by the offset but never off the node", () => {
-    const shifted = orthogonalRoute(box(0, 0), box(300, 0), 10)
-    expect(shifted[0].y).toBe(30)
-    const clamped = orthogonalRoute(box(0, 0), box(300, 0), 500)
-    expect(clamped[0].y).toBe(34)
-  })
-
   it("draws rounded corners and finds the halfway point along the route", () => {
     const points = [
       { x: 0, y: 0 },

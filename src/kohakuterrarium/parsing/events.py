@@ -16,11 +16,15 @@ class TextEvent:
 
 @dataclass
 class ToolCallEvent:
-    """Represent a parsed tool call and its original block content."""
+    """Represent a parsed tool call and its original block content.
+
+    With a ``fault`` the call is answered with that text and does not run.
+    """
 
     name: str
     args: dict[str, Any] = field(default_factory=dict)
     raw: str = ""
+    fault: str = ""
 
     def __repr__(self) -> str:
         return f"ToolCallEvent(name={self.name!r}, args={self.args})"
@@ -28,11 +32,15 @@ class ToolCallEvent:
 
 @dataclass
 class SubAgentCallEvent:
-    """Represent a parsed sub-agent call and its original block content."""
+    """Represent a parsed sub-agent call and its original block content.
+
+    With a ``fault`` the call is answered with that text and does not run.
+    """
 
     name: str
     args: dict[str, Any] = field(default_factory=dict)
     raw: str = ""
+    fault: str = ""
 
     def __repr__(self) -> str:
         return f"SubAgentCallEvent(name={self.name!r}, args={self.args})"

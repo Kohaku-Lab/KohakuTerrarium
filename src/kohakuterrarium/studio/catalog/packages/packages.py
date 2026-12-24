@@ -11,9 +11,11 @@ import yaml
 
 from kohakuterrarium.packages.locations import packages_dir as _locations_packages_dir
 from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import list_packages, missing_packages
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.secrets import hide_logins
 
+told_apart = deferred("kohakuterrarium.utils.refusal:told_apart")
 can_update = deferred("kohakuterrarium.packages.install:can_update")
 head_commit = deferred("kohakuterrarium.packages.git_backend:head_commit")
 installs_again = deferred("kohakuterrarium.packages.install:installs_again")
@@ -29,6 +31,11 @@ invalidate_scan_caches = deferred(
 def list_installed_packages() -> list[dict]:
     """Return installed package manifests through the Studio catalog boundary."""
     return list_packages()
+
+
+def list_missing_packages() -> list[dict]:
+    """The packages that are links to a folder that is not there."""
+    return missing_packages()
 
 
 def packages_dir() -> Path:
@@ -54,6 +61,12 @@ def install_package_op(
     )
     invalidate_scan_caches()
     return name
+
+
+def install_failed(error: Exception) -> str:
+    """What to tell of a failed install; one that a server refused says so itself."""
+    text = hide_logins(str(error))
+    return text if told_apart(text) else f"Install failed: {text}"
 
 
 def uninstall_package_op(name: str) -> bool:

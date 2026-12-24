@@ -131,9 +131,9 @@ async def _teams_of(
 async def join_channels(
     service: "MultiNodeTerrariumService", graph_ids: Iterable[str]
 ) -> None:
-    """Pass the channels that members of one saved team share between them again."""
+    """Have the parts of one team hear each other on the channels they share."""
     for failure in await _join(service, await gather_parts(service, graph_ids)):
-        logger.warning("a channel of a resumed team is not heard", reason=failure)
+        logger.warning("a channel of a team is not heard", reason=failure)
 
 
 async def _join(service: "MultiNodeTerrariumService", group: list[Part]) -> list[str]:
@@ -254,7 +254,7 @@ async def _hear_no_more(
     """Drop the graphs of a machine that do not hear a channel others there hear.
 
     The machine follows a graph that merged or split by its old id: that one is only
-    forgotten here.
+    forgotten here when the machine cannot be told.
     """
     hear, known = {part["graph_id"] for part in hears}, hearing(service, key)
     if not hear <= known:
@@ -268,10 +268,10 @@ async def _hear_no_more(
     waits = any(one.subscription == key for one in service._record.unheard)
     subscribed = not waits and hear <= service._cross_subs.get(key, frozenset())
     for graph_id in sorted(known - hear):
-        if graph_id not in runs:
-            stop_hearing(service, key, graph_id)
-        elif subscribed:
+        if subscribed:
             await unsubscribe(service, key, graph_id)
+        elif graph_id not in runs:
+            stop_hearing(service, key, graph_id)
 
 
 def _cut_links(service: "MultiNodeTerrariumService", settled: Settled) -> None:

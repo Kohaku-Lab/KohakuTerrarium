@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium.cli.installs import several_lines, update_lines
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
     FeedError,
@@ -36,6 +36,7 @@ from kohakuterrarium.launcher.update_runner import (
     rollback,
     run_update,
 )
+from kohakuterrarium.utils.container import in_container
 
 
 def _print(line: str) -> None:
@@ -80,6 +81,14 @@ def _tell_other_ways(version: str) -> int:
         "KT {version} was not installed by its own installer, so it does not "
         "update itself."
     )
+    if in_container():
+        _print(
+            say(
+                "KT runs in a container here. To update it, get the new image and make "
+                "the container again with the same volume, which holds the data."
+            )
+        )
+        return 2
     _print(say(own, version=version))
     _print(say("Update it the way you installed it:"))
     _print("  pip install -U kohakuterrarium")
@@ -92,7 +101,7 @@ def _check(current: str) -> int:
     """Print the newest version; 0 when it is newer, 1 when it runs already, 2 unknown."""
     result = probe_only()
     if not result.ok:
-        _print(f"kt self-update: probe failed — {result.error}")
+        _print(f"kt self-update: probe failed — {reason(result.error)}")
         return 2
     _print(f"kt self-update: current={current}; latest={result.version}")
     return 0 if result.skipped_reason != "up-to-date" else 1
@@ -138,7 +147,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
         try:
             target = resolve_feed(cfg, force_refresh=True)
         except FeedError as e:
-            _print(f"kt self-update: dry-run resolution failed — {e}")
+            _print(f"kt self-update: dry-run resolution failed — {reason(e)}")
             return 2
         ptr = read_active_pointer()
         active = ptr.version if ptr else "<none>"
@@ -148,9 +157,9 @@ def self_update_cli(args: argparse.Namespace) -> int:
         )
         return 0
 
-    result = run_update()
+    result = run_update(ahead=True)
     if not result.ok:
-        _print(f"kt self-update: failed — {result.error}")
+        _print(f"kt self-update: failed — {reason(result.error)}")
         return 1
     if result.skipped_reason == "up-to-date":
         _print(f"kt self-update: already on {result.version}; no change")

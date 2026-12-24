@@ -11,6 +11,7 @@ from kohakuterrarium.core.config.words import LANGUAGES, in_all_languages
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.trigger import TimerTrigger
 from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 BUILDS_ON_BASE = "base_config: ./base\n"
@@ -274,3 +275,86 @@ def test_empty_blocks_and_slips_of_a_recipe_load(tmp_path):
     assert recipe.channels == []
     slip, send = recipe.notes
     assert "`channels`" in slip and "`can_send`" in send
+
+
+MEMBER = "{name: %s, tool_format: bracket, input: {type: none}, output: {type: none}%s}"
+
+
+def _recipe(folder, first, second="", more=""):
+    path = folder / "terrarium.yaml"
+    path.write_text(
+        f"terrarium:\n  creatures:\n    - {MEMBER % ('ann', first)}\n"
+        f"    - {MEMBER % ('ben', second)}\n  channels: {{tasks: To do}}\n{more}",
+        encoding="utf-8",
+    )
+    return path
+
+
+# What a member of the team asks for, and what the sentence must name.
+@pytest.mark.parametrize(
+    ("first", "named"),
+    [
+        ("channels: {listen: [taks]}", ["`creatures.ann.channels.listen`", "taks"]),
+        ("channels: {can_send: [news]}", ["`creatures.ann.channels.can_send`", "news"]),
+        ("output_wiring: [bem]", ["ann", "bem"]),
+        ("output_wiring: [{to: nobody}]", ["ann", "nobody"]),
+        ("output_wiring: [root]", ["ann", "root"]),
+    ],
+)
+async def test_what_a_recipe_connects_to_nothing_is_noted_and_runs(
+    tmp_path, first, named
+):
+    path = _recipe(tmp_path, f", {first}")
+    async with Terrarium() as engine:
+        await engine.apply_recipe(path, llm=ScriptedLLM(["ok"]), start=False)
+        told = [
+            note
+            for creature in engine.list_creatures()
+            for note in creature.get_status()["config_notes"]
+        ]
+        [note] = told
+        assert note["of_recipe"] and note["text"].startswith(str(path))
+        assert note["said"]["zh-TW"] != note["text"]
+        assert all(name in note["text"] for name in named)
+        _said_everywhere(note["text"], str(path), *named)
+
+
+async def test_what_a_recipe_connects_well_gets_no_note(tmp_path):
+    """Channels nobody declares but every team has, and wires to creatures of it."""
+    path = _recipe(
+        tmp_path,
+        ", channels: {listen: [tasks, ben], can_send: [report_to_root, ben]},"
+        " output_wiring: [ben, root]",
+        ", channels: {listen: [tasks]}, output_wiring: [{to: ann}]",
+        "  root: {tool_format: bracket, input: {type: none}, output: {type: none}}\n",
+    )
+    async with Terrarium() as engine:
+        llm = ScriptedLLM(["ok"])
+        graph = await engine.apply_recipe(path, llm=llm, start=False)
+        assert [c.config_notes for c in engine.list_creatures()] == [[], [], []]
+
+        # A recipe that joins the session may use what is there already.
+        late = tmp_path / "late"
+        late.mkdir()
+        text = "terrarium:\n  creatures:\n    - %s\n"
+        own = ", channels: {listen: [tasks]}, output_wiring: [ann, rooot]"
+        (late / "terrarium.yaml").write_text(text % (MEMBER % ("eve", own)), "utf-8")
+        await engine.apply_recipe(late, graph=graph, llm=llm, start=False)
+        [note] = engine.get_creature("eve").config_notes
+        _said_everywhere(note, str(late), "eve", "rooot", "root")
+
+
+def test_another_name_for_the_root_is_noted(tmp_path):
+    path = _recipe(tmp_path, "", "", "  root: {name: boss}\n")
+    [note] = load_terrarium_config(path).notes
+    assert "`root.name`" in note
+    _said_everywhere(note, str(path))
+
+
+async def test_a_name_that_two_members_have_is_told_everywhere(tmp_path):
+    path = _recipe(tmp_path, "")
+    path.write_text(path.read_text("utf-8").replace("name: ann", "name: ben"), "utf-8")
+    async with Terrarium() as engine:
+        with pytest.raises(ValueError) as told:
+            await engine.apply_recipe(path, start=False)
+    _said_everywhere(str(told.value), "ben")

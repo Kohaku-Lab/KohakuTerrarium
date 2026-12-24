@@ -114,12 +114,12 @@ WORDS = {
         "  ←→ 선택 · enter 열기 · ↑ 입력란으로",
         "  ←→ wählen · enter öffnet · ↑ zur Eingabe",
     ),
-    "{name} joined · @{name} or ↓": (
-        "{name} 加入了 · @{name} 或 ↓",
-        "{name} 加入了 · @{name} 或 ↓",
-        "{name} が参加しました · @{name} か ↓",
-        "{name} 참가 · @{name} 또는 ↓",
-        "{name} ist dazugekommen · @{name} oder ↓",
+    "{name} joined · @{name} or alt+↓": (
+        "{name} 加入了 · @{name} 或 alt+↓",
+        "{name} 加入了 · @{name} 或 alt+↓",
+        "{name} が参加しました · @{name} か alt+↓",
+        "{name} 참가 · @{name} 또는 alt+↓",
+        "{name} ist dazugekommen · @{name} oder alt+↓",
     ),
     "{name} left": (
         "{name} 離開了",
@@ -242,12 +242,19 @@ WORDS = {
         "이전 턴 {turns}개는 표시하지 않음",
         "{turns} ältere Durchgänge nicht gezeigt",
     ),
-    "/older (or a click, or ctrl+↑ then l) loads more · /export saves all": (
-        "/older（或點一下，或 ctrl+↑ 再按 l）載入更多 · /export 儲存全部",
-        "/older（或点一下，或 ctrl+↑ 再按 l）加载更多 · /export 保存全部",
-        "/older（クリック、または ctrl+↑ のあと l）でさらに読み込み · /export で全部を保存",
-        "/older(또는 클릭, 또는 ctrl+↑ 후 l)로 더 불러오기 · /export로 전체 저장",
-        "/older (oder ein Klick, oder ctrl+↑, dann l) lädt mehr · /export speichert alles",
+    "/older (or a click) loads more, /older all everything": (
+        "/older（或點一下）載入更多，/older all 載入全部",
+        "/older（或点一下）加载更多，/older all 加载全部",
+        "/older（またはクリック）でさらに、/older all で全部を読み込み",
+        "/older(또는 클릭)로 더, /older all로 전부 불러오기",
+        "/older (oder ein Klick) lädt mehr, /older all alles",
+    ),
+    "ctrl+f finds only what is loaded here": (
+        "ctrl+f 只找得到已載入的內容",
+        "ctrl+f 只找得到已加载的内容",
+        "ctrl+f はここに読み込んだ内容だけを検索します",
+        "ctrl+f는 여기에 불러온 내용만 찾습니다",
+        "ctrl+f findet nur, was hier geladen ist",
     ),
     "no older turns than these": (
         "沒有更早的回合了",
@@ -292,6 +299,27 @@ WORDS = {
         "ab hier fortgesetzt",
     ),
     # a turn and its calls
+    "took {time}": (
+        "用時 {time}",
+        "用时 {time}",
+        "所要時間 {time}",
+        "{time} 걸림",
+        "hat {time} gedauert",
+    ),
+    "{file}, {n} more file": (
+        "{file}，還有 {n} 個檔案",
+        "{file}，还有 {n} 个文件",
+        "{file}、ほか {n} ファイル",
+        "{file} 외 파일 {n}개",
+        "{file}, {n} weitere Datei",
+    ),
+    "{file}, {n} more files": (
+        "{file}，還有 {n} 個檔案",
+        "{file}，还有 {n} 个文件",
+        "{file}、ほか {n} ファイル",
+        "{file} 외 파일 {n}개",
+        "{file}, {n} weitere Dateien",
+    ),
     "no result": ("沒有結果", "没有结果", "結果なし", "결과 없음", "kein Ergebnis"),
     "no result recorded": (
         "沒有記錄到結果",
@@ -380,12 +408,12 @@ WORDS = {
     "event": ("事件", "事件", "イベント", "이벤트", "Ereignis"),
     "trigger": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "direct": ("直接", "直接", "直接", "직접", "direkt"),
-    "⏵ {name}  {detail} · running in background (ctrl+b)": (
-        "⏵ {name}  {detail} · 在背景執行（ctrl+b）",
-        "⏵ {name}  {detail} · 在后台运行（ctrl+b）",
-        "⏵ {name}  {detail} · バックグラウンドで実行中（ctrl+b）",
-        "⏵ {name}  {detail} · 백그라운드에서 실행 중(ctrl+b)",
-        "⏵ {name}  {detail} · läuft im Hintergrund (ctrl+b)",
+    "⏵ {name}  {detail} · in the background (ctrl+b)": (
+        "⏵ {name}  {detail} · 在背景（ctrl+b）",
+        "⏵ {name}  {detail} · 在后台（ctrl+b）",
+        "⏵ {name}  {detail} · バックグラウンド（ctrl+b）",
+        "⏵ {name}  {detail} · 백그라운드(ctrl+b)",
+        "⏵ {name}  {detail} · im Hintergrund (ctrl+b)",
     ),
     "moved to the background (ctrl+b)": (
         "已移到背景（ctrl+b）",
@@ -765,12 +793,12 @@ WORDS = {
     # the panels
     "Chats": ("對話", "对话", "チャット", "채팅", "Chats"),
     "Running": ("執行中", "运行中", "実行中", "실행 중", "Läuft"),
-    "nothing runs": (
-        "沒有在執行的",
-        "没有在运行的",
-        "何も動いていません",
-        "실행 중인 것 없음",
-        "nichts läuft",
+    "no tool or sub-agent is running": (
+        "沒有工具或子代理在執行",
+        "没有工具或子智能体在运行",
+        "動いているツールもサブエージェントもありません",
+        "실행 중인 도구나 하위 에이전트 없음",
+        "kein Werkzeug und kein Sub-Agent läuft",
     ),
     "{running} running": (
         "{running} 個執行中",
@@ -1147,4 +1175,46 @@ WORDS = {
         "ein Fehler ist aufgetreten",
     ),
     "skipped": ("已略過", "已跳过", "スキップ", "건너뜀", "übersprungen"),
+    "send a sticker": (
+        "傳送貼圖",
+        "发送贴纸",
+        "スタンプを送る",
+        "스티커 보내기",
+        "einen Sticker senden",
+    ),
+    "Stickers": (
+        "貼圖",
+        "贴纸",
+        "スタンプ",
+        "스티커",
+        "Sticker",
+    ),
+    "no sticker fits these words": (
+        "沒有符合的貼圖",
+        "没有匹配的贴纸",
+        "合うスタンプがありません",
+        "맞는 스티커가 없음",
+        "kein Sticker passt zu diesen Worten",
+    ),
+    "Download the KT stickers ({size})?": (
+        "要下載 KT 的貼圖嗎（{size}）？",
+        "要下载 KT 的贴纸吗（{size}）？",
+        "KT のスタンプをダウンロードしますか（{size}）？",
+        "KT 스티커를 다운로드할까요({size})?",
+        "KT-Sticker herunterladen ({size})?",
+    ),
+    "the stickers cannot be reached right now, try again later": (
+        "目前連不到貼圖，請稍後再試",
+        "目前连不到贴纸，请稍后再试",
+        "いまはスタンプを取得できません。あとでもう一度お試しください",
+        "지금은 스티커를 받을 수 없습니다. 나중에 다시 시도하세요",
+        "die Sticker sind gerade nicht erreichbar, bitte später noch einmal versuchen",
+    ),
+    "the stickers were not downloaded: {why}": (
+        "貼圖沒有下載完成：{why}",
+        "贴纸没有下载完成：{why}",
+        "スタンプをダウンロードできませんでした: {why}",
+        "스티커를 다운로드하지 못함: {why}",
+        "die Sticker wurden nicht heruntergeladen: {why}",
+    ),
 }

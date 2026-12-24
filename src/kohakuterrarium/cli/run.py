@@ -15,7 +15,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.builtins.prompt_line import prompt_line
@@ -25,7 +25,7 @@ from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
     PipedRun,
-    WaitNotes,
+    TaskNotes,
     open_engine_commands,
     read_lines,
     stdin_is_piped,
@@ -37,12 +37,15 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
+from kohakuterrarium.cli.task_notes import TaskNotes
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import check_picked_model, choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
+from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
@@ -162,16 +165,16 @@ def run_agent_cli(
         tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if not path.exists():
-        print(say("There is nothing at {path}.", path=agent_path))
+        print(say("There is nothing at {path}.", path=agent_path), file=sys.stderr)
         tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if task is not None:
         refusal = _task_refusal(task, str(path), io_mode)
         if refusal:
-            _print_error(refusal, sys.stderr)
+            _print_error(refusal)
             return 2
     elif task_foreground:
-        _print_error("--task-foreground needs --task or --task-file", sys.stderr)
+        _print_error("--task-foreground needs --task or --task-file")
         return 2
 
     try:
@@ -198,7 +201,7 @@ def run_agent_cli(
         print(say("\nInterrupted"))
         return 0
     except Exception as exc:
-        _print_error(exc, sys.stderr if task is not None else sys.stdout)
+        _print_error(exc)
         if log_stderr != "on":
             # it is on the terminal already; the log file gets the traceback too
             disable_stderr_logging()
@@ -206,8 +209,8 @@ def run_agent_cli(
         return 1
 
 
-def _print_error(error: object, to: TextIO | None = None) -> None:
-    print(say("Error: {error}", error=reason(error)), file=to)
+def _print_error(error: object) -> None:
+    print(say("Error: {error}", error=reason(error)), file=sys.stderr)
 
 
 def _warn(text: str) -> None:
@@ -221,7 +224,7 @@ def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
         return "--task needs a non-empty task"
     if io_mode in ("cli", "tui", "ktui"):
         return f"--task runs without a terminal surface; drop --mode {io_mode}"
-    if _looks_like_recipe(path):
+    if is_recipe(path):
         return "--task runs a single creature, not a recipe"
     return ""
 
@@ -268,7 +271,7 @@ async def _run_task(
         return 0
     if result.status == "timeout":
         limit = "No answer within {seconds} s (--task-timeout)."
-        _print_error(say(limit, seconds=f"{timeout or 0:g}"), sys.stderr)
+        _print_error(say(limit, seconds=f"{timeout or 0:g}"))
         return TASK_TIMED_OUT
     kind, text = said_error(
         "",
@@ -276,7 +279,7 @@ async def _run_task(
         refusal=result.error_details.get("refusal"),
         script=True,
     )
-    _print_error(f"{kind}\n{text}" if kind else text, sys.stderr)
+    _print_error(f"{kind}\n{text}" if kind else text)
     return TASK_FAILED
 
 
@@ -343,14 +346,13 @@ async def _run(
     from kohakuterrarium.studio.identity.drive_settings import (
         settings as drive_settings,
     )
-    from kohakuterrarium.terrarium.config import load_terrarium_config
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
     register_group_hooks()
     if task is not None:
         wait_only_if_set()
     pwd = str(Path.cwd())
-    is_recipe = _looks_like_recipe(agent_path)
+    from_recipe = is_recipe(agent_path)
     on_screen = io_mode in ("cli", "tui", "ktui")
     approvals = TerminalApprovals(io_mode)
     choose_login_of(llm)
@@ -374,7 +376,7 @@ async def _run(
         store: SessionStore | None = None
         focus_creature_id = ""
 
-        if is_recipe:
+        if from_recipe:
             cfg = load_terrarium_config(agent_path)
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
@@ -423,13 +425,17 @@ async def _run(
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
                 # Piped lines are all there at once: read them when the team is complete.
-                start=not (on_screen or piped or plain),
+                # A task starts below, when its notes have somebody who prints them.
+                start=not (on_screen or piped or plain or task is not None),
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
+            if task is not None:
+                creature.agent.output_router.add_secondary(TaskNotes())
+                await engine.start(focus_creature_id)
             if plain:
                 talk_plainly(creature.agent)
             if piped:
@@ -452,7 +458,7 @@ async def _run(
                 )
 
         await approvals.apply_to_graph(engine, graph_id)
-        if is_recipe and (talk or on_screen):
+        if from_recipe and (talk or on_screen):
             if piped:
                 waiting_members = member_ids
             else:
@@ -473,9 +479,8 @@ async def _run(
         if store is not None:
             run_end.ready(engine, graph_id)
         if io_mode != "ktui":
-            for member in engine.list_creatures():
-                for note in getattr(member.agent, "config_notes", ()):
-                    _warn(reason(note))
+            for note in notes_of_team(engine.list_creatures()):
+                _warn(reason(note))
             prompt_line.again()
         if only_errors and (
             task is not None
@@ -496,7 +501,7 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
-                agent.output_router.add_secondary(WaitNotes())
+                agent.output_router.add_secondary(TaskNotes())
                 return await _run_task(agent, task, task_timeout, task_background_wait)
             if piped_run is not None:
                 return await piped_run.wait()
@@ -640,25 +645,6 @@ async def _apply_cli_topology(
                     error=str(exc),
                     exc_info=True,
                 )
-
-
-def _looks_like_recipe(path: str) -> bool:
-    """Return whether a path appears to describe a terrarium recipe."""
-    p = Path(path)
-    candidates = (
-        p / "terrarium.yaml",
-        p / "terrarium.yml",
-        p / "recipe.yaml",
-    )
-    if any(c.exists() for c in candidates):
-        return True
-    if p.is_file() and p.suffix.lower() in (".yaml", ".yml"):
-        try:
-            text = p.read_text(encoding="utf-8")
-        except Exception:
-            return False
-        return "creatures:" in text and ("channels:" in text or "root:" in text)
-    return False
 
 
 def _pick_focus_creature(engine: "Terrarium", graph_id: str) -> str:

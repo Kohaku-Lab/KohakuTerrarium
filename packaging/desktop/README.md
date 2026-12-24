@@ -12,6 +12,9 @@ Tauri shell ── spawns ──> python/python(.exe) -m kohakuterrarium.launche
  shell/index.html        http://127.0.0.1:<port>/?kt_launch=<token>  (cookie-gated)
 ```
 
+The shell starts Python before it makes the window, so both load at the same time;
+progress and errors wait until the loading page is there to show them.
+
 After either initial startup or backend restart, the main window opens `/healthz`
 on the backend first and starts the token exchange from there. This also covers
 restarting from the loading shell's failure page. A redirect that starts on the
@@ -114,6 +117,21 @@ with the key whose public half is in `tauri.conf.json`. The private half is the
 `TAURI_SIGNING_PRIVATE_KEY` repository secret; builds without it produce unsigned
 installers and no updater artifacts. The Python runtime updates separately through
 the launcher.
+
+### A newer Python
+
+The installers, the terminal runtime and the release trees must have the same minor version of
+Python; the builds stop when they differ. Change together:
+
+- `python-runtime.json`: `python`, `tag`, and the wheel of `cpp_runtime`, which is named after it;
+- `.github/workflows/release.yml`: `py` and `abi` of every release tree, and the `-cp3xx` names
+  of the artifacts that later jobs download.
+
+The Windows installer removes the `python/` folder of an app that had another minor version. The
+launcher runs only releases for its own Python (`runs_here` in `launcher/tree_ops.py`).
+
+Not tried with another Python: macOS, arm64, the app that updates itself over the network, the
+Linux desktop packages, and the release workflow. Try them before such a release.
 
 ## Linux
 

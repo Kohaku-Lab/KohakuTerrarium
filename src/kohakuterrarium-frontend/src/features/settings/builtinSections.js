@@ -156,6 +156,7 @@ const BUILTIN_SECTIONS = [
     group: "system",
     order: 5,
     component: SetupSection,
+    visible: mayChangeHost,
   },
   {
     id: "storage",

@@ -14,11 +14,13 @@ import pytest
 
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.market import market
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
 SCRIPT = [
     {"match": "What is new", "response": "The meeting moved to Friday."},
+    {"match": "Are you both there", "response": "Both of us."},
     {"match": "Which day", "response": "Friday, as I said."},
     {"match": "Are you asleep", "response": "", "breaks": True},
     {"match": "Are you asleep", "response": "Only dozing."},
@@ -135,6 +137,10 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         with kt.serve() as beside:
             shown = said("serve", "status")
             assert server.url in shown and beside.url not in shown
+        # On a port that is taken it runs on the next one, and says why.
+        with kt.start("serve", "start", "-f", "--port", str(server.port)) as moved:
+            told = f"Port {server.port} is used"
+            wait_until_sync(lambda: told in moved.said(), what=told, timeout=90)
         said("serve", "stop")
         assert server.process.wait(20) == 0
     assert server.url not in said("serve", "status")
@@ -159,6 +165,30 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         assert str(config) in there and "triggers[1]" in there
     config.write_text("name: broken\ntriggers: [timer]\ntols: [read]\n")
     assert "`tools`" in said("doctor", str(broken))
+
+    # A task without one of its servers has its answer, and beside it what is missing.
+    config.write_text(
+        "name: broken\nmcp_servers:\n"
+        "  - {name: files, transport: stdio, command: no-such-program}\n"
+    )
+    done = kt.run("run", str(broken), "--no-session", "--task", "Which day?")
+    assert (done.returncode, done.stdout) == (0, "Friday, as I said.\n"), done.stderr
+    assert "no-such-program" in done.stderr
+
+    # A recipe is checked as a team: what its members name in vain, and whose config it is.
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "terrarium.yaml").write_text(
+        "terrarium:\n  name: pair\n  channels: {tasks: To do}\n  creatures:\n"
+        "    - {name: ann, privileged: true, output_wiring: [bem]}\n"
+        "    - {name: ben, tols: [read], channels: {listen: [taks]}}\n"
+    )
+    checked = said("doctor", str(team))
+    ran = kt.run("run", str(team), "--no-session", lines="Are you both there?\n")
+    assert "Both of us." in ran.stdout, ran.stderr
+    for there in (checked, ran.stderr):
+        assert "'bem'" in there and "'taks'" in there and "`tools`" in there
+        assert there.count("terrarium.yaml") == 3
 
     # A creature with an input of its own shows its errors there too.
     (broken / "config.yaml").write_text(

@@ -116,8 +116,7 @@ my-pack/
   terrariums/research_team/terrarium.yaml
   prompts/house-rules.md
   skills/repo-surgery/SKILL.md
-  my_pack/                     # installable python package
-    __init__.py
+  my_pack/                     # 你的 Python 程式碼；KT 從這裡匯入，不用 pip 安裝
     tools/my_tool.py
     plugins/my_guard.py
     io/mail.py
@@ -127,6 +126,24 @@ my-pack/
 ```
 
 Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔用 `@my-pack/creatures/researcher` 解析。
+
+這個套件或別的套件裡的生物，用 `name` 加上 `type: package` 使用 manifest 列出的東西：
+
+```yaml
+# creatures/researcher/config.yaml
+tools:
+  - name: my_tool
+    type: package
+plugins:
+  - name: my_guard
+    type: package
+    options:
+      limit: 5
+```
+
+改了之後：設定檔從下一個使用那隻生物的工作階段生效。Python 程式碼和 `kohaku.yaml` 從 KT 的程序下次啟動時生效：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；生物有自己的程序時，也可以用設定 → **生物執行** → **重新啟動生物**。
+
+[第一個套件](../tutorials/first-package.md)會帶你完整走一遍。
 
 `python_dependencies` (加上 `requirements.txt`，若存在的話) 由
 `kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進
@@ -144,6 +161,7 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 
 - `io:`：由套件解析的輸入 / 輸出模組類別
 - `chat_apps:`：用來聯絡 Gems 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
+- `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾的 `path`
 - `triggers:`：由套件解析的觸發器類別
 - `skills:`：生物可以發現的程序性 skill 包 (`SKILL.md`)
 - `commands:`：控制器的 `##name##` 指令
@@ -212,6 +230,16 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external` (或 `none`) 表示後端自行處理登入：
   KohakuTerrarium 不會為它索取、儲存或檢查 API 金鑰，`kt login <name>`
   只會印出提示。
+- 錯誤可以用屬性 `refusal`（一個字典）說明自己是什麼。聊天、終端機和首次設定就會用使用者的語言顯示標題和處理辦法：
+
+  ```python
+  error = LLMNotConfiguredError("my-program is not signed in")
+  error.refusal = {"kind": "sign_in", "command": "my-program login"}
+  raise error
+  ```
+
+  `kind` 是 `sign_in`（附上在終端機執行的 `command`）、`program`（沒有安裝、版本太舊或無法啟動）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡的其他種類。`said` 是服務的原話，`note` 是套件自己的話。沒有這個屬性的錯誤，按 `status_code` 和文字判斷。用量什麼時候恢復，從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀取。
+- 屬性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一個）決定 KT 在錯誤之後怎麼做，不看文字：`SERVER` 或 `RATE_LIMIT` 會讓生物[等服務恢復](models-and-keys.md#模型沒有回答時)再問一次。不要在 provider 裡自己等很久，使用者看不到。
 - 探索階段只讀取 manifest；模組在第一次建立該後端的 profile 時才匯入。
 - 在後端項目裡寫 `model_discovery: true`，並在類別上提供非同步類別方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`
@@ -453,6 +481,7 @@ triggers:
 - **`@my-pack/...` 解析失敗。** 先 `kt list` 確認套件有裝。Editable 安裝的話，檢查 `.link` 檔指向的目錄還存在。
 - **`kt update my-pack` 說 "skipped"。** Editable 和非 git 的套件不能透過 `kt update` 更新。Editable 直接改原始目錄，複製安裝就重裝。
 - **`kt update` 說 "installed at pinned version"。** 你安裝時指名了那個版本。執行 `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
+- **「沒有這個儲存庫，或它是私人的」。** 檢查網址。私人的要先在執行 KT 的電腦上登入 Git，例如用 `gh auth login`。在終端機裡 Git 可以問你帳號；從網頁或 app 安裝時不會停下來等你輸入。
 - **`kt update` 說 "local modifications"。** 有東西（多半是 Studio 編輯器）改了已安裝套件裡的檔案。提交或捨棄這些修改，或重新安裝。
 - **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
 - **套件工具被內建工具遮蔽。** 沒有 `type: package` 的項目是內建工具。加上 `type: package`，或替你的工具改名。

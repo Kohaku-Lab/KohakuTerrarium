@@ -98,6 +98,8 @@ dependencies = [
     "tokenizers>=0.20,<0.24",
     # Windows PTY for the terminal panel.
     "pywinpty>=2.0.0; sys_platform == 'win32'",
+    # Time zones by name, which Windows does not have.
+    "tzdata>=2024.1; sys_platform == 'win32'",
 ]
 
 [project.urls]
@@ -170,7 +172,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.8",
+    "kohakutui>=0.3.10",
 ]
 
 full = [
@@ -209,6 +211,8 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.studio.gems" = ["creature/*"]
 "kohakuterrarium.studio.manage.point" = ["controls.json"]
 "kohakuterrarium.computer.linux.system" = ["Dockerfile", "*.sh", "tint2rc"]
+"kohakuterrarium.computer.windows.seat" = ["*.ps1"]
+"kohakuterrarium.computer.windows.seat.holder" = ["*.ps1"]
 "kohakuterrarium.api.remote_access.agents.signin" = ["page.html"]
 "kohakuterrarium.api.remote_access.pairing" = ["page.html"]
 "kohakuterrarium.looks" = ["looks.json"]

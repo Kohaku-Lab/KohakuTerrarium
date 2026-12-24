@@ -5,6 +5,7 @@ import json
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -242,6 +243,22 @@ async def test_a_folder_that_does_not_arrive_is_told_with_its_reason(
         await use(lead, ADD, config_path=scout, machine="w2")
 
 
+async def test_a_child_finds_what_one_before_it_wrote_into_their_folder(scout):
+    memory = Path(scout) / "memory"
+    memory.mkdir()
+    (memory / "facts.md").write_text("none yet", encoding="utf-8")
+    async with lead_on_w1() as (_service, engines, lead):
+        folders = []
+        for name in ("a", "b"):
+            child = await child_of(engines, lead, "w2", scout, name=name)
+            folders.append(child.agent.config.agent_path)
+            facts = folders[-1] / "memory" / "facts.md"
+            if name == "a":
+                facts.write_text("the user likes tea", encoding="utf-8")
+        assert folders[0] == folders[1]
+        assert facts.read_text(encoding="utf-8") == "the user likes tea"
+
+
 async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatch):
     async with lead_on_w1() as (service, _engines, lead):
         lead.is_privileged = False
@@ -261,6 +278,72 @@ async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatc
         assert "You have 1 of 1 creatures below you" in why
         go_on.set()
         assert (await far).error is None
+
+
+@pytest.mark.parametrize("stopped", ["while it starts", "while it is welcomed"])
+async def test_a_stopped_spawn_leaves_no_child_on_the_other_machine(
+    scout, monkeypatch, stopped
+):
+    """Fault: the user presses Stop, and the child still starts there with its task."""
+    async with lead_on_w1() as (service, engines, lead):
+        begun, go_on = asyncio.Event(), asyncio.Event()
+
+        def later(do):
+            async def wait_first(*args, **how):
+                begun.set()
+                await go_on.wait()
+                return await do(*args, **how)
+
+            return wait_first
+
+        if stopped == "while it starts":
+            spawns = service.group.spawns
+            monkeypatch.setattr(spawns, "_start", later(spawns._start))
+        else:
+            service.group.learn = later(service.group.learn)
+        args = {"config_path": scout, "machine": "w2", "task": "go"}
+        far = asyncio.create_task(run(lead, ADD, **args))
+        await asyncio.wait_for(begun.wait(), 20)
+        w2 = engines["w2"]
+        far.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await far
+        if stopped == "while it starts":
+            await wait_until(
+                lambda: any(one.called_off for one in spawns._orders.values())
+            )
+        go_on.set()
+        await wait_until(lambda: not service.group.spawns._places, timeout=10)
+        await wait_until(lambda: w2.list_creatures() == [], timeout=10)
+        await service.list_creatures()
+        room = json.loads((await run(lead, ADD, config_path=scout, name="next")).output)
+        assert room["creature_id"] in engines["w1"]._creatures
+
+
+@pytest.mark.parametrize("away", [False, True], ids=["there", "away"])
+async def test_the_limits_of_a_line_reach_its_creatures_on_every_machine(scout, away):
+    """Fault: the user changes them, and a creature on another machine keeps the old."""
+    async with lead_on_w1() as (service, engines, lead):
+        middle = await child_of(engines, lead, "w2", scout, name="middle")
+        last = await child_of(engines, middle, "w1", scout, name="last")
+        free = await child_of(engines, lead, "w2", scout, name="free")
+        free.is_privileged = True
+        if away:
+            await service.leave()
+            await service.set_spawn_budget(middle.creature_id, first=10)
+            assert (spawn_limit(middle), spawn_limit(last)) == (10, 8)
+            await service.set_spawn_budget(middle.creature_id, ratio=0.2)
+            await service.come_back()
+            await service.list_creatures()
+            await wait_until(lambda: spawn_limit(last) == 2, timeout=10)
+            assert not service._record.line_limits
+        await service.set_spawn_budget(lead.creature_id, first=4, ratio=0.5)
+        assert [spawn_limit(one) for one in (middle, last)] == [4, 2]
+        assert free.spawn == SpawnConfig()
+        await service.set_spawn_budget(lead.creature_id, first="default")
+        assert [spawn_limit(one) for one in (middle, last)] == [16, 8]
+        await service.set_spawn_budget(middle.creature_id, limit=1)
+        assert [spawn_limit(one) for one in (middle, last)] == [1, 8]
 
 
 async def test_a_grandchild_counts_and_comes_back_to_the_first_machine(scout):

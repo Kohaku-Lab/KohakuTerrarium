@@ -231,7 +231,7 @@ plugins:
 ### 行为
 
 - **相同调用**：工具名加上参数，以正规化 JSON 比较（键的顺序不影响）。
-  忽略调用控制参数 `run_in_background` 与 `allow_concurrent`。
+  忽略调用控制参数 `run_in_background` 与旧的 `allow_concurrent`。
 - **失败**：工具结果带有错误或非零退出码。只有当错误与输出都和该调用上一次
   失败相同时才累加；不同的失败会把计数重设为 1。输出每次都不同的命令
   （例如会打印出耗时的测试）因此不会达到上限。
@@ -363,7 +363,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要批准的工具。空列表 = 每个工具；`"*"` 也符合每个工具。 |
 | `allowlist` | list[str] | `[]` | 永远不需要批准的工具，即使也列在 `gated_tools` 里。 |
-| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的调用（工具类上的 `changes_nothing`，或单次调用的 `only_reads(args)`）：读取、搜索、笔记、消息、只是给你看的内容（`canvas`、`show_card`），以及 `group_channel` 的读取。写在 `gated_tools` 里的工具照样询问。 |
+| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的调用（工具类上的 `changes_nothing`，或单次调用的 `only_reads(args)`）：读取、搜索、笔记、消息、只是给你看的内容（`canvas`），以及 `group_channel` 的读取。写在 `gated_tools` 里的工具照样询问。 |
 | `timeout_s` | float | null | 等待用户的秒数；null = 一直等。超时没有响应就拒绝。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出现的位置。 |
 
@@ -371,12 +371,13 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 
 `pre_tool_execute` 在设置的 `surface` 上发出可交互的 `confirm` 输出
 事件，然后等待回复。内容写明工具（`tool`）、提问的子代理（`subagent`，生物本身时为空）、运行的文件夹（`cwd`）与每一个
-参数：`detail` 是文字，`args` 是 `{name, value}` 的列表。看不见的字符与控制
+参数：`detail` 是文字，`args` 是 `{name, value}` 的列表；值是对象列表时
+（例如 `multi_edit` 的 `edits`）另有 `items`，每个对象各一份同样的列表。看不见的字符与控制
 字符会写成跳脱序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Allow everything, never ask again」）。
-`allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样。
+`allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样，它们已经在问的也会放行。
 `never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有响应、bus 错误）都会抛 `PluginBlockError`，让 agent
 把它当成普通工具失败处理。
@@ -499,7 +500,7 @@ plugins:
 
 | 选项 | 默认 | 说明 |
 | --- | --- | --- |
-| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`。空的就用设置里的。 |
+| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`。空的就用设置里的。 |
 
 slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生物的桌面重新开始，
 `/computer delete <id>` 删除一个。请见[指南](../guides/computer-use.md)。

@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
@@ -98,6 +98,7 @@ from kohakuterrarium.api.routes.persistence.resume.running import (
 from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
@@ -119,11 +120,14 @@ from kohakuterrarium.terrarium.multi_node.record import (
 )
 from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    listing_folder,
+    normalize_session_stem,
+)
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class WorkspacePreflightRequest(BaseModel):
@@ -627,12 +631,18 @@ def _without(
     return req.model_copy(update=changes)
 
 
+def _folder_of(service: TerrariumService, path: Path) -> Path:
+    """The session folder of a file; the first administrator's may be in the shared one."""
+    own = service.mirror.folder.parent
+    return own if Path(path).is_relative_to(own) else listing_folder(path)
+
+
 @opens_for_managers
 async def _open_for_manager(
     service: TerrariumService, path: Path, node: str | None, work: WorkFolders
 ) -> None:
     """Resume a saved session on ``node``, or with its team where that was."""
-    session_dir = service.mirror.folder.parent
+    session_dir = _folder_of(service, path)
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
     await when_open(
         lambda: _resume_session(
@@ -657,7 +667,7 @@ async def _rejoin_team(
     One without a team comes back when its machine went down together with this host.
     A member that fails holds up none of the others; gives those, each with its error.
     """
-    session_dir = service.mirror.folder.parent
+    session_dir = _folder_of(service, path)
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
     request, graph_id = ResumeRequest(), normalize_session_stem(path)
     cut_place = (HOST_NODE, graph_id)

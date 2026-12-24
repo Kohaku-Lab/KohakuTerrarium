@@ -65,6 +65,7 @@ class Keys:
             block=shell.ui_host.inside,
             picking=shell.palette.is_open,
             covered=shell.palette.covers,
+            completing=shell.composing.completing,
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
@@ -154,6 +155,8 @@ class Keys:
 
     def pressed(self, ev: Event) -> None:
         """Every event passes here first: another key ends the wait for a second press."""
+        if ev.kind in PRESSES and ev.kind != "keys":
+            self.shell.interactions.pressed()
         if ev.kind not in PRESSES or ev.data.get("name") == "escape":
             return
         if self.arm.clear():

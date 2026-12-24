@@ -41,7 +41,13 @@ SMALL_CONTEXT = 32_000
 
 # Failures of the model list that say nothing about whether a model answers.
 _TYPE_MODEL = action("choose_model", says="type_model")
-_LIST_ONLY = ("unknown", "service_down", "model_unavailable", "rate_limited")
+_LIST_ONLY = (
+    "unknown",
+    "service_down",
+    "model_unavailable",
+    "rate_limited",
+    "limit_used",
+)
 
 
 @dataclass(frozen=True)

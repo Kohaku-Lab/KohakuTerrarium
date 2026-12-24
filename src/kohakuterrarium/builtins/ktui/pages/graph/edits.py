@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.ktui.format import one_line, reason_line
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.builtins.ktui.remote_errors import Unanswered
-from kohakuterrarium.builtins.ktui.words import said_by_server, say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -75,7 +75,7 @@ class GraphEdit:
                 notify(
                     say(
                         "not changed: {why}",
-                        why=reason_line(said_by_server(str(exc))),
+                        why=reason_line(reason_of(exc)),
                     ),
                     "error",
                 )
