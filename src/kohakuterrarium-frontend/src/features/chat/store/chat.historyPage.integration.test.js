@@ -698,6 +698,18 @@ describe("paged history consumers", () => {
     expect(chat.historyPageByTab.root.hasOlder).toBe(false)
   })
 
+  it("calls work without an end interrupted only where that is known", async () => {
+    const call = event(20, "tool_call", { name: "read", call_id: "job", args: {}, ts: 1 })
+    vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValue(page([call], { older: false }))
+    const status = () => chat.messagesByTab.root[0].parts[0].status
+    chat.awayByTab = { root: "desk" }
+    await chat._loadHistory("root")
+    expect([status(), chat.runningJobs]).toEqual(["running", {}])
+    chat.awayByTab = {}
+    await chat._loadHistory("root")
+    expect(status()).toBe("interrupted")
+  })
+
   it("continues a turn cut by the page boundary without undoing live tool results", async () => {
     const turn = { turn_index: 5, branch_id: 1 }
     const call = event(20, "tool_call", { name: "read", call_id: "job", args: {}, ts: 1, ...turn })

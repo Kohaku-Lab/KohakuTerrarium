@@ -63,6 +63,7 @@ watch(wanted, load, { immediate: true })
 if (media.again)
   watch(media.again, () => {
     if (url.value) return
+    why.value = ""
     loaded = ""
     void load(wanted())
   })

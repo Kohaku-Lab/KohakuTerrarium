@@ -47,7 +47,8 @@ export async function readWorkspaceText(scope, path, { signal } = {}) {
 
 async function readBlob(params, { signal, type = "" } = {}) {
   try {
-    const { data } = await api.get("/files/raw", { params, signal, responseType: "blob" })
+    const options = { params, signal, responseType: "blob", timeout: 0 }
+    const { data } = await api.get("/files/raw", options)
     return type ? new Blob([data], { type }) : data
   } catch (error) {
     throw await toFileError(error)
