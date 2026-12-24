@@ -33,7 +33,8 @@ def _as_taken(cls: Any, options: dict[str, Any]) -> dict[str, Any]:
         taken = inspect.signature(cls).parameters
     except (TypeError, ValueError):
         return options
-    if "options" not in taken or "options" in options:
+    place = taken.get("options")
+    if place is None or place.kind is place.VAR_KEYWORD or "options" in options:
         return options
     named = {key: value for key, value in options.items() if key in taken}
     rest = {key: value for key, value in options.items() if key not in taken}
