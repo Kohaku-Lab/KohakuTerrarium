@@ -107,6 +107,8 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
 | `modules.subagent`：`InteractiveSubAgent`、`InteractiveOutput`、`ContextUpdate` | 沒有：子代理向上層回答 |
 | `llm.codex.auth.oauth_login` | 沒有；測試裡替換它時，給 `monkeypatch.setattr` 加上 `raising=False` |
 
+工具、外掛、觸發器或子代理的程式碼如果匯入了已經不在的東西，就會被略過，生物照常啟動。訊息會說明程式碼用到了什麼；在 3.0 有新名稱的，也會一併寫出。`kt validate` 會把它列為錯誤。
+
 有兩件事不會出錯，但行為不同：
 
 - 你的程式碼放進 `context.session.scratchpad` 的東西，用名稱仍然找得到，但模型列出筆記時不再看得到它。請在工具的回答裡說出名稱。
