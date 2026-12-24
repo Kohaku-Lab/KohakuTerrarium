@@ -62,6 +62,10 @@ class ActionContext(Finder, Protocol):
     nav_timeout: float
     files: Sequence[str]
 
+    def begin(self, action: Action) -> str:
+        """``action`` comes next; why it may not, or ``""``."""
+        ...
+
     def require_no_dialog(self) -> None:
         """Raise ``DialogPendingError`` while a dialog waits for an answer."""
         ...
@@ -183,6 +187,9 @@ class _Batch:
         if action.kind == "repeat":
             return await self._repeat(action, top, where)
         ctx = self._ctx
+        refused = ctx.begin(action)
+        if refused:
+            raise _Stopped(FAILED, f"not started: {refused}")
         if action.kind != "dialog":
             self._require_no_dialog()
         reason = await self._in_time(lambda: execute(action, ctx), action)

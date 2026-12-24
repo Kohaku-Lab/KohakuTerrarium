@@ -21,7 +21,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.reader_package import (
     ReaderPackage,

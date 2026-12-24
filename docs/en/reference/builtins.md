@@ -116,7 +116,8 @@ or appending cells while preserving notebook metadata. Direct.
 ### Web
 
 **`web_fetch`**: Fetch a URL as Markdown. Default `backend: auto` tries
-`crawl4ai` → `trafilatura` → Jina → `httpx + html2text`. Select `backend: deepseek`
+the page itself → an empty browser, when the page shows too little text without one and
+a browser is there → Jina → everything in the page, menus included. Select `backend: deepseek`
 for the direct DeepSeek Fetch API. `fallback: auto` opts into the extractor chain
 only after transient failures. Content is capped at 100000 characters.
 

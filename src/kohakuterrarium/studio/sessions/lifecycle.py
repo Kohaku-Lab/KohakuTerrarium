@@ -578,7 +578,7 @@ async def _present_session(service: "TerrariumService", session_id: str) -> Sess
 async def rename_session(
     service: "TerrariumService", session_id: str, name: str
 ) -> Session:
-    """Change the display name of a session; a creature alone in it takes it too.
+    """Change the display name of a session; its creatures keep theirs.
 
     One that is just being resumed gets the name once it runs.
     """
@@ -598,7 +598,6 @@ async def _rename_session_now(
             "sessions.rename",
             session_id=session_id,
             name=name,
-            **of_team(service, graph_id=session_id),
         )
         return Session(**renamed)
     await rename_remote_session(service, session_id, name)
@@ -608,7 +607,9 @@ async def _rename_session_now(
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature and return its status; a solo one's session goes with it.
+    """Rename a creature and return its status.
+
+    A session it is alone in goes with it while that is called like the creature.
 
     The name of its machine follows when a teammate on another one has it already. One
     whose session is just being resumed gets the name once it runs.
@@ -738,10 +739,15 @@ def _is_partly_away(service, session_id: str) -> bool:
 
 
 async def apply_recipe_to_session(
-    service: "TerrariumService", session_id: str, *, config_path: str
+    service: "TerrariumService",
+    session_id: str,
+    *,
+    config_path: str,
+    watched: bool = False,
 ) -> list[str]:
     """Add a recipe's channels and creatures to a session; returns the new ids.
 
+    ``watched`` as in :func:`add_creature`.
     Sessions on other machines take no recipe.
     """
     if is_session_here(service, session_id):
@@ -751,6 +757,7 @@ async def apply_recipe_to_session(
             session_id=session_id,
             config_path=config_path,
             apart=ids_taken(service),
+            watched=watched,
         )
     if (meta_for(service).get(session_id) or {}).get("on_node"):
         raise InvalidRequestError(

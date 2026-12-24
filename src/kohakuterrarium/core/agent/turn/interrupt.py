@@ -39,11 +39,12 @@ class AgentInterruptMixin:
         # this turn spawned; the output-wiring guard defers only on these.
         self._turn_dispatched_bg: set[str] = set()
 
-    def interrupt(self, *, send_now: bool = False) -> None:
+    def interrupt(self, *, send_now: bool = False, by_user: bool = True) -> None:
         """Cancel the active turn; background jobs untouched.
 
         ``send_now`` makes way for a message of the user: with it the model is
-        told which requests were cut off, so that it returns to them.
+        told which requests were cut off, so that it returns to them. Without it
+        the conversation says that the user stopped, unless not ``by_user``.
 
         The consumer's turn body swallows the cancellation, finalizes, and
         loops — so any events still queued on the inbox process as the next
@@ -54,6 +55,8 @@ class AgentInterruptMixin:
         active = getattr(self, "_active_event_run", None)
         if active:
             active[0].event.context["interrupted_by_user"] = True
+            if by_user and not send_now:
+                active[0].event.context["stop_untold"] = True
         self._interrupt_active_turn()
         if self.plugins:
             asyncio.create_task(self.plugins.notify("on_interrupt"))
@@ -76,6 +79,16 @@ class AgentInterruptMixin:
                 count=len(dropped),
             )
         logger.info("Agent interrupted", agent_name=self.config.name)
+
+    def _tell_interrupted(self) -> None:
+        """Announce the interrupt; the first time with ``stopped_by`` when the user stopped."""
+        active = getattr(self, "_active_event_run", None)
+        by_user = active and active[0].event.context.pop("stop_untold", False)
+        self.output_router.notify_activity(
+            "interrupt",
+            "[system] Processing interrupted",
+            metadata={"stopped_by": "user"} if by_user else None,
+        )
 
     def _interrupt_active_turn(self) -> None:
         """Cancel the current controller and its foreground jobs."""

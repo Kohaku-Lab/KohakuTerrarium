@@ -8,12 +8,16 @@
       <KButton size="sm" icon="i-carbon-data-base" @click="browseTo(null)">
         {{ t("studio.picker.roots") }}
       </KButton>
-      <div data-testid="picker-path" class="flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono kt-text-caption flex items-start" :title="current?.path || ''">
+      <input v-if="typing || (!current && !loading)" ref="pathInput" v-model="typed" data-testid="picker-path-input" class="flex-1 min-w-0 rounded border border-warm-300 bg-white px-3 py-1.5 font-mono kt-text-caption text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('studio.picker.typePath')" :aria-label="t('studio.picker.typePath')" @keydown.enter.prevent="goTyped" @keydown.esc="leavePath" @blur="leaveUnchanged" />
+      <div v-else data-testid="picker-path" role="button" tabindex="0" @click="typePath" @keydown.enter.prevent="typePath" class="cursor-text hover:border-iolite/50 flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono kt-text-caption flex items-start" :title="current?.path || ''" :aria-label="`${t('studio.picker.typePath')}: ${current?.path || ''}`">
         <span v-if="pathParts.head" data-testid="picker-path-head" dir="rtl" class="min-w-0 shrink truncate"
           ><bdi dir="ltr">{{ pathParts.head }}</bdi></span
         >
         <span data-testid="picker-path-tail" class="min-w-0 max-w-full shrink-0 break-words whitespace-normal">{{ pathParts.tail }}</span>
       </div>
+      <KButton v-if="current" size="sm" icon="i-carbon-folder-add" data-testid="picker-new-folder" @click="nameFolder">
+        {{ t("studio.picker.newFolder") }}
+      </KButton>
     </div>
 
     <div v-else class="mb-3">
@@ -29,7 +33,7 @@
 
     <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
-      <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', showLoading && 'opacity-50']">
+      <div v-if="!current" :class="['flex flex-col gap-2 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
@@ -38,7 +42,7 @@
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
               <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ r.name }}</div>
-              <div data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ r.path }}</div>
+              <div v-if="r.path !== r.name" data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ r.path }}</div>
             </div>
           </div>
         </button>
@@ -49,16 +53,23 @@
 
       <!-- Directory view -->
       <div v-else :class="['flex flex-col gap-1 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
-        <button v-for="d in directories" :key="d.path" :disabled="isBlocked(d.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-transparent' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
-          <div class="flex items-start gap-2 min-w-0">
-            <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
-            <div class="min-w-0 flex-1">
-              <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
-              <div data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ d.path }}</div>
+        <div v-if="naming" class="flex items-center gap-2 pl-3 pr-1 py-1 shrink-0">
+          <span class="i-carbon-folder-add text-amber shrink-0" />
+          <input ref="folderInput" v-model="folderName" data-testid="picker-folder-name" class="flex-1 min-w-0 rounded border border-warm-300 bg-white px-2 py-1 kt-text-body text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('studio.picker.folderName')" :aria-label="t('studio.picker.folderName')" @keydown.enter.prevent="makeFolder" @keydown.esc="leaveNaming" />
+          <KButton size="sm" data-testid="picker-make-folder" :disabled="making || !folderName.trim()" @click="makeFolder">{{ t("studio.picker.makeFolder") }}</KButton>
+        </div>
+        <div v-for="d in directories" :key="d.path" class="relative flex flex-col shrink-0">
+          <button :disabled="isBlocked(d.path)" :class="['text-left pl-3 pr-10 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-transparent' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
+            <div class="flex items-start gap-2 min-w-0">
+              <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
+              <div class="min-w-0 flex-1">
+                <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
+              </div>
             </div>
-          </div>
-        </button>
-        <div v-if="!loading && !directories.length" class="kt-text-body text-warm-500 py-6 text-center">
+          </button>
+          <button v-if="!isBlocked(d.path)" type="button" class="absolute right-1 inset-y-1 w-8 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('studio.picker.open', { name: d.name })" :aria-label="t('studio.picker.open', { name: d.name })" data-testid="entry-open" @click="browseTo(d.path)"><span class="i-carbon-chevron-right" aria-hidden="true" /></button>
+        </div>
+        <div v-if="!loading && !directories.length && !naming" class="kt-text-body text-warm-500 py-6 text-center">
           {{ t("studio.picker.noSubdirs") }}
         </div>
       </div>
@@ -75,7 +86,7 @@
     <template #footer>
       <div class="flex justify-between gap-2">
         <KButton @click="close">{{ t("studio.common.cancel") }}</KButton>
-        <KButton variant="primary" :disabled="loading || !selectedPath || isBlocked(selectedPath)" @click="pick(selectedPath)">
+        <KButton variant="primary" :disabled="loading || !(selectedPath || typed.trim()) || isBlocked(selectedPath)" @click="pickChosen">
           {{ t("studio.picker.selectHighlighted") }}
         </KButton>
       </div>
@@ -84,7 +95,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { ElDialog } from "element-plus"
 
 import KButton from "@/design/PickerButton.vue"
@@ -117,6 +128,15 @@ const roots = ref([])
 const directories = ref([])
 const selectedPath = ref("")
 const blocked = ref([])
+
+// The path in the bar while it is typed, and the name of a folder to make.
+const typing = ref(false)
+const typed = ref("")
+const pathInput = ref(null)
+const naming = ref(false)
+const folderName = ref("")
+const making = ref(false)
+const folderInput = ref(null)
 
 // The hint waits a moment so listings that answer quickly do not flash it.
 const HINT_DELAY_MS = 250
@@ -181,6 +201,8 @@ async function open() {
   roots.value = []
   directories.value = []
   selectedPath.value = remote.value ? initial : ""
+  typing.value = naming.value = false
+  typed.value = ""
   blocked.value = []
   if (remote.value) return
   if (initial) {
@@ -238,6 +260,8 @@ async function browseTo(path) {
     directories.value = data.directories || []
     selectedPath.value = data.current?.path || ""
     blocked.value = []
+    typing.value = naming.value = false
+    typed.value = ""
     return true
   } catch (err) {
     if (signal.aborted) return undefined
@@ -249,6 +273,73 @@ async function browseTo(path) {
     return false
   } finally {
     if (!signal.aborted) endLoading()
+  }
+}
+
+async function typePath() {
+  typed.value = current.value?.path || ""
+  typing.value = true
+  await nextTick()
+  pathInput.value?.focus()
+  pathInput.value?.select()
+}
+
+/** Escape gives up what was typed, and closes the dialog only where nothing was. */
+function leavePath(event) {
+  if (!typing.value && !typed.value) return
+  event.stopPropagation()
+  typing.value = false
+  typed.value = ""
+  error.value = ""
+}
+
+function leaveUnchanged() {
+  if (typed.value.trim() === (current.value?.path || "")) typing.value = false
+}
+
+/** Open the typed folder; resolves to whether that worked. Windows copies a path in quotes. */
+function goTyped() {
+  const path = typed.value.trim().replace(/^"(.*)"$/, "$1")
+  if (!path) return false
+  // Another try may find what was not there before.
+  blocked.value = blocked.value.filter((one) => one !== path)
+  return browseTo(path)
+}
+
+async function pickChosen() {
+  const written = typed.value.trim()
+  if (written && written !== current.value?.path && !(await goTyped())) return
+  pick(selectedPath.value)
+}
+
+async function nameFolder() {
+  folderName.value = ""
+  naming.value = true
+  await nextTick()
+  folderInput.value?.focus()
+}
+
+function leaveNaming(event) {
+  event.stopPropagation()
+  naming.value = false
+}
+
+/** Make the named folder in the open one and open it. */
+async function makeFolder() {
+  const name = folderName.value.trim()
+  if (!name || making.value) return
+  const { path } = current.value
+  const separator = path.includes("\\") ? "\\" : "/"
+  const made = `${path.replace(/[\\/]$/, "")}${separator}${name}`
+  making.value = true
+  error.value = ""
+  try {
+    await filesAPI.makeFolder(made)
+    if (current.value?.path === path) await browseTo(made)
+  } catch (err) {
+    error.value = err?.response?.data?.detail || err?.message || String(err)
+  } finally {
+    making.value = false
   }
 }
 

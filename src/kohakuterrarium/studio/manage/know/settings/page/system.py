@@ -345,7 +345,7 @@ ENTRIES = (
         "storage",
         "left-files",
         "Files that stayed on the computer KT runs on when their session was deleted, "
-        "and old files of upgraded sessions.",
+        "old files of upgraded sessions, and releases and libraries KT itself no longer uses.",
         _left_files,
         "sessions",
         host=False,

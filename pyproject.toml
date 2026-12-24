@@ -40,6 +40,8 @@ dependencies = [
     "rich>=14.0.0",
     "prompt_toolkit>=3.0.0",
     "pyyaml>=6.0.0",
+    # Reads the python_dependencies of packages.
+    "packaging>=24.0",
     "ruamel.yaml>=0.18.0",
     "jinja2>=3.1.0",
     # Wide pin: PyPI 1.x on desktop, Chaquopy's 0.3.23 on Android; the cst.*
@@ -145,11 +147,6 @@ litellm = [
     "litellm>=1.60.0,<2.0.0",
 ]
 
-# Full browser rendering for web_fetch (heavy: lxml).
-browser = [
-    "crawl4ai>=0.8.0",
-]
-
 # The browser plugin's interactive Chromium (then: playwright install chromium).
 browser-use = [
     "playwright>=1.64",
@@ -177,7 +174,7 @@ ktui = [
 ]
 
 full = [
-    "KohakuTerrarium[demo,browser,browser-use,embeddings-heavy,desktop,litellm,ktui]",
+    "KohakuTerrarium[demo,browser-use,embeddings-heavy,desktop,litellm,ktui]",
 ]
 
 # Testing and linting.

@@ -12,11 +12,10 @@ from kohakuterrarium.builtins.tools.network import (
     refusal,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.search_engine import DUCKDUCKGO_HOST
 
 ddgs_package = deferred_module("kohakuterrarium.builtins.tools.web.ddgs_package")
 httpx = deferred_module("httpx")
-
-DUCKDUCKGO_HOST = "duckduckgo.com"
 
 
 def duckduckgo_refusal() -> str | None:

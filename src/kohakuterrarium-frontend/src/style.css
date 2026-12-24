@@ -164,6 +164,10 @@ html.dark {
 :where(input, textarea, select) {
   border-style: solid;
 }
+/* A field is written in the font of the page, unless a class gives it one. */
+:where(input, textarea, select) {
+  font-family: inherit;
+}
 /* The browser's own check boxes and sliders are iolite, and follow the dark page. */
 :where(input) {
   accent-color: var(--kg-mark-iolite);

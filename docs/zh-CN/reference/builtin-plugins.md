@@ -99,7 +99,7 @@ plugins:
   | `image_gen` | `chatgpt.com`，或 Codex 后端自己的 `base_url` 主机 |
   | `grok_image_gen`、`video_gen` | `api.x.ai`（结果从 xAI 自己的主机下载） |
 
-  `web_fetch` 也会检查每一次重新导向；它的浏览器（`crawl4ai`）在过滤代理之后
+  `web_fetch` 也会检查每一次重新导向；它的浏览器在过滤代理之后
   运行，因此脚本与嵌入文件同样遵守政策。DuckDuckGo 搜索只有在其他搜索引擎的
   主机也列出时才会询问它们。
 - **网络政策服务**：启用时插件也通过 `runtime_services()` 发布
@@ -510,7 +510,8 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
 `browser_snapshot`、`browser_act`、`browser_screenshot`、`browser_tabs`、
 `browser_eval`；见[内置项目](builtins.md#browser)）。插件提供这些工具、拥有浏览器
 会话（与生物的子代理共享），并在生物停止、插件卸载或在运行时间被停用时关闭它。
-需要 `browser-use` extra 与 `playwright install chromium`。
+所有生物都有这个插件，在**设置 > 电脑和浏览器**开启浏览器后才看得到；见
+[浏览器](../guides/browser.md#开启)。
 实现：`src/kohakuterrarium/builtins/plugins/browser/plugin.py`；运行时在
 `src/kohakuterrarium/browser/`。
 
@@ -518,11 +519,13 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
 
 | Option | 类型 | 默认 | 用途 |
 |--------|------|------|------|
+| `use` | enum | `settings` | `settings`、`on` 或 `off`：这只生物有没有浏览器。 |
+| `fresh` | bool | false | 使用自己的浏览器，每次启动都是空的，没有保留的登录。 |
 | `headless` | bool | true | 不开窗口运行。 |
 | `channel` | str | null | 已安装的浏览器 channel，例如 `chrome` 或 `msedge`。 |
 | `executable_path` | str | null | Chromium 系浏览器的路径。 |
 | `viewport` | `"WxH"` / `[w, h]` | `1280x800` | 页面尺寸（CSS 像素；宽 320–7680，高 200–4320）。 |
-| `profile_dir` | str | null | 持久化配置文件目录；null = 每次启动用完即丢的配置文件。 |
+| `profile_dir` | str | null | 只给这只生物用的 profile 目录；null = 共用、会保留的那一份。 |
 | `allow_hosts` | list[str] | `[]` | 非空时，页面只能连到这些主机。样式：`host`、`*.host`、`host:port`、`[v6]:port`。 |
 | `block_hosts` | list[str] | `[]` | 页面永远不能连到的主机；最先检查。这里的 IP 地址也会挡下解析到它的主机名称。 |
 | `allow_loopback` | bool | true | 允许 loopback 地址（本机开发服务器）。 |

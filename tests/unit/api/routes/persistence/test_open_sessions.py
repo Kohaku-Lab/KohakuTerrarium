@@ -320,6 +320,7 @@ class TestOpenSessions:
         store = SessionStore(path)
         store.init_meta(session_id, "terrarium", "/cfg", str(tmp_path), ["alice"])
         store.meta["last_active"] = "2026-01-02T03:04:05+00:00"
+        store.meta["summary"] = {"text": "Sorting the mail", "source": "llm"}
         engine._session_stores[session_id] = store
         lifecycle.stores_for(service)[session_id] = store
         lifecycle.meta_for(service)[session_id] = {
@@ -346,6 +347,8 @@ class TestOpenSessions:
             assert by_runtime[session_id]["saved_name"] == "active"
             assert by_runtime[session_id]["config_name"] == "Active chat"
             assert by_runtime[session_id]["is_live"] is True
+            assert by_runtime[session_id]["summary"] == "Sorting the mail"
+            assert by_runtime[bob_session_id]["summary"] == ""
             assert by_runtime[session_id]["type"] == "terrarium"
             assert by_runtime[session_id]["last_active"] == "2026-01-02T03:04:05+00:00"
             assert by_runtime[bob_session_id]["id"] == bob_session_id

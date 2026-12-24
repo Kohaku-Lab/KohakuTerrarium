@@ -24,9 +24,9 @@
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>
           <th class="font-medium px-2 py-2">{{ t("status.col.status") }}</th>
-          <th class="font-medium px-2 py-2 w-64">{{ t("status.col.model") }}</th>
-          <th class="font-medium px-2 py-2 text-right">{{ t("status.col.tokens") }}</th>
-          <th class="font-medium px-2 py-2">{{ t("status.col.job") }}</th>
+          <th class="font-medium px-2 py-2 w-64 tight:hidden">{{ t("status.col.model") }}</th>
+          <th class="font-medium px-2 py-2 text-right tight:hidden">{{ t("status.col.tokens") }}</th>
+          <th class="font-medium px-2 py-2 tight:hidden">{{ t("status.col.job") }}</th>
           <th class="px-4 py-2" />
         </tr>
       </thead>
@@ -41,19 +41,20 @@
                 <GuestMark v-if="row.guest" />
                 <SiteChip :node-id="row.homeNode" />
               </div>
+              <div class="hidden tight:block pl-5.5 truncate kt-text-caption font-mono text-warm-500">{{ row.guest ? it("guests.mark") : nameOfModel(row.model) || "—" }} · {{ formatTokens(row.tokens) }}</div>
             </td>
             <td class="px-2 py-1.5">
               <span class="px-1.5 py-0.5 rounded inline-block kt-text-caption" :class="[STATE_TONE[row.state], row.absence.notBack ? 'whitespace-nowrap' : '']">{{ stateText(row, row.state) }}</span>
             </td>
-            <td class="px-2 py-1.5">
+            <td class="px-2 py-1.5 tight:hidden">
               <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
               <el-select v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
                 <el-option v-for="m in models" :key="m" :label="m" :value="m" />
               </el-select>
               <span v-else class="font-mono kt-text-caption text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>
             </td>
-            <td class="kt-text-caption px-2 py-1.5 text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
-            <td class="px-2 py-1.5">
+            <td class="kt-text-caption px-2 py-1.5 tight:hidden text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
+            <td class="px-2 py-1.5 tight:hidden">
               <span v-if="row.job" class="inline-flex items-center gap-1 text-warm-600 dark:text-warm-300"><span class="i-carbon-circle-dash animate-spin text-aquamarine" />{{ row.job.name }}</span>
               <span v-else class="text-warm-300 dark:text-warm-600">—</span>
             </td>

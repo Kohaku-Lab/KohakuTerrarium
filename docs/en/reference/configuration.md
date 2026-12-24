@@ -725,9 +725,10 @@ termination voters programmatically; any positive vote stops the run.
 
 ### MCP servers in agent config
 
-Per-agent MCP servers. Connected on agent start. A global catalog at
+MCP servers of this creature. Connected when it starts. The global catalog at
 `~/.kohakuterrarium/mcp_servers.yaml` (managed by `kt config mcp`) uses
-the same schema; agents declare the ones they want per-config.
+the same schema, and every creature gets its servers too. An entry here with the
+same `name` goes before.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
@@ -1520,7 +1521,8 @@ for how to pick a specific variation in a controller config.
 
 ## MCP server catalog (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-Global MCP registry, an alternative to per-agent `mcp_servers:`.
+Global MCP registry. Every creature gets these servers, beside those of its own
+[`mcp_servers:`](#mcp-servers-in-agent-config).
 
 ```yaml
 - name: sqlite

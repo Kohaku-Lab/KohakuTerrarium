@@ -20,17 +20,17 @@ and the window you are in are not used.
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Choose where creatures work | Settings → **Computer use** | | |
-| Internet and project folder of new desktops | Settings → **Computer use** → **New desktops** | | |
+| Choose where creatures work | Settings → **Computer and browser** | | |
+| Internet and project folder of new desktops | Settings → **Computer and browser** → **New desktops** | | |
 | Give one creature its own place | **Studio** → the creature | | `computer` under `plugins:` in its config |
 | Watch the screen, work at it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
-| See the desktops that are kept | Settings → **Computer use** | `/computer list` | |
-| Delete a desktop | Settings → **Computer use** | `/computer delete <id>` | |
+| See the desktops that are kept | Settings → **Computer and browser** | `/computer list` | |
+| Delete a desktop | Settings → **Computer and browser** | `/computer delete <id>` | |
 | Start a creature's desktop over | `/computer reset` in the chat | `/computer reset` | |
 
 ## Choose a place
 
-Open **Settings > Computer use** and turn a place on. That is all: every creature
+Open **Settings > Computer and browser** and turn a place on. That is all: every creature
 then has the tools `computer_look` and `computer_do`. With no place on, no
 creature has them.
 
@@ -199,8 +199,12 @@ plugins:
 As soon as a creature of the session has a computer, the chat has **Screen** at its
 bottom right, and a phone has it at the end of the strip above the composer. It opens
 the screen beside the chat and starts the desktop if it does not run. The button with a
-screen on a `computer_do` or `computer_look` card leads there too. Several screens are
-tabs.
+screen on a `computer_do` or `computer_look` row leads there too. Several screens are tabs.
+
+While the creature works there, the conversation shows a card with the screen as it is and
+what the creature does; a click opens the view. When the turn is over, the last picture
+stays on the card, also after a restart. KohakuTerrarium cannot tell what is typed into a
+program on a desktop, so such a picture may show anything that was on the screen then.
 
 The picture follows what changes on the screen. On a slow line you see fewer pictures, but
 always the present one.
@@ -209,7 +213,10 @@ Click or type in the picture and it goes to the desktop at once. Until five seco
 after your last input the creature leaves the screen to you, and it is told that you
 worked there.
 
-While the creature is in the middle of a list of steps, the picture shows **Take over**
+What the creature did last is one line below the picture, without the text it typed.
+
+While the creature is in the middle of a list of steps, the picture says what it does now and
+shows **Take over**
 instead. It ends that list and gives you mouse and keyboard; the creature is told so and
 its next list waits until you press **Give back**. After three minutes without input the
 panel offers the return, after five it happens by itself. When you close the panel it
@@ -237,7 +244,7 @@ new, empty desktop.
 - `/computer reset` in the chat starts the desktop of a creature over.
 - Deleting a session offers to delete its desktops together with its pictures and
   other files. The box is not ticked.
-- **Settings > Computer use** lists the desktops that are left, with their size and
+- **Settings > Computer and browser** lists the desktops that are left, with their size and
   a button to delete each one. **Delete everything** on a place removes all of its
   desktops and what was set up for it.
 
@@ -248,5 +255,6 @@ terminal. Only an administrator changes the places and sees the list of desktops
 
 ## See also
 
-- [Browser](browser.md): pages as text with element references, without a desktop.
+- [Browser](browser.md): pages as text with element references, without a desktop. You
+  watch it and work in it the same way.
 - [Built-in plugins](../reference/builtin-plugins.md)

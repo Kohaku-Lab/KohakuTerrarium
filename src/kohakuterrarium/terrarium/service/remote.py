@@ -401,8 +401,12 @@ class RemoteTerrariumService(
     # Per-creature control
     # ------------------------------------------------------------------
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+    ) -> None:
         body = {"creature_id": creature_id, **({"send_now": True} if send_now else {})}
+        if not by_user:
+            body["by_user"] = False
         _maybe_raise(await self._req("interrupt", body))
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
@@ -1176,7 +1180,7 @@ class RemoteTerrariumService(
             creature_id = body.get("creature_id")
             if creature_id:
                 try:
-                    await self.interrupt(creature_id)
+                    await self.interrupt(creature_id, by_user=False)
                 except Exception as exc:
                     logger.warning(
                         "Post-timeout interrupt of remote creature failed",

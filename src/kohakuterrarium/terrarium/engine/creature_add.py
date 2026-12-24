@@ -17,6 +17,8 @@ from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.looks import pick
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.packages.libraries.restore import bring_back
+from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -75,6 +77,8 @@ async def add_creature(
     inserts it. ``creator`` stands for a parent that lives on another machine.
     ``settings`` are only recorded here.
     """
+    if is_wanting():
+        await asyncio.to_thread(bring_back)
     creature = _prepare_creature(
         engine,
         config,

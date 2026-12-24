@@ -9,12 +9,28 @@
 
 import { markRaw, reactive } from "vue"
 
+import { translate } from "@/platform/i18n/i18n"
+import { useLocaleStore } from "@/platform/i18n/locale"
+
 export const dockPanels = reactive(new Map())
 
-export function registerDockPanel({ key, label, icon, order, component, button = false }) {
+const labelOf = ({ label, labelKey }) =>
+  labelKey ? translate(useLocaleStore().locale, labelKey) : label
+
+/** `labelKey` names the text of a panel of KT itself, shown in the reader's language. */
+export function registerDockPanel({
+  key,
+  label,
+  labelKey = "",
+  icon,
+  order,
+  component,
+  button = false,
+}) {
   dockPanels.set(key, {
     key,
     label: label || key,
+    labelKey,
     icon: icon || "i-carbon-apps",
     order: Number.isFinite(order) ? order : 100,
     component: markRaw(component),
@@ -28,7 +44,9 @@ export function clearDockPanels() {
 
 /** Every panel in display order; `button` says whether it has its own dock button. */
 export function dockPanelList() {
-  return [...dockPanels.values()].sort((a, b) => a.order - b.order)
+  return [...dockPanels.values()]
+    .sort((a, b) => a.order - b.order)
+    .map((panel) => ({ ...panel, label: labelOf(panel) }))
 }
 
 /** Component of a dock panel, or ``null``. */
@@ -38,5 +56,6 @@ export function dockPanelComponent(id) {
 
 /** Title for a widget id: the panel's label for a dock panel, else ``fallback()``. */
 export function dockPanelTitle(id, fallback) {
-  return dockPanels.get(id)?.label ?? fallback()
+  const panel = dockPanels.get(id)
+  return panel ? labelOf(panel) : fallback()
 }

@@ -138,6 +138,11 @@ constrained to the versions the running release already ships. Pass
 `--no-deps` to skip them; a failed dependency install raises a
 `PackageError` instead of being downgraded to a warning.
 
+When a KT that brings its own Python comes with a newer one, it installs these
+libraries again at its first start, for every package that was not installed with
+`--no-deps`. Without a network it starts without them, says so, and tries again at the next start;
+`kt doctor` tries at once.
+
 ### Further manifest slots
 
 Beyond `tools`, `plugins`, and `llm_presets`, a package can contribute:

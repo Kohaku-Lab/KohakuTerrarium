@@ -130,7 +130,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   font-weight: 500;
 }
 .canvas-about {
-  flex-shrink: 4;
+  flex-shrink: 1000;
   color: var(--color-text-muted, #7a7570);
   font-size: var(--kt-fs-caption);
 }

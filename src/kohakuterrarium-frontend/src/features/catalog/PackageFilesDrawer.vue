@@ -6,12 +6,12 @@
         <div class="flex flex-col sm:flex-row gap-3 flex-1 min-h-0">
           <!-- File list: stacks above the editor on mobile (capped
                height so the editor still gets the bulk of the
-               viewport), 256px sidebar on >=sm. -->
-          <div class="w-full sm:w-64 shrink-0 max-h-40 sm:max-h-none border-b sm:border-b-0 sm:border-r border-warm-200 dark:border-warm-700 sm:pr-2 overflow-y-auto">
+               viewport), a column beside it on >=sm. -->
+          <div class="w-full sm:w-[min(22rem,45%)] shrink-0 max-h-40 sm:max-h-none border-b sm:border-b-0 sm:border-r border-warm-200 dark:border-warm-700 sm:pr-2 overflow-y-auto">
             <div class="kt-text-caption text-warm-400 mb-2">{{ t("registry.editFilesCount", { n: editableFiles.length }) }}</div>
-            <ul class="space-y-0.5">
+            <ul class="list-none space-y-0.5">
               <li v-for="f in editableFiles" :key="f.path">
-                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)">
+                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)" :title="f.path">
                   <span class="font-mono truncate block">{{ f.path }}</span>
                 </button>
               </li>

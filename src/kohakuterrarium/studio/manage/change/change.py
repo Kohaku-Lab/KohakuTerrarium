@@ -80,7 +80,7 @@ async def interrupt(
     if member.away or member.turn.get("state") not in ("running", "waiting"):
         return
     if member.creature is not None:
-        await service.interrupt(member.id)
+        await service.interrupt(member.id, by_user=False)
         return
     subject = Subject(view.id, view.word, member.graph_id, member.id, member.name)
     how = {"action": "interrupt", "subject": vars(subject), "args": {}}

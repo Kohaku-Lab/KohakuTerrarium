@@ -115,6 +115,10 @@ it("keeps the id of what is sent again after no answer, and gives new text anoth
 
   const first = await say("hello", lost)
   expect(composer.inputText.value).toBe("hello")
+  // What goes out beside the draft leaves it alone.
+  post.mockResolvedValueOnce({ message_id: "m" })
+  await chat.send("please stop", { tab: "ch:tasks", beside: true })
+  expect(post.mock.lastCall.at(-1)).not.toBe(first)
   expect(await say("hello", lost)).toBe(first)
   expect(await say("hello")).toBe(first)
   // Said once more, on purpose.

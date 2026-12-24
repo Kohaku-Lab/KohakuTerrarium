@@ -11,6 +11,7 @@ import { defineComponent, h, reactive, ref } from "vue"
 
 import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import ConversationRail from "./ConversationRail.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 
@@ -77,6 +78,22 @@ describe("ConversationRail busy marks", () => {
     } finally {
       wrapper.unmount()
     }
+  })
+  it("asks before it removes the creature of the row, and never offers it for the last one", async () => {
+    const team = [
+      { name: "alice", creature_id: "a", running: true },
+      { name: "bob", creature_id: "b", running: true },
+    ]
+    const alone = mountRail({}, { creatures: team.slice(0, 1) }).wrapper
+    expect(alone.find('[data-test="more-alice"]').exists()).toBe(false)
+    alone.unmount()
+    const { wrapper } = mountRail({}, { creatures: team })
+    await wrapper.get('[data-test="more-bob"]').trigger("click")
+    const remove = [...document.querySelectorAll("[role=menuitem]")].at(-1)
+    remove.click()
+    await flushPromises()
+    expect(wrapper.findComponent(RemoveCreature).props("creatureId")).toBe("b")
+    wrapper.unmount()
   })
   it("marks an agent busy while its turn waits on its own background jobs", () => {
     const { wrapper } = mountRail({
