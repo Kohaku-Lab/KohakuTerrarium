@@ -462,7 +462,7 @@ kt.registerFileView("table", {
 
 ### 图的标记与面板
 
-`graph-badge` 是图节点上的小组件；`graph-panel` 是打开的生物或频道的**详细信息**里的一段，群组则在它的卡片里。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
+`graph-badge` 是图节点上的小组件；`graph-panel` 是打开的生物或频道的**详情**里的一段，群组则在它的卡片里。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
 
 ```yaml
 - kind: graph-badge
