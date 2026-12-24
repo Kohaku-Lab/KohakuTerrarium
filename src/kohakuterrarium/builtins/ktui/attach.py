@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import size_text
+from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.llm.media.preparation import shrink_image
@@ -185,7 +186,7 @@ class ComposerHelper:
             return
         if self.shell.messages.editing is not None:
             self.shell.messages.editing = None
-            self.shell.app.notify(say("edit cancelled"), "info")
+            tell_about(self.shell.app, EDIT, say("edit cancelled"))
             self.end_edit(show=False)
         if self._showing is not None and self.shell.composer is not None:
             self.shell.composer.update(value=self.drafts.get(key, ""))

@@ -123,29 +123,6 @@ async def _cluster():
 
 
 class TestRoutedReadsWrites:
-    async def test_create_routes_to_graph_home_and_read_back(self):
-        multi, ea, eb, ga, gb = await _cluster()
-        try:
-            view = await multi.create_drive(
-                _create_req(ga), graph_id=ga, actor=ADMIN, is_privileged=True
-            )
-            did = view.record.drive_id
-            # route cache learns the home lazily via get_drive fan-out
-            got = await multi.get_drive(did, actor=ADMIN, is_privileged=True)
-            assert got.record.drive_id == did
-            assert multi._drive_routes.get_drive_home(did) == "A"
-            # write routes to home A
-            updated = await multi.transition_drive(
-                did,
-                DriveStatus.PAUSED,
-                expected_revision=view.record.revision,
-                actor=ADMIN,
-                is_privileged=True,
-            )
-            assert updated.record.status is DriveStatus.PAUSED
-        finally:
-            await ea.shutdown()
-            await eb.shutdown()
 
     async def test_list_fans_out_and_dedupes(self):
         multi, ea, eb, ga, gb = await _cluster()

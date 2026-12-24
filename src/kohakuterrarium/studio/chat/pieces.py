@@ -1,8 +1,10 @@
 """Cut a long text into messages an app accepts."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
+from kohakuterrarium.modules.chat_app.abilities import FILES
 from kohakuterrarium.modules.chat_app.base import ChatApp, Outgoing
 from kohakuterrarium.utils.page_links import links_as_words
 
@@ -18,9 +20,12 @@ def outgoing(
     speaker: str = "",
     files: list[str] | None = None,
     quiet: bool = False,
+    reply_to: str = "",
     whole: Path | None = None,
 ) -> list[Outgoing]:
     """The messages for ``text``; the files come with the last one.
+
+    The first one answers the message ``reply_to``. An app without files gets their names.
 
     ``whole`` is where a text that is too long is written, to be sent as a file.
     """
@@ -29,6 +34,8 @@ def outgoing(
         path = Path(name)
         if not path.is_file():
             missing.append(f"📎 {path.name} ✗")
+        elif FILES not in app.can:
+            missing.append(f"📎 {path.name} [→ KT]")
         elif path.stat().st_size > app.file_limit:
             megabytes = app.file_limit // (1024 * 1024)
             missing.append(f"📎 {path.name} (> {megabytes} MB): {path}")
@@ -36,7 +43,7 @@ def outgoing(
             attached.append(path)
     text = "\n".join([links_as_words(text), *missing]).strip()
     parts = split_text(text, app.text_limit)
-    if len(parts) > LONGEST and whole is not None:
+    if len(parts) > LONGEST and whole is not None and FILES in app.can:
         whole.parent.mkdir(parents=True, exist_ok=True)
         whole.write_text(text, encoding="utf-8")
         parts, attached = parts[:1], [whole, *attached]
@@ -46,7 +53,7 @@ def outgoing(
     together = bool(parts) and len(parts[-1]) <= caption
     texts = [*parts, *[""] * max(len(loads) - together, 0)]
     files_of = [()] * (len(texts) - len(loads)) + loads
-    return [
+    messages = [
         Outgoing(
             text=text,
             speaker=speaker,
@@ -55,6 +62,9 @@ def outgoing(
         )
         for number, (text, load) in enumerate(zip(texts, files_of, strict=True), 1)
     ]
+    if messages and reply_to:
+        messages[0] = replace(messages[0], reply_to=reply_to)
+    return messages
 
 
 def _loads(app: ChatApp, files: list[Path]) -> list[tuple[Path, ...]]:

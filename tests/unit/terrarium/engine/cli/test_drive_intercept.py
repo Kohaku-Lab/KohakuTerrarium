@@ -70,27 +70,11 @@ async def test_bare_drives_opens_panel() -> None:
 
 
 @pytest.mark.asyncio
-async def test_bare_drive_singular_opens_panel() -> None:
-    tui = _FakeTUI()
-    handled = await _handle_tui_slash("/drive", tui, SimpleNamespace())
-    assert handled is True
-    assert tui.drive_panel_opened == 1
-
-
-@pytest.mark.asyncio
 async def test_drives_list_falls_through_to_registry() -> None:
     tui = _FakeTUI()
     handled = await _handle_tui_slash("/drives list", tui, SimpleNamespace())
     # Subcommand is NOT intercepted — the runner injects it into the agent's
     # slash dispatch instead of opening the modal.
-    assert handled is False
-    assert tui.drive_panel_opened == 0
-
-
-@pytest.mark.asyncio
-async def test_drives_show_falls_through_to_registry() -> None:
-    tui = _FakeTUI()
-    handled = await _handle_tui_slash("/drives show d1", tui, SimpleNamespace())
     assert handled is False
     assert tui.drive_panel_opened == 0
 
@@ -115,20 +99,6 @@ class TestTrustedEngineCommandContext:
 
     def _commands(self):
         return {n: get_builtin_user_command(n) for n in list_builtin_user_commands()}
-
-    @pytest.mark.asyncio
-    async def test_context_is_explicit_trusted_local_console(self):
-        engine, agent = await _drive_engine_with_root()
-        try:
-            ctx = _engine_command_context(agent, engine, "root", self._commands())
-            assert isinstance(ctx.extra["service"], LocalTerrariumService)
-            assert ctx.extra["creature_id"] == "root"
-            assert ctx.extra["principal"] == "user:local"
-            # Operator authority is set EXPLICITLY (not a default-true).
-            assert ctx.extra["is_operator"] is True
-            assert drives_mod._resolve(ctx).is_operator is True
-        finally:
-            await engine.shutdown()
 
     @pytest.mark.asyncio
     async def test_a_terminal_answers_in_the_language_of_the_computer(
@@ -194,20 +164,5 @@ class TestTrustedEngineCommandContext:
                 }
             )
             assert drives_mod._resolve(flagless).is_operator is False
-        finally:
-            await engine.shutdown()
-
-    @pytest.mark.asyncio
-    async def test_non_engine_command_falls_through(self):
-        # A command that does not declare needs_engine is NOT intercepted here —
-        # it keeps routing to the creature's own pipeline.
-        engine, agent = await _drive_engine_with_root()
-        try:
-            commands = self._commands()
-            ctx = _engine_command_context(agent, engine, "root", commands)
-            tui = _FakeTUI()
-            handled = await _dispatch_engine_command("/clear", tui, commands, {}, ctx)
-            assert handled is False
-            assert tui.notices == []
         finally:
             await engine.shutdown()

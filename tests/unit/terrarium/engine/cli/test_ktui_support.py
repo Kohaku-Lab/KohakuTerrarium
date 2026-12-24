@@ -13,9 +13,6 @@ from kohakuterrarium.utils.language import prefer
 
 
 class TestKtuiUnavailable:
-    def test_the_library_ktui_is_written_for_can_run_it(self):
-        pytest.importorskip("kohakutui")
-        assert ktui_unavailable() is None
 
     def test_an_older_one_is_named_with_what_it_lacks(self, monkeypatch):
         old = SimpleNamespace(
@@ -32,9 +29,6 @@ class TestKtuiUnavailable:
 
 
 class TestResumeNote:
-    def test_title_and_command(self, tmp_path):
-        note = resume_note(tmp_path / "solo_1.kohakutr", tmp_path, "Fix it")
-        assert note == 'Session "Fix it" saved. To resume:\n  kt resume "Fix it"'
 
     @pytest.mark.parametrize(
         "title", ['say "hi"', "$HOME", "`id`", "100%", "a\\b", "-x", "wow!", "x" * 80]

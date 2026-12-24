@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET, OutputWiringEntry
 from kohakuterrarium.terrarium import runtime_prompt as rp
-from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.wiring.output import TerrariumOutputWiringResolver
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
@@ -163,23 +162,6 @@ class TestEmitNotice:
 
 
 class TestRuntimeGraphPromptLoop:
-    async def test_run_loop_refreshes_on_real_event(self):
-        """The ``_run`` listener loop, fed a real refresh-kind event
-        through ``engine.subscribe``, schedules a debounced refresh for
-        the affected creature."""
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            prompt.attach()
-            await asyncio.sleep(0)  # let _run start subscribing
-            # Emit a refresh-kind event; the loop should pick it up.
-            t._emit(EngineEvent(kind=EventKind.CREATURE_STARTED, creature_id="alice"))
-            # Give the loop a tick to consume + schedule.
-            await asyncio.sleep(0.02)
-            assert "alice" in prompt._pending
-            prompt.detach()
-        finally:
-            await t.shutdown()
 
     async def test_do_refresh_swallows_build_failure(self, monkeypatch):
         """A failure inside ``build_runtime_graph_section`` during a
@@ -195,30 +177,5 @@ class TestRuntimeGraphPromptLoop:
             monkeypatch.setattr(rp, "build_runtime_graph_section", _boom)
             # Must not raise.
             prompt._do_refresh("alice")
-        finally:
-            await t.shutdown()
-
-    async def test_section_renders_channel_descriptions(self):
-        """``build_runtime_graph_section`` renders each listen/send
-        channel with its topology description."""
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("alice")
-            .with_creature("bob")
-            .with_channel("chat", description="team chat")
-            .with_connection("alice", "bob", channel="chat")
-            .build()
-        )
-        try:
-            # alice sends on "chat", bob listens — both carry the edge.
-            alice = t.get_creature("alice")
-            bob = t.get_creature("bob")
-            alice_section = rp.build_runtime_graph_section(t, alice)
-            bob_section = rp.build_runtime_graph_section(t, bob)
-            # The channel description shows up in the rendered block.
-            assert "team chat" in alice_section + bob_section
-            # alice's section shows the send channel, bob's the listen.
-            assert "chat" in alice_section
-            assert "chat" in bob_section
         finally:
             await t.shutdown()

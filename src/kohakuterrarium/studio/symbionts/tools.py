@@ -11,6 +11,7 @@ _WORK = (
     "finish it. No arguments: shows the list."
 )
 _TO = "session, session/creature, session/#channel, a question id, or 'user'."
+_REPLY_TO = "Id of a channel message, from kt_look."
 _FILES = "Full paths on the machine of KT; only to 'user'."
 _CHANGE = "Change a session or its graph. Use it when work must stop or its shape must change."
 
@@ -26,8 +27,9 @@ def tools() -> list[dict[str, Any]]:
         elif spec["name"] == "kt_send":
             properties["to"]["description"] = _TO
             properties["files"]["description"] = _FILES
-            spec["parameters"]["required"].append("text")
-            del properties["react"]
+            spec["parameters"]["required"] = ["to", "text"]
+            properties["reply_to"]["description"] = _REPLY_TO
+            del properties["react"], properties["act"]
         elif spec["name"] == "kt_change":
             spec["description"] = _CHANGE
             properties["args"]["description"] = TOPICS["change"]

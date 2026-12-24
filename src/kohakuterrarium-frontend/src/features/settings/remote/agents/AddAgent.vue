@@ -34,6 +34,7 @@
             >
           </li>
         </ol>
+        <p v-if="shown !== 'claude'" class="kt-text-caption text-warm-500" data-plans>{{ t("remote.agents.chatgpt.plans") }}</p>
         <p v-if="expected" class="flex items-center gap-2 kt-text-caption text-warm-500" role="status" data-expected><span class="i-carbon-circle-dash animate-spin shrink-0" />{{ t("remote.agents.add.waits", { time: expected }) }}</p>
       </template>
     </div>

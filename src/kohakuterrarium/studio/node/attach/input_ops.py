@@ -126,6 +126,7 @@ async def _process_input(
     pending_id: str,
     branch_view: dict | None = None,
     viewing: dict | None = None,
+    way: dict | None = None,
     wake: Callable[[], Awaitable[Any]] | None = None,
     command: Callable[[], Awaitable[dict[str, Any]]] | None = None,
 ) -> bool:
@@ -154,7 +155,7 @@ async def _process_input(
             return True
         if wake is not None:
             await wake()
-        said = {"branch_view": branch_view, "viewing": viewing}
+        said = {"branch_view": branch_view, "viewing": viewing, "way": way}
         options = {key: value for key, value in said.items() if value is not None}
         processed = await agent.inject_input(
             content, source="web", pending_id=pending_id, **options
