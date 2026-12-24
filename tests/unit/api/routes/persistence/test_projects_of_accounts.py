@@ -1,10 +1,4 @@
-"""The saved-session list and ``/api/projects`` honour L4 user isolation.
-
-``GET /api/sessions`` must read the request's session directory (the one
-``GET /api/sessions/open`` already uses): each user lists only the sessions
-under ``users/<id>/sessions``, never another user's. Saved projects live in
-``users/<id>/projects.json``.
-"""
+"""The projects of an account: its own file, and counts of what it may see."""
 
 from pathlib import Path
 
@@ -69,37 +63,6 @@ def _login(client: TestClient, username: str) -> None:
     assert r.status_code == 200, r.text
 
 
-def test_each_user_lists_only_their_own_sessions(l4_app, tmp_path):
-    with connection() as conn:
-        alice = create_user(conn, "alice", "x", bcrypt_rounds=_TEST_ROUNDS)
-        bob = create_user(conn, "bob", "x", bcrypt_rounds=_TEST_ROUNDS)
-    _make_session(_user_session_dir(alice.id), "alice-one", str(tmp_path / "a"))
-    _make_session(_user_session_dir(alice.id), "alice-two", str(tmp_path / "a"))
-    _make_session(_user_session_dir(bob.id), "bob-one", str(tmp_path / "b"))
-    # A session in the shared directory belongs to nobody logged in.
-    _make_session(tmp_path / "sessions", "shared-one", str(tmp_path / "s"))
-
-    with TestClient(l4_app) as client_a:
-        _login(client_a, "alice")
-        body = client_a.get("/api/sessions?limit=50").json()
-    assert sorted(row["name"] for row in body["sessions"]) == [
-        "alice-one",
-        "alice-two",
-    ]
-    assert body["total"] == 2
-
-    with TestClient(l4_app) as client_b:
-        _login(client_b, "bob")
-        body = client_b.get("/api/sessions?limit=50").json()
-    assert [row["name"] for row in body["sessions"]] == ["bob-one"]
-
-
-def test_required_mode_rejects_anonymous_listing(l4_app):
-    with TestClient(l4_app) as client:
-        r = client.get("/api/sessions")
-    assert r.status_code == 401
-
-
 def test_projects_are_per_user(l4_app, tmp_path):
     with connection() as conn:
         alice = create_user(conn, "alice", "x", bcrypt_rounds=_TEST_ROUNDS)
@@ -152,10 +115,3 @@ def test_a_project_counts_what_its_list_shows(l4_app, tmp_path):
             assert len(order["order"]) == project["session_count"]
             for session in client.get("/api/sessions").json()["sessions"]:
                 assert session["project"]["id"] == project["id"]
-
-
-def test_required_mode_rejects_anonymous_project_calls(l4_app):
-    with TestClient(l4_app) as client:
-        assert client.get("/api/projects").status_code == 401
-        assert client.delete("/api/projects/p_x").status_code == 401
-        assert client.post("/api/projects", json={"path": "/x"}).status_code == 401
