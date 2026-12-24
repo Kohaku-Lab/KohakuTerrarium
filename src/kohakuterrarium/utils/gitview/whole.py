@@ -22,7 +22,8 @@ def whole_diff(working_dir: str, against: str = "", of: str = "") -> tuple[str, 
     """The branch's name and the patch from where it left ``against`` to now.
 
     "Now" is the working tree, files Git does not know yet included, or the commit
-    ``of``. Without ``against`` it starts at the last commit. Blocking.
+    ``of``. Without ``against`` it starts at the last commit. The name is "" where no
+    branch is checked out. Blocking.
     """
     repo = find_repo(_folder(working_dir))
     if repo is None:
@@ -41,7 +42,32 @@ def whole_diff(working_dir: str, against: str = "", of: str = "") -> tuple[str, 
         )  # fmt: skip
         if printed.truncated:
             raise GitViewError("too_large", "the changes are larger than 16 MiB")
-        return of or git.head.branch or "changes", printed.data
+        return of or git.head.branch or "", printed.data
+
+
+def what_became(working_dir: str, against: str, branch: str, patch: bytes) -> str:
+    """ "in" when the commit ``against`` holds all of ``patch`` by now, however it got there.
+
+    "gone" when it does not and there is no ``branch`` any more, else "". Without
+    ``against`` it is the last commit. Blocking.
+    """
+    repo = find_repo(_folder(working_dir))
+    if repo is None:
+        raise GitViewError("not_a_repository")
+    with isolated_git(repo, Deadline(TIME_LIMIT)) as git:
+        commit = _commit(git, against) if against else git.base
+        git.run("read-tree", commit, limit=4096)
+        try:
+            # What can be taken out of a commit is in it.
+            git.run("apply", "--cached", "--check", "-R", "-", limit=4096, stdin=patch)
+        except GitViewError as exc:
+            if exc.reason != "failed":
+                raise
+        else:
+            return "in"
+        # A branch without a commit of its own is known by HEAD alone.
+        known = not branch or branch == git.head.branch or named_commit(repo, branch)
+    return "" if known else "gone"
 
 
 def _commit(git: IsolatedGit, name: str) -> str:
@@ -66,4 +92,4 @@ def _unknown(git: IsolatedGit) -> list[bytes]:
     return [n for n in listed.data.split(b"\0")[:-1] if not n.endswith(b"/")]
 
 
-__all__ = ["whole_diff"]
+__all__ = ["what_became", "whole_diff"]

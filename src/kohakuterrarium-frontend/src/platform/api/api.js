@@ -1452,6 +1452,18 @@ export const sessionAPI = {
     return data
   },
 
+  /** What became of the work its open proposals hand in: `{[id]: {in} | {gone}}`. */
+  async questionsSince(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/questions/since`)
+    return data.since
+  },
+
+  /** Say "no, or not now" to an open question; the session is not started for it. */
+  async declineQuestion(sessionName, id) {
+    const { data } = await api.post(`/sessions/${sessionName}/questions/${id}/decline`)
+    return data
+  },
+
   /** Hand-write the one-line summary; empty hands it back to automatic writing. */
   async setSummaryText(sessionName, text) {
     const { data } = await api.put(`/sessions/${sessionName}/summary/text`, { text })

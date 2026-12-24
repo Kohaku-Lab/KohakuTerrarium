@@ -8,10 +8,15 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
-from kohakuterrarium.builtins.ktui.asked.card import answers, said_lines, whole
+from kohakuterrarium.builtins.ktui.asked.card import (
+    answers,
+    said_lines,
+    since_asked,
+    whole,
+)
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.change import drawn
-from kohakuterrarium.builtins.ktui.format import clock
+from kohakuterrarium.builtins.ktui.format import age, clock
 from kohakuterrarium.builtins.ktui.pending import declining_first
 from kohakuterrarium.builtins.ktui.spent import used
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
@@ -86,10 +91,12 @@ class Question(Detail):
 
     def facts(self) -> str:
         pending = self.pending
-        waited = clock(time.monotonic() - pending.created)
+        passed = time.monotonic() - pending.created
         name = pending.view.name
         since = "waiting {waited}" if pending.waits else "asked {waited} ago"
-        parts = [say(since, waited=waited)] + ([name] if name else [])
+        # An age of days says "ago" itself.
+        said = age(passed) if passed >= 86400 else say(since, waited=clock(passed))
+        parts = [said] + ([name] if name else [])
         if not pending.waits:
             parts.append(say("it goes on without the answer"))
         if spec := pending.spec:
@@ -103,6 +110,9 @@ class Question(Detail):
         return " · ".join(parts)
 
     async def _fill(self, spec: dict[str, Any]) -> None:
+        now = await since_asked(self.pending.id, self.pending.view, self.shell)
+        if now is not None:
+            self.doc.add(now)
         for part in await whole(
             spec, self.pending.view, self.shell, self.pending.former
         ):

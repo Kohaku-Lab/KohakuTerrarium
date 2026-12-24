@@ -1225,13 +1225,6 @@ WORDS = {
         "기다리는 것이 없습니다",
         "nichts wartet auf dich",
     ),
-    "that one just came up · F2 again opens it": (
-        "這一項剛剛出現 · 再按一次 F2 開啟",
-        "这一项刚刚出现 · 再按一次 F2 打开",
-        "これは今出たばかりです · もう一度 F2 で開く",
-        "방금 나타난 항목입니다 · F2를 다시 눌러 여세요",
-        "das kam gerade erst · F2 noch einmal öffnet es",
-    ),
     "… {n} more line": (
         "… 還有 {n} 行",
         "… 还有 {n} 行",
