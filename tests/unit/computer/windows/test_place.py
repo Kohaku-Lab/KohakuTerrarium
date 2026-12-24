@@ -39,7 +39,8 @@ for line in sys.stdin:
         text, kept = asked["step"]["text"], asked["step"].get("kept")
         is_site = kept and text.startswith("https:")
         site = {"address": text, "bounds": [10, 20, 1280, 900]}
-        said |= {"browser": site} if is_site else {"text": f"{text} is open"}
+        note = {"browser": site} if is_site else {"text": f"{text} is open"}
+        said["note"] = note
     if asked["op"] == "picture":
         said["data"] = "%s"
     if asked["op"] == "view":

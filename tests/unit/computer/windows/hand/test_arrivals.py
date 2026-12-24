@@ -85,10 +85,13 @@ def test_an_empty_frame_is_judged_once_the_program_is_in_it(api, arrivals):
     arrivals.end(step)
 
 
-def test_what_kohakuterrarium_opens_itself_is_the_creatures(api, arrivals, clock):
+def test_what_kohakuterrarium_opens_itself_is_the_creatures(
+    api, arrivals, clock, monkeypatch
+):
     """Its browser is no program of the group, and the user's may be the same one."""
     kt, driver, browser, users = 70, 71, 72, 73
-    api.running |= {kt: 1, driver: kt, browser: driver, users: 1}
+    below = {kt: 1, driver: kt, browser: driver, users: 1}
+    monkeypatch.setattr(api, "parents", lambda: below)
     api.idle = 0
     step = arrivals.begin(of=kt)
     api.open(2, "Shop - Chrome", (0, 0, 9, 9), browser)
