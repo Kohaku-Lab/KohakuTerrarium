@@ -144,9 +144,12 @@ describe("chunks by when they are needed", () => {
 
   it("keeps what is drawn right after the first screen apart from the views it shares with", () => {
     const SOON = "/app/src/features/settings/remote/DeviceRequest.vue"
+    const DESK = "/app/src/features/shell/macro/desktopScreen.js"
     const apart = graph({
-      "/app/src/main.js": [[], [SOON, ATTACH, "/app/src/Settings.vue"]],
-      [SOON]: [["/app/src/features/settings/remote/remoteAccess.js"], []],
+      "/app/src/main.js": [[], [SOON, DESK, ATTACH, "/app/src/Settings.vue"]],
+      [SOON]: [["/app/src/features/settings/remote/remoteAccess.js", "/app/src/row.js"], []],
+      [DESK]: [["/app/src/row.js"], []],
+      "/app/src/row.js": [[], []],
       [ATTACH]: [["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"], []],
       "/app/src/Settings.vue": [
         ["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"],
@@ -158,6 +161,8 @@ describe("chunks by when they are needed", () => {
     expect(apart(SOON)).toBe("soon")
     expect(apart("/app/src/features/settings/remote/remoteAccess.js")).toBe("soon")
     expect(apart("/app/src/chat.js")).toBe("session")
+    // A desktop would load all of `soon` before it draws, for this row alone.
+    expect(apart("/app/src/row.js")).toBe("startup")
   })
 
   it("sorts the parts of Element Plus by the first place that uses them", () => {
