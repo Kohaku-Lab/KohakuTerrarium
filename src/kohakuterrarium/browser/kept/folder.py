@@ -9,7 +9,16 @@ from pathlib import Path
 
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.process_identity import Match, identity, match
+from kohakuterrarium.utils.process_identity import (
+    Match,
+    created_at,
+    identity,
+    is_running,
+    match,
+)
+
+# A browser makes its lock after it was started; the two clocks may differ by this.
+CLOCK_SLACK_S = 5.0
 
 
 @dataclass(frozen=True)
@@ -89,7 +98,11 @@ def folder_of(account_dir: str | Path | None) -> Path:
 
 
 def is_open(profile: Path) -> bool:
-    """Whether a running program has ``profile`` open."""
+    """Whether a running program has ``profile`` open; removes the lock of an ended one.
+
+    A browser does not start on a lock from a computer of another name, as a container
+    has that was made anew.
+    """
     if sys.platform == "win32":
         try:
             (profile / "lockfile").unlink()
@@ -98,11 +111,16 @@ def is_open(profile: Path) -> bool:
         except OSError:
             return True
         return False
+    lock = profile / "SingletonLock"
     try:
-        pid = int(os.readlink(profile / "SingletonLock").rpartition("-")[2])
-        os.kill(pid, 0)
-    except PermissionError:
-        return True
+        pid = int(os.readlink(lock).rpartition("-")[2])
+        made = lock.lstat().st_mtime
     except (OSError, ValueError):
         return False
-    return True
+    started = created_at(pid)
+    if started is None and is_running(pid):
+        return True
+    if started is not None and started.timestamp() <= made + CLOCK_SLACK_S:
+        return True
+    lock.unlink(missing_ok=True)
+    return False

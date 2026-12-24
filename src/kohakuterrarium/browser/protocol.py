@@ -361,7 +361,8 @@ class BrowserDriver(Protocol):
     async def passing_cookies(self) -> list[dict]:
         """The cookies the browser forgets when it closes."""
 
-    async def add_cookies(self, cookies: list[dict]) -> None: ...
+    async def add_cookies(self, cookies: list[dict]) -> None:
+        """Add those of ``cookies`` that the browser has none for."""
 
     async def close_context(self) -> None: ...
 
