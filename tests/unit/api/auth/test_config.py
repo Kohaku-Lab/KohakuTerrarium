@@ -18,6 +18,7 @@ def config():
 
 
 def test_nothing_set_means_everything_is_off(config):
+    """What guards KT without a word from its owner is written out here."""
     for text in (None, "[auth\nnot really toml"):
         if text:
             config.write_text(text, encoding="utf-8")
@@ -25,6 +26,12 @@ def test_nothing_set_means_everything_is_off(config):
         assert found == AuthConfig()
         assert not (found.host_token_enabled or found.admin_token_enabled)
         assert (found.multi_user_enabled, found.registration) == (False, "admin_only")
+        assert (found.loopback_bypass, found.refuse_public_without_login) == (
+            True,
+            True,
+        )
+        assert found.bcrypt_rounds >= 12
+        assert (found.session_expire_hours, found.session_idle_minutes) == (2160, 0)
 
 
 @pytest.mark.parametrize(

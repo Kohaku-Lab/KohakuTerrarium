@@ -75,3 +75,12 @@ async def test_the_data_of_another_account_is_not_watched(tmp_path, monkeypatch,
         await watch_files(client, "alice", service=node.service, paths=HostPaths(1))
     assert (await client.next())["type"] == "error"
     assert await client.next() == {"type": "closed"}
+
+
+async def test_a_folder_of_nobody_is_told_and_closed():
+    engine, client = await TestTerrariumBuilder().build(), _Client()
+    async with node_under_test(engine, "local") as node:
+        await watch_files(client, "ghost", service=node.service, paths=HostPaths(None))
+    frame = await client.next()
+    assert frame["type"] == "error" and "ghost" in frame["text"]
+    assert await client.next() == {"type": "closed"}

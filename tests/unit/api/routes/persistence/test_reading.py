@@ -24,6 +24,7 @@ from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.config import HostConfig
 from kohakuterrarium.session.readonly.live import LiveReadView
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions import reading
 from kohakuterrarium.studio.persistence.live import Elsewhere
@@ -173,6 +174,60 @@ def test_a_machine_that_cannot_say_hides_no_run_of_its_team(
         assert answer.status_code == 500  # The app turns the error into its words.
     else:
         assert (answer.status_code, "desk" in answer.text) == (404, True)
+
+
+def test_a_run_that_two_machines_have_is_not_guessed(team):
+    for sid in ("graph_a", "graph_b"):
+        store = team.part(sid, "parent")
+        _run(store, "parent", 0, f"of {sid}")
+        store.close()
+    assert _asked(team.client, "graph_a").status_code == 409
+
+
+def test_a_look_at_a_saved_session_changes_nothing_in_it(folder):
+    """One that was cut off still counts as running, and keeps its time."""
+    path = folder / "s.kohakutr"
+    store = _store(path)
+    store.append_event("alice", "user_message", {"content": "hi"}, turn_index=1)
+    store.close(update_status=False)
+    before = read_session_meta(path)
+    assert before["status"] == "running"
+    client = TestClient(_app())
+    nouns = ["summary", "tree", "turns", "events", "timeline", "exchanges", "export"]
+    for noun in (*nouns, "history", "history/alice", "diff?other=s"):
+        assert client.get(f"/sessions/s/{noun}").status_code == 200, noun
+    assert read_session_meta(path) == before
+
+
+@pytest.mark.parametrize("noun, rows", [("turns", "turns"), ("events", "events")])
+def test_a_page_has_at_least_one_row_and_at_most_a_thousand(folder, noun, rows):
+    store = _store(folder / "s.kohakutr")
+    for turn in range(1, 1004):
+        store.append_event("alice", "user_message", {"content": "q"}, turn_index=turn)
+    store.close()
+    client = TestClient(_app())
+    for asked, given in (("limit=0", 1), ("limit=-5", 1), ("limit=9999", 1000)):
+        page = client.get(f"/sessions/s/{noun}?{asked}").json()
+        assert len(page[rows]) == given, asked
+    if noun == "turns":
+        page = client.get("/sessions/s/turns?limit=1&offset=-2").json()
+        assert page["turns"][0]["turn_index"] == 1
+
+
+def test_an_export_is_a_file_of_its_kind(folder):
+    store = _store(folder / "s.kohakutr")
+    store.append_event("alice", "user_message", {"content": "hi"}, turn_index=1)
+    store.close()
+    client = TestClient(_app())
+    for asked, name, kind in (
+        ("", "s.md", "text/markdown"),
+        ("?format=HTML", "s.html", "text/html"),
+        ("?format=JSONL", "s.jsonl", "application/"),
+    ):
+        answer = client.get(f"/sessions/s/export{asked}")
+        assert answer.headers["content-type"].startswith(kind)
+        assert f'filename="{name}"' in answer.headers["content-disposition"]
+        assert "hi" in answer.text
 
 
 def test_a_page_of_the_turns_of_a_team_is_cut_after_they_are_joined(team):

@@ -117,6 +117,9 @@ async def test_a_long_resume_tells_how_far_it_is_and_how_it_ended(
         started = await client.post(url, params={"wait": "false"})
         assert started.status_code == 202, started.text
         running = started.json()
+        read = {"operation": running["operation"]}
+        while running["phase"] == "starting":
+            running = (await client.post(url, params=read)).json()
         shown = [running[key] for key in ("status", "phase", "done", "total")]
         assert shown == ["running", "migrating", 3, 9]
         again = await client.post(url, params={"wait": "false"})
@@ -124,7 +127,6 @@ async def test_a_long_resume_tells_how_far_it_is_and_how_it_ended(
         if not failure:
             other = {"pwd": str(tmp_path / "other"), "missing_images": "error"}
             elsewhere = asyncio.create_task(client.post(url, json=other))
-        read = {"operation": running["operation"]}
         assert (await client.post(url, params=read)).status_code == 202
 
         release.set()
