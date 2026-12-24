@@ -40,9 +40,10 @@ creature has them.
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 3 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
+| Second Windows seat (experimental) | a second desktop of your Windows, with its own mouse and keyboard | Windows Pro, Enterprise or Education; an administrator once, and your password |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
-All but the second screen are set up by a button on the page. On the Linux desktops the creature
+A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
@@ -131,6 +132,40 @@ When something does not get through, the creature is told so and what to use ins
   yours. One with unsaved work stays open and asks you whether to save.
 - **Your windows.** You see its windows on the task bar and can use them yourself.
 
+### The second Windows seat
+
+Experimental. A second desktop of your Windows, with a mouse, a keyboard and a front window
+of its own. Everything works there that works on a desktop: shortcuts, drags, menus, and
+programs that draw their whole window themselves, such as 3D, drawing and games. You do not
+see it on your monitors; you watch it, and work in it yourself, under **Screen** beside the
+chat.
+
+**Open the seat** in **Settings > Computer use** opens it: Windows asks for an administrator
+the first time, then for your Windows password, not the PIN. KohakuTerrarium never sees the
+password. A creature cannot open the seat; when it is closed, it is told that only you can.
+
+Know this before you open it:
+
+- **It is not isolated from you.** It runs under your Windows account, so creatures reach
+  your files, your programs and the websites you are signed in to there.
+- **Windows Home does not have it.**
+- **One seat per computer.** One creature at a time uses it, and one KohakuTerrarium.
+- **No restart or shutdown while it is open.** Sign the seat out first.
+- **The password again** after each restart of the computer, and perhaps after sleep.
+- **Programs that start with Windows** start there once more and need memory.
+- **Questions of Windows for an administrator** cannot be answered there.
+
+What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
+reset` leaves the seat as it is. On its row in the settings:
+
+- **Hear the seat** switches its sound at your speakers. Programs there go on playing.
+- **Sign the seat out** ends it with all of its programs. What is not saved is lost.
+- **Switch off** also turns the feature of Windows off, which needs the administrator again.
+
+With several graphics cards Windows may let a program in the seat draw on a slower one. The
+settings and the panel beside the chat then name the program and both cards, and the
+creature is told how to start it on the faster one.
+
 The second screen on Linux is not apart: programs there reach your files, as in a
 terminal, and it cannot be kept from the network. It works after
 **Set up**, which gets what moves its mouse, types and reads words, about 110 MB, without
@@ -151,7 +186,8 @@ the settings:
 plugins:
   - name: computer
     options:
-      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background
+      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background,
+                                 # windows.seat
 ```
 
 ## Watch and work at the screen

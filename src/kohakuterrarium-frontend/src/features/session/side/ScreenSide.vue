@@ -19,6 +19,9 @@
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
     </div>
     <p v-if="missed" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ t(`side.screen.${missed}`) }}</p>
+    <template v-if="seen">
+      <p v-for="card in cards" :key="card.program" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-card">{{ t("side.screen.card", card) }}</p>
+    </template>
     <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="send({ type: 'input', step: $event })" @fit="fit">
       <Transition name="kt-screen-take">
         <div v-if="!usable" class="kt-v2-float kt-v2-edge absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 rounded-lg border shadow-md pl-3 pr-1.5 py-1.5 kt-text-caption text-warm-700 dark:text-warm-200" data-test="screen-busy">
@@ -30,7 +33,7 @@
     <div v-else class="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center kt-text-caption text-warm-500">
       <span class="i-carbon-screen text-2xl text-warm-400" />
       <p class="m-0 max-w-72" data-test="screen-said">{{ said }}</p>
-      <p v-if="error" class="m-0 max-w-96 break-words text-coral" role="alert">{{ error }}</p>
+      <p v-if="error" class="m-0 max-w-96 break-words text-coral" role="alert">{{ SEAT_CLOSED.test(error) ? t("side.screen.seatClosed") : error }}</p>
       <div v-if="access.isOpen('screen')" class="flex flex-wrap justify-center gap-2">
         <KButton v-if="link === 'open' && !screen?.running" size="sm" :disabled="starting" data-action="start" @click="start">{{ t("side.screen.start") }}</KButton>
         <KButton v-if="mayChoose && (link === 'none' || error)" size="sm" :variant="link === 'none' ? 'primary' : 'secondary'" data-action="settings" @click="openSettingsSection('computer')">{{ t("side.screen.settings") }}</KButton>
@@ -66,6 +69,9 @@ import { useI18n } from "@/platform/i18n/i18n"
  * creature is in the middle of a list of steps, the user takes over first.
  */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
+
+/** Only the user can open it again, as Windows asks for a password. */
+const SEAT_CLOSED = /^the second Windows seat is not /
 
 const ctx = useSessionV2()
 const t = useV2T()
@@ -120,6 +126,8 @@ const homeNode = computed(() => {
 })
 const mayChoose = computed(() => auth.mayChangeHost)
 const held = computed(() => screen.value?.holder === "user")
+/** Programs that draw on a slower graphics card than this computer has. */
+const cards = computed(() => (screen.value?.cards || []).map((card) => ({ ...card, program: card.program.replace(/\.exe$/i, "") })))
 const usable = computed(() => held.value || !screen.value?.doing)
 /** What the user used in passing goes back by itself; it is named only when the creature waits for it. */
 const mine = computed(() => held.value && (!screen.value.in_passing || screen.value.waiting))

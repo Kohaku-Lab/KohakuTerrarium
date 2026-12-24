@@ -22,6 +22,12 @@ USAGE = (
 )
 
 
+KEPT_BY_USER = (
+    "This desktop is yours and is not started over; sign it out in the settings, under "
+    "computer use."
+)
+
+
 class ComputerCommand(BaseUserCommand):
     """List, reset and delete the desktops creatures work at."""
 
@@ -45,7 +51,10 @@ class ComputerCommand(BaseUserCommand):
                 case ("" | "list" | "status"), "":
                     return UserCommandResult(output=await self._list(say))
                 case "reset", place:
-                    await self._plugin.session(place).start_over()
+                    session = self._plugin.session(place)
+                    if not session.place.features.resets:
+                        return UserCommandResult(error=say(KEPT_BY_USER))
+                    await session.start_over()
                     return UserCommandResult(
                         output=say("The next use starts a new desktop.")
                     )

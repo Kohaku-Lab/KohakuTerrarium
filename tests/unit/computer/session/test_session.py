@@ -56,6 +56,17 @@ async def test_an_old_point_is_refused_where_the_screen_changed(place, session):
     assert place.desktop.kinds() == ["click"]
 
 
+async def test_what_the_screen_says_of_itself_is_told_after_steps_only_when_new(
+    place, session
+):
+    await session.look()
+    place.screens[-1].note = "it is slow"
+    assert (await session.do(CLICK)).look.note == "it is slow"
+    session.round += 1
+    assert (await session.do(CLICK)).look.note == ""
+    assert (await session.look()).note == "it is slow"
+
+
 async def test_a_change_elsewhere_does_not_stop_a_click(place, session):
     await session.look()
     place.desktop.paint((200, 200, 399, 299), "black")

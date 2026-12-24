@@ -10,12 +10,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops
 from Xlib import X, Xatom, error
 from Xlib.ext import damage, res
 
 from kohakuterrarium.computer.linux.hand.hands import HandError
-from kohakuterrarium.computer.shared.picture import for_a_person
+from kohakuterrarium.computer.shared.picture import draw_pointer, for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.reader import Reader, open_reader
 
@@ -208,11 +208,7 @@ class Eyes:
         x, y = self._pointer()
         if region:
             x, y = x - region[0], y - region[1]
-        ImageDraw.Draw(image).polygon(
-            [(x, y), (x, y + 15), (x + 4, y + 11), (x + 10, y + 11)],
-            fill="white",
-            outline="black",
-        )
+        draw_pointer(image, x, y)
 
     def _title(self, window) -> str:
         for name in ("_NET_WM_NAME", "WM_NAME"):

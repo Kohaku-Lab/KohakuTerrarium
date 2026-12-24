@@ -143,6 +143,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.computer": (
         (
             "computer.clear",
+            "computer.control",
             "computer.delete_desk",
             "computer.desks",
             "computer.licences",

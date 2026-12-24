@@ -244,6 +244,7 @@ class Panel:
             "running": self._session.running,
             "doing": self._session.doing,
             "window": asdict(at_work) if (at_work := self._session.at_work) else None,
+            "cards": self._session.cards,
             # the screen may be turned while the creature does not look
             "size": list((self._viewer or self._session).size or ()),
             **self._session.control.state(),

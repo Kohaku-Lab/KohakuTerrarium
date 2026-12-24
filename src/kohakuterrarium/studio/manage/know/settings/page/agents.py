@@ -165,7 +165,7 @@ ENTRIES = (
         _computer,
         "computer-use",
         more=_places,
-        words=("desktop", "mouse", "docker", "wsl", "computer use"),
+        words=("desktop", "mouse", "docker", "wsl", "second seat", "computer use"),
         cards=("computer-new", "computer-desks"),
         write=system.COMPUTER,
     ),

@@ -44,7 +44,8 @@ function serve(known, desks = []) {
     if (path.endsWith("/licences")) return { data: server.licences }
     if (method === "put") Object.assign(server, data)
     if (method === "delete" && path.startsWith("/desks/")) server.desks.pop()
-    if (path.endsWith("/set-up")) server.known[1].status = "setting_up"
+    if (path.endsWith("/set-up"))
+      server.known.find((one) => path.includes(one.id)).status = "setting_up"
     const chosen = server.known.map((one) => ({ ...one, chosen: server.places.includes(one.id) }))
     return { data: { ...server, known: chosen } }
   })
@@ -98,6 +99,50 @@ describe("ComputerSection", () => {
     await flushPromises()
     expect(server.places).toEqual(["linux.docker"])
     expect(row("linux.docker").find("input").element.checked).toBe(true)
+  })
+
+  it("tells what the second seat means before it is opened, and what Windows asks", async () => {
+    const seat = place("windows.seat", "can_set_up", { reason: "seat_off", walled: false })
+    serve([place("linux.docker", "ready"), seat])
+    const { row } = await open()
+    const text = () => row("windows.seat").text()
+    expect(row("windows.seat").find("[data-test='seat-facts']").element.open).toBe(true)
+    expect(text()).toContain("Experimental")
+    expect(text()).toMatch(/not isolated.*Windows Home.*not the PIN.*restarted or shut down/)
+    expect(row("windows.seat").find("[data-action='clear']").exists()).toBe(false)
+    await row("windows.seat").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    expect(server.places).toEqual(["windows.seat"])
+    seat.detail = "asking for the password"
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(text()).toContain("Windows asks for your password now")
+    expect(text()).not.toContain("some minutes")
+    const closed = "the question for the password was closed, or the password was wrong"
+    Object.assign(seat, { status: "can_set_up", reason: "seat_closed", detail: closed })
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(text()).toContain("the password question was closed")
+    // it is switched on in Windows already, so it can be switched off
+    expect(row("windows.seat").find("[data-action='clear']").exists()).toBe(true)
+  })
+
+  it("the open seat has its sound and its end, and names a program on the slower card", async () => {
+    const card = { program: "blender.exe", card: "Slow 5", better: "Fast 9" }
+    const controls = { open: true, muted: true, cards: [card] }
+    serve([place("windows.seat", "ready", { walled: false, controls })])
+    const { row } = await open()
+    const seat = row("windows.seat")
+    expect(seat.find("[data-test='seat-card']").text()).toMatch(/^blender runs on Slow 5; Fast 9/)
+    const sound = seat.find("[data-control='seat.sound']")
+    expect(sound.element.checked).toBe(false)
+    await sound.trigger("change")
+    await flushPromises()
+    await seat.find("[data-test='seat-controls'] .confirm").trigger("click")
+    await flushPromises()
+    const path = "/places/windows.seat/control"
+    expect(changes()).toEqual([
+      ["post", path, undefined, { name: "muted", value: false }],
+      ["post", path, undefined, { name: "open", value: false }],
+    ])
   })
 
   it("setting up chooses the place, and is followed until it is ready", async () => {

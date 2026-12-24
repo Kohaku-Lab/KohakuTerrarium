@@ -7,7 +7,7 @@
     <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
     <template v-if="settings">
       <SettingsGroup data-place="computer-places" :title="t('computer.places.title')" :description="t('computer.places.hint')">
-        <PlaceRow v-for="place in places" :key="place.id" :place="place" :busy="busy" @choose="choose(place, $event)" @set-up="setUp(place)" @clear="run(() => computerAPI.clear(node, place.id), true)" />
+        <PlaceRow v-for="place in places" :key="place.id" :place="place" :busy="busy" @choose="choose(place, $event)" @set-up="setUp(place)" @control="(name, value) => run(() => computerAPI.control(node, place.id, name, value))" @clear="run(() => computerAPI.clear(node, place.id), true)" />
       </SettingsGroup>
       <SettingsGroup data-place="computer-new" :title="t('computer.new.title')" :description="t('computer.new.hint')">
         <SettingsRow v-for="option in ['network', 'project_folder']" :key="option" :title="t(`computer.new.${option}`)" :hint="t(`computer.new.${option}.hint`)" inline>

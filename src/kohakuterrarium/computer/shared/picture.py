@@ -2,7 +2,7 @@
 
 import io
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 
 def for_a_person(
@@ -17,3 +17,12 @@ def for_a_person(
     out = io.BytesIO()
     image.save(out, "JPEG", quality=quality)
     return out.getvalue()
+
+
+def draw_pointer(image: Image.Image, x: int, y: int) -> None:
+    """Draw a mouse pointer whose tip is at a point of ``image``."""
+    ImageDraw.Draw(image).polygon(
+        [(x, y), (x, y + 15), (x + 4, y + 11), (x + 10, y + 11)],
+        fill="white",
+        outline="black",
+    )

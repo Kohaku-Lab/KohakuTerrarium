@@ -578,6 +578,12 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] は残っているデスクトップを表示、/computer reset はこのクリーチャーのデスクトップを最初から、/computer delete <id> は 1 つ削除"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in the settings, under "
+        "computer use."
+    ): (
+        "このデスクトップはあなたのもので、最初からにはなりません。設定の「コンピューター操作」でサインアウトしてください。"
+    ),
     "The next use starts a new desktop.": "次に使うと新しいデスクトップで始まります。",
     "No desktop is kept.": "残っているデスクトップはありません。",
     "There is no desktop {name!r}.": "{name!r} というデスクトップはありません。",

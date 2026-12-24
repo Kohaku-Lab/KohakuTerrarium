@@ -194,3 +194,29 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   input, done after five, and ten seconds after the panel is gone.
 - A desktop keeps its files and programs until it is reset. The one of a session
   that is not saved is removed with its creature.
+
+## The second Windows seat
+
+`windows.seat` is a child session of Windows: a second sign-in of the same user, shown by a
+connection of Remote Desktop from this computer to itself. It belongs to the user, not to a
+desk, and outlives sessions and KohakuTerrarium.
+
+- **The holder** (`windows/seat/holder/holder.ps1`) owns that connection in a window beyond
+  every monitor. Windows asks for the password in its own dialog; the script only names the
+  user. It is a process of its own, as each new connection costs a password, and is found
+  again by its number and start time. `sound.txt` tells it whether the seat is heard, and
+  `holder.log` holds what it says. It ends when the connection does.
+- **The hand** (`windows/seat/hand/`) is started by the Explorer of the seat, which
+  `start.ps1` asks through COM, so there is no task and no entry in the registry. It gets
+  only the variables of `windows/environment.py`. It has no job: programs outlive it.
+- **The line** is a named pipe that only this user may open and that the network cannot
+  reach. KohakuTerrarium checks that its server runs in the seat. Each screen has a line and
+  a hand of its own; a second KohakuTerrarium is refused while the first has one. A hand of
+  other code than this KohakuTerrarium's is asked to quit and started anew.
+- **In front.** Windows keeps programs started by a hidden one behind the others. The hand
+  turns that off for its session, in memory.
+- **Graphics cards.** `hand/cards.py` adds up, from the counters of Windows, how long each
+  program with a window drew on each card, and names those on another than the one with the
+  most memory. The creature gets the two ways to choose the card in `screen.note`.
+- **Not reached** are the questions of Windows for an administrator, which show on a desktop
+  no program may touch.
