@@ -108,7 +108,9 @@ const sections = computed(() => {
 const projectName = computed(() => {
   if (!project.value) return ""
   if (project.value === NO_PROJECT) return t("lab.history.noProject")
-  return projectOptions.value.find((p) => p.id === project.value)?.name || ""
+  const chosen = projectOptions.value.find((p) => p.id === project.value)
+  // Before the projects are read its id stands for the name.
+  return chosen && chosen.name !== chosen.id ? chosen.name : ""
 })
 const hint = computed(() => (projectName.value ? t("history.searchIn", { name: projectName.value }) : t("history.search")))
 const nothing = computed(() => {

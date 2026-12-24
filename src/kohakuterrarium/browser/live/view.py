@@ -25,6 +25,7 @@ class LiveView:
     """The tab in front, as pictures, and the user's hand on it."""
 
     away = False
+    slow = False
 
     def __init__(self, session: "BrowserSession") -> None:
         self._session = session

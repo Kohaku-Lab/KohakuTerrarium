@@ -67,6 +67,9 @@ class _FakeExecutor:
     def background_note(self, jid):
         return f" Note on {jid}."
 
+    def waits_for_user(self, jid):
+        return False
+
     def let_go_later(self, jid, seconds):
         """Nothing here waits for another call."""
 

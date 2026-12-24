@@ -302,7 +302,7 @@ class TokenAccountant(BasePlugin):
 | `ui.view` | 插件 | `contribute_tools` | 代理提出对网页某个视图的修改，由你应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认打开；在设置里打开一个地方之前什么都不显示。给生物工作用的桌面。见[电脑操作](computer-use.md)。 |
 | `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
-| `goal` | 插件 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [Goal](goal.md)。 |
+| `goal` | 插件 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
 | `gems` | 插件 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 让生物成为 [Gems](gems.md) 的部分。KT 会自己加入。 |
 | `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 

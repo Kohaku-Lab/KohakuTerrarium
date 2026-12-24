@@ -690,6 +690,10 @@ it ended without a word: then the note says that. Creatures
 wired in a circle do not keep waking each other: one that fails again because of a
 failure it reported itself tells nobody.
 
+A turn that ends while its sub-agents or background tools still work delivers
+nothing; the turn that has their results does. A command that runs on, such as a
+server, holds back nothing.
+
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 
 ```yaml

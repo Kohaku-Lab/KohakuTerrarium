@@ -60,10 +60,12 @@ import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
+import { keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumeProgress"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
+import { doubtServer, heardServer } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 function encodeTarget(target) {
@@ -176,6 +178,29 @@ const api = axios.create({
   baseURL: "",
   timeout: 30000,
 })
+
+/** A request without an answer after this lets the page look whether the server is there. */
+const LATE_MS = 6000
+const LATE_KEY = "__kt_late"
+
+api.interceptors.request.use((config) => {
+  config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  return config
+})
+const settled = (config, answer) => {
+  clearTimeout(config?.[LATE_KEY])
+  if (answer) heardServer()
+}
+api.interceptors.response.use(
+  (answer) => {
+    settled(answer.config, answer)
+    return answer
+  },
+  (error) => {
+    settled(error.config, error.response)
+    return Promise.reject(error)
+  },
+)
 
 /** The path a request was asked for, which a retry starts from again. */
 const PATH_KEY = "__kt_path"
@@ -1646,6 +1671,16 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
+  /** Whether the address and key of a provider, and its `model`, are right; null when it has no address. */
+  async lookAtBackend(name, model = "") {
+    const url = `/settings/backends/${encodeURIComponent(name)}/look`
+    const { data } = await api.post(
+      url,
+      { model },
+      { params: { lang: useLocaleStore().locale }, timeout: LLM_CALL_TIMEOUT_MS },
+    )
+    return data.look
+  },
   /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
   async deleteBackend(name, { presets = false } = {}) {
     const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {
@@ -2134,5 +2169,7 @@ export const nodesAPI = {
     return data
   },
 }
+
+keepPrefsOn(settingsAPI)
 
 export default api

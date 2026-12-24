@@ -7,7 +7,7 @@
       </select>
 
       <div class="flex rounded-md border border-warm-200 dark:border-warm-700 overflow-hidden" role="radiogroup" :aria-label="t('graph.toolbar.view')">
-        <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" :aria-label="m.label" class="h-7 px-2 kt-text-body flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :title="`${m.label}: ${m.hint}`" @click="view.view = m.id">
+        <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" :aria-label="m.label" class="h-7 px-2 kt-text-body flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :title="`${m.label}: ${m.hint}`" @click="view.view = m.id">
           <span :class="m.icon" /><span v-if="!compact" class="whitespace-nowrap" :class="view.view === m.id ? '' : 'kt-graph-toolbar-roomy'">{{ m.label }}</span>
         </button>
       </div>
@@ -49,7 +49,7 @@
         </div>
       </div>
 
-      <div class="relative flex-1 min-w-28 max-w-64">
+      <div class="kt-graph-toolbar-search relative flex-1 min-w-28 max-w-64">
         <span class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 kt-text-body text-warm-400" />
         <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.searchShort')" :title="t('graph.toolbar.search')" :aria-label="t('graph.toolbar.search')" @keydown.escape="leaveSearch" @keydown.enter="$event.isComposing || $emit('find')" />
       </div>
@@ -63,7 +63,7 @@
         <div class="relative">
           <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
           <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
-            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
           </div>
         </div>
       </div>

@@ -114,7 +114,7 @@ def _load_messages(
         return _replay_messages(store, normalize_session_stem(Path(path)), agent_arg)
     if not Path(path).exists():
         raise NotFoundError(f"Session not found: {path}")
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         return _replay_messages(store, normalize_session_stem(path), agent_arg)
     finally:

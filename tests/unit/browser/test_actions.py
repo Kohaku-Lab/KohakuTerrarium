@@ -6,7 +6,7 @@ import json
 import pytest
 
 from kohakuterrarium.browser.actions.kinds import (
-    WAIT_MAX_S,
+    LONG_LIST_S,
     Action,
 )
 from kohakuterrarium.browser.actions.parse import parse_actions
@@ -98,6 +98,9 @@ class TestValidation:
             ({"kind": "type", "ref": "e1", "text": 5}, "must be a string"),
             ({"kind": "type", "ref": "e1", "text": 5}, "must be a string"),
             ({"kind": "type", "ref": "e1", "text": "x" * 10001}, "longer than"),
+            ({"kind": "type"}, "needs text, and a target"),
+            ({"kind": "type", "secret": "pw"}, "field 'ref' is required"),
+            ({"kind": "scroll", "x": 5}, "field 'y' is required"),
             ({"kind": "select", "ref": "e1"}, "non-empty list of option labels"),
             ({"kind": "select", "ref": "e1", "values": [1]}, "option labels"),
             ({"kind": "press"}, "field 'key' is required"),
@@ -112,8 +115,8 @@ class TestValidation:
             ({"kind": "upload", "ref": "e1", "files": ["a"]}, "integer indexes"),
             ({"kind": "upload", "ref": "e1", "files": [2]}, "out of range"),
             ({"kind": "wait"}, "'text', 'text_gone' or 'seconds' above 0; set one"),
-            ({"kind": "wait", "seconds": -1}, "between 0 and 10"),
-            ({"kind": "wait", "seconds": WAIT_MAX_S + 1}, "between 0 and 10"),
+            ({"kind": "wait", "seconds": -1}, "between 0 and 600"),
+            ({"kind": "wait", "seconds": LONG_LIST_S + 1}, "between 0 and 600"),
             ({"kind": "dialog", "accept": "maybe"}, "true or false"),
             ({"kind": "click", "nth": 2}, "goes with 'role' and 'name'"),
             ({"kind": "click", "name": "Go", "nth": -1}, "'nth' must be a whole"),
@@ -208,6 +211,11 @@ class TestValidation:
             ({"kind": "click", "ref": "e1"}, "click e1"),
             ({"kind": "click", "x": 3, "y": 4.5}, "click at (3, 4.5)"),
             ({"kind": "type", "ref": "e1", "text": "secret words"}, "type e1"),
+            ({"kind": "type", "text": "secret words"}, "type at the focus"),
+            (
+                {"kind": "scroll", "x": 3, "y": 4, "dy": 50},
+                "scroll by (0, 50) at (3, 4)",
+            ),
             ({"kind": "press", "key": "Enter"}, "press Enter"),
             ({"kind": "press", "key": "a", "ref": "e2"}, "press a on e2"),
             ({"kind": "drag", "ref": "e1", "to": "e2"}, "drag e1 to e2"),

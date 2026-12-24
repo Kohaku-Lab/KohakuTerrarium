@@ -1,8 +1,8 @@
-"""Named secrets for browser actions: environment variables, allowed origins, redaction.
+"""Secrets of browser actions and logins in addresses: origins, values, redaction.
 
 Options name an environment variable and the web origins each secret may be
 typed into; values are read from the environment each time they are needed
-and are redacted from text the agent will see.
+and are redacted from text the agent will see, as is the login of an opened address.
 """
 
 import json
@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import Any
-from urllib.parse import SplitResult, quote, quote_plus, urlsplit
+from urllib.parse import SplitResult, quote, quote_plus, unquote, urlsplit
 
 from kohakuterrarium.browser.policy import normalize_host
 from kohakuterrarium.errors import ConfigError, NotFoundError
@@ -24,6 +24,12 @@ SHAPE = "{env: VAR_NAME, origins: ['https://site.example']}"
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
 _ENV_VAR = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_LOGIN = re.compile(r"\s*([A-Za-z][A-Za-z0-9+.-]*://)([^/?#]*)@")
+
+
+def without_login(url: str) -> str:
+    """``url`` without the user name and password it may carry."""
+    return _LOGIN.sub(r"\1", url, count=1) if _LOGIN.match(url) else url
 
 
 def _origin(parts: SplitResult) -> str:
@@ -143,6 +149,8 @@ class SecretStore:
         parsed = parse_secrets(specs)
         self._variables = {name: spec["env"] for name, spec in parsed.items()}
         self._origins = {name: spec["origins"] for name, spec in parsed.items()}
+        # As written and as a browser writes them, each with its place in an address.
+        self._logins: set[str] = set()
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -178,13 +186,26 @@ class SecretStore:
             )
         return value
 
+    def learn_login(self, url: str) -> None:
+        """Leave the login that ``url`` carries out of every address in later text."""
+        found = _LOGIN.match(url)
+        if found is None:
+            return
+        login = found.group(2)
+        encoded = ":".join(quote(unquote(part)) for part in login.split(":", 1))
+        self._logins.update(f"://{form}@" for form in (login, encoded))
+
     def redact(self, text: str, extra: Iterable[str] = ()) -> str:
         """Replace secret values with ``[secret:<name>]`` and ``extra`` values with ``[redacted]``.
+
+        A login learned from an address disappears from it.
 
         Raw and URL-encoded spellings are both replaced. Values shorter than
         ``MIN_REDACT_LENGTH`` are left alone; longer values win where values
         overlap.
         """
+        for login in self._logins:
+            text = text.replace(login, "://")
         labels: dict[str, str] = {}
         named = [
             (os.environ.get(variable), f"[secret:{name}]")

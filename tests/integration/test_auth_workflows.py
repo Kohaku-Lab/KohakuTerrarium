@@ -1345,8 +1345,18 @@ def _a_phone_uses_this_computer(app, folder):
             assert phone.post("/api/settings/keys", json=key).status_code == 200
             assert "openai" in computer.get("/api/settings/keys").text
             assert len(phone.get(base).json()["devices"]) == 1
-            kept = phone.post(f"{base}/requests/x", json=answer)
-            assert kept.json()["detail"]["error"] == "only_at_computer"
+            # The phone lets a tablet in, while nobody is at the computer.
+            shown = phone.post(f"{base}/code").json()["code"]["link"]
+            with httpx.Client(base_url=address, trust_env=False) as tablet:
+                code = {"code": shown.partition("#pair=")[2]}
+                started = tablet.post("/pair/start", json=code).json()
+                asked = phone.get(base).json()["request"]
+                assert asked["number"] == started["number"]
+                phone.post(f"{base}/requests/{asked['id']}", json=answer)
+                ticket = {"ticket": started["ticket"]}
+                paired = tablet.post("/pair/wait", json=ticket).json()
+                assert paired == {"state": "allowed"}
+                assert tablet.post(f"{base}/self/leave").json() == {"left": True}
 
             name, secret = next(iter(phone.cookies.items()))
             cookie = {"Cookie": f"{name}={secret}"}

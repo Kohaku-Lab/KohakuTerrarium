@@ -29,7 +29,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户套用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
 | [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 与 `computer_do` 操作。 |
-| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物会跨越许多轮持续进行的事。见 [Goal](../guides/goal.md)。 |
+| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物会跨越许多轮持续进行的事。见 [驱力与 /goal](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gems 打开；在其他生物里不增加任何东西。 |
 
 `pre_*` hook 由 priority 低的先运行。上面的顺序是默认的注册顺序。
@@ -307,7 +307,7 @@ Persistent 模式：agent 会跨回合持续处理任务直到完成，而不是
   是否完成。它没有调用工具就回答，之后就不再排任何东西，直到下一个回合。
   它继续做事的话，那段工作结束时会再问一次。
 - **中断**：中断 agent 会暂停模式，插件结束的回合也一样（见 [`repeat_guard`](#repeat_guard)）。待触发的唤醒会保留，但在用户下一条消息
-  之前不会触发；下一条消息会恢复模式。这与 [goal](../guides/goal.md) 的规则相同。
+  之前不会触发；下一条消息会恢复模式。这与 [Drive](../guides/goal.md) 的规则相同。
 - **Resume**：resume 之后模式维持原状。session 关闭期间到期的唤醒，会在 agent
   开始运行后触发，消息中会写明逾期多久。
 
@@ -532,7 +532,7 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
 | `block_hosts` | list[str] | `[]` | 页面永远不能连到的主机；最先检查。这里的 IP 地址也会挡下解析到它的主机名称。 |
 | `allow_loopback` | bool | true | 允许 loopback 地址（本机开发服务器）。 |
 | `allow_private` | bool | true | 允许私有、电信级 NAT 与 IPv6 unique-local 地址。 |
-| `allow_host_api` | bool | false | 允许本机上的 KohakuTerrarium 服务器（API、多节点、MCP）。 |
+| `allow_host_api` | bool | true | 允许本机上的 KohakuTerrarium 服务器（API、多节点、MCP）。 |
 | `secrets` | dict | `{}` | 密钥名称，各自对应 `{env: VAR_NAME, origins: [...]}`（非空的 `scheme://host[:port]` 列表），供 `type` 动作使用；只会输入到这些来源，值会从结果中遮蔽。 |
 | `nav_timeout_s` | float | 30 | 导览超时秒数。 |
 | `action_timeout_s` | float | 5 | 每个动作的超时秒数；`browser_act` 的一个动作超过 60 秒算卡住，若（此值 + 10 秒）的三倍更长则取后者。 |
@@ -550,7 +550,8 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
   所有进程一起被强制结束。
 - **网络。** 所有流量都经过会话拥有的过滤代理，每一跳、每个子资源、弹出窗口与
   WebSocket 都会被判断。loopback 与私有地址默认放行，可用 option 关闭；本机上
-  KohakuTerrarium 自己的服务器埠默认拒绝（`allow_host_api` 可放行）；link-local 地址
+  KohakuTerrarium 自己的服务器端口默认放行，关闭 `allow_host_api` 或启用没有
+  `host_api: allow` 的 sandbox 时拒绝；link-local 地址
   （含云端 metadata）一律拒绝。
 - **sandbox。** 代理依宿主此刻发布的 sandbox `network_policy` 服务判定每条新连接；
   只要还有连接开着，每 2 秒重新判定已开的连接（每次浏览器调用时也立刻判定），

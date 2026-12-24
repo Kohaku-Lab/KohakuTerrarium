@@ -36,7 +36,7 @@ lines with their paths and line numbers.
 
 ## Limits
 
-- Lines over 2000 characters are truncated in the output.
+- Of a line over 500 characters only the part around the match is shown.
 
 ## Reference
 

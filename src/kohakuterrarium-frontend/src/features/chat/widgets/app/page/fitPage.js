@@ -155,8 +155,13 @@ export function fitPage(win, { call, note, files = {}, alone = false }) {
     const said = new Set()
     doc.addEventListener("securitypolicyviolation", ({ blockedURI, effectiveDirective }) => {
       let host = ""
+      let closed = true
       try {
-        host = new URL(blockedURI).host
+        const url = new URL(blockedURI)
+        host = url.host
+        // Only what a page is built of can be allowed, from a host by its bare name.
+        const isPart = /^(script|style|font|img)-src/.test(effectiveDirective)
+        closed = !isPart || url.protocol !== "https:" || !!url.port
       } catch {
         return
       }
@@ -164,7 +169,7 @@ export function fitPage(win, { call, note, files = {}, alone = false }) {
       if (!host || host === new URL(doc.baseURI).host || said.has(host)) return
       said.add(host)
       const why = network ? "a page has no network" : "not one of the allowed hosts"
-      note("kt/error", { message: `nothing loads from ${host}: ${why}`, host })
+      note("kt/error", { message: `nothing loads from ${host}: ${why}`, host, closed })
     })
   }
 

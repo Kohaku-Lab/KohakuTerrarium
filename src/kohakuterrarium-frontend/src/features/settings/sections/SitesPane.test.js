@@ -1,15 +1,22 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElOption, ElSelect, ElSwitch } from "element-plus"
+import { ElMessageBox, ElOption, ElSelect, ElSwitch } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const lab = vi.hoisted(() => ({
   listBlocked: vi.fn(),
   unblockClient: vi.fn(),
+  blockClient: vi.fn(async () => ({})),
+  disconnectClient: vi.fn(async () => ({})),
   startsAtLogin: vi.fn(),
   setStartAtLogin: vi.fn(),
 }))
-vi.mock("@/platform/api/api", async (original) => ({ ...(await original()), labAPI: lab }))
+const graph = vi.hoisted(() => ({ snapshot: vi.fn() }))
+vi.mock("@/platform/api/api", async (original) => ({
+  ...(await original()),
+  labAPI: lab,
+  runtimeGraphAPI: graph,
+}))
 const joining = vi.hoisted(() => ({ read: vi.fn(), change: vi.fn(), token: vi.fn() }))
 vi.mock("@/features/settings/lab/joining/api", () => ({ joiningAPI: joining }))
 const users = vi.hoisted(() => ({ listUsers: vi.fn() }))
@@ -75,6 +82,34 @@ it("shows each blocked machine once, and unblocks it", async () => {
   expect(lab.unblockClient).toHaveBeenCalledWith("from-before")
   expect(row(wrapper, "from-before").exists()).toBe(false)
   expect(row(wrapper, "thrown-out").exists()).toBe(true)
+})
+
+it("asks before a machine leaves only while a creature works there, and never before a block", async () => {
+  const site = (nodeId, isHost = false) => ({ nodeId, isHost, status: "online", creatures: 1 })
+  useClusterStore().sites = [site("_host", true), site("gpu"), site("nas")]
+  const creatures = [
+    { creature_id: "a", home_node: "gpu", is_processing: true },
+    { creature_id: "b", home_node: "nas" },
+  ]
+  graph.snapshot.mockResolvedValue({ graphs: [{ graph_id: "g", node_id: "_host", creatures }] })
+  const confirm = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
+  const wrapper = await show()
+  const [gpu, nas] = wrapper.findAllComponents(MachineMenu)
+  const choose = async (menu, command) => {
+    menu.vm.$emit("command", command)
+    await flushPromises()
+  }
+
+  await choose(gpu, "disconnect")
+  expect(confirm.mock.lastCall[0]).toContain("gpu")
+  expect(lab.disconnectClient).not.toHaveBeenCalled()
+  confirm.mockClear()
+  await choose(nas, "disconnect")
+  await choose(gpu, "block")
+  expect(confirm).not.toHaveBeenCalled()
+  expect(lab.disconnectClient.mock.calls).toEqual([["nas"]])
+  expect(lab.blockClient.mock.calls[0][0]).toBe("gpu")
+  confirm.mockRestore()
 })
 
 it("says of a machine with a newer KohakuTerrarium that this one has to be updated", async () => {

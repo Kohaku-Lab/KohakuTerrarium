@@ -118,9 +118,10 @@ def answer_words(answer: Answer) -> str:
         case _:
             said = ""
     parts = [part for part in (said, answer.text) if part]
-    for number, remark in enumerate(answer.remarks, 1):
+    # Without numbers: those are the options.
+    for remark in answer.remarks:
         place = f"{remark['place']}: " if remark["place"] else ""
-        parts.append(f"{number}. {place}{remark['text']}")
+        parts.append(f"- {place}{remark['text']}")
     return "\n".join(parts)
 
 

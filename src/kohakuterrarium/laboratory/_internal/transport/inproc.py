@@ -6,7 +6,6 @@ an address in the process-wide server registry.
 """
 
 import asyncio
-import time
 from collections.abc import AsyncIterator
 from typing import ClassVar
 
@@ -17,6 +16,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Server,
 )
+from kohakuterrarium.utils.clock import awake
 
 
 class InProcConnection:
@@ -69,7 +69,7 @@ class InProcConnection:
         if frame is None:
             self._peer_closed = True
             raise ConnectionClosed(f"{self._name}: peer closed")
-        self._heard_at = time.monotonic()
+        self._heard_at = awake()
         return frame
 
     async def close(self) -> None:

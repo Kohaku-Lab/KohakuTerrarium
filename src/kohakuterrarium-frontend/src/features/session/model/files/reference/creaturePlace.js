@@ -2,7 +2,7 @@
 
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { THIS_SERVER } from "@/features/session/model/files/filesAt"
-import { fullPath, pathBelow } from "@/features/session/touch/files/changes"
+import { fullPath, pathBelow } from "@/features/session/model/files/paths"
 
 /** `{pwd, node}` of the creature of conversation `tab`; in a channel no folder is everyone's. */
 export function creaturePlace(ctx, tab) {

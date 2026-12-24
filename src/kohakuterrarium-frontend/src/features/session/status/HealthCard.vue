@@ -26,7 +26,7 @@
 import { computed } from "vue"
 
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureStatus, rosterPending } from "@/features/session/model/sessionModel"
+import { creatureStatus, rosterPending } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useI18n } from "@/platform/i18n/i18n"
 

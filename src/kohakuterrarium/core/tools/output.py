@@ -6,6 +6,7 @@ inline binary data is materialized to session artifacts or explicitly elided.
 
 import base64
 import hashlib
+import os
 import re
 import time
 from copy import deepcopy
@@ -34,6 +35,9 @@ from kohakuterrarium.modules.tool.media_policy import (
 )
 
 logger = get_logger(__name__)
+
+# Tools that write their whole output to a file, which is kept when it is cut.
+RECORDED_TOOLS = ("bash", "python")
 
 _DATA_URL_RE = re.compile(
     r"^data:(?P<mime>image/(?P<ext>[\w.+-]+));base64,(?P<b64>.*)$",
@@ -161,17 +165,11 @@ def normalize_tool_result(
         image_subdir=image_subdir,
         saved_to=result_metadata.get("raw_output_path"),
         media_policy=media_policy,
-        keep_end=prints(tool),
     )
     metadata = merge_tool_metadata(result_metadata, normalized.metadata)
-    if not normalized.metadata.get("truncated"):
+    if tool.tool_name in RECORDED_TOOLS and not normalized.metadata.get("truncated"):
         discard_raw_output_file(metadata)
     return normalized, metadata
-
-
-def prints(tool: Any) -> bool:
-    """Whether the results of ``tool`` are what a command printed."""
-    return bool(getattr(tool, "printed_limit", 0))
 
 
 def truncate_text_utf8(
@@ -180,27 +178,26 @@ def truncate_text_utf8(
     *,
     tool_name: str = "",
     saved_to: str | None = None,
-    keep_end: bool = False,
 ) -> tuple[str, dict[str, Any]]:
     """Truncate tool text at a valid UTF-8 boundary.
 
-    With ``keep_end`` the middle goes and not the end. The byte limit applies to
-    retained source text; the explanatory truncation note may make the final
-    rendered value slightly larger.
+    Of a command the end is kept as well as the beginning: that is where errors stand.
+    The byte limit applies to retained source text; the explanatory truncation note
+    may make the final rendered value slightly larger.
     """
     raw = text.encode("utf-8")
     original_bytes = len(raw)
     if max_bytes <= 0 or original_bytes <= max_bytes:
         return text, {"truncated": False, "original_text_bytes": original_bytes}
 
-    end_bytes = max_bytes // 2 if keep_end else 0
-    prefix = raw[: max_bytes - end_bytes].decode("utf-8", errors="ignore")
-    end = raw[original_bytes - end_bytes :].decode("utf-8", errors="ignore")
-    kept_bytes = len(prefix.encode("utf-8")) + len(end.encode("utf-8"))
+    last = max_bytes // 2 if tool_name in RECORDED_TOOLS else 0
+    prefix = raw[: max_bytes - last].decode("utf-8", errors="ignore")
+    ending = raw[original_bytes - last :].decode("utf-8", errors="ignore")
+    kept_bytes = len((prefix + ending).encode("utf-8"))
     omitted = max(0, original_bytes - kept_bytes)
     note = _truncation_note(max_bytes, omitted, tool_name=tool_name, saved_to=saved_to)
     return (
-        f"{prefix}{note}\n{end}" if end else prefix + note,
+        prefix + note + (f"\n...\n{ending}" if ending else ""),
         {
             "truncated": True,
             "original_text_bytes": original_bytes,
@@ -219,6 +216,7 @@ def _truncation_note(
 ) -> str:
     """Build the truncation hint appropriate to the tool and its fallback path."""
     if saved_to:
+        saved_to = saved_to.replace("\\", "/") if os.name == "nt" else saved_to
         return (
             f"\n... [tool output truncated to {max_bytes} bytes; "
             f"{omitted} bytes omitted. Full output saved to {saved_to}; "
@@ -282,7 +280,6 @@ def normalize_tool_output(
     preview_chars: int = TOOL_OUTPUT_PREVIEW_CHARS,
     saved_to: str | None = None,
     media_policy: MediaPolicy | None = None,
-    keep_end: bool = False,
 ) -> NormalizedToolOutput:
     """Normalize and byte-limit a tool result before storage or injection.
 
@@ -301,11 +298,7 @@ def normalize_tool_output(
 
     if isinstance(normalized, str):
         truncated, trunc_meta = truncate_text_utf8(
-            normalized,
-            max_output,
-            tool_name=tool_name,
-            saved_to=saved_to,
-            keep_end=keep_end,
+            normalized, max_output, tool_name=tool_name, saved_to=saved_to
         )
         metadata.update(trunc_meta)
         stats = output_stats(truncated, preview_chars=preview_chars)

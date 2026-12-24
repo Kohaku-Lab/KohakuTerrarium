@@ -653,7 +653,7 @@ class TestNativeMode:
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert f"Full output saved to {raw_path}" in tool_message["content"]
+        assert f"Full output saved to {raw_path.as_posix()}" in tool_message["content"]
 
         raw_path.write_text("failed", encoding="utf-8")
         sa = SubAgent(
@@ -689,7 +689,7 @@ class TestNativeMode:
             if message.get("role") == "tool"
         )
         assert "boom" in tool_message["content"]
-        assert str(raw_path) in tool_message["content"]
+        assert raw_path.as_posix() in tool_message["content"]
 
     async def test_legacy_string_tool_output_honors_configured_byte_cap(self):
         class _LegacyStringTool(BaseTool):

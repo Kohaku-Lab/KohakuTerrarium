@@ -12,8 +12,12 @@ controller's event queue.
 | `__init__.py` | Re-exports protocol, base class, and all trigger implementations                     |
 | `base.py`     | `TriggerModule` protocol (`start`, `stop`, `wait_for_trigger`) and `BaseTrigger` ABC |
 | `timer.py`    | `TimerTrigger`: fire at fixed intervals with optional immediate first fire           |
+| `scheduler.py` | `SchedulerTrigger`: fire at clock times: every N minutes, hourly, daily              |
 | `context.py`  | `ContextUpdateTrigger`: fire when external context changes (with debounce)           |
 | `channel.py`  | `ChannelTrigger`: fire when a named channel receives a message                       |
+
+Both timers wait in short steps on `utils/clock.py`: a time that was slept through comes
+once when the computer wakes, and a schedule follows a clock or time zone that is changed.
 
 ## Dependencies
 

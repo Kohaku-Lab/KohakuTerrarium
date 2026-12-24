@@ -50,7 +50,7 @@ import RoomFace from "@/features/room/message/RoomFace.vue"
 import { modeOf } from "@/features/room/model/useRoomMembers"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, creatureWork } from "@/features/session/model/sessionModel"
+import { creatureState, creatureWork } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /**

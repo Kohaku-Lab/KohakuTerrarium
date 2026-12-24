@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
-from kohakuterrarium.builtins.ktui.drawn import Recorded
+from kohakuterrarium.builtins.ktui.drawn import JOB_ENDS, Call, Recorded
 from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
@@ -49,7 +49,10 @@ from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
+from kohakuterrarium.modules.output.widgets.legacy import (
+    LEGACY_KINDS,
+    render_widget_as_legacy,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -262,6 +265,7 @@ class KtuiOutput(BaseOutputModule):
                 view.jobs = {i: job for i, job in view.jobs.items() if job.by_user}
                 self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
+            self._questions(events)
             return True
         view.versions = recorded.versions
         for method, args in new:
@@ -270,8 +274,48 @@ class KtuiOutput(BaseOutputModule):
         view.usage.last_prompt = view.usage.last_prompt or before.last_prompt
         self._count_unshown()
         self._keep_children(before)
+        self._ended_meanwhile(recorded.calls)
+        self._questions(events)
         self.shell.refresh()
         return False
+
+    def _ended_meanwhile(self, calls: list[Call]) -> None:
+        """Ends the jobs that the recorded ``calls`` have an end of, and what waited for
+        them goes on."""
+        view = self.view
+        ended = {args[0]: args[3] for method, args in calls if method in JOB_ENDS}
+        for job_id in ended.keys() & view.jobs.keys():
+            view.end_job(job_id, "error" if ended[job_id] else "ok")
+        for job in view.jobs.values():
+            if job.holder in ended:
+                job.now(waiting_for="", holder="")
+                view.render("tool_waits", job.job_id, "")
+
+    def _questions(self, events: list[dict]) -> None:
+        """What was asked while the link was away is asked here, and what was answered or
+        given up meanwhile no more."""
+        asked: dict[str, dict] = {}
+        for event in events:
+            data = event.get("data") if isinstance(event.get("data"), dict) else event
+            question = str(data.get("widget_id"))
+            if event.get("type") == "widget_close":
+                asked.pop(question, None)
+                close = OutputEvent(
+                    type="widget_close", update_target=question, payload=data
+                )
+                self.on_widget_close(close)
+            elif event.get("type") == "widget" and data.get("interactive"):
+                asked[question] = data
+        for question, data in asked.items():
+            kind = LEGACY_KINDS.get(str(data.get("renderer")))
+            if kind is not None and not self.shell.interactions.sent(question):
+                ask = OutputEvent(
+                    type=kind,
+                    id=question,
+                    interactive=True,
+                    payload=dict(data.get("spec") or {}),
+                )
+                self.shell.spawn(self.emit(ask))
 
     def on_assistant_image(self, url: str, **meta: Any) -> None:
         name = str(meta.get("source_name") or meta.get("name") or "")

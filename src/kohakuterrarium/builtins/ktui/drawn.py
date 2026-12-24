@@ -16,7 +16,7 @@ Call = tuple[str, tuple]
 # replies that begin and end alike are one: a part may be missing where a connection was lost
 ENDS = 24
 STARTS = {"tool_start": "tool", "subagent_start": "subagent"}
-ENDED = {"tool_end": "tool", "subagent_end": "subagent"}
+JOB_ENDS = {"tool_end": "tool", "subagent_end": "subagent"}
 NOTICES = {"notice", "error", "image", "media", "compact_end", "line", "open_question"}
 # drawn as it happens and from the history with times that differ a little
 TIMED = {"turn_took"}
@@ -150,8 +150,8 @@ def _said(method: str, args: tuple) -> tuple[str, str] | None:
 def _other(method: str, args: tuple) -> tuple | None:
     if method in STARTS:
         return STARTS[method], "start", args[0]
-    if method in ENDED:
-        return ENDED[method], "end", args[0]
+    if method in JOB_ENDS:
+        return JOB_ENDS[method], "end", args[0]
     if method in TIMED:
         return (method,)
     return (method, str(args[0])) if method in NOTICES else None

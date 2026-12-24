@@ -1,5 +1,5 @@
 ---
-title: Web Chat 目標與技能探索
+title: 網頁聊天的 slash 指令
 summary: 網頁聊天裡的命令與技能：/ 選單、輸入的命令會做什麼、/goal 與 /btw。
 tags:
   - guides
@@ -7,7 +7,7 @@ tags:
   - commands
 ---
 
-# Web Chat 目標與技能探索
+# 網頁聊天的 slash 指令
 
 在空的 Web Chat 輸入框開頭輸入 `/`，即可開啟所選生物的即時命令與技能選單。繼續輸入可依名稱篩選；使用上下方向鍵移動，Enter 或 Tab 選取，Escape 關閉，也可以點擊項目。
 

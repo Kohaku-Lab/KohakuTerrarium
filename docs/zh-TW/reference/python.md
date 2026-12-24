@@ -175,9 +175,9 @@ except kt.errors.KTError as e:
 
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 會把 `/` 開頭的文字當成斜線指令。不需要輪次的指令得到空的結果。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, source="programmatic", raise_on_error=True) -> TurnResult`：
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`：
   這一輪，以及它的背景工作之後帶回來的每一輪。`await agent.wait_until_settled(...)` 只等待、不送出內容；
-  `agent.settled` 表示是否沒有剩下的事。
+  `agent.settled` 表示是否沒有剩下的事。只剩背景工作時，每隔幾秒會呼叫一次 `enough`，回傳 `True` 就不再等。
 - `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`：由一個 `TriggerEvent` 開始的輪次。
 
 執行期擴充 (模型從下一次請求起知道每一項)：
@@ -665,6 +665,7 @@ for pkg in packages.list_packages():
   `async with BrowserSession(...) as session:` 在離開時關閉它。
   沒有 `downloads_dir` 時下載會被取消。
   每個連線都會詢問 `external_check(host, port) -> str | None`（回傳原因即拒絕）。
+  `reach() -> Reach` 說明網頁以外還能打開什麼；不給時全部可以。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：
   在一個工作階段其他操作看不到的暫時分頁中載入 `url`，以資料形式回傳。
   URL 檢查、代理與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與工作階段共用

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.replay import draw, draw_above
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.turns import (
@@ -157,7 +158,33 @@ class MessageActions:
         if entry is None or not text.strip():
             tell_about(self.shell.app, EDIT, say("edit cancelled"))
             return True
+        self.shell.spawn(self._rerun_edited(entry, turn, text))
+        return True
+
+    def _edit_again(self, entry: "Entry", turn: int, text: str) -> None:
+        """What was edited did not go out: it is in the input again, still being edited."""
+        shell, cid = self.shell, entry.creature.creature_id
+        if (
+            self.editing is not None
+            or cid != shell.focus_id
+            or shell.composing.has_draft
+        ):
+            shell.back_to_input(text)
+            return
+        shell.composing.begin_edit()
+        self.editing = (cid, turn)
+        shell.composing.set_text(text)
+        tell_about(
+            shell.app, EDIT, say("not sent: the server does not answer"), "warning"
+        )
+        shell.refresh()
+
+    async def _rerun_edited(self, entry: "Entry", turn: int, text: str) -> None:
         agent = entry.agent
+        reached = getattr(agent, "reached", None)
+        if reached is not None and not await reached():
+            self._edit_again(entry, turn, text)
+            return
         await _fresh(agent)
         self._redraw(entry, until=(turn, False))
         await self._run(
@@ -167,7 +194,6 @@ class MessageActions:
                 0, text, turn_index=turn, branch_view=shown_branches(agent) or None
             ),
         )
-        return True
 
     async def retry(self, entry: "Entry", turn: int) -> None:
         agent = entry.agent
@@ -232,7 +258,8 @@ class MessageActions:
             await coro
         except Exception as exc:
             logger.warning("ktui rerun failed", error=str(exc), exc_info=True)
-            failed = f"{type(exc).__name__}: {exc}"
+            told = isinstance(exc, RemoteError)
+            failed = str(exc) if told else f"{type(exc).__name__}: {exc}"
         finally:
             shell._sending[cid] = max(0, shell._sending.get(cid, 1) - 1)
         # the new version is the one shown now: drop the choices from this turn on

@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler
 from typing import Any
 
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.model_manners import Manner
 
 _CHATS = ("/completions", "/messages", "/responses")
 
@@ -133,18 +134,29 @@ class FakeModelServer:
         self.hold: threading.Event | None = None
         self.requests: list[tuple[str, str, dict[str, Any] | None]] = []
         self.port = 0
+        # Refuses and answers as this service does, and lives at its path.
+        self.manner: Manner | None = None
+        # What the service refused, in its own words.
+        self.refused: list[str] = []
+        # Whether an unknown path is answered with 200, as LM Studio does.
+        self.odd = False
+        # How many more requests hear that the model is still loading.
+        self.loads = 0
 
     @property
     def base_url(self) -> str:
-        return f"http://127.0.0.1:{self.port}/v1"
+        base = self.manner.base if self.manner else "/v1"
+        return f"http://127.0.0.1:{self.port}{base}"
+
+    def behave(self, manner: Manner) -> None:
+        """Be the service of ``manner`` from now on."""
+        self.manner, self.row, self.loads = manner, manner.row, manner.loads
 
     @property
     def chats(self) -> list[dict[str, Any]]:
         """The bodies of the chat requests."""
         return [
-            body
-            for path, _, body in self.requests
-            if body is not None and path.endswith(_CHATS)
+            body for path, _, body in self.requests if body and path.endswith(_CHATS)
         ]
 
     def answer(self, path: str, auth: str) -> tuple[int, Any]:
@@ -156,8 +168,16 @@ class FakeModelServer:
             ]
             return 200, {"models": rows}
         path = path.removeprefix("/anthropic").partition("?")[0]
+        if self.manner is not None:
+            if not path.startswith(f"{self.manner.base}/"):
+                return 200 if self.odd else 404, self.manner.nowhere
+            path = "/v1" + path.removeprefix(self.manner.base)
         if not path.startswith("/v1/"):
             return 404, {"error": "not found"}
+        if self.loads:
+            self.loads -= 1
+            late = {"message": "Loading model", "type": "unavailable_error"}
+            return 503, {"error": late | {"code": 503}}
         if self.key is not None and auth != f"Bearer {self.key}":
             message = f"Incorrect API key provided: {auth.removeprefix('Bearer ')}"
             return 401, {"error": {"message": message, "code": "invalid_api_key"}}
@@ -171,6 +191,19 @@ class FakeModelServer:
         if not path.endswith(_CHATS):
             return 404, {"error": {"message": "not found"}}
         return self.chat_error or (200, None)
+
+
+def _whole(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The answer in one piece for a chat that asked for no stream."""
+    message: dict[str, Any] = {"role": "assistant", "content": ""}
+    for row in rows:
+        for choice in row["choices"]:
+            piece = choice["delta"].get("content") or ""
+            if isinstance(piece, list):
+                piece = "".join(part.get("text", "") for part in piece)
+            message["content"] += piece
+    choice = {"index": 0, "message": message, "finish_reason": "stop"}
+    return {**rows[0], "object": "chat.completion", "choices": [choice]}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -191,6 +224,13 @@ class _Handler(BaseHTTPRequestHandler):
         fake.requests.append((self.path, auth, body))
         status, data = fake.answer(self.path, auth)
         chat = data is None and body is not None
+        if chat and not body:
+            status, data = 400, {"error": {"message": "model is required"}}
+            chat = False
+        if chat and fake.manner and (refused := fake.manner.refuse(body)):
+            status, data = refused
+            fake.refused.append(json.dumps(data))
+            chat = False
         planned = fake.script.popleft() if chat and fake.script else None
         if planned is not None and planned.status:
             status, data = planned.status, planned.body
@@ -202,17 +242,23 @@ class _Handler(BaseHTTPRequestHandler):
             if fake.hold is not None:
                 fake.hold.wait(30)
             model = (body or {}).get("model")
+            rows = (
+                planned.lines(model)
+                if planned is not None
+                else _chunks(self.path, model, fake.reply)
+            )
+            if fake.manner is not None:
+                rows = fake.manner.shape(rows)
+            if fake.manner is not None and not body.get("stream"):
+                self._send(fake, 200, _whole(rows))
+                return
             lines = [
                 (
                     f"event: {row['type']}\ndata: {json.dumps(row)}"
                     if "type" in row
                     else f"data: {json.dumps(row)}"
                 )
-                for row in (
-                    planned.lines(model)
-                    if planned is not None
-                    else _chunks(self.path, model, fake.reply)
-                )
+                for row in rows
             ]
             last = ["data: [DONE]"] if self.path.endswith("/completions") else []
             if planned is not None and planned.cut:
@@ -230,6 +276,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = self.close_connection or bool(missing)
             self.send_header("Content-Length", str(len(payload) + missing))
             for name, value in {
+                **({"Retry-After": "0"} if status == 503 and fake.manner else {}),
                 **fake.headers,
                 **(planned.headers if planned is not None else {}),
             }.items():
@@ -238,6 +285,14 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.write(payload)
         except ConnectionError:
             self.close_connection = True
+
+    def _send(self, fake: FakeModelServer, status: int, data: Any) -> None:
+        payload = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
     def log_message(self, format: str, *args: Any) -> None:
         return

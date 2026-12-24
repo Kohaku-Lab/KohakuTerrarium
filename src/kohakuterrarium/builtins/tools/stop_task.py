@@ -19,6 +19,13 @@ logger = get_logger(__name__)
 END_SECONDS = 5.0
 
 
+def _stopping(job_id: str) -> str:
+    return (
+        f"{job_id} is being stopped, with everything it started. Go on: there is "
+        "nothing to check or to wait for."
+    )
+
+
 @register_builtin("stop_task")
 class StopTaskTool(BaseTool):
     """Cancel a running background tool or sub-agent by job ID."""
@@ -47,7 +54,7 @@ class StopTaskTool(BaseTool):
             "properties": {
                 "job_id": {
                     "type": "string",
-                    "description": "Job ID to cancel. Use [/jobs] to list running jobs.",
+                    "description": "ID of the job, as its start named it",
                 },
             },
             "required": ["job_id"],
@@ -80,7 +87,7 @@ class StopTaskTool(BaseTool):
         if task is not None:
             await asyncio.wait({task}, timeout=END_SECONDS)
         if task is not None and not task.done():
-            return ToolResult(output=f"{job_id} is still ending.", exit_code=0)
+            return ToolResult(output=_stopping(job_id), exit_code=0)
         return ToolResult(output=f"Stopped {job_id}.", exit_code=0)
 
     def _not_running(self, agent: Any, job_id: str) -> ToolResult:

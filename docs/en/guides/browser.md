@@ -151,12 +151,12 @@ the same way.
 
 | Tool | Kind | What it is for |
 |---|---|---|
-| `browser_navigate` | egress | Open a `url` (`action` `goto`, the default), or go `back` / `forward` / `reload`, which ignore `url`. Returns the page header and the page text with refs (only the interactive elements when the page is longer than 8000 characters). |
-| `browser_snapshot` | read | Read the current page as an accessibility tree with refs. Narrow it with `ref` (one subtree), `depth` (0 for no limit), `query` (lines matching a text, with their ancestors) or `interactive` (controls only); `boxes` adds each element's position in viewport pixels. |
+| `browser_navigate` | egress | Open a `url` (`action` `goto`, the default), or go `back` / `forward` / `reload`, which ignore `url`. Returns the page header and the page text with refs (a page longer than 8000 characters shows its dialogs, the beginning of its main part and its controls). |
+| `browser_snapshot` | read | Read the current page as an accessibility tree with refs. Narrow it with `ref` (one subtree), `depth` (0 for no limit), `query` (lines matching a text, with their ancestors; a heading brings the part under it), `interactive` (controls only) or `start` (the line to begin at); `boxes` adds each element's position in viewport pixels. |
 | `browser_act` | mutate | Run an ordered batch of `actions` on one tab. Returns one status line per action and what changed on the page. `files` lists the paths that upload actions use. |
 | `browser_screenshot` | read, file write | The viewport, one element (`ref`, which wins over `full_page`) or the whole page (`full_page`) as an image; `path` also saves it to a file. |
 | `browser_tabs` | session, egress | `list` (the default), `new` (optionally with a `url`, which it opens), `select` or `close` a tab, or `close_browser`. |
-| `browser_eval` | script | Run a JavaScript expression or function in the page, optionally on one element `ref`, and return its JSON result. |
+| `browser_eval` | script | Run a JavaScript expression or function in the page, optionally on one element `ref`, and return its JSON result; `path` writes all of it to a file. |
 
 Every tool except `browser_tabs` takes an optional `tab` (a tab id such as
 `t2`; default the active tab). The tools are split by risk so that name-based
@@ -185,14 +185,14 @@ below.
 |---|---|
 | `open` | `url`, an address to load in this tab as `browser_navigate` does |
 | `click` | target, or `x` / `y` in viewport pixels; `button`, `double`, `modifiers` |
-| `type` | target; `text`, or `secret` (a configured secret name); `submit`; `slowly` (with `text` only) |
+| `type` | target, or none to type where the focus is; `text`, or `secret` (a configured secret name); `submit`; `slowly` (with `text` only) |
 | `select` | target, `values` (option labels) |
 | `check` | target, `checked` (default true) |
 | `press` | `key` such as `Enter` or `Control+A`; optional target |
 | `hover` | target, or `x` / `y` |
-| `scroll` | target to scroll into view, or `dx` / `dy` pixels |
+| `scroll` | target to scroll into view, or `dx` / `dy` pixels; `x` / `y` in the area that is to scroll |
 | `drag` | start `ref` or `x` / `y`; end `to` (a ref) or `to_x` / `to_y` |
-| `upload` | target, `files` (indexes into the call's `files` list) |
+| `upload` | target, or `x` / `y` to drop the files there; `files` (indexes into the call's `files` list) |
 | `wait` | `until` a condition, for at most `seconds` or `timeout`; or `seconds` alone |
 | `repeat` | `steps`; `times` (default 100), `until` a condition |
 | `dialog` | `accept` (default true), `text` for a prompt |
@@ -251,11 +251,16 @@ batches, read the result.**
 
 1. **Open a page.** `browser_navigate` returns a header line (`[t1]` and the
    URL) and the page text, the same cleaned tree `browser_snapshot` gives,
-   with a ref on each control. A page longer than 8000 characters shows only
-   its interactive elements, with a note saying the text was left out.
+   with a ref on each control. A page longer than 8000 characters shows
+   its open dialogs, the beginning of its main part and the controls around
+   it, and names the line at which `browser_snapshot` with `start` goes on.
+   A PDF shows its text by pages, and `#page=8` at the end of the address
+   opens it at page 8 (a browser without a PDF viewer downloads the file).
 2. **Read more when needed.** `browser_snapshot` gives the whole page:
-   headings, text, controls. On a large page narrow it with `query` or
-   `interactive` instead of reading everything. Refs look like `e12`; after
+   headings, text, controls. On a large page narrow it with `query` (a word, or
+   a heading for the part under it) or `interactive` instead of reading
+   everything. A table row is one line with its cells (`Anna | 41 | Tokyo`),
+   and a link in a sentence stands in it with its ref. Refs look like `e12`; after
    the tab loads a new page they carry a prefix such as `f1e12` or `f2e12`,
    and elements inside a frame carry their frame's prefix. Use refs exactly
    as shown. Refs sit where they can be used: on interactive elements
@@ -278,11 +283,11 @@ batches, read the result.**
    express "click, then type, and stop if the click failed", and every round
    trip to the model is the slow part of a browsing task.
 4. **Read the result.** After a batch on the same page the result is a
-   delta: the lines added (`+`) or changed (`~`) since the snapshot before
-   the batch, elements that changed place (marked `(moved)`), URL and title
+   delta: the lines added (`+`) or changed (`~`) since the page was last read,
+   what is `Gone:`, elements that changed place (marked `(moved)`), URL and title
    changes, tabs opened, dialogs, downloads and blocked requests, or `No
    change in the page snapshot.` When the delta would hide more than it shows
-   (a filter that removed most rows, a closed overlay, a cut delta), the
+   (a filter that removed most rows, a page that is mostly new), the
    result shows the whole page instead. A batch that lands on a new page, or
    opens a tab, shows that page's text the way `browser_navigate` does. Check
    it for the outcome you wanted before reporting success.
@@ -292,8 +297,9 @@ batches, read the result.**
    that shows no content yet says it may still be loading; `wait` for the
    text you expect, then read it again.
 6. **Fall back to pixels.** When something has no ref (a canvas, a chart, a
-   custom drag area), `browser_screenshot` shows it, and `click`, `hover` and
-   `drag` take `x` / `y` coordinates. Screenshot pixels are CSS pixels at a
+   custom drag area), `browser_screenshot` shows it, and `click`, `hover`,
+   `drag`, `scroll` and `upload` take `x` / `y` coordinates; `type` without a
+   target writes where the last click put the focus. Screenshot pixels are CSS pixels at a
    device scale of 1, so a coordinate read off the image is the coordinate to
    click. `browser_snapshot` with `boxes` gives the same coordinates as text.
 
@@ -331,7 +337,8 @@ the same role and name. Take a new snapshot and use the new refs.
   the working directory), so the sandbox checks them like any other file read.
   A file input that is hidden behind a styled button has no ref of its own;
   aim the `upload` at the visible button and the session goes through the file
-  chooser.
+  chooser. Where no chooser opens, or at `x` / `y`, the files are dropped on the
+  page; one that takes no files there fails the action.
 
 ### What the browser keeps, and when it starts over
 
@@ -423,7 +430,7 @@ creature is built.
 | `block_hosts` | list | `[]` | Hosts pages may never reach. Checked before `allow_hosts`. |
 | `allow_loopback` | bool | `true` | Allow `localhost` and other loopback addresses (local dev servers). |
 | `allow_private` | bool | `true` | Allow private-network addresses (10/8, 172.16/12, 192.168/16, carrier-grade NAT, IPv6 unique-local). |
-| `allow_host_api` | bool | `false` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
+| `allow_host_api` | bool | `true` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
 | `secrets` | map | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}`: the environment variable that holds it and the web origins it may be typed into, for `type` actions. See [Secrets](#secrets). |
 | `nav_timeout_s` | number | `30` | Navigation timeout, in seconds (above 0, at most 3600). |
 | `action_timeout_s` | number | `5` | Timeout of each action and page read, in seconds (above 0, at most 3600). An action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when that is longer. |
@@ -458,7 +465,7 @@ For each connection the proxy:
 4. resolves the host and refuses special addresses: loopback when
    `allow_loopback` is off; private, carrier-grade NAT and IPv6 unique-local when
    `allow_private` is off; the ports of KohakuTerrarium's own servers on this
-   machine unless `allow_host_api`; and always link-local (which includes the
+   machine when `allow_host_api` is off or the sandbox closes them; and always link-local (which includes the
    `169.254.169.254` cloud metadata address), unspecified, multicast and
    reserved ranges. An IPv4 address carried inside an IPv6 one is judged as
    the IPv4 address;
@@ -472,13 +479,20 @@ the URL and the reason. When a `browser_act` action leads to a blocked page
 (a link or form that redirects to a blocked host), that action is reported
 as failed, naming the host and the reason, the actions after it are not
 run, and the result says `Navigation blocked` and that the page did not
-load. `browser_navigate` also refuses non-web schemes
-(`file:`, `javascript:` …) and URLs with embedded credentials up front.
+load. `browser_navigate` refuses schemes such as `javascript:` up front.
 
-**Local dev servers.** Local apps can be opened without any option. Only
-KohakuTerrarium's own servers stay closed, so a page cannot drive them; to test the
-web UI itself set `allow_host_api: true`. To keep the rest of the internet out,
-set `allow_hosts`:
+**Local files and addresses with a login.** `file:` URLs of this computer open, network
+shares do not. In a URL such as `https://user:password@site.example/` the user name and
+the password are left out of what the tools answer, of the live view and of the log; the
+call itself stays in the conversation as the creature wrote it. For a creature with the
+sandbox plugin, and for an account that is limited to its own folder, neither opens.
+
+**Local dev servers.** Local apps can be opened without any option, and so can
+KohakuTerrarium itself: a creature that may not run commands can still press its buttons
+in the browser. `allow_host_api: false` closes it. With the sandbox plugin it is closed
+until the sandbox has `host_api: allow`; while such a creature works in the browser with
+the kept logins, the others cannot open KohakuTerrarium there either. To keep the rest of
+the internet out, set `allow_hosts`:
 
 ```yaml
 plugins:
@@ -785,13 +799,12 @@ signature.
 
 ## Limits and known gaps
 
-- A `browser_act` runs for at most 10 minutes, with any number of actions. A
-  `wait` with nothing but `seconds` lasts at most 10.
+- A `browser_act` runs for at most 10 minutes, with any number of actions.
 - At most 20 open tabs; `browser_tabs` refuses to open another, and tabs a
   page opens (or a restored profile brings) beyond that are closed and
   reported.
-- `browser_eval` results are cut at 10000 characters, and the script must
-  finish within `action_timeout_s`.
+- `browser_eval` results are cut at 10000 characters (with `path` the file has
+  all of them), and the script must finish within `nav_timeout_s`.
 - Screenshots are PNG, or JPEG when a PNG would exceed about 500 KB. An
   image still too big is downscaled, and the result gives the factor that
   turns image coordinates back into CSS pixels; one that would need a side
@@ -859,8 +872,9 @@ kt run examples/agent-apps/web_tester --llm <model>
   `--reload` (uvicorn runs the reloaded app on a selector loop on Windows), or
   code that sets `WindowsSelectorEventLoopPolicy`. Start the server without
   `--reload`, or remove the policy.
-- **A navigation is blocked.** The error names the URL and the reason. For a
-  KohakuTerrarium server of your own set `allow_host_api: true`; for a host missing from `allow_hosts`, add it; check
+- **A navigation is blocked.** The error names the URL and the reason. When a
+  KohakuTerrarium server of your own does not open, see whether `allow_host_api` is off or the
+  sandbox lacks `host_api: allow`; for a host missing from `allow_hosts`, add it; check
   the sandbox's `network_allowlist` too. Link-local addresses cannot be
   allowed.
 - **"dialog pending" on every call.** A `confirm` or `prompt` dialog is open. Answer it with a `dialog` action in `browser_act` (`accept`

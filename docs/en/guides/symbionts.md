@@ -159,7 +159,7 @@ and then with `kt-link wait --for 0`.
 
 With `kt-link ask user` an agent asks you, or hands in work for your yes, with the same
 [card](proposals.md) as a creature. It stands in the chat of the session or on the page of the
-agent, and in **For you to decide**. The answer comes to it through `kt-link wait`.
+agent, and in **For you to decide**; `kt attach` shows both kinds too, under the name of the agent. The answer comes to it through `kt-link wait`.
 
 ```
 kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"

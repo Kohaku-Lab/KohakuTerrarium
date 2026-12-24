@@ -57,7 +57,7 @@ import { computed, ref } from "vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
-import { statusStyle } from "@/features/graph/graphTheme"
+import { statusStyle } from "@/features/session/model/creatureStatus"
 import { lastRows } from "@/features/session/touch/graph/phoneGraph"
 import { useI18n } from "@/platform/i18n/i18n"
 

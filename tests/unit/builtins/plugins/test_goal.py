@@ -241,7 +241,7 @@ class TestGoalCommand:
             _ctx(service=svc, creature_id="worker", principal="user:alice"),
         )
         assert res.success, res.error
-        assert "1 other live goal stays" in res.output
+        assert "1 other live drive stays" in res.output
         assert "older [active]" in res.output
         assert "done" not in res.output
         assert "autonomy=manual" not in res.output
@@ -257,7 +257,7 @@ class TestGoalCommand:
             "set Fix the auth race",
             _ctx(service=_Full(views=[]), creature_id="worker", principal="user:alice"),
         )
-        assert res.error and "at the goal limit" in res.error
+        assert res.error and "at the drive limit" in res.error
         assert "/goal pause|cancel" in res.error
 
     async def test_set_creates_user_owned_drive_with_user_actor(self):
@@ -406,7 +406,7 @@ class TestGoalCommand:
         res = await GoalCommand()._execute(
             "list", _ctx(service=svc, creature_id="worker", principal="user:alice")
         )
-        assert res.output == "No live goals in this graph."
+        assert res.output == "No live drives with a goal in this graph."
 
     async def test_list_is_graph_wide_and_shows_assignees(self):
         svc = _FakeService(views=[_fake_view(drive_id="d1", title="Current")])
@@ -427,7 +427,7 @@ class TestGoalCommand:
         assert res.success, res.error
         assert svc.transition_call is None
         assert svc.wake_call.drive_id == "d1"
-        assert res.output.startswith("Goal resumed: d1")
+        assert res.output.startswith("Drive resumed: d1")
 
     @pytest.mark.parametrize("status", [DriveStatus.PAUSED, DriveStatus.CANCELLED])
     async def test_resume_on_a_stopped_goal_makes_it_active(self, status):
@@ -461,7 +461,7 @@ class TestGoalCommand:
             "", _ctx(service=svc, creature_id="worker", principal="user:alice")
         )
         assert res.success, res.error
-        assert "Goal: live [status: active]" in res.output
+        assert "Drive: live [status: active]" in res.output
 
     async def test_show_by_id_keeps_terminal_history_available(self):
         svc = _FakeService(
@@ -472,14 +472,14 @@ class TestGoalCommand:
             _ctx(service=svc, creature_id="worker", principal="user:alice"),
         )
         assert res.success, res.error
-        assert "Goal: old [status: cancelled]" in res.output
+        assert "Drive: old [status: cancelled]" in res.output
 
     @pytest.mark.parametrize(
         ("command", "eligible", "target", "wording"),
         [
-            ("pause", DriveStatus.ACTIVE, DriveStatus.PAUSED, "Goal paused"),
-            ("resume", DriveStatus.PAUSED, DriveStatus.ACTIVE, "Goal resumed"),
-            ("cancel", DriveStatus.PAUSED, DriveStatus.CANCELLED, "Goal cancelled"),
+            ("pause", DriveStatus.ACTIVE, DriveStatus.PAUSED, "Drive paused"),
+            ("resume", DriveStatus.PAUSED, DriveStatus.ACTIVE, "Drive resumed"),
+            ("cancel", DriveStatus.PAUSED, DriveStatus.CANCELLED, "Drive cancelled"),
         ],
     )
     async def test_implicit_transition_selects_eligible_live_goal(
@@ -515,7 +515,7 @@ class TestGoalCommand:
             _ctx(service=svc, creature_id="worker", principal="user:alice"),
         )
         assert res.success, res.error
-        assert "Goal completed: paused [status: completed]" in res.output
+        assert "Drive completed: paused [status: completed]" in res.output
         assert svc.transition_call is None
         assert svc.wake_call is None
 
@@ -561,9 +561,9 @@ class TestGoalCommand:
         res = await cmd._execute("frobnicate", _ctx())
         assert res.error and res.error.startswith("Usage:")
         assert "show [id]" in res.error
-        assert "list shows live goals" in res.error
-        assert "show <id> can display terminal history" in res.error
-        assert "actions without an id select an eligible live goal" in res.error
+        assert "list shows live drives" in res.error
+        assert "show <id> can display finished ones too" in res.error
+        assert "actions without an id select an eligible live drive" in res.error
 
 
 class TestGoalKindGuard:
@@ -579,12 +579,12 @@ class TestGoalKindGuard:
 
     async def test_show_rejects_non_goal(self):
         res = await GoalCommand()._execute("show d1", self._foreign_ctx())
-        assert res.error and "not a goal" in res.error
+        assert res.error and "has no goal" in res.error
 
     @pytest.mark.parametrize("verb", ["pause", "resume", "cancel"])
     async def test_transition_rejects_non_goal(self, verb):
         res = await GoalCommand()._execute(f"{verb} d1", self._foreign_ctx())
-        assert res.error and "not a goal" in res.error
+        assert res.error and "has no goal" in res.error
 
     async def test_complete_rejects_non_goal(self):
         svc = _FakeService(drive_kind="generic")
@@ -592,7 +592,7 @@ class TestGoalKindGuard:
             "complete d1",
             _ctx(service=svc, creature_id="worker", principal="user:alice"),
         )
-        assert res.error and "not a goal" in res.error
+        assert res.error and "has no goal" in res.error
         assert svc.propose_call is None  # never proposed a terminal on a non-goal
 
     async def test_assign_rejects_non_goal(self):
@@ -606,5 +606,5 @@ class TestGoalKindGuard:
                 is_operator=True,
             ),
         )
-        assert res.error and "not a goal" in res.error
+        assert res.error and "has no goal" in res.error
         assert svc.assign_call is None  # never assigned a foreign-kind record

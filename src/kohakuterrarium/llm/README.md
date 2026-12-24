@@ -21,7 +21,7 @@ package, with the family prefix dropped from file names.
 | `cache_lifetime.py`      | How long each provider keeps the beginning of a request in its cache, by the setting KT sends: one table |
 | `litellm_provider.py`    | LiteLLM provider (optional dep)                                                                                           |
 | `deferred_provider.py`   | Placeholder provider for the "no model configured yet" state                                                              |
-| `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver) |
+| `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `manners` (what a service refuses), `reshape`, `thinking`, `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver); see [openai/README.md](openai/README.md) |
 | `anthropic/`             | `provider.py` (native Messages API, official SDK), `format`, `pairing`, `cache`, `images` (outgoing image dimension limits) |
 | `sign_in/`               | Browser sign-ins of any service: the local address it returns to, the result page and its words; loaded on first use |
 | `codex/`                 | Codex (ChatGPT subscription) provider: OAuth, Responses format, rate limits, image limits, web search; see `codex/README.md` |

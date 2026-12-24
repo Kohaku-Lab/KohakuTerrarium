@@ -537,11 +537,6 @@ export default {
   "studio.newModule.create": "Erstellen",
   "studio.newModule.creating": "Wird erstellt…",
   "studio.newModule.created": "{kind}/{name} angelegt",
-  "studio.newModule.manifestSyncTitle": "In kohaku.yaml eintragen?",
-  "studio.newModule.manifestSyncBody": ({ kind, name }) =>
-    `${kind}/${name} in die kohaku.yaml des Arbeitsbereichs eintragen, damit andere Kreaturen und der Katalog es finden? Das ist sicher: vorhandene Einträge und Kommentare bleiben erhalten.`,
-  "studio.newModule.manifestSyncConfirm": "Zu kohaku.yaml hinzufügen",
-  "studio.newModule.manifestSyncCancel": "Überspringen",
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name} zu kohaku.yaml hinzugefügt`,
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} ist bereits in kohaku.yaml eingetragen`,
@@ -914,11 +909,10 @@ export default {
   "cluster.settings.headers.actions": "Aktionen",
   "cluster.settings.disconnect": "Trennen",
   "cluster.settings.disconnectConfirm":
-    "{node} trennen? Sie kann sich mit einem gültigen Token wieder verbinden.",
+    "Auf {node} arbeitet noch eine Kreatur. Trotzdem trennen? Die Maschine kann sich mit einem gültigen Token wieder verbinden.",
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
-  "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann die Maschine unter keinem Namen wieder beitreten.",
+  "cluster.settings.blockNote": "Sie kann bis zum Entsperren unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
   "cluster.settings.isBlocked": "Gesperrt",
   "cluster.settings.unblock": "Entsperren",
@@ -963,12 +957,26 @@ export default {
   "app.notLoaded":
     "Von {host} wird nichts geladen: Eine Seite hat kein Netz und nur bekannte Hosts.",
   "app.errorTold": "Die Kreatur erfährt davon.",
+  "app.notAllowed": "{hosts} wurde nicht geladen: kein erlaubter Host.",
+  "app.allowHere": "Hier erlauben",
+  "app.allowAlways": "Immer erlauben",
+  "app.allowHint": "Diese Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
+  "app.allowAlwaysHint": "Jede Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
+  "app.hosts": "Hosts, von denen jede Seite laden darf",
+  "app.hostsHint":
+    "Du hast sie über einer Seite erlaubt. Seiten dürfen Bilder, Stile, Schriften und Skripte von ihnen laden.",
+  "app.hostRemove": "Entfernen",
   "app.dismiss": "Ausblenden",
-  "app.openLinkTitle": "Link aus der App öffnen?",
-  "app.open": "Öffnen",
-  "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
   "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
+  "chat.answerEnded": "Nicht gesendet: Die Frage ist beendet",
+  "chat.answerEndedHint":
+    "Deine Antwort wurde nicht gesendet: Die Frage endete, während KT nicht erreichbar war.",
+  "question.takeBack": "Antwort zurücknehmen",
+  "remote.silentUnsent": "Noch zu senden: {n}.",
+  "chat.awaitsLink": "wird gesendet, sobald verbunden",
+  "chat.awaitsLinkHint":
+    "KT antwortet gerade nicht. Sobald es antwortet, geht dies von selbst hinaus.",
   "chat.unsent": "nicht gesendet",
   "chat.unsentHint":
     "Diese Nachricht hat die Kreatur nicht erreicht. Sende sie oder nimm sie zurück.",
@@ -1025,9 +1033,6 @@ export default {
     "Dieser Block ist unvollständig: Die Antwort endete, bevor er fertig war.",
   "chat.inlineUi.copy": "Kopieren",
   "chat.inlineUi.copied": "Kopiert",
-  "chat.inlineUi.openLink": "Diesen Link öffnen?",
-  "chat.inlineUi.open": "Öffnen",
-  "chat.inlineUi.cancel": "Abbrechen",
   "chat.inlineUi.check": "Prüfen",
   "chat.inlineUi.correct": "Richtig",
   "chat.inlineUi.wrong": "Nicht ganz. Die Antwort ist {answer}.",
@@ -1064,6 +1069,8 @@ export default {
     "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt… + {n} im Hintergrund)",
   "chat.processingRetry": "KohakUwUing... (wartet auf neuen Versuch…)",
   "chat.processingRetryBg": "KohakUwUing... (wartet auf neuen Versuch… + {n} im Hintergrund)",
+  "chat.processingLoading": "KohakUwUing... (Server lädt das Modell…)",
+  "chat.processingLoadingBg": "KohakUwUing... (Server lädt das Modell… + {n} im Hintergrund)",
   "chat.processingStreaming": "KohakUwUing... (schreibt)",
   "chat.processingStreamingBg": "KohakUwUing... (schreibt + {n} im Hintergrund)",
   "chat.writingCanvas": "Schreibt für den Canvas… {size}",
@@ -1216,7 +1223,8 @@ export default {
   "shell.rail.closeInspector": "Inspektor schließen",
   "shell.rail.detachAll": "Ihre Tabs schließen",
   "shell.rail.endConversation": "Sitzung beenden",
-  "shell.rail.endConfirm": "Diese Sitzung beenden? Du kannst sie später im Verlauf fortsetzen.",
+  "shell.rail.endConfirm":
+    "Eine Kreatur arbeitet noch. Diese Sitzung trotzdem beenden? Du kannst sie später im Verlauf fortsetzen.",
   "shell.rail.endError": "Die Sitzung konnte nicht beendet werden",
   "shell.rail.commandPalette": "Suche und Befehle (Cmd/Strg+K)",
   "shell.rail.themeToLight": "Zum hellen Modus wechseln",
@@ -1522,7 +1530,7 @@ export default {
     `${n === 1 ? "1 Kreatur wird" : `${n} Kreaturen werden`} von ${name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.`,
   "graph.confirm.stopSession": "Sitzung {name} stoppen?",
   "graph.confirm.stopSessionBody": ({ n }) =>
-    `${n === 1 ? "Ihre Kreatur stoppt" : `Alle ${n} Kreaturen stoppen`}. Du kannst die Sitzung später fortsetzen.`,
+    `Eine Kreatur arbeitet noch. ${n === 1 ? "Sie stoppt" : `Alle ${n} Kreaturen stoppen`}; du kannst die Sitzung später fortsetzen.`,
   "graph.action.remove": "Entfernen",
   "graph.action.stopSession": "Sitzung stoppen",
   "graph.action.cancel": "Abbrechen",

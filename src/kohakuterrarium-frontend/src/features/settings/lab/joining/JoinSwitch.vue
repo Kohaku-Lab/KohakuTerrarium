@@ -8,7 +8,7 @@
     </SettingsRow>
     <template v-if="!status.given">
       <div role="radiogroup" :aria-label="t('joining.title')" class="divide-y divide-[var(--v2-line)]">
-        <button v-for="place in PLACES" :key="place" type="button" role="radio" :aria-checked="status.place === place" :disabled="joining.busy" class="w-full px-4 py-3 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-control="`machine.place:${place}`" @click="choose(place)">
+        <button v-for="place in PLACES" :key="place" type="button" role="radio" :aria-checked="status.place === place" :disabled="joining.busy" class="w-full px-4 py-3 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :data-control="`machine.place:${place}`" @click="choose(place)">
           <span class="mt-0.5 shrink-0 kt-text-emphasis" :class="status.place === place ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" aria-hidden="true" />
           <span class="flex-1 min-w-0">
             <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t(`joining.place.${place}`) }}</span>
@@ -18,7 +18,7 @@
         </button>
       </div>
       <div>
-        <button type="button" class="w-full px-4 py-3 flex items-center gap-2 text-left bg-transparent border-none cursor-pointer kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :aria-expanded="more" data-test="join-more" @click="more = !more"><span class="-ml-1 kt-text-caption" :class="more ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" aria-hidden="true" />{{ t("joining.more") }}</button>
+        <button type="button" class="w-full px-4 py-3 flex items-center gap-2 text-left bg-transparent border-none cursor-pointer kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :aria-expanded="more" data-test="join-more" @click="more = !more"><span class="-ml-1 kt-text-caption" :class="more ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" aria-hidden="true" />{{ t("joining.more") }}</button>
         <div v-if="more" class="border-t border-[var(--v2-line)] divide-y divide-[var(--v2-line)]">
           <SettingsRow :title="t('joining.port')" :hint="t('joining.port.hint')">
             <el-input-number :model-value="status.port" :min="1" :max="65535" :precision="0" :controls="false" :disabled="joining.busy" :aria-label="t('joining.port')" class="!w-28" data-test="join-port" @change="setPort" />

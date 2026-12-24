@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -117,8 +118,11 @@ class _Talk:
 
     def press(self, question_id: str, action: str, **values: object) -> str:
         question = next(q for q in self.questions() if q.is_called(question_id))
-        reply = UIReply(question.id, action, values)
-        return self.ada.agent.output_router.submit_reply_with_status(reply)[1]
+        reply = UIReply(question.id, action, values, timestamp=time.time())
+        submit = self.ada.agent.output_router.submit_reply_with_status
+        status = submit(reply)[1]
+        assert submit(reply)[1] == status, "a client that lost the answer asks again"
+        return status
 
     async def asked(self, title: str):
         def found():
@@ -275,7 +279,7 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     remark = {"place": "a.txt:1", "text": "say two"}
     assert talk.press(first.id, "submit", remarks=[remark]) == "accepted"
     second = await talk.asked("Put it in now?")
-    assert "1. a.txt:1: say two" in talk.heard()
+    assert "- a.txt:1: say two" in talk.heard()
     assert [one.id for one in talk.questions()] == [second.id]
     assert second.id == f"{first.id.split('-')[0]}-2"
     await talk.rests()
@@ -295,6 +299,33 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
         )
     await talk.hears("done")
     assert not here.exists() and not elsewhere.exists()
+    await talk.engine.shutdown()
+
+
+async def test_a_message_beside_an_approval_leaves_the_call_waiting(tmp_path):
+    talk = _Talk(tmp_path)
+    file = tmp_path / "a.txt"
+    await talk.begin(
+        _write(file, "one"),
+        "It waits for you.",
+        "Written.",
+        plugins=[{"name": "permgate", "options": {"gated_tools": ["write"]}}],
+    )
+    talk.ada.agent.output_router.note_answer()
+    turn = talk.say("write it")
+    await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+    (job,) = talk.ada.agent.executor.job_store.get_running_jobs()
+    await wait_until(lambda: job.waiting_for == "user", timeout=15)
+    await talk.say("what is going on?")
+    # The creature reads what the call waits for.
+    await talk.hears("waits for the user")
+    await talk.hears("It waits for you.")
+    assert not file.exists()
+
+    talk.press(question_of(talk.ada).id, "allow_once")
+    await talk.hears("Written.")
+    await turn
+    assert file.read_text() == "one" and job.waiting_for == ""
     await talk.engine.shutdown()
 
 

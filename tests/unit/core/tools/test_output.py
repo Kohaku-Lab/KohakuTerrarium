@@ -89,7 +89,7 @@ class TestTruncateUtf8:
     def test_a_printed_output_keeps_its_end(self):
         # The fault: the error at the end of a long build log is cut off.
         text = "first line\n" + "x" * 5000 + "\nlast: 3 failed 池"
-        out, meta = truncate_text_utf8(text, 400, saved_to="all.log", keep_end=True)
+        out, meta = truncate_text_utf8(text, 400, tool_name="bash", saved_to="all.log")
         assert out.startswith("first line") and out.endswith("3 failed 池")
         assert "all.log" in out and len(out) < 900
         assert meta["omitted_text_bytes"] == len(text.encode()) - 400
@@ -658,3 +658,10 @@ class TestTruncateRemainingFitsWithinBudget:
 
 
 # ── _render_image_placeholder no-URL description-only (line 320) ──
+
+
+@pytest.mark.parametrize(("tool", "end_kept"), [("bash", True), ("read", False)])
+def test_the_end_of_a_long_command_output_is_kept(tool, end_kept):
+    text = "first line\n" + "progress\n" * 5000 + "3 failed: test_box\n"
+    output = normalize_tool_output(text, max_output=2000, tool_name=tool).output
+    assert "first line" in output and ("3 failed: test_box" in output) is end_kept

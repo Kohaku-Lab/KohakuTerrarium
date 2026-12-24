@@ -5,6 +5,7 @@ from difflib import unified_diff
 import pytest
 
 from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.file.guard import FileReadState
 from kohakuterrarium.builtins.tools.files.edit import (
@@ -105,3 +106,28 @@ async def test_edit_writes_diff_then_search_replace(tmp_path):
     )
     assert result.error is None
     assert target.read_text() == "a\nDONE\nb\n"
+
+
+async def test_an_svg_is_read_and_changed_as_text(tmp_path):
+    icon = tmp_path / "icon.svg"
+    icon.write_text("<svg>\n<circle r='4'/>\n</svg>\n", encoding="utf-8")
+    context = ToolContext(
+        agent_name="edit-test",
+        session=None,
+        working_dir=tmp_path,
+        file_read_state=FileReadState(),
+    )
+    whole = {"path": "icon.svg", "content": "<svg/>\n"}
+    refused = await WriteTool().execute(whole, context=context)
+    assert refused.error, "it exists and was not read"
+    read = await ReadTool().execute({"path": "icon.svg"}, context=context)
+    assert "<circle r='4'/>" in read.output
+    diff = "@@ -2,1 +2,1 @@\n-<circle r='4'/>\n+<circle r='9'/>\n"
+    edited = await EditTool().execute(
+        {"path": "icon.svg", "diff": diff}, context=context
+    )
+    assert edited.success, edited.error
+    assert "r='9'" in icon.read_text(encoding="utf-8")
+    written = await WriteTool().execute(whole, context=context)
+    assert written.success, written.error
+    assert icon.read_text(encoding="utf-8") == "<svg/>\n"

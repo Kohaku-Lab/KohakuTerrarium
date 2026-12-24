@@ -10,7 +10,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 
-import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import { textZoom } from "@/platform/textSize/sizes"

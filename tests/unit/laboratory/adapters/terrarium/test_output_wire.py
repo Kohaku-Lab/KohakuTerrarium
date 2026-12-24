@@ -343,6 +343,11 @@ class TestWorkerDelivery:
             _msg(
                 "_host",
                 _body(
+                    event={
+                        "source": "source-id",
+                        "content": "hello",
+                        "context": {"source_name": "scout"},
+                    },
                     peer="_host",
                     hop=1,
                     target_graph_id="graph-a",
@@ -355,7 +360,7 @@ class TestWorkerDelivery:
         assert event.content == "hello"
         # Shown by the receiver when a turn takes it, marked as from elsewhere.
         assert event.notice.activity == "wire_inbound"
-        assert event.notice.metadata["from"] == "source-id"
+        assert event.notice.metadata["from"] == "scout"
         assert event.notice.metadata["cross_node"] is True
         foreign.agent.post_event.assert_not_called()
 

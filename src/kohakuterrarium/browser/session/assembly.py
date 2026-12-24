@@ -6,7 +6,7 @@ from types import TracebackType
 from kohakuterrarium.browser.downloads import Directory, Downloads, WriteCheck
 from kohakuterrarium.browser.driver import PlaywrightDriver
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import ExternalCheck
+from kohakuterrarium.browser.policy import ExternalCheck, ReachNow
 from kohakuterrarium.browser.protocol import Driver
 from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.browser.session.acting import SessionActMixin
@@ -43,7 +43,8 @@ class BrowserSession(
     receives page downloads, and ``None`` refuses them; ``write_check``
     judges each download path before it is created; ``async with`` closes
     the session on exit; ``external_check`` is consulted
-    by the network policy for every connection; ``driver`` defaults to
+    by the network policy for every connection; ``reach`` says what else than
+    the web may be opened now, everything by default; ``driver`` defaults to
     Playwright; ``close_stage_timeout`` bounds each shutdown stage and
     ``close_timeout`` the whole of ``close``;
     ``settle_grace`` is how long to wait for an action's navigation to start;
@@ -57,6 +58,7 @@ class BrowserSession(
         downloads_dir: str | Directory | None = None,
         driver: Driver | None = None,
         external_check: ExternalCheck | None = None,
+        reach: ReachNow | None = None,
         write_check: WriteCheck | None = None,
         close_stage_timeout: float = CLOSE_STAGE_TIMEOUT_S,
         close_timeout: float = CLOSE_TIMEOUT_S,
@@ -73,6 +75,7 @@ class BrowserSession(
         self._init_lifecycle(
             driver or PlaywrightDriver(),
             external_check,
+            reach,
             close_stage_timeout,
             Downloads(downloads_dir, write_check=write_check),
             proxy_factory,

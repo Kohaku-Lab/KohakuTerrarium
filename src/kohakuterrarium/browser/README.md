@@ -39,7 +39,7 @@ container or VM per tenant, with its own storage quota and egress control).
 ## Ways to use it
 
 The package itself is the **low-level API**: it applies the browser's own
-options and whatever `external_check` the caller passes, and no framework
+options and whatever `external_check` and `reach` the caller passes, and no framework
 policy beyond that.
 
 **A session of your own.** `async with BrowserSession(options) as session:`
@@ -48,6 +48,10 @@ is cancelled and reported as refused, so nothing is written to disk.
 
 **A one-shot read.** `await browser.read_page(url, options)` launches a
 browser, reads, and closes it before returning.
+
+`reach() -> Reach` of a session says what may be opened besides the web: local files and
+addresses with a login (`more`), and the servers of KohakuTerrarium (`own_servers`).
+Without it all of them open. The login of an opened address is left out of every text.
 
 In both, `external_check(host, port) -> reason | None` plugs an outside
 network policy into the session's filtering proxy (the sandbox's
@@ -253,10 +257,12 @@ and runs at most one browser on them.
 - `open_window` shows a `KeptWindow` on the desktop for the computer tools. The browser
   runs with windows from then on, so one without them starts again first; the tabs
   of sessions are minimized windows meanwhile. `fresh` windows get an empty browser of
-  their own. A dialog of a page is not drawn there: it waits in `KeptWindow.dialog`.
+  their own. A dialog of a page is drawn and answered there.
 - A file lock holds the folder. Another KohakuTerrarium that finds it held gives its
   sessions a browser of their own without the logins, and says so in the next result.
-- One browser has one network policy, the default one. A session with rules of its
+- One browser has one network policy, the default one. Its proxy cannot tell the
+  sessions apart, so the servers of KohakuTerrarium close for everybody while one session
+  may not reach them (`Run.reach`). A session with rules of its
   own (`BrowserOptions.shareable()`, a sandbox that limits hosts) is given a browser
   of its own; one whose rules begin while it shares is put out within seconds.
 
@@ -277,6 +283,7 @@ anything for a model:
 | `profiles` | one browser per persistent profile: a launch waits for the last browser on it to be known gone, or refuses |
 | `settle`, `tabs`, `tasks` | settling after a load or action, the tab registry, background futures |
 | `downloads`, `dialogs` | download saving and caps; dialog bookkeeping |
+| `drop` | files dropped on a place of the page, where the page takes them |
 | `session/types`, `session/sink`, `session/lifecycle` | states and limits, driver events, launch / lock / teardown / idle close |
 | `session/reading`, `read` | the structured read and its one-shot helper |
 | `session/live`, `live/` | the session as a screen of `../screen/`: tabs, dialogs and fields beside the picture, the screencast, the user's input and the files they hand to a page |
@@ -287,6 +294,7 @@ The **agent-facing layer** turns pages into text for a model:
 | Module | Concern |
 |---|---|
 | `snapshot`, `hidden`, `observe`, `refs` | ARIA snapshots, hidden-text and password filtering, observations, element refs |
+| `shown/tidy`, `shown/long`, `shown/pdf` | what a result shows of a page: the same in fewer lines; the dialogs, the beginning of the main part and the controls of a long one, with the line it goes on at; the text of a PDF by pages |
 | `results`, `images` | result wording and the untrusted wrapper; screenshot sizing |
 | `actions/kinds`, `actions/parse` | the actions of `browser_act` and their fields; reading them, including the neutral "not given" values a strict native tool call fills in, which nested action items need |
 | `actions/find` | the one control called by a role and a name, or the answer why there is none or more than one |

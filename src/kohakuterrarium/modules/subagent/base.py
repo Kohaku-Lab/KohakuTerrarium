@@ -33,9 +33,9 @@ from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import (
     cut_error,
+    RECORDED_TOOLS,
     discard_raw_output_file,
     normalize_tool_output,
-    prints,
     render_content_text,
 )
 from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
@@ -1011,9 +1011,10 @@ class SubAgent:
                 tool_name=tool_call.name,
                 saved_to=result_metadata.get("raw_output_path"),
                 media_policy=resolve_media_policy(tool, result_metadata),
-                keep_end=prints(tool),
             )
-            if not normalized.metadata.get("truncated"):
+            if tool_call.name in RECORDED_TOOLS and not normalized.metadata.get(
+                "truncated"
+            ):
                 discard_raw_output_file(result_metadata)
             self._note_call(
                 tool_call,
@@ -1055,7 +1056,7 @@ class SubAgent:
                     error=error,
                 )
         except (Exception, SystemExit) as e:
-            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
             fault = cut_error(fault_text(e), limit)
             content = f"[{tool_call.name}] Error: {fault}"
             self._note_call(tool_call, fault)

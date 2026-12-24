@@ -1,7 +1,13 @@
+import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/features/canvas/store/pearlsApi", () => ({
   pearlsAPI: { version: vi.fn(), blob: vi.fn() },
+}))
+
+vi.mock("@/platform/api/api", async (original) => ({
+  ...(await original()),
+  settingsAPI: { getUIPrefs: vi.fn() },
 }))
 
 vi.mock("@/platform/api/workspaceFiles", async (original) => ({
@@ -9,6 +15,7 @@ vi.mock("@/platform/api/workspaceFiles", async (original) => ({
   readWorkspaceImage: vi.fn(),
 }))
 
+import { settingsAPI } from "@/platform/api/api"
 import { readWorkspaceImage } from "@/platform/api/workspaceFiles"
 
 import { pearlFile } from "./pearlFile"
@@ -18,7 +25,13 @@ const scope = { session: "g1", creature: "c1" }
 const pearl = (kind) => ({ scope, pearl_id: "w1", kind, title: "Old" })
 
 describe("pearlFile", () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    settingsAPI.getUIPrefs.mockResolvedValue({
+      values: { "kt.page.hosts": { pages: { w1: ["tiles.example"], w2: ["other.example"] } } },
+    })
+  })
 
   it("puts the data and the saved state of a page into its file", async () => {
     pearlsAPI.version.mockResolvedValue({
@@ -35,7 +48,8 @@ describe("pearlFile", () => {
     const text = await blob.text()
     expect(text).toContain('"data":{"q":["\\u003c/script\\u003e",3]}')
     expect(text).toContain('"state":{"tab":2}')
-    expect(text).toContain("script-src 'unsafe-inline' https://esm.sh")
+    expect(text).toContain("script-src 'unsafe-inline' https://esm.sh https://tiles.example")
+    expect(text).not.toContain("other.example")
     expect(text.endsWith("<h1>Sales</h1>")).toBe(true)
   })
 

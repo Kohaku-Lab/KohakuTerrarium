@@ -48,6 +48,10 @@ class JobState(Enum):
     CANCELLED = "cancelled"
 
 
+# What a job waits for that asked the user something, as for an approval.
+WAITS_FOR_USER = "user"
+
+
 @dataclass
 class JobStatus:
     """Track lifecycle, output statistics, and context for one job."""
@@ -66,8 +70,10 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
-    # the job before this one that has to be done first
+    # the job before this one that has to be done first, or ``WAITS_FOR_USER``
     waiting_for: str = ""
+    # its call was answered without it: nobody gets its result any more
+    answered: bool = False
 
     @property
     def duration(self) -> float:
@@ -356,7 +362,7 @@ class JobStore:
         """Format all jobs for controller context."""
         lines = []
 
-        running = self.get_running_jobs()
+        running = [job for job in self.get_running_jobs() if not job.answered]
         if running:
             lines.append(_RUNNING)
             for job in running:

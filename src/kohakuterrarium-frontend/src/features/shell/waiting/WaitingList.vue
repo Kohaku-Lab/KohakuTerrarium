@@ -1,5 +1,9 @@
 <template>
   <div>
+    <section v-for="{ sessionId, chat } in waiting.unsent.value" :key="sessionId" class="px-4 pb-3 flex flex-col gap-1.5" data-test="waiting-unsent">
+      <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400 truncate">{{ waiting.sessionName(sessionId) }}</p>
+      <AnswersOut :chat="chat" />
+    </section>
     <section v-for="group in groups" :key="group.id" class="pb-3" :data-test="`waiting-group-${group.id}`">
       <button v-if="group.titled" type="button" class="w-full min-h-11 flex items-center gap-2 px-4 border-0 bg-transparent text-left kt-text-body text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" data-test="waiting-session" @click="waiting.show(group.items[0])">
         <span class="flex-1 min-w-0 truncate">{{ group.name }}</span>
@@ -20,9 +24,10 @@
 <script setup>
 import { computed } from "vue"
 
+import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { isAsked } from "@/features/questions/model"
-import { UIEventBlock } from "@/features/shell/touch/lazyParts"
+import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptCard from "@/features/shell/waiting/PromptCard.vue"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
@@ -33,7 +38,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Everything that is open for the user, by session, those someone stands still for first.
  * What this window follows is answered here (`answer(item, id, values)`; `read(item)` for a
- * whole call), the rest leads to its session.
+ * whole call), the rest leads to its session. Answers that are not sent yet stand first.
  */
 defineEmits(["answer", "read"])
 

@@ -1,6 +1,7 @@
 """The three visible checks: login read, service reached, model answered."""
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
@@ -16,6 +17,8 @@ from kohakuterrarium.llm.profiles.resolve import (
     provider_default,
 )
 from kohakuterrarium.llm.profiles.types import LLMPreset
+from kohakuterrarium.llm.recovery.errors import is_loading
+from kohakuterrarium.llm.recovery.loading import Loading
 from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.connect.address import NO_KEY
 from kohakuterrarium.studio.setup.connect.request import Target
@@ -24,6 +27,8 @@ from kohakuterrarium.studio.setup.problems import (
     Problem,
     SetupProblem,
     action,
+    cannot_call_tools,
+    causes,
     explain,
     problem,
 )
@@ -63,19 +68,31 @@ class Choice:
         return f"{self.preset.provider}/{self.preset.name}"
 
 
-async def reach(target: Target) -> list[DiscoveredModel] | None:
+async def reach(
+    target: Target, loading: Callable[[], None] = lambda: None
+) -> list[DiscoveredModel] | None:
     """Read the model list of ``target``; None when it has no such list.
+
+    ``loading`` is called while the server still reads its model.
 
     Raises:
         SetupProblem: The service was not reached or refuses the login.
     """
-    try:
-        return await asyncio.wait_for(discover_models(target.provider), SERVICE_SECONDS)
-    except (ModelDiscoveryError, asyncio.TimeoutError) as error:
-        found = _explained(target, error)
-        if found.id in _LIST_ONLY:
-            return None
-        raise SetupProblem(found) from error
+    waits = Loading()
+    while True:
+        try:
+            return await asyncio.wait_for(
+                discover_models(target.provider), SERVICE_SECONDS
+            )
+        except (ModelDiscoveryError, asyncio.TimeoutError) as error:
+            if late := next(filter(is_loading, causes(error)), None):
+                loading()
+                if await waits.wait(late):
+                    continue
+            found = _explained(target, error)
+            if found.id in _LIST_ONLY:
+                return None
+            raise SetupProblem(found) from error
 
 
 def choose(
@@ -108,20 +125,29 @@ def choose(
     raise _no_models(target)
 
 
-async def answer(target: Target, choice: Choice) -> None:
+async def answer(target: Target, choice: Choice) -> bool:
     """Send one short request and return once the model says something.
+
+    At an address of the user's own the request brings a tool; the answer is
+    whether the model may have tools there.
 
     Raises:
         SetupProblem: No text came back.
     """
     seconds = wait_seconds(target)
-    try:
-        await answers(choice.identifier, timeout=seconds)
-    except asyncio.CancelledError:
-        raise
-    except Exception as error:
-        model = choice.preset.model
-        raise SetupProblem(_explained(target, error, model, seconds)) from error
+    tool = target.backend is not None
+    while True:
+        try:
+            await answers(choice.identifier, timeout=seconds, tool=tool)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            if tool and cannot_call_tools(error):
+                tool = False
+                continue
+            model = choice.preset.model
+            raise SetupProblem(_explained(target, error, model, seconds)) from error
+        return tool or target.backend is None
 
 
 def _explained(
@@ -192,7 +218,7 @@ async def fitted(target: Target, choice: Choice) -> tuple[Choice, int]:
 
 
 async def _loaded_context(base_url: str, model: str) -> int:
-    """The context a loaded model has, from Ollama's or LM Studio's own API."""
+    """The context a loaded model has, from the own API of its local server."""
     root = base_url.removesuffix("/v1")
     asked = (
         (f"{root}/api/ps", "models", "name", "context_length"),
@@ -211,7 +237,13 @@ async def _loaded_context(base_url: str, model: str) -> int:
                 continue
             if found and isinstance(found[0], int):
                 return found[0]
-    return 0
+        # llama.cpp runs one model and tells its room among the settings.
+        try:
+            props = (await client.get(f"{root}/props")).json()
+            room = props["default_generation_settings"]["n_ctx"]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return 0
+    return room if isinstance(room, int) else 0
 
 
 def _no_models(target: Target) -> SetupProblem:

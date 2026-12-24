@@ -73,6 +73,7 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.core.conversation.pinned import pin_message
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import Activity, TurnCapture
 from kohakuterrarium.llm.message import (
     FilePart,
@@ -2316,13 +2317,14 @@ class TestCoreIntegration:
         fires ``_maybe_trigger_compact`` and ``_check_termination`` every
         iteration.
         """
+        counted = {"prompt_tokens": 10, "completion_tokens": 2}
         creature, recorder = make_creature(
             script=[
-                ScriptEntry("answer one", match="one"),
-                ScriptEntry("answer two", match="two"),
-                ScriptEntry("answer three", match="three"),
-                ScriptEntry("answer four", match="four"),
-                ScriptEntry("ALL DONE now", match="five"),
+                ScriptEntry("answer one", match="one", usage=counted),
+                ScriptEntry("answer two", match="two", usage=counted),
+                ScriptEntry("answer three", match="three", usage=counted),
+                ScriptEntry("answer four", match="four", usage=counted),
+                ScriptEntry("ALL DONE now", match="five", usage=counted),
             ],
             # Tiny budget so a few hundred tokens trips the threshold.
             compact={
@@ -2693,7 +2695,7 @@ class TestCoreIntegration:
         # the deadline sealed the conversation: nothing may splice or persist.
         sealed_creature, _ = make_creature(
             script=[
-                ScriptEntry(f"sealed answer {word}", match=word)
+                ScriptEntry(f"sealed answer {word}", match=word, usage=counted)
                 for word in ("one", "two", "three", "four", "five")
             ],
             compact={
@@ -3489,8 +3491,15 @@ class TestCoreIntegration:
             return NativeToolCall(call_id, "bash", args)
 
         serve = "echo ready; while true; do sleep 0.05; done"
+        reviewer_llm = ScriptedLLM(["looks good"] * 9)
         wait_for_go = "while [ ! -f go ]; do sleep 0.05; done"
         async with Terrarium(session_dir=tmp_path / "saved") as engine:
+            reviewer = await engine.add_creature(
+                AgentConfig(name="reviewer", system_prompt="plain"),
+                llm=reviewer_llm,
+                io="headless",
+                start=True,
+            )
             developer = await engine.add_creature(
                 AgentConfig(
                     name="developer",
@@ -3501,7 +3510,9 @@ class TestCoreIntegration:
                         *(ToolConfigItem(name=name) for name, _ in edits[:-1]),
                         ToolConfigItem(name="read"),
                     ],
+                    output_wiring=[OutputWiringEntry(to=reviewer.creature_id)],
                 ),
+                graph=reviewer.graph_id,
                 llm=_HistoryReplayLLM(
                     True,
                     plan=[
@@ -3529,6 +3540,9 @@ class TestCoreIntegration:
             agent = developer.agent
             turn = await developer.run("change them", timeout=60)
             assert turn.text == "all changed"
+            # That goes over the wire although the server runs on.
+            await wait_until(lambda: reviewer_llm.call_count == 1, timeout=15)
+            assert "all changed" in str(reviewer_llm.call_log[0])
             (server,) = agent._active_handles
             assert agent.executor.get_status(server).is_running
             ended = {

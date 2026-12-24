@@ -1,19 +1,9 @@
-import { isRemoteProject } from "@/features/shell/store/projects"
-
-/**
- * Why a new session cannot start in `project` from here ("" when it can): its
- * folder is gone, or it lives on another node.
- */
-export function newHereBlocker(project, t) {
-  if (project?.exists === false) return t("lab.rail.projects.newHereMissing")
-  if (isRemoteProject(project)) return t("lab.rail.projects.newHereRemote", { node: project.node })
-  return ""
-}
-
 /**
  * Rows of a project's menu, in the shape the native menu draws
  * (`{ id, label, enabled?, hint? }` or `{ separator: true }`).
  */
+
+import { newHereBlocker } from "@/features/shell/store/newHere"
 export function projectMenuItems(project, t) {
   const blocker = newHereBlocker(project, t)
   const items = [

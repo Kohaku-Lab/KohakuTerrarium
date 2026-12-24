@@ -343,7 +343,7 @@ class TestSymbionts:
             await answers("submit", remarks=[remark])
             said = await kt_link("wait", "--for", "30")
             assert f'[answer to {fix_id} "The fix is ready"]' in said
-            assert "1. fix.diff:1: say why" in said
+            assert "- fix.diff:1: say why" in said
             waiting = asyncio.create_task(
                 kt_link(
                     "ask", "user", "--id", fix_id, "--show", "fix.diff", "--for", "30"
@@ -351,7 +351,9 @@ class TestSymbionts:
             )
             await _is_waiting(page)
             await answers("yes")
-            assert await waiting == f'[answer to {fix_id} "The fix is ready"] yes\n'
+            told, answer = (await waiting).splitlines()
+            assert fix_id in told and "wait" in told
+            assert answer == f'[answer to {fix_id} "The fix is ready"] yes'
 
             # The user answers another one in words, which ends it; one more stays open.
             choice = ("--option", "Red: warm", "--option", "Blue")

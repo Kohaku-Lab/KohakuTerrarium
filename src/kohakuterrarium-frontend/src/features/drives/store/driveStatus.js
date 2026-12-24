@@ -93,8 +93,8 @@ export function parseActor(actor) {
   return { kind: actor.slice(0, idx), identity: actor.slice(idx + 1) }
 }
 
-/** Short human owner/assignee label. */
-export function actorLabel(actor) {
+/** Short human owner/assignee label; `names` maps creature ids to names. */
+export function actorLabel(actor, names) {
   const { identity } = parseActor(actor)
-  return identity || "—"
+  return names?.get(identity) || identity || "—"
 }

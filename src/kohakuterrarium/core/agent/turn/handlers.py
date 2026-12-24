@@ -57,11 +57,8 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import says_yes
 
 _BG_PLACEHOLDER = (
-    "Running in background — task delegated. "
-    "No final result is available yet. Do NOT restart, duplicate, poll, or "
-    "sleep to wait for this task. Continue only with work that does not depend "
-    "on its result; otherwise, end your response and wait for the result to be "
-    "delivered."
+    "Running in background — task delegated. Its result comes to you by itself: go "
+    "on with other work or end your response."
 )
 
 logger = get_logger(__name__)
