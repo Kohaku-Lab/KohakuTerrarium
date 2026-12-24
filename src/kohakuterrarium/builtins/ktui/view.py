@@ -38,6 +38,7 @@ from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.view_commands import CommandCells
 from kohakuterrarium.builtins.ktui.view_inbound import InboundCells
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
@@ -80,10 +81,11 @@ LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
     "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
+    "command_start",
 }  # fmt: skip
 
 
-class CreatureView(SubagentCells, NoticeCells, InboundCells):
+class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
     """Draws one creature into its own document and, while focused, the live region."""
 
     def __init__(
@@ -111,6 +113,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.finished: deque[Job] = deque(maxlen=KEEP_FINISHED)
         self.traces = Traces()
         self.processing = False
+        # when its turn began
+        self.turn_began = 0.0
         self.focused = focused
         self.unread = 0
 
@@ -142,6 +146,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
         self._init_inbound()
+        self._init_commands()
         # cells that finished while a reply was being written: they follow it
         self._after_reply: list[Any] = []
         self._runs = ToolRuns(self.doc, batch_size)
@@ -196,6 +201,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
                 self.on_change()
         if method in FREEZE_ON and self._lingering and self._inline():
             self.freeze_blocks()
+        if method in FREEZE_ON and self._inline():
+            self._commands_to_background()
         if method in FREEZE_ON:
             self._question_passed(method, args, self._inline())
         self.drawn.note(method, args)
@@ -235,6 +242,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.doc.set_printing(inline and self.focused)
         if inline:
             self.freeze_blocks()
+            self._commands_to_background()
         last = len(self._lingering) - 1
         for i, (reply, _) in enumerate(self._lingering):
             reply.refresh_hints(quiet=i < last)
@@ -299,6 +307,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._lingering.clear()
         self._lines.clear()
         self._cells.clear()
+        self._commands.clear()
         self._children.clear()
         self._closed.clear()
         self._sub_batch.clear()

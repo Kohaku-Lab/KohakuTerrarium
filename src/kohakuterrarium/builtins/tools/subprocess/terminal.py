@@ -12,9 +12,17 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     finish_start,
+    job_of,
     start_shell_in_job,
     terminate_process_tree,
 )
+from kohakuterrarium.builtins.tools.subprocess.with_window import with_window
+from kohakuterrarium.computer.linux.hand.ending import readers_of
+from kohakuterrarium.computer.windows.hand.leaving import (
+    with_their_launchers,
+    with_what_they_started,
+)
+from kohakuterrarium.computer.windows.hand.programs import Programs
 
 # In the environment of everything one command starts (Linux, macOS).
 _MARK = "KT_TERMINAL_COMMAND"
@@ -45,54 +53,95 @@ class TerminalCommand:
         else:
             name, _, value = mark.partition("=")
             options["env"] = {**(options.get("env") or os.environ), name: value}
-            starting = asyncio.create_subprocess_shell(line, **options)
+            # The second line keeps the shell from becoming the only program it runs.
+            starting = asyncio.create_subprocess_shell(f"{line}\nexit $?", **options)
 
         async def end(process: asyncio.subprocess.Process) -> None:
             await cls(process, mark).end()
 
         return cls(await finish_start(starting, end), mark)
 
-    async def end(self) -> list[str]:
-        """End the line and everything it started; the names of what goes on."""
+    def runs(self) -> bool:
+        """Whether anything the line started still runs."""
         if sys.platform == "win32":
-            await terminate_process_tree(self.process)
-            return []
+            job = job_of(self.process)
+            return job is not None and job.running() > 0
+        return bool(self._running())
+
+    async def end(self) -> list[str]:
+        """End the line and what it started; a program with a window stays open, with
+        all it started. The names of what goes on."""
+        if sys.platform == "win32":
+            return await self._end_in_job()
+        running = self._running()
+        shown = with_window(running.keys() - {self.process.pid})
+        names = {running[pid].name for pid in shown}
         try:
             for wish, seconds in ((signal.SIGTERM, 3), (signal.SIGKILL, 2)):
-                if not await self._ask(wish, seconds):
-                    return []
+                if not await self._ask(wish, seconds, shown):
+                    return sorted(names)
         except asyncio.CancelledError:
-            for pid in self._running():
+            for pid in self._to_end(shown):
                 _send(pid, signal.SIGKILL)
             raise
-        return sorted(self._running().values())
+        return sorted(names | {one.name for one in self._to_end(shown).values()})
 
-    async def _ask(self, wish: signal.Signals, seconds: float) -> dict[int, str]:
-        """Send a signal to all of it, also to what starts meanwhile; what is left."""
+    async def _end_in_job(self) -> list[str]:
+        job = job_of(self.process)
+        shown = with_window(job.processes() - {self.process.pid}) if job else set()
+        if not shown:
+            await terminate_process_tree(self.process)
+            return []
+        programs = Programs()
+        stay = with_their_launchers(programs, shown) - {self.process.pid}
+        names = programs.names()
+        for _ in range(int(5 / _POLL_SECONDS)):
+            running = job.processes()
+            stay = with_what_they_started(programs, stay) & running
+            if running == stay:
+                break
+            for pid in running - stay:
+                job.end(pid)
+            await asyncio.sleep(_POLL_SECONDS)
+        await self.process.wait()
+        return sorted({names[pid] for pid in shown if pid in names})
+
+    async def _ask(
+        self, wish: signal.Signals, seconds: float, shown: set[int]
+    ) -> dict[int, "_Process"]:
+        """Send a signal to all but the programs in ``shown``, also to what starts
+        meanwhile; what is left."""
         asked: set[int] = set()
         for _ in range(int(seconds / _POLL_SECONDS)):
-            if not (running := self._running()):
+            if not (running := self._to_end(shown)):
                 break
             for pid in running.keys() - asked:
                 _send(pid, wish)
             asked |= running.keys()
             await asyncio.sleep(_POLL_SECONDS)
-        return self._running()
+        return self._to_end(shown)
 
-    def _running(self) -> dict[int, str]:
+    def _to_end(self, shown: set[int]) -> dict[int, "_Process"]:
+        """What runs, without the programs in ``shown``, all they started, and what
+        reads their output, as they would end without it."""
+        running = self._running()
+        stay = _with_children(running, shown & running.keys())
+        stay |= readers_of(list(running.keys() - stay - {self.process.pid}), list(stay))
+        return {pid: one for pid, one in running.items() if pid not in stay}
+
+    def _running(self) -> dict[int, "_Process"]:
         """The processes of the command by id: marked, below one that is, or seen so
         before, as what ``sudo`` started is once ``sudo`` is gone."""
         known = _processes(self._mark)
         if not known and self.process.returncode is None:
-            return {self.process.pid: "sh"}
+            return {self.process.pid: _Process(os.getpid(), "sh", "", True)}
         ours = {pid for pid, one in known.items() if one.marked}
         ours |= {pid for pid, begun in self._seen.items() if _is(known.get(pid), begun)}
         if self.process.returncode is None:
             ours |= known.keys() & {self.process.pid}
-        while more := {pid for pid, one in known.items() if one.parent in ours} - ours:
-            ours |= more
+        ours = _with_children(known, ours)
         self._seen |= {pid: known[pid].begun for pid in ours}
-        return {pid: known[pid].name for pid in ours}
+        return {pid: known[pid] for pid in ours}
 
 
 class _Process(NamedTuple):
@@ -100,6 +149,13 @@ class _Process(NamedTuple):
     name: str
     begun: str
     marked: bool
+
+
+def _with_children(known: dict[int, _Process], found: set[int]) -> set[int]:
+    """``found`` and everything below them."""
+    while more := {pid for pid, one in known.items() if one.parent in found} - found:
+        found = found | more
+    return found
 
 
 def _is(process: _Process | None, begun: str) -> bool:

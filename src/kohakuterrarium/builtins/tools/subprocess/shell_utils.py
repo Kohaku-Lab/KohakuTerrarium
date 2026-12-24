@@ -77,6 +77,11 @@ def _never_asking(env: Mapping[str, str]) -> dict[str, str]:
     return {"SSH_ASKPASS": "no-input", "SSH_ASKPASS_REQUIRE": "force", **env}
 
 
+def job_of(process: asyncio.subprocess.Process) -> ProcessJob | None:
+    """Windows: the job of a command started here, until the command has been ended."""
+    return _jobs.get(process)
+
+
 async def start_shell_in_job(
     line: str, options: dict[str, Any]
 ) -> asyncio.subprocess.Process:

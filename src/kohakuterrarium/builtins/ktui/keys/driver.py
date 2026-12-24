@@ -55,6 +55,7 @@ class Keys:
         chrome, entry = shell.chrome, shell.focused
         on_channel = chrome.channel is not None
         working = not on_channel and shell.is_busy(entry)
+        command = None if on_channel else shell.last_command(entry)
         return KeyState(
             fullscreen=shell.mode == "fullscreen",
             page=chrome.page,
@@ -68,6 +69,7 @@ class Keys:
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
             working=entry.view.name if working else "",
+            command=command.title if command else "",
             chats=len(chrome.conversations()),
             waiting=shell.interactions.answerable,
             queued=entry.view.cancellable,
@@ -172,7 +174,10 @@ class Keys:
             case "clear":
                 shell.composing.clear()
             case "stop":
-                shell.focused.agent.interrupt()
+                if command := shell.last_command(shell.focused):
+                    command.stop()
+                else:
+                    shell.focused.agent.interrupt()
             case "leave":
                 shell.exit()
             case "rest" if shell.mode == "inline":
