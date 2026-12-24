@@ -46,12 +46,20 @@ COMPILED_PACKAGES = (
 )
 
 
+def _warned(warning: str) -> str:
+    """A warning in the user's language; one of a config file begins with its path."""
+    path, colon, note = warning.partition(": ")
+    if (whole := told(warning, WORDS, say)) != warning or not colon:
+        return whole
+    return f"{path}: {told(note, WORDS, say)}"
+
+
 def _check(label: str, fn) -> tuple[bool, str]:
     """Run one check; return (ok, detail)."""
     try:
         out = fn()
         return True, say(str(out)) if out is not None else ""
-    except KTError as exc:
+    except (KTError, ValueError) as exc:
         return False, told(str(exc), WORDS, say)
     except Exception as exc:
         return False, f"{type(exc).__name__}: {exc}"
@@ -177,7 +185,7 @@ def doctor_cli(
         print(line)
         all_ok = all_ok and ok
     for warning in warnings:
-        print(f" ! {warning}")
+        print(f" ! {_warned(warning)}")
 
     print()
     print("\n".join(open_things_lines()))
