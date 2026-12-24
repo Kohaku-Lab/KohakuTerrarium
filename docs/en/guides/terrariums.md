@@ -24,7 +24,7 @@ We treat terrarium as a **proposed architecture** for horizontal multi-agent: th
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Write a team as a recipe | | | A folder with a `terrarium.yaml` |
-| Start one | **New session** → **From a recipe** | | `kt run <recipe>`, `kt-ui <recipe>` |
+| Start one | **New session** → **A team** | | `kt run <recipe>`, `kt-ui <recipe>` |
 | Add a creature or a channel to a running session | **+** beside **Creatures** or **Channels** in the session; the graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
 | Change who hears whom | The members of the channel; the graph | The Graph page | `channels` and `output_wiring` in the recipe |
 | Set how far a team may grow | Settings → **Behaviour**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |

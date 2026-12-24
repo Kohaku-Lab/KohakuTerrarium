@@ -56,7 +56,7 @@ So you can see what is added to the list and whether the timer goes off, but not
 
 Run `kt web` in a terminal and open `http://127.0.0.1:8001` in a browser (if it is already open, just use that). Then:
 
-1. Press "New session" and stay on "From a config".
+1. Press "New session" and stay on "One creature".
 2. For "Working directory" choose `library-helper`. The creature works in this folder.
 3. In "Or a local config folder or @package path" enter the full path of `library-helper` too, or pick it with "Browse…" beside it.
 4. Press "Start".
@@ -119,7 +119,7 @@ Only one thing changed: who starts it. `system_prompt`, the tool and the way it 
 
 You can see the timer in "Settings" under "Triggers", marked "running".
 
-When it has spoken, press ■ at the top right to stop the session. As long as it is open, it calls the model once a minute. With a paid model, each call costs money.
+When it has spoken, press ■ at the top right, then "End session", to stop the session. As long as it is open, it calls the model once a minute. With a paid model, each call costs money.
 
 ## What each part does
 

@@ -49,7 +49,7 @@ terrarium:
 
 Run `kt web` and open `http://127.0.0.1:8001` in a browser. Then:
 
-1. Press "New session" and choose "From a recipe".
+1. Press "New session" and choose "A team".
 2. In "Or a local recipe folder or @package path" enter the full path of `front-desk`, or pick it with "Browse…" beside it. Leave "Working directory" as it is; this lesson does not use it.
 3. Press "Start".
 
@@ -146,7 +146,7 @@ terrarium:
     chat: The library's group
 ```
 
-A session that is already open does not follow the file, so stop it with the square at the top right and start a new one the same way. Now there are two under "Creatures". Look at Mint's conversation first: it is empty.
+A session that is already open does not follow the file, so stop it with the square at the top right and "End session", and start a new one the same way. Now there are two under "Creatures". Look at Mint's conversation first: it is empty.
 
 Go back to `# chat`, say "What's for breakfast?" and "How late are you open today?" again, then open Mint's conversation:
 

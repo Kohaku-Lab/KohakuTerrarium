@@ -89,7 +89,7 @@ The trigger does not read the file or judge whether it matters. That is written 
 
 ## Run it
 
-Start a new session with `kt web`: choose "From a config", then enter the full path of `inbox-keeper` in both "Working directory" and the config folder.
+Start a new session with `kt web`: choose "One creature", then enter the full path of `inbox-keeper` in both "Working directory" and the config folder.
 
 Both have to be the same. The `inbox` the trigger watches is beside `inbox_trigger.py`, and the `inbox/a.txt` the creature reads starts from the "Working directory".
 
@@ -125,7 +125,7 @@ First look for "Triggered by inbox" in the conversation:
 
 ## After you stop it
 
-Press the square at the top right to stop the session, then put in a `c.txt`. Nothing happens, because the trigger stopped too.
+Press the square at the top right, then "End session", to stop the session, then put in a `c.txt`. Nothing happens, because the trigger stopped too.
 
 Guess first: if you press "Resume" in "History" on the left, will `c.txt` be handled?
 
