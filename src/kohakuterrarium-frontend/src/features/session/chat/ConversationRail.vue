@@ -15,7 +15,7 @@
         </h4>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
         <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && canRemove(o), 'is-beside': !collapsed && o.key === beside }">
-          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && configOf(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
+          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
@@ -30,7 +30,7 @@
               <LookFace v-if="o.kind === 'creature'" :id="o.creature.look" :size="22" />
               <span v-if="o.kind === 'creature'" class="min-w-0 flex-1 flex flex-col text-left leading-tight">
                 <InlineName class="truncate" :value="labelOf(o)" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
-                <span v-if="configOf(o)" class="truncate kt-text-caption font-normal text-warm-500" :data-test="`rail-config-${o.key}`">{{ configOf(o) }}</span>
+                <span v-if="underName(o)" class="truncate kt-text-caption font-normal text-warm-500" :data-test="`rail-config-${o.key}`">{{ underName(o) }}</span>
               </span>
               <InlineName v-else class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
               <span v-if="o.privileged" class="kt-v2-rail-mark i-carbon-security text-iolite/80 shrink-0" />
@@ -69,7 +69,7 @@ import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMe
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { configNameOf, conversationOptions, creatureState, creatureWork } from "@/features/session/model/sessionModel"
+import { configNameOf, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/sessionModel"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
@@ -177,8 +177,9 @@ function closeRemoval() {
   void ctx.refresh()
 }
 const labelOf = (o) => o.name
-const configOf = (o) => configNameOf(o.creature)
-const titleOf = (o) => (o.privileged ? `${labelOf(o)} · ${t("privileged")}` : labelOf(o))
+// What it was made from and its machine, when that is another one.
+const underName = (o) => [configNameOf(o.creature), otherMachine(o.creature)].filter(Boolean).join(" · ")
+const titleOf = (o) => [labelOf(o), o.privileged && t("privileged"), otherMachine(o.creature)].filter(Boolean).join(" · ")
 function badgeTone(o) {
   if (o.key === chat.activeTab) return "bg-iolite text-white"
   if (o.kind === "channel") return "bg-aquamarine/15 text-aquamarine"

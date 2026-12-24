@@ -1,7 +1,7 @@
 <template>
-  <el-dialog v-model="localOpen" :title="t('studio.picker.title')" width="720px" :close-on-click-modal="true">
+  <el-dialog v-model="localOpen" :title="title" width="720px" :close-on-click-modal="true">
     <!-- Nav bar -->
-    <div v-if="!remote" class="flex items-center gap-2 mb-3">
+    <div v-if="!unlisted" class="flex items-center gap-2 mb-3">
       <KButton size="sm" icon="i-carbon-arrow-up" :disabled="!parent || isBlocked(parent)" :class="isBlocked(parent) ? 'opacity-50 cursor-not-allowed' : ''" @click="browseTo(parent)">
         {{ t("studio.picker.up") }}
       </KButton>
@@ -31,7 +31,7 @@
       {{ error }}
     </div>
 
-    <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
+    <div v-if="!unlisted" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
       <div v-if="!current" :class="['flex flex-col gap-2 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
@@ -108,7 +108,7 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   /** Path to start at (falls back to roots view when missing). */
   initialPath: { type: String, default: "" },
-  /** Remote workers validate paths themselves; do not browse the host filesystem. */
+  /** The machine whose folders are listed; this server without one. */
   onNode: { type: String, default: "" },
 })
 
@@ -117,6 +117,7 @@ const emit = defineEmits(["update:modelValue", "pick"])
 const { t } = useI18n()
 const hosts = useHostsStore()
 const remote = computed(() => Boolean(props.onNode && props.onNode !== "_host"))
+const title = computed(() => [t("studio.picker.title"), ...(remote.value ? [props.onNode] : [])].join(" · "))
 
 const localOpen = ref(false)
 const loading = ref(false)
@@ -128,6 +129,8 @@ const roots = ref([])
 const directories = ref([])
 const selectedPath = ref("")
 const blocked = ref([])
+// Whether that machine does not list its folders, and the path is only typed.
+const unlisted = ref(false)
 
 // The path in the bar while it is typed, and the name of a folder to make.
 const typing = ref(false)
@@ -200,16 +203,15 @@ async function open() {
   parent.value = null
   roots.value = []
   directories.value = []
-  selectedPath.value = remote.value ? initial : ""
-  typing.value = naming.value = false
+  selectedPath.value = ""
+  typing.value = naming.value = unlisted.value = false
   typed.value = ""
   blocked.value = []
-  if (remote.value) return
-  if (initial) {
-    const listed = await browseTo(initial)
-    if (listed === false) await browseTo(null)
-  } else {
-    await browseTo(null)
+  let listed = initial ? await browseTo(initial) : false
+  if (listed === false) listed = await browseTo(null)
+  if (listed === false && remote.value) {
+    unlisted.value = true
+    selectedPath.value = initial
   }
 }
 
@@ -252,7 +254,7 @@ async function browseTo(path) {
   beginLoading()
   error.value = ""
   try {
-    const data = await filesAPI.browseDirectories(path, { signal })
+    const data = await filesAPI.browseDirectories(path, { signal, node: props.onNode })
     if (signal.aborted) return undefined
     current.value = data.current || null
     parent.value = data.parent || null
@@ -334,7 +336,7 @@ async function makeFolder() {
   making.value = true
   error.value = ""
   try {
-    await filesAPI.makeFolder(made)
+    await (remote.value ? filesAPI.at(props.onNode) : filesAPI).makeFolder(made)
     if (current.value?.path === path) await browseTo(made)
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || String(err)

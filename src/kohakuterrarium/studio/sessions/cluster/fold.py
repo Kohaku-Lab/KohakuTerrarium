@@ -14,9 +14,10 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.node.sessions.here import creatures_here
+from kohakuterrarium.studio.node.sessions.here import creatures_here, is_session_here
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.studio.sessions.handles import SessionListing
+from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.remote_meta import is_away, own_name
 from kohakuterrarium.terrarium.multi_node.absent import absent_rows, known_row
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups, groups_of
@@ -43,6 +44,24 @@ def sid_to_primary(service: "TerrariumService") -> dict[str, str]:
     return mapping
 
 
+def home_member(service: "TerrariumService", session_id: str) -> str:
+    """The session whose machine and folder are those of the team ``session_id`` leads.
+
+    That is the part on this computer, else the one that began first; ``session_id``
+    itself for a session without a team.
+    """
+    members = sorted(cluster_groups(service).get(session_id, ()))
+    here = next((sid for sid in members if is_session_here(service, sid)), None)
+    if here is not None:
+        return here
+    known = meta_for(service)
+    there = [
+        sid for sid in members if sid in known and not is_away(service, known[sid])
+    ]
+    began = {sid: str(known[sid].get("created_at") or "~") for sid in there}
+    return min(there, key=lambda sid: (began[sid], sid), default=session_id)
+
+
 def fold_session_listings(
     meta_listings: list[SessionListing], service: "TerrariumService"
 ) -> list[SessionListing]:
@@ -50,10 +69,10 @@ def fold_session_listings(
 
     For each cluster recorded in ``service._cluster_links``: keep the
     primary (lex-smallest sid) listing, drop the non-primary listings,
-    and sum the per-member ``creatures`` counts onto the primary. The
-    primary's ``node_id`` is preserved (home of the primary creature) —
-    cluster members keep their distinct ``home_node`` per-creature in
-    the folded :func:`fold_session_creatures` view, not here.
+    and sum the per-member ``creatures`` counts onto the primary. Its
+    ``node_id`` is that of :func:`home_member`; cluster members keep their
+    distinct ``home_node`` per-creature in the folded
+    :func:`fold_session_creatures` view, not here.
 
     Listings whose sid is not part of any cluster pass through
     unchanged.
@@ -72,6 +91,7 @@ def fold_session_listings(
         primary_counts[primary] = primary_counts.get(primary, 0) + listing.creatures
         if listing.session_id == primary:
             primaries[primary] = listing
+    nodes = {listing.session_id: listing.node_id for listing in meta_listings}
     folded: list[SessionListing] = []
     for primary, count in primary_counts.items():
         proto = primaries.get(primary)
@@ -84,7 +104,7 @@ def fold_session_listings(
                 name=proto.name,
                 running=proto.running,
                 creatures=count,
-                node_id=proto.node_id,
+                node_id=nodes.get(home_member(service, primary), proto.node_id),
             )
         )
     return passthrough + folded
@@ -263,6 +283,7 @@ __all__ = [
     "cluster_groups",
     "fold_session_creatures",
     "fold_session_listings",
+    "home_member",
     "persist_cluster_members_to_mirror",
     "sid_to_primary",
     "worker_creatures",

@@ -877,9 +877,10 @@ Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
-folder is the first of the `roots`.
+folder is the first of the `roots`. `node` names a connected machine whose folders are
+listed instead of this server's.
 
-Query params: `path` (optional).
+Query params: `path` (optional), `node` (optional).
 
 Response:
 `{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`.

@@ -5,7 +5,7 @@ import {
   configNameOf,
   conversationOptions,
   guestOfTab,
-  soleConfigName,
+  besideSoleName,
 } from "./sessionModel"
 
 describe("conversationOptions", () => {
@@ -78,10 +78,13 @@ describe("conversationOptions", () => {
       { name: "Ruby", config_name: "codex", guest: { waiting: 0 } },
     ]
     expect(creatures.map(configNameOf)).toEqual(["researcher", "", ""])
-    expect(soleConfigName({ creatures }, "warm-lantern")).toBe("")
+    expect(besideSoleName({ creatures }, "warm-lantern")).toBe("")
     const alone = { creatures: creatures.slice(0, 1) }
-    expect(soleConfigName(alone, "Plan of the week")).toBe("researcher")
-    expect(soleConfigName(alone, "researcher")).toBe("")
+    expect(besideSoleName(alone, "Plan of the week")).toBe("researcher")
+    expect(besideSoleName(alone, "researcher")).toBe("")
+    const on = (home_node) => ({ creatures: [{ ...creatures[0], home_node }] })
+    expect(besideSoleName(on("_host"), "Plan")).toBe("researcher")
+    expect(besideSoleName(on("gpu-box"), "Plan")).toBe("researcher · gpu-box")
   })
 })
 

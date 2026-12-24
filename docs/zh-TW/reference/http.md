@@ -722,8 +722,9 @@ Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
+`node` 指定一台已連線的機器，列出那台機器的資料夾，而不是這台伺服器的。
 
-Query 參數：`path` (選用)。
+Query 參數：`path` (選用)、`node` (選用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
