@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -74,7 +75,12 @@ class Desk:
 
     def prompt(self) -> str:
         everywhere = as_engine(self._service).limits is None
-        return prompt(self._gem, self._changes(), everywhere=everywhere)
+        return prompt(
+            self._gem,
+            self._changes(),
+            everywhere=everywhere,
+            stickers=self._gem.settings.stickers and bool(shelf()),
+        )
 
     def ways(self) -> str:
         return self.places.page()
@@ -109,6 +115,9 @@ class Desk:
     # The book
 
     def tell(self, text: str, files: list[str]) -> Outcome:
+        text = without_marks(text)
+        if not (text or files):
+            return Outcome("A result is told in words, without a sticker.", failed=True)
         result = self._folder.results.add(
             text, now=self._now(), settings=self._gem.settings, files=files
         )

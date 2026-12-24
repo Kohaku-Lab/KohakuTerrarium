@@ -53,6 +53,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Desktop app](guides/desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
 - [Canvas](guides/canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
+- [Stickers](guides/stickers.md): send them, let a Gems answer with one, and make a pack of your own.
 - [Sessions](guides/sessions.md): `.kohakutr` files, resume, compaction.
 - [History search](guides/history-search.md): embedding providers, FTS and vector search, `search_history` tool.
 

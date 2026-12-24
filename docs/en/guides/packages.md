@@ -149,6 +149,7 @@ Beyond `tools`, `plugins`, and `llm_presets`, a package can contribute:
 
 - `io:`: package-resolved input/output module classes
 - `chat_apps:`: chat apps through which a Gems is reached ([Custom modules](custom-modules.md#chat-apps))
+- `stickers:`: [sticker packs](stickers.md#a-pack-of-your-own), as `name` and the `path` of the folder
 - `triggers:`: package-resolved trigger classes
 - `skills:`: procedural skill bundles (`SKILL.md`) discoverable by creatures
 - `commands:`: controller `##name##` commands

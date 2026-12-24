@@ -59,9 +59,9 @@
   <!-- User message -->
   <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'max-w-[80%]'">
     <MessageDecorators position="header" :message="messageInfo" />
-    <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }" @click="onBubbleTap">
-      <div class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
-        <span>{{ t("chat.you") }}</span>
+    <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
+      <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
+        <span v-if="!sticker">{{ t("chat.you") }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded kt-text-micro font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->
@@ -283,6 +283,7 @@ import { copyText } from "@/platform/clipboard/clipboard.js"
 import { useCodePin } from "@/features/chat/markdown/codePin.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
+import { isSticker, useStickers } from "@/features/chat/markdown/stickers"
 import { useMessageActions } from "@/features/chat/message/messageActions.js"
 import { contentToText, useMessageRowActions } from "@/features/chat/message/useMessageRowActions.js"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
@@ -332,6 +333,10 @@ const props = defineProps({
   tabId: { type: String, default: "" },
 })
 
+// A sticker stands alone, without the bubble.
+const stickers = useStickers()
+const sticker = computed(() => !editing.value && isSticker(stickers, props.message))
+
 const expandedTools = reactive({})
 const inbound = computed(() => (props.message.role === "inbound_group" ? props.message.messages : [props.message]).map(inboundOf).filter(Boolean))
 const triggerText = computed(() => around(t, "chat.row.triggeredBy"))
@@ -364,7 +369,7 @@ function toggleTool(id) {
 
 function renderSharedText(content, breaks = false, options = null) {
   if (options?.assistant) {
-    return h(AssistantText, { content, breaks, origin: markdownOrigin, streaming: options.streaming === true, canOpenCanvas: hasCanvas, uiStore: chat, uiAddress: uiAddress.value, onSay: sendUiMessage, onOpenCanvas: openUiInCanvas })
+    return h(AssistantText, { answers: true, content, breaks, origin: markdownOrigin, streaming: options.streaming === true, canOpenCanvas: hasCanvas, uiStore: chat, uiAddress: uiAddress.value, onSay: sendUiMessage, onOpenCanvas: openUiInCanvas })
   }
   return h(MarkdownRenderer, { content, breaks, origin: markdownOrigin })
 }
