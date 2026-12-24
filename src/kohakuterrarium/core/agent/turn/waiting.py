@@ -115,6 +115,16 @@ class AgentWaitingMixin:
             self._schedule_waiting()
         return entry
 
+    def pending_content(self, pending_id: str) -> Any:
+        """What an input that waits or is not sent says; ``None`` when there is none."""
+        if pending_id in self._unsent:
+            return self._unsent[pending_id]["content"]
+        queued = (env.event for env in self._event_inbox.envelopes())
+        return next(
+            (event.content for event in queued if pending_id_of(event) == pending_id),
+            None,
+        )
+
     @property
     def waiting_events(self) -> list[dict[str, Any]]:
         """What is not sent, and the queued events that wait for a turn."""
