@@ -2,8 +2,15 @@
 
 import json
 
+import pytest
+
 from kohakuterrarium.cli.gem import gem as gem_module
+from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.studio.gems.record import refusals
 from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.language import LANGUAGES, prefer
+from tests.helpers.login_starts import use_system
 
 from tests.unit.cli.gem.conftest import run as _run
 
@@ -11,10 +18,15 @@ ROW = {
     "id": "ruby",
     "name": "Ruby",
     "state": "waiting",
-    "next_wake": {"at": 1.8e9, "reason": "evening", "item": ""},
+    "next_wake": {
+        "at": 1.8e9,
+        "reason": "evening",
+        "why": {"kind": "evening", "text": ""},
+    },
     "open_entries": 2,
     "unopened_results": 1,
     "error": "",
+    "trouble": None,
 }
 WHOLE = {
     **ROW,
@@ -54,6 +66,75 @@ def test_without_a_folder_it_is_said_to_see_the_whole_kt(server, capsys, tmp_pat
     assert _run("show", "ruby") == 0
     out = capsys.readouterr().out
     assert f"looks_after: {tmp_path}" in out and "whole KT" not in out
+
+
+def test_a_new_gem_without_a_model_is_not_called_ready(server, capsys, monkeypatch):
+    _, answers = server
+    answers["/api/gems"] = (200, WHOLE)
+    monkeypatch.setattr(gem_module, "usable_model", lambda: "")
+    assert _run("new", "Ruby") == 0
+    assert "kt setup" in capsys.readouterr().out
+    monkeypatch.setattr(gem_module, "usable_model", lambda: "own/small")
+    assert _run("new", "Ruby") == 0
+    out = capsys.readouterr().out
+    assert "kt setup" not in out and "kt gem connect Ruby" in out
+
+
+def test_a_wake_that_failed_for_want_of_a_model_names_the_way_out(server, capsys):
+    _, answers = server
+    row = {**ROW, "error": "This ...", "trouble": {"kind": "model", "text": ""}}
+    answers["/api/gems"] = (200, [row])
+    assert _run() == 0
+    out = capsys.readouterr().out
+    assert "kt setup" in out and "kt gem wake Ruby" in out and "This ..." not in out
+
+
+REFUSED = [
+    refusals.NO_GEM.format(name="Opal"),
+    refusals.TAKEN.format(name="Opal"),
+    refusals.TAKEN_BY_OTHERS.format(name="Opal"),
+    refusals.NEEDS_NAME.format(most=40),
+    refusals.ELSEWHERE,
+]
+
+
+@pytest.mark.parametrize("language", [*LANGUAGES[1:]])
+def test_a_first_user_reads_their_own_language(server, capsys, monkeypatch, language):
+    """Every sentence is said by its English key: one that differs would raise."""
+    _, answers = server
+    monkeypatch.setattr(gem_module, "usable_model", lambda: "")
+    prefer(language)
+    try:
+        rows = [{**ROW, "state": s} for s in ("working", "resting", "waiting")]
+        answers["/api/gems"] = (200, [*rows, {**ROW, "next_wake": None}])
+        assert _run() == 0
+        for reason in REFUSED:
+            answers["/api/gems/opal"] = (404, {"detail": reason})
+            assert _run("show", "opal") == 1
+        listed = capsys.readouterr()
+        answers["/api/gems"] = (200, WHOLE)
+        assert _run("new", "Ruby") == 0
+        answers["/api/gems"] = (200, [])
+        assert _run() == 0
+    finally:
+        prefer(None)
+    said = listed.out + capsys.readouterr().out
+    for english in ("wakes", "waiting", "unread", "Talk", "No Gem yet", "restart"):
+        assert english not in said
+    assert not any(reason in listed.err for reason in REFUSED)
+    assert "Opal" in listed.err and "kt gem open Ruby" in said
+
+
+def test_a_new_gem_tells_how_kt_comes_back_after_a_restart(server, capsys, monkeypatch):
+    use_system(monkeypatch, "win32")
+    _, answers = server
+    answers["/api/gems"] = (200, WHOLE)
+    assert _run("new", "Ruby") == 0
+    assert "kt serve at-login on" in capsys.readouterr().out
+    ServerStart(config_path()).on([], {})
+    assert _run("new", "Ruby") == 0
+    out = capsys.readouterr().out
+    assert "starts by itself" in out and "kt serve" not in out
 
 
 def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):

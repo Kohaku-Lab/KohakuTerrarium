@@ -8,6 +8,8 @@ import { plainLine } from "@/features/chat/message/plainText"
 import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
 import { dateText } from "@/platform/time/dateText"
 
+const HOST = "_host"
+
 /** Last path segment of a config path or working directory ("" when absent). */
 export function baseName(path) {
   if (!path) return ""
@@ -22,9 +24,23 @@ export function originNode(session) {
   return session?.on_node || session?.home_node || session?.node_id || ""
 }
 
-/** Where to resume: the picked machine, else where it last ran, else the host. */
-export function resumeNode(session, picked) {
-  return picked || originNode(session) || "_host"
+/**
+ * Where to resume: the picked machine, else where it last ran, else the host.
+ * "" for a team on several machines, each part of which goes on where it was, as
+ * long as one of them is `connected` (null when that is not known).
+ */
+export function resumeNode(session, picked, connected = null) {
+  const parts = (session?.parts || []).filter((part) => part.state !== "gone")
+  const isThere = ({ node_id: node }) =>
+    !node || node === HOST || !connected || connected.includes(node)
+  if (!picked && parts.length > 1 && parts.some(isThere)) return ""
+  return picked || originNode(session) || HOST
+}
+
+/** The running conversation of a saved session, or of any part of its team; else null. */
+export function liveOf(session, liveBySavedName) {
+  const names = [session.name, ...(session.parts || []).map((part) => part.name)]
+  return names.map((name) => liveBySavedName.get(name)).find(Boolean) || null
 }
 
 /** Whether `line` only repeats `label` (a summary cut from that same prompt). */
@@ -46,6 +62,13 @@ export function sessionStatus(session) {
   if (reason === "shutdown" || reason === "away") return reason
   if (!reason && session?.lifecycle?.live) return "running"
   return ""
+}
+
+/** The machines a `historyRow` waits for, or "" when it waits for none or does not say. */
+export function awayOn({ status, node, parts }) {
+  if (status !== "away") return ""
+  const away = parts.filter((part) => part.stop_reason === "away").map((part) => part.node_id)
+  return away.join(", ") || node
 }
 
 /**
@@ -96,6 +119,8 @@ export function historyRow(session) {
     lastReply: (session?.last_reply || "").trim(),
     turns: session?.turn_count || 0,
     node: originNode(session),
+    // The sessions of a team, one for each of its machines.
+    parts: session?.parts || [],
     status: sessionStatus(session),
     gemId: session?.kept_by?.kind === "gem" ? session.kept_by.id : "",
     // The machine whose own part this is, when the session went on on another one.

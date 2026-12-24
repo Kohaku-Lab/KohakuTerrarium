@@ -8,6 +8,7 @@ from kohakuvault import KVault
 
 import kohakuterrarium.session.store.events.flush as flush_mod
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
+from kohakuterrarium.session.vault.held import RETRY_SECONDS, HeldWrites
 
 
 class _Timers:
@@ -22,13 +23,13 @@ class _Timers:
         return timer
 
     def live(self):
-        return [t for t in self.made if t.started and not t.cancelled]
+        return [t for t in self.made if t.started and not t.cancelled and not t.fired]
 
 
 class _ManualTimer:
     def __init__(self, interval, callback):
         self.interval, self.callback = interval, callback
-        self.started = self.cancelled = False
+        self.started = self.cancelled = self.fired = False
         self.daemon = False
 
     def start(self):
@@ -39,12 +40,16 @@ class _ManualTimer:
 
     def fire(self):
         assert self.daemon and not self.cancelled
+        self.fired = True
         self.callback()
 
 
 class _Events:
     def __init__(self, fail=0):
         self.flushes, self.fail = 0, fail
+
+    def enable_cache(self, **sizes):
+        pass
 
     def flush_cache(self):
         if self.fail:
@@ -56,8 +61,10 @@ class _Events:
 
 def _pipeline(events=None, *, n=3, seconds=60.0, timers=None):
     timers = timers if timers is not None else _Timers()
+    writes = HeldWrites(timer_factory=timers)
+    writes.table(events or _Events(), buffers=True)
     pipe = EventFlushPipeline(
-        events or _Events(),
+        writes,
         every_n=n,
         every_seconds=seconds,
         timer_factory=timers,
@@ -117,15 +124,22 @@ class TestGates:
         pipe.flush()
         assert events.flushes == 1 and pipe.unflushed == 0
 
-    def test_failed_gate_flush_is_logged_and_retried(self, caplog):
-        events = _Events(fail=1)
-        pipe, timers = _pipeline(events, n=1)
+    @pytest.mark.parametrize("gate", ["count", "time", "explicit"])
+    def test_a_failed_commit_is_tried_again_until_it_succeeds(self, gate):
+        events = _Events(fail=2)
+        pipe, timers = _pipeline(events, n=1 if gate == "count" else 0, seconds=0.1)
         pipe.appended()
-        assert "Events flush failed" in caplog.text
-        assert pipe.unflushed == 1 and len(timers.live()) == 1
-        assert timers.live()[0].interval == 60.0
-        timers.live()[0].fire()
-        assert events.flushes == 1 and pipe.unflushed == 0
+        if gate == "time":
+            timers.live()[0].fire()
+        elif gate == "explicit":
+            with pytest.raises(OSError, match="flush failed"):
+                pipe.flush()
+        pipe.appended(now=True)
+        for _ in range(2):
+            [timer] = timers.live()
+            assert timer.interval == RETRY_SECONDS and events.flushes == 0
+            timer.fire()
+        assert events.flushes == 1 and timers.live() == []
 
 
 class TestTimer:
@@ -147,30 +161,11 @@ class TestTimer:
         pipe.flush()
         assert timers.live() == [] and events.flushes == 1
 
-    def test_failed_idle_flush_rearms(self, caplog):
-        events = _Events(fail=1)
-        pipe, timers = _pipeline(events, n=100, seconds=0.1)
-        pipe.appended()
-        timers.made[0].fire()
-        assert "Events flush failed" in caplog.text
-        assert len(timers.made) == 2
-        assert timers.made[1].interval == flush_mod.RETRY_SECONDS
-        timers.made[1].fire()
-        assert events.flushes == 1
-
-    def test_a_failed_explicit_flush_propagates_and_is_retried(self):
-        events = _Events(fail=1)
-        pipe, timers = _pipeline(events, n=100, seconds=1.0)
-        pipe.appended()
-        with pytest.raises(OSError, match="flush failed"):
-            pipe.flush()
-        timers.live()[0].fire()
-        assert events.flushes == 1 and pipe.unflushed == 0
-
     def test_real_timer_flushes_without_appends(self, tmp_path):
         with closing(KVault(str(tmp_path / "e.db"), table="events")) as events:
-            events.enable_cache()
-            pipe = EventFlushPipeline(events, every_n=1000, every_seconds=0.05)
+            writes = HeldWrites()
+            writes.table(events, buffers=True)
+            pipe = EventFlushPipeline(writes, every_n=1000, every_seconds=0.05)
             done = threading.Event()
             real = events.flush_cache
 

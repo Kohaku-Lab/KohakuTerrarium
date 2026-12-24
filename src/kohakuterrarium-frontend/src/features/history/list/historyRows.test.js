@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  awayOn,
   baseName,
   groupByProject,
   historyRow,
@@ -110,6 +111,14 @@ describe("history rows", () => {
     expect(resumeNode({ node_id: "w3" }, "")).toBe("w3")
     expect(resumeNode({ node_id: "w3" }, "w9")).toBe("w9")
     expect(resumeNode({}, "")).toBe("_host")
+    // Each part of a team goes on where it was, unless none of its machines is there.
+    const team = { node_id: "w3", parts: [{ node_id: "w3" }, { node_id: "w4" }] }
+    expect(resumeNode(team, "", ["w4"])).toBe("")
+    expect(resumeNode(team, "")).toBe("")
+    expect(resumeNode(team, "", [])).toBe("w3")
+    expect(resumeNode(team, "w9", ["w4"])).toBe("w9")
+    team.parts[1] = { node_id: "", state: "gone" }
+    expect(resumeNode(team, "", [])).toBe("w3")
     expect(baseName("/a/b/")).toBe("b")
     expect(baseName("")).toBe("")
   })
@@ -177,4 +186,23 @@ describe("history rows and projects", () => {
     const fork = { ...copy, node_id: "desk", kept_from: "" }
     expect(historyRow(fork).keptFrom).toBe("")
   })
+})
+
+it.each([
+  ["the machine of one session", { node_id: "bay", stop_reason: "away" }, "bay"],
+  [
+    "only those of a team that are away",
+    {
+      stop_reason: "away",
+      parts: [
+        { node_id: "", stop_reason: "user" },
+        { node_id: "bay", stop_reason: "away" },
+        { node_id: "box", stop_reason: "away" },
+      ],
+    },
+    "bay, box",
+  ],
+  ["nobody, stopped by the user", { node_id: "bay", stop_reason: "user" }, ""],
+])("waits for %s", (_what, session, machines) => {
+  expect(awayOn(historyRow({ name: "s", ...session }))).toBe(machines)
 })

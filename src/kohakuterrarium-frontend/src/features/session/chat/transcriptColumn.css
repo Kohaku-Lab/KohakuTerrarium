@@ -18,3 +18,9 @@
   padding-bottom: 1rem;
   scroll-padding-bottom: 1rem;
 }
+/* The buttons of an answer hang below it where a mouse points; with a finger they have a row of their own. */
+@media not (pointer: coarse) {
+  .kt-v2-transcript :deep(.kt-conversation-list .kt-below-answer) {
+    margin-top: 1.5rem;
+  }
+}

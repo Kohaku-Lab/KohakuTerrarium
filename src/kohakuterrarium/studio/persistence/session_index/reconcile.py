@@ -10,8 +10,9 @@ conservative CPU and descriptor budget used by the original store readers.
 
 import os
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass, field
 from functools import cache, partial
 from pathlib import Path
@@ -49,7 +50,9 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-_MAX_WORKERS = 8
+# Reading a file is mostly work in Python: more readers are no faster and keep the
+# server from answering meanwhile. The second one is for a slow disk.
+_MAX_WORKERS = 2
 # Keep the original per-reader descriptor allowance and headroom for
 # sockets, config files, and live sessions; do not increase concurrency here.
 _FDS_PER_STORE = 20
@@ -233,6 +236,7 @@ def reconcile(
     full: bool = False,
     workers: int | None = None,
     running: Collection[str] = (),
+    on_read: Callable[[int, int], None] | None = None,
 ) -> ReconcileReport:
     """Synchronize the sidecar with canonical files in ``session_dir``.
 
@@ -241,13 +245,19 @@ def reconcile(
     counts to callers. A directory scan failure aborts the pass with the index
     untouched, since an unreadable directory is not an empty one.
     ``running`` has the ``session_key`` of files whose sessions keep their entry up
-    to date themselves; those are not opened.
+    to date themselves; those are not opened. ``on_read`` hears how many files of how
+    many are read. A pass whose index is being closed ends early, as an aborted one.
     """
     with index._reconcile_lock:
         if index._closed:
             raise RuntimeError("Session index is closed")
         return _reconcile(
-            index, session_dir, full=full, workers=workers, running=running
+            index,
+            session_dir,
+            full=full,
+            workers=workers,
+            running=running,
+            on_read=on_read,
         )
 
 
@@ -282,6 +292,18 @@ def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
     return False
 
 
+def _entries_of(
+    paths: list[Path], workers: int | None
+) -> Iterator[SessionIndexEntry | None]:
+    """The entry of each path; the paths not reached are left when this is closed."""
+    count = workers if workers is not None else min(_worker_budget(), len(paths))
+    if count <= 1:
+        yield from map(read_entry_from_disk, paths)
+        return
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        yield from pool.map(read_entry_from_disk, paths)
+
+
 def _reconcile(
     index: SessionIndex,
     session_dir: Path,
@@ -289,6 +311,7 @@ def _reconcile(
     full: bool,
     workers: int | None,
     running: Collection[str],
+    on_read: Callable[[int, int], None] | None,
 ) -> ReconcileReport:
     started = time.monotonic()
     revision = index._scan_revision()
@@ -352,23 +375,19 @@ def _reconcile(
 
     # Read order is irrelevant because the sidecar is unordered and listings
     # apply their own sort.
-    if to_read:
-        worker_count = (
-            workers if workers is not None else min(_worker_budget(), len(to_read))
-        )
-        worker_count = max(1, worker_count)
-        if worker_count == 1:
-            for path in to_read:
-                entry = read_entry_from_disk(path)
-                if entry is not None:
-                    index._upsert_if_unchanged(entry, revision)
-        else:
-            with ThreadPoolExecutor(max_workers=worker_count) as pool:
-                for entry in pool.map(read_entry_from_disk, to_read):
-                    if entry is not None:
-                        index._upsert_if_unchanged(entry, revision)
+    ended = False
+    if on_read is not None:
+        on_read(0, len(to_read))
+    with closing(_entries_of(to_read, workers)) as entries:
+        for done, entry in enumerate(entries, 1):
+            if entry is not None:
+                index._upsert_if_unchanged(entry, revision)
+            if on_read is not None:
+                on_read(done, len(to_read))
+            if ended := index._ending.is_set():
+                break
 
-    if to_read or gone or index.meta_get("last_reconcile_at") is None:
+    if not ended and (to_read or gone or index.meta_get("last_reconcile_at") is None):
         index.meta_put("last_reconcile_at", time.time())
     elapsed = (time.monotonic() - started) * 1000.0
     report = ReconcileReport(
@@ -376,6 +395,7 @@ def _reconcile(
         deleted=len(gone),
         total=len(on_disk),
         elapsed_ms=elapsed,
+        aborted=ended,
         went_on=[group[0].path for group in groups if _source_changed(index, group)],
     )
     if report.read or report.deleted:

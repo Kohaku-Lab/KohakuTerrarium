@@ -13,9 +13,12 @@ from urllib.parse import quote
 
 import httpx
 
+from kohakuterrarium.cli.at_login.switch import can_be_switched_on, starts_at_login
 from kohakuterrarium.cli.gem.chat import chat, connect, say_chat
 from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers
+from kohakuterrarium.cli.gem.words import refused, say, trouble, why
 from kohakuterrarium.cli.serve_on_demand import ensure_server
+from kohakuterrarium.studio.setup.readiness import usable_model
 from kohakuterrarium.utils.deferred import deferred
 
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
@@ -44,7 +47,7 @@ def gem_cli(args: argparse.Namespace) -> int:
                 print(as_json(answer) if args.json else _SAY[command](answer))
                 return 0
     except (Refused, RuntimeError, httpx.HTTPError) as exc:
-        print(exc, file=sys.stderr)
+        print(refused(str(exc)), file=sys.stderr)
         return 1
     return attach_cli(session_id, url)
 
@@ -150,18 +153,71 @@ _COMMANDS = {
 
 
 def _time(at: float) -> str:
-    return time.strftime("%a %d %b %H:%M", time.localtime(at))
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+
+
+def _called(name: str) -> str:
+    """The name as it is typed in a command."""
+    return f'"{name}"' if " " in name else name
 
 
 def _say_gem(gem: dict) -> str:
     coming = gem.get("next_wake")
     if coming is None:
-        return f"{gem['name']}: lives in another KT that is running now"
-    text = f"{gem['name']}: {gem['state']}, wakes {_time(coming['at'])} "
-    text += f"({coming['reason']}), {gem['open_entries']} open"
+        return say("{name}: lives in another KT that is running now", name=gem["name"])
+    text = say(
+        "{name}: {state}, wakes {when} ({why}), {open} open",
+        name=gem["name"],
+        state=say(gem["state"]),
+        when=_time(coming["at"]),
+        why=why(coming["why"]),
+        open=gem["open_entries"],
+    )
     if gem["unopened_results"]:
-        text += f", {gem['unopened_results']} unread"
-    return text + (f"\n  last wake failed: {gem['error']}" if gem["error"] else "")
+        text += say(", {count} unread", count=gem["unopened_results"])
+    lines = [text]
+    if failed := gem["trouble"]:
+        lines.append("  " + say("last wake failed: {error}", error=trouble(failed)))
+        if failed["kind"] == "model":
+            lines += _without_model(gem["name"])
+    return "\n".join(lines)
+
+
+def _without_model(name: str) -> list[str]:
+    return [
+        say("It cannot work yet: no model is connected. Connect one, then wake it:"),
+        "  kt setup",
+        f"  kt gem wake {_called(name)}",
+    ]
+
+
+def _say_new(gem: dict) -> str:
+    """The new Gem, and what can be done with it next."""
+    name = _called(gem["name"])
+    lines = [_say_gem(gem), ""]
+    if not (gem["model"] or gem["creature"] or usable_model()):
+        lines += _without_model(gem["name"])
+    lines += [
+        say("Talk with it: {command}", command=f"kt gem open {name}"),
+        say("In Discord or Telegram too: {command}", command=f"kt gem connect {name}"),
+        say("It lives in the KT server, which runs in the background now."),
+    ]
+    if starts_at_login():
+        lines.append(say("KT starts by itself whenever you log in."))
+        return "\n".join(lines)
+    asleep = "After a restart of the computer it sleeps until KT runs again: {command}"
+    lines.append(say(asleep, command="kt serve start"))
+    if can_be_switched_on():
+        alone = "To start KT by itself whenever you log in: {command}"
+        lines.append(say(alone, command="kt serve at-login on"))
+    return "\n".join(lines)
+
+
+def _say_list(gems: list[dict]) -> str:
+    empty = "No Gem yet. Set one up: {command}"
+    return "\n".join(map(_say_gem, gems)) or say(
+        empty, command="kt gem new <name> --for '...'"
+    )
 
 
 def _say_whole(gem: dict) -> str:
@@ -199,9 +255,8 @@ def _say_work(items: list) -> str:
 
 
 _SAY = {
-    "list": lambda gems: "\n".join(map(_say_gem, gems))
-    or "No Gem yet. Set one up: kt gem new <name> --for '...' --folder <path>",
-    "new": _say_gem,
+    "list": _say_list,
+    "new": _say_new,
     "show": _say_whole,
     "wake": _say_gem,
     "rest": _say_gem,

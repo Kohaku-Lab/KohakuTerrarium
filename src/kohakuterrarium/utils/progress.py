@@ -8,6 +8,7 @@ any thread.
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import partial
 
 from kohakuterrarium.utils.logging import get_logger
 
@@ -22,7 +23,20 @@ def report_progress(
     phase: str, done: int | None = None, total: int | None = None
 ) -> None:
     """Tell the current listener, if any, where the running operation stands."""
-    sink = _sink.get()
+    _tell(_sink.get(), phase, done, total)
+
+
+def reporter() -> ProgressSink:
+    """:func:`report_progress` to the listener of now, wherever it is called later."""
+    return partial(_tell, _sink.get())
+
+
+def _tell(
+    sink: ProgressSink | None,
+    phase: str,
+    done: int | None = None,
+    total: int | None = None,
+) -> None:
     if sink is None:
         return
     try:

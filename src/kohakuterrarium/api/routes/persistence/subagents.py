@@ -1,18 +1,19 @@
 """Read-only persisted sub-agent conversation endpoints."""
 
-import asyncio
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.viewer import (
+from kohakuterrarium.api.routes.persistence.saved_parts import (
     member_files_or_404,
-    session_view,
+    read_part,
 )
+from kohakuterrarium.api.routes.persistence.viewer import session_view
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -63,15 +64,16 @@ async def get_session_subagent_conversation(
     """Read an exact persisted conversation with safe legacy fallback."""
     view = "subagent_conversation"
     args = {"parent": parent, "job_id": job_id, "name": name, "run": run}
+    members = await member_files_or_404(session_name, service, folders)
+
+    async def ask(name: str, path: Path) -> dict[str, Any]:
+        read = partial(read_view, path, view, args)
+        asked = {"view": view, "args": args}
+        return await read_part(service, name, "sessions.view", asked, read)
+
     try:
-        try:
-            return await ask_live(
-                service, "sessions.view", session_name, view=view, args=args
-            )
-        except SessionNotLiveError:
-            members = await member_files_or_404(session_name, service, folders)
         if len(members) == 1:
-            return await asyncio.to_thread(read_view, members[0][1], view, args)
+            return await ask(session_name, members[0][1])
     except NotFoundError as exc:
         raise HTTPException(404, str(exc)) from exc
     except InvalidRequestError as exc:
@@ -79,13 +81,13 @@ async def get_session_subagent_conversation(
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
 
-    def _build_cluster() -> list[tuple[str, dict[str, Any]]]:
+    async def _build_cluster() -> list[tuple[str, dict[str, Any]]]:
         resolved: list[tuple[str, dict[str, Any]]] = []
         conflicts: list[ConflictError] = []
         invalid: list[InvalidRequestError] = []
         for member_sid, path in members:
             try:
-                resolved.append((member_sid, read_view(path, view, args)))
+                resolved.append((member_sid, await ask(member_sid, path)))
             except NotFoundError:
                 continue
             except ConflictError as exc:
@@ -113,7 +115,7 @@ async def get_session_subagent_conversation(
         return []
 
     try:
-        per_member = await asyncio.to_thread(_build_cluster)
+        per_member = await _build_cluster()
     except InvalidRequestError as exc:
         raise HTTPException(400, str(exc)) from exc
     except ConflictError as exc:

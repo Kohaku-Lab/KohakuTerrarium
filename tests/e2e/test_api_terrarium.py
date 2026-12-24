@@ -893,6 +893,17 @@ class TestApiTerrariumJourney:
         replay_id = resp.json()["terrarium_id"]
         # One graph store file appeared for the new session.
         assert (session_dir / f"{replay_id}.kohakutr").exists()
+        # Channels made while it runs: one is written to and gets a new name, one is
+        # written to and removed, and one is never used.
+        channels = f"/api/sessions/topology/{replay_id}/channels"
+        for name in ("draft", "gone", "quiet"):
+            assert client.post(channels, json={"name": name}).status_code == 200
+        for name in ("draft", "gone"):
+            sent = {"content": f"about {name}", "sender": "human"}
+            assert client.post(f"{channels}/{name}/send", json=sent).status_code == 200
+        renamed = client.post(f"{channels}/draft/rename", json={"name": "plan"})
+        assert renamed.status_code == 200
+        assert client.delete(f"{channels}/gone").status_code == 200
         resp = client.delete(f"/api/sessions/active/{replay_id}")
         assert resp.status_code == 200
 
@@ -901,6 +912,17 @@ class TestApiTerrariumJourney:
         saved_by_name = {s["name"]: s for s in resp.json()["sessions"]}
         assert replay_id in saved_by_name
         assert saved_by_name[replay_id]["config_type"] == "terrarium"
+        saved = client.get(f"/api/sessions/{replay_id}/history").json()
+        assert saved["targets"][:2] == ["alice", "bob"]
+        assert sorted(saved["targets"][2:]) == [
+            "ch:gone",
+            "ch:plan",
+            "ch:quiet",
+            "ch:relay",
+        ]
+        for name, said in (("plan", "about draft"), ("gone", "about gone")):
+            page = client.get(f"/api/sessions/{replay_id}/history/ch:{name}").json()
+            assert [one["content"] for one in page["messages"]] == [said]
 
         files_before = sorted(f.name for f in session_dir.glob("*.kohakutr"))
         resp = client.post(f"/api/sessions/{replay_id}/resume")

@@ -4,11 +4,13 @@ Paths use ``/{session_name}/history[/{target}]`` so mounting under
 ``/api/sessions`` preserves the public URLs.
 
 A running session is asked of the node that writes it; a saved one is read from
-its file in a worker thread. HTTP history target reads are always a bounded page;
+its file in a worker thread, for a team those of all its machines. HTTP history target reads are always a bounded page;
 ``paged=false`` and ``limit=0`` return 400.
 """
 
 import asyncio
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -16,6 +18,12 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence.saved_parts import (
+    first_that_has,
+    parts_or_404,
+    read_part,
+)
+from kohakuterrarium.api.routes.persistence.worker_rows import standing
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import (
     ConflictError,
@@ -35,18 +43,18 @@ from kohakuterrarium.studio.persistence.history import (
     history_index_payload,
     history_page_from_store,
 )
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.team_history import (
+    CHANNEL,
+    join_indexes,
+    places_of,
+    team_channel_detail,
+    team_channel_page,
+)
+from kohakuterrarium.studio.persistence.teams import Part
+from kohakuterrarium.studio.sessions.deleting import is_connected
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
-
-
-async def _resolve_saved_path(session_name: str, folders: SessionFolders) -> Path:
-    """Resolve a saved session path or raise 404 when it is unknown."""
-    path = await asyncio.to_thread(folders.find, session_name)
-    if path is None:
-        raise HTTPException(404, f"Session not found: {session_name}")
-    return path
 
 
 def _saved_history_page(
@@ -104,6 +112,36 @@ def _saved_history_detail(path: Path, target: str, **kwargs) -> dict:
         store.close(update_status=False)
 
 
+async def _read_target(
+    parts: list[Part],
+    session_name: str,
+    target: str,
+    args: dict[str, Any],
+    *,
+    service: TerrariumService,
+    operation: str,
+    read: Callable[..., dict[str, Any]],
+    read_channel: Callable[..., dict[str, Any]],
+) -> dict[str, Any]:
+    """What a session has of ``target``: in one part of its team, a channel in all."""
+
+    def ask(part: Part, name: str, there: str) -> Any:
+        whole = {"target": there, **args}
+        saved = partial(read, part.path, **whole)
+        return partial(read_part, service, name, operation, whole, saved)
+
+    if len(parts) == 1:
+        return await ask(parts[0], session_name, target)()
+    here = [part for part in parts if part.path is not None]
+    if target.startswith(CHANNEL):
+        paths = [part.path for part in here]
+        return await asyncio.to_thread(
+            read_channel, paths, target, here[0].name, **args
+        )
+    places = places_of(target, here)
+    return await first_that_has([ask(one, one.name, there) for one, there in places])
+
+
 @router.get("/{session_name}/history/{target}/detail")
 async def get_session_history_detail(
     session_name: str,
@@ -116,19 +154,18 @@ async def get_session_history_detail(
 ) -> dict:
     """Retrieve the full value for a saved or live-store history preview."""
     target = unquote(target)
+    record = {"stream": stream, "ref": ref, "history_id": history_id}
     try:
-        record = {"stream": stream, "ref": ref, "history_id": history_id}
-        try:
-            return await ask_live(
-                service,
-                "sessions.history_detail",
-                session_name,
-                target=target,
-                **record,
-            )
-        except SessionNotLiveError:
-            path = await _resolve_saved_path(session_name, folders)
-        return await asyncio.to_thread(_saved_history_detail, path, target, **record)
+        return await _read_target(
+            await parts_or_404(session_name, service, folders),
+            session_name,
+            target,
+            record,
+            service=service,
+            operation="sessions.history_detail",
+            read=_saved_history_detail,
+            read_channel=team_channel_detail,
+        )
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (NotFoundError, KeyError) as exc:
@@ -143,12 +180,43 @@ async def get_session_history_index(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    """Return session metadata and available read-only history targets."""
-    try:
-        return await ask_live(service, "sessions.history_index", session_name)
-    except SessionNotLiveError:
-        path = await _resolve_saved_path(session_name, folders)
-    return await asyncio.to_thread(history_index_payload, path)
+    """Return session metadata and available read-only history targets.
+
+    Of a team on several machines it is that of all of them, with ``parts``
+    (``{name, node_id, agents, state}``): ``state`` is ``away`` when a machine that is
+    not connected may know more, ``gone`` when its part is not here. ``lifecycle`` and
+    ``stop_reason`` are those of its row in the list.
+    """
+    parts = await parts_or_404(session_name, service, folders)
+
+    live = {part.name for part in parts}
+
+    async def index_of(part: Part, name: str) -> dict[str, Any]:
+        def read() -> dict[str, Any]:
+            live.discard(part.name)
+            return history_index_payload(part.path)
+
+        return await read_part(service, name, "sessions.history_index", {}, read)
+
+    if len(parts) == 1:
+        index = await index_of(parts[0], session_name)
+        return index | standing([(parts[0], index.get("meta") or {})], live, service)
+    here = [part for part in parts if part.path is not None]
+    found = await asyncio.gather(
+        *(index_of(part, part.name) for part in here), return_exceptions=True
+    )
+    if all(isinstance(one, BaseException) for one in found):
+        raise found[0]
+    indexes = {
+        part: None if isinstance(one, BaseException) else one
+        for part, one in zip(here, found, strict=True)
+    }
+    metas = [(part, index["meta"]) for part, index in indexes.items() if index]
+    joined = join_indexes(
+        [(part, indexes.get(part)) for part in parts],
+        partial(is_connected, service),
+    )
+    return joined | standing(metas, live, service)
 
 
 @router.get("/{session_name}/history/{target}")
@@ -185,12 +253,15 @@ async def get_session_history(
     }
     try:
         require_bounded_history_page(paged=paged, limit=limit)
-        try:
-            return await ask_live(
-                service, "sessions.history_page", session_name, target=target, **page
-            )
-        except SessionNotLiveError:
-            path = await _resolve_saved_path(session_name, folders)
-        return await asyncio.to_thread(_saved_history_page, path, target, **page)
+        return await _read_target(
+            await parts_or_404(session_name, service, folders),
+            session_name,
+            target,
+            page,
+            service=service,
+            operation="sessions.history_page",
+            read=_saved_history_page,
+            read_channel=team_channel_page,
+        )
     except HistoryPagingError as exc:
         raise HTTPException(400, str(exc)) from exc

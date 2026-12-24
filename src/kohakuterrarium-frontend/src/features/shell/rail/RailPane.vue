@@ -22,10 +22,10 @@
       <!-- Brand + cluster pill + command palette trigger -->
       <div class="relative flex shrink-0 items-center gap-2 px-3 py-3">
         <BrandMark class="w-7 h-7 rounded-full shrink-0" />
-        <span class="kt-text-body flex-1 truncate">
-          <span class="font-bold text-[var(--kt-color-amber)]">Kohaku</span>
-          <span class="font-light text-iolite dark:text-iolite-light">Terrarium</span>
-        </span>
+        <!-- The name is there as a whole or not at all. -->
+        <span class="kt-text-body flex-1 min-w-0 h-6 leading-6 overflow-hidden flex flex-wrap"
+          ><span class="w-0 h-6" /><span class="whitespace-nowrap" data-test="rail-brand"><span class="font-bold text-[var(--kt-color-amber)]">Kohaku</span><span class="font-light text-iolite dark:text-iolite-light">Terrarium</span></span></span
+        >
         <SitePill data-test="cluster-pill" @click.stop="togglePopover" />
         <SitePopover class="left-2 right-2" :open="popoverOpen" @close="popoverOpen = false" />
         <button class="i-carbon-search w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.commandPalette')" @click="openPalette" />

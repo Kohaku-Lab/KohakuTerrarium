@@ -136,6 +136,7 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 | `/older`、`/copy` | 载入更早的内容；复制最后一条回答。 |
 | `/logs` | 最新的日志。 |
 | `/invite` | 邀请 KT 外面的代理。 |
+| `/gem` | 怎么设置一只 [Gem](gems.md)：照看你整个 KT 的生物。 |
 | `/exit` | 离开。在 KT 服务器里的会话会继续运行；`/stop` 才会在那里停止它。 |
 
 ## 语言

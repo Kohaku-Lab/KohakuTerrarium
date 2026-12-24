@@ -23,6 +23,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
@@ -161,8 +162,6 @@ class SubAgent:
 
         self._running = False
         self._ended_calls: list[CallEnd] = []
-        # What the calls of this round changed in files, by position.
-        self._changes: dict[int, dict[str, Any]] = {}
         self._cancelled = False
         self.cancel_reason = ""
         self._tools_used: list[str] = []
@@ -349,7 +348,7 @@ class SubAgent:
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
             if self._cancelled:
                 return self._build_partial_result(
-                    self.cancel_reason or "User manually interrupted this job.",
+                    self.cancel_reason or USER_STOPPED,
                     interrupted=True,
                 )
             # Admit live messages before spending the next model call.
@@ -379,7 +378,7 @@ class SubAgent:
 
             if self._cancelled:
                 return self._build_partial_result(
-                    self.cancel_reason or "User manually interrupted this job.",
+                    self.cancel_reason or USER_STOPPED,
                     interrupted=True,
                 )
 
@@ -668,27 +667,25 @@ class SubAgent:
                     args_preview = " ".join(parts)[:120]
                 self.on_tool_activity("tool_start", tc.name, args_preview)
 
-        tool_results = await self._execute_tools(tool_calls)
+        return await self._execute_tools(tool_calls)
 
-        if self.on_tool_activity:
-            # Results are positional: attribute each preview to its own call so
-            # several calls to the same tool don't all report the first block.
-            for index, (tc, content) in enumerate(zip(tool_calls, tool_results)):
-                result = render_content_text(content)
-                prefix = f"[{tc.name}]"
-                change = self._changes.get(index)
-                extra = [{"change": change}] if change else []
-                if result.startswith(prefix):
-                    if result.startswith(f"{prefix} Error:"):
-                        error_msg = result.split("Error:", 1)[-1].strip()[:100]
-                        self.on_tool_activity("tool_error", tc.name, error_msg, *extra)
-                    else:
-                        preview = result[len(prefix) :].strip()[:100]
-                        self.on_tool_activity("tool_done", tc.name, preview, *extra)
-                else:
-                    self.on_tool_activity("tool_done", tc.name, "")
-
-        return tool_results
+    def _report_ended(
+        self, call: ToolCallEvent, content: Any, change: dict[str, Any] | None
+    ) -> None:
+        """Tell the parent how one call ended and what it changed in a file."""
+        if not self.on_tool_activity:
+            return
+        result = render_content_text(content)
+        prefix = f"[{call.name}]"
+        extra = [{"change": change}] if change else []
+        if not result.startswith(prefix):
+            self.on_tool_activity("tool_done", call.name, "")
+        elif result.startswith(f"{prefix} Error:"):
+            error_msg = result.split("Error:", 1)[-1].strip()[:100]
+            self.on_tool_activity("tool_error", call.name, error_msg, *extra)
+        else:
+            preview = result[len(prefix) :].strip()[:100]
+            self.on_tool_activity("tool_done", call.name, preview, *extra)
 
     def _append_tool_results(
         self,
@@ -832,145 +829,151 @@ class SubAgent:
     async def _execute_tools(
         self, tool_calls: list[ToolCallEvent]
     ) -> list[str | list[ContentPart]]:
-        """Execute tool calls and return one formatted result per call."""
+        """Execute tool calls and return one formatted result per call.
+
+        Each is reported as it ends: a stop later in the round loses none of them.
+        """
         results: list[str | list[ContentPart]] = []
-        self._changes = {}
-
         for tool_call in tool_calls:
-            tool = self.registry.get_tool(tool_call.name)
-            if tool is None:
-                logger.warning(
-                    "Sub-agent tool not available",
-                    subagent_name=self.config.name,
-                    tool_name=tool_call.name,
-                )
-                results.append(f"[{tool_call.name}] Error: Tool not available")
-                self._note_call(tool_call, "Tool not available", ran=False)
-                continue
+            content, change = await self._execute_tool(tool_call)
+            results.append(content)
+            self._report_ended(tool_call, content, change)
+        return results
 
-            args_preview = str(tool_call.args)[:100]
-            logger.debug(
-                "Sub-agent tool start",
+    async def _execute_tool(
+        self, tool_call: ToolCallEvent
+    ) -> tuple[str | list[ContentPart], dict[str, Any] | None]:
+        """The formatted result of one call, and what it changed in a file."""
+        change: dict[str, Any] | None = None
+        tool = self.registry.get_tool(tool_call.name)
+        if tool is None:
+            logger.warning(
+                "Sub-agent tool not available",
                 subagent_name=self.config.name,
                 tool_name=tool_call.name,
-                tool_args=args_preview,
             )
+            content = f"[{tool_call.name}] Error: Tool not available"
+            self._note_call(tool_call, "Tool not available", ran=False)
+            return content, change
 
+        args_preview = str(tool_call.args)[:100]
+        logger.debug(
+            "Sub-agent tool start",
+            subagent_name=self.config.name,
+            tool_name=tool_call.name,
+            tool_args=args_preview,
+        )
+
+        try:
+            context = self._build_tool_context() if self._build_tool_context else None
+            if context is not None:
+                context.subagent = self.config.name
+                context.known_files = self.known_files
+                if context.session is not None:
+                    context.session.scratchpad.notes.tool_used(tool_call.name)
+            # Per-call wrapping prevents child hooks from leaking onto shared tools.
+            exec_fn = (
+                self._fork_policy.wrap(
+                    tool.execute, tool_name=tool_call.name, tool=tool
+                )
+                if self._fork_policy is not None
+                else tool.execute
+            )
+            if self.plugins is not None:
+                exec_fn = self.plugins.wrap_method(
+                    "pre_tool_execute",
+                    "post_tool_execute",
+                    exec_fn,
+                    input_kwarg="args",
+                    extra_kwargs={"tool_name": tool_call.name, "tool": tool},
+                )
             try:
-                context = (
-                    self._build_tool_context() if self._build_tool_context else None
-                )
-                if context is not None:
-                    context.subagent = self.config.name
-                    context.known_files = self.known_files
-                    if context.session is not None:
-                        context.session.scratchpad.notes.tool_used(tool_call.name)
-                # Per-call wrapping prevents child hooks from leaking onto shared tools.
-                exec_fn = (
-                    self._fork_policy.wrap(
-                        tool.execute, tool_name=tool_call.name, tool=tool
-                    )
-                    if self._fork_policy is not None
-                    else tool.execute
-                )
-                if self.plugins is not None:
-                    exec_fn = self.plugins.wrap_method(
-                        "pre_tool_execute",
-                        "post_tool_execute",
-                        exec_fn,
-                        input_kwarg="args",
-                        extra_kwargs={"tool_name": tool_call.name, "tool": tool},
-                    )
-                try:
-                    result = await exec_fn(tool_call.args, context=context)
-                except PluginBlockError as block:
-                    results.append(f"[{tool_call.name}] Error: {str(block)}")
-                    self._note_call(tool_call, str(block) or "blocked", ran=False)
-                    logger.info(
-                        "Sub-agent tool blocked by plugin",
-                        subagent_name=self.config.name,
-                        tool_name=tool_call.name,
-                    )
-                    continue
-                # Preserve compatibility with tools predating the ToolResult contract.
-                if isinstance(result, str):
-                    max_output = (
-                        tool.config.max_output if isinstance(tool, BaseTool) else 0
-                    )
-                    normalized = normalize_tool_output(
-                        result,
-                        max_output=max_output,
-                        tool_name=tool_call.name,
-                    )
-                    results.append(f"[{tool_call.name}]\n{normalized.text}")
-                    self._note_call(tool_call)
-                    continue
-                max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
-                result_metadata = (
-                    result.metadata if isinstance(result.metadata, dict) else {}
-                )
-                if change := result_metadata.get("change"):
-                    self._changes[len(results)] = change
-                normalized = normalize_tool_output(
-                    result.output,
-                    max_output=max_output,
-                    tool_name=tool_call.name,
-                    saved_to=result_metadata.get("raw_output_path"),
-                    media_policy=resolve_media_policy(tool, result_metadata),
-                )
-                if tool_call.name == "bash" and (
-                    not result.success or not normalized.metadata.get("truncated")
-                ):
-                    discard_raw_output_file(result_metadata)
-                self._note_call(
-                    tool_call,
-                    "" if result.success else result.error or "failed",
-                    ran=not result_metadata.get("refused"),
-                )
-                if result.success:
-                    text_output = normalized.text
-                    output = normalized.output
-                    prefix = f"[{tool_call.name}]\n"
-                    if isinstance(output, list) and any(
-                        isinstance(part, ImagePart) for part in output
-                    ):
-                        parts = [
-                            (
-                                part
-                                if isinstance(part, (TextPart, ImagePart))
-                                else TextPart(text=render_content_text([part]))
-                            )
-                            for part in output
-                        ]
-                        results.append([TextPart(text=prefix), *parts])
-                    else:
-                        results.append(prefix + (text_output or "(no output)"))
-                    logger.debug(
-                        "Sub-agent tool success",
-                        subagent_name=self.config.name,
-                        tool_name=tool_call.name,
-                        output_preview=(text_output or "")[:100].replace("\n", " "),
-                    )
-                else:
-                    error = result.error or "Unknown error"
-                    results.append(f"[{tool_call.name}] Error: {error}")
-                    logger.warning(
-                        "Sub-agent tool failed",
-                        subagent_name=self.config.name,
-                        tool_name=tool_call.name,
-                        error=error,
-                    )
-            except Exception as e:
-                results.append(f"[{tool_call.name}] Error: {str(e)}")
-                self._note_call(tool_call, str(e) or type(e).__name__)
-                logger.error(
-                    "Sub-agent tool exception",
+                result = await exec_fn(tool_call.args, context=context)
+            except PluginBlockError as block:
+                content = f"[{tool_call.name}] Error: {str(block)}"
+                self._note_call(tool_call, str(block) or "blocked", ran=False)
+                logger.info(
+                    "Sub-agent tool blocked by plugin",
                     subagent_name=self.config.name,
                     tool_name=tool_call.name,
-                    error=str(e),
                 )
+                return content, change
+            # Preserve compatibility with tools predating the ToolResult contract.
+            if isinstance(result, str):
+                max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
+                normalized = normalize_tool_output(
+                    result,
+                    max_output=max_output,
+                    tool_name=tool_call.name,
+                )
+                content = f"[{tool_call.name}]\n{normalized.text}"
+                self._note_call(tool_call)
+                return content, change
+            max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            result_metadata = (
+                result.metadata if isinstance(result.metadata, dict) else {}
+            )
+            change = result_metadata.get("change")
+            normalized = normalize_tool_output(
+                result.output,
+                max_output=max_output,
+                tool_name=tool_call.name,
+                saved_to=result_metadata.get("raw_output_path"),
+                media_policy=resolve_media_policy(tool, result_metadata),
+            )
+            if tool_call.name == "bash" and (
+                not result.success or not normalized.metadata.get("truncated")
+            ):
+                discard_raw_output_file(result_metadata)
+            self._note_call(
+                tool_call,
+                "" if result.success else result.error or "failed",
+                ran=not result_metadata.get("refused"),
+            )
+            if result.success:
+                text_output = normalized.text
+                output = normalized.output
+                prefix = f"[{tool_call.name}]\n"
+                if isinstance(output, list) and any(
+                    isinstance(part, ImagePart) for part in output
+                ):
+                    parts = [
+                        (
+                            part
+                            if isinstance(part, (TextPart, ImagePart))
+                            else TextPart(text=render_content_text([part]))
+                        )
+                        for part in output
+                    ]
+                    content = [TextPart(text=prefix), *parts]
+                else:
+                    content = prefix + (text_output or "(no output)")
+                logger.debug(
+                    "Sub-agent tool success",
+                    subagent_name=self.config.name,
+                    tool_name=tool_call.name,
+                    output_preview=(text_output or "")[:100].replace("\n", " "),
+                )
+            else:
+                error = result.error or "Unknown error"
+                content = f"[{tool_call.name}] Error: {error}"
+                logger.warning(
+                    "Sub-agent tool failed",
+                    subagent_name=self.config.name,
+                    tool_name=tool_call.name,
+                    error=error,
+                )
+        except Exception as e:
+            content = f"[{tool_call.name}] Error: {str(e)}"
+            self._note_call(tool_call, str(e) or type(e).__name__)
+            logger.error(
+                "Sub-agent tool exception",
+                subagent_name=self.config.name,
+                tool_name=tool_call.name,
+                error=str(e),
+            )
 
-        return results
+        return content, change
 
     def _calculate_duration(self) -> float:
         """Calculate elapsed time."""

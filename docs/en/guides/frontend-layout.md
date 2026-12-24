@@ -106,7 +106,7 @@ list down reads it again.
 
 | Shortcut | Action |
 |----------|--------|
-| Ctrl+K | Open the command palette |
+| Ctrl+K | Search KT and run commands |
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
@@ -115,12 +115,24 @@ list down reads it again.
 Ctrl+K and the page keys also work while an input is focused; a terminal keeps Ctrl and a digit for
 itself.
 
-## Command palette
+## Search and commands
 
-Open with Ctrl+K. It matches loosely against every command: the pages and tools of the session on
-screen, the running creatures, and the commands of extensions.
+Ctrl+K, or the magnifier (on a phone it is at the top of the Lab), opens one search over all of
+KT, in groups:
 
-Prefixes: `>` commands (default), `@` mentions, `#` sessions, `/` slash commands.
+- **Sessions**, running and saved, by title and words, with the same search as History. The last
+  line opens History with everything that was found.
+- **Gems** and their chat apps, or the way to a first Gem.
+- **Settings**, by the words the search in Settings knows, and the **pages** of KT.
+- **Commands**: a new session, the practice session, the pages and tools of the session on screen,
+  the running creatures, and the commands of extensions.
+
+With nothing typed it shows the latest sessions, the Gems and the pages; on a KT that is new, the
+few things to begin with. A leading sign asks for one kind: `>` commands, `#` sessions, `@` Gems,
+`/` settings and pages.
+
+The search in Settings leads the other way too: what is not a setting (a Gem, Discord, the canvas,
+the graph) is listed under "Elsewhere in KT".
 
 ## Dashboard refresh preference
 

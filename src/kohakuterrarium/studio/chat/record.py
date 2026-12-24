@@ -27,7 +27,8 @@ class Link:
     # Who sends this to the bot is its owner; empty once that is known.
     code: str = ""
     pair_url: str = ""
-    problems: list[str] = field(default_factory=list)
+    # As :class:`ChatProblem` has them.
+    problems: list[dict[str, Any]] = field(default_factory=list)
     # The language it was set up in.
     language: str = ""
 
@@ -163,7 +164,7 @@ class ChatRecord:
             return cls(path)
         return cls(
             path,
-            links=_all(Link, saved.get("links")),
+            links=_saved_links(saved.get("links")),
             places=_all(Place, saved.get("places")),
             heard=_all(Heard, saved.get("heard")),
             position=dict(saved.get("position") or {}),
@@ -190,6 +191,17 @@ class ChatRecord:
 
     def mine(self) -> list[Place]:
         return [place for place in self.places if place.kind == MINE]
+
+
+def _saved_links(saved: Any) -> list[Link]:
+    links = _all(Link, saved)
+    for link in links:
+        # Before problems had a key they were plain sentences.
+        link.problems = [
+            {"text": p, "key": "", "values": {}} if isinstance(p, str) else p
+            for p in link.problems
+        ]
+    return links
 
 
 def _all(kind: type[T], saved: Any) -> list[T]:

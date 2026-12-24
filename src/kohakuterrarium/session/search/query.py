@@ -95,6 +95,14 @@ def keyword_expressions(query: str) -> list[str]:
     return [every] if some == every else [every, some]
 
 
+def typing_expressions(query: str) -> list[str]:
+    """A full-text expression for each word that is being typed: it may go on.
+
+    What stands in quotes is one word. A query without a word character gives none.
+    """
+    return list(dict.fromkeys(f"{_phrase(chunk)} *" for chunk in _chunks(query)))
+
+
 def match_position(text: str, query: str) -> int:
     """Where the most telling part of ``query`` starts in ``text``, or -1."""
     chunks = [query.strip(), *sorted(_chunks(query), key=len, reverse=True)]

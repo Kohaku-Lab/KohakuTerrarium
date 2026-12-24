@@ -7,7 +7,8 @@ import { reactive, ref } from "vue"
 
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { currentPages, returnToPages } from "@/platform/navigation/touchHistory"
+import { activeSection, openSettingsSection } from "@/features/settings/store/settingsNav"
 import { accountKey } from "@/platform/hosts/accountKey"
 import { setupAPI } from "@/features/setup/setupApi"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
@@ -31,15 +32,22 @@ export const ownFolder = ref(false)
 /** Whether the ways to connect a model offer to lead through one. */
 export const showing = ref(false)
 
-// The tab that asked for a model and waits for it.
-let waiting = null
+// Where the user was: `{ tab, pages, returns }`, with the pages of a phone behind that tab.
+let before = null
+
+function whereNow() {
+  const { activeTab } = useTabsStore()
+  if (activeTab?.kind === "settings") return { ...activeTab, section: activeSection.value }
+  return activeTab && { ...activeTab }
+}
 
 /**
  * Open Settings on the ways to connect a model; `own` lets the user choose the folder after
- * it, `show` offers to lead through a way, `from` is the tab to come back to.
+ * it, `show` offers to lead through a way. Leaving them goes back to where the user was; the
+ * tab `from` waits for the model and is shown again as soon as there is one.
  */
 export function connectModel({ own = false, show = false, from = null } = {}) {
-  waiting = from
+  before = { tab: from || whereNow(), pages: currentPages(), returns: Boolean(from) }
   showing.value = show
   connecting.value = true
   ownFolder.value = own
@@ -49,16 +57,27 @@ export function connectModel({ own = false, show = false, from = null } = {}) {
 /** Settings shows its setup section again. */
 export function leaveConnecting() {
   connecting.value = ownFolder.value = false
-  waiting = null
+  before = null
 }
 
-/** Open the tab that asked for a model; false when none did. */
-export function backToAsker() {
-  const tab = waiting
+/** Go back to where the user was; false when that is not known. */
+export function backToBefore() {
+  const { tab, pages } = before || {}
   if (!tab) return false
   leaveConnecting()
+  returnToPages(pages, tab.id)
   useTabsStore().openTab(tab)
   return true
+}
+
+/** Go back to the tab that waits for a model; false when none does. */
+export const backToAsker = () => Boolean(before?.returns) && backToBefore()
+
+/** Open another page from here with `open`; Back leads from it to where the user was. */
+export async function onwards(open) {
+  const { pages } = before || {}
+  await open()
+  returnToPages(pages, useTabsStore().activeId)
 }
 
 let asking = null

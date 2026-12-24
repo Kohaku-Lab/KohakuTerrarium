@@ -25,11 +25,14 @@ Gem 看得到你 KT 里的每个会话和每个项目，以后新增的也是，
 Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停了它就停；再次启动时
 它会继续，中间错过的时间合成一次醒来，并告诉它晚了多久。
 
+电脑重启后，Gem 会睡到 KT 再次运行。要让 KT 在你登录时自动启动：
+`kt serve at-login on`，或桌面应用的**登录时启动**。
+
 ## 在哪里设置
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 设置一只 Gem | 侧边栏的 **Gem** 那一行 → **设置一只** | | `kt gem new <name> --for "<what>"` |
+| 设置一只 Gem | 侧边栏的 **Gem** 那一行 → **设置一只** | `/gem` 告诉你怎么做 | `kt gem new <name> --for "<what>"` |
 | 看它的日记与清单 | 它那一行 → **日记**、**清单** | | `kt gem diary <name>`、`kt gem work <name>` |
 | 和它聊天 | 它那一行 → **聊天** | | `kt gem open <name>` |
 | 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | | `kt gem wake <name>`、`kt gem rest <name>` |

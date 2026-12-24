@@ -18,6 +18,7 @@ import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/platform/scope/useScope"
 import { sessionAPI } from "@/platform/api/api"
+import { sessionStatus } from "@/features/history/list/historyRows"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 
 const VALID_TABS = new Set(["overview", "trace", "conv", "cost", "find", "diff", "drives"])
@@ -52,6 +53,10 @@ const _sessionDetailOptions = {
     /** The one-line summary the session is listed with, "" without one. */
     summaryLine: "",
     targets: [],
+    /** The parts of a team on several machines, `{name, node_id, agents, state}`. */
+    parts: [],
+    /** How the list says it stands: `running`, `away`, … or "" (see `sessionStatus`). */
+    standing: "",
     viewerAgents: [],
     unfilteredSummary: null,
     tree: null,
@@ -184,6 +189,8 @@ const _sessionDetailOptions = {
         this.bindingGeneration++
         this.meta = null
         this.targets = []
+        this.parts = []
+        this.standing = ""
         this.viewerAgents = []
         this.tree = null
         this.summary = null
@@ -210,6 +217,8 @@ const _sessionDetailOptions = {
         this.meta = data.meta || null
         this.summaryLine = data.summary || ""
         this.targets = data.targets || []
+        this.parts = data.parts || []
+        this.standing = sessionStatus(data)
         this.viewerAgents = agentNames(data.viewer_agents || [])
         this.metaStatus = "success"
       } catch (err) {
@@ -220,6 +229,7 @@ const _sessionDetailOptions = {
         // yet — a 404 is a benign empty state, not a load failure.
         if (err?.response?.status === 404) {
           this.meta = null
+          this.standing = ""
           this.targets = []
           this.viewerAgents = []
         } else {

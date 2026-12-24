@@ -49,6 +49,8 @@ _SESSION_CONFIG_DIR = Path(tempfile.mkdtemp(prefix="kt-test-session-config-"))
 os.environ["KT_CONFIG_DIR"] = str(_SESSION_CONFIG_DIR)
 # The operator's home, captured before any fixture redirects HOME; read-only.
 os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
+# Tests look at colours; a test without them sets it itself.
+os.environ.pop("NO_COLOR", None)
 # Paths that modules compute from the home folder while they are imported.
 _SESSION_HOME = Path(tempfile.mkdtemp(prefix="kt-test-session-home-"))
 for _name in ("HOME", "USERPROFILE"):
@@ -419,6 +421,15 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     live = sys.modules.get("kohakuterrarium.studio.sessions.live.registry")
     if live is not None:
         live.close_all()
+
+
+@pytest.fixture(autouse=True)
+def _creatures_in_this_process(request, monkeypatch):
+    """Creatures run where a test can reach them; a server of the e2e tier runs as shipped."""
+    if _E2E_DIR in Path(request.node.path).parents:
+        monkeypatch.delenv("KT_NODE_PROCESS", raising=False)
+    else:
+        monkeypatch.setenv("KT_NODE_PROCESS", "same")
 
 
 @pytest.fixture(autouse=True)

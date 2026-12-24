@@ -261,7 +261,7 @@ function renderMessage(message, context) {
   )
   const details = message._historyDetails || []
   const messages = viewport.messages.value
-  const written = endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(slots.above ? TurnFiles : TurnChanges, { messages, index: context.absoluteIndex, creature: writer() }) : null
+  const written = endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(slots.above ? TurnFiles : TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer() }) : null
   if (!details.length && !written) return row
   return h("div", { class: "flex flex-col" }, [
     ...details.map((key) =>

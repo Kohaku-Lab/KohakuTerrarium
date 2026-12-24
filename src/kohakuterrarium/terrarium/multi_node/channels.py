@@ -99,6 +99,27 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     return await service.service_for(node_id).list_channels(graph_id)
 
 
+def join_histories(histories: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """What several machines recorded of one channel, each message once, in order."""
+    merged: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    # Each machine knows who of its own creatures answered.
+    answers = [take_answers(messages) for messages in histories]
+    for message in (one for messages in histories for one in messages):
+        message_id = message.get("message_id") if isinstance(message, dict) else None
+        if message_id:
+            if message_id in seen_ids:
+                continue
+            seen_ids.add(message_id)
+        merged.append(message)
+    for given in answers:
+        put_answers(merged, given)
+    # An older worker gives only the written time.
+    clock = "ts" if all("ts" in m for m in merged) else "timestamp"
+    merged.sort(key=lambda m: m.get(clock) or ("" if clock == "timestamp" else 0))
+    return merged
+
+
 async def channel_history(
     service,
     graph_id: str,
@@ -121,10 +142,7 @@ async def channel_history(
         return await service.service_for(node_id).channel_history(
             graph_id, name, limit=limit, recorded=recorded
         )
-    merged: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
-    # Each machine knows who of its own creatures answered.
-    answers: list[dict[str, list[str]]] = []
+    histories: list[list[dict[str, Any]]] = []
     for member, hist in await _ask_members(
         service,
         members,
@@ -137,19 +155,8 @@ async def channel_history(
                 "channel_history of %s failed on %s", name, member, exc_info=hist
             )
             continue
-        answers.append(take_answers(hist))
-        for msg in hist:
-            mid = msg.get("message_id") if isinstance(msg, dict) else None
-            if mid:
-                if mid in seen_ids:
-                    continue
-                seen_ids.add(mid)
-            merged.append(msg)
-    for given in answers:
-        put_answers(merged, given)
-    # An older worker gives only the written time.
-    clock = "ts" if all("ts" in m for m in merged) else "timestamp"
-    merged.sort(key=lambda m: m.get(clock) or ("" if clock == "timestamp" else 0))
+        histories.append(hist)
+    merged = join_histories(histories)
     if limit is not None and limit >= 0:
         return merged[-limit:] if limit else []
     return merged

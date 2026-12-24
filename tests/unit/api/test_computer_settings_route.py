@@ -62,6 +62,7 @@ async def test_choosing_a_place_is_all_there_is_to_it(place, http):
         "reason": "",
         "detail": "",
         "size_mb": None,
+        "usable": True,
     }
     assert load_settings().places == (place.id,)
     wrong = await http.put(URL, json={"network": "maybe"})

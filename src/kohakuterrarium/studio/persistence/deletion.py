@@ -121,19 +121,27 @@ def worker_copies(targets: Collection[Path], session_dir: Path) -> list[WorkerCo
 
 
 def delete_saved(
-    session_name: str, session_dir: Path | None = None, *, artifacts: bool = False
+    session_name: str,
+    session_dir: Path | None = None,
+    *,
+    artifacts: bool = False,
+    shared: bool | None = None,
 ) -> Deletion:
     """Delete the files of a session, and note the copies on other machines.
 
     With ``artifacts`` its pictures, videos and other files go too, except when
-    another saved session may show them.
+    another saved session may show them, which ``shared`` says when it is known.
     """
     session_dir = session_dir or default_session_dir()
     targets = session_targets_of(session_name, session_dir)
     copies = worker_copies(targets, session_dir) if targets else []
-    also = artifacts and bool(copies) and not is_shared(targets)
+    if artifacts and copies and shared is None:
+        shared = is_shared(targets)
+    also = artifacts and bool(copies) and not shared
     folders = [folder for p in targets if _any(folder := artifacts_folder(p))]
-    files = delete_session_files(session_name, session_dir, artifacts=artifacts)
+    files = delete_session_files(
+        session_name, session_dir, artifacts=artifacts, shared=shared
+    )
     left = any(_any(folder) for folder in folders)
     noted = [
         _noted(WorkerCopy(copy.node, copy.session_ids, also), session_dir)

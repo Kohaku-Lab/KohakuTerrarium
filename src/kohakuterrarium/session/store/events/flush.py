@@ -4,14 +4,11 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
 
+from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-# How long a failed commit waits before it is tried again, at least.
-RETRY_SECONDS = 1.0
 
 
 class EventFlushPipeline:
@@ -19,23 +16,21 @@ class EventFlushPipeline:
 
     Buffered events commit ``every_seconds`` after the first of them, when
     there are ``every_n``, with an append marked ``now``, and on explicit
-    ``flush``. A gate set to 0 is off. ``on_failure`` hears of each commit of its
-    own that failed, on the thread that tried it.
+    ``flush``. A gate set to 0 is off. After a failed commit the gates rest:
+    ``writes`` tries again by itself.
     """
 
     def __init__(
         self,
-        events: Any,
+        writes: HeldWrites,
         *,
         every_n: int,
         every_seconds: float,
-        on_failure: Callable[[Exception], None] = lambda error: None,
         timer_factory: Callable[..., threading.Timer] = threading.Timer,
     ) -> None:
-        self._events = events
+        self._writes = writes
         self._every_n = every_n
         self._every_seconds = every_seconds
-        self._on_failure = on_failure
         self._timer_factory = timer_factory
         self._lock = threading.RLock()
         self._unflushed = 0
@@ -78,6 +73,8 @@ class EventFlushPipeline:
             self._run_gate()
 
     def _run_gate(self) -> None:
+        if self._writes.failure is not None:
+            return
         if self._together:
             self._arm_timer(self._every_seconds)
             return
@@ -93,27 +90,32 @@ class EventFlushPipeline:
             self._commit()
         except Exception as e:
             logger.warning("Events flush failed", error=str(e), exc_info=True)
-            self._now = False
-            self._since = time.monotonic()
-            self._cancel_timer()
-            self._arm_timer(max(self._every_seconds, RETRY_SECONDS))
-            self._on_failure(e)
 
     def flush(self) -> None:
         """Commit everything buffered now; a failure propagates."""
+        if self._writes.failure is not None:
+            # Appends go on during this attempt.
+            self._writes.commit()
         with self._lock:
             self._commit()
 
+    def flush_or_hold(self) -> None:
+        """Commit what is buffered, or leave it to wait when the file refuses."""
+        with self._lock:
+            if self._writes.failure is None:
+                self._try_commit()
+
     def close(self) -> None:
-        """Stop the timer and commit what is buffered."""
+        """Stop the timers and commit what is buffered."""
+        self._writes.close()
         with self._lock:
             self._closed = True
             self._cancel_timer()
             self._commit()
 
     def _commit(self) -> None:
-        self._events.flush_cache()
         self._cancel_timer()
+        self._writes.commit()
         self._unflushed = 0
         self._since = None
         self._now = False
@@ -134,5 +136,7 @@ class EventFlushPipeline:
     def _fire(self) -> None:
         with self._lock:
             self._timer = None
-            if not self._closed and self._unflushed:
+            if self._closed or self._writes.failure is not None:
+                return
+            if self._unflushed:
                 self._try_commit()

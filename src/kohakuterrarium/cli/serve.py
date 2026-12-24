@@ -28,6 +28,8 @@ from kohakuterrarium.utils.process_identity import (
     match,
 )
 
+at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
+serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
 serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
 require_scripted_server = deferred(
     "kohakuterrarium.llm.scripted_server:require_scripted_server"
@@ -518,6 +520,7 @@ def serve_status_cli() -> int:
     if not pid:
         print("KohakuTerrarium web daemon: stopped")
         print(f"  log: {log_path()}")
+        _print_at_login()
         return 0
 
     if not runtime["alive"]:
@@ -543,7 +546,13 @@ def serve_status_cli() -> int:
         print(f"  git commit:   {state['git_commit']}")
     print(f"  log:          {state.get('log_path', log_path())}")
     _print_notes(state)
+    _print_at_login()
     return 0
+
+
+def _print_at_login() -> None:
+    if line := at_login_line():
+        print(f"  {line}")
 
 
 def serve_logs_cli(args: argparse.Namespace) -> int:
@@ -621,5 +630,8 @@ def serve_cli(args: argparse.Namespace) -> int:
         return serve_logs_cli(args)
     if sub == "tunnel":
         return _serve_tunnel(args)
-    print("Usage: kt serve [start|stop|restart|status|logs|tunnel]")
+    if sub == "at-login":
+        _use_home_dir(args)
+        return serve_at_login_cli(args)
+    print("Usage: kt serve [start|stop|restart|status|logs|at-login|tunnel]")
     return 0

@@ -1,6 +1,6 @@
 """Open session tables read-only without touching the session file family."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +61,19 @@ class AbsentTable:
     setdefault = update = clear = enable_cache = _reject
 
 
+class OpenedOnUse:
+    """Stand-in for a table that ``open_table`` opens at the first use."""
+
+    def __init__(self, open_table: Callable[[], Any]) -> None:
+        self._open_table = open_table
+        self._table: Any = None
+
+    def __getattr__(self, name: str) -> Any:
+        if self._table is None:
+            self._table = self._open_table()
+        return getattr(self._table, name)
+
+
 def wal_path(path: Path) -> Path:
     """The ``-wal`` sidecar of a session file."""
     return Path(f"{path}-wal")
@@ -83,7 +96,7 @@ def open_read_table(
     An ``Exception`` raised here leaves no handle open.
     """
     if is_snapshot_target(path, snapshot):
-        target = path.resolve().as_uri() + "?immutable=1"
+        target = path.absolute().as_uri() + "?immutable=1"
     else:
         target = str(path)
     try:

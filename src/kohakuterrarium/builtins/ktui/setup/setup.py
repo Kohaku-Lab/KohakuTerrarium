@@ -246,7 +246,7 @@ class Setup:
             self._flow.choose_approvals(picked)
 
     async def _choose_start(self) -> None:
-        """The first run asks how to begin: ready-made creatures or an own one.
+        """The first run asks how to begin, unless that was said when KT started.
 
         Ready-made goes on here when this is that creature already. The lessons are
         offered outside the practice session only.
@@ -261,6 +261,10 @@ class Setup:
         if not self._lessons.practising:
             start = {**start, "options": [*start["options"], lessons]}
         creature = ""
+        if begins := self._flow.chosen_start():
+            creature = await self._prepare(begins, start)
+        if creature:
+            self._shell.app.notify(self._text("ktui.lessons_later"), "info")
         while not creature:
             choice = await self._pick(start)
             if choice == LESSONS:

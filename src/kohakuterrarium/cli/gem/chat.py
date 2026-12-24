@@ -12,7 +12,8 @@ import httpx
 
 from kohakuterrarium.cli.parser.gem import KINDS
 from kohakuterrarium.cli.gem.server import Refused, ask
-from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.cli.gem.words import linked, say
+from kohakuterrarium.utils.language import system_language
 
 LOOK_EVERY_S = 2
 
@@ -21,35 +22,36 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     """Link a bot step by step, then wait for the first word."""
     apps = ask(server, "GET", f"/{args.gem}/chat")["apps"]
     if not apps:
-        raise Refused(
-            "No installed package brings a chat app. For Discord and Telegram: kt install @kt-biome"
-        )
+        none = "No installed package brings a chat app. For Discord and Telegram: {command}"
+        raise Refused(say(none, command="kt install @kt-biome"))
     app = _choose(apps, args.app)
-    for number, step in enumerate(app["steps"], 1):
+    steps = app.get("steps_i18n", {}).get(system_language()) or app["steps"]
+    for number, step in enumerate(steps, 1):
         _tell(f"{number}. {_plain(step)}")
     if sys.stdin.isatty():
-        token = getpass.getpass("Token (it is not shown): ")
+        token = getpass.getpass(say("Token (it is not shown): "))
     else:
         token = sys.stdin.readline()
     body = {"app": app["name"], "token": token.strip(), "language": system_language()}
     link = ask(server, "POST", f"/{args.gem}/chat/links", json=body)
-    _tell(f"\n{link['name']} is connected.")
+    name = link["name"]
+    _tell("\n" + say("{name} is connected.", name=name))
     for problem in link["problems"]:
-        _tell(f"! {problem}")
+        _tell(f"! {_plain(problem['text'])}")
     if pair := link["pair"]:
         if pair["url"]:
-            _tell(f"Open this link and press Start: {pair['url']}")
+            _tell(say("Open this link and press Start: {url}", url=pair["url"]))
         else:
-            _tell(f"Send this to {link['name']}, so that it knows you: {pair['code']}")
+            known = "Send this to {name}, so that it knows you: {code}"
+            _tell(say(known, name=name, code=pair["code"]))
     if link["invite_url"]:
-        _tell(f"To have it in a server or group, open: {link['invite_url']}")
-    if link["pair"]:
-        _tell("Waiting for it; ctrl+c leaves, and it works all the same.")
-    elif not link["places"]:
-        _tell(
-            f"Then write to {link['name']}: a direct message, or @{link['name']} "
-            "in a channel. Waiting for it; ctrl+c leaves, and it works all the same."
-        )
+        invite = "To have it in a server or group, open: {url}"
+        _tell(say(invite, url=link["invite_url"]))
+    if not link["pair"] and not link["places"]:
+        write = "Then write to {name}: a direct message, or @{name} in a channel."
+        _tell(say(write, name=name))
+    if link["pair"] or not link["places"]:
+        _tell(say("Waiting for it; ctrl+c leaves, and it works all the same."))
     try:
         while not link["places"]:
             time.sleep(LOOK_EVERY_S)
@@ -89,21 +91,27 @@ def chat(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
 def say_chat(answer: dict[str, Any]) -> str:
     lines = []
     for link in answer["links"]:
-        lines.append(f"{link['name']} ({link['app']}): {link['state']}")
-        lines += [f"  ! {problem}" for problem in link["problems"]]
+        lines.append(f"{link['name']} ({link['app']}): {linked(link['state'])}")
+        lines += [f"  ! {_plain(p['text'])}" for p in link["problems"]]
         for place in link["places"]:
-            where = f" in {place['where']}" if place["where"] else ""
-            lines.append(f"  {place['address']}{where}  {KINDS[place['kind']]}")
-            heard = ", ".join(place["people"].values()) or "nobody"
+            where = place["address"]
+            if place["where"]:
+                where = say("{address} in {where}", address=where, where=place["where"])
+            lines.append(f"  {where}  {say(KINDS[place['kind']])}")
+            heard = ", ".join(place["people"].values()) or say("nobody")
             if place["everybody"] and place["kind"] == "group":
-                heard = "everybody"
-            lines.append(f"    heard: {heard}")
+                heard = say("everybody")
+            lines.append("    " + say("heard: {names}", names=heard))
             if place["passers_by"]:
                 names = ", ".join(place["passers_by"].values())
-                lines.append(f"    wrote there and is not heard: {names}")
+                lines.append(
+                    "    " + say("wrote there and is not heard: {names}", names=names)
+                )
             if place["problem"]:
-                lines.append(f"    ! {place['problem']}")
-    return "\n".join(lines) or "Not in a chat app yet: kt gem connect <name>"
+                lines.append(f"    ! {_plain(place['problem']['text'])}")
+    return "\n".join(lines) or say(
+        "Not in a chat app yet: {command}", command="kt gem connect <name>"
+    )
 
 
 def _choose(apps: list[dict[str, Any]], name: str | None) -> dict[str, Any]:
@@ -111,11 +119,25 @@ def _choose(apps: list[dict[str, Any]], name: str | None) -> dict[str, Any]:
     if name is None:
         if len(apps) == 1:
             return apps[0]
-        raise Refused(f"Choose the chat app with --app: {names}")
+        if not sys.stdin.isatty():
+            raise Refused(say("Choose the chat app with --app: {names}", names=names))
+        name = _asked(apps)
     for app in apps:
         if name.casefold() in (app["name"].casefold(), app["title"].casefold()):
             return app
-    raise Refused(f"No chat app {name!r}. There are: {names}")
+    raise Refused(
+        say("No chat app '{name}'. There are: {names}", name=name, names=names)
+    )
+
+
+def _asked(apps: list[dict[str, Any]]) -> str:
+    """The app the user picks, by its number or its name."""
+    for number, app in enumerate(apps, 1):
+        _tell(f"{number}. {app['title']}")
+    print(f"{say('Chat app')} [1]: ", end="", file=sys.stderr, flush=True)
+    said = sys.stdin.readline().strip() or "1"
+    numbered = said.isdecimal() and 1 <= int(said) <= len(apps)
+    return apps[int(said) - 1]["name"] if numbered else said
 
 
 def _change_of(args: argparse.Namespace) -> dict[str, Any]:

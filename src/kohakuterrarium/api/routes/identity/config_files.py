@@ -196,7 +196,7 @@ def _validate_and_reload(name: str, path: Path, content: str) -> None:
             if hasattr(_api_keys_mod, "invalidate_cache"):
                 _api_keys_mod.invalidate_cache()
     except Exception as e:  # pragma: no cover - reload best-effort
-        logger.warning("config hot-reload failed", name=name, error=str(e))
+        logger.warning("config hot-reload failed", file=name, error=str(e))
 
 
 def _write_drive_settings(path: Path, body: ConfigFileWrite, new_bytes: bytes) -> dict:

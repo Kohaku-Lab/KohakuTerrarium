@@ -42,6 +42,12 @@ export default {
     "gems.chat.state.connected": "Connected",
     "gems.chat.state.connecting": "Connecting",
     "gems.chat.state.problem": "Not connected",
+    "gems.chat.refused.app_missing":
+      "No installed package brings this chat app ({app}) any more. Install it again in the Library.",
+    "gems.chat.refused.no_connection": "No connection ({error}). KT tries again.",
+    "gems.chat.refused.token_gone": "The token is not in the key store any more. Paste it again.",
+    "gems.chat.refused.no_answer":
+      "The chat app did not answer ({error}). Look whether this computer is online, then try again.",
     "gems.chat.check": "Check again",
     "gems.chat.pair": "Send this code to {name}:",
     "gems.chat.pairQr": "Pairing link as a QR code",
@@ -102,6 +108,12 @@ export default {
     "gems.chat.state.connected": "已連接",
     "gems.chat.state.connecting": "連接中",
     "gems.chat.state.problem": "沒有連上",
+    "gems.chat.refused.app_missing":
+      "已經沒有安裝帶來這個聊天軟體（{app}）的套件。到資源庫再裝一次。",
+    "gems.chat.refused.no_connection": "連不上（{error}）。KT 會自己再試。",
+    "gems.chat.refused.token_gone": "金鑰庫裡已經沒有這個 token。再貼一次。",
+    "gems.chat.refused.no_answer":
+      "聊天軟體沒有回應（{error}）。看看這台電腦有沒有連上網路，再試一次。",
     "gems.chat.check": "再檢查一次",
     "gems.chat.pair": "把這個代碼傳給 {name}：",
     "gems.chat.pairQr": "配對連結的 QR code",
@@ -160,6 +172,12 @@ export default {
     "gems.chat.state.connected": "已连接",
     "gems.chat.state.connecting": "连接中",
     "gems.chat.state.problem": "没有连上",
+    "gems.chat.refused.app_missing":
+      "已经没有安装带来这个聊天软件（{app}）的包。到资源库再装一次。",
+    "gems.chat.refused.no_connection": "连不上（{error}）。KT 会自己再试。",
+    "gems.chat.refused.token_gone": "密钥库里已经没有这个 token。再粘贴一次。",
+    "gems.chat.refused.no_answer":
+      "聊天软件没有回应（{error}）。看看这台电脑有没有连上网络，再试一次。",
     "gems.chat.check": "再检查一次",
     "gems.chat.pair": "把这个代码发给 {name}：",
     "gems.chat.pairQr": "配对链接的二维码",
@@ -223,6 +241,13 @@ export default {
     "gems.chat.state.connected": "接続済み",
     "gems.chat.state.connecting": "接続中",
     "gems.chat.state.problem": "接続できていません",
+    "gems.chat.refused.app_missing":
+      "このチャットアプリ（{app}）を含むパッケージがもうありません。ライブラリからもう一度インストールしてください。",
+    "gems.chat.refused.no_connection": "接続できません（{error}）。KT が自動でやり直します。",
+    "gems.chat.refused.token_gone":
+      "トークンがキーの保管場所にもうありません。もう一度貼り付けてください。",
+    "gems.chat.refused.no_answer":
+      "チャットアプリが応答しませんでした（{error}）。このコンピューターがオンラインか確かめて、もう一度試してください。",
     "gems.chat.check": "もう一度確認",
     "gems.chat.pair": "このコードを {name} に送ってください：",
     "gems.chat.pairQr": "ペアリング用リンクの QR コード",
@@ -285,6 +310,12 @@ export default {
     "gems.chat.state.connected": "연결됨",
     "gems.chat.state.connecting": "연결 중",
     "gems.chat.state.problem": "연결되지 않음",
+    "gems.chat.refused.app_missing":
+      "이 채팅 앱({app})이 든 패키지가 더 이상 설치되어 있지 않습니다. 라이브러리에서 다시 설치하세요.",
+    "gems.chat.refused.no_connection": "연결할 수 없습니다({error}). KT가 다시 시도합니다.",
+    "gems.chat.refused.token_gone": "키 보관소에 토큰이 더 이상 없습니다. 다시 붙여 넣으세요.",
+    "gems.chat.refused.no_answer":
+      "채팅 앱이 응답하지 않았습니다({error}). 이 컴퓨터가 온라인인지 확인하고 다시 시도하세요.",
     "gems.chat.check": "다시 확인",
     "gems.chat.pair": "이 코드를 {name}에게 보내세요:",
     "gems.chat.pairQr": "페어링 링크 QR 코드",
@@ -351,6 +382,13 @@ export default {
     "gems.chat.state.connected": "Verbunden",
     "gems.chat.state.connecting": "Verbindet",
     "gems.chat.state.problem": "Nicht verbunden",
+    "gems.chat.refused.app_missing":
+      "Kein installiertes Paket bringt diese Chat-App ({app}) noch mit. Installiere es in der Bibliothek neu.",
+    "gems.chat.refused.no_connection": "Keine Verbindung ({error}). KT versucht es weiter.",
+    "gems.chat.refused.token_gone":
+      "Der Token ist nicht mehr im Schlüsselspeicher. Füge ihn noch einmal ein.",
+    "gems.chat.refused.no_answer":
+      "Die Chat-App hat nicht geantwortet ({error}). Sieh nach, ob dieser Computer online ist, und versuche es noch einmal.",
     "gems.chat.check": "Noch einmal prüfen",
     "gems.chat.pair": "Schick {name} diesen Code:",
     "gems.chat.pairQr": "Kopplungslink als QR-Code",

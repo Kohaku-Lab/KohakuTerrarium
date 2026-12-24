@@ -169,15 +169,18 @@ tags:
 | `GET /api/sessions/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
+| `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
+| `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
+| `GET /api/sessions/reading` | How far the first look at the session files after a start is. |  |
 | `GET /api/sessions/stats` | Return aggregations from the cached session-index sidecar. |  |
-| `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, wait, operation` |
+| `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
 | `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. |  |
-| `GET /api/sessions/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. |  |
-| `GET /api/sessions/{session_name}/diff` | Return a structured diff against another session. | `?other*, agent` |
+| `GET /api/sessions/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
+| `GET /api/sessions/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/sessions/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/sessions/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
-| `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. `html` and `jsonl` hold the pictures of messages, `md` their names. | `?format, agent` |
+| `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
 | `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id` into a new `.kohakutr` store. | `{at_event_id*, mutate, name}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
@@ -187,7 +190,7 @@ tags:
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/sessions/{session_name}/search` | Search a session's history by keywords or meaning. | `?q*, mode, k, agent, type, tool` |
 | `POST /api/sessions/{session_name}/search/build` | Validate a build request and return its progress WebSocket path. | `{embedder, model, dimensions, force}` |
-| `GET /api/sessions/{session_name}/search/status` | Return the current vector-index state of a session. |  |
+| `GET /api/sessions/{session_name}/search/status` | Return the current vector-index state of a session, of its whole team. |  |
 | `GET /api/sessions/{session_name}/subagents` | List persisted sub-agent runs in one session or cluster. | `?parent, name, job_id` |
 | `GET /api/sessions/{session_name}/subagents/conversation` | Read an exact persisted conversation with safe legacy fallback. | `?parent*, job_id, name, run` |
 | `GET /api/sessions/{session_name}/summary` |  | `?agent` |
@@ -606,14 +609,17 @@ tags:
 | `GET /api/persistence/saved/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
+| `GET /api/persistence/saved/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
+| `POST /api/persistence/saved/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
+| `GET /api/persistence/saved/reading` | How far the first look at the session files after a start is. |  |
 | `GET /api/persistence/saved/stats` | Return aggregations from the cached session-index sidecar. |  |
-| `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, wait, operation` |
-| `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. |  |
-| `GET /api/persistence/viewer/{session_name}/diff` | Return a structured diff against another session. | `?other*, agent` |
+| `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
+| `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
+| `GET /api/persistence/viewer/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/persistence/viewer/{session_name}/drives` | Return persisted Drive records for a saved or live session. |  |
 | `GET /api/persistence/viewer/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/persistence/viewer/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
-| `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. `html` and `jsonl` hold the pictures of messages, `md` their names. | `?format, agent` |
+| `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
 | `GET /api/persistence/viewer/{session_name}/summary` |  | `?agent` |
 | `GET /api/persistence/viewer/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |

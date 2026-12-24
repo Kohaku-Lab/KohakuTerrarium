@@ -10,7 +10,8 @@ import gc
 import os
 import shutil
 import time
-from contextlib import ExitStack
+from collections.abc import Iterable, Iterator
+from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
@@ -31,7 +33,7 @@ from kohakuterrarium.studio.persistence.delete_family import (
     remove_detached_family,
 )
 from kohakuterrarium.studio.persistence.session_index import (
-    get_session_index_default,
+    open_session_index,
     sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -42,6 +44,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     resolve_session_path,
 )
 from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.terrarium.guest.record import DIRECT_PREFIX
 from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -188,44 +191,44 @@ def all_versions_for_session_default(session_name: str) -> list[Path]:
 
 
 def session_targets(store: SessionStore, meta: dict[str, Any]) -> list[str]:
-    """Return ordered history targets from metadata or storage discovery.
+    """Return ordered history targets: the creatures, then the channels.
 
-    Metadata-listed agents and channels are authoritative when present.
-    Sessions without those records fall back to event and conversation keys.
+    The creatures are those of the metadata; a session that lists none has those of
+    its event and conversation keys.
     """
-    targets: list[str] = []
-    seen: set[str] = set()
+    names = list(meta.get("agents") or ()) or _recorded_agents(store)
+    channels = [f"ch:{name}" for name in _channels_of(store, meta)]
+    return [name for name in dict.fromkeys([*names, *channels]) if name]
 
-    for target in meta.get("agents", []):
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
 
-    for ch in meta.get("terrarium_channels", []):
-        name = ch.get("name", "")
-        target = f"ch:{name}" if name else ""
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
+def _recorded_agents(store: SessionStore) -> list[str]:
+    events = [key for key, _event in store.get_all_events() if ":e" in key]
+    keys = [
+        key.decode() if isinstance(key, bytes) else key
+        for key in store.conversation.keys()
+    ]
+    return [*(key.split(":e", 1)[0] for key in events), *keys]
 
-    if targets:
-        return targets
 
-    for key, _evt in store.get_all_events():
-        if ":e" not in key:
-            continue
-        target = key.split(":e", 1)[0]
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
+def _channels_of(store: SessionStore, meta: dict[str, Any]) -> list[str]:
+    """The channels a session has, and those it had that messages were written to.
 
-    for key_bytes in store.conversation.keys():
-        target = key_bytes.decode() if isinstance(key_bytes, bytes) else key_bytes
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
-
-    return targets
+    The direct channel of a creature is not one of them.
+    """
+    manifest = meta.get(MANIFEST_KEY) or {}
+    if manifest:
+        listed = manifest.get("channels") or ()
+    else:
+        listed = meta.get("terrarium_channels") or ()
+    names = [one["name"] for one in listed if one.get("name") and not one.get("direct")]
+    creatures = {one["name"] for one in listed if one.get("direct")}
+    creatures.update(meta.get("agents") or ())
+    moved = {one["old"]: one["upto"] for one in meta.get("channel_renames") or ()}
+    for name, end in store.channel_ends().items():
+        private = name in creatures or name.startswith(DIRECT_PREFIX)
+        if end > moved.get(name, 0) and not private:
+            names.append(name)
+    return names
 
 
 def session_history_payload(
@@ -353,13 +356,49 @@ def session_targets_of(
     return targets
 
 
+@contextmanager
+def held_for_deletion(targets: list[Path]) -> Iterator[None]:
+    """Hold these session files and their Drives; raises when somebody writes them."""
+    writer_paths = _unique_lock_authorities(targets, ".lock")
+    migration_paths = _unique_lock_authorities(targets, ".drives.migrate-lock")
+    with ExitStack() as guards:
+        _enroll_delete_targets(guards, targets)
+        for key in writer_paths:
+            lock = acquire_writer_lock(key)
+            guards.callback(release_writer_lock, lock)
+        for key in migration_paths:
+            guards.enter_context(drive_migration_lock.drive_migration_guard(key))
+        yield
+
+
+def files_beside(path: Path) -> list[Path]:
+    """The session file at ``path`` and what is there of its Drives and its database."""
+    return [
+        path,
+        *_sidecars_for(path),
+        *_drive_sidecars_for(path),
+        *path.parent.glob(f"{path.name}.drives.split-intent.json*"),
+    ]
+
+
+def remove_files(targets: list[Path], more: Iterable[Path] = ()) -> list[Path]:
+    """Delete held session files with what is beside them, and ``more``: all or none."""
+    family = [file for path in targets for file in files_beside(path)]
+    detached = detach_file_family([*family, *more])
+    return remove_detached_family(detached, _unlink_with_retry)
+
+
 def delete_session_files(
-    session_name: str, session_dir: Path | None = None, *, artifacts: bool = False
+    session_name: str,
+    session_dir: Path | None = None,
+    *,
+    artifacts: bool = False,
+    shared: bool | None = None,
 ) -> list[Path]:
     """Delete a session file family; return the removed files.
 
     With ``artifacts`` its pictures, videos and other files go too, unless
-    another saved session may show them.
+    another saved session may show them, which ``shared`` says when it is known.
     Legacy raw stems use fuzzy resolution. An empty result means no matching
     session exists. Index entries are purged immediately so list and stats
     views do not retain deleted sessions until reconciliation. Occupancy uses
@@ -370,25 +409,10 @@ def delete_session_files(
     if not targets:
         return []
 
-    writer_paths = _unique_lock_authorities(targets, ".lock")
-    migration_paths = _unique_lock_authorities(targets, ".drives.migrate-lock")
-
-    with ExitStack() as guards:
-        _enroll_delete_targets(guards, targets)
-        for key in writer_paths:
-            lock = acquire_writer_lock(key)
-            guards.callback(release_writer_lock, lock)
-        for key in migration_paths:
-            guards.enter_context(drive_migration_lock.drive_migration_guard(key))
-
-        kept = not artifacts or shown_elsewhere(targets)
-        family = []
-        for path in targets:
-            family.extend([path, *_sidecars_for(path), *_drive_sidecars_for(path)])
-            family.extend(path.parent.glob(f"{path.name}.drives.split-intent.json*"))
-            family.extend(damaged_files(path))
-        detached = detach_file_family(family)
-        deleted = remove_detached_family(detached, _unlink_with_retry)
+    with held_for_deletion(targets):
+        kept = not artifacts or (shown_elsewhere(targets) if shared is None else shared)
+        aside = [file for path in targets for file in damaged_files(path)]
+        deleted = remove_files(targets, aside)
         for path in () if kept else targets:
             _remove_artifacts(path)
 
@@ -421,7 +445,7 @@ def _purge_index_entries(
         session_dir = _session_dir() if session_dir is None else session_dir
         if not sidecar_path_for(session_dir).exists():
             return
-        index = get_session_index_default(session_dir)
+        index = open_session_index(session_dir)
         for path in deleted_paths:
             index.delete(path.name)
     except Exception as exc:  # noqa: BLE001 — best-effort

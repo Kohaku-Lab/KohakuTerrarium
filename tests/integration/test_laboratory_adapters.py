@@ -46,6 +46,7 @@ from kohakuterrarium.api.deps import (
     resolve_request_session_dir,
 )
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
@@ -57,6 +58,7 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
 )
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.session import run_state
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -641,6 +643,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(saved_sessions.router, prefix="/sessions")
+    app.include_router(persistence_history.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
     app.include_router(waiting.router, prefix="/active")
@@ -692,6 +695,16 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         for name in list(workers):
             await stop_worker(name)
         await stop_host()
+
+
+def _mirrored(cluster, ids):
+    """Whether the host has every event that the sessions on w1 recorded."""
+    engine, mirror = cluster.workers["w1"][1], cluster.node.mirror
+    stores = {Path(store.path).stem: store for store in engine._session_stores.values()}
+    return all(
+        mirror.store_for(sid).event_ends() == stores[sid].event_ends()
+        for sid in ids.values()
+    )
 
 
 async def _never_sent(self, wire_type, body):
@@ -988,6 +1001,75 @@ class TestWorkerSessionResume:
             left = {path.stem for path in staged.glob("*/*.kohakutr")}
             assert left == sent - {sid}
             assert set(saved()) == set(pair)
+
+    async def test_a_machine_that_died_ends_only_what_nobody_took_over(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
+    ):
+        """It is back, and its own files lack the last events that it had sent."""
+        monkeypatch.setattr(run_state, "BOOT_ID", "first process of w1")
+        async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
+            service, sessions = cluster.service, cluster.sessions
+            transport = httpx.ASGITransport(app=cluster.app)
+            http = httpx.AsyncClient(transport=transport, base_url="http://kt")
+
+            async def resume(sid, node):
+                body = {"on_node": node, "pwd": str(tmp_path)}
+                resumed = await http.post(f"/sessions/{sid}/resume", json=body)
+                assert resumed.status_code == 200, resumed.text
+                return resumed.json()["session"]["session_id"]
+
+            async def ends():
+                """Why each saved session does not run; None for one that does."""
+                rows = await http.get("/sessions?refresh=true&full_rescan=true")
+                found = {}
+                for row in rows.json()["sessions"]:
+                    page = await http.get(f"/sessions/{row['name']}/history")
+                    assert page.json()["stop_reason"] == row["stop_reason"], row
+                    found[row["agents"][0]] = row["stop_reason"]
+                return found
+
+            async with Terrarium(session_dir=str(sessions)) as local:
+                own = await local.add_creature(AgentConfig(name="own"), io="headless")
+                ids = {"own": Path(own.agent.session_store.path).stem}
+            with monkeypatch.context() as unwritten:
+                unwritten.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 0)
+                await resume(ids["own"], "w1")
+                # The last one is the last that w1 completes when it is back.
+                for name in ("here", "closed", "moved", "terminal", "left"):
+                    started = await lifecycle.start_creature(
+                        service, config=AgentConfig(name=name), on_node="w1"
+                    )
+                    ids[name] = started.session_id
+                await wait_until(lambda: _mirrored(cluster, ids))
+                cluster.workers["w1"][1]._session_stores.clear()
+                await cluster.stop_worker("w1")
+            await wait_until(lambda: "w1" not in service.connected_nodes())
+            monkeypatch.setattr(run_state, "BOOT_ID", "the host")
+
+            await resume(ids["own"], "_host")
+            await resume(ids["here"], "_host")
+            await lifecycle.stop_session(service, await resume(ids["closed"], "_host"))
+            await resume(ids["moved"], "w2")
+            saved = cluster.node.mirror.path_of(ids["terminal"])
+            async with await Terrarium.resume(saved, pwd=str(tmp_path)) as terminal:
+                [creature] = terminal.list_creatures()
+                assert (await creature.run("on the host", timeout=5)).ok
+                before = await ends()
+                assert before["left"] == "away"
+                await cluster.start_worker("w1")
+                await wait_until(
+                    lambda: _saved_meta(sessions, ids["left"])["lifecycle"].get(
+                        "stop_reason"
+                    ),
+                    timeout=10,
+                    what="the end of the last one",
+                )
+                now = await ends()
+                assert now == {**before, "left": "crash"}
+                on = ("own", "here", "moved", "terminal")
+                assert [now[name] for name in on] == [None] * 4
+                assert now["closed"] == "user"
+            await http.aclose()
 
     async def test_this_computer_works_beside_its_workers(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch

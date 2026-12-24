@@ -213,6 +213,10 @@ class TerrariumGroupAdapter:
         """Keep messages that wait on disk, and go on with those of before."""
         self._held.keep_on(shelf.line("direct"))
 
+    def try_now(self) -> None:
+        """Try again at once what waits: a machine may be back."""
+        self._held.try_now()
+
     def waiting_of(self, creature_id: str) -> list[str]:
         """Where the messages of a creature wait to go, one entry for each."""
         return [

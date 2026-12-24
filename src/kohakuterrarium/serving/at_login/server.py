@@ -1,0 +1,66 @@
+"""The start at login of the KT server of one config folder."""
+
+import json
+import os
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from kohakuterrarium.serving.at_login.entries import SERVER_PREFIX
+from kohakuterrarium.serving.at_login.worker import LoginStart, start_order
+
+RUN_COMMAND = "__serve-at-login"
+# What tells a server where its files are and who may reach it.
+_KEPT = {
+    "KT_AUTO_RESUME",
+    "KT_CONFIG_DIR",
+    "KT_CONFIG_FILE",
+    "KT_CREATURES_DIRS",
+    "KT_HOST_TOKEN",
+    "KT_LOG_LEVEL",
+    "KT_SECRET_STORE",
+    "KT_SERVER_RUN_DIR",
+    "KT_TERRARIUMS_DIRS",
+}
+_PATHS = ("_DB", "_DIR", "_FILE")
+_KEPT_GROUPS = ("KT_AUTH_", "KT_HTTP_", "KT_LAB_", "KT_MARKETPLACE_", "KT_SESSION_")
+
+
+class ServerStart(LoginStart):
+    """Switches the start at login on and off for the server of ``home``."""
+
+    FOLDER = "server-at-login"
+    PREFIX = SERVER_PREFIX
+
+    @property
+    def title(self) -> str:
+        return "the KT server"
+
+    def on(self, options: Sequence[str], environment: Mapping[str, str]) -> None:
+        """Start it with the ``options`` of ``kt serve start`` and what is set here."""
+        order = start_order([RUN_COMMAND, *options], environment)
+        order["env"] |= {
+            # The login starts it in another folder.
+            name: _whole(value) if name.endswith(_PATHS) else value
+            for name, value in environment.items()
+            if value and (name in _KEPT or name.startswith(_KEPT_GROUPS))
+        }
+        self.add(order)
+
+    def options(self) -> list[str]:
+        """The options it starts with."""
+        command = self._order_now().get("command", [])
+        at = command.index(RUN_COMMAND) + 1 if RUN_COMMAND in command else len(command)
+        return command[at:]
+
+    def _order_now(self) -> dict[str, Any]:
+        try:
+            return json.loads(self.order_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+
+def _whole(path: str) -> str:
+    return os.path.abspath(os.path.expanduser(path))
+
+
+__all__ = ["RUN_COMMAND", "ServerStart"]

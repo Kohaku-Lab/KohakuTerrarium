@@ -5,6 +5,7 @@ import io
 import pytest
 
 from kohakuterrarium.cli.gem import chat as chat_module
+from kohakuterrarium.utils.language import LANGUAGES, prefer
 
 from tests.unit.cli.gem.conftest import run
 
@@ -24,7 +25,7 @@ PLACE = {
     "everybody": False,
     "people": {"1": "Ann"},
     "passers_by": {"2": "Eve"},
-    "problem": "",
+    "problem": None,
 }
 LINK = {
     "id": "l1",
@@ -50,13 +51,16 @@ def test_connect_waits_for_the_first_word(server, typed, capsys):
     asked, answers = server
     looks = iter([[], [], [{**LINK, "places": [PLACE]}]])
     answers[CHAT] = lambda: (200, {"apps": [APP], "links": next(looks)})
-    answers[f"{CHAT}/links"] = (200, {**LINK, "problems": ["Click Save."]})
+    answers[f"{CHAT}/links"] = (
+        200,
+        {**LINK, "problems": [{"text": "Click [Save](https://s)."}]},
+    )
     assert run("connect", "ruby") == 0
     body = {"app": "discord", "token": "secret", "language": "zh-TW"}
     assert asked[1] == ("POST", f"{CHAT}/links", body)
     out, err = capsys.readouterr()
     assert "1. Open the page (https://x.y) and press New." in err
-    assert "! Click Save." in err and "https://invite" in err
+    assert "! Click Save (https://s)." in err and "https://invite" in err
     assert "press Start: https://t/start=c0de" in err
     assert "#work in Office  a group" in out
     assert "secret" not in out + err
@@ -70,6 +74,51 @@ def test_connect_without_an_app(server, typed, capsys):
     answers[CHAT] = (200, {"apps": [APP, {**APP, "name": "tele"}], "links": []})
     assert run("connect", "ruby") == 1
     assert "--app: discord, tele" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("said", ["2", "tele", "TELEGRAM"])
+def test_who_sits_at_a_terminal_picks_the_app_and_reads_its_steps(
+    server, typed, capsys, monkeypatch, said
+):
+    asked, answers = server
+    terminal = io.StringIO(f"{said}\n")
+    terminal.isatty = lambda: True
+    monkeypatch.setattr("sys.stdin", terminal)
+    monkeypatch.setattr(chat_module.getpass, "getpass", lambda _question: "secret")
+    tele = {**APP, "name": "tele", "title": "Telegram"}
+    tele["steps_i18n"] = {"zh-TW": ["打開 **BotFather**。"], "ja": ["開く"]}
+    answers[CHAT] = (200, {"apps": [APP, tele], "links": []})
+    answers[f"{CHAT}/links"] = (200, {**LINK, "app": "tele", "places": [PLACE]})
+    assert run("connect", "ruby") == 0
+    assert asked[1][2]["app"] == "tele"
+    err = capsys.readouterr().err
+    assert "1. 打開 BotFather。" in err and "開く" not in err
+
+
+@pytest.mark.parametrize("language", LANGUAGES[1:])
+def test_the_places_are_told_in_the_language_of_the_user(server, capsys, language):
+    _, answers = server
+    crowd = {**PLACE, "everybody": True, "people": {}}
+    mine = {**PLACE, "kind": "mine", "people": {}, "where": ""}
+    links = [
+        {**LINK, "places": [crowd, mine]},
+        {**LINK, "state": "connecting"},
+        {**LINK, "state": "problem"},
+    ]
+    answers[CHAT] = (200, {"apps": [], "links": links})
+    prefer(language)
+    try:
+        assert run("chat", "ruby") == 0
+        assert run("connect", "ruby") == 1
+        answers[CHAT] = (200, {"apps": [], "links": []})
+        assert run("chat", "ruby") == 0
+    finally:
+        prefer(None)
+    out, err = capsys.readouterr()
+    for english in ("heard", "nobody", "everybody", "connected", "a group", "Not in"):
+        assert english not in out
+    assert "#work" in out and "installed package" not in err
+    assert "kt install @kt-biome" in err
 
 
 def test_who_is_heard(server, capsys):

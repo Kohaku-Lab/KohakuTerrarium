@@ -1,7 +1,7 @@
 """Where the creatures of a server run: ``node.json`` in the config directory.
 
-``process`` is ``separate`` for a process of their own beside the web server, or
-``same``. A server reads it when it starts; ``KT_NODE_PROCESS`` goes before the file.
+``process`` is ``separate`` for a process of their own beside the web server, the default,
+or ``same``. A server reads it when it starts; ``KT_NODE_PROCESS`` goes before the file.
 With accounts, a process that has had nothing to do for ``idle_minutes`` ends until its
 account needs it again; 0 lets it run.
 """
@@ -26,7 +26,7 @@ IDLE_MINUTES = 15
 
 @dataclass(frozen=True)
 class NodeSettings:
-    process: str = SAME
+    process: str = SEPARATE
     idle_minutes: float = IDLE_MINUTES
 
 
@@ -36,7 +36,8 @@ def settings_path() -> Path:
 
 def _parse(raw: Any) -> NodeSettings:
     given = raw if isinstance(raw, dict) else {}
-    process = SAME if given.get("process") is None else given["process"]
+    process = given.get("process")
+    process = SEPARATE if process is None else process
     if process not in CHOICES:
         raise ConfigError(f"node.process is {' or '.join(CHOICES)}, not {process!r}")
     minutes = given.get("idle_minutes")

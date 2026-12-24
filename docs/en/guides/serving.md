@@ -24,7 +24,7 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Read its log | A session's **Debug** page | `kt serve logs` |
 | Start it with the machine (Linux) | | `kt service install` |
 | Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
-| [Run creatures in a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process separate` |
+| [Run creatures in the server instead of a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process same` |
 | With their own process: restart the creatures, not the page | Settings → **Creature runtime** → **Restart the creatures** | |
 
 ## Which one do I want?
@@ -81,6 +81,7 @@ kt serve logs --lines 200
 kt serve stop                   # ends in order, and is ended after 30 s
 kt serve stop --timeout 60       # give it longer
 kt serve restart                # stop then start
+kt serve at-login on            # start it whenever you log in; off by default
 ```
 
 `stop` and `restart` have the server save its sessions and end what they run. While creatures are at work, the command names them. After `--timeout` seconds the server is ended whatever it does. The sessions that ran come back with the next start, and a creature that was in the middle of a turn goes on with it.
@@ -143,7 +144,7 @@ Records contain file names, line numbers, function names, thread names and durat
 
 ## Creatures in a process of their own
 
-With [`node.process: separate`](../reference/configuration.md#node-process-nodejson) the server only answers pages, and the creatures of each account run in a process beside it:
+The server only answers pages, and the creatures of each account run in a process beside it, unless [`node.process: same`](../reference/configuration.md#node-process-nodejson) puts everything into the server:
 
 - **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
 - **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). A message that was queued behind it is sent.

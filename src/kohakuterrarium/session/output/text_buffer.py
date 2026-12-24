@@ -228,7 +228,7 @@ class OpenTextSegment:
             if not text:
                 # Event appends may still be in the native write-back cache.
                 # Commit them before removing the durable recovery copy.
-                self._store.flush()
+                self._store.flush_or_hold()
             self._put(text)
         except Exception as e:  # pragma: no cover - buffering cannot fail the turn
             logger.warning("open_text slot write failed", error=str(e), exc_info=True)

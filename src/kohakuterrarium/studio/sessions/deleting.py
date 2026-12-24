@@ -1,12 +1,14 @@
 """Delete the copies that other machines have of a deleted session."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.studio.persistence.artifact_use import is_shared
 from kohakuterrarium.studio.persistence.deletion import (
     Deletion,
     WorkerCopy,
@@ -65,6 +67,17 @@ async def describe(
     ``node`` names the machines with a copy. With ``node_away`` it names only those
     that are away, whose copies are deleted when they are back.
     """
+    found = await _describe(service, name, session_dir, run)
+    if found is None:
+        return None
+    now, away = found.pop("now"), found.pop("away")
+    return found | {"node": ", ".join(away or now), "node_away": bool(away)}
+
+
+async def _describe(
+    service: Any, name: str, session_dir: Path, run: Run
+) -> dict[str, Any] | None:
+    """The counts, and the machines with a copy: connected (``now``) and ``away``."""
     found = await run(describe_deletion, name, session_dir)
     if found is None:
         return None
@@ -79,7 +92,7 @@ async def describe(
         found["desks"] += there.pop("desks", 0)
         if node == nodes[0] and not found["files"]:
             found |= there
-    return found | {"node": ", ".join(away or nodes), "node_away": bool(away)}
+    return found | {"now": present, "away": away}
 
 
 def _ids_of(name: str, session_dir: Path) -> set[str]:
@@ -113,11 +126,13 @@ async def delete_session(
     session_dir: Path,
     *,
     artifacts: bool = False,
+    shared: bool | None = None,
     run: Run = asyncio.to_thread,
 ) -> tuple[Deletion, list[str]]:
     """Delete a session that does not run, here and on the machines that ran it.
 
-    With ``artifacts`` its pictures, other files and desktops go too.
+    With ``artifacts`` its pictures, other files and desktops go too; ``shared`` says
+    that another session may show its files, when that is known.
     Returns what was deleted and the machines that still have to delete their copy.
     """
     mirror = mirror_of(service, session_dir)
@@ -129,7 +144,9 @@ async def delete_session(
             ids = copies[0].session_ids
             mirror.drop(ids)
     try:
-        done = await run(partial(delete_saved, name, session_dir, artifacts=artifacts))
+        done = await run(
+            partial(delete_saved, name, session_dir, artifacts=artifacts, shared=shared)
+        )
     except BaseException:
         if mirror is not None:
             mirror.take_again(ids)
@@ -146,6 +163,79 @@ async def delete_session(
         if not await delete_copy(service, session_dir, copy):
             waiting.append(copy.node)
     return done, waiting
+
+
+async def describe_team(
+    service: Any, names: Sequence[str], session_dir: Path, *, run: Run
+) -> dict[str, Any] | None:
+    """:func:`describe` of the sessions of a team, the leading one first, as of one.
+
+    When a machine is away, ``nodes_now`` names those whose part is deleted now.
+    """
+    if len(names) == 1:
+        return await describe(service, names[0], session_dir, run=run)
+    each = [await _describe(service, name, session_dir, run) for name in names]
+    found = [one for one in each if one is not None]
+    if not found:
+        return None
+    away = _once(node for one in found for node in one["away"])
+    now = _once(
+        node
+        for one in found
+        for node in one["now"] or ([] if one["away"] else [HOST_NODE])
+    )
+    named = away or [node for node in now if node != HOST_NODE]
+    return {
+        **{
+            key: sum(one[key] for one in found)
+            for key in ("files", "bytes", "pearls", "desks")
+        },
+        "shown_elsewhere": await run(_shared, names, session_dir),
+        "node": ", ".join(named),
+        "node_away": bool(away),
+        "nodes_now": now if away else [],
+    }
+
+
+def _once(nodes: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(nodes))
+
+
+async def delete_team(
+    service: Any,
+    names: Sequence[str],
+    session_dir: Path,
+    *,
+    artifacts: bool,
+    run: Run,
+) -> tuple[Deletion, list[str]]:
+    """:func:`delete_session` for the sessions of a team, the leading one last.
+
+    So a deletion that fails halfway leaves the team in the list by the same name.
+    """
+    shared = await run(_shared, names, session_dir) if artifacts else None
+    done, waiting = [], []
+    for name in reversed(names):
+        deleted, waits = await delete_session(
+            service, name, session_dir, artifacts=artifacts, shared=shared, run=run
+        )
+        done.append(deleted)
+        waiting += waits
+    told = {one.artifacts for one in done}
+    return (
+        Deletion(
+            tuple(path for one in done for path in one.files),
+            next((one for one in ("kept", "deleted") if one in told), "none"),
+            tuple(copy for one in done for copy in one.workers),
+            sum(one.desks_left for one in done),
+        ),
+        list(dict.fromkeys(waiting)),
+    )
+
+
+def _shared(names: Sequence[str], session_dir: Path) -> bool:
+    """Whether a session that is none of these may show a file of them."""
+    return is_shared([p for one in names for p in session_targets_of(one, session_dir)])
 
 
 async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool:
@@ -225,8 +315,10 @@ def refuse_deleted(service: "MultiNodeTerrariumService") -> None:
 __all__ = [
     "delete_copy",
     "delete_session",
+    "delete_team",
     "delete_waiting_copies",
     "describe",
+    "describe_team",
     "is_connected",
     "mirror_of",
     "refuse_deleted",

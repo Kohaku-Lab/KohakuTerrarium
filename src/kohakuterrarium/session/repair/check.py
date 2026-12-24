@@ -2,10 +2,13 @@
 
 import re
 import sqlite3
-from contextlib import closing
 from pathlib import Path
 
 from kohakuterrarium.session.files import version_in_name
+from kohakuterrarium.session.occupancy.registry import (
+    close_beside,
+    live_store_for,
+)
 from kohakuterrarium.session.repair.mark import FileMark, file_mark
 from kohakuterrarium.session.vault.read import wal_path
 
@@ -43,8 +46,11 @@ def looks_broken(path: Path) -> bool:
     """Whether the start and the length of a file show that it is not whole.
 
     Reads the header only. A file with write-ahead data is not judged, nor is
-    an empty one that a new session may be about to fill.
+    an empty one that a new session may be about to fill, nor one that a store of
+    this process has open.
     """
+    if live_store_for(path) is not None:
+        return False
     try:
         size = path.stat().st_size
         wal = wal_path(path)
@@ -85,11 +91,15 @@ def is_sound(path: Path) -> bool:
     key, mark = str(path), file_mark(path)
     if mark is not None and _sound.get(key) == mark:
         return True
-    _bring_into_memory(path)
+    if live_store_for(path) is None:
+        _bring_into_memory(path)
     try:
         uri = f"{path.resolve().as_uri()}?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as db:
+        db = sqlite3.connect(uri, uri=True, check_same_thread=False)
+        try:
             [report] = db.execute("PRAGMA quick_check(1)").fetchone()
+        finally:
+            close_beside(path, db.close)
     except sqlite3.Error as error:
         if is_corruption(error):
             return False

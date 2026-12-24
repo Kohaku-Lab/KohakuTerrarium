@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api import deps, first_list
+from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.node import make_node
@@ -265,7 +265,6 @@ def _keepers(client):
 
 class TestNodeProcessIntegration:
     def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
-        monkeypatch.setattr(first_list, "WAITS_SECONDS", 60)
         monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
         monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
         with TestClient(create_app()) as client:
@@ -283,10 +282,7 @@ class TestNodeProcessIntegration:
             def turn_of(name):
                 return row_of(name).get("turn") or {}
 
-            # The page gets its list first, then the process starts for whoever comes.
-            time.sleep(0.5)
-            assert get("/api/node")["state"] == "asleep"
-            assert get("/api/sessions/open") == []
+            # It starts with the server, before anybody asks for creatures.
             _until(lambda: get("/api/node")["state"] == "ready")
             assert get("/api/node")["separate"] is True
             keeper = deps._node.keeper
@@ -339,6 +335,14 @@ class TestNodeProcessIntegration:
             assert get(f"{old}/large") == "x" * 300_000
             missing = client.get(f"{old}/missing")
             assert missing.status_code == 404
+            for asked, words in (
+                ("nowhere", "Agent path not found: nowhere"),
+                ("@absent/creatures/x", "kt install @absent"),
+            ):
+                body = {"config_path": asked}
+                refused = client.post("/api/sessions/active/creature", json=body)
+                assert refused.status_code == 400, refused.text
+                assert words in refused.json()["detail"]
             assert missing.json() == {"detail": "no such bot"}
             with client.websocket_connect(f"{old}/talk", subprotocols=["a"]) as ws:
                 assert ws.accepted_subprotocol == "a"
@@ -494,8 +498,6 @@ class TestNodeProcessIntegration:
         file = tmp_path / "sessions" / f"{saved}.kohakutr"
         assert live_sessions().remove(file)
         deps.set_service(None)
-        # Without a page it starts after a moment.
-        monkeypatch.setattr(first_list, "WAITS_SECONDS", 0.1)
         with TestClient(create_app()) as client:
             _until(lambda: client.get("/api/node").json()["state"] == "ready")
             opened = client.post(f"/api/sessions/{saved}/resume", json={})

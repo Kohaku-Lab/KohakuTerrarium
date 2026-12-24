@@ -50,10 +50,10 @@ def _app() -> FastAPI:
 
 
 @pytest.fixture
-def _patch_resolve(monkeypatch):
+def _patch_resolve(monkeypatch, tmp_path):
     """Patch the path resolver, so that these tests need no session file."""
 
-    def install(*, resolve_returns=Path("/x/s.kohakutr")):
+    def install(*, resolve_returns=tmp_path / "s.kohakutr"):
         monkeypatch.setattr(
             folders_mod, "resolve_session_path", lambda n, *_a, **_k: resolve_returns
         )
@@ -517,7 +517,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
     original_read, original_close = KVault.get_many, SessionStore.close
 
     def read(table, keys, *args, **kwargs):
-        if owner and table is owner[0].events.raw and not payloads:
+        if owner and table is owner[0].events.raw.raw and not payloads:
             reads.append(threading.get_ident())
             assert not closed.is_set()
             if len(reads) == 1:
@@ -565,7 +565,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
         "limit": 2,
         "cursor": None,
     }
-    folders = SimpleNamespace(find=lambda _name: path)
+    folders = SimpleNamespace(find=lambda _name: path, exact=lambda _name: None)
     task = asyncio.create_task(
         viewer_mod.session_view(service, folders, "graph", "events", args)
     )
@@ -654,24 +654,26 @@ class TestTurns:
         async def _members(_session_name, _service, _folders):
             return [("member-a", Path("/a")), ("member-b", Path("/b"))]
 
-        captured = []
-
         def _fake_view(path, view, args):
-            captured.append(args)
-            rows = [{"turn_index": turn, "agent": path.name} for turn in range(1, 1201)]
+            turns = range(1, 1201) if path.name == "a" else range(1000, 2501)
+            rows = [{"turn_index": turn, "tokens_in": 1} for turn in turns]
             page = rows[args["offset"] : args["offset"] + args["limit"]]
             return {"turns": page, "total": len(rows)}
 
         monkeypatch.setattr(viewer_mod, "member_files_or_404", _members)
         monkeypatch.setattr(viewer_mod, "read_view", _fake_view)
 
-        resp = TestClient(_app()).get("/sessions/cluster/turns?limit=1000&offset=1000")
+        resp = TestClient(_app()).get(
+            "/sessions/cluster/turns?aggregate=true&limit=1000&offset=1000"
+        )
 
         assert resp.status_code == 200
-        assert len(resp.json()["turns"]) == 1000
-        assert resp.json()["offset"] == 1000
-        assert all(call["offset"] == 0 for call in captured)
-        assert all(call["limit"] == 2000 for call in captured)
+        body = resp.json()
+        assert (body["offset"], body["total"]) == (1000, 2500)
+        # A turn number that both machines have is one row.
+        assert [row["turn_index"] for row in body["turns"]] == [*range(1001, 2001)]
+        assert {row["tokens_in"] for row in body["turns"][:200]} == {2}
+        assert {row["tokens_in"] for row in body["turns"][200:]} == {1}
 
 
 # ── export ─────────────────────────────────────────────────────

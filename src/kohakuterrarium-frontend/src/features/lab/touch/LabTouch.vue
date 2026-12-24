@@ -16,7 +16,7 @@
       </template>
     </TouchHeader>
 
-    <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500" data-test="lab-loading">{{ t("sessions.loading") }}</p>
+    <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <div v-if="sessions.length" class="px-3 py-3 empty:hidden"><ConnectLine /></div>
@@ -42,12 +42,13 @@
       <LabCap v-if="saved.length || !recent.rows.value.length" :title="t('lab.recent')" :count="saved.length ? recent.total.value - shownAbove : null">
         <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
       </LabCap>
-      <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>
+      <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? line : t("sessions.noSaved") }}</p>
       <div v-for="r in saved" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
           <span v-if="r.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="lab-saved-asked">{{ r.asked }}</span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
+          <span v-if="recent.resuming.value === r.key && resumeNote(t, r.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="lab-resume-note">{{ resumeNote(t, r.key) }}</span>
         </button>
         <button type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
@@ -93,6 +94,7 @@ import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { whenLabel } from "@/features/history/list/historyRows"
+import { useIndexReading } from "@/features/history/list/useIndexReading"
 import RailProjects from "@/features/shell/rail/RailProjects.vue"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import PromptSheet from "@/features/shell/waiting/PromptSheet.vue"
@@ -109,7 +111,7 @@ import { usePaletteStore } from "@/features/shell/palette/palette"
 import { railGroups } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
-import { resumeLabel } from "@/platform/api/resumeProgress"
+import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 
 /**
  * The Lab on a phone, one column in the order things need the user: what waits
@@ -137,6 +139,7 @@ const waiting = useWaiting()
 const items = waiting.items
 // Who waits stands above the sessions: shown later, it would move them under a finger.
 const ready = computed(() => conversations.asked || conversations.rows.length > 0)
+const { line } = useIndexReading(() => !ready.value || props.recent.loading.value)
 const sitesOpen = ref(false)
 const projectsOpen = ref(false)
 const moreId = ref(null)

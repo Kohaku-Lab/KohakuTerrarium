@@ -1,0 +1,312 @@
+"""A session file that cannot be written for a while: nothing that is said gets lost."""
+
+import asyncio
+import errno
+import io
+import shutil
+import subprocess
+import sys
+from contextlib import closing, contextmanager
+from functools import partial
+from pathlib import Path
+
+import pytest
+from kohakutui import App
+
+from kohakuterrarium import Terrarium
+from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.other_process import run_elsewhere
+from tests.helpers.waiting import finish_within, wait_until
+
+HOLD = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("BEGIN IMMEDIATE")
+print("held", flush=True)
+sys.stdin.read()
+"""
+
+TABLES = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+names = [name for (name,) in rows if not name.startswith("sqlite_")]
+"""
+FILL = TABLES + """
+for name in names:
+    db.execute(
+        f'CREATE TRIGGER "full_{name}" BEFORE INSERT ON "{name}" '
+        "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+    )
+db.close()
+"""
+EMPTY = TABLES + """
+for name in names:
+    db.execute(f'DROP TRIGGER "full_{name}"')
+db.close()
+"""
+
+
+@contextmanager
+def _locked(path):
+    """Another program has the file."""
+    command = [sys.executable, "-c", HOLD, str(path)]
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE}
+    with subprocess.Popen(command, **pipes) as other:
+        assert other.stdout.readline().strip() == b"held"
+        yield "locked"
+
+
+@contextmanager
+def _full(path):
+    """No table of the file takes a row."""
+    run_elsewhere(FILL, path)
+    yield "disk is full"
+    run_elsewhere(EMPTY, path)
+
+
+def _alice(folder, output="none", name="alice"):
+    config = folder / name
+    config.mkdir()
+    (config / "config.yaml").write_text(
+        f"name: {name}\ncontroller:\n  tool_format: bracket\n"
+        "system_prompt: Answer.\ninput:\n  type: none\n"
+        f"output:\n  type: {output}\n"
+    )
+    return str(config)
+
+
+async def _say(creature, words):
+    turn = inject_typed(creature, words, "web")
+    assert await finish_within(turn, f"the turn of {words!r}", 40)
+
+
+def _notes(frames):
+    sent = [frames.get_nowait() for _ in range(frames.qsize())]
+    notes = [f["note"] for f in sent if f.get("activity_type") == "file_note"]
+    assert [note["kind"] for note in notes] == ["not_saved"]
+    return notes
+
+
+def _said(events):
+    texts = {"user_message": "content", "text_chunk": "content"}
+    said = [e[texts[e["type"]]] for e in events if e["type"] in texts]
+    return [one if isinstance(one, str) else one[0]["text"] for one in said]
+
+
+def _on_disk(path):
+    with closing(SessionStore.open_readonly(path)) as store:
+        return _said(store.get_events("alice"))
+
+
+def _is_on_disk(path, words):
+    return words in _on_disk(path)
+
+
+@pytest.mark.parametrize("cannot_write", [_locked, _full])
+@pytest.mark.parametrize("earlier", [["before"], []], ids=["later", "first"])
+async def test_what_is_said_while_the_file_cannot_be_written_is_kept(
+    tmp_path, cannot_write, earlier
+):
+    answers = ["one", "two", "three"]
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        creature = await engine.add_creature(_alice(tmp_path), llm=ScriptedLLM(answers))
+        frames = asyncio.Queue()
+        page = StreamOutput("alice", frames, [], agent=creature.agent)
+        creature.agent.output_router.add_secondary(page)
+        path = engine._session_stores[creature.graph_id].path
+        for words in earlier:
+            await _say(creature, words)
+
+        with cannot_write(path) as why:
+            for words in ("meanwhile", "and again"):
+                await _say(creature, words)
+            asked = [*earlier, "meanwhile", "and again"]
+            whole = [one for pair in zip(asked, answers) for one in pair]
+            history = await LocalTerrariumService(engine).chat_history(
+                creature.creature_id
+            )
+            assert _said(history["events"]) == whole
+            assert _on_disk(path) == whole[: 2 * len(earlier)]
+        assert why in _notes(frames)[0]["error"]
+
+        # Nobody says anything more, and then the process is killed.
+        await wait_until(lambda: _on_disk(path) == whole, what="the rows on disk")
+        killed = tmp_path / "killed"
+        left = shutil.ignore_patterns("*.lock", "*-shm")
+        shutil.copytree(tmp_path / "sessions", killed, ignore=left)
+
+    async with Terrarium() as engine:
+        await engine.adopt_session(str(killed / Path(path).name))
+        [creature] = engine.list_creatures()
+        messages = creature.agent.controller.conversation.get_messages()
+        assert [m.content for m in messages if m.role != "system"] == whole
+
+
+async def test_a_second_time_is_told_again(tmp_path):
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        creature = await engine.add_creature(
+            _alice(tmp_path), llm=ScriptedLLM(["one", "two"])
+        )
+        frames = asyncio.Queue()
+        page = StreamOutput("alice", frames, [], agent=creature.agent)
+        creature.agent.output_router.add_secondary(page)
+        path = engine._session_stores[creature.graph_id].path
+        for words in ("the first time", "the second time"):
+            with _full(path):
+                await _say(creature, words)
+            await wait_until(partial(_is_on_disk, path, words), what=words)
+            _notes(frames)
+
+
+async def test_the_team_and_the_answers_change_while_the_disk_is_full(tmp_path):
+    answers = ["one", "two", "three", "four"]
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        creature = await engine.add_creature(_alice(tmp_path), llm=ScriptedLLM(answers))
+        second = await engine.add_creature(
+            _alice(tmp_path, name="bob"), graph=creature.graph_id, llm=ScriptedLLM([])
+        )
+        path = engine._session_stores[creature.graph_id].path
+        service = LocalTerrariumService(engine)
+        await _say(creature, "before")
+
+        def answered(words):
+            return lambda: any(
+                message.content == words
+                for message in creature.agent.controller.conversation.get_messages()
+            )
+
+        with _full(path):
+            await _say(creature, "meanwhile")
+            await service.regenerate(creature.creature_id)
+            await wait_until(answered("three"), what="another answer")
+            await service.edit_message(creature.creature_id, 3, "said better")
+            await wait_until(answered("four"), what="the answer to the edit")
+            await engine.remove_creature(second)
+            assert _on_disk(path) == ["before", "one"]
+
+        whole = ["before", "one", "meanwhile", "two", "meanwhile", "three"]
+        whole += ["said better", "four"]
+        await wait_until(lambda: _on_disk(path) == whole, what="the rows on disk")
+        with closing(SessionStore.open_readonly(path)) as store:
+            team = store.meta["live_graph_manifest"]["creatures"]
+        assert [one["creature_id"] for one in team] == [creature.creature_id]
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize(("locked", "talks"), [("alice", True), ("bob", False)])
+async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked, talks):
+    sessions = tmp_path / "sessions"
+    async with Terrarium(session_dir=sessions) as engine:
+        people = {
+            name: await engine.add_creature(
+                _alice(tmp_path, name=name), llm=ScriptedLLM(["yes"] * 4)
+            )
+            for name in ("alice", "bob")
+        }
+        alice, bob = people.values()
+
+        def graphs():
+            return {name: person.graph_id for name, person in people.items()}
+
+        def path_of(person):
+            return engine._session_stores[person.graph_id].path
+
+        for person in people.values():
+            await _say(person, "before")
+
+        apart = graphs()
+        with _locked(path_of(people[locked])):
+            if talks:
+                await _say(people[locked], "meanwhile")
+            with pytest.raises(Exception, match="locked"):
+                await engine.connect(alice, bob, channel="talk")
+            assert graphs() == apart
+        await engine.connect(alice, bob, channel="talk")
+        assert alice.graph_id == bob.graph_id
+
+        together = graphs()
+        with _locked(path_of(alice)):
+            if talks:
+                await _say(people[locked], "meanwhile")
+            with pytest.raises(Exception, match="locked"):
+                await engine.disconnect(alice, bob, channel="talk")
+            assert graphs() == together
+        await engine.disconnect(alice, bob, channel="talk")
+        assert alice.graph_id != bob.graph_id
+        for person in people.values():
+            await _say(person, "after")
+        paths = {name: path_of(person) for name, person in people.items()}
+
+    for name, path in paths.items():
+        with closing(SessionStore.open_readonly(path)) as store:
+            said = _said(store.get_events(name))
+        middle = ["meanwhile", "yes"] * 2 if talks and name == locked else []
+        assert said == ["before", "yes", *middle, "after", "yes"]
+
+
+async def test_ktui_shows_a_message_that_waits_for_the_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("LC_ALL", "C.UTF-8")
+    app = App(backend="test", size=(100, 30), interrupt="event")
+
+    def screen():
+        return "\n".join(app.screen())
+
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        creature = await engine.add_creature(
+            _alice(tmp_path), llm=ScriptedLLM(["Thursday"])
+        )
+        settings = KtuiConfig(renderer="fullscreen")
+        shell = KtuiShell(engine, creature.creature_id, settings, app=app)
+        shell.attach(creature)
+        running = asyncio.create_task(shell.run())
+        await wait_until(lambda: shell.composer is not None, what="the composer")
+        with _locked(engine._session_stores[creature.graph_id].path) as why:
+            app.inject({"text": "what is due"}, {"key": "enter"})
+            await wait_until(
+                lambda: "queued · what is due" in screen(), what="the message"
+            )
+            assert "Thursday" not in screen()
+            await wait_until(lambda: "Thursday" in screen(), what="the answer")
+            assert why in screen() and "queued" not in screen()
+        app.inject({"text": "/exit"}, {"key": "enter"})
+        await finish_within(running, "ktui", 30)
+
+
+class _FullFile(io.RawIOBase):
+    """A file that takes nothing until there is room."""
+
+    def __init__(self):
+        self.room, self.text = False, b""
+
+    def writable(self):
+        return True
+
+    def write(self, data):
+        if not self.room:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        self.text += bytes(data)
+        return len(data)
+
+
+async def test_a_full_disk_under_the_printed_output_does_not_end_the_turn(
+    tmp_path, monkeypatch
+):
+    config = _alice(tmp_path, output="stdout")
+    file = _FullFile()
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        creature = await engine.add_creature(config, llm=ScriptedLLM(["one", "two"]))
+        path = engine._session_stores[creature.graph_id].path
+        printed = io.TextIOWrapper(io.BufferedWriter(file), encoding="utf-8")
+        monkeypatch.setattr(sys, "stdout", printed)
+        await _say(creature, "while it is full")
+        assert _on_disk(path) == ["while it is full", "one"]
+        file.room = True
+        await _say(creature, "with room")
+        monkeypatch.undo()
+    assert b"one" in file.text and b"two" in file.text

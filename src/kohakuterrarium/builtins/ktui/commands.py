@@ -7,6 +7,7 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.gems import show_how
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
@@ -44,6 +45,7 @@ LOCAL_COMMANDS = [
         "name": "invite",
         "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
     },
+    {"name": "gem", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
@@ -191,6 +193,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "invite":
             await shell.guests.open()
+            return
+        case "gem":
+            await show_how(shell)
             return
         case "older":
             await shell.messages.load_older(entry)

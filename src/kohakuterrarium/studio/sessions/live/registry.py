@@ -22,6 +22,7 @@ from kohakuvault import KVault
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -46,6 +47,7 @@ class LiveSessions:
         shrink_pages(file)
         self._kv = KVault(str(file), table=_TABLE, page_size=PAGE_SIZE)
         self._kv.enable_auto_pack()
+        self._hold = FileHold(file)
 
     def add(
         self,
@@ -105,7 +107,9 @@ class LiveSessions:
 
     def close(self) -> None:
         try:
+            self._hold.release()
             self._kv.close()
+            self._hold.close()
         except Exception:  # noqa: BLE001 - closing is best effort
             logger.debug("live registry close failed", exc_info=True)
 

@@ -12,7 +12,10 @@ from uuid import uuid4
 
 from kohakuterrarium.session.migrations.artifacts import copy_artifacts
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
-from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.occupancy.registry import (
+    close_beside,
+    live_store_for,
+)
 from kohakuterrarium.session.repair.check import is_corruption
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
@@ -92,11 +95,20 @@ def is_being_built(target: Path) -> bool:
 
 
 @contextmanager
+def reading(source: Path) -> Iterator[sqlite3.Connection]:
+    """A connection that only reads ``source``, which a live store may have open."""
+    uri = f"{source.resolve().as_uri()}?mode=ro"
+    db = sqlite3.connect(uri, uri=True, check_same_thread=False)
+    try:
+        yield db
+    finally:
+        close_beside(source, db.close)
+
+
+@contextmanager
 def _watched(source: Path) -> Iterator[Callable[[], bool]]:
     """Tell whether anyone wrote to ``source`` since the block began."""
-    with closing(
-        sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
-    ) as db:
+    with reading(source) as db:
 
         def version() -> int:
             return db.execute("PRAGMA data_version").fetchone()[0]
@@ -120,11 +132,8 @@ def copy_database(source: Path, target: Path) -> None:
 
 
 def _backup(source: Path, target: Path) -> None:
-    with closing(
-        sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
-    ) as reader:
-        with closing(sqlite3.connect(target)) as writer:
-            reader.backup(writer)
+    with reading(source) as reader, closing(sqlite3.connect(target)) as writer:
+        reader.backup(writer)
 
 
 def copy_drives(source: Path, building: Path) -> Path | None:

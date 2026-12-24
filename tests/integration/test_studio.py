@@ -88,6 +88,7 @@ from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import local_servers
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.tutorial import run as lessons
+from kohakuterrarium.utils.progress import progress_sink
 
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.kt_biome import find_kt_biome_source
@@ -750,7 +751,7 @@ class TestStudioIntegration:
                 original_read = KVault.get_many
 
                 def read_event_values(table, keys, *args, **kwargs):
-                    if table is store.events.raw:
+                    if table is store.events.raw.raw:
                         event_reads.extend(keys)
                     return original_read(table, keys, *args, **kwargs)
 
@@ -1378,7 +1379,10 @@ class TestStudioIntegration:
 
             # A session the user stopped comes back running when resumed; a
             # creature stopped on its own inside it stays stopped.
-            back = await studio.persistence.resume(gone_path)
+            steps = []
+            with progress_sink(lambda *step: steps.append(step[0])):
+                back = await studio.persistence.resume(gone_path)
+            assert steps == ["opening", "loading"]
             back_cid = back.creatures[0]["creature_id"]
             assert studio.engine.get_creature(back_cid).is_running is True
             await studio.service.stop_creature(back_cid)

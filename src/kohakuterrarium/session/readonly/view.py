@@ -33,7 +33,7 @@ from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
-from kohakuterrarium.session.vault.read import AbsentTable, open_read_table
+from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -69,7 +69,7 @@ class SessionReadView:
                     raise SessionNotReadyError(
                         f"Session is still opening: {self._source}"
                     )
-                live.flush()
+                live.flush_or_hold()
         except BaseException as primary:
             try:
                 self.close()
@@ -133,11 +133,13 @@ class SessionReadView:
 
     def _with_paths(self, events: KVault) -> Any:
         """``events`` decoding branch paths through the file's node table."""
+        return coded_events(events, OpenedOnUse(self._open_paths), encodes=_never)
+
+    def _open_paths(self) -> Any:
+        self._check_open()
         paths = open_read_table(self._source, _PATHS, snapshot=True)
         self._handles[_PATHS] = paths
-        return coded_events(
-            events, AbsentTable(_PATHS) if paths is None else paths, encodes=_never
-        )
+        return AbsentTable(_PATHS) if paths is None else paths
 
     def get(self, table: str, key: str, default: Any = None) -> Any:
         vault = self._table(table)

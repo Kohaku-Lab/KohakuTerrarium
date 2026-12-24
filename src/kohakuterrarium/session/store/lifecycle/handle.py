@@ -19,6 +19,8 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
     resolve_table_policy,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -44,6 +46,7 @@ class StoreHandleMixin:
     _flush_every_n_events: int
     _flush_every_n_seconds: float
     _reserved_event_id: int
+    _saving_changed: Callable[[Exception | None], None]
 
     def _init_handle(
         self,
@@ -72,6 +75,7 @@ class StoreHandleMixin:
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
         self._table_policy = resolve_table_policy(table_policy)
+        self._writes = HeldWrites(self._saving_changed)
 
     @property
     def read_only(self) -> bool:
@@ -86,16 +90,19 @@ class StoreHandleMixin:
     def _open_tables(self) -> None:
         """Open every table; a writable store also gets its flush pipeline."""
         open_store_tables(
-            self, self._path, read_only=self._readonly, policy=self._table_policy
+            self,
+            self._path,
+            read_only=self._readonly,
+            policy=self._table_policy,
+            writes=self._writes,
         )
         if self._readonly:
             return
-        self.events.enable_cache()
+        self._hold = FileHold(self._path)
         self._flush = EventFlushPipeline(
-            self.events,
+            self._writes,
             every_n=self._flush_every_n_events,
             every_seconds=self._flush_every_n_seconds,
-            on_failure=self._saving_failed,
         )
 
     @property
@@ -147,17 +154,25 @@ class StoreHandleMixin:
             self._companion_closers.append(closer)
 
     def flush(self) -> None:
-        """Commit buffered events."""
+        """Commit everything that waits in memory; a failure propagates."""
+        if self._flush is not None:
+            self._flush.flush()
+
+    def flush_or_hold(self) -> None:
+        """Commit what waits; while the file cannot be written it goes on waiting."""
         self._flush_events_cache()
 
-    def checkpoint(self) -> None:
+    def checkpoint(self, *, hold: bool = False) -> None:
         """Commit buffered rows and checkpoint the WAL — without closing.
 
         Raw file copies omit cached and WAL-only rows. Call this before copying
         bytes from an open store so metadata and recent events are complete.
+        With ``hold``, for a caller that copies nothing, rows go on waiting while the
+        file cannot be written.
         """
+        commit = self.flush_or_hold if hold else self.flush
         try:
-            self._flush_events_cache()
+            commit()
         except Exception:  # pragma: no cover - the checkpoint still runs
             logger.warning("checkpoint: flush failed", exc_info=True)
         # One WAL serves every table of the file.

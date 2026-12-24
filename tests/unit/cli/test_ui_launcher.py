@@ -3,6 +3,8 @@
 import pytest
 
 from kohakuterrarium.cli.entry import ui
+from kohakuterrarium.studio.setup import start, state
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import OWN_CREATURE
 
 
@@ -49,6 +51,23 @@ def test_yes_installs_the_starter_and_opens_the_launcher_again(monkeypatch, answ
     assert ui.main([]) == 0
     assert t.installs == ["@kt-biome"] and t.runs == [ref]
     assert len(t.questions) == 1
+
+
+def test_who_said_yes_is_not_asked_again_how_to_begin(monkeypatch, tmp_path):
+    t = _Terminal(monkeypatch, [NOTHING], "y")
+
+    def install(source):
+        monkeypatch.setattr(start, "get_package_root", lambda _name: tmp_path)
+        return 0
+
+    monkeypatch.setattr(ui, "install_cli", install)
+    monkeypatch.setattr(start, "ensure", lambda _spec: None)
+    assert ui.main([]) == 0
+    assert t.runs == [start.READY_CREATURE]
+    flow = SetupFlow()
+    assert flow.chosen_start() == "ready"
+    state.update(first_answer=True)
+    assert flow.chosen_start() == ""
 
 
 @pytest.mark.parametrize(

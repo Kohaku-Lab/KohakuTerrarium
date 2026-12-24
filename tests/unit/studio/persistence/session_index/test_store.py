@@ -698,6 +698,33 @@ class TestList:
         assert page.total == 0
         assert page.rows == []
 
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            "設定",
+            "哪裡",
+            "Tainan 設定",
+            "march tainan",
+            "tain",
+            '"trip to"',
+            "C:/plans tai",
+            "tainan?!",
+        ],
+    )
+    def test_searched_by_part_of_a_sentence(self, idx, typed):
+        entry = _entry(
+            filename="a.kohakutr", preview="Plan the trip to Tainan in March"
+        )
+        entry.last_user, entry.pwd = "設定檔要放在哪裡？", "C:/plans"
+        idx.upsert(entry)
+        idx.upsert(_entry(filename="b.kohakutr", preview="定設 裡 mountain"))
+        assert [row["name"] for row in idx.list(search=typed).rows] == ["a"]
+
+    @pytest.mark.parametrize("typed", ["?!", '"', "tainan AND", "*", "( OR )"])
+    def test_searched_with_signs_only_does_not_fail(self, idx, typed):
+        idx.upsert(_entry(filename="a.kohakutr", preview="Plan"))
+        assert idx.list(search=typed).total == 0
+
     def test_searched_relevance_sort_preserves_bm25(self, idx):
         # Two sessions with the same query term — BM25 ranks them.
         idx.upsert(_entry(filename="big.kohakutr", preview="zebra zebra zebra"))
@@ -787,7 +814,7 @@ class TestHelpers:
 
     def test_strip_internal_removes_underscore_keys(self):
         out = _strip_internal({"a": 1, "_search_rowid": 7, "_fts_score": 0.5})
-        assert out == {"a": 1, "stop_reason": None}
+        assert out == {"a": 1, "stop_reason": None, "parts": []}
 
     def test_strip_internal_judges_stop_reason_against_this_boot(self, monkeypatch):
         monkeypatch.setattr(run_state, "BOOT_ID", "now")

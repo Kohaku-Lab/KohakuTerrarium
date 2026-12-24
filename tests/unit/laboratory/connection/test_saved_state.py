@@ -19,6 +19,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -49,9 +50,13 @@ async def end(worker, *, orderly):
     await worker.engine.shutdown()
 
 
+@pytest.mark.parametrize("written", [True, False])
 async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, written
 ):
+    """Also when it died before the last events it had sent were in its own file."""
+    if not written:
+        monkeypatch.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 0)
     async with laboratory() as (host,):
         service = MultiNodeTerrariumService(host=host)
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")

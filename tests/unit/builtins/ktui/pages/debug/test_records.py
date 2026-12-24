@@ -59,6 +59,13 @@ def test_a_failed_call_says_so():
     assert ("error", "blocked by user") in record.fields
 
 
+def test_without_colours_a_failed_event_has_a_mark(monkeypatch):
+    failed = {"type": "compact_done", "event_id": 9, "ts": 1.0, "error": "too long"}
+    assert event_records([failed])[0].tone == "error"
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert event_records([failed])[0].icon == "✗"
+
+
 def test_a_result_whose_call_is_not_read_is_listed_by_itself():
     (record,) = event_records([RESULT])
     assert record.kind == "tool" and record.body == "2 passed"

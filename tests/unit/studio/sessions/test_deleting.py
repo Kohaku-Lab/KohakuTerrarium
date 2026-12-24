@@ -145,6 +145,41 @@ async def test_the_worker_no_longer_reads_what_it_deletes(
         assert not there.exists()
 
 
+async def test_a_team_goes_as_a_whole(tmp_path, monkeypatch, scripted):
+    """The pictures of both parts stay while a session outside the team may show them."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        for fork in (True, False):
+            sid, there, _mirror = await _session_with_picture(one)
+            made = await lifecycle.start_creature(
+                one.service, config=AgentConfig(name="bo"), on_node="_host"
+            )
+            ids = [made.creatures[0]["creature_id"]]
+            ids += [c.creature_id for c in one.engine.list_creatures()]
+            await one.service.connect(*ids, channel="plan")
+            beside = one.node.engine.get_creature(ids[0])
+            here = Path(beside.agent.session_store.path)
+            team = sorted([here.stem, sid])
+            await lifecycle.stop_session(one.service, made.session_id)
+            if fork:
+                store = SessionStore(str(here))
+                store.fork(str(one.sessions / "fork.kohakutr"), at_event_id=1).close()
+                store.close(update_status=False)
+            for name in team:
+                about = await one.http.get(f"/sessions/{name}/deletion?team=true")
+                assert about.json()["files"] == 1, about.text
+                assert about.json()["shown_elsewhere"] is fork
+                assert about.json()["nodes_now"] == []
+            await one.leave()
+            about = (await one.http.get(f"/sessions/{sid}/deletion?team=true")).json()
+            assert (about["node"], about["nodes_now"]) == ("w1", ["_host"])
+            await one.come_back()
+            asked = {"artifacts": "true", "team": "true"}
+            answer = await one.http.delete(f"/sessions/{team[1]}", params=asked)
+            assert answer.status_code == 200, answer.text
+            assert not here.exists() and not there.exists()
+            assert _has_picture(there) is fork
+
+
 @pytest.mark.parametrize("artifacts", [False, True])
 @pytest.mark.parametrize("restarted", [False, True])
 async def test_a_worker_that_is_away_deletes_it_when_it_is_back(

@@ -55,14 +55,14 @@ def _count_event_reads(monkeypatch, store, bad=frozenset()):
         return key.decode() if isinstance(key, bytes) else key
 
     def many(table, keys, *args, **kwargs):
-        if table is store.events.raw:
+        if table is store.events.raw.raw:
             reads.extend(text(key) for key in keys)
             if bad.intersection(text(key) for key in keys):
                 raise ValueError("batch holds a bad value")
         return original_many(table, keys, *args, **kwargs)
 
     def item(table, key):
-        if table is store.events.raw and text(key) in bad:
+        if table is store.events.raw.raw and text(key) in bad:
             raise ValueError("bad:" + text(key))
         return original_item(table, key)
 
@@ -203,7 +203,7 @@ class TestBuildEventsPayload:
                 raise RuntimeError("enumeration failed")
 
             def keys(table, *args, **kwargs):
-                if table is store.events.raw and kwargs.get("prefix") == "alice:e":
+                if table is store.events.raw.raw and kwargs.get("prefix") == "alice:e":
                     return failed_keys()
                 return original(table, *args, **kwargs)
 

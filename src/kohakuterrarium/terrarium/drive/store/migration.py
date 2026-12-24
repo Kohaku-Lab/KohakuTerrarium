@@ -5,12 +5,14 @@ Drive sidecar schema, path helpers, validation, and legacy migration.
 
 import sqlite3
 import time
+import weakref
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.occupancy.registry import close_beside, live_store_for
 from kohakuterrarium.terrarium.drive.errors import DriveSchemaVersionError
 from kohakuterrarium.terrarium.drive.store.migration_resources import (
     MigrationSqlResources,
@@ -174,6 +176,10 @@ def _source_resources(path: str | Path, operation: str) -> MigrationSqlResources
         raise
 
 
+# Open sessions whose file was found without Drive rows; none are written there now.
+_without_drives: "weakref.WeakSet[Any]" = weakref.WeakSet()
+
+
 def _legacy_same_file_drives(kohakutr_path: str) -> bool:
     """Return whether a session database still contains legacy Drive rows.
 
@@ -183,12 +189,19 @@ def _legacy_same_file_drives(kohakutr_path: str) -> bool:
     path = Path(kohakutr_path)
     if not path.exists():
         return False
+    live = live_store_for(path)
+    if live is not None and live in _without_drives:
+        return False
     resources = _source_resources(path, "drive_probe")
     resources.mark_source_handle()
     primary: BaseException | None = None
     try:
         try:
-            conn = sqlite3.connect(path.resolve().as_uri() + "?immutable=1", uri=True)
+            conn = sqlite3.connect(
+                path.resolve().as_uri() + "?immutable=1",
+                uri=True,
+                check_same_thread=False,
+            )
         except sqlite3.Error:
             resources.mark_source_uncertain()
             return False
@@ -197,6 +210,8 @@ def _legacy_same_file_drives(kohakutr_path: str) -> bool:
             "SELECT name FROM sqlite_master WHERE type='table' AND name='drives'"
         ).fetchone()
         if present_row is None:
+            if live is not None:
+                _without_drives.add(live)
             return False
         return resources.execute("SELECT 1 FROM drives LIMIT 1").fetchone() is not None
     except sqlite3.Error as exc:
@@ -208,7 +223,7 @@ def _legacy_same_file_drives(kohakutr_path: str) -> bool:
         primary = exc
         raise
     finally:
-        resources.finish(primary)
+        close_beside(path, lambda: resources.finish(primary))
 
 
 @contextmanager

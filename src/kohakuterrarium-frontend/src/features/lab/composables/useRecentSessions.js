@@ -14,7 +14,8 @@ import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
-import { historyRow, resumeNode } from "@/features/history/list/historyRows"
+import { historyRow, liveOf, resumeNode } from "@/features/history/list/historyRows"
+import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -41,7 +42,7 @@ export function useRecentSessions(refreshKey) {
   const rows = computed(() =>
     sessions.value.map((s) => {
       const row = historyRow(s)
-      const live = conversations.liveBySavedName.get(s.name) || null
+      const live = liveOf(s, conversations.liveBySavedName)
       // One that another machine has taken runs before the list is read again.
       return { ...row, live, status: live && row.status === "away" ? "running" : row.status }
     }),
@@ -65,15 +66,6 @@ export function useRecentSessions(refreshKey) {
     }
   }
 
-  function view(row) {
-    tabs.openTab({
-      kind: "session-viewer",
-      id: `session:${row.key}`,
-      name: row.key,
-      config_name: row.label,
-    })
-  }
-
   function openHistory() {
     tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" })
   }
@@ -91,7 +83,7 @@ export function useRecentSessions(refreshKey) {
         kind: "resume",
         sessionName: row.key,
         attachMode: "chat",
-        onNode: resumeNode(session, ""),
+        onNode: resumeNode(session, "", cluster.connected),
       })
     } catch (err) {
       ElMessage.error(
@@ -126,5 +118,16 @@ export function useRecentSessions(refreshKey) {
   )
   onMounted(load)
 
-  return { rows, total, loading, error, resuming, starts, load, view, resume, openHistory }
+  return {
+    rows,
+    total,
+    loading,
+    error,
+    resuming,
+    starts,
+    load,
+    view: openSaved,
+    resume,
+    openHistory,
+  }
 }

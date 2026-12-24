@@ -241,19 +241,18 @@ class TestSearchRoute:
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         mirror = tmp_path / "mirror"
         mirror.mkdir()
+        nodes = {"graph_a": "w1", "graph_b": "w2", "graph_missing": "w3"}
+        team = [{"sid": sid, "on_node": node} for sid, node in nodes.items()]
         for sid, agent in (("graph_a", "alice"), ("graph_b", "bob")):
             store = SessionStore(mirror / f"{sid}.kohakutr")
             try:
                 store.init_meta(sid, "agent", "", str(tmp_path), [agent])
+                store.meta["cluster_members"] = team
                 store.append_event(agent, "user_input", {"content": f"marker {agent}"})
             finally:
                 store.close()
         host = HostEngine(HostConfig(), InProcTransport())
         service = MultiNodeTerrariumService(host=host)
-        service._cluster_links = {
-            frozenset({("w1", "graph_a"), ("w2", "graph_b")}),
-            frozenset({("w2", "graph_b"), ("w3", "graph_missing")}),
-        }
         app = _app()
         app.dependency_overrides[get_service] = lambda: service
         try:

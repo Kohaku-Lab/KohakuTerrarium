@@ -36,6 +36,10 @@ LAB_WS_MAX_SIZE = 64 * 1024 * 1024
 PING_SECONDS = 20.0
 # An end that hears nothing at all for this long takes the connection for lost.
 SILENCE_SECONDS = 40.0
+# How long a closing end waits for the goodbye of the other one: when all it sent has
+# left this process, and while some of it has not.
+GOODBYE_SECONDS = 2.0
+UNSENT_SECONDS = 10.0
 
 
 def _parse_bind_addr(addr: str) -> tuple[str, int]:
@@ -139,8 +143,13 @@ class WebSocketConnection:
         if self._closed_event.is_set():
             return
         self._closed_event.set()
+        unsent = self._ws.transport.get_write_buffer_size()
         try:
-            await self._ws.close()
+            await asyncio.wait_for(
+                self._ws.close(), UNSENT_SECONDS if unsent else GOODBYE_SECONDS
+            )
+        except asyncio.TimeoutError:
+            self._ws.transport.abort()
         except Exception:
             # Closing is idempotent from the transport caller's perspective.
             pass

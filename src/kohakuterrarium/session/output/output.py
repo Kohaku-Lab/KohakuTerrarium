@@ -208,7 +208,7 @@ class SessionOutput(
             self._checkpoint_turn_ok = False
             self._store._resume_candidate = None
             logger.warning("Session record failed", error=str(e), exc_info=True)
-            self._not_saved(e)
+            self.not_saved(e)
             future = Future()
             future.set_exception(e)
             return future
@@ -239,7 +239,7 @@ class SessionOutput(
                 self._checkpoint_turn_ok = False
                 self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(e), exc_info=True)
-                self._not_saved(e)
+                self.not_saved(e)
 
     def _ensure_token_totals_restored(self) -> None:
         """Seed cumulative totals from the persisted slot, exactly once.
@@ -373,7 +373,7 @@ class SessionOutput(
                 self._checkpoint_turn_ok = False
                 self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(exc), exc_info=True)
-                self._not_saved(exc)
+                self.not_saved(exc)
 
     def rebind(
         self,
@@ -515,7 +515,7 @@ class SessionOutput(
                     self._event_key_prefix, scratchpad=pad, notes=notes
                 )
                 # The notes themselves are in the event log.
-                flush = getattr(self._store, "flush", None)
+                flush = getattr(self._store, "flush_or_hold", None)
                 if callable(flush):
                     flush()
             except BaseException:
@@ -597,7 +597,7 @@ class SessionOutput(
                 )
         except Exception as e:
             logger.warning("Conversation snapshot failed", error=str(e))
-            self._not_saved(e)
+            self.not_saved(e)
 
         # Token totals have a separate cumulative writer and must not be
         # overwritten; a per-call token shape here would clobber them.
@@ -607,12 +607,12 @@ class SessionOutput(
         except Exception as e:
             snapshot_saved = False
             logger.warning("State save failed", error=str(e), exc_info=True)
-            self._not_saved(e)
+            self.not_saved(e)
 
         # Keep the on-disk event log consistent with the snapshot for immediate
         # out-of-process readers; at most one buffered batch is flushed per turn.
         try:
-            flush = getattr(self._store, "flush", None)
+            flush = getattr(self._store, "flush_or_hold", None)
             if callable(flush):
                 flush()
             agent = self._agent
@@ -650,7 +650,7 @@ class SessionOutput(
             logger.warning(
                 "Events flush at turn end failed", error=str(e), exc_info=True
             )
-            self._not_saved(e)
+            self.not_saved(e)
 
     def on_activity(self, activity_type: str, detail: str) -> None:
         self.position = next(_POSITIONS)

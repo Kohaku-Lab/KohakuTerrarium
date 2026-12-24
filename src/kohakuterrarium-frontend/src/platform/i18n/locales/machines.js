@@ -2,6 +2,7 @@
 export default {
   en: {
     "lab.history.status.away": "machine away",
+    "lab.history.status.awayOn": "{machine} away",
     "lab.history.status.awayHint": "The machine this session ran on is not connected",
     "machine.messageWaits": "Not on {machines} yet: the message arrives there once it is back.",
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
@@ -51,9 +52,12 @@ export default {
     "machine.keptAsOf": "As of {time}. {machine} is away.",
     "machine.keptThere": "These messages are on {machine}. They show here once it is back.",
     "machine.removed": "The creatures of this session were removed.",
+    "machine.partAway": "{machine} is away. What {names} did there since shows once it is back.",
+    "machine.partGone": "What ran on {machine} is no longer saved here.",
   },
   "zh-TW": {
     "lab.history.status.away": "機器不在線",
+    "lab.history.status.awayOn": "{machine} 不在線",
     "lab.history.status.awayHint": "執行此工作階段的機器沒有連線",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
@@ -102,9 +106,12 @@ export default {
     "machine.keptAsOf": "截至 {time} 的內容，{machine} 不在線。",
     "machine.keptThere": "這些訊息在 {machine} 上，它回來後就會顯示。",
     "machine.removed": "這個工作階段的生物都已移除。",
+    "machine.partAway": "{machine} 不在線上。{names} 之後在那裡做的事，等它回來才會顯示。",
+    "machine.partGone": "在 {machine} 上執行的部分已不再保存在這裡。",
   },
   "zh-CN": {
     "lab.history.status.away": "机器不在线",
+    "lab.history.status.awayOn": "{machine} 不在线",
     "lab.history.status.awayHint": "运行此会话的机器没有连接",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
@@ -153,9 +160,12 @@ export default {
     "machine.keptAsOf": "截至 {time} 的内容，{machine} 不在线。",
     "machine.keptThere": "这些消息在 {machine} 上，它回来后就会显示。",
     "machine.removed": "这个会话的生物都已移除。",
+    "machine.partAway": "{machine} 不在线。{names} 之后在那里做的事，等它回来才会显示。",
+    "machine.partGone": "在 {machine} 上运行的部分已不再保存在这里。",
   },
   ja: {
     "lab.history.status.away": "マシン未接続",
+    "lab.history.status.awayOn": "{machine} 未接続",
     "lab.history.status.awayHint": "このセッションを実行していたマシンが接続されていません",
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
     "machine.messageLost":
@@ -208,9 +218,13 @@ export default {
     "machine.keptAsOf": "{time} 時点の内容です。{machine} は接続されていません。",
     "machine.keptThere": "このメッセージは {machine} にあります。戻るとここに表示されます。",
     "machine.removed": "このセッションのクリーチャーは取り除かれました。",
+    "machine.partAway":
+      "{machine} は接続されていません。その後 {names} がそこで行ったことは、戻ると表示されます。",
+    "machine.partGone": "{machine} で動いていた部分は、もうここに保存されていません。",
   },
   ko: {
     "lab.history.status.away": "기기 연결 끊김",
+    "lab.history.status.awayOn": "{machine} 연결 끊김",
     "lab.history.status.awayHint": "이 세션을 실행하던 기기가 연결되어 있지 않습니다",
     "machine.messageWaits": "{machines}에는 아직 전달되지 않았습니다. 다시 연결되면 전달됩니다.",
     "machine.messageLost":
@@ -263,9 +277,13 @@ export default {
     "machine.keptAsOf": "{time} 기준 내용입니다. {machine}이(가) 연결되어 있지 않습니다.",
     "machine.keptThere": "이 메시지는 {machine}에 있습니다. 돌아오면 여기에 표시됩니다.",
     "machine.removed": "이 세션의 크리처가 모두 제거되었습니다.",
+    "machine.partAway":
+      "{machine}이(가) 연결되어 있지 않습니다. 그 뒤 {names}이(가) 거기서 한 일은 다시 연결되면 표시됩니다.",
+    "machine.partGone": "{machine}에서 실행된 부분은 더 이상 여기에 저장되어 있지 않습니다.",
   },
   de: {
     "lab.history.status.away": "Maschine nicht verbunden",
+    "lab.history.status.awayOn": "{machine} nicht verbunden",
     "lab.history.status.awayHint": "Die Maschine, auf der diese Sitzung lief, ist nicht verbunden",
     "machine.messageWaits":
       "Noch nicht auf {machines}: Die Nachricht kommt dort an, sobald die Maschine zurück ist.",
@@ -324,5 +342,8 @@ export default {
     "machine.keptThere":
       "Diese Nachrichten liegen auf {machine}. Sie erscheinen hier nach der Rückkehr.",
     "machine.removed": "Die Kreaturen dieser Sitzung wurden entfernt.",
+    "machine.partAway":
+      "{machine} ist nicht verbunden. Was {names} dort seitdem getan hat, erscheint, sobald der Rechner zurück ist.",
+    "machine.partGone": "Was auf {machine} lief, ist hier nicht mehr gespeichert.",
   },
 }

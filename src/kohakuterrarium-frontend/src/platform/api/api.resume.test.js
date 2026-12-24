@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import api, { OPERATION_POLL_MS, RESUME_POLL_MS, agentAPI, sessionAPI } from "@/platform/api/api"
-import { resumeLabel, resumeProgress } from "@/platform/api/resumeProgress"
+import { resumeLabel, resumeNote, resumeProgress } from "@/platform/api/resumeProgress"
 
 const originalAdapter = api.defaults.adapter
 
@@ -47,23 +47,27 @@ describe("sessionAPI.resume", () => {
     const requests = script([
       running("copying"),
       running("migrating", 50, 200),
+      running("loading"),
       { status: 200, data: { instance_id: "sid" } },
     ])
     const seen = []
     const t = (key) => ({ "sessions.resumePhase.migrating": "Migrating" })[key] || key
     const result = sessionAPI.resume("s1", {
-      onProgress: (status) => seen.push([status.phase, resumeLabel(t, "s1")]),
+      onProgress: (status) => seen.push([status.phase, resumeLabel(t, "s1"), resumeNote(t, "s1")]),
     })
     await vi.advanceTimersByTimeAsync(RESUME_POLL_MS)
-    expect(resumeProgress.s1).toEqual({ phase: "migrating", done: 50, total: 200 })
-    await vi.advanceTimersByTimeAsync(RESUME_POLL_MS)
+    expect(resumeProgress.s1).toMatchObject({ phase: "migrating", done: 50, total: 200 })
+    await vi.advanceTimersByTimeAsync(RESUME_POLL_MS * 2)
     await expect(result).resolves.toEqual({ instance_id: "sid" })
     // An unknown phase falls back to the plain label; a counted one shows its share.
+    // Why it takes long is said from the second answer on, until the session is there.
     expect(seen).toEqual([
-      ["copying", "sessions.resuming"],
-      ["migrating", "Migrating 25%"],
+      ["copying", "sessions.resuming", ""],
+      ["migrating", "Migrating 25%", "sessions.resumeConverts"],
+      ["loading", "sessions.resuming", "sessions.resumeConverts"],
     ])
     expect(requests.slice(1).map((request) => request.params)).toEqual([
+      { operation: "op1" },
       { operation: "op1" },
       { operation: "op1" },
     ])
@@ -115,13 +119,13 @@ describe("requests that may outlast one response", () => {
       {
         method: "delete",
         url: "/api/sessions/s1",
-        params: { artifacts: true, wait: false },
+        params: { artifacts: true, team: true, wait: false },
         timeout: 0,
       },
       {
         method: "delete",
         url: "/api/sessions/s1",
-        params: { artifacts: true, operation: "op9" },
+        params: { artifacts: true, team: true, operation: "op9" },
         timeout: 30000,
       },
     ])

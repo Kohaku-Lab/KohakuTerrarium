@@ -596,6 +596,23 @@ def aggregate_turn_rollups(store: SessionStore) -> list[dict]:
     )
 
 
+def sum_turns(rows: Iterable[dict]) -> list[dict]:
+    """Aggregated turn rows of several sessions as those of one, in the order of turns."""
+    by_turn: dict[int, dict] = {}
+    for row in rows:
+        turn = row["turn_index"]
+        total = by_turn.setdefault(turn, _empty_aggregate(turn))
+        _add_usage(total, row)
+        total["tool_calls"] += _as_int(row.get("tool_calls"))
+        for key, pick in (("started_at", min), ("ended_at", max)):
+            known = [one[key] for one in (total, row) if one.get(key) is not None]
+            total[key] = pick(known, default=None)
+        for flag in ("has_error", "compacted"):
+            total[flag] = bool(total[flag] or row.get(flag))
+        total["breakdown"].extend(row.get("breakdown") or ())
+    return [by_turn[turn] for turn in sorted(by_turn)]
+
+
 def _saved_cost(row: dict) -> dict[str, Any]:
     """The cost a saved turn row names, or ``{}``."""
     cost = _cost_of(row)

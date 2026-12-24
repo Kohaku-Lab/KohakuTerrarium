@@ -442,6 +442,14 @@ class MyChat(ChatApp):
 
 `steps` 是頁面給還沒有機器人的人看的步驟，一項一句，可以用 Markdown 寫連結和粗體。`steps_i18n` 依語言（例如 `zh-TW`）放同樣的句子；沒有使用者的語言時，頁面顯示 `steps`。
 
+`ChatRefused` 也可以用使用者的語言說話：`key` 指到 `errors_i18n` 裡的句子（先依語言，再依 key），`{名稱}` 換成 `values` 裡的值；沒有那個語言或 key 時，頁面顯示英文的那一句。
+
+```python
+errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+
+raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+```
+
 - `receive()` 建立連線並產出訊息。每次新連線後先產出 `Connected()`，KT 會用 `history()`
   讀回錯過的訊息。也可以產出 `Typing(place, author_id)`，讓 KT 等還在輸入的人；地點換了
   id 時產出 `Moved(place, to)`。

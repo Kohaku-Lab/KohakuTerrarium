@@ -1044,6 +1044,12 @@ export const sessionAPI = {
     return data
   },
 
+  /** How far the server's first look at its session files is, or null. */
+  async indexReading() {
+    const { data } = await api.get("/sessions/reading")
+    return data?.reading || null
+  },
+
   /**
    * Active sessions — list every running session. `onSilent` receives the
    * machines whose sessions are listed as last known, since they do not answer.
@@ -1288,15 +1294,16 @@ export const sessionAPI = {
     return withBranchPaths(data)
   },
 
-  /** Delete a session; `artifacts` includes its pictures, videos and other files. */
+  /** Delete a session, a team on all its machines; `artifacts` includes its pictures, videos and other files. */
   async delete(sessionName, { artifacts = false } = {}) {
-    const { data } = await detached.delete(`/sessions/${sessionName}`, { params: { artifacts } })
+    const params = { artifacts, team: true }
+    const { data } = await detached.delete(`/sessions/${sessionName}`, { params })
     return data
   },
 
   /** What deleting a session concerns: its other files, its pearls, its machine. */
   async describeDeletion(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/deletion`)
+    const { data } = await api.get(`/sessions/${sessionName}/deletion`, { params: { team: true } })
     return data
   },
 

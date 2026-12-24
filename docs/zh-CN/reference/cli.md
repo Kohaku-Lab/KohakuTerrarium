@@ -672,7 +672,7 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect
 | `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
 | `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
-| `connect` | `connect <gem> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；装了多个时用 `--app` 选择。见[指南](../guides/gems.md#在-discord-里)。 |
+| `connect` | `connect <gem> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；在终端里会问是哪一个；`--app` 直接指定。见[指南](../guides/gems.md#在-discord-里)。 |
 | `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
 | `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
 | `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
@@ -756,6 +756,18 @@ kt serve restart [--timeout 30] [flags of start]
 #### `kt serve status`
 
 印出 `running` / `stopped` / `stale` / `unknown`、PID、URL、started_at、版本、git commit。
+
+#### `kt serve at-login`
+
+在这位用户登录时启动服务器，不开窗口。默认关闭。
+
+```
+kt serve at-login [on | off | status] [start 的旗标]
+```
+
+旗标和 `start` 相同，但没有 `--dev`、`--foreground` 与 `--lab-token`。`on` 会记住它们，以及说明 KT 的文件在哪里、谁能连进来的 `KT_*` 变量。不加字时说明目前的状态。
+它只属于这位用户，不需要管理员权限：在 Windows 是启动应用，在 macOS 是 launch agent，
+在 Linux 是用户的 systemd unit。崩溃后服务器会再次启动；`kt serve stop` 之后则停到下次登录。
 
 #### `kt serve logs`
 
