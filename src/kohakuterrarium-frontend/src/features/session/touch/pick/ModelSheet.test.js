@@ -249,4 +249,18 @@ describe("the phone's model sheet", () => {
     expect(await providers(as("ext"))).toEqual(["ext"])
     expect(await providers(as(null))).toEqual(["codex", "ext", "openai"])
   })
+
+  it("says at a provider that its package is behind", async () => {
+    const newer = { installed: "0.3.2", version: "0.4.8", linked: false }
+    const backends = [{ name: "codex", package: "kt-codex", newer }, { name: "openai" }]
+    __inventory.catalog = { getBackends: async () => ({ backends }) }
+    try {
+      const { wrapper } = await open("worker")
+      expect($(wrapper, "older-package").text()).toContain("0.4.8")
+      await $(wrapper, "model-provider-openai").trigger("click")
+      expect($(wrapper, "older-package").exists()).toBe(false)
+    } finally {
+      delete __inventory.catalog
+    }
+  })
 })
