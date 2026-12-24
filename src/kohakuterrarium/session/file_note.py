@@ -35,6 +35,13 @@ GOES_ON_HERE = "goes_on_here"
 # is on another machine (``elsewhere``) or could not be gone on with.
 NEW_CONVERSATION = "new_conversation"
 
+# ``count`` pictures were left out of what the model gets: ``service`` refused them and
+# ``said`` why.
+PICTURE_LEFT_OUT = "picture_left_out"
+
+# The creature works without the MCP server ``server``: ``error`` says why.
+MCP_MISSING = "mcp_missing"
+
 # The command that has the last message answered again.
 ANSWER_AGAIN = "/regen"
 
@@ -63,6 +70,7 @@ def notes_at_their_turn(
 
 
 def _without_settled(events: list[dict]) -> list[dict]:
+    missing: set[str] = set()
     kept, asked = [], {
         (event.get("turn_index"), event.get("branch_id"))
         for event in events
@@ -73,6 +81,11 @@ def _without_settled(events: list[dict]) -> list[dict]:
         if event.get("type") == FILE_NOTE and event.get("kind") == ANSWERING:
             if settled or (event["turn"], event["branch"]) not in asked:
                 continue
+        if event.get("type") == FILE_NOTE and event.get("kind") == MCP_MISSING:
+            # Each start of the creature tells of it again.
+            if event["server"] in missing:
+                continue
+            missing.add(event["server"])
         settled = settled or event.get("type") in _SAID or _is_away(event)
         kept.append(event)
     return kept[::-1]
@@ -150,6 +163,17 @@ def file_note_text(note: dict) -> str:
                 "trying by itself. If the session or KT is closed before that works, the latest "
                 "messages are lost."
             )
+        case "picture_left_out":
+            count, said = note["count"], note.get("said")
+            what = "a picture" if count == 1 else f"{count} pictures"
+            why = f" It said: {said}" if said else ""
+            return (
+                f"{note['service']} refused {what}, so the creature goes on without "
+                f"{'it' if count == 1 else 'them'}.{why}"
+            )
+        case "mcp_missing":
+            why = str(note["error"]).partition("\n")[0]
+            return f"{note['server']} (MCP) is not there for this creature. {why}"
         case "away":
             count, (since, until) = note["messages"], away_times(note)
             line = (

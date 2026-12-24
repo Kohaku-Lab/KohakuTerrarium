@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.session.file_note import MCP_MISSING
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import scan_keys
 
@@ -33,7 +34,7 @@ def was_used(store: Any) -> bool:
     if any(store.state[key]["waiting"] for key in scan_keys(store.state, TYPED_PREFIX)):
         return True
     return any(
-        event.get("type") not in START_EVENTS
+        event.get("type") not in START_EVENTS and event.get("kind") != MCP_MISSING
         for namespace in store.event_namespaces()
         for _, event in store._event_rows(namespace, strict=True)
     )
