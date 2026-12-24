@@ -28,6 +28,7 @@ import subprocess
 from pathlib import Path
 
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 
 logger = get_logger(__name__)
 
@@ -147,6 +148,12 @@ def pull_repo(target: Path) -> None:
         _pull_dulwich(target)
 
 
+def _why(error: Exception) -> str:
+    """What went wrong, in git's own words, without the login of an address."""
+    said = getattr(error, "stderr", None)
+    return hide_logins(said.decode(errors="replace").strip() if said else str(error))
+
+
 # ─── native git binary ────────────────────────────────────────────
 
 
@@ -176,8 +183,7 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
             capture_output=True,
         )
     except subprocess.CalledProcessError as exc:
-        stderr = exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
-        raise RuntimeError(f"Git clone failed: {stderr}") from exc
+        raise RuntimeError(f"Git clone failed: {_why(exc)}") from exc
     if ref:
         try:
             subprocess.run(
@@ -186,9 +192,6 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
                 capture_output=True,
             )
         except subprocess.CalledProcessError as exc:
-            stderr = (
-                exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
-            )
             # Tear down the partial checkout so a later
             # ``install_package(..., ref=...)`` doesn't see
             # ``target.exists()`` and silently fall through to a
@@ -198,7 +201,7 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
             if target.exists():
                 shutil.rmtree(target, ignore_errors=True)
             raise RuntimeError(
-                f"Git checkout {ref!r} failed after clone: {stderr}"
+                f"Git checkout {ref!r} failed after clone: {_why(exc)}"
             ) from exc
 
 
@@ -210,8 +213,7 @@ def _pull_native(target: Path) -> None:
             capture_output=True,
         )
     except subprocess.CalledProcessError as exc:
-        stderr = exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
-        raise RuntimeError(f"Git pull failed: {stderr}") from exc
+        raise RuntimeError(f"Git pull failed: {_why(exc)}") from exc
 
 
 # ─── pure-Python dulwich ──────────────────────────────────────────
@@ -248,7 +250,7 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
             _close_returned_repo(porcelain.clone(url, str(target), depth=1))
             return
         except Exception as exc:
-            raise RuntimeError(f"Git clone failed (dulwich): {exc}") from exc
+            raise RuntimeError(f"Git clone failed (dulwich): {_why(exc)}") from exc
 
     # ``ref`` set — try branch, then tag.  Dulwich's ``porcelain.clone``
     # accepts ``branch=`` for both heads and tags (when given as a
@@ -277,7 +279,7 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
             shutil.rmtree(target, ignore_errors=True)
         raise RuntimeError(
             f"Git clone failed (dulwich): could not resolve ref {ref!r}: "
-            f"{last_exc or exc}"
+            f"{_why(last_exc or exc)}"
         ) from exc
 
     try:
@@ -319,7 +321,9 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
     except Exception as exc:
         if target.exists():
             shutil.rmtree(target, ignore_errors=True)
-        raise RuntimeError(f"Git checkout {ref!r} failed (dulwich): {exc}") from exc
+        raise RuntimeError(
+            f"Git checkout {ref!r} failed (dulwich): {_why(exc)}"
+        ) from exc
 
 
 def _close_returned_repo(maybe_repo) -> None:
@@ -349,7 +353,7 @@ def _pull_dulwich(target: Path) -> None:
     try:
         porcelain.pull(str(target))
     except Exception as exc:
-        raise RuntimeError(f"Git pull failed (dulwich): {exc}") from exc
+        raise RuntimeError(f"Git pull failed (dulwich): {_why(exc)}") from exc
     # ``porcelain.pull`` can merge; the native backend refuses to. Keep both
     # backends on one contract rather than diverging on Android.
     if before is not None and not _is_ancestor_dulwich(target, before):
