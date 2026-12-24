@@ -196,6 +196,7 @@ public class KohakuHostService extends Service {
     /** Python has returned.  Stop, unless the app was opened again since. */
     private void hostOver() {
         if (gone || !ending) return;
+        Log.i(TAG, "the host has saved and returned");
         main.removeCallbacks(stopNow);
         if (stopUnlessWanted()) return;
         Log.i(TAG, "opened again while saving; booting a new host");
