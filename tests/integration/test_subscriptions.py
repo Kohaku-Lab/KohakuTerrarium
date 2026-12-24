@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.llm.codex import rate_limits
 from kohakuterrarium.llm.grok.auth import XAI_HOST
 from kohakuterrarium.llm.profiles import login_consent
@@ -162,7 +163,10 @@ def _renews_to(chatgpt: FakeChatGPT, access: str) -> None:
 
 
 def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
-    client: TestClient, chatgpt: FakeChatGPT, tmp_path: Path
+    client: TestClient,
+    chatgpt: FakeChatGPT,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert client.get(f"{SETTINGS}/codex-status").json() == {"authenticated": False}
     usage = client.get(f"{SETTINGS}/codex-usage").json()
@@ -307,8 +311,19 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         # It is refused for good: the page leads to the sign-in, not to a wait.
         chatgpt.good = set()
         chatgpt.issuer.token = (400, {"error": "invalid_grant"})
-        refusal = _refusal(ws, "and now?")
-        assert (refusal["kind"], refusal["service"]) == ("sign_in", "ChatGPT")
+        # The page hears that the turn can go on long before its next look.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 3600.0)
+        session = where.split("/")[1]
+        with client.websocket_connect("/ws/changes") as news:
+            news.send_json({"watch": [f"session:{session}"]})
+            assert news.receive_json()["type"] == "watching"
+            refusal = _refusal(ws, "and now?")
+            assert (refusal["kind"], refusal["service"]) == ("sign_in", "ChatGPT")
+            cut_off = False
+            while not cut_off:
+                assert news.receive_json()["type"] == "changed"
+                open_now = client.get(f"/api/sessions/active/{session}").json()
+                cut_off = open_now["creatures"][0]["turn"].get("cut_off")
 
     # The usage page is down: what the last answers said is shown in its place.
     chatgpt.usage = None
