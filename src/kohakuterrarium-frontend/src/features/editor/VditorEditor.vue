@@ -6,7 +6,9 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 import Vditor from "vditor"
 import "vditor/dist/index.css"
+import { version } from "vditor/package.json"
 
+import "@/features/chat/message/code-theme.css"
 import { useThemeStore } from "@/platform/theme/theme"
 
 const props = defineProps({
@@ -78,9 +80,19 @@ function onClick(event) {
   if (event.target.closest?.(".vditor-toolbar")) Promise.resolve().then(flushChange)
 }
 
+/** Fill the place where Vditor puts its colours of code: they would replace those of every code on the page. */
+function keepCodeColours() {
+  if (document.getElementById("vditorHljsStyle")) return
+  const place = document.createElement("link")
+  place.id = "vditorHljsStyle"
+  place.setAttribute("href", `https://unpkg.com/vditor@${version}/dist/js/highlight.js/styles/github.min.css`)
+  document.head.append(place)
+}
+
 onMounted(() => {
   if (!editorEl.value) return
   const initialContent = props.content
+  keepCodeColours()
 
   vd = new Vditor(editorEl.value, {
     mode: "ir", // instant rendering (WYSIWYG-ish)
