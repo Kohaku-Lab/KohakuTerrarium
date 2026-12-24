@@ -22,6 +22,8 @@ export const WORDS = {
   "session.model": [],
   "session.screen": [],
   "history.search": "history.search",
+  "history.more:": "common.more",
+  "history.delete": "common.delete",
   "pearls.search": "pearl.list.search",
   "creature.new": "studioApp.nav.new",
   "agent.invite": ["guests.create", "guests.again"],

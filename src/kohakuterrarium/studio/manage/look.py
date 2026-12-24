@@ -62,7 +62,10 @@ async def look(
     last = max(1, min(int(args.get("last") or 3), 20))
     own = session_name(service, caller.home) if caller.home else ""
     if (place := place_of(at)) is not None:
-        return Outcome(await know(service, reach, *place, search))
+        lines = int(args.get("last") or 0)
+        return Outcome(await know(service, reach, *place, search, lines))
+    if at == "page":
+        return Outcome(await look_at_page(service, reach, search))
     if search:
         return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
@@ -80,8 +83,6 @@ async def look(
             return Outcome(await asyncio.to_thread(_saved, reach, "", None, own))
         case "catalog":
             return Outcome(await asyncio.to_thread(_catalog))
-        case "page":
-            return Outcome(await look_at_page(service, reach))
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
     session, rest = split_address(at)
@@ -234,7 +235,10 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
             lines.append(f"\n{member_line(member)}. What was known last:")
             lines += await asyncio.to_thread(_known_last, member, last)
             continue
-        place = f" (on {member.machine})" if member.machine else ""
+        about = ", ".join(
+            filter(None, (member.model, member.machine and f"on {member.machine}"))
+        )
+        place = f" ({about})" if about else ""
         screens = ", ".join(member.screens)
         works = f"; its screen: {screens}" if screens else ""
         lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
