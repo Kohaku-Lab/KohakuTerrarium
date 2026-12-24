@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -50,7 +51,7 @@ class TurnObserver(BaseOutputModule):
     outcome: str = "completed"
     # How many turns have begun; two of them may carry the same times.
     number: int = 0
-    # The last turn ended with a fault of the model's service that passes.
+    # The last turn ended because the model's service failed or refused.
     service_failed: bool = False
     # Seconds of the turn in which a model's service was waited for, and since when.
     waited_s: float = 0.0
@@ -113,8 +114,11 @@ class TurnObserver(BaseOutputModule):
             return
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
-            self.service_failed = bool(metadata.get("passing"))
-            self.why = str(metadata.get("error") or detail)
+            refusal = Refusal.of(metadata.get("refusal") or {})
+            self.service_failed = bool(metadata.get("passing") or refusal)
+            self.why = (
+                refusal.plain() if refusal else str(metadata.get("error") or detail)
+            )
         elif activity_type in ("processing_error", "turn_error"):
             if metadata.get("stopped") and self.outcome != "failed":
                 self.outcome = "stopped"

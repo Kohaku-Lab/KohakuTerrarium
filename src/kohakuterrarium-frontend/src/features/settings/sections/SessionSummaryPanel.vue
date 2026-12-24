@@ -34,18 +34,22 @@ const form = reactive({ source: "llm", every_n_turns: 5, model: "" })
 const sources = ref(["llm", "compaction", "heuristic", "off"])
 const override = ref(null)
 
-function apply(data) {
+// The settings as the server has them, as far as this page knows.
+let stored = { ...form }
+
+/** Show what the server has; a field that is no longer as in `seen` is being changed and stays. */
+function apply(data, seen = stored) {
   if (!data) return
-  form.source = data.source
-  form.every_n_turns = data.every_n_turns
-  form.model = data.model || ""
+  stored = { source: data.source, every_n_turns: data.every_n_turns, model: data.model || "" }
+  for (const field of Object.keys(stored)) if (form[field] === seen[field]) form[field] = stored[field]
   if (Array.isArray(data.sources)) sources.value = data.sources
   override.value = data.source_override || null
 }
 
 async function save() {
+  const sent = { ...form }
   try {
-    apply(await settingsAPI.saveSessionSummary({ source: form.source, every_n_turns: form.every_n_turns, model: form.model || "" }))
+    apply(await settingsAPI.saveSessionSummary({ ...sent, model: sent.model || "" }), sent)
     ElMessage.success(t("settings.sessionSummary.saved"))
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))

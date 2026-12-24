@@ -6,6 +6,7 @@
  */
 
 import api from "@/platform/api/api"
+import { OUTLIVES_PAGE } from "@/platform/api/outlivesPage"
 import { imageUrl } from "@/platform/api/workspaceFiles"
 
 const base = ({ session, creature, pearl }) =>
@@ -16,9 +17,6 @@ const saved = ({ session, creature, pearl }) =>
   `${base({ session, creature, pearl })}/${encodeURIComponent(pearl)}`
 const one = (scope, pearlId, versionId) =>
   `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
-
-// A deletion arrives even when the page is closed right after it.
-const OUTLIVES_PAGE = { adapter: "fetch", fetchOptions: { keepalive: true } }
 
 // The contents being read, by address.
 const onTheWay = new Map()

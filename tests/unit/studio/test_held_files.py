@@ -104,7 +104,16 @@ def _bots(tmp_path, word):
 
 
 @pytest.mark.parametrize(
-    "write", [_creature, _wiring, _manifest, _package_file, _projects, _extensions]
+    "write",
+    [
+        _creature,
+        _wiring,
+        _manifest,
+        _package_file,
+        _projects,
+        _extensions,
+        _computer,
+    ],
 )
 def test_a_reader_does_not_cost_the_save(tmp_path, monkeypatch, write):
     path = write(tmp_path, "before")

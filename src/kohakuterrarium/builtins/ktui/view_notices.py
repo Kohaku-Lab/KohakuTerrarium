@@ -89,7 +89,7 @@ class NoticeCells:
             title=title,
             tone="accent",
             collapsed=collapsed or None,
-            summary=one_line(body, 70) if collapsed else None,
+            summary=one_line(body, self.room()) if collapsed else None,
             children=[Markdown(source=body)],
         )
         if late:

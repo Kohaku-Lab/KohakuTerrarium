@@ -179,3 +179,41 @@ it("says when the page is refused, and does not wait for a key that does not wor
   await flushPromises()
   expect(card().find("[data-test=page-code]").exists()).toBe(true)
 })
+
+it("begins the page again when another server is chosen", async () => {
+  stubServers({ "": {}, "http://far": {} })
+  const hosts = useHostsStore()
+  const far = hosts.addHost({ name: "Far", url: "http://far" })
+  await open()
+  expect(reload).not.toHaveBeenCalled()
+  hosts.setActive(far)
+  await flushPromises()
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
+it("shows nothing of the last account to the next one, and all of it to the same one", async () => {
+  const [ann, bob] = [
+    { id: 1, username: "ann" },
+    { id: 2, username: "bob" },
+  ]
+  stubServers({ "": { accounts: "required", users: { a: ann, b: bob } } })
+  const hosts = useHostsStore()
+  const signIn = async (user) => {
+    useAuthStore().sameOriginUser = user
+    await flushPromises()
+  }
+  await open()
+  await signIn(ann)
+  localStorage.setItem("kt.tabs.state", '{"tabs":[]}')
+  localStorage.setItem("kt.newSession.draft", "a secret plan")
+  await signIn(null)
+  await signIn(ann)
+  expect(reload).not.toHaveBeenCalled()
+  expect(localStorage.getItem("kt.newSession.draft")).toBe("a secret plan")
+  await signIn(null)
+  await signIn(bob)
+  expect(reload).toHaveBeenCalledTimes(1)
+  expect(localStorage.getItem("kt.newSession.draft")).toBeNull()
+  expect(localStorage.getItem("kt.tabs.state")).toBeNull()
+  expect(hosts.isSameOrigin).toBe(true)
+})

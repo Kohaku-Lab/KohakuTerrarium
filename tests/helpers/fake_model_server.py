@@ -76,8 +76,9 @@ def _chunks(path: str, model: Any, reply: str) -> list[dict[str, Any]]:
 class Answer:
     """One answer to a chat over ``/completions``.
 
-    With ``status`` it is refused with ``error``; otherwise it is ``text`` and the
-    ``call`` (name, arguments), and with ``cut`` the connection breaks after them.
+    With ``status`` it is refused with ``error``, or with ``body`` as the whole answer
+    (a text is sent as a web page); otherwise it is ``text`` and the ``call`` (name,
+    arguments), and with ``cut`` the connection breaks after them.
     """
 
     text: str = ""
@@ -85,6 +86,7 @@ class Answer:
     cut: bool = False
     status: int = 0
     error: dict[str, Any] = field(default_factory=dict)
+    body: Any = None
     headers: dict[str, str] = field(default_factory=dict)
 
     def lines(self, model: Any) -> list[dict[str, Any]]:
@@ -179,7 +181,9 @@ class _Handler(BaseHTTPRequestHandler):
         chat = data is None and body is not None
         planned = fake.script.popleft() if chat and fake.script else None
         if planned is not None and planned.status:
-            status, data = planned.status, {"error": planned.error}
+            status, data = planned.status, planned.body
+            if data is None:
+                data = {"error": planned.error}
         if data is None and body is None:
             status, data = 404, {"error": {"message": "not found"}}
         if data is None:
@@ -204,7 +208,9 @@ class _Handler(BaseHTTPRequestHandler):
             payload = "\n\n".join([*lines, *last, ""]).encode()
             kind = "text/event-stream"
         else:
-            payload, kind = json.dumps(data).encode(), "application/json"
+            page = isinstance(data, str)
+            payload = (data if page else json.dumps(data)).encode()
+            kind = "text/html" if page else "application/json"
         try:
             self.send_response(status)
             self.send_header("Content-Type", kind)

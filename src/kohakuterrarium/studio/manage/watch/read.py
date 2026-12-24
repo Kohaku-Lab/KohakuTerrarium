@@ -1,16 +1,11 @@
 """Turn the state a session is in into news for a manager."""
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.studio.manage.look import cut, live_exchanges
-from kohakuterrarium.studio.manage.targets import (
-    main_creature,
-    members,
-    running,
-    session_name,
-)
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.studio.manage.look import cut
+from kohakuterrarium.studio.manage.views import Member, SessionView
 
 AT_REST = frozenset({"idle", "completed", "interrupted", "stopped", "failed"})
 
@@ -27,29 +22,33 @@ class Baseline:
     ended: dict[str, tuple[int, str | None] | None] = field(default_factory=dict)
     asked: dict[str, str] = field(default_factory=dict)
 
-    def take(self, creatures: list[Any]) -> None:
+    def take(self, members: Iterable[Member]) -> None:
         """Take the present state as told."""
-        for creature in creatures:
-            turn = creature.turn_status() or {}
-            self.ended[creature.creature_id] = _end(turn)
+        for member in members:
+            self.ended[member.id] = _end(member.turn)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "Baseline":
+        ended = {key: end and tuple(end) for key, end in data["ended"].items()}
+        return cls(ended, dict(data["asked"]))
+
+    def to_dict(self) -> dict[str, Any]:
+        ended = {key: end and list(end) for key, end in self.ended.items()}
+        return {"ended": ended, "asked": dict(self.asked)}
 
 
-def read_session(
-    service: Any, session_id: str, told: Baseline, quote: int
-) -> list[dict[str, Any]]:
+def read_session(view: SessionView, told: Baseline, quote: int) -> list[dict[str, Any]]:
     """What is new in a session: a question, a failure, or that everybody rests.
 
     ``wake`` in an entry says whether it is a reason to wake up. What the user
-    interrupted is not.
+    interrupted is not. Creatures whose machine is away are left out.
     """
     news, ended, resting = [], [], True
-    word = session_name(service, session_id)
-    title = running(service).get(session_id, "")
-    for creature in members(service, session_id):
-        turn = creature.turn_status() or {}
-        key = creature.creature_id
-        about = {"session": word, "title": title, "creature": creature.name}
-        question = question_of(creature)
+    for member in view.members:
+        if member.away:
+            continue
+        turn, key, question = member.turn, member.id, member.question
+        about = {"session": view.word, "title": view.title, "creature": member.name}
         if question is not None and not question.is_approval:
             if told.asked.get(key) != question.id:
                 told.asked[key] = question.id
@@ -65,26 +64,26 @@ def read_session(
                     }
                 )
         state = turn.get("state")
-        if state not in AT_REST:
+        if state not in AT_REST or member.waits:
             resting = False
         elif turn.get("ended_at") and _end(turn) != told.ended.get(key):
-            ended.append((creature, state, about))
+            ended.append((member, state, about))
         else:
             told.ended.setdefault(key, None)
 
     failed = [entry for entry in ended if entry[1] == "failed"]
-    for creature, _, about in failed:
-        told.ended[creature.creature_id] = _end(creature.turn_status())
+    for member, _, about in failed:
+        told.ended[member.id] = _end(member.turn)
         news.append({"kind": "failed", "wake": True, **about, "text": ""})
     ended = [entry for entry in ended if entry[1] != "failed"]
     if not resting or not ended:
         return news
-    for creature, _, _ in ended:
-        told.ended[creature.creature_id] = _end(creature.turn_status())
-    main = main_creature(service, session_id)
-    speaker, state, about = next((e for e in ended if e[0] is main), ended[-1])
+    for member, _, _ in ended:
+        told.ended[member.id] = _end(member.turn)
+    lead = view.lead
+    speaker, state, about = next((e for e in ended if e[0] is lead), ended[-1])
     finished = [entry for entry in ended if entry[1] == "completed"]
-    last = live_exchanges(speaker, 1)
+    last = speaker.exchanges(1)
     news.append(
         {
             "kind": "ended" if finished else "interrupted",

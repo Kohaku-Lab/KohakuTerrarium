@@ -2709,7 +2709,9 @@ class TestKtuiWorkflow:
         app.inject({"key": "alt+x"})
         await _until(lambda: not shell.is_busy(shell.focused), "the turn given up")
         await _until(lambda: "(1 of 20)" not in screen(), "the line gone")
-        await _until(lambda: "ConnectionError" in screen(), "what was wrong")
+        await _until(
+            lambda: "ScriptedLLM does not answer" in screen(), "what was wrong"
+        )
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")

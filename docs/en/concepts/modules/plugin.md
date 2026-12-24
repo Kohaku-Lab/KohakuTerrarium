@@ -104,14 +104,15 @@ Two further extension points live alongside the hooks:
 - **Token accounting.** `post_llm_call` counting tokens and writing to
   an external store.
 - **Seamless memory.** `pre_llm_call` running an embedding lookup over
-  past events and prepending relevant context, essentially RAG over
+  past events and adding relevant context at the end, essentially RAG over
   session history without tool calls.
 - **Smart guard.** A `pre_tool_execute` plugin that runs a small
   *nested agent* to decide whether the action is acceptable. Plugins
   are Python, and agents are Python, so this is legal. See
   [patterns](../patterns.md).
 - **Prompt composition.** A plugin whose `get_prompt_content` injects dynamic
-  instructions derived from the creature's memory or session metadata.
+  instructions derived from the creature's memory or session metadata. When they
+  change, the model reads the new ones beside the newest message.
 
 ## Don't be bounded
 

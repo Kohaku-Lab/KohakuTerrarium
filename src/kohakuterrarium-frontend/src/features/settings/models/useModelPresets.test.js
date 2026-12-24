@@ -56,6 +56,21 @@ describe("useModelPresets", () => {
     vi.spyOn(ElMessage, "info").mockImplementation(() => {})
   })
 
+  it("leaves the model open that was opened while another one was being saved", async () => {
+    serve([user])
+    const models = useModelPresets()
+    await models.load()
+    models.select(user)
+    let done
+    settingsAPI.saveProfile.mockReturnValue(new Promise((resolve) => (done = resolve)))
+    const saving = models.save({ ...user, max_context: 9 })
+    models.select(models.presets.value.find((one) => one.name === builtin.name))
+    done()
+    await saving
+    expect(models.editing.value.name).toBe(builtin.name)
+    expect(models.selectedKey.value).toBe("anthropic/claude-opus-4.8")
+  })
+
   it("adds an offered model at once, and only opens one that is there already", async () => {
     const existing = { ...user, name: "custom", model: "known", max_context: 12000 }
     const own = [existing]

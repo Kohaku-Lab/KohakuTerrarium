@@ -192,8 +192,8 @@ See [concepts/modules/trigger.md](../concepts/modules/trigger.md).
 system prompt: `system.md` first, rendered with `render_template_safe`
 (an undefined variable becomes an empty string), then only the framework
 sections whose subject exists in this creature. The text about channels and
-the team comes from `terrarium/runtime_prompt.py`, which rewrites it when
-the graph changes.
+the team comes from `terrarium/runtime_prompt.py`, which composes it again
+when the graph changes; a model that has read the prompt is told the difference.
 
 Parts are joined with double newlines. `system.md` must never contain
 the tool list, tool call syntax, or full tool docs; those are

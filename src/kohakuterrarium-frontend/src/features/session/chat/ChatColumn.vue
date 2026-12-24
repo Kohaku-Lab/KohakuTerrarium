@@ -65,6 +65,7 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
@@ -74,6 +75,7 @@ import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
+import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
@@ -154,7 +156,7 @@ provideSymbols(pictures)
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 
@@ -292,6 +294,7 @@ async function loadHistoryDetail(key) {
 }
 
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
 

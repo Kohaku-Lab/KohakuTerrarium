@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.llm.message import (
+    ADDED_TOOLS_KEY,
     ContentPart,
     ImagePart,
     Message,
@@ -27,6 +28,10 @@ from kohakuterrarium.core.conversation.slips import (
     render_slips,
     slips_after_drop,
     slips_message,
+)
+from kohakuterrarium.core.conversation.sent_prompt import (
+    added_tools,
+    forget_sent_prompt,
 )
 from kohakuterrarium.core.conversation.sanitize import (  # noqa: F401
     _is_empty_content,
@@ -51,10 +56,12 @@ def _coalesce_notices(messages: list[dict], notices: set[int]) -> list[dict]:
     ):
         rows = list(group)
         if user and len(rows) > 1 and any(i in notices for i, _ in rows):
+            tools = [tool for _, m in rows for tool in m.get(ADDED_TOOLS_KEY) or ()]
             result.append(
                 {
                     "role": "user",
                     "content": coalesce_user_contents([m["content"] for _, m in rows]),
+                    **({ADDED_TOOLS_KEY: tools} if tools else {}),
                 }
             )
         else:
@@ -277,6 +284,8 @@ class Conversation:
             elif own:
                 notices.add(len(rows))
                 rows.append(slips_message(own))
+            if own and (tools := added_tools(own)):
+                rows[-1][ADDED_TOOLS_KEY] = tools
         return rows, notices
 
     def snapshot_messages(
@@ -414,6 +423,7 @@ class Conversation:
         self._history_token = object()
         if keep_system:
             self._messages = [m for m in self._messages if m.role == "system"]
+            forget_sent_prompt(self._messages)
         else:
             self._messages = []
 

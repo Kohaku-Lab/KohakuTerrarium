@@ -35,7 +35,11 @@ def declined_response(
         "to another model."
     )
     return UnusableResponseError(
-        message, reason=reason, category=category, keep_text=keep_text
+        message,
+        reason=reason,
+        category=category,
+        keep_text=keep_text,
+        declined=True,
     )
 
 

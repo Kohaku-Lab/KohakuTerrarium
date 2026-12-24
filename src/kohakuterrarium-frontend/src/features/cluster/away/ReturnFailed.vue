@@ -2,8 +2,8 @@
   <div class="min-w-0 flex flex-wrap items-start gap-x-2 gap-y-1" data-test="return-failed">
     <div class="min-w-0 flex-1 basis-48">
       <slot />
-      <p class="m-0 break-words" :class="touch ? 'text-[13px] leading-[19px] text-warm-700 dark:text-warm-200' : 'kt-text-caption text-warm-600 dark:text-warm-300'" data-test="return-error">{{ failed.error }}</p>
-      <p v-if="failed.againAt" class="m-0" :class="touch ? 'text-[13px] leading-[19px] text-warm-600 dark:text-warm-400' : 'kt-text-caption text-warm-500'" data-test="return-again">{{ t("machine.triesAgain", { time: momentLabel(failed.againAt, locale) }) }}</p>
+      <p class="m-0 break-words kt-text-caption" :class="touch ? 'text-warm-700 dark:text-warm-200' : 'text-warm-600 dark:text-warm-300'" data-test="return-error">{{ failed.error }}</p>
+      <p v-if="failed.againAt" class="m-0 kt-text-caption" :class="touch ? 'text-warm-600 dark:text-warm-400' : 'text-warm-500'" data-test="return-again">{{ t("machine.triesAgain", { time: momentLabel(failed.againAt, locale) }) }}</p>
     </div>
     <div class="shrink-0 flex items-center gap-1">
       <button type="button" class="rounded-md bg-iolite/10 text-iolite dark:text-iolite-light hover:bg-iolite hover:text-white disabled:opacity-50" :class="size" :disabled="busy" data-test="lab-restore-retry" @click="retry">{{ t("lab.restore.retry") }}</button>
@@ -34,7 +34,7 @@ const emit = defineEmits(["done"])
 
 const { t, locale } = useI18n()
 const busy = ref(false)
-const size = computed(() => (props.touch ? "min-h-11 px-3.5 text-[15px]" : "h-6 px-2 kt-text-body"))
+const size = computed(() => (props.touch ? "min-h-11 px-3.5 kt-text-body" : "h-6 px-2 kt-text-body"))
 
 async function run(work) {
   busy.value = true

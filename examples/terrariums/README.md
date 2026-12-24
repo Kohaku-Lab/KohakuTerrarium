@@ -1,6 +1,6 @@
 # Example terrariums
 
-Run one with `kt run examples/terrariums/<name> --mode tui`. They run on your default
+Run one with `kt ui examples/terrariums/<name>`. They run on your default
 model and need the `kt-biome` package (`kt install @kt-biome`), except
 `novel_terrarium`.
 

@@ -26,7 +26,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
-from kohakuterrarium.terrarium.tools.across import link_of
+from kohakuterrarium.terrarium.tools.across import host_link, link_of
 from kohakuterrarium.terrarium.tools.common import (
     HOST_SILENT,
     err,
@@ -97,6 +97,8 @@ class GroupSendTool(BaseTool):
             if group_hooks.write_outside(gctx.engine, gctx.caller, to_id, message):
                 return ok({"delivered": True, "to": to_id})
             link = link_of(gctx)
+            if link is None and (way := host_link(gctx)) and way.reaches_managers:
+                link = way
             if link is not None:
                 said = explained(gctx.caller, message, machine=link.machine)
                 sent = await link.send(gctx.caller, to_id, said)

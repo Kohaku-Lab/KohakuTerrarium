@@ -62,8 +62,10 @@ WORDS = {
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "Gedächtnis anzeigen oder ändern: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear"
     ),
+    "<name>": "<Name>",
+    "<text>": "<Text>",
     "List models or switch: /model [name]": (
         "Modelle auflisten oder wechseln: /model [name]"
     ),
@@ -243,6 +245,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "System-Prompt nicht lesbar: {error}",
     "(system prompt is empty)": "(der System-Prompt ist leer)",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "Das Modell hat von diesen Teilen neben seinen Nachrichten erfahren. Mit der nächsten Verdichtung werden sie Teil des gesendeten Prompts: {parts}"
+    ),
     # /help
     "Available commands:": "Verfügbare Befehle:",
     "Commands": "Befehle",

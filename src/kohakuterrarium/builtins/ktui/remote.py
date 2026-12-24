@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.absence import (
     absence_of,
     session_away,
 )
+from kohakuterrarium.builtins.ktui.app_pass import AppPass
 from kohakuterrarium.builtins.ktui.remote_errors import (
     NotRunning,
     RemoteError,
@@ -65,8 +66,9 @@ class RemoteSession(FrameDispatch):
         self.session_id = session_id
         self.token = token if token is not None else server_token()
         headers = {"X-KT-Host-Token": self.token} if self.token else {}
+        self._app = AppPass(self.base_url)
         self.http = httpx.AsyncClient(
-            base_url=self.base_url, headers=headers, timeout=30
+            base_url=self.base_url, headers=headers, timeout=30, auth=self._app
         )
         self.engine = RemoteEngine(self)
         self.creatures: dict[str, RemoteCreature] = {}
@@ -435,6 +437,13 @@ class RemoteSession(FrameDispatch):
     def protocols(self) -> list[str] | None:
         return [f"kt-token.{self.token}"] if self.token else None
 
+    def socket_options(self) -> dict[str, Any]:
+        """What a socket of the server is opened with."""
+        return {
+            "subprotocols": self.protocols(),
+            "additional_headers": self._app.headers,
+        }
+
     def _chat_url(self) -> str:
         first = next(iter(self._present() or self.creatures.values())).creature_id
         return self.socket_url(f"/ws/sessions/{self.session_id}/creatures/{first}/chat")
@@ -453,7 +462,7 @@ class RemoteSession(FrameDispatch):
                     if not self.creatures:
                         raise RemoteError(say("the session has no creatures left"))
                     async with ws_connect(
-                        self._chat_url(), subprotocols=self.protocols(), max_size=None
+                        self._chat_url(), **self.socket_options(), max_size=None
                     ) as ws:
                         self.connected, failures = True, 0
                         # opened now: it hears every channel

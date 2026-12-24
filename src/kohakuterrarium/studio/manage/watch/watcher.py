@@ -6,15 +6,27 @@ at the state its creatures are in then, so several events make one piece of news
 
 import asyncio
 from collections import deque
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.run_state import (
+    LIFECYCLE_KEY,
+    STOP_USER,
+    read_lifecycle,
+    stop_reason,
+)
 from kohakuterrarium.session.store.events.carried import is_carried
-from kohakuterrarium.studio.manage.targets import running
+from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.unattended import started_by, ungate
+from kohakuterrarium.studio.manage.views import SessionView, running_here, sessions
+from kohakuterrarium.studio.manage.watch.ears import add_ear, remove_ear
 from kohakuterrarium.studio.manage.watch.listener import Listener
 from kohakuterrarium.studio.manage.watch.questions import Questions
 from kohakuterrarium.studio.manage.watch.read import Baseline, read_session
@@ -27,6 +39,8 @@ logger = get_logger(__name__)
 HOUR_S = 3600
 # A turn says that it ends a moment before its creature rests.
 SHORTEST_PAUSE_S = 1
+# How long to wait when nobody can tell what other machines run.
+ASK_AGAIN_S = 15
 ALWAYS, ONCE = "always", "once"
 _TOUCHES = frozenset({"processing_end", "processing_error", "widget"})
 
@@ -39,6 +53,8 @@ class _Heard:
     due: float | None = None
     title: str = ""
     runs: bool = False
+    # Whether a part of it was on another machine when it was last seen.
+    far: bool = False
     # When it made news in the last hour.
     news_at: deque[float] = field(default_factory=deque)
 
@@ -61,8 +77,10 @@ class Watcher:
         self._touched = touched
         self._heard: dict[str, _Heard] = {}
         self._subscribed: dict[int, tuple[Any, Any]] = {}
-        self._questions = Questions(engine, listener)
+        self._questions = Questions(service, engine, listener)
         self._joined: set[str] = set()
+        # The files of sessions elsewhere in which a turn began.
+        self._begun: set[str] = set()
         self._regroup = False
         self._loop: asyncio.AbstractEventLoop | None = None
 
@@ -77,10 +95,15 @@ class Watcher:
         state = self._listener.state
         state.follows = {lasting_path(path): how for path, how in state.follows.items()}
         for path in state.follows:
-            self._hear(path)
+            heard = self._hear(path)
+            if (told := state.told_elsewhere.get(path)) and not heard.runs:
+                heard.baseline, heard.far = Baseline.from_dict(told), True
+                self._touch(path)
+        add_ear(self._engine, self)
         self._engine._answerers.append(self._questions.takes)
 
     def stop(self) -> None:
+        remove_ear(self._engine, self)
         if self._questions.takes in self._engine._answerers:
             self._engine._answerers.remove(self._questions.takes)
         stores = self._engine._session_stores
@@ -96,29 +119,58 @@ class Watcher:
 
     # Which sessions
 
-    def follow(self, path: str, *, always: bool) -> None:
-        """Hear from the session with that file, from what it does next."""
+    def follow(
+        self, path: str, *, always: bool, view: SessionView | None = None
+    ) -> None:
+        """Hear from the session with that file, from what it does next.
+
+        ``view`` shows it as it is now; without one it is looked for on this computer.
+        """
         path = lasting_path(path)
         if not path or path == lasting_path(self._listener.state.session_path):
             return
         follows = self._listener.state.follows
         if always or path not in follows:
             follows[path] = ALWAYS if always else ONCE
-        self._hear(path)
+        self._hear(path, view)
 
     def unfollow(self, path: str) -> None:
         path = lasting_path(path)
         self._listener.state.follows.pop(path, None)
+        self._listener.state.told_elsewhere.pop(path, None)
         self._heard.pop(path, None)
 
-    def _hear(self, path: str) -> None:
+    def _hear(self, path: str, view: SessionView | None = None) -> _Heard:
         if path in self._heard:
-            return
+            return self._heard[path]
         heard = self._heard[path] = _Heard()
-        session_id = self._session_of(path)
-        if session_id is not None:
-            heard.baseline.take(self._members(session_id))
-            heard.runs, heard.title = True, running(self._service).get(session_id, "")
+        if view is None:
+            view = next(iter(running_here(self._engine, [path]).values()), None)
+        if view is not None:
+            heard.baseline.take(view.members)
+            self._seen(path, heard, view)
+        return heard
+
+    def _seen(self, path: str, heard: _Heard, view: SessionView) -> None:
+        """Note what a running session looks like and what was told of it."""
+        heard.runs, heard.title, heard.far = True, view.title, view.far
+        if path in self._listener.state.follows:
+            told = self._listener.state.told_elsewhere
+            if view.far:
+                told[path] = heard.baseline.to_dict()
+            else:
+                told.pop(path, None)
+
+    def heard_elsewhere(self, paths: Collection[str] | None, *, began: bool) -> None:
+        """A turn began, or something else happened, in sessions on other machines."""
+        if paths is None:
+            paths = [path for path, heard in self._heard.items() if heard.far]
+        for path in self._heard.keys() & set(paths):
+            if began:
+                self._begun.add(path)
+                self._touched()
+            else:
+                self._touch(path)
 
     # What comes in, from any thread
 
@@ -175,9 +227,11 @@ class Watcher:
         pause = min(settings.collect_seconds * 2 ** min(over, 20), longest)
         return max(pause, SHORTEST_PAUSE_S)
 
-    def own_sessions(self) -> list[str]:
+    async def own_sessions(self) -> list[SessionView]:
         """The running sessions that are its own: its home and those it started."""
-        return [sid for sid in self._engine._session_stores if self._is_own_start(sid)]
+        own = self._listener.id
+        views = await sessions(self._service)
+        return [view for view in views if view.started_by.get("id") == own]
 
     # What becomes of it
 
@@ -187,18 +241,21 @@ class Watcher:
         closing = self._questions.next_due()
         if closing is not None:
             times.append(closing)
-        if self._regroup or self._joined:
+        if self._regroup or self._joined or self._begun:
             times.append(self._now())
         return min(times, default=None)
 
     async def read(self) -> list[dict[str, Any]]:
         """The news of every session whose pause is over; closes old questions."""
         joined, self._joined = self._joined, set()
+        begun, self._begun = self._begun, set()
         if self._engine._shutting_down:
             self._regroup = False
             return []
         for session_id in joined:
             await ungate(self._service, session_id)
+        for path in begun:
+            await self._ungate_elsewhere(path)
         news = []
         if self._regroup:
             self._regroup = False
@@ -208,24 +265,52 @@ class Watcher:
             if heard.due is None or heard.due > self._now():
                 continue
             heard.due = None
-            news += self._read_one(path, heard)
+            try:
+                view = await self._view_of(path)
+            except ConflictError:
+                heard.due = self._now() + ASK_AGAIN_S
+                continue
+            if self._heard.get(path) is not heard:
+                continue
+            if view is not None:
+                news += self._read_one(path, heard, view)
+            elif heard.far and heard.runs:
+                by_user = await asyncio.to_thread(_user_stopped, path)
+                news.append(self._stopped(path, heard, by_user=by_user))
         return news
 
-    def read_now(self, path: str) -> list[dict[str, Any]]:
-        """The news of one session it hears from, without waiting for its pause."""
-        heard = self._heard.get(lasting_path(path))
-        return self._read_one(lasting_path(path), heard) if heard is not None else []
-
-    def _read_one(self, path: str, heard: _Heard) -> list[dict[str, Any]]:
-        session_id = self._session_of(path)
-        if session_id is None:
-            return []
-        found = read_session(
-            self._service,
-            session_id,
-            heard.baseline,
-            self._listener.settings.quote_chars,
+    async def _view_of(self, path: str) -> SessionView | None:
+        """The running session of a file with its last answers; None for none."""
+        quote = self._listener.settings.quote_chars
+        found = await sessions(
+            self._service, only=[path], exchanges=1, limit=quote, sure=True
         )
+        return found[0] if found else None
+
+    async def _ungate_elsewhere(self, path: str) -> None:
+        """Have nothing wait for an approval in a session of its own on a worker."""
+        try:
+            view = await self._view_of(path)
+            if view and view.started_by.get("id") == self._listener.id:
+                mark = view.started_by
+                await link.ask(self._engine, "ungate", path=path, mark=mark)
+        except Exception as exc:  # noqa: BLE001 - it then asks, as for its user
+            logger.warning("Approval gate not looked at", path=path, error=str(exc))
+
+    def read_now(self, view: SessionView) -> list[dict[str, Any]]:
+        """The news of one session it hears from, without waiting for its pause."""
+        heard = self._heard.get(view.path)
+        return self._read_one(view.path, heard, view) if heard is not None else []
+
+    def _read_one(
+        self, path: str, heard: _Heard, view: SessionView
+    ) -> list[dict[str, Any]]:
+        if view.path != path:
+            path = self._move(path, view.path)
+            heard = self._heard.get(path, heard)
+        found = read_session(view, heard.baseline, self._listener.settings.quote_chars)
+        self._questions.note(view, self._now())
+        self._seen(path, heard, view)
         for entry in found:
             entry.update(at=self._now(), path=path)
             if entry["wake"]:
@@ -237,27 +322,53 @@ class Watcher:
                 self.unfollow(path)
         return found
 
+    def _move(self, path: str, place: str) -> str:
+        """Follow a session under the file that it goes on in; that file."""
+        follows, heard = self._listener.state.follows, self._heard[path]
+        how = follows.get(path)
+        self.unfollow(path)
+        if how is not None and place != lasting_path(self._listener.state.session_path):
+            if place not in follows or how == ALWAYS:
+                follows[place] = how
+            self._heard.setdefault(place, heard)
+        return place
+
+    def _stopped(
+        self, path: str, heard: _Heard, *, by_user: bool = True
+    ) -> dict[str, Any]:
+        """The news that a session does not run any more, for the user stopped it or not."""
+        heard.runs, heard.due = False, None
+        if self._listener.state.follows.get(path) == ONCE:
+            self.unfollow(path)
+        return {
+            "kind": "stopped" if by_user else "gone",
+            "wake": not by_user,
+            "text": "",
+            "session": normalize_session_stem(Path(path)),
+            "title": heard.title,
+            "at": self._now(),
+            "path": path,
+        }
+
     def _look_at_graphs(self) -> list[dict[str, Any]]:
         """Follow creatures through merges and splits; tell which sessions stopped."""
         stopped = []
         for path, heard in list(self._heard.items()):
-            session_id = self._session_of(path)
-            if session_id is not None:
-                heard.runs = True
-                heard.title = running(self._service).get(session_id, heard.title)
+            view = next(iter(running_here(self._engine, [path]).values()), None)
+            if view is not None:
+                heard.runs, heard.title = True, view.title
             moved = self._follow_moved(path, heard)
-            if session_id is not None or not heard.runs:
+            if view is not None or not heard.runs:
                 continue
-            heard.runs, heard.due = False, None
             if moved:
+                heard.runs, heard.due = False, None
                 self.unfollow(path)
-                continue
-            entry = {"kind": "stopped", "wake": False, "text": ""}
-            entry["session"] = normalize_session_stem(Path(path))
-            entry |= {"title": heard.title, "at": self._now(), "path": path}
-            stopped.append(entry)
-            if self._listener.state.follows.get(path) == ONCE:
-                self.unfollow(path)
+            elif link.reaches_others(self._engine):
+                # It may go on elsewhere; the host is asked when the pause is over.
+                heard.far = True
+                self._touch(path)
+            else:
+                stopped.append(self._stopped(path, heard))
         return stopped
 
     def _follow_moved(self, path: str, heard: _Heard) -> bool:
@@ -285,12 +396,19 @@ class Watcher:
                 return session_id
         return None
 
-    def _members(self, session_id: str) -> list[Any]:
-        return [c for c in self._engine.list_creatures() if c.graph_id == session_id]
-
     def _is_own_start(self, session_id: str) -> bool:
         store = self._engine._session_stores.get(session_id)
         return store is not None and started_by(store).get("id") == self._listener.id
+
+
+def _user_stopped(path: str) -> bool:
+    """Whether the user stopped a session elsewhere, by the copy here (blocking)."""
+    try:
+        meta = read_session_meta(current_file(path), keys=(LIFECYCLE_KEY,))
+    except Exception as exc:  # noqa: BLE001 - the copy may be gone with its session
+        logger.info("why a session ended is not known", path=path, error=str(exc))
+        return True
+    return stop_reason(read_lifecycle(meta)) == STOP_USER
 
 
 __all__ = ["ALWAYS", "ONCE", "Watcher"]

@@ -1,6 +1,7 @@
 """Find what a manager means by a word: a session, a creature, a channel."""
 
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -9,18 +10,28 @@ from kohakuterrarium.errors import (
     ConflictError,
     InvalidRequestError,
     NotFoundError,
+    SessionDamagedError,
 )
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.session.files import lasting_path, same_session
+from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.machines import TEAM_KEY, is_of_worker
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.views import (
+    Member,
+    SessionView,
+    meant,
+    sessions,
+    with_file,
+)
+from kohakuterrarium.studio.node.sessions.handles import session_listings
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
 )
-from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 
 
@@ -28,16 +39,15 @@ from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 class Target:
     """A running session, and the creature or channel in it that was named."""
 
-    session_id: str
-    # What the session is called in every answer; see :func:`session_name`.
-    name: str = ""
-    creature: Any = None
+    view: SessionView
+    member: Member | None = None
     channel: str = ""
 
 
 def running(service: Any) -> dict[str, str]:
-    """Every running session of this engine: id and name."""
-    return {s.session_id: s.name for s in lifecycle.list_sessions(service)}
+    """Every session that runs in this engine: id and name."""
+    engine = as_engine(service)
+    return {one.session_id: one.name for one in session_listings(engine)}
 
 
 def session_path(service: Any, session_id: str) -> str:
@@ -76,27 +86,6 @@ def main_creature(service: Any, session_id: str) -> Any:
     return next((c for c in creatures if c.creature_id == lead), creatures[0])
 
 
-def find_running(service: Any, name: str) -> str | None:
-    """The id of the running session called ``name``; an unclear name is refused."""
-    sessions = running(service)
-    if name in sessions:
-        return name
-    for session_id in sessions:
-        if session_name(service, session_id) == name:
-            return session_id
-    wanted = name.casefold()
-    found = [sid for sid, shown in sessions.items() if shown.casefold() == wanted]
-    if len(found) > 1:
-        raise InvalidRequestError(
-            f"{len(found)} sessions are called {name!r}, name one by id: "
-            + ", ".join(session_name(service, sid) for sid in found)
-        )
-    if found:
-        return found[0]
-    creature = as_engine(service)._creatures.get(name)
-    return creature.graph_id if creature is not None else None
-
-
 def split_address(text: str) -> tuple[str, str]:
     """``session/creature`` and ``session/#channel`` as their two parts."""
     session, _, rest = text.strip().partition("/")
@@ -126,51 +115,65 @@ class Targets:
         self._reach = reach
         self._resuming = asyncio.Lock()
 
-    async def resolve(self, address: str) -> Target:
-        """The target of ``address`` in a running session; a saved one is resumed."""
-        session, rest = split_address(address)
-        session_id = find_running(self._service, session)
-        if session_id is None:
-            session_id = await self.bring_back(session)
-        shown = session_name(self._service, session_id)
-        if rest.startswith("#"):
-            return Target(session_id, shown, channel=rest[1:])
-        if not rest:
-            return Target(session_id, shown, main_creature(self._service, session_id))
-        try:
-            creature = find_addressed(self._service, session_id, rest)
-        except KeyError as exc:
-            names = ", ".join(c.name for c in members(self._service, session_id))
-            raise NotFoundError(
-                f"No creature {rest!r} in {shown}; there are: {names}"
-            ) from exc
-        return Target(session_id, shown, creature)
+    async def resolve(
+        self, address: str, views: Sequence[SessionView] | None = None
+    ) -> Target:
+        """The target of ``address`` in a running session; a saved one is resumed.
 
-    async def bring_back(self, name: str) -> str:
-        """Resume the saved session ``name``; its id. Two calls at once resume once."""
+        ``views`` are the running sessions where the caller has just asked for them.
+        """
+        session, rest = split_address(address)
+        if views is None:
+            views = await sessions(self._service)
+        view = meant(views, session)
+        if view is None:
+            view = await self.bring_back(session)
+        if rest.startswith("#"):
+            return Target(view, channel=rest[1:])
+        return Target(view, view.member(rest) if rest else view.lead)
+
+    async def bring_back(self, name: str) -> SessionView:
+        """Resume the saved session ``name``. Two calls at once resume once."""
         async with self._resuming:
-            session_id = find_running(self._service, name)
-            if session_id is not None:
-                return session_id
+            views = await sessions(self._service, sure=True)
+            if (view := meant(views, name)) is not None:
+                return view
             path = await saved_file(self._reach, name)
             if path is None:
                 raise NotFoundError(
                     f"No session is called {name!r}. kt_look shows them all"
                 )
-            for running_id in running(self._service):
-                if same_session(session_path(self._service, running_id) or ".", path):
-                    return running_id
+            if (view := with_file(views, path)) is not None:
+                return view
+            if await self._belongs_elsewhere(path):
+                engine = as_engine(self._service)
+                await link.ask(engine, "resume", link.RESUME_SECONDS, path=str(path))
+                views = await sessions(self._service, sure=True)
+                view = with_file(views, path) or meant(views, name)
+                if view is None:
+                    raise ConflictError(f"{name} was resumed, but does not run now")
+                return view
             try:
                 session = await resume_session(self._service, path)
+            except SessionDamagedError:
+                raise
             except ConflictError as exc:
                 raise ConflictError(f"{name} is open somewhere else: {exc}") from exc
-            return session.session_id
+            found = await sessions(self._service, only=[session.session_id])
+            return found[0]
+
+    async def _belongs_elsewhere(self, path: Path) -> bool:
+        """Whether other machines have a part in this saved session."""
+        if not link.reaches_others(as_engine(self._service)):
+            return False
+        keys = ("on_node", TEAM_KEY)
+        meta = await asyncio.to_thread(read_session_meta, path, keys=keys)
+        return is_of_worker(meta) or bool(meta.get(TEAM_KEY))
 
 
 __all__ = [
     "Target",
     "Targets",
-    "find_running",
     "main_creature",
     "members",
     "running",

@@ -155,6 +155,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "대화의 이미지가 없을 때 처리 방법(묻지 않음)",
         "Was geschieht, wenn Bilder des Gesprächs fehlen, ohne Rückfrage",
     ),
+    "Go on on this computer with a session that another machine has (default: it goes on there, through the running KT)": (
+        "在這台電腦上繼續另一台機器上的工作階段（預設：透過執行中的 KT 在那台機器上繼續）",
+        "在这台电脑上继续另一台机器上的会话（默认：通过运行中的 KT 在那台机器上继续）",
+        "別のマシンにあるセッションをこのコンピューターで続けます（既定: 動いている KT を通してそのマシンで続けます）",
+        "다른 기기에 있는 세션을 이 컴퓨터에서 이어 갑니다 (기본값: 실행 중인 KT를 통해 그 기기에서 이어 감)",
+        "Eine Sitzung, die auf einem anderen Rechner liegt, auf diesem Computer fortsetzen (Standard: sie geht dort weiter, über das laufende KT)",
+    ),
     "Resume the most recent session": (
         "繼續最近的工作階段",
         "继续最近的会话",
@@ -169,12 +176,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "어디서 대화할지. ktui: 지난번 그대로, cli와 plain: 터미널 내용 안에, tui: 전체 화면. 터미널이 없으면 plain이나 생략 시 표준 입력을 읽고 끝나면 종료합니다.",
         "Wo du mit ihr sprichst. ktui: wie zuletzt; cli und plain: im laufenden Terminal; tui: Vollbild. Ohne Terminal lesen plain und keine Angabe die Standardeingabe und enden danach.",
     ),
-    "Id of the running session; without it you choose": (
-        "執行中工作階段的代號；不寫就讓你選",
-        "运行中会话的代号；不写就让你选",
-        "動いているセッションの ID。省略すると選べます",
-        "실행 중인 세션의 ID. 생략하면 고릅니다",
-        "Kennung der laufenden Sitzung; ohne Angabe wählst du",
+    "Name or id of the running session; without it you choose": (
+        "執行中工作階段的名稱或代號；不寫就讓你選",
+        "运行中会话的名称或代号；不写就让你选",
+        "動いているセッションの名前か ID。省略すると選べます",
+        "실행 중인 세션의 이름이나 ID. 생략하면 고릅니다",
+        "Name oder Kennung der laufenden Sitzung; ohne Angabe wählst du",
     ),
     "Address of the KT server (default: the one of kt serve)": (
         "KT 伺服器的位址（預設：kt serve 的那一個）",

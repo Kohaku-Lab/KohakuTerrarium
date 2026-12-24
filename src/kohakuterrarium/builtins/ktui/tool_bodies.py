@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
+from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.format import one_line, result_summary
 from kohakuterrarium.builtins.ktui.words import say
@@ -81,9 +82,14 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
 
 
 def tool_summary(
-    name: str, args: Any, output: str, place: "MediaPlace | None" = None
+    name: str,
+    args: Any,
+    output: str,
+    place: "MediaPlace | None" = None,
+    limit: int = 80,
 ) -> str:
-    """What the folded cell of a finished call says; its title names the receiver."""
+    """What the folded cell of a finished call says in ``limit`` columns; its title names
+    the receiver."""
     if name == "canvas" and _made_pearl(args, output):
         if place is not None and place.server:
             return say("to see it: {url}", url=place.server)
@@ -91,9 +97,10 @@ def tool_summary(
     if name in SENDS and isinstance(args, dict) and args.get("message"):
         message, note = str(args["message"]), _sent(output).get("note")
         if note:
-            return f"{one_line(message, 40)} · {one_line(str(note), 50)}"
-        return one_line(message, 80)
-    return result_summary(output)
+            said = one_line(str(note), limit // 2)
+            return f"{one_line(message, limit - cell_len(said) - 3)} · {said}"
+        return one_line(message, limit)
+    return result_summary(output, limit)
 
 
 def _made_pearl(args: Any, output: str) -> bool:

@@ -204,6 +204,18 @@ describe("ModelEditor", () => {
     expect(wrapper.emitted("save")[0][0].max_context).toBe(1500000)
   })
 
+  it.each([
+    ["codex", ["reasoning_effort", "service_tier"], ["reasoning_effort", "service_tier"]],
+    ["gateway", ["max_output", "temperature", "service_tier"], ["temperature", "service_tier"]],
+    ["of a package", undefined, ["temperature", "reasoning_effort", "service_tier"]],
+  ])("shows only the fields that the provider %s sends", async (name, model_fields, shown) => {
+    const backends = [{ name, backend_type: "openai", model_fields }]
+    const preset = { ...USER, provider: name }
+    const wrapper = await mountEditor({ preset, mode: "edit", backends }, true)
+    const fields = ["temperature", "reasoning_effort", "service_tier"]
+    expect(fields.filter((one) => wrapper.find(`[data-field="${one}"]`).exists())).toEqual(shown)
+  })
+
   it("shows no window hint or warning when the window is unknown", () => {
     const wrapper = mountEditor({
       preset: { ...USER, max_context: 5000000, context_window: null },

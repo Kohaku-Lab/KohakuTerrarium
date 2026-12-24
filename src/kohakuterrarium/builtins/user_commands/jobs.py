@@ -35,8 +35,5 @@ class JobsCommand(BaseUserCommand):
             return UserCommandResult(output=say("No running jobs"))
         lines = []
         for job in jobs:
-            jid = getattr(job, "job_id", "") or getattr(job, "id", "")
-            name = getattr(job, "name", "") or getattr(job, "tool_name", "?")
-            kind = getattr(job, "kind", "tool")
-            lines.append(f"  {kind:<8} {name:<24} {jid}")
+            lines.append(f"  {job.job_type.value:<8} {job.type_name:<24} {job.job_id}")
         return UserCommandResult(output="\n".join([say("Running jobs:"), *lines]))

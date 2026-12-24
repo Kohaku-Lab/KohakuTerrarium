@@ -113,7 +113,7 @@ async def test_a_change_holds_at_once_and_is_stored(life, ruby):
     assert ruby.next().at == MONDAY + 12 * HOUR
     assert ruby.folder.load().name == "Rubin"
     await life.pass_time(2 * 3600)
-    assert "You are Rubin, a Gems" in life.minds.prompts[-1]
+    assert "You are Rubin, a Gems" in life.minds.read[-1]
 
 
 async def test_one_process_at_a_time_lets_it_live(life, ruby):

@@ -81,9 +81,9 @@ def set_cli(field: str | None, value: str | None) -> int:
         return 1
     apply = to_run("kt config drive apply", "'")
     print(
-        f"saved (revision {saved.settings.revision}). Run "
-        f"{apply} or "
-        "restart the running server to apply."
+        f"saved (revision {saved.settings.revision}). A running server takes it "
+        "with Apply in Settings or when it starts again; "
+        f"{apply} checks it."
     )
     if saved.durability is ds.SaveDurability.FILE_ONLY:
         print(
@@ -97,8 +97,8 @@ def apply_cli() -> int:
     """Validate that the saved settings resolve; report live-apply expectation.
 
     The CLI owns no running engine, so a successful resolve is reported as
-    ``restart_required`` for any running server; the file takes effect on the
-    next engine start.
+    ``restart_required`` for any running server, also when they switch the runtime
+    off; the file takes effect on the next engine start.
     """
     try:
         spec = ds.resolve_runtime()
@@ -106,7 +106,10 @@ def apply_cli() -> int:
         print(f"rejected: {exc}")
         return 1
     if not spec.config.enabled:
-        print("applied_live: Drive runtime is disabled in settings.")
+        print(
+            "restart_required: the Drive runtime is off in the settings; a running "
+            "server ends it on restart."
+        )
         return 0
     names = sorted(r.name for r in spec.registrations) if spec.registrations else []
     print(

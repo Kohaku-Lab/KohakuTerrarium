@@ -399,6 +399,36 @@ describe("driveSettings store", () => {
     expect(store.parseError).toContain("malformed")
   })
 
+  it("keeps an edit made while the save was on its way as unsaved", async () => {
+    mockLoad()
+    const store = useDriveSettingsStore()
+    await store.load()
+    store.setRuntimeEnabled(true)
+    let answer
+    driveSettingsAPI.save.mockReturnValue(new Promise((done) => (answer = done)))
+    const saving = store.save()
+    store.toggleRegistration("goal", true)
+    answer({ revision: "v2" })
+    await saving
+    expect(store.draft.registrations.goal.enabled).toBe(true)
+    expect(store.dirty).toBe(true)
+  })
+
+  it("shows the machine chosen last when an earlier one answers after it", async () => {
+    mockLoad()
+    const store = useDriveSettingsStore()
+    let late
+    const slow = new Promise((done) => (late = done))
+    driveSettingsAPI.getConfig.mockImplementation((node) =>
+      node === "slow" ? slow : Promise.resolve({ settings: _settings(), revision: node }),
+    )
+    const first = store.setNode("slow")
+    await store.setNode("quick")
+    late({ settings: _settings({}, { enabled: true }), revision: "slow" })
+    await first
+    expect([store.savedRevision, store.runtimeEnabled]).toEqual(["quick", false])
+  })
+
   it("setNode reloads for a different node", async () => {
     mockLoad()
     const store = useDriveSettingsStore()

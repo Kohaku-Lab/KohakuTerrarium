@@ -23,7 +23,7 @@ from kohakuterrarium.core.config.check.wording import (
     told_with,
     wrong_kind,
 )
-from kohakuterrarium.core.config.files import with_found_files
+from kohakuterrarium.core.config.files import CONFIG_NAMES, with_found_files
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.merge import (
     merge_configs as _merge_configs,
@@ -92,7 +92,7 @@ def _load_toml(path: Path) -> dict[str, Any]:
 
 def _find_config_file(agent_path: Path) -> Path | None:
     """Find config file in agent folder."""
-    for name in ["config.yaml", "config.yml", "config.json", "config.toml"]:
+    for name in CONFIG_NAMES:
         path = agent_path / name
         if path.exists():
             return path
@@ -283,7 +283,7 @@ def _parse_input_config(data: dict[str, Any] | None) -> InputConfig:
         type=data.get("type", "cli"),
         module=data.get("module"),
         class_name=data.get("class"),
-        prompt=data.get("prompt", "> "),
+        prompt=data.get("prompt"),
         options=_options(data, reserved),
     )
 
@@ -577,14 +577,12 @@ def _construct_agent_config(
             "api_key_env", config_data.get("api_key_env", "")
         ),
         base_url=controller_data.get("base_url", config_data.get("base_url", "")),
-        temperature=controller_data.get(
-            "temperature", config_data.get("temperature", 0.7)
-        ),
+        temperature=controller_data.get("temperature", config_data.get("temperature")),
         max_tokens=controller_data.get(
             "max_tokens", config_data.get("max_tokens", None)
         ),
         reasoning_effort=controller_data.get(
-            "reasoning_effort", config_data.get("reasoning_effort", "medium")
+            "reasoning_effort", config_data.get("reasoning_effort")
         ),
         service_tier=controller_data.get(
             "service_tier", config_data.get("service_tier", None)

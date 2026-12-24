@@ -156,7 +156,7 @@ about word counts, prefer the `wordcount` tool.
 ## Step 4: Run and try it
 
 ```bash
-kt run creatures/tutorial-creature --mode cli
+kt ui creatures/tutorial-creature
 ```
 
 Prompt it:

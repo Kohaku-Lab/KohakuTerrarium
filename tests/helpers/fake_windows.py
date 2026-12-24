@@ -60,6 +60,8 @@ class FakeApi:
     files: dict[int, str] = field(default_factory=dict)
     # the part of a window that gets the keys, and the parts that are gone
     parts: dict[int, int] = field(default_factory=dict)
+    # where the page of a program that is a browser underneath lies in its window
+    pages: dict[int, tuple[int, int, int, int]] = field(default_factory=dict)
     gone_parts: set[int] = field(default_factory=set)
     began: dict[int, float] = field(default_factory=dict)
 
@@ -147,6 +149,9 @@ class FakeApi:
 
     def owner(self, window):
         return self.there[window].owner
+
+    def page_box(self, window):
+        return self.pages.get(window)
 
     def is_enabled(self, window):
         return self.there[window].enabled
@@ -263,6 +268,38 @@ class FakeDriver:
             return None
         there = self.api.there[window]
         return Image.new("RGB", there.box[2:], there.colour)
+
+
+@dataclass
+class FakePage:
+    """Notes what it is told; ``fault`` is raised instead."""
+
+    told: list[tuple[Any, ...]] = field(default_factory=list)
+    words: list[tuple[str, float, float, float, float]] = field(default_factory=list)
+    fault: Exception | None = None
+
+    def __getattr__(self, name):
+        async def tell(*values):
+            if self.fault:
+                raise self.fault
+            self.told.append((name, *values))
+
+        return tell
+
+    async def pieces(self):
+        return self.words
+
+
+@dataclass
+class FakeEntrances:
+    """Windows with a page that takes orders."""
+
+    api: FakeApi
+    pages: dict[int, FakePage] = field(default_factory=dict)
+
+    async def page_at(self, window, process, title):
+        box = self.api.page_box(window)
+        return (self.pages[window], box) if window in self.pages and box else None
 
 
 @dataclass

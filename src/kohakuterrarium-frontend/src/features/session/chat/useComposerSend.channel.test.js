@@ -11,6 +11,7 @@ vi.mock("element-plus", async (importOriginal) => ({
 import { ElMessage } from "element-plus"
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { terrariumAPI } from "@/platform/api/api"
 import { draftKeyFor } from "./drafts"
 import { useComposerSend } from "./useComposerSend"
 
@@ -96,4 +97,36 @@ it("gives it back to its channel when another one is open", async () => {
   chat.activeTab = "ch:tasks"
   await nextTick()
   expect(composer.inputText.value).toBe("first")
+})
+
+it("keeps the id of what is sent again after no answer, and gives new text another", async () => {
+  chat._instanceId = chat._instanceGraphId = "one"
+  const post = vi.spyOn(terrariumAPI, "sendToChannel")
+  const say = async (text, outcome) => {
+    if (outcome) post.mockRejectedValueOnce(outcome)
+    else post.mockResolvedValueOnce({ message_id: "m" })
+    composer.inputText.value = text
+    await composer.send()
+    await flushPromises()
+    return post.mock.lastCall.at(-1)
+  }
+  const lost = Object.assign(new Error("timeout"), { code: "ECONNABORTED" })
+  const refused = Object.assign(new Error("no"), { response: { status: 409 } })
+
+  const first = await say("hello", lost)
+  expect(composer.inputText.value).toBe("hello")
+  expect(await say("hello", lost)).toBe(first)
+  expect(await say("hello")).toBe(first)
+  // Said once more, on purpose.
+  const second = await say("hello", lost)
+  expect(second).not.toBe(first)
+  // Emptied and written again.
+  composer.inputText.value = ""
+  await nextTick()
+  const third = await say("hello", lost)
+  expect(third).not.toBe(second)
+  // Another text, and one that the server refused.
+  const fourth = await say("hello all", refused)
+  expect(fourth).not.toBe(third)
+  expect(await say("hello all")).not.toBe(fourth)
 })
