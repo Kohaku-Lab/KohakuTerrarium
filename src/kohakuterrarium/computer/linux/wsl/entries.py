@@ -33,7 +33,11 @@ def distributions() -> Iterator[dict[str, object]]:
     """What Windows has written down about each distribution of this user."""
     if winreg is None:
         return
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, LIST) as listed:
+    try:
+        listed = winreg.OpenKey(winreg.HKEY_CURRENT_USER, LIST)
+    except FileNotFoundError:  # WSL was never used by this user
+        return
+    with listed:
         for number in range(winreg.QueryInfoKey(listed)[0]):
             with winreg.OpenKey(listed, winreg.EnumKey(listed, number)) as one:
                 values = range(winreg.QueryInfoKey(one)[1])
