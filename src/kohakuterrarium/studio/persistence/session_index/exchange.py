@@ -16,6 +16,7 @@ from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.modules.output.questions.model import without_address
 from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 from kohakuterrarium.session.run_state import RUN_PREFIX
+from kohakuterrarium.stickers.marks import without_marks
 
 QUOTE_LIMIT = 400
 _SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
@@ -60,6 +61,11 @@ def prompt_text(content: Any, limit: int = 200) -> str:
     """The bounded text of a prompt, without who sent it, where it came from and
     the running jobs listed before it."""
     return _said(flatten_text(content, sys.maxsize))[:limit]
+
+
+def naming_text(content: Any, limit: int = 200) -> str:
+    """The words of a prompt that may name its session: a sticker is none."""
+    return without_marks(prompt_text(content, sys.maxsize))[:limit]
 
 
 def _said(text: str) -> str:
@@ -126,7 +132,7 @@ def first_prompt(messages: list | None, limit: int = 200) -> str:
     """The first prompt with words that these messages still have."""
     for message in messages or []:
         if is_user_prompt(message):
-            if text := prompt_text(message.get("content"), limit):
+            if text := naming_text(message.get("content"), limit):
                 return text
     return ""
 

@@ -667,6 +667,16 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=rail-new-session]").click()
         page.locator("[data-test=new-config-path-input]").fill(str(creature))
         page.locator("[data-test=new-submit]").click()
+        # In a new chat the message box stands in the middle; the stickers over it are whole.
+        page.locator("[data-test=stickers-open]:visible").click(timeout=SHOWN)
+        stickers = page.locator("[data-test=stickers]")
+        stickers.wait_for(timeout=SHOWN)
+        assert stickers.evaluate(
+            """one => { const { left, top, width } = one.getBoundingClientRect()
+            return one.contains(document.elementFromPoint(left + width / 2, top + 3)) }"""
+        ), "the panel of the stickers is cut at the top"
+        page.keyboard.press("Escape")
+        stickers.wait_for(state="detached", timeout=SOON)
         Image.new("RGB", (40, 30), "orange").save(tmp_path / "plan.png")
         attach = page.locator("input[type=file][accept='image/*']").last
         attach.set_input_files(tmp_path / "plan.png")

@@ -10,8 +10,8 @@ from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     first_prompt,
     messages_of,
+    naming_text,
     primary_agent,
-    prompt_text,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,7 +37,7 @@ def first_said(
         if messages is None or _is_compacted(messages):
             for event in events(agent):
                 if isinstance(event, dict) and event.get("type") == "user_input":
-                    if text := prompt_text(event.get("content"), limit):
+                    if text := naming_text(event.get("content"), limit):
                         return text
         return first_prompt(messages, limit)
     except Exception as exc:  # noqa: BLE001 - a session without a name is listed too
