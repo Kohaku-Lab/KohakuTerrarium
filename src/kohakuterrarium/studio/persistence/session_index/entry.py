@@ -59,7 +59,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 10 has the team a session names.
 # Version 11 finds words by their beginning, and Chinese, Japanese and Korean
 # ones inside a sentence.
-SCHEMA_VERSION = 11
+# Version 12 has the latest exchange of sessions that ran on another machine.
+SCHEMA_VERSION = 12
 
 
 def starter_name(meta: dict[str, Any]) -> str:

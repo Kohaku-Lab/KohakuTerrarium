@@ -162,6 +162,10 @@ def test_a_conversation_that_went_on_at_both_ends_is_one(tmp_path, restarted, pr
             wait_until_sync(lambda: chat.shown() == asked, what="the question")
             cable.pull()
             wait_until_sync(lambda: not connected(), what="the desk to be away")
+            history = server.get(f"/api/sessions/{chat.session_id}/exchanges")
+            assert [one["user"] for one in history["exchanges"]] == [asked[0], asked[2]]
+            [row] = server.get("/api/sessions", refresh="true")["sessions"]
+            assert (row["turn_count"], row["last_user"]) == (2, asked[2])
             server.post(f"/api/sessions/{chat.session_id}/resume", {"on_node": "_host"})
             chat.say("Go on here")
             wait_until_sync(
