@@ -6,6 +6,7 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
@@ -2112,6 +2113,7 @@ class TestKtuiWorkflow:
         monkeypatch.setattr(guests, "LOOKS_EVERY", 0.2)
         monkeypatch.setattr(ktui_remote, "POLL_SECONDS", 0.3)
         slow = ScriptEntry("one moment " * 12, delay_per_chunk=0.3)
+        ending = ScriptEntry("nearly " * 24, match="ends soon", delay_per_chunk=0.3)
         script = [
             ScriptEntry("served answer", match="hello"),
             ScriptEntry("served again"),
@@ -2122,6 +2124,7 @@ class TestKtuiWorkflow:
             ScriptEntry("all of it"),
             ScriptEntry("you said blue"),
             ScriptEntry("said while away", match="meanwhile"),
+            ending,
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
             ScriptEntry("it was stopped"),
@@ -2182,7 +2185,7 @@ class TestKtuiWorkflow:
                 timeout=30,
             ).json()
             story = self._attached(
-                url, created["session_id"], tmp_path, slow, monkeypatch
+                url, created["session_id"], tmp_path, slow, ending, monkeypatch
             )
             asyncio.run(story)
         finally:
@@ -2192,7 +2195,13 @@ class TestKtuiWorkflow:
             set_service(None)
 
     async def _attached(
-        self, url: str, session_id: str, tmp_path: Path, slow: ScriptEntry, monkeypatch
+        self,
+        url: str,
+        session_id: str,
+        tmp_path: Path,
+        slow: ScriptEntry,
+        ending: ScriptEntry,
+        monkeypatch,
     ) -> None:
         app = App(
             backend="test",
@@ -2298,6 +2307,27 @@ class TestKtuiWorkflow:
         assert once == [1, 1, 3]
         assert shell.focused.view.doc is shown and "served again" not in screen()
 
+        # a turn that ends after the list was read and before the link is open is over here
+        await _type(app, "this ends soon")
+        await _until(lambda: "nearly" in screen(), "the reply begun")
+        members = f"/api/sessions/active/{session_id}/creatures"
+        connect = ktui_remote.ws_connect
+
+        @contextlib.asynccontextmanager
+        async def late(*args, **kwargs):
+            ending.delay_per_chunk = 0
+            while (await session.get(members))[0]["turn"]["state"] == "running":
+                await asyncio.sleep(0.05)
+            async with connect(*args, **kwargs) as ws:
+                yield ws
+
+        monkeypatch.setattr(ktui_remote, "ws_connect", late)
+        redrawn.clear()
+        await session.drop()
+        await _until(lambda: bool(redrawn) and session.connected, "the late link")
+        monkeypatch.setattr(ktui_remote, "ws_connect", connect)
+        await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
+
         # nor is anything drawn twice when a creature joins; one that is gone cannot be
         # written to, and what was typed stands in the input box again
         bob = tmp_path / "bob"
@@ -2307,7 +2337,6 @@ class TestKtuiWorkflow:
             alone.replace("alice", "bob"), encoding="utf-8"
         )
         redrawn.clear()
-        members = f"/api/sessions/active/{session_id}/creatures"
         await session.post(members, {"name": "bob", "config_path": str(bob)})
         await _until(lambda: "bob" in _left(app), "bob")
         await _until(lambda: bool(redrawn) and session.connected, "the new members")
