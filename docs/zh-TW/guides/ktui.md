@@ -152,7 +152,7 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 
 ## 語言
 
-ktui 使用這台電腦的語言。要選另一種，請到設定頁面的**外觀** → **語言**：English、繁體中文、简体中文、日本語、Deutsch 或 한국어。
+ktui 使用[這台電腦的語言](../reference/builtins.md#使用者命令)。要選另一種，請到設定頁面的**外觀** → **語言**：English、繁體中文、简体中文、日本語、Deutsch 或 한국어。
 整個畫面立刻改變，名稱與網頁相同。
 
 ## 存在哪裡

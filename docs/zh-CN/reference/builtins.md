@@ -347,8 +347,9 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你正在对话的生物。插件与包会加入更多，
 例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#命令) 也有自己的命令。
 
-命令以网页界面的语言回答；在终端里则用电脑的语言（`LC_ALL`、`LC_MESSAGES`、`LANG`）：英文、繁体中文、
-简体中文、日文、德文或韩文。设置 `LC_ALL=en_US.UTF-8` 就会以英文回答。
+命令以网页界面的语言回答；在终端里则用电脑的语言：英文、繁体中文、简体中文、日文、德文或韩文。
+先看 `LC_ALL`、`LC_MESSAGES`、`LANG`，再看 Windows 或 macOS 的显示语言；显示语言不在这六种之内时，
+看地区设置的语言，都没有就用英文。设置 `LC_ALL=en_US.UTF-8` 就会以英文回答。
 
 | 命令 | 别名 | 用途 |
 |---|---|---|

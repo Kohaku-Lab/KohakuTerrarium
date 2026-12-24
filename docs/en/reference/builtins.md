@@ -468,9 +468,11 @@ Slash commands, in `src/kohakuterrarium/builtins/user_commands/`. They act on th
 creature you are talking to. Plugins and packages add more, such as
 [`/goal`](../guides/goal.md); [ktui](../guides/ktui.md#commands) has some of its own.
 
-They answer in the language of the web page, or in a terminal in that of the computer
-(`LC_ALL`, `LC_MESSAGES`, `LANG`): English, Traditional and Simplified Chinese,
-Japanese, German or Korean. `LC_ALL=en_US.UTF-8` gives English answers.
+They answer in the language of the web page, or in a terminal in that of the computer:
+English, Traditional and Simplified Chinese, Japanese, German or Korean. What `LC_ALL`,
+`LC_MESSAGES` or `LANG` says comes first, then the display language of Windows or macOS,
+and if that is none of the six, the language of the region; else it is English.
+`LC_ALL=en_US.UTF-8` gives English answers.
 
 | Command | Aliases | Purpose |
 |---|---|---|
