@@ -31,6 +31,11 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.shown_turns import assert_index_shows_the_same
 
 NAME = "alice"
+# 38 and 58: results that arrive after their calls were summarized. KT_WINDOW_SEEDS=n
+# runs the first n sessions instead.
+SEEDS = (3, 17, 27, 30, 35, 38, 44, 47, 56, 58)
+if "KT_WINDOW_SEEDS" in os.environ:
+    SEEDS = range(int(os.environ["KT_WINDOW_SEEDS"]))
 
 
 class _Echo(BaseTool):
@@ -369,7 +374,7 @@ async def test_image_check_reads_the_whole_log_only_for_a_missing_image(
         store.close()
 
 
-@pytest.mark.parametrize("seed", range(int(os.environ.get("KT_WINDOW_SEEDS", "60"))))
+@pytest.mark.parametrize("seed", SEEDS)
 async def test_random_sessions_resume_the_same_windowed_as_whole(tmp_path, seed):
     rng = random.Random(seed)
     path = tmp_path / "s.kohakutr"

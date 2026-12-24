@@ -1,31 +1,21 @@
-"""Unit tests for :mod:`kohakuterrarium.session.resume.announce`."""
+"""A resume that writes a new file says so before it starts."""
 
-import kohakuterrarium.session.resume.announce as announce_mod
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium.session.resume.announce import announce_migration_if_needed
+from tests.helpers.session_formats import store_whole
 
 
-class TestAnnounceMigration:
-    def test_no_candidates_silent(self, monkeypatch, tmp_path, capsys):
-        monkeypatch.setattr(announce_mod, "discover_versions", lambda p: [])
-        announce_mod.announce_migration_if_needed(tmp_path / "x.kohakutr")
-        out = capsys.readouterr()
-        assert "upgrading" not in out.out
-
-    def test_already_latest_silent(self, monkeypatch, tmp_path, capsys):
-        monkeypatch.setattr(
-            announce_mod,
-            "discover_versions",
-            lambda p: [(announce_mod.MAX_SUPPORTED_VERSION, p)],
-        )
-        announce_mod.announce_migration_if_needed(tmp_path / "x.kohakutr")
-        out = capsys.readouterr()
-        assert "upgrading" not in out.out
-
-    def test_outdated_prints(self, monkeypatch, tmp_path, capsys):
-        p_old = tmp_path / "x.v1.kohakutr"
-        p_new = tmp_path / "x.v2.kohakutr"
-        monkeypatch.setattr(announce_mod, "discover_versions", lambda p: [(1, p_old)])
-        monkeypatch.setattr(announce_mod, "MAX_SUPPORTED_VERSION", 2)
-        monkeypatch.setattr(announce_mod, "path_for_version", lambda p, v: p_new)
-        announce_mod.announce_migration_if_needed(p_old)
-        out = capsys.readouterr()
-        assert "upgrading" in out.out
+@pytest.mark.parametrize("old", [False, True])
+def test_only_a_file_of_an_older_format_is_announced(store, capsys, old):
+    store.init_meta("s", "agent", "", "", ["alice"])
+    store.close()
+    if old:
+        store_whole(store.path)
+    announce_migration_if_needed(Path(store.path))
+    announced = capsys.readouterr().out
+    assert ("s.kohakutr -> s.kohakutr-v4" in announced) is old
+    announce_migration_if_needed(Path(f"{store.path}-missing"))
+    assert capsys.readouterr().out == ""

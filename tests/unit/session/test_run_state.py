@@ -4,7 +4,6 @@ import json
 import subprocess
 import sys
 import textwrap
-import time
 
 import pytest
 
@@ -195,7 +194,7 @@ async def test_session_output_keeps_the_shutdown_record_through_teardown(store):
 
 
 _CHILD = textwrap.dedent("""
-    import sys, time
+    import sys
     import kohakuterrarium.session.run_state as rs
     from kohakuterrarium.session.store import SessionStore
     store = SessionStore(sys.argv[1])
@@ -209,24 +208,20 @@ _CHILD = textwrap.dedent("""
     """)
 
 
-@pytest.mark.parametrize("kill_after", [0.6, 1.2])
-def test_a_hard_killed_writer_never_loses_an_acknowledged_record(tmp_path, kill_after):
+@pytest.mark.parametrize("records", [1, 300])
+def test_a_hard_killed_writer_never_loses_an_acknowledged_record(tmp_path, records):
     path = str(tmp_path / "kill.kohakutr")
     proc = subprocess.Popen(
         [sys.executable, "-c", _CHILD, path], stdout=subprocess.PIPE, text=True
     )
     acked = 0
-    deadline = time.monotonic() + kill_after
-    while time.monotonic() < deadline:
-        line = proc.stdout.readline()
-        if line.strip().isdigit():
-            acked = int(line)
-    proc.kill()
-    proc.wait()
     for line in proc.stdout:
         if line.strip().isdigit():
             acked = int(line)
-    assert acked > 0
+        if acked == records:
+            proc.kill()
+    proc.wait()
+    assert acked >= records
     store = SessionStore(path)
     try:
         record = rs.read_run(store, "alice")

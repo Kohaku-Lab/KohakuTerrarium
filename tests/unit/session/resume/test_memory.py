@@ -9,13 +9,6 @@ from kohakuterrarium.session.store import SessionStore
 from tests.helpers.pearl_agents import RecordedAgent
 
 
-@pytest.fixture
-def store(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    yield store
-    store.close()
-
-
 def _restored(store) -> Scratchpad:
     pad = Scratchpad()
     restore_scratchpad(store, "alice", pad)

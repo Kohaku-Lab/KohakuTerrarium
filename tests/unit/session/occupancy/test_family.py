@@ -1,4 +1,4 @@
-"""Conventional session family identities participate in mutation admission."""
+"""Whoever changes a file beside a session holds the session too."""
 
 import os
 
@@ -11,6 +11,17 @@ from kohakuterrarium.session.occupancy.family import (
     family_identities,
 )
 from kohakuterrarium.session.occupancy.gate import GATE, ResourceReleaseError, try_fast
+
+HELD = "legacy_enrolled"
+UNCERTAIN = "legacy_release_uncertain"
+
+
+def refusal(path):
+    return try_fast(path, eligible=True).reason
+
+
+def registered(*paths):
+    return [GATE.snapshot(path).registered for path in paths]
 
 
 @pytest.mark.parametrize(
@@ -27,19 +38,18 @@ from kohakuterrarium.session.occupancy.gate import GATE, ResourceReleaseError, t
         ".drives.split-intent.json.tmp",
     ],
 )
-@pytest.mark.parametrize("version", ["", ".v2"])
-def test_sidecar_enrolls_exact_and_owner(tmp_path, suffix, version):
-    owner = tmp_path / ("session.kohakutr" + version)
-    sidecar = owner.with_name(owner.name + suffix)
-    lease = acquire_family([sidecar], "test")
+@pytest.mark.parametrize("version", ["", ".v2", "-v4"])
+def test_a_sidecar_holds_its_session_as_well(tmp_path, suffix, version):
+    owner = tmp_path / f"s.kohakutr{version}"
+    sidecar = tmp_path / f"{owner.name}{suffix}"
+    lease = acquire_family([sidecar, sidecar], "test")
     try:
-        assert try_fast(owner, eligible=True).reason == "legacy_enrolled"
-        assert try_fast(sidecar, eligible=True).reason == "legacy_enrolled"
+        assert refusal(owner) == refusal(sidecar) == HELD
         assert GATE.snapshot(owner).legacy_active == 1
     finally:
         lease.finish(source_released=True)
-    assert not GATE.snapshot(owner).registered
-    assert not GATE.snapshot(sidecar).registered
+        lease.finish(source_released=True)
+    assert registered(owner, sidecar) == [False, False]
 
 
 @pytest.mark.parametrize(
@@ -52,35 +62,20 @@ def test_sidecar_enrolls_exact_and_owner(tmp_path, suffix, version):
         "x.kohakutr.drives-extra",
     ],
 )
-def test_unrecognized_suffix_does_not_infer_owner(tmp_path, name):
+def test_another_name_stands_for_itself(tmp_path, name):
     path = tmp_path / name
     assert family_identities([path]) == (os.path.normcase(str(path.resolve())),)
 
 
-def test_duplicates_and_versions_remain_distinct(tmp_path):
-    main = tmp_path / "x.kohakutr"
-    version = tmp_path / "x.kohakutr.v2"
-    lease = acquire_family([main, main, version, str(version) + "-wal"], "test")
-    try:
-        assert GATE.snapshot(main).legacy_active == 1
-        assert GATE.snapshot(version).legacy_active == 1
-    finally:
-        lease.finish(source_released=True)
-        lease.finish(source_released=True)
-    assert not GATE.snapshot(main).registered
-    assert not GATE.snapshot(version).registered
-
-
-def test_failed_later_admission_releases_earlier(tmp_path):
+def test_a_file_that_cannot_be_had_gives_the_others_back(tmp_path):
     first, last = tmp_path / "a.kohakutr", tmp_path / "z.kohakutr"
-    fast = try_fast(last, eligible=True).lease
-    fast.finish(source_released=False)
+    try_fast(last, eligible=True).lease.finish(source_released=False)
     with pytest.raises(ResourceReleaseError):
         acquire_family([last, first], "test")
-    assert not GATE.snapshot(first).registered
+    assert registered(first) == [False]
 
 
-def test_ledger_allocation_failure_releases_new_and_previous(tmp_path, monkeypatch):
+def test_a_lease_that_cannot_be_kept_is_given_back(tmp_path, monkeypatch):
     paths = [tmp_path / "a.kohakutr", tmp_path / "z.kohakutr"]
 
     class FailSecond(list):
@@ -97,24 +92,20 @@ def test_ledger_allocation_failure_releases_new_and_previous(tmp_path, monkeypat
     monkeypatch.setattr(family_module, "FamilyLease", FailingFamily)
     with pytest.raises(MemoryError, match="tracking failed"):
         acquire_family(paths, "test")
-    for path in paths:
-        assert not GATE.snapshot(path).registered
+    assert registered(*paths) == [False, False]
 
 
-def test_uncertain_close_retains_every_alias(tmp_path):
-    main = tmp_path / "x.kohakutr"
-    sidecar = str(main) + "-wal"
+def test_a_file_that_may_be_open_stays_taken_with_its_session(tmp_path):
+    owner, sidecar = tmp_path / "x.kohakutr", tmp_path / "x.kohakutr-wal"
     lease = acquire_family([sidecar], "test")
     lease.finish(source_released=False)
     lease.finish(source_released=True)
-    for path in (main, sidecar):
-        assert try_fast(path, eligible=True).reason == "legacy_release_uncertain"
+    assert refusal(owner) == refusal(sidecar) == UNCERTAIN
 
 
-def test_sidecar_symlink_enrolls_lexical_and_resolved_owners(tmp_path):
-    real = tmp_path / "real.kohakutr-wal"
+def test_a_link_holds_the_session_at_both_ends(tmp_path):
+    real, alias = tmp_path / "real.kohakutr-wal", tmp_path / "alias.kohakutr-wal"
     real.touch()
-    alias = tmp_path / "alias.kohakutr-wal"
     try:
         alias.symlink_to(real)
     except OSError:
@@ -122,6 +113,6 @@ def test_sidecar_symlink_enrolls_lexical_and_resolved_owners(tmp_path):
     lease = acquire_family([alias], "test")
     try:
         for path in (tmp_path / "real.kohakutr", tmp_path / "alias.kohakutr", real):
-            assert try_fast(path, eligible=True).reason == "legacy_enrolled"
+            assert refusal(path) == HELD
     finally:
         lease.finish(source_released=True)
