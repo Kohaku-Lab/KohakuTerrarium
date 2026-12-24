@@ -154,6 +154,24 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
     s.wrapper.unmount()
   })
 
+  it("lets go of a view that moved up on its own before the event of it arrives", async () => {
+    const s = setup()
+    const el = fakeViewport()
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 6; i += 1) await settle()
+    el.scrollTop = 1600
+    s.viewport.handlers.onScroll()
+    // The browser moves the view on between the event and the next frame.
+    el.scrollTop = 1575
+    await settle()
+    s.viewport.handlers.onScroll()
+    await settle()
+    s.chat.messagesByTab.lead.push({ id: 2, role: "assistant", content: "more" })
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1575)
+    s.wrapper.unmount()
+  })
+
   it("lets a finger that drags up slowly go, and follows again once back near the end", async () => {
     const s = setup()
     const el = fakeViewport()
@@ -230,6 +248,27 @@ describe("useTranscriptViewport and rows that grow once in view", () => {
     expect(el.scrollTop).toBe(1633)
     expect(s.viewport.isNearBottom.value).toBe(true)
     s.wrapper.unmount()
+  })
+
+  const key = (init) => new KeyboardEvent("keydown", { bubbles: true, ...init })
+  it.each([
+    ["the scroll bar", (view) => view.dispatchEvent(new Event("pointerdown", { bubbles: true }))],
+    ["a finger", (view) => view.dispatchEvent(new Event("touchstart", { bubbles: true }))],
+    ["a key after a click in the text", () => document.body.dispatchEvent(key({ key: "ArrowUp" }))],
+    ["shift and space", () => document.body.dispatchEvent(key({ key: " ", shiftKey: true }))],
+  ])("leaves the view where %s moved it while rows grow", async (_, act) => {
+    const s = setup()
+    const element = document.body.appendChild(document.createElement("div"))
+    const el = growingViewport(33, { up: 12, onMove: () => s.viewport.handlers.onScroll() })
+    el.contains = (node) => node === element
+    s.viewport.handlers.onViewportReady(el)
+    await nextTick()
+    act(element)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1588)
+    expect(s.viewport.isNearBottom.value).toBe(false)
+    s.wrapper.unmount()
+    element.remove()
   })
 
   it("lets a reader who scrolls up in the meantime go", async () => {
@@ -566,8 +605,9 @@ describe("useTranscriptViewport width changes", () => {
     const { el, resize } = watchedViewport({ top: 0, height: 100 })
     s.viewport.handlers.onViewportReady(el)
     await settle()
-    el.scrollTop = 1500
     for (let i = 0; i < 6; i += 1) await settle()
+    // The text that flows anew moves the view with it.
+    el.scrollTop = 1500
     resize(500)
     expect(el.scrollTop).toBe(2000)
     // Rows above the view had a guessed height; the narrower ones are taller once drawn.
