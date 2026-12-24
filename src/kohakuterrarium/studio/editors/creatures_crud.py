@@ -20,6 +20,7 @@ from kohakuterrarium.studio.editors.yaml.creature import (
     merge_yaml_text,
     save_creature_merged,
 )
+from kohakuterrarium.utils.file.atomic import replace_file
 
 
 def scaffold_creature(
@@ -160,7 +161,7 @@ def rename_creature(
     if target != creature_dir:
         if target.exists() and not target.samefile(creature_dir):
             raise FileExistsError(f"There is a creature {new_name} already")
-        creature_dir.rename(target)
+        replace_file(creature_dir, target)
     patch = {"name": new_name}
     if description:
         patch["description"] = description
