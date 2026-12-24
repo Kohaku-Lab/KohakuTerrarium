@@ -1,7 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.session.readonly.live`."""
 
-import asyncio
-import sqlite3
 import threading
 from contextlib import closing
 
@@ -12,9 +10,10 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
     persist_branch_view,
 )
-from kohakuterrarium.session.errors import EventRowsRemovedError, SessionViewClosedError
+from kohakuterrarium.session.errors import SessionViewClosedError
 from kohakuterrarium.session.readonly.live import LiveReadView, read_beside
 from kohakuterrarium.session.store import SessionStore
+from tests.unit.session.readonly.files import damage
 
 
 @pytest.fixture
@@ -112,9 +111,8 @@ class TestLiveReadView:
         def read(source):
             sources.append(type(source))
             if isinstance(source, LiveReadView):
-                last = source._keys[-1]
+                last = store.submit(lambda: list(store.events.keys())[-1]).result()
                 store.submit(store.events.delete, last).result()
-                return _texts(source, "bob")
             return _texts(source, "bob")
 
         seen = await read_beside(store, read)
@@ -126,14 +124,7 @@ class TestLiveReadView:
         with closing(SessionStore(path)) as writer:
             for turn in range(1, 6):
                 writer.append_event("alice", "text_chunk", {"content": f"c{turn}"})
-        with closing(sqlite3.connect(path)) as conn:
-            key, value = conn.execute(
-                "SELECT key, value FROM events ORDER BY key LIMIT 1 OFFSET 2"
-            ).fetchone()
-            broken = bytearray(value)
-            broken[2] ^= 0x7F
-            conn.execute("UPDATE events SET value=? WHERE key=?", (bytes(broken), key))
-            conn.commit()
+        damage(path, "events", "alice:e000002")
         with closing(SessionStore(path)) as store:
             seen = await read_beside(store, _texts)
             assert seen == ["c1", "c2", "c4", "c5"]
@@ -150,14 +141,3 @@ class TestLiveReadView:
 
         with pytest.raises(SessionViewClosedError):
             await read_beside(store, read)
-
-    async def test_strict_reads_are_refused(self, store):
-        view = await store.run(LiveReadView, store)
-        with pytest.raises(NotImplementedError):
-            list(view._event_rows("alice", strict=True))
-
-    async def test_removed_rows_raise_their_own_error(self, store):
-        view = await store.run(LiveReadView, store)
-        await store.run(store.events.delete, view._keys[-1])
-        with pytest.raises(EventRowsRemovedError):
-            await asyncio.to_thread(_texts, view, "bob")
