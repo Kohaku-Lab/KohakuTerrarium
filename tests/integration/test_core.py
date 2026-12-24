@@ -1488,7 +1488,12 @@ async def _exercise_settled_media_history(tmp_path):
                 for m in agent.controller.conversation.to_messages()
                 if "settled caption" in str(m["content"])
             ]
-            assert stored["content"][1:] == expected[1:3]
+            picture, file = stored["content"][1:]
+            assert picture == expected[1]
+            kept = session_media_path(
+                file["file"]["path"], session_path=Path(agent.session_store.path)
+            )
+            assert kept.read_bytes() == b"SETTLED_FILE"
 
         async with Terrarium(session_dir=settled_dir) as engine:
             node = await engine.add_creature(

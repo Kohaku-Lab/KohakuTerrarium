@@ -11,12 +11,13 @@ concerns stay at the top level.
 | Path                  | Responsibility                                                                                           |
 | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `agent/`              | `Agent`, assembled from per-concern mixins (`assembly.py`); `turn/`, `tools/`, `history/`; see `agent/README.md` |
-| `controller/`         | `controller` (`Controller`: LLM conversation loop + event queue), `context`, `messages`, `metrics`, `plugins`, `recovery`, `inline_upload` |
+| `controller/`         | `controller` (`Controller`: LLM conversation loop + event queue), `context`, `messages`, `metrics`, `plugins`, `recovery` |
 | `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `old_pictures`, `sanitize`, `snapshot`, `branch`, `continuation`, `media`, `source`, `locator`, `settled_identity`, `settled_refresh`, `context_snapshot`, `pinned` |
 | `compact/`            | `manager` (`CompactManager`: when a compaction begins, and the one that runs), `round` (one from start to end), `window`, `splice`, `writing`; see `compact/README.md` |
 | `config/`             | `load` (`load_agent_config` / `build_agent_config`), `types` (`AgentConfig`, …), `merge`, `serde`, `resolve` |
 | `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
 | `tools/`              | `dispatch` (pre-dispatch policy), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context` |
+| `given/`              | `part` (what a model gets of a file), `files` (pictures and files kept with the session), `reader` (`GivenFiles`: puts them into a request), `unseen` (pictures for a model that sees none) |
 | `known_files/`        | `record` (`KnownFiles`: files a conversation named, also after compaction), `reading` (paths in text), `handover` (the line about files below a task or message) |
 | `ways.py`             | By which way a message came, told to the creature when it changes                                        |
 | `events.py`           | `TriggerEvent`, `EventType`, constructors (`create_tool_complete_event`, …)                              |
