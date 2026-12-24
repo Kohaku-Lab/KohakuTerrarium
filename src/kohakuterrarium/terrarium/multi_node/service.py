@@ -68,7 +68,10 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
-from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
+from kohakuterrarium.terrarium.multi_node.group.settle import (
+    change_one_machine,
+    join_channels,
+)
 from kohakuterrarium.terrarium.multi_node.joining import wire_from_elsewhere
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -676,7 +679,7 @@ class MultiNodeTerrariumService(
                 raise KeyError(receiver_id)
             async with one_name(self, sender_id, receiver_id, into=into):
                 if sender_home != receiver_home:
-                    return await cross_node_connect(
+                    connected = await cross_node_connect(
                         self,
                         sender_id,
                         receiver_id,
@@ -684,6 +687,11 @@ class MultiNodeTerrariumService(
                         receiver_home,
                         channel,
                     )
+                    # Others of the team may be on the same channel.
+                    team = self._record.team_of(self, connected.graph_id)
+                    if len(team) > 2:
+                        await join_channels(self, team)
+                    return connected
                 here = self.service_for(sender_home)
                 return await change_one_machine(
                     self,
