@@ -1,5 +1,9 @@
 /** A stage that shows creatures, channels and wires, and the glass around each connected group, with one level of water in all of it. */
-import { drawCreature } from '../../../art/creatures/index.mjs'
+import { createStage } from '../../../src/kohakuterrarium-frontend/src/features/looks/play/stage.js'
+import { pageData } from '../client/data.js'
+import { animal } from '../figures/animal.js'
+import { CAST } from '../figures/cast.mjs'
+import { Figure } from '../figures/figure.js'
 import { GROW, HOP } from './beats.js'
 import { bestSpot } from './bubble.js'
 import { glass } from './field.js'
@@ -21,8 +25,11 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const WAVE = 96
 /** How fast a creature gets to its new place. */
 const GLIDE = 2.6
-/** A creature is drawn larger than the circle that its edges end at. */
-const SPREAD = 2.45
+/** A figure is as wide as the circle that its edges end at, and leans on the card at the foot of it. */
+const WIDE = 2.12
+const FOOT = 0.98
+/** How many figures of one stage move at once. */
+const MOVING = 3
 /** From this radius on a creature is large. */
 const LARGE = 50
 /** A stage below this width has its places in a zigzag, and one place for what is said. */
@@ -47,6 +54,8 @@ export class World {
     this.gBeads = svg('g', 'w-beads', this.svg)
     this.gBodies = svg('g', 'w-bodies', this.svg)
     this.html = div('w-html', host)
+    this.figures = new Map()
+    this.turns = createStage(MOVING)
     this.reset()
     this.size()
   }
@@ -79,7 +88,7 @@ export class World {
     this.still = false
   }
 
-  /** Large creatures have larger names, small ones when asked; `lines` is the height of a name with its state. */
+  /** Large creatures have larger names, small ones when asked; `lines` is the height of a card. */
   letters() {
     const text = this.large ? 1.18 : 1
     this.lines = 42 * text
@@ -104,18 +113,19 @@ export class World {
 
   // ── structure ──────────────────────────────────────────────
 
-  /** `body` holds the parts of its config; `land` puts it on a piece of land; `flip` turns it to the left. */
-  creature(id, at, { from, home, body = {}, name = id, land = false, flip = false, state = 'idle' } = {}) {
+  /** `look` is one of `cast.mjs` unless it is given; `land` puts it on a piece of land. */
+  creature(id, at, { from, home, look = CAST[id], name = id, land = false, state = 'idle' } = {}) {
     if (this.nodes.has(id)) return this.move(id, at)
     const g = svg('g', 'body', this.gBodies)
-    svg('circle', 'ring', g).setAttribute('r', this.r + 6)
     const el = div('w-name', this.html, this.onTap ? 'button' : 'div')
-    el.innerHTML = `<b>${name}</b><span></span>`
+    el.innerHTML = `<span class="stand"><span><b>${name}</b><small><i class="dot-state"></i><span></span></small></span><span class="helpers"></span></span>`
     if (this.onTap) {
       el.type = 'button'
       el.addEventListener('click', () => this.onTap(id))
     }
-    const n = { id, kind: 'creature', at, g, el, body, flip, picture: svg('g', '', g), scale: 0, goal: 1, home: home ?? from ?? id, x: 0, y: 0 }
+    const n = { id, kind: 'creature', at, g, el, look, scale: 0, goal: 1, home: home ?? from ?? id, x: 0, y: 0 }
+    if (this.labels) n.figure = this.figure(n)
+    else this.face(n)
     this.nodes.set(id, n)
     if (land) n.land = this.shore()
     this.place(n, from)
@@ -133,25 +143,46 @@ export class World {
     return g
   }
 
-  /** Draws a creature anew, after its state or its parts changed. */
-  draws(n) {
-    const size = this.r * SPREAD
-    const picture = drawCreature(n.body, { size, state: n.state, flip: n.flip, part: this.labels ? 'whole' : 'head' })
-    n.picture.innerHTML = picture.replace('<svg ', `<svg x="${-size / 2}" y="${-size / 2}" `)
+  /** The figure of a creature; one that comes back after `reset` goes on where it was. */
+  figure(n) {
+    const key = `${n.id} ${n.look}`
+    if (!this.figures.has(key)) this.figures.set(key, new Figure(n.look, { stage: this.turns }))
+    const figure = this.figures.get(key)
+    figure.resize(this.r * WIDE)
+    n.el.prepend(figure.el)
+    return figure
   }
 
-  /** Draws every creature anew, after `r` changed. */
+  /** On a small stage a creature is a round face. */
+  face(n) {
+    const { color, face } = pageData.looks.girls[n.look]
+    const { r } = this
+    svg('circle', '', n.g).setAttribute('r', r)
+    n.g.lastChild.setAttribute('fill', color)
+    const picture = svg('image', 'face', n.g)
+    for (const [name, value] of Object.entries({ href: face, x: -r, y: -r, width: 2 * r, height: 2 * r })) picture.setAttribute(name, value)
+  }
+
+  /** Sizes every figure anew, after `r` changed. */
   redraw() {
-    for (const n of this.nodes.values()) if (n.kind === 'creature') this.draws(n)
+    for (const n of this.nodes.values()) n.figure?.resize(this.r * WIDE)
     this.still = false
   }
 
-  /** Changes the parts of a creature, such as the sub-agents beside it. */
-  parts(id, body) {
+  /** Figures that rest keep the picture they show. */
+  rest(value) {
+    if (this.resting === value) return
+    this.resting = value
+    for (const figure of this.figures.values()) figure.rest(value)
+  }
+
+  /** The animals on the card of a creature: its sub-agents, and its commands in the background. */
+  helpers(id, { subagents = 0, commands = 0 } = {}) {
     const n = this.nodes.get(id)
     if (!n) return
-    n.body = { ...n.body, ...body }
-    this.draws(n)
+    n.helpers = { subagents, commands }
+    n.el.querySelector('.helpers').replaceChildren(...Array(subagents).fill('axolotl').concat(Array(commands).fill('fish')).map((kind) => animal(kind, kind === 'fish' ? 20 : 24)))
+    this.still = false
   }
 
   channel(id, at, { name = `#${id}`, home, from, kind = 'channel' } = {}) {
@@ -194,8 +225,8 @@ export class World {
     if (n.state === state) return
     n.state = state
     n.el.dataset.state = state
-    this.draws(n)
-    n.el.lastChild.textContent = this.words[state] ?? state
+    n.figure?.act(state)
+    n.el.querySelector('small span').textContent = this.words[state] ?? state
     this.still = false
   }
 
@@ -320,10 +351,10 @@ export class World {
     this.still = !moving
   }
 
-  /** How far a creature extends in a direction: its body, or the name below it. */
+  /** How far a creature extends in a direction: its figure, or the card below it. */
   reach(ux, uy) {
     if (!this.labels || uy < 0.3) return this.r
-    return Math.max(this.r, Math.min((this.r + this.lines - 1) / uy, 36 / Math.max(Math.abs(ux), 1e-3)))
+    return Math.max(this.r, Math.min((this.r + this.lines - 1) / uy, 44 / Math.max(Math.abs(ux), 1e-3)))
   }
 
   /** The curve of an edge, cut where it meets its two ends. */
@@ -354,8 +385,8 @@ export class World {
       const at = `translate(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px)`
       if (n.kind === 'creature') {
         n.g.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${s.toFixed(3)})`)
-        n.el.style.transform = `${at} translate(-50%,${(-this.r).toFixed(0)}px)`
-        n.el.style.paddingTop = `${this.r * 2 + 5}px`
+        n.el.style.transform = `${at} translate(-50%,${((FOOT - WIDE) * this.r).toFixed(1)}px) scale(${s.toFixed(3)})`
+        n.el.style.transformOrigin = `50% ${(WIDE * this.r).toFixed(0)}px`
         n.el.style.opacity = s
         n.land?.setAttribute('transform', `translate(${n.x.toFixed(1)} ${(n.y + this.r * 1.02).toFixed(1)}) scale(${s.toFixed(3)})`)
       } else {

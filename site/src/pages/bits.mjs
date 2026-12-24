@@ -28,6 +28,9 @@ export const data = (value) => `<script type="application/json" id="page-data">$
 /** A config file; the lines that inherit are marked. */
 export const config = (text) => escape(text).replace(/^(\s*(?:- )?)(base_config|no_inherit)(:.*)$/gm, '$1<b>$2$3</b>')
 
+/** A creature that acts, with its name on the card it leans on. */
+export const actor = (figure, name, state = 'idle') => `<span class="actor" data-state="${state}">${figure}<span class="stand"><i class="dot-state"></i>${name}</span></span>`
+
 /** The end of a page: every page of the menu with `here` marked, then licence and maker. */
 export function foot(t, code, here) {
   const pages = MENU.map(([name, page]) => `<a href="/${code}${page}"${page === here ? ' aria-current="page"' : ''}>${t(name)}</a>`)

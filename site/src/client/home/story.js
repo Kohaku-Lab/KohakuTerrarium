@@ -2,8 +2,6 @@
 import { GROW, LOOK, along, change, says, scene, sends, wires } from '../../graph/beats.js'
 
 export const LEVEL = { wide: 0.42, own: 0.18, tall: 0.285 }
-const LEAD = { tools: 3, privileged: true }
-const WORKER = { tools: 18, triggers: 2 }
 
 /** Where everybody is: alone, with one creature more, and in line with a second jar. A wide stage reads as one row from left to right, a narrow one as a zigzag from the top left. */
 const ROW = 0.462
@@ -21,10 +19,10 @@ const TALL = { alone: { root: [0.2, 0.2], tasks: [0.6, 0.19], swe: [0.77, 0.43],
 /** Moves the team to its places in `spots`. */
 const gather = (w, spots) => ['root', 'tasks', 'swe', 'reviewer', 'feedback'].forEach((id) => w.move(id, spots[id]))
 
-const team = ({ alone, bends }, tall) => (w) => {
-  w.creature('root', alone.root, { body: LEAD, land: true })
-  w.creature('swe', alone.swe, { body: WORKER, flip: tall })
-  w.creature('reviewer', alone.reviewer, { body: WORKER, flip: !tall })
+const team = ({ alone, bends }) => (w) => {
+  w.creature('root', alone.root, { land: true })
+  w.creature('swe', alone.swe)
+  w.creature('reviewer', alone.reviewer)
   w.channel('tasks', alone.tasks)
   w.channel('feedback', alone.feedback)
   w.edge('root', 'tasks', 'send')
@@ -41,7 +39,7 @@ export function story(tall, t) {
   const state = (id, value) => (w) => w.state(id, value)
   return [
     scene(t('scene.work'), [
-      along((w) => { team(at, tall)(w); w.state('root', 'working') }, says('root', t('say.ask'), t('you'))),
+      along((w) => { team(at)(w); w.state('root', 'working') }, says('root', t('say.ask'), t('you'))),
       sends('root', 'tasks'),
       along((w) => { w.state('swe', 'working'); w.state('root', 'idle') }, wires('swe', 'reviewer')),
       along((w) => { w.state('reviewer', 'working'); w.state('swe', 'idle') }, says('reviewer', t('say.no'))),
@@ -52,14 +50,14 @@ export function story(tall, t) {
       along(state('swe', 'idle'), says('reviewer', t('say.more'))),
       change((w) => {
         gather(w, grown)
-        w.creature('tester', grown.tester, { from: 'reviewer', body: WORKER, flip: true })
+        w.creature('tester', grown.tester, { from: 'reviewer' })
         w.edge('reviewer', 'tester', 'parent', { bend: bends.child })
       }),
       change((w) => w.edge('tester', 'reviewer', 'wire', { bend: bends.answer }), GROW + 0.7),
     ], { call: 'group_add_node' }),
     scene(t('scene.leave'), [
-      change((w) => { w.state('tester', 'working'); w.state('reviewer', 'idle') }, 1.2),
-      says('tester', t('say.tested')),
+      change((w) => { w.state('tester', 'working'); w.helpers('tester', { commands: 1 }); w.state('reviewer', 'idle') }, 2.4),
+      along((w) => w.helpers('tester'), says('tester', t('say.tested'))),
       wires('tester', 'reviewer'),
       change((w) => { w.state('tester', 'idle'); w.state('reviewer', 'working') }, 1),
       change((w) => { w.move('tester', alone.reviewer); w.cut('tester'); gather(w, alone) }, GROW + LOOK),
@@ -67,8 +65,9 @@ export function story(tall, t) {
     scene(t('scene.join'), [
       change((w) => {
         gather(w, beside)
-        w.creature('researcher', beside.researcher, { body: { ...WORKER, subagents: 2 }, state: 'working', flip: tall })
-        w.creature('critic', beside.critic, { body: WORKER, flip: !tall })
+        w.creature('researcher', beside.researcher, { state: 'working' })
+        w.helpers('researcher', { subagents: 2 })
+        w.creature('critic', beside.critic)
         w.edge('researcher', 'critic', 'wire', { bend: bends.next })
       }, GROW + LOOK),
       change((w) => {
@@ -80,7 +79,7 @@ export function story(tall, t) {
       sends('reviewer', 'docs'),
     ], { call: 'group_channel wire' }),
     scene(t('scene.part'), [
-      says('researcher', t('say.rfc')),
+      along((w) => w.helpers('researcher'), says('researcher', t('say.rfc'))),
       sends('researcher', 'docs'),
       change((w) => w.cut('docs')),
       change((w) => { w.cut('researcher'); w.cut('critic'); gather(w, alone); w.state('reviewer', 'idle') }),

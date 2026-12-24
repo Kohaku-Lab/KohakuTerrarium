@@ -104,6 +104,7 @@ const pages = [
       "guides/chat-widgets.md",
       "guides/ui-extensions.md",
       "guides/desktop-app.md",
+      "guides/vscode.md",
       "guides/app-update.md",
     ],
     [

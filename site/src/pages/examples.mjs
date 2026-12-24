@@ -1,4 +1,6 @@
 import { replayOf } from '../data/replays.mjs'
+import { CAST } from '../figures/cast.mjs'
+import { looksOf } from '../figures/pictures.mjs'
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { command, data, escape, foot } from './bits.mjs'
@@ -29,12 +31,13 @@ function example([key, team], tape, t, code) {
 }
 
 /** The page of examples in one language: each with a large picture, who is in it, and how to start it. */
-export function examples({ code }) {
+export function examples({ code, asset }) {
   const t = wordsFor(code)
   const tapes = Object.fromEntries(Object.entries(teams).map(([key, { rec }]) => [key, replayOf(rec ?? key, code)]))
   const known = {
     words: wordList(code, ['state', 'group', 'you', 'play']),
     teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows }]) => [key, { who, rows, tape: tapes[key] }])),
+    looks: looksOf(asset, Object.values(teams).flatMap(({ who }) => who.map(({ id }) => CAST[id]))),
   }
   const html = `<div class="site examples"><header class="opening"><h1>${t('ex.h')}</h1><p class="lead">${t('ex.p')}</p><p class="small">${t('ex.pack')}</p></header>
 ${Object.entries(teams).map((entry) => example(entry, tapes[entry[0]], t, code)).join('\n')}

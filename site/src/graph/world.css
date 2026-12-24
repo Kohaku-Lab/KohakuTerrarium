@@ -90,15 +90,6 @@
   fill: var(--kg-ink-sapphire);
 }
 
-.ring {
-  fill: none;
-}
-
-.body.picked .ring {
-  stroke: var(--kg-mark-iolite);
-  stroke-width: 2.5;
-}
-
 .dot {
   fill: var(--kg-mark-aquamarine);
 }
@@ -111,35 +102,69 @@
   fill: var(--kg-mark-amber);
 }
 
+.face {
+  clip-path: circle();
+}
+
+/* A figure with its card. */
 .w-name {
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 12px;
+  display: grid;
+  justify-items: center;
   line-height: 1.25;
-  text-align: center;
-  white-space: nowrap;
 }
 
 button.w-name {
-  min-width: 44px;
   pointer-events: auto;
+  cursor: pointer;
+}
+
+.w-name .stand {
+  position: relative;
+  gap: 6px;
+  min-width: calc(var(--size, 60px) * 0.8);
+  height: calc(42px * var(--text, 1));
+  padding-block: 0;
+  justify-content: center;
+}
+
+.w-name .stand > span:first-child {
+  display: grid;
+  gap: 1px;
 }
 
 .w-name b {
-  display: block;
   font-size: calc(13px * var(--text, 1));
   font-weight: 600;
 }
 
-.w-name span {
-  display: block;
+.w-name small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--kg-ink-amber);
   font-size: calc(11.5px * var(--text, 1));
 }
 
-.w-name[data-state="working"] span {
+.w-name[data-state="working"] small {
   color: var(--kg-ink-aquamarine);
+}
+
+.w-name .helpers {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.w-name .helpers:empty {
+  display: none;
+}
+
+.w-name.picked .stand {
+  border-color: var(--kg-mark-iolite);
+  box-shadow: 0 0 0 1.5px var(--kg-mark-iolite);
 }
 
 .w-name.picked b {

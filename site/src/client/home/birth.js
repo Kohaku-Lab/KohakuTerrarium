@@ -12,7 +12,6 @@ tools:
     type: custom
     module: ./tools/term_check.py
     class: TermCheck`
-const GENERAL = { tools: 18, triggers: 2 }
 /** Widths of the bands on a strand: 20 tools and triggers, 8 other settings, the prompt. */
 const BASE = [...Array(20).fill(1), ...Array(8).fill(1.5), 2.6]
 const OWN = [2.6, 1.4]
@@ -48,13 +47,13 @@ export function birth(host) {
   let cues = []
   const start = () => {
     world.reset()
-    world.creature('translator', [0.5, 0.52], { body: GENERAL, state: 'working' })
+    world.creature('translator', [0.5, 0.52], { state: 'working' })
     cues = [
       [0.4, () => world.say('translator', t('birth.need'))],
       [need, () => world.hush()],
       [third, () => world.move('translator', [0.3, 0.42])],
       [third + GROW, () => {
-        world.creature('term-keeper', [0.68, 0.7], { from: 'translator', body: { ...GENERAL, tools: 19, own: { tools: 1 } } })
+        world.creature('term-keeper', [0.68, 0.7], { from: 'translator' })
         world.edge('translator', 'term-keeper', 'parent')
       }],
       [found, () => {
@@ -94,6 +93,7 @@ export function birth(host) {
   button.className = 'button'
   stage.append(button)
   const run = () => {
+    world.rest(!playing || held)
     if (frame || !visible || document.hidden || !playing || held) return
     let last = performance.now()
     const next = (now) => {

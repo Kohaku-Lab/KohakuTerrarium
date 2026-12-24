@@ -1,5 +1,7 @@
 import family from '../data/family.mjs'
 import printed from '../data/printed.json' with { type: 'json' }
+import { animal, EVERY, looksOf } from '../figures/pictures.mjs'
+import { gem, originOf } from '../figures/gems.mjs'
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { config, data, escape, foot } from './bits.mjs'
@@ -9,16 +11,24 @@ import { install } from './install.mjs'
 /** The lines of the shortest Python piece on the build page. */
 const asking = read('ask.py').split('\n').filter((line) => line.trim()).length
 const SCENES = ['work', 'spawn', 'join', 'part', 'leave']
-const KEY = ['idle', 'working', 'waiting', 'fish', 'channel', 'wire', 'jar']
+const KEY = ['idle', 'working', 'waiting', 'axolotl', 'fish', 'channel', 'wire', 'jar']
+const STATES = ['idle', 'working', 'waiting']
 /** Jobs of the page for developers that the front page names. */
 const STARTS = ['tool', 'two', 'service', 'http']
 const ORGANS = ['prompt', 'model', 'tools', 'triggers', 'subagents']
+const ORIGINS = { own: 'fam.own', both: 'fam.both', kept: 'fam.from', gone: 'fam.dropped' }
 const PACKAGES = [
   ['kt-voice-input', 'https://github.com/Koishi-Star/kt-voice-input', 'more.voice'],
   ['kt-claude-code', 'https://github.com/Kohaku-Lab/kt-claude-code', 'more.cc'],
 ]
 
-function hero(t, code) {
+/** The small picture in front of an entry of the legend. */
+function sign(name, asset) {
+  if (STATES.includes(name)) return `<i class="dot-state" data-state="${name}"></i>`
+  return ['axolotl', 'fish'].includes(name) ? animal(asset, name, name === 'fish' ? 18 : 22) : `<i class="k-${name}"></i>`
+}
+
+function hero(t, code, asset) {
   return `<section class="hero" aria-labelledby="hero-h">
 <header><h1 id="hero-h"><span>${t('home.h1.a')}</span>${code === 'en' ? ' ' : ''}<span>${t('home.h1.b')}</span></h1>
 <p>${t('home.lead')}</p></header>
@@ -27,7 +37,7 @@ ${install(t, code)}
 <div class="under"><div id="scenes" hidden></div>
 <div id="toy" hidden><button type="button" class="button" data-play></button><button type="button" class="button" data-on>${t('toy.on')}</button><button type="button" class="button" data-off>${t('toy.off')}</button><button type="button" class="button" data-add>${t('toy.add')}</button><button type="button" class="button" data-spawn disabled>${t('toy.spawn')}</button><p data-say aria-live="polite"></p></div>
 <noscript><p>${t('home.nojs')}</p><ol>${SCENES.map((name) => `<li>${t(`scene.${name}`)}</li>`).join('')}</ol></noscript></div>
-<ul class="key" id="key" aria-label="${plain(t('key.h'))}">${KEY.map((name) => `<li data-key="${name}">${t(`key.${name}`)}</li>`).join('')}</ul>
+<ul class="key" id="key" aria-label="${plain(t('key.h'))}">${KEY.map((name) => `<li data-key="${name}">${sign(name, asset)}${t(`key.${name}`)}</li>`).join('')}</ul>
 </section>`
 }
 
@@ -45,13 +55,12 @@ function developers(t, code) {
 <div>${source(read('ask.py').trimEnd(), 'python', plain(t('bench.code')))}<div class="printed"><h3>${t('bench.out')}</h3><pre tabindex="0">${escape(printed.jobs.ask.trim())}</pre></div></div></section>`
 }
 
-/** What one organ of a creature stands for, and where it comes from. */
-function organ(name, { base, parts, own = {} }, t) {
-  const count = parts[name]
-  const what = count === 0 ? t('fam.none.v') : t(`fam.${name}.v`, { n: count })
-  const alone = name === 'prompt' ? false : own[name] === true || own[name] === count
-  const origin = !base ? '' : own[name] ? t(alone ? 'fam.own' : 'fam.both', { base }) : t(count === 0 ? 'fam.dropped' : 'fam.from', { base })
-  return `<div${own[name] ? ' class="own"' : ''}><dt>${t(`fam.${name}`)}</dt><dd>${what}</dd><dd>${origin}</dd></div>`
+/** One part of a creature with its gem, and where it comes from. */
+function organ(name, creature, t) {
+  const { base, parts } = creature
+  const origin = originOf(name, creature)
+  const whose = !base ? '' : t(name === 'prompt' && origin === 'own' ? 'fam.both' : ORIGINS[origin], { base })
+  return `<div${['own', 'both'].includes(origin) ? ' class="own"' : ''}><dt>${gem(name, origin)}${t(`fam.${name}`, { n: parts[name] })}</dt><dd>${whose}</dd></div>`
 }
 
 function tree(t) {
@@ -73,12 +82,13 @@ const why = (t) => `<section class="why" aria-labelledby="why-h"><h2 id="why-h">
 const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['install', 'start', 'creature', 'team', 'build', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
 
 /** The front page in one language: the ways in, the living graph, the examples in short, a first piece of code, and how creatures evolve. */
-export function home({ code }) {
+export function home({ code, asset }) {
   const t = wordsFor(code)
   const known = {
     words: wordList(code, ['state', 'group', 'you', 'scene', 'say', 'toy', 'birth', 'play']),
     teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows }]) => [key, { who, rows }])),
+    looks: looksOf(asset, EVERY),
   }
-  const html = `<div class="site front">${hero(t, code)}${shelf(t, code)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
+  const html = `<div class="site front">${hero(t, code, asset)}${shelf(t, code)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
   return { route: '', title: plain(t('home.title')), description: plain(t('home.lead')), html, script: './client/home.js' }
 }

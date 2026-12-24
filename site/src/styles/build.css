@@ -5,7 +5,7 @@
 .build section > header {
   margin-bottom: 28px;
 }
-.build :is(.kc, .scene svg, .core svg) {
+.build .core .figure {
   display: block;
 }
 .go {
@@ -245,6 +245,16 @@
 .bead {
   fill: var(--kg-mark-aquamarine);
 }
+.life .card {
+  fill: var(--kg-card);
+  stroke: var(--kg-line-strong);
+}
+.life circle.working {
+  fill: var(--kg-mark-aquamarine);
+}
+.life circle.idle {
+  fill: var(--kg-mark-amber);
+}
 .pill rect {
   fill: color-mix(in oklab, var(--kg-mark-aquamarine) 24%, var(--kg-card));
 }
@@ -307,17 +317,26 @@
   position: relative;
   aspect-ratio: 860 / 545;
 }
-.plate > .kc {
+.body {
   position: absolute;
-  top: 1%;
-  left: 16%;
-  width: 68%;
-  height: auto;
+  bottom: 0;
+  left: 50%;
+  height: 90%;
+  aspect-ratio: 1;
+  translate: -50% 0;
 }
-.plate .kc :is(path, circle) {
-  transition:
-    fill 0.2s,
-    stroke 0.2s;
+.body > img:first-child {
+  width: 100%;
+  height: 100%;
+}
+.body .animal {
+  position: absolute;
+  top: 2%;
+  left: -7%;
+}
+.body .animal:last-child {
+  top: -10%;
+  left: 10%;
 }
 .leads {
   position: absolute;
@@ -333,14 +352,19 @@
   stroke-width: 1.4;
 }
 .leads circle {
-  fill: var(--kg-muted);
+  fill: var(--kg-text);
+  stroke: var(--kg-chrome);
+  stroke-width: 2;
 }
 .leads path.on {
   stroke: var(--kg-mark-iolite);
   stroke-width: 2.4;
 }
 .leads circle.on {
-  fill: var(--kg-mark-iolite);
+  r: 11px;
+  fill: color-mix(in oklab, var(--kg-mark-iolite) 45%, transparent);
+  stroke: var(--kg-mark-iolite);
+  stroke-width: 3;
 }
 .names button {
   position: absolute;
@@ -379,26 +403,6 @@
 }
 .names [aria-pressed="true"] b {
   color: var(--kg-ink-iolite);
-}
-.prints {
-  fill: var(--kg-line-strong);
-}
-[data-lit~="session"] .prints {
-  fill: var(--kg-mark-iolite);
-}
-[data-lit~="prompt"] .kc-body > .kc-skin,
-[data-lit~="prompt"] g > .kc-skin:not(.kc-fish .kc-skin),
-[data-lit~="tools"] .kc-body > .kc-fin,
-[data-lit~="memory"] .kc.kc .kc-belly,
-[data-lit~="output"] .kc.kc .kc-muzzle,
-[data-lit~="subagents"] .kc-fish path {
-  fill: var(--kg-mark-iolite) !important;
-}
-[data-lit~="input"] .kc-gill,
-[data-lit~="triggers"] .kc-feeler,
-[data-lit~="controller"] .kc-horn,
-[data-lit~="plugins"] .kc-leg {
-  stroke: var(--kg-mark-iolite) !important;
 }
 .about {
   display: flex;
@@ -455,8 +459,11 @@
 .kin figure {
   text-align: center;
 }
-.kin svg {
+.kin :is(.figure, .gems) {
   margin: auto;
+}
+.kin .gems {
+  margin-top: -2px;
 }
 .kin figcaption {
   color: var(--kg-text-2);
@@ -552,13 +559,6 @@ button ~ .kind {
   align-items: center;
   gap: 4px;
 }
-.scene figure {
-  text-align: center;
-}
-.scene figcaption {
-  color: var(--kg-text-2);
-  font: 13px var(--kg-font-mono);
-}
 .tag {
   margin-inline: 8px;
   padding: 3px 11px;
@@ -570,6 +570,15 @@ button ~ .kind {
 }
 .sheets .go {
   margin-top: 8px;
+}
+
+.actor {
+  display: grid;
+  justify-items: center;
+}
+.actor .stand {
+  padding-block: 3px;
+  font: 13px var(--kg-font-mono);
 }
 
 /* The sockets for one's own code. */
@@ -789,10 +798,13 @@ button ~ .kind {
   .plate {
     aspect-ratio: auto;
   }
-  .plate > .kc {
-    position: static;
-    width: min(100%, 400px);
-    margin: 0 auto;
+  .body {
+    position: relative;
+    left: 0;
+    width: min(76%, 320px);
+    height: auto;
+    margin: 0 0 0 auto;
+    translate: 0;
   }
   .leads {
     display: none;
@@ -852,7 +864,7 @@ button ~ .kind {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .build :is(.sign, .root path, .layer h2, .kc *) {
+  .build :is(.sign, .root path, .layer h2) {
     transition: none;
   }
   .bead {

@@ -1,8 +1,8 @@
-import { t } from '../data.js'
+import { CAST } from '../../figures/cast.mjs'
+import { pageData, t } from '../data.js'
 import { showOnly } from './key.js'
 import { settle } from './settle.js'
 
-const WORKER = { tools: 18, triggers: 2 }
 const CHANNELS = ['tasks', 'ideas', 'review', 'drafts', 'found', 'plans', 'asks', 'done']
 const CREATURES = ['writer', 'tester', 'planner', 'critic', 'watcher', 'editor']
 
@@ -26,6 +26,12 @@ export function toy(world, player, hands, story, legend, resize) {
   }
   const live = (id) => world.nodes.get(id).kind === 'creature' && world.nodes.get(id).goal > 0
   const sessions = () => world.components().filter((ids) => ids.some(live)).length
+  /** A look that nobody here has, as KT gives them out. */
+  const another = () => {
+    const taken = [...world.nodes.values()].map((node) => node.look).concat(CREATURES.map((name) => CAST[name]))
+    const free = Object.keys(pageData.looks.girls).filter((look) => !taken.includes(look))
+    return free[Math.floor(Math.random() * free.length)] ?? CAST.general
+  }
   const total = () => t('toy.count', { n: sessions() })
   const arrange = () => {
     settle(world)
@@ -36,6 +42,7 @@ export function toy(world, player, hands, story, legend, resize) {
     for (const name of ['off', 'add', 'spawn', 'say']) part(name).hidden = !on
     for (const name of ['on', 'play']) part(name).hidden = on
     player.free = on
+    player.tell()
   }
 
   const room = () => {
@@ -51,7 +58,7 @@ export function toy(world, player, hands, story, legend, resize) {
     count = 0
     show()
     const at = world.w < 640 ? [[0.25, 0.45], [0.75, 0.5], [0.3, 0.8]] : [[0.25, 0.55], [0.5, 0.65], [0.76, 0.55]]
-    ;['general', 'swe', 'researcher'].forEach((name, i) => world.creature(name, at[i], { body: WORKER }))
+    ;['general', 'swe', 'researcher'].forEach((name, i) => world.creature(name, at[i]))
     pick(null)
     say(t('toy.start'))
     arrange()
@@ -104,7 +111,7 @@ export function toy(world, player, hands, story, legend, resize) {
   part('add').addEventListener('click', () => {
     const id = CREATURES.find((name) => !world.nodes.has(name))
     if (!id) return say(t('toy.full'))
-    world.creature(id, [0.3 + Math.random() * 0.4, 0.6], { body: { tools: 4 + (id.length % 6), triggers: id.length % 3 } })
+    world.creature(id, [0.3 + Math.random() * 0.4, 0.6])
     say(t('toy.new', { id }), total())
     arrange()
   })
@@ -115,7 +122,7 @@ export function toy(world, player, hands, story, legend, resize) {
     if (!number) return say(t('toy.full'))
     const id = `${parent}-${number}`
     const { at } = world.nodes.get(parent)
-    world.creature(id, [at[0] + 0.06, at[1] + 0.12], { from: parent, body: WORKER })
+    world.creature(id, [at[0] + 0.06, at[1] + 0.12], { from: parent, look: another() })
     world.edge(parent, id, 'parent')
     say(t('toy.born', { parent, id }), total())
     pick(null)

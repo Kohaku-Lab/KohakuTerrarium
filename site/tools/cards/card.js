@@ -1,28 +1,27 @@
 /** Draws the card named in the address: `card.html?name=home&lang=zh-TW`. */
-import { drawCreature } from '../../../art/creatures/index.mjs'
-import { World } from '../../src/graph/world.js'
+import { animal, EVERY, looksOf } from '../../src/figures/pictures.mjs'
 import { wordsFor } from '../../src/words/index.mjs'
 
 const asked = new URLSearchParams(location.search)
 const code = asked.get('lang')
 const t = wordsFor(code)
 const stage = document.getElementById('stage')
+const asset = (path) => new URL(`../../src/${path}`, import.meta.url).href
 
-/** The jar of the front page, without the names below the creatures. */
-class Jar extends World {
-  reach() {
-    return this.r
-  }
-}
+const data = document.createElement('script')
+Object.assign(data, { id: 'page-data', type: 'application/json', textContent: JSON.stringify({ words: Object.fromEntries(['state.idle', 'state.working', 'state.waiting'].map((key) => [key, t(key)])), looks: looksOf(asset, EVERY) }) })
+document.body.append(data)
+const { World } = await import('../../src/graph/world.js')
 
 const CARDS = {
   home() {
-    const world = new Jar(stage, { r: 82, cell: 8, glassPad: 38, level: 0.5, words: {} })
+    const world = new World(stage, { r: 88, cell: 8, glassPad: 34, level: 0.5, words: {} })
+    world.large = true
     world.jump(() => {
-      world.creature('root', [0.79, 0.235], { body: { tools: 3 }, land: true, state: 'working', flip: true })
-      world.creature('swe', [0.395, 0.74], { body: { tools: 18, subagents: 2 }, state: 'working' })
-      world.creature('reviewer', [0.875, 0.74], { body: { tools: 18 }, flip: true })
-      world.channel('tasks', [0.625, 0.45])
+      world.creature('root', [0.79, 0.2], { land: true, state: 'working' })
+      world.creature('swe', [0.395, 0.7], { state: 'working' })
+      world.creature('reviewer', [0.875, 0.7])
+      world.channel('tasks', [0.6, 0.42])
       world.edge('root', 'tasks', 'send')
       world.edge('tasks', 'swe', 'listen')
       world.edge('swe', 'reviewer', 'wire', { bend: -0.1 })
@@ -31,7 +30,7 @@ const CARDS = {
   },
   build() {
     const ground = 'M0 556Q300 536 600 552T1200 546'
-    stage.innerHTML = `<svg viewBox="0 0 1200 630"><path class="earth" d="${ground}V630H0Z"/><path class="moss" d="${ground}"/></svg>${drawCreature({ tools: 9, triggers: 2, subagents: 2 }, { size: 480, state: 'working', still: true })}`
+    stage.innerHTML = `<svg viewBox="0 0 1200 630"><path class="earth" d="${ground}V630H0Z"/><path class="moss" d="${ground}"/></svg><img src="${asset('./assets/looks/sapphire-large.webp')}" alt="" width="480" height="480">${animal(asset, 'axolotl', 96).replace('<img ', '<img style="right:500px;top:330px" ')}${animal(asset, 'axolotl', 72).replace('<img ', '<img style="right:620px;top:430px" ')}`
     return ['build.h.a', 'build.h.b']
   },
 }
@@ -39,4 +38,5 @@ const CARDS = {
 document.documentElement.lang = code
 document.querySelector('h1').innerHTML = CARDS[asked.get('name')]().map((key) => `<span>${t(key)}</span>`).join('')
 await document.fonts.ready
+await Promise.all([...document.images].map((image) => image.decode()))
 document.body.dataset.ready = ''

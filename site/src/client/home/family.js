@@ -1,9 +1,10 @@
-import { drawCreature } from '../../../../art/creatures/index.mjs'
+import { CAST } from '../../figures/cast.mjs'
 import tree from '../../data/family.mjs'
+import { Figure } from '../../figures/figure.js'
+import { gems } from '../../figures/gems.mjs'
 import { calm } from '../../graph/player.js'
 
 const NAMES = Object.keys(tree)
-const picture = (name, options) => drawCreature({ ...tree[name].parts, own: tree[name].own, coat: 'plain' }, { state: 'working', ...options })
 
 /** The ancestors of a creature, itself first. */
 const line = (name) => [name, ...(tree[name].base ? line(tree[name].base) : [])]
@@ -18,6 +19,7 @@ export function family(host) {
   const lines = plan.firstChild
   const sheets = new Map([...host.querySelectorAll('[data-creature]')].map((sheet) => [sheet.dataset.creature, sheet]))
   const buttons = new Map()
+  const figures = new Map()
   let current = ''
   let touched = false
 
@@ -26,31 +28,36 @@ export function family(host) {
     for (const [name, button] of buttons) button.classList.toggle('kin', kin.includes(name))
     for (const path of lines.children) path.classList.toggle('kin', kin.includes(path.dataset.to))
   }
+  /** Who is chosen goes to work; the others look on. */
   const pick = (name) => {
     current = name
     for (const [other, button] of buttons) {
       button.setAttribute('aria-pressed', other === name)
       sheets.get(other).classList.toggle('open', other === name)
-      sheets.get(other).querySelector('.portrait')?.remove()
+      figures.get(other).act(other === name ? 'working' : 'idle')
     }
-    sheets.get(name).insertAdjacentHTML('afterbegin', `<div class="portrait">${picture(name, { size: 220 })}</div>`)
     mark()
   }
   for (const name of NAMES) {
     const button = document.createElement('button')
+    const figure = new Figure(CAST[name], {})
     button.type = 'button'
-    button.innerHTML = `${picture(name, { size: 124, still: true })}<b>${name}</b>`
+    button.innerHTML = `<b class="stand">${name}</b>${gems(tree[name], 148)}`
+    button.prepend(figure.el)
     button.addEventListener('click', () => {
       touched = true
       pick(name)
     })
     plan.append(button)
     buttons.set(name, button)
+    figures.set(name, figure)
   }
 
   const place = () => {
     const [w, h] = [plan.clientWidth, plan.clientHeight]
-    const spot = (name) => [w * (0.15 + tree[name].at[0] * 0.35), h * (0.12 + tree[name].at[1] * 0.235)]
+    const small = w < 520
+    for (const figure of figures.values()) figure.resize(small ? 72 : 104)
+    const spot = (name) => [w * (0.15 + tree[name].at[0] * 0.35), h * (0.13 + tree[name].at[1] * 0.245)]
     lines.setAttribute('viewBox', `0 0 ${w} ${h}`)
     lines.innerHTML = NAMES.filter((name) => tree[name].base).map((name) => {
       const [[a, b], [x, y]] = [spot(tree[name].base), spot(name)]
@@ -69,5 +76,5 @@ export function family(host) {
   const timer = setInterval(() => {
     if (touched) return clearInterval(timer)
     if (visible && !document.hidden) pick(NAMES[(NAMES.indexOf(current) + 1) % NAMES.length])
-  }, 4200)
+  }, 6000)
 }

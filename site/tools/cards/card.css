@@ -17,9 +17,18 @@ body {
   inset: 0;
 }
 
-.w-name,
 .w-group {
   visibility: hidden;
+}
+
+.w-name .stand {
+  padding-inline: 22px;
+  border-width: 2px;
+  border-radius: 16px;
+}
+
+.w-name small {
+  display: none;
 }
 
 .w-pill {
@@ -84,8 +93,11 @@ h1 span {
   font-size: 32px;
 }
 
-#stage > .kc {
+#stage > img {
   position: absolute;
-  top: 166px;
-  right: 24px;
+}
+
+#stage > img:first-of-type {
+  top: 74px;
+  right: 40px;
 }

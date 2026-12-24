@@ -63,6 +63,20 @@ path.birth {
   stroke-linecap: round;
 }
 
+.face {
+  clip-path: circle();
+}
+
+.state {
+  fill: none;
+  stroke: var(--kg-mark-amber);
+  stroke-width: 3;
+}
+
+[data-state="working"] > .state {
+  stroke: var(--kg-mark-aquamarine);
+}
+
 .letter {
   --c: var(--kg-mark-aquamarine);
 }
@@ -210,7 +224,7 @@ path.birth {
   background: var(--kg-chrome);
 }
 
-.now b {
+.now > b {
   min-width: 3.4em;
   font: 600 var(--kg-fs-body) var(--kg-font-mono);
 }
@@ -227,18 +241,35 @@ path.birth {
   line-height: 1.3;
 }
 
-.now i {
-  display: block;
+.now .figure {
+  --size: 60px !important;
 }
 
-.now svg {
-  display: block;
-  width: 44px;
-  height: 44px;
+.now .stand {
+  padding: 2px 8px;
+}
+
+.now .stand > span {
+  display: grid;
+}
+
+.now .stand b {
+  font-weight: 600;
 }
 
 .now small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kg-ink-amber);
+}
+
+.now small span {
   display: none;
+}
+
+[data-state="working"] > .stand small {
+  color: var(--kg-ink-aquamarine);
 }
 
 .shot {
@@ -365,42 +396,30 @@ path.birth {
     background: none;
   }
 
-  .now b {
+  .now > b {
     font-size: 1.7rem;
     font-weight: 500;
   }
 
   .now ul {
     display: grid;
-    gap: 14px;
+    gap: 40px;
   }
 
   .now li {
-    grid-template-columns: 84px auto;
-    justify-items: start;
-    align-items: center;
-    gap: 0 10px;
     font-size: var(--kg-fs-body);
-    font-weight: 500;
   }
 
-  .now i {
-    grid-row: span 2;
+  .now .figure {
+    --size: 100px !important;
   }
 
-  .now li span {
-    align-self: end;
+  .now .stand {
+    min-width: 104px;
+    padding: 5px 12px;
   }
 
-  .now small {
-    display: block;
-    align-self: start;
-    color: var(--kg-muted);
-    font-weight: 400;
-  }
-
-  .now svg {
-    width: 84px;
-    height: 84px;
+  .now small span {
+    display: inline;
   }
 }

@@ -2,12 +2,6 @@ import { GROW, LOOK, change, says, scene, sends, wires } from '../../graph/beats
 import { NARROW as SMALL } from '../../graph/world.js'
 import { pageData, t } from '../data.js'
 
-const GENERAL = { tools: 18, triggers: 2 }
-const BODY = {
-  adaptive_team: { root: { tools: 3 } },
-  web_tester: { web_tester: { tools: 4 } },
-  qq: { 'qq-group-chat': { tools: 7, triggers: 1 } },
-}
 /** The leader is at the left and its team to the right of it, in one row; channels are between them, above or below. */
 const ROW = 0.46
 const PLACES = {
@@ -49,7 +43,7 @@ export function plant(world, key) {
   const at = placesOf(key, world)
   const has = (id) => world.nodes.has(id)
   for (const { id, lead, later } of who) {
-    if (!later) world.creature(id, at[id], { body: { ...(BODY[key]?.[id] ?? GENERAL), privileged: !!lead }, land: !!lead, flip: at[id][0] > 0.6 })
+    if (!later) world.creature(id, at[id], { land: !!lead })
   }
   for (const row of rows) {
     if (row.k === 'channel') {
@@ -98,7 +92,7 @@ function beat(key, [kind, who, what]) {
     }
     case 'add':
       return change((w) => {
-        w.creature(who, placesOf(key, w)[who], { from: 'root', body: GENERAL, flip: true })
+        w.creature(who, placesOf(key, w)[who], { from: 'root' })
         w.edge('root', who, 'parent', { bend: bend(w, key, 'root', who) })
         w.edge('tasks', who, 'listen')
         w.edge(who, 'root', 'wire', { bend: bend(w, key, who, 'root') })

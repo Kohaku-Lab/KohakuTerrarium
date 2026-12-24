@@ -71,7 +71,7 @@ export default {
 
   'then.h': ['Then', '接著', '接着'],
   'then.app': ['The first time, KohakuTerrarium asks you these itself: in the terminal after the one-line install, in the desktop app and on the web page when they open. `kt setup` asks again. By hand it is three commands.', '第一次用的時候它會自己問你：終端機在一行安裝之後，桌面程式和網頁在打開的時候。`kt setup` 可以再問一次。自己動手是三行指令。', '第一次用的时候它会自己问你：终端在一行安装之后，桌面应用和网页在打开的时候。`kt setup` 可以再问一次。自己动手是三行命令。'],
-  'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#4-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#4-驗證模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#4-验证模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
+  'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#4-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#4-驗證模型供應商)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#4-验证模型供应商)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
   'then.biome': ['**Get creatures.** `kt-biome` is the official set.', '**裝一些生物。** `kt-biome` 是官方的一組。', '**装一些生物。** `kt-biome` 是官方的一组。'],
   'then.run': ['**Start one.**', '**放一隻出來。**', '**放一只出来。**'],
 

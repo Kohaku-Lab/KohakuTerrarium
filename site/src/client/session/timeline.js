@@ -1,8 +1,8 @@
-import { drawCreature } from '../../../../art/creatures/index.mjs'
+import { CAST } from '../../figures/cast.mjs'
 import { glass } from '../../graph/field.js'
 import { LOOK, reading } from '../../graph/beats.js'
 import { calm } from '../../graph/player.js'
-import { t } from '../data.js'
+import { pageData, t } from '../data.js'
 import { playButton } from '../hands.js'
 import { LENGTH, joined, letters, lives, marks } from './run.js'
 
@@ -70,6 +70,13 @@ function threads({ spot, down }) {
   return [...lines, ...mail].filter(Boolean).join('')
 }
 
+/** The face of a creature in a ring that has the colour of its state. */
+function face(id, size) {
+  const { color, face: picture } = pageData.looks.girls[CAST[id]]
+  const r = size / 2
+  return `<circle r="${r}" fill="${color}"/><image class="face" href="${picture}" x="${-r}" y="${-r}" width="${size}" height="${size}"/><circle class="state" r="${r + 1.5}"/>`
+}
+
 /** Where a creature is at a time: on its lane, or on the way from or to its parent. `size` is 0 while it does not exist. */
 function place({ lane, from, to, by }, at) {
   const early = from - at
@@ -95,7 +102,7 @@ export function timeline(host, button) {
     const { down, width, height, spot, time } = map
     const [outer, inner] = jars(map)
     const still = threads(map)
-    const size = down ? 46 : 74
+    const size = down ? 38 : 52
     const names = letters.filter(({ name }) => name).map(({ at: when, from, to, name }) => {
       const [x, y] = spot(when + 0.18, (life.get(from).lane + life.get(to).lane) / 2)
       return `<span class="channel" data-at="${when}" style="left:${x}px;top:${y}px">${name}</span>`
@@ -105,7 +112,7 @@ export function timeline(host, button) {
     host.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><defs><clipPath id="past"><rect width="0" height="0"/></clipPath></defs>
 <g class="ahead"><path class="g-out" d="${outer}"/><path class="tide" d="${outer}"/>${still}</g>
 <g clip-path="url(#past)"><path class="g-out" d="${outer}"/><path class="tide" d="${outer}"/><path class="g-rim" d="${outer}"/><path class="g-in" d="${inner}"/>${still}</g>
-<path class="hand"/>${lives.map(({ id }) => `<g data-id="${id}"></g>`).join('')}</svg>
+<path class="hand"/>${lives.map(({ id }) => `<g data-id="${id}">${face(id, size)}</g>`).join('')}</svg>
 <div class="labels">${names.join('')}${signs.join('')}${lives.map(({ id }) => `<b data-name="${id}">${id}</b>`).join('')}</div>`
     const past = host.querySelector('#past rect')
     const hand = host.querySelector('.hand')
@@ -120,15 +127,12 @@ export function timeline(host, button) {
       for (const actor of cast) {
         const { creature, body, name } = actor
         const state = creature.work.some(([a, b]) => at >= a && at <= b) ? 'working' : 'idle'
-        if (state !== actor.state) {
-          actor.state = state
-          body.innerHTML = drawCreature(creature.body, { size, state }).replace('<svg ', `<svg x="${-size / 2}" y="${-size / 2}" `)
-        }
+        if (state !== actor.state) body.dataset.state = actor.state = state
         const { lane, size: share } = place(creature, at)
         const [x, y] = spot(at, lane)
         body.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${Math.min(1, share * 1.6).toFixed(2)})`)
         name.style.opacity = share > 0.98 ? 1 : 0
-        name.style.transform = down ? `translate(${x}px,${y + size * 0.42}px) translate(-50%,0)` : `translate(${x + size * 0.52}px,${y}px) translate(0,-50%)`
+        name.style.transform = down ? `translate(${x}px,${y + size * 0.6}px) translate(-50%,0)` : `translate(${x + size * 0.62}px,${y}px) translate(0,-50%)`
       }
       for (const note of notes) note.classList.toggle('past', Number(note.dataset.at) <= at)
     }

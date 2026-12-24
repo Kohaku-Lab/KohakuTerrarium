@@ -51,10 +51,16 @@ export class Player {
     this.onTick?.(this.time)
   }
 
+  /** The figures move as long as the story does. */
+  tell() {
+    this.world.rest?.(!this.moves && !this.free)
+  }
+
   play() {
     this.playing = true
     this.last = -1
     this.onPlay?.(true)
+    this.tell()
     this.wake()
   }
 
@@ -68,10 +74,12 @@ export class Player {
   pause() {
     this.playing = false
     this.onPlay?.(false)
+    this.tell()
   }
 
   hold(value) {
     this.held = value
+    this.tell()
     this.wake()
   }
 

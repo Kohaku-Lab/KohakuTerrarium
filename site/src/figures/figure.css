@@ -1,0 +1,123 @@
+/* A figure leans on the lower edge of its square; a loop may be larger than that. */
+.figure {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  user-select: none;
+}
+
+.figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.figure canvas {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.animal {
+  display: block;
+  flex: none;
+  background-repeat: no-repeat;
+}
+
+/* What a figure leans on: the card of its creature, as in the graph of KT. */
+.stand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: 10px;
+  background: var(--kg-card);
+  white-space: nowrap;
+}
+
+/* The state of a creature. */
+.dot-state {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kg-mark-amber);
+}
+
+.dot-state:is([data-state="working"], [data-state="working"] *) {
+  width: 11px;
+  height: 11px;
+  margin: -1.5px;
+  border: 2px solid var(--kg-mark-aquamarine);
+  border-top-color: transparent;
+  background: none;
+}
+
+.dot-state:is([data-state="waiting"], [data-state="waiting"] *) {
+  width: 14px;
+  height: 14px;
+  margin: -3px;
+  border-radius: 0;
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 5L29 28H3ZM16 14v7M16 23.6v1.8" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/></svg>') center / contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dot-state:is([data-state="working"], [data-state="working"] *) {
+    animation: turn 1.1s linear infinite;
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.gems {
+  display: block;
+  flex: none;
+}
+
+.gems .string {
+  fill: none;
+  stroke: var(--kg-line-strong);
+  stroke-width: 1.5;
+}
+
+.gem .cut {
+  fill: color-mix(in oklab, var(--kg-muted) 55%, var(--kg-card));
+  stroke: var(--kg-card);
+  stroke-width: 1.2;
+}
+
+.gem .facet {
+  fill: none;
+  stroke: color-mix(in oklab, var(--kg-text) 45%, transparent);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+
+.gem.own .cut {
+  fill: var(--kg-mark-iolite);
+}
+
+.gem.own .facet {
+  stroke: rgb(255 255 255 / 0.62);
+}
+
+.gem.gone .cut {
+  fill: var(--kg-card);
+  stroke: var(--kg-muted);
+  stroke-dasharray: 2 2;
+}
+
+.gem.gone .facet {
+  display: none;
+}

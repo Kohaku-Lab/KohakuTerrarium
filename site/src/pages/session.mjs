@@ -1,10 +1,14 @@
 import recordings from '../data/recordings.json' with { type: 'json' }
 import screens from '../data/terminal.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
+import { CAST } from '../figures/cast.mjs'
+import { figure, looksOf } from '../figures/pictures.mjs'
 import { command, data, escape, foot } from './bits.mjs'
 import { terminal } from './terminal.mjs'
 
 const TEAM = ['root', 'swe', 'reviewer']
+/** The second team of the timeline. */
+const GUESTS = ['researcher', 'critic']
 /** The states of the three creatures at each moment, in the order of `TEAM`. */
 const MOMENTS = [
   ['0 s', 'working idle idle'],
@@ -42,8 +46,8 @@ export function session({ code, asset }) {
 <header class="opening"><p class="up"><a href="/${code}/examples">${t('menu.examples')}</a></p><h1>${t('ses.title')}</h1><p class="lead">${t('ses.lead')}${gap}<span id="scrub" hidden>${t('ses.scrub')}</span></p><button type="button" class="button" id="play" hidden></button></header>
 <div id="timeline" role="img" aria-label="${plain(t('ses.stage'))}"></div>
 <section class="follow" aria-labelledby="follow-h"><header><h2 id="follow-h"><span>${t('ses.h.a')}</span>${gap}<span>${t('ses.h.b')}</span></h2><p class="lead">${t('ses.p')}</p></header>
-<div class="walk"><div class="now" id="now" aria-hidden="true" hidden><b></b><ul>${TEAM.map((name) => `<li><i></i><span>${name}</span><small></small></li>`).join('')}</ul></div><div class="moments">${moments.join('\n')}
+<div class="walk"><div class="now" id="now" aria-hidden="true" hidden><b></b><ul>${TEAM.map((name) => `<li>${figure(asset, name, { size: 96 })}<span class="stand"><span><b>${name}</b><small><i class="dot-state"></i><span></span></small></span></span></li>`).join('')}</ul></div><div class="moments">${moments.join('\n')}
 <p class="small">${t('ses.note')}</p><p class="on">${t('ses.back')} ${t('ses.get')}</p></div></div></section>
-${foot(t, code)}${data({ words: wordList(code, ['state', 'group', 'mark', 'play']) })}</div>`
+${foot(t, code)}${data({ words: wordList(code, ['state', 'group', 'mark', 'play']), looks: looksOf(asset, [...TEAM, ...GUESTS].map((name) => CAST[name])) })}</div>`
   return { route: '/examples/session', title: plain(t('ses.title')), description: plain(t('ses.p')), html, script: './client/session.js' }
 }

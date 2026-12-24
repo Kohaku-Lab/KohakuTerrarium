@@ -1,20 +1,19 @@
-import { drawCreature } from '../../../../art/creatures/index.mjs'
+import { enliven } from '../../figures/figure.js'
 import { STATES } from '../data.js'
 
 /** Keeps the three creatures beside the text in the states of the moment that is being read. */
 export function follow(host, moments) {
   const rows = [...host.querySelectorAll('li')]
+  const figures = enliven(host)
   let shown = null
   const show = (moment) => {
     if (moment === shown) return
     shown = moment
     host.querySelector('b').textContent = moment.querySelector('time').textContent
     moment.dataset.states.split(' ').forEach((state, i) => {
-      const row = rows[i]
-      if (row.dataset.state === state) return
-      row.dataset.state = state
-      row.querySelector('i').innerHTML = drawCreature({ tools: 18, triggers: 2, privileged: i === 0 }, { size: 64, state })
-      row.querySelector('small').textContent = STATES[state]
+      rows[i].dataset.state = state
+      rows[i].querySelector('small span').textContent = STATES[state]
+      figures[i].act(state)
     })
   }
   const look = () => show(moments.findLast((moment) => moment.getBoundingClientRect().top < innerHeight * 0.45) ?? moments[0])

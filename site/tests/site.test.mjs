@@ -101,7 +101,7 @@ test('every sentence of the story and of the replays stays long enough to read, 
   const onPage = async (name) => JSON.parse(pick(await read(name), /id="page-data">([\s\S]*?)<\/script>/))
   const dataOf = async (code) => ({ ...(await onPage(`${code}.html`)), teams: (await onPage(`${code}/examples.html`)).teams })
   const first = JSON.stringify(await dataOf('en'))
-  globalThis.document = { getElementById: () => ({ textContent: first }) }
+  globalThis.document = { getElementById: () => ({ textContent: first }), addEventListener() {} }
   const { pageData, t } = await import('../src/client/data.js')
   const { replay } = await import('../src/client/examples/team.js')
   const { story } = await import('../src/client/home/story.js')
@@ -181,10 +181,10 @@ test('the examples can be read and started without a script, and the front page 
 test('in the family tree each creature says what is its own', async () => {
   const page = await read('en.html')
   const sheet = (name) => page.slice(page.indexOf(`data-creature="${name}"`)).split('</li>')[0]
-  const own = (name) => [...sheet(name).matchAll(/<div class="own"><dt>([^<]+)/g)].map((match) => match[1])
+  const own = (name) => [...sheet(name).matchAll(/<div class="own"><dt><svg.*?<\/svg>([^<]+)/g)].map((match) => match[1])
   assert.deepEqual(own('general'), [])
-  assert.deepEqual(own('swe'), ['Skin', 'Horns'])
-  assert.deepEqual(own('my-swe'), ['Spines'])
+  assert.deepEqual(own('swe'), ['prompt', 'model and effort'])
+  assert.deepEqual(own('my-swe'), ['19 tools'])
   assert.equal(sheet('root').split('<dd>dropped').length - 1, 2)
 })
 
@@ -292,7 +292,7 @@ test('a shared link brings a picture in the language of the page', async () => {
 
 test('every page of the site links its own styles, after those it shares', async () => {
   const OWN = { 'en.html': '.install h2', 'en/examples.html': '.facts', 'en/examples/session.html': '#timeline', 'en/build.html': '.atlas', 'en/download.html': '.ways' }
-  for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/examples/session.html', '.kc-skin'], ['en/examples/session.html', '.tty'], ['en/build.html', '.kc-skin'], ['en/build.html', '.atlas'], ['en/examples.html', '.kc-skin'], ['en/examples.html', '.facts'], ['en.html', '.source'], ['en/download.html', '.ways']]) {
+  for (const [name, rule] of [['en.html', '.figure'], ['en.html', '.water'], ['en/examples/session.html', '.figure'], ['en/examples/session.html', '.tty'], ['en/build.html', '.figure'], ['en/build.html', '.atlas'], ['en/examples.html', '.figure'], ['en/examples.html', '.facts'], ['en.html', '.source'], ['en/download.html', '.ways']]) {
     const styles = [...(await read(name)).matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((match) => match[1])
     const css = (await Promise.all(styles.map(read))).join('')
     assert.ok(css.includes(rule), `${name} ${rule}`)

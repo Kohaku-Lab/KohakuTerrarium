@@ -23,7 +23,10 @@ a page added to its sidebar also goes into the one here, which `npm test` checks
 | `src/data/terminal.json`, `src/assets/session/` | recorded screens: terminal cells, and pictures of a computer and a phone |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
 | `src/graph/` | the graph: creatures, channels and wires, the terrariums around them and the water in them |
-| `../art/creatures/` | draws the creatures; it knows nothing of this site |
+| `src/figures/` | who wears which look (`cast.mjs`), the figures and small animals that move, and the gems of the family tree |
+| `src/assets/looks/`, `src/data/looks.json` | the pictures of the figures in the sizes of this site, and their timing |
+| `tools/looks/make.py` | makes those from the pictures KT itself uses |
+| `../art/creatures/` | the drawing in the README of the repository; no page uses it |
 | `tools/snippets/` | runs that code |
 | `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them |
 | `tools/release.mjs` | reads the newest release from GitHub into `release.json` |
@@ -35,7 +38,8 @@ npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
 npm run snippets  # after a change of the code on the build page
 npm test          # runs that code, builds and follows every link
-python tools/cards/make.py  # after a change of the headlines or of the drawing
+python tools/looks/make.py  # after a change of the pictures in KT
+python tools/cards/make.py  # after a change of the headlines or of the looks
 npm run test:snippets  # only the code; CI runs this
 ```
 
@@ -77,6 +81,18 @@ narrow, and from a certain radius on it draws the names larger. The radius, the 
 height of the stage in `src/styles/home.css` follow from the width. On a narrow stage a team that
 is alone spreads over the whole height and draws together when there is more to show.
 
+## Figures
+
+A creature is a dragon girl, an axolotl is a sub-agent and a fish is a command in the background,
+as in KT. A name has one look on all pages (`src/figures/cast.mjs`); one that a visitor adds gets a
+look nobody on the stage has. A look says nothing about a config: in the family tree the gems below
+a figure do. `kohaku` belongs to the owner of the project and is not among them.
+
+A page starts with still pictures. A loop is fetched when its creature does something and is in
+view, at most three of a stage move at once, and nothing moves with reduced motion, in a paused
+story or for a visitor who saves data. When a creature moves, and for how long, is the code of KT
+(`features/looks/play`).
+
 ## The line above the docs
 
 `notices` in `docs.config.js` says which version the docs describe and links to the docs of the
@@ -107,5 +123,5 @@ shows; `npm run snippets` writes that file. It needs a Python with KohakuTerrari
 that Python when it is not `python`. `npm test` runs it too.
 
 Text is in the HTML; scripts add the moving pictures. With reduced motion the pictures
-stand still. In the graphs a colour is a state (amber idle or waiting, aquamarine working),
+stand still. In the graphs a dot is a state (amber idle or waiting, aquamarine working),
 in the family tree iolite is what a creature did not inherit.

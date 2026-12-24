@@ -404,10 +404,6 @@
   place-items: center;
 }
 
-.key .k-fish svg {
-  --kc-body: var(--kg-mark-aquamarine);
-}
-
 .key :is(.k-channel, .k-wire) {
   width: 22px;
   height: 2px;
@@ -527,7 +523,7 @@
 
 .tree {
   position: relative;
-  height: 600px;
+  height: 740px;
 }
 
 .tree > svg {
@@ -553,16 +549,15 @@
   left: 0;
   display: grid;
   justify-items: center;
-  padding: 0 2px 4px;
-  border-radius: 28px;
-  background: var(--kg-canvas);
 }
 
 .tree button b {
-  margin-top: -8px;
+  z-index: 1;
+  min-width: 100px;
+  justify-content: center;
+  padding-block: 3px;
   color: var(--kg-text-2);
   font-weight: 500;
-  white-space: nowrap;
 }
 
 .tree button.kin b {
@@ -571,8 +566,8 @@
 }
 
 .tree button[aria-pressed="true"] b {
-  text-decoration: underline 2px var(--kg-mark-iolite);
-  text-underline-offset: 5px;
+  border-color: var(--kg-mark-iolite);
+  box-shadow: 0 0 0 1.5px var(--kg-mark-iolite);
 }
 
 .sheets {
@@ -583,15 +578,6 @@
 
 .kin.live .sheets li:not(.open) {
   display: none;
-}
-
-.portrait {
-  height: 200px;
-}
-
-.portrait svg {
-  display: block;
-  margin: 0 auto;
 }
 
 .sheets h3 {
@@ -613,7 +599,8 @@
 
 .sheets dl > div {
   display: grid;
-  grid-template-columns: 5.5em minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
   gap: 0 12px;
   padding: 6px 0;
   border-bottom: 1px solid var(--kg-line);
@@ -621,6 +608,9 @@
 }
 
 .sheets dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--kg-text);
 }
 
@@ -855,7 +845,7 @@
   }
 
   .tree {
-    height: 520px;
+    height: 700px;
   }
 }
 
@@ -931,13 +921,19 @@
   }
 
   .tree {
-    height: 500px;
+    height: 620px;
     margin-inline: calc(-0.5 * var(--gap));
   }
 
-  .tree button svg {
-    width: 84px;
-    height: 84px;
+  .tree button b {
+    min-width: 72px;
+    padding-inline: 8px;
+    font-size: var(--kg-fs-caption);
+  }
+
+  .tree .gems {
+    width: 104px;
+    height: auto;
   }
 
   .strands,
