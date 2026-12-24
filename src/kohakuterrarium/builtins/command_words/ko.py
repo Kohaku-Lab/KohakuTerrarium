@@ -293,10 +293,11 @@ WORDS = {
     # /model
     "Current model: {name}": "현재 모델: {name}",
     "Available models:": "사용할 수 있는 모델:",
+    "{count} more. To list all: {command}": "{count}개 더 있음. 모두 보기: {command}",
     "No models with API keys configured.": "API 키가 설정된 모델이 없습니다.",
     "Run: {command}": "실행: {command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "전환: /model <provider>/<name>(예: /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "전환: /model <provider>/<name>(예: /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)"
     ),
     "Switch Model": "모델 전환",
     "No agent context for model switching.": "모델을 전환할 크리처가 없습니다.",

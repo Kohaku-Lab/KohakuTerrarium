@@ -31,7 +31,7 @@ from kohakuterrarium.core.config.check.creature import (
     check_not_inherited,
 )
 from kohakuterrarium.core.config.check.wording import is_name
-from kohakuterrarium.llm.presets.groups import REASONING_GROUPS, REASONING_ORDER
+from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, REASONING_ORDER
 
 # Identity-keyed lists: items with the identity value present are merged
 # child-wins and replace the base entry in place. Items without an

@@ -43,6 +43,7 @@ export function buildSelector(provider, name, selections = {}) {
 
 const matches = (m, query) =>
   !query || `${m.name} ${m.model || ""} ${providerOf(m)}`.toLowerCase().includes(query)
+const byFront = (a, b) => Number(b.front !== false) - Number(a.front !== false)
 const byAvailability = (a, b) => Number(!!b.available) - Number(!!a.available)
 
 /** Providers with a model matching `query`: {name, count, available}, available first, then by name. */
@@ -60,11 +61,11 @@ export function providerList(models, query = "") {
   return [...map.values()].sort((a, b) => byAvailability(a, b) || a.name.localeCompare(b.name))
 }
 
-/** One provider's presets matching `query`, available first, then by name. */
+/** One provider's presets matching `query`, available first, then the recommended ones. */
 export function presetsFor(models, provider, query = "") {
   const q = query.trim().toLowerCase()
   const found = (models || []).filter((m) => providerOf(m) === provider && matches(m, q))
-  return byFamily(found).sort(byAvailability)
+  return byFamily(found).sort((a, b) => byAvailability(a, b) || byFront(a, b))
 }
 
 /** The inventory entry `selector` names: exact provider/name, else a bare-name or model-id match. */

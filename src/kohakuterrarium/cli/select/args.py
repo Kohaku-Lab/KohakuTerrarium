@@ -39,7 +39,7 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )
@@ -145,7 +145,7 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )

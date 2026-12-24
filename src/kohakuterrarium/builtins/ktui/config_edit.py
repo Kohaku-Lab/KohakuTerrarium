@@ -24,7 +24,7 @@ from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.builtins.ktui.words import many, reason_of, say
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
-from kohakuterrarium.llm.presets.groups import REASONING_ORDER
+from kohakuterrarium.llm.profiles.efforts import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fields
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.removal import presets_of

@@ -247,6 +247,13 @@ WORDS = {
         "제공자가 더는 없음",
         "ihren Anbieter gibt es nicht mehr",
     ),
+    "newer: {model}": (
+        "有較新的：{model}",
+        "有更新的：{model}",
+        "新しいもの: {model}",
+        "더 새 모델: {model}",
+        "neuer: {model}",
+    ),
     "{locked} more need a key": (
         "還有 {locked} 個需要金鑰",
         "还有 {locked} 个需要密钥",

@@ -21,10 +21,11 @@ import { computed, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import ModelRow from "@/features/settings/models/list/ModelRow.vue"
+import { fold } from "@/features/models/inventory/modelOrder"
 import { presetKey } from "@/features/settings/models/presetModel"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** A provider that can be used, with its models; a long list shows its first ones. */
+/** A provider that can be used, with its models: the ones to choose from first, the others behind "more". */
 const props = defineProps({
   group: { type: Object, required: true },
   usesOf: { type: Function, required: true },
@@ -35,5 +36,9 @@ const emit = defineEmits(["open", "use", "duplicate", "remove", "add"])
 const FIRST = 6
 const { t } = useI18n()
 const unfolded = ref(false)
-const shown = computed(() => (props.all || unfolded.value || props.group.models.length <= FIRST + 2 ? props.group.models : props.group.models.slice(0, FIRST)))
+const first = computed(() => {
+  const { front } = fold(props.group.models, (model) => props.usesOf(model).length > 0)
+  return front.length <= FIRST + 2 ? front : front.slice(0, FIRST)
+})
+const shown = computed(() => (props.all || unfolded.value ? props.group.models : first.value))
 </script>

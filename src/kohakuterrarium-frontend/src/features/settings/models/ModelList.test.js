@@ -69,6 +69,28 @@ it("shows what can be used first, a long provider by its first models with the o
   expect(list.emitted("add")).toEqual([["house"]])
 })
 
+it("shows the recommended models first and says which one is newer than an older one", async () => {
+  const models = [
+    model("openai", "sol-5", { front: false, successor: "openai/sol-6" }),
+    model("openai", "sol-6", { front: true }),
+    model("openai", "sol-4", { front: false, successor: "openai/sol-6" }),
+  ]
+  const inUse = "openai/sol-4"
+  const list = mount(ModelList, {
+    props: {
+      groups: modelGroups(models, BACKENDS, { query: "", inUse: [inUse] }),
+      usesOf: (one) => (`${one.provider}/${one.name}` === inUse ? ["default"] : []),
+      query: "",
+    },
+    global: { plugins: [ElementPlus] },
+  })
+  const openai = list.get("[data-provider=openai]")
+  expect(names(openai)).toEqual(["sol-4", "sol-6"])
+  expect(openai.findAll("[data-newer-model]").map((one) => one.text())).toEqual(["newer: sol-6"])
+  await openai.get("[data-more-models]").trigger("click")
+  expect(names(openai)).toEqual(["sol-4", "sol-6", "sol-5"])
+})
+
 it("keeps a provider without a key on one line, apart from models whose provider is gone", async () => {
   const list = show()
   const locked = list.get("[data-locked-provider=gemini]")

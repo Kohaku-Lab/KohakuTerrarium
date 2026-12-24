@@ -907,9 +907,9 @@ on the first problem; `kt doctor` is the CLI wrapper.
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5.5@reasoning=high")
+kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5.5")
+await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
 ---

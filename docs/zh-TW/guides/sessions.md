@@ -481,7 +481,7 @@ compact:
   threshold: 0.8              # 上下文到視窗的 80% 時壓縮
   target: 0.5                 # 壓縮後目標 50%
   keep_recent_turns: 5        # 永遠原樣保留最後 N 個輪次
-  compact_model: openai/gpt-5.4-mini  # 摘要這一步用便宜的模型
+  compact_model: openai/gpt-6-luna  # 摘要這一步用便宜的模型
 ```
 
 壓縮在背景執行 (見 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md))：控制器照常跑；新摘要好了，再把對話換過去。每次壓縮都會記錄成事件。

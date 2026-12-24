@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.presets.catalog import get_all_presets
-from kohakuterrarium.llm.presets.groups import REASONING_GROUPS, REASONING_ORDER
+from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, REASONING_ORDER
 from kohakuterrarium.llm.presets.store import load_presets, preset_from_data
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMPreset, ModelIdentity

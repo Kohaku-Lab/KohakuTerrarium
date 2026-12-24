@@ -8,7 +8,7 @@
     </label>
     <label class="flex flex-col gap-1" data-control="model.id">
       <span :class="LABEL">{{ t("settings.models.field.model") }}</span>
-      <el-input v-model="model" size="small" placeholder="gpt-5.6" data-field="model" />
+      <el-input v-model="model" size="small" placeholder="gpt-6.2-sol" data-field="model" />
     </label>
     <label v-if="!named" class="flex flex-col gap-1" data-control="model.name">
       <span :class="LABEL">{{ t("settings.models.field.name") }}</span>

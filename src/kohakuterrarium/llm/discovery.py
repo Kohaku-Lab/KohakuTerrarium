@@ -28,7 +28,7 @@ from kohakuterrarium.llm.model_registry import (
     lookup,
 )
 from kohakuterrarium.llm.presets.drafts import suggest_drafts
-from kohakuterrarium.llm.presets.groups import REASONING_ORDER
+from kohakuterrarium.llm.profiles.efforts import REASONING_ORDER
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.backend_registry import (

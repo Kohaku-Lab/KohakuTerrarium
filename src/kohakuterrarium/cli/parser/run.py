@@ -63,7 +63,7 @@ def add_run(subparsers: Any) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )
@@ -192,7 +192,7 @@ def add_resume(subparsers: Any) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )

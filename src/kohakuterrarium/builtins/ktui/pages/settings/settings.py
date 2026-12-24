@@ -30,6 +30,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     DEFAULT_MODEL,
     GROUPS,
     MODEL,
+    MORE,
     PACKAGES,
     SECTIONS,
     Reading,
@@ -382,6 +383,8 @@ class SettingsPage:
             case "offer":
                 whose = self._whose_model()
                 self._start(self.shell.models.use(whose, which, self._keep))
+            case "more":
+                self._unfold(which)
             case "again":
                 self.shell.models.look(self._whose_model(), again=which)
             case "pick":
@@ -390,6 +393,14 @@ class SettingsPage:
                 self.shell.chrome.go(Place(page=SETTINGS, area=DETAIL, item=which))
             case "cfg" | "key" | "login" | "approvals" | "spawning" | "logs":
                 self._start(settings.act(row.action))
+
+    def _unfold(self, provider: str, row: str = "") -> None:
+        """Shows every model of ``provider`` and goes to ``row``, else to the first of them."""
+        rest = self.read(self.at).folded.get(provider)
+        if rest:
+            self._rows_at[self.at] = row or rest[0].key
+        self.source.unfolded.add(provider)
+        self._reread(MODEL, *KEPT_MODELS)
 
     def _start(self, coro: Coroutine) -> None:
         self.shell.spawn(self._tried(coro))
@@ -480,22 +491,33 @@ class SettingsPage:
 
     async def _find(self) -> None:
         """Every row of every section in one list to type in; the chosen one is gone to."""
-        items = [
-            {
-                "label": row.label,
-                "detail": one_line(row.text, 80) or None,
-                "value": f"{section.id}/{row.key}",
-                "group": say(section.title),
-            }
-            for section in SECTIONS
-            for row in self.read(section.id).rows
-            if not row.head
-        ]
+        items, folded = [], {}
+        for section in SECTIONS:
+            reading = self.read(section.id)
+            rows = [(row, None) for row in reading.rows if not row.head]
+            rows += [(r, name) for name, rest in reading.folded.items() for r in rest]
+            for row, group in rows:
+                value = f"{section.id}/{row.key}"
+                if group is not None:
+                    folded[value] = group
+                elif row.action.startswith(f"{MORE}:"):
+                    continue
+                items.append(
+                    {
+                        "label": row.label,
+                        "detail": one_line(row.text, 80) or None,
+                        "value": value,
+                        "group": say(section.title),
+                    }
+                )
         # two rows stay free for the text of the chosen setting, which may need them
         rows = max(6, self.shell.size[1] // 2 - 4)
         spec = Picker(items=items, title=say("Find a setting"), max_visible=rows)
         found = await self.shell.panel(spec)
         if found:
+            if found in folded:
+                self.source.unfolded.add(folded[found])
+                self._reread(MODEL, *KEPT_MODELS)
             self.shell.chrome.go(
                 Place(page=SETTINGS, area=DETAIL, item=str(found)),
             )

@@ -137,16 +137,18 @@ _PRICES = "Behind a name: US dollars for a million tokens read / written."
 def _models_there(here: Here) -> list[str]:
     """The models that can be used; of the others only how many there are."""
     lines, locked = [_PRICES], []
-    for (provider, state), names in _by_provider(list_all()).items():
+    rows = list_all()
+    front = _by_provider([row for row in rows if row["front"]])
+    for (provider, state), names in _by_provider(rows).items():
         if state == "usable":
-            lines.append(f"{provider}: {counted(names, 40)}")
+            first = front.get((provider, state), [])
+            more = f" and {len(names) - len(first)} more" * (len(names) > len(first))
+            lines.append(f"{provider}: {', '.join(first)}{more}")
         else:
             locked.append(f"{provider} ({len(names)}, {state})")
     if locked:
-        lines.append(
-            f"Others, named by kt_look at='settings/models/PROVIDER': {'; '.join(locked)}"
-        )
-    return lines
+        lines.append(f"Others: {'; '.join(locked)}")
+    return [*lines, "All of one provider: kt_look at='settings/models/PROVIDER'"]
 
 
 def _models_of(here: Here, provider: str) -> list[str]:

@@ -44,6 +44,7 @@ from kohakuterrarium.builtins.tools.web.search_types import (
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.llm.codex.image.budget import CODEX_HOST
 from kohakuterrarium.llm.codex.web_search import (
+    CODEX_SEARCH_ALIASES,
     CODEX_SEARCH_MODELS,
     DEFAULT_CODEX_SEARCH_MODEL,
     CodexSearchOperationalError,
@@ -262,6 +263,7 @@ class WebSearchTool(BaseTool):
             "codex_model": {
                 "type": "enum",
                 "values": list(CODEX_SEARCH_MODELS),
+                "aliases": CODEX_SEARCH_ALIASES,
                 "default": DEFAULT_CODEX_SEARCH_MODEL,
                 "doc": "Codex subscription model used for standalone web search.",
             },
@@ -295,6 +297,7 @@ class WebSearchTool(BaseTool):
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
         self.backend = str(options.get("backend", "duckduckgo"))
         self.codex_model = str(options.get("codex_model", DEFAULT_CODEX_SEARCH_MODEL))
+        self.codex_model = CODEX_SEARCH_ALIASES.get(self.codex_model, self.codex_model)
         self.deepseek_model = str(options.get("deepseek_model", DEFAULT_DEEPSEEK_MODEL))
         self.deepseek_model = DEEPSEEK_MODEL_ALIASES.get(
             self.deepseek_model, self.deepseek_model

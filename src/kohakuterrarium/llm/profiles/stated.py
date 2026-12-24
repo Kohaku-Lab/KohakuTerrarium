@@ -4,15 +4,10 @@ The more special word wins: an option the user picked, then the config, then wha
 the model's selector or preset brings along.
 """
 
-from collections.abc import Iterable
 from copy import deepcopy
 from typing import Any
 
-from kohakuterrarium.llm.presets.groups import (
-    NOT_THINKING,
-    REASONING_GROUPS,
-    REASONING_ORDER,
-)
+from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, nearest_level
 from kohakuterrarium.llm.profiles.types import LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.variations import (
     CONTEXT_SELECTION_KEY,
@@ -95,22 +90,9 @@ def offered_effort(effort: str, preset: LLMPreset) -> tuple[str, str] | None:
             exact = {}
         if exact:
             return group, exact[group]
-        found = _nearest_level(level, options)
+        found = nearest_level(level, options)
         return (group, found) if found else None
     return None
-
-
-def _nearest_level(level: str, options: Iterable[str]) -> str:
-    if level not in REASONING_ORDER:
-        return ""
-    offered = [one for one in REASONING_ORDER if one in options]
-    still = [one for one in offered if one in NOT_THINKING]
-    thinking = [one for one in offered if one not in NOT_THINKING]
-    if level in NOT_THINKING:
-        return (still or thinking or [""])[0]
-    rank = REASONING_ORDER.index(level)
-    lower = [one for one in thinking if REASONING_ORDER.index(one) < rank]
-    return (lower[-1:] or thinking[:1] or [""])[0]
 
 
 def lay_over(

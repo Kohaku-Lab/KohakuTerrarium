@@ -364,8 +364,8 @@ Slash commands the *user* types at the CLI/TUI prompt. The most used ones ([all 
 
 Commands of your own come from a [package](packages.md) (`user_commands:` in its `kohaku.yaml`) or from a [plugin](plugins.md) (`contribute_user_commands`).
 
-`/model` takes a provider-qualified name such as `codex/gpt-6-sol` or
-`openai/gpt-5.4`; with several providers set up this is the unambiguous form.
+`/model` takes a provider-qualified name such as `codex/gpt-6.2-sol` or
+`openai/gpt-6.2-sol`; with several providers set up this is the unambiguous form.
 
 ## Input and output
 
@@ -410,7 +410,7 @@ compact:
   threshold: 0.8             # fraction of max_tokens to trigger
   target: 0.5                # compression target
   keep_recent_turns: 5
-  compact_model: openai/gpt-5.4-mini  # who summarizes; `inherit`: its own model
+  compact_model: openai/gpt-6-luna  # who summarizes; `inherit`: its own model
 ```
 
 Compaction runs in the background and does not block the controller. See [Sessions](sessions.md) and [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md).

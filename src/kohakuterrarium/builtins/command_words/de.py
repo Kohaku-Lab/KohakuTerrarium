@@ -339,12 +339,13 @@ WORDS = {
     # /model
     "Current model: {name}": "Aktuelles Modell: {name}",
     "Available models:": "Verfügbare Modelle:",
+    "{count} more. To list all: {command}": "Weitere: {count}. Alle zeigt: {command}",
     "No models with API keys configured.": (
         "Kein Modell mit eingerichtetem API-Schlüssel."
     ),
     "Run: {command}": "Ausführen: {command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "Wechseln: /model <provider>/<name>  (z. B. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "Wechseln: /model <provider>/<name>  (z. B. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)"
     ),
     "Switch Model": "Modell wechseln",
     "No agent context for model switching.": (

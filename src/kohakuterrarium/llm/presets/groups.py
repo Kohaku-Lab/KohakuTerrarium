@@ -1,255 +1,114 @@
-"""Reusable variation-group blocks for built-in LLM presets.
+"""Option groups of the shipped models: thinking levels, speed, mode, cache.
 
-Define reusable provider-specific option groups for model presets.
-
-Each group centralizes a wire-format knob so presets cannot drift through
-copy-pasted option dictionaries.
+An option is a patch of the preset. Each group exists once, so two models that
+take a setting the same way cannot differ in how it is sent.
 """
 
 from typing import Any
 
+from kohakuterrarium.llm.profiles.efforts import (
+    NOT_THINKING,
+    REASONING_GROUPS,
+    REASONING_ORDER,
+)
 from kohakuterrarium.llm.profiles.variations import apply_patch_map
 
-# Codex OAuth takes a top-level effort value; unlike the direct API, it omits
-# none. GPT-5.6 adds max. Codex's catalog also lists ultra for sol / terra,
-# but it is not offered here: the 5.6 backend does not honour it.
-_GPT56_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    "low": {"reasoning_effort": "low"},
-    "medium": {"reasoning_effort": "medium"},
-    "high": {"reasoning_effort": "high"},
-    "xhigh": {"reasoning_effort": "xhigh"},
-    "max": {"reasoning_effort": "max"},
-}
+Group = dict[str, dict[str, Any]]
 
-# GPT-6 shares the 5.6 scale. Codex's catalog also lists ultra and persistent,
-# which are client modes: its client sends another effort plus instructions.
-_GPT6_REASONING_GROUP: dict[str, dict[str, Any]] = dict(_GPT56_REASONING_GROUP)
+# Where a thinking level goes in a request.
+CODEX_EFFORT = "reasoning_effort"
+OPENAI_EFFORT = "extra_body.reasoning.effort"
+CLAUDE_EFFORT = "extra_body.output_config.effort"
+PLAIN_EFFORT = "extra_body.reasoning_effort"
+GEMINI_LEVEL = "extra_body.extra_body.google.thinking_config.thinking_level"
 
-# Full Codex window for the 5.6 / GPT-6 line, recorded as ``context_window``.
-# Codex's catalog reports 872k because it subtracts the 128k output reservation,
-# so a ``max_context`` above ~870k lets input exceed what the model accepts.
+_SWITCH = "extra_body.reasoning.enabled"
+_ALL = "low medium high xhigh max"
+
+# The window of the GPT-6 line for a ChatGPT sign-in, input and output together.
 CODEX_CONTEXT_WINDOW = 1_000_000
 
-# Codex fast mode maps to the API's priority tier; the literal fast tier is invalid.
-_CODEX_SPEED_GROUP: dict[str, dict[str, Any]] = {
-    "normal": {},
-    "fast": {"service_tier": "priority"},
-}
 
-# Same group plus ultrafast, for the models models.dev lists with an
-# ultrafast mode (experimental.modes): gpt-6-astra, gpt-6.1-sol,
-# gpt-6.2-astra and gpt-6.2-sol. The others keep normal/fast.
-_CODEX_ULTRAFAST_SPEED_GROUP: dict[str, dict[str, Any]] = {
-    "normal": {},
-    "fast": {"service_tier": "priority"},
-    "ultrafast": {"service_tier": "ultrafast"},
-}
-
-# GPT-5.6 execution mode: ``reasoning.mode = standard | pro`` on the Responses
-# API, independent of ``reasoning.effort``. Direct-API and OpenRouter routes
-# only — the Codex OAuth backend rejects ``pro`` outright ("`reasoning.mode` is
-# not supported with this model"), so offering it there only produces errors.
-_GPT56_MODE_GROUP: dict[str, dict[str, Any]] = {
-    "standard": {},
-    "pro": {"extra_body.reasoning.mode": "pro"},
-}
-
-# OpenAI direct fast mode: same priority tier the codex speed group maps to.
-# GPT-5.4/5.5/5.6 support it; the mini/nano tiers do not expose it.
-_OPENAI_SPEED_GROUP: dict[str, dict[str, Any]] = {
-    "normal": {},
-    "fast": {"extra_body.service_tier": "priority"},
-}
-
-# OpenAI direct API reasoning: extra_body.reasoning.effort. Full scale per
-# the 2026-07 GPT-5.4/5.5 docs: ``none | low | medium | high | xhigh``.
-# OpenAI's docs use ``none`` (not ``minimal`` — that's OpenRouter's unified
-# name). Defaults: ``medium`` on gpt-5.5, ``none`` on the gpt-5.4 family.
-_OPENAI_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    "none": {"extra_body.reasoning.effort": "none"},
-    "low": {"extra_body.reasoning.effort": "low"},
-    "medium": {"extra_body.reasoning.effort": "medium"},
-    "high": {"extra_body.reasoning.effort": "high"},
-    "xhigh": {"extra_body.reasoning.effort": "xhigh"},
-}
-
-# GPT-5.6 direct API: the 5.6 model guide lists
-# ``none | low | medium | high | xhigh | max`` (no ``minimal``; ``max`` is
-# "for the hardest quality-first workloads"). ``ultra`` is Codex-only —
-# it is NOT accepted by the direct API.
-_OPENAI_56_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    **_OPENAI_REASONING_GROUP,
-    "max": {"extra_body.reasoning.effort": "max"},
-}
-
-# OpenRouter unified reasoning. ``xhigh`` is only accepted by recent
-# frontier models (GPT-5.4/5.5, Claude Opus 4.7+/Sonnet 5/Fable 5,
-# GLM-5.2, …) — most models silently clamp to ``high``. Including it in
-# the common block is fine: per-model behavior is the user's concern.
-_OR_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    "minimal": {"extra_body.reasoning.effort": "minimal"},
-    "low": {"extra_body.reasoning.effort": "low"},
-    "medium": {"extra_body.reasoning.effort": "medium"},
-    "high": {"extra_body.reasoning.effort": "high"},
-}
-
-# Thinking levels from least to most, and those that mean no thinking.
-REASONING_ORDER = ("none", "off", "minimal", "low", "medium", "high", "xhigh", "max")
-NOT_THINKING = ("none", "off")
-
-# Groups whose options are thinking levels.
-REASONING_GROUPS = ("reasoning", "thinking")
-
-# Models without a minimal level, where OpenRouter would silently clamp it to low.
-_OR_REASONING_GROUP_NO_MINIMAL: dict[str, dict[str, Any]] = {
-    effort: patch
-    for effort, patch in _OR_REASONING_GROUP.items()
-    if effort != "minimal"
-}
-
-# Keep xhigh separate because many OpenRouter models silently clamp it to high.
-_OR_REASONING_GROUP_WITH_XHIGH: dict[str, dict[str, Any]] = {
-    **_OR_REASONING_GROUP,
-    "xhigh": {"extra_body.reasoning.effort": "xhigh"},
-}
-
-# GPT-5.6 via OpenRouter: OR's unified ``reasoning.effort`` scale is
-# ``max > xhigh > high > medium > low > minimal > none`` (the newest
-# ``max`` level exists only on the nested ``reasoning.effort``, NOT the
-# legacy top-level ``reasoning_effort`` enum), and OpenAI effort values
-# pass through natively — ``xhigh``+ is supported on gpt-5.2 and newer.
-_OR_REASONING_GROUP_56: dict[str, dict[str, Any]] = {
-    **_OR_REASONING_GROUP_WITH_XHIGH,
-    "max": {"extra_body.reasoning.effort": "max"},
-}
-
-# On/off toggle via OpenRouter's unified param — for hybrid-thinking models
-# whose knob is binary (MiMo 2.5, MiniMax M3, Grok 4.1 Fast) rather than an
-# effort scale.
-_OR_REASONING_TOGGLE_GROUP: dict[str, dict[str, Any]] = {
-    "off": {"extra_body.reasoning.enabled": False},
-    "on": {"extra_body.reasoning.enabled": True},
-}
-
-# Anthropic direct (native Anthropic-compatible Messages API).
-#
-# The built-in ``anthropic`` provider uses ``backend_type=anthropic`` and the
-# official ``anthropic`` SDK. Claude-specific request fields such as
-# ``thinking`` and ``output_config`` are passed through from ``extra_body``.
-# Effort availability by model (2026-07 docs):
-#   - Opus 4.6 / Sonnet 4.6:                  low / medium / high / max
-#   - Opus 4.7+, Sonnet 5+, Haiku 5.5, Fable: low / medium / high / xhigh / max
-# Fast mode (Opus 4.7/4.8) requires beta headers and is not enabled here.
-_ANTHROPIC_EFFORT_46_GROUP: dict[str, dict[str, Any]] = {
-    "low": {"extra_body.output_config.effort": "low"},
-    "medium": {"extra_body.output_config.effort": "medium"},
-    "high": {"extra_body.output_config.effort": "high"},
-    "max": {"extra_body.output_config.effort": "max"},
-}
-
-_ANTHROPIC_EFFORT_47_GROUP: dict[str, dict[str, Any]] = {
-    "low": {"extra_body.output_config.effort": "low"},
-    "medium": {"extra_body.output_config.effort": "medium"},
-    "high": {"extra_body.output_config.effort": "high"},
-    "xhigh": {"extra_body.output_config.effort": "xhigh"},
-    "max": {"extra_body.output_config.effort": "max"},
-}
-
-# Lifetime of the prompt cache the native Anthropic provider asks for.
-_ANTHROPIC_CACHE_GROUP: dict[str, dict[str, Any]] = {
-    "5m": {"extra_body.prompt_cache_ttl": "5m"},
-    "1h": {"extra_body.prompt_cache_ttl": "1h"},
-}
-
-# Gemini OpenAI-compat reads ``google`` only nested in a body-level
-# ``extra_body``. 4 Argon / 3.8 Flash reject MINIMAL; 3.5 Flash-Lite takes it.
-_GEMINI_THINKING_PATH = "extra_body.extra_body.google.thinking_config.thinking_level"
-_GEMINI_THINKING_GROUP: dict[str, dict[str, Any]] = {
-    level.lower(): {_GEMINI_THINKING_PATH: level} for level in ("LOW", "MEDIUM", "HIGH")
-}
-
-_GEMINI_THINKING_GROUP_WITH_MINIMAL: dict[str, dict[str, Any]] = {
-    "minimal": {_GEMINI_THINKING_PATH: "MINIMAL"},
-    **_GEMINI_THINKING_GROUP,
-}
+def levels(path: str, names: str) -> Group:
+    """A group of the levels in ``names``, each written to ``path``."""
+    return {name: {path: name} for name in names.split()}
 
 
-def _gemini_thinking(level: str) -> dict[str, Any]:
-    """Preset ``extra_body`` with a default level, at ``_GEMINI_THINKING_GROUP``'s path."""
-    return apply_patch_map({}, {_GEMINI_THINKING_PATH: level})["extra_body"]
+def router_levels(names: str) -> Group:
+    """The levels of a model behind OpenRouter; ``off`` and ``none`` stop thinking."""
+    return {
+        name: {_SWITCH: False} if name in NOT_THINKING else {OPENAI_EFFORT: name}
+        for name in names.split()
+    }
 
 
-# Xiaomi MiMo 2.5 direct API: hybrid thinking is a binary toggle
-# ``thinking.type = enabled | disabled`` (default disabled). There is no
-# effort scale on Xiaomi's own platform — third-party ``reasoning_effort``
-# shims are not official.
-_MIMO_THINKING_GROUP: dict[str, dict[str, Any]] = {
+def gemini_levels(names: str) -> Group:
+    """The levels of a Gemini model at Google's own endpoint."""
+    return {name: {GEMINI_LEVEL: name.upper()} for name in names.split()}
+
+
+def gemini_thinking(level: str) -> dict[str, Any]:
+    """The ``extra_body`` of a Gemini preset that starts at ``level``."""
+    patch = gemini_levels(level)[level]
+    return apply_patch_map({}, patch)["extra_body"]
+
+
+CODEX_EFFORTS = levels(CODEX_EFFORT, _ALL)
+OPENAI_EFFORTS = levels(OPENAI_EFFORT, f"none {_ALL}")
+ROUTER_EFFORTS = levels(OPENAI_EFFORT, _ALL)
+CLAUDE_EFFORTS = levels(CLAUDE_EFFORT, _ALL)
+GROK_EFFORTS = levels(OPENAI_EFFORT, "low medium high")
+PLAIN_EFFORTS = levels(PLAIN_EFFORT, _ALL)
+GEMINI_LEVELS = gemini_levels("minimal low medium high xhigh")
+
+ROUTER_SWITCH: Group = {"off": {_SWITCH: False}, "on": {_SWITCH: True}}
+MIMO_SWITCH: Group = {
     "off": {"extra_body.thinking.type": "disabled"},
     "on": {"extra_body.thinking.type": "enabled"},
 }
 
-# Mistral hybrid models (Medium 3.5, Small 4): ``reasoning_effort`` accepts
-# ``none | low | medium | high`` as of 2026-03 (Small 4 launched the scale;
-# it was previously none/high only). Routed through OR's unified param.
-_MISTRAL_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    "none": {"extra_body.reasoning.enabled": False},
-    "low": {
-        "extra_body.reasoning.enabled": True,
-        "extra_body.reasoning.effort": "low",
-    },
-    "medium": {
-        "extra_body.reasoning.enabled": True,
-        "extra_body.reasoning.effort": "medium",
-    },
-    "high": {
-        "extra_body.reasoning.enabled": True,
-        "extra_body.reasoning.effort": "high",
-    },
+# Service tiers of a ChatGPT sign-in; its fast mode is the tier "priority".
+CODEX_SPEEDS: Group = {"normal": {}, "fast": {"service_tier": "priority"}}
+CODEX_SPEEDS_ULTRAFAST: Group = {
+    **CODEX_SPEEDS,
+    "ultrafast": {"service_tier": "ultrafast"},
+}
+OPENAI_SPEEDS: Group = {"normal": {}, "fast": {"extra_body.service_tier": "priority"}}
+
+# How a GPT model runs, apart from its effort; a ChatGPT sign-in refuses "pro".
+GPT_MODES: Group = {"standard": {}, "pro": {"extra_body.reasoning.mode": "pro"}}
+
+# How long Claude's cache keeps the beginning of a request.
+CLAUDE_CACHE: Group = {
+    "5m": {"extra_body.prompt_cache_ttl": "5m"},
+    "1h": {"extra_body.prompt_cache_ttl": "1h"},
 }
 
-# GLM-5.2 exposes exactly two thinking-effort levels: high / xhigh.
-_GLM_EFFORT_GROUP: dict[str, dict[str, Any]] = {
-    "high": {"extra_body.reasoning.effort": "high"},
-    "xhigh": {"extra_body.reasoning.effort": "xhigh"},
-}
-
-# Grok 4.5: effort = low / medium / high (default high); reasoning cannot
-# be disabled.
-_GROK_EFFORT_GROUP: dict[str, dict[str, Any]] = {
-    "low": {"extra_body.reasoning.effort": "low"},
-    "medium": {"extra_body.reasoning.effort": "medium"},
-    "high": {"extra_body.reasoning.effort": "high"},
-}
-
-# OpenRouter effort scales read from ``GET /api/v1/models`` (``reasoning``).
-# ``TOP``: low..max, reasoning mandatory (Claude 5.x, GPT-6 Sol, MiniMax M3.1).
-_OR_REASONING_GROUP_TOP: dict[str, dict[str, Any]] = {
-    **_OR_REASONING_GROUP_NO_MINIMAL,
-    "xhigh": {"extra_body.reasoning.effort": "xhigh"},
-    "max": {"extra_body.reasoning.effort": "max"},
-}
-
-# ``TOP`` plus an off switch, for models where reasoning is optional.
-_OR_REASONING_GROUP_TOP_TOGGLE: dict[str, dict[str, Any]] = {
-    "off": {"extra_body.reasoning.enabled": False},
-    **_OR_REASONING_GROUP_TOP,
-}
-
-# low / high / max, reasoning mandatory (GLM 5.3).
-_OR_REASONING_GROUP_LHM: dict[str, dict[str, Any]] = {
-    "low": {"extra_body.reasoning.effort": "low"},
-    "high": {"extra_body.reasoning.effort": "high"},
-    "max": {"extra_body.reasoning.effort": "max"},
-}
-
-# low / high / max with an off switch (Kimi K3.1, DeepSeek V4.1).
-_OR_REASONING_GROUP_LHM_TOGGLE: dict[str, dict[str, Any]] = {
-    "off": {"extra_body.reasoning.enabled": False},
-    **_OR_REASONING_GROUP_LHM,
-}
-
-# Grok 4.6+: low..xhigh, reasoning mandatory.
-_OR_REASONING_GROUP_GROK_47: dict[str, dict[str, Any]] = {
-    **_OR_REASONING_GROUP_NO_MINIMAL,
-    "xhigh": {"extra_body.reasoning.effort": "xhigh"},
-}
+__all__ = [
+    "CLAUDE_CACHE",
+    "CLAUDE_EFFORT",
+    "CLAUDE_EFFORTS",
+    "CODEX_CONTEXT_WINDOW",
+    "CODEX_EFFORTS",
+    "CODEX_SPEEDS",
+    "CODEX_SPEEDS_ULTRAFAST",
+    "GEMINI_LEVELS",
+    "GPT_MODES",
+    "GROK_EFFORTS",
+    "Group",
+    "MIMO_SWITCH",
+    "NOT_THINKING",
+    "OPENAI_EFFORT",
+    "OPENAI_EFFORTS",
+    "OPENAI_SPEEDS",
+    "PLAIN_EFFORT",
+    "PLAIN_EFFORTS",
+    "REASONING_GROUPS",
+    "REASONING_ORDER",
+    "ROUTER_EFFORTS",
+    "ROUTER_SWITCH",
+    "gemini_levels",
+    "gemini_thinking",
+    "levels",
+    "router_levels",
+]

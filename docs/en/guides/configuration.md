@@ -25,7 +25,7 @@ Write a model that `kt model list` shows (add one with `kt config llm add`):
 
 ```yaml
 controller:
-  llm: codex/gpt-6.1-sol
+  llm: codex/gpt-6.2-sol
   reasoning_effort: high
 ```
 
@@ -33,7 +33,7 @@ You can also pin a **variation** of the model: built-in models have groups like 
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7@reasoning=xhigh
+  llm: anthropic/claude-opus-5.6@reasoning=xhigh
   # or, the explicit form
   variation_selections:
     reasoning: xhigh
@@ -42,7 +42,7 @@ controller:
 `reasoning_effort: xhigh` says the same for whatever model the creature gets,
 the default one or one picked later. A model without that level takes the
 nearest lower one. An option picked for the session, as in
-`/model anthropic/claude-opus-4.7@reasoning=low`, wins over both.
+`/model anthropic/claude-opus-5.6@reasoning=low`, wins over both.
 
 In the request each provider has the effort in another place; see
 [Provider-specific `extra_body` notes in reference/configuration](../reference/configuration.md#provider-specific-extra_body-notes)
@@ -51,14 +51,14 @@ if you are setting it by hand.
 Or override at the command line for one run:
 
 ```bash
-kt run path/to/creature --llm codex/gpt-6-sol
+kt run path/to/creature --llm codex/gpt-6.2-sol
 ```
 
 If you want fully inline settings (no profile file), use `model` + `api_key_env` + `base_url`:
 
 ```yaml
 controller:
-  model: gpt-4o
+  model: gpt-6.2-sol
   api_key_env: OPENAI_API_KEY
   base_url: https://api.openai.com/v1
   temperature: 0.3
@@ -96,7 +96,7 @@ only what you changed: everything else goes on following later KT versions, and
 
 The default model carries its own reasoning, speed and context length. Choose them with it in
 **Settings → Models → Default model**, tick **Also for new creatures** in the model menu of a
-session, or write them in the terminal: `kt model default openai/gpt-5.6-sol@reasoning=high,context=200k`.
+session, or write them in the terminal: `kt model default openai/gpt-6.2-sol@reasoning=high,context=200k`.
 They come before what the model usually does.
 
 A provider whose address is on this computer or in its network, for example Ollama,
@@ -166,55 +166,39 @@ kt config provider models deepseek --save MODEL_ID
 kt config llm show deepseek/MODEL_ID
 ```
 
-### GPT-6 through Codex OAuth
+### GPT models through a ChatGPT sign-in
 
-After `kt login codex`, select `codex/gpt-6.2-sol`, `codex/gpt-6.2-astra`,
-`codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`, `codex/gpt-6-sol`,
-`codex/gpt-6-luna`, or `codex/gpt-6-astra`. Newer Codex models arrive
-through the Codex model catalog: their default and selectable reasoning
-levels follow the catalog (for example GPT-6.3 Astra defaults to `low` and
-offers `persistent`), and you first save the model from the catalog's model
-list before it can be selected as `codex/<model>`. Speed options (fast/ultrafast) follow
-[models.dev](https://models.dev), which marks these modes experimental;
-normal stays the default. A
-discovered model's `context_window` is
-its catalog `max_context_window` plus the 128K Codex output reservation —
-872K + 128K = 1M, the family window. Model
-availability still depends on the account and rollout; a local preset does
-not grant access. See the [official Codex model documentation](https://learn.chatgpt.com/docs/models).
+After `kt login codex`, KT starts with `codex/gpt-6.2-sol`, on a free account with
+`codex/gpt-6-luna`. `codex/gpt-6.3-astra` is the strongest, `codex/gpt-6.1-terra` and
+`codex/gpt-6-luna` cost less of the plan. Which models an account has depends on its plan. See the
+[official Codex model documentation](https://learn.chatgpt.com/docs/models).
 
 ```yaml
 controller:
-  llm: codex/gpt-6.1-sol@reasoning=high,speed=fast
+  llm: codex/gpt-6.2-sol@reasoning=high,speed=fast
 ```
 
-The GPT-6 family presets use the models' full 1M total window (input plus
-output) as `max_context`. The 272K/500K figures the Codex client itself
-applies are its own operating limits and are not imposed here; `context=<size>`
-(for example `context=872k` or `context=272000`) picks any smaller budget for
-KT's compaction threshold. The presets record the 1M window as
-`context_window`.
-GPT-6 presets expose low through max reasoning.
-These are subscription controls, separate from direct OpenAI API settings.
+The presets use the full 1M window of the models (input plus output) as `max_context`. The smaller
+figures the Codex client applies are its own operating limits; `context=<size>` (for example
+`context=272000`) picks any smaller budget for KT's compaction threshold.
 
-Aliases such as `sol` point to earlier models; use the explicit provider/model
-identifiers to select these presets.
+Every other model of the account is in the Codex model catalog: save it from the model list, then
+select it as `codex/<model>`. Its thinking levels and its default level follow the catalog, its speed
+options [models.dev](https://models.dev).
 
-### Daybreak Blue through Codex OAuth
+### Daybreak Blue through a ChatGPT sign-in
 
 Accounts provisioned for [Daybreak Blue](https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest)
-can select the built-in Codex OAuth preset directly:
+write its preset, which the lists show behind "more":
 
 ```yaml
 controller:
-  llm: gpt-daybreak-blue-latest
+  llm: codex/gpt-daybreak-blue-latest
 ```
 
-Run `kt login codex` before selecting the preset. Daybreak access is scoped to
-the approved identity, workspace, model, and product surface under
-[Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety).
-The Daybreak Blue alias currently resolves to `gpt-5.6-sol`, so provider
-responses may report that resolved model name.
+Daybreak access is scoped to the approved identity, workspace, model, and product surface under
+[Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety). Provider responses may
+report the name of the model behind it.
 
 ## How do I inherit from an OOTB creature?
 
@@ -253,7 +237,7 @@ With options:
 tools:
   - name: web_search
     backend: duckduckgo
-    codex_model: gpt-5.6-luna
+    codex_model: gpt-6-luna
     deepseek_model: deepseek-v4-pro
     fallback: none
 ```
@@ -318,11 +302,11 @@ The Codex search model can be selected independently, for example:
 tools:
   - name: web_search
     backend: codex
-    codex_model: gpt-6.1-sol
+    codex_model: gpt-6.2-sol
 ```
 
-The search selector also includes `gpt-6-sol`, `gpt-6-luna`, and
-`gpt-6-astra`, and the 5.x models. Its default is `gpt-5.6-luna`.
+The others to choose from are `gpt-6.3-astra`, `gpt-6.1-terra` and `gpt-6-luna`, the default. A
+setting that names an earlier model uses its successor.
 
 Custom (local module):
 
@@ -464,7 +448,7 @@ compact:
   threshold: 0.8
   target: 0.5
   keep_recent_turns: 5
-  compact_model: openai/gpt-5.4-mini
+  compact_model: openai/gpt-6-luna
 ```
 
 See [Sessions](sessions.md) for what compaction does.
@@ -709,7 +693,7 @@ The folder `kt run` starts in is the working directory: it is passed to every to
 - **Child config "lost" a tool from the parent.** You declared `no_inherit: [tools]`. Remove it to extend instead.
 - **Config loads but tool isn't present.** A tool KT does not know is left out, with a warning in the log. `kt doctor path/to/creature` names it.
 - **Provider-native tool didn't appear.** Confirm the backend advertises it through `provider_native_tools`, and that you didn't opt out with `disable_provider_tools`.
-- **Model switching feels ambiguous.** Use the canonical `provider/name` form (`/model codex/gpt-6-sol`, `/model openai/gpt-5.4`).
+- **Model switching feels ambiguous.** Use the canonical `provider/name` form (`/model codex/gpt-6.2-sol`, `/model openai/gpt-6.2-sol`).
 - **Two conflicting settings.** CLI overrides (`--llm`) win over config; config wins over `default_model` from `llm_profiles.yaml`.
 
 ## See also

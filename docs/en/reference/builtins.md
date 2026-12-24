@@ -549,63 +549,66 @@ Canonical backend types are `openai`, `anthropic`, and `codex`. Legacy
 
 ## LLM presets
 
-Shipped in `src/kohakuterrarium/llm/presets/catalog.py`. Use them as `llm:` or
-`--llm` values.
+Shipped in `src/kohakuterrarium/llm/presets/`; its README names the official page behind every
+value. Write a preset as `provider/name` in `llm:` or `--llm`. The first one of a provider is what
+KT starts with when nothing was chosen; `kt model list --all` prints every one.
 
-Naming convention (post-2026-04 refactor):
+A preset is there because KT recommends the model or adds something to it (thinking levels, cache,
+speed). Every other model of a provider comes from the provider's own list: in Settings → **Models**,
+in ktui, or with `kt config llm add`.
 
-- Direct / native-API variants are the primary name
-  (`claude-opus-4.7`, `gemini-4-argon`, `mimo-v2-pro`).
-- OpenRouter-routed variants use the `-or` suffix
-  (`claude-opus-4.7-or`).
-- OpenAI model names without a route suffix can select **Codex OAuth**
-  (for example, `gpt-6-sol`). Use `-api` for the direct OpenAI API and
-  `-or` for OpenRouter, or specify the provider explicitly.
-- Legacy names (`claude-opus-4.6-direct`, `or-gpt-5.4`,
-  `mimo-v2-pro-direct`, …) survive as aliases so existing configs keep
-  working.
+### ChatGPT sign-in (`codex`)
 
-### OpenAI via Codex OAuth
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `gpt-6.2-sol` (`sol`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `speed` |
+| `gpt-6.3-astra` (`astra`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `speed` |
+| `gpt-6.1-terra` (`terra`) | 1M | `low`, `medium`, `high`, **`xhigh`**, `max` | `speed` |
+| `gpt-6-luna` (`luna`) | 1M | `low`, `medium`, **`high`**, `xhigh`, `max` | `speed` |
 
-- `gpt-6-astra` (`gpt6`), `gpt-6-sol`, and other `gpt-6` variants
-- `gpt-5.6-sol` (`gpt56`) and other `gpt-5.6` variants
+On a free ChatGPT account the setup starts with `gpt-6-luna`, the model such an account has.
 
-### OpenAI Direct API (`-api` suffix)
+### OpenRouter (`openrouter`)
 
-- `gpt-5.4-api` (legacy alias: `gpt-5.4-direct`)
-- `gpt-5.4-mini-api` (`gpt-5.4-mini-direct`)
-- `gpt-5.4-nano-api` (`gpt-5.4-nano-direct`)
-- `gpt-5.5-api`
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `deepseek-v4.1-flash-1214` (`deepseek`) | 1.05M | `off`, `low`, **`high`**, `max` | - |
+| `gemini-helium` | 1.05M | `minimal`, `low`, **`medium`**, `high`, `xhigh` | - |
+| `claude-sonnet-5.6` | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6.2-sol` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `claude-opus-5.6` | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `claude-fable-5.2` | 1M | `low`, `medium`, **`high`**, `xhigh`, `max` | - |
+| `claude-haiku-5.5` | 1M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6.3-astra` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6.1-terra` | 1.05M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6-luna` | 1.05M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gemini-4-neon` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
+| `gemini-4-carbon` | 1.05M | `low`, **`medium`**, `high` | - |
+| `gemini-3.8-flash` | 1.05M | `low`, `medium`, **`high`** | - |
+| `gemini-3.5-flash-lite` | 1.05M | `minimal`, `low`, `medium`, **`high`** | - |
+| `glm-5.4` (`glm`) | 1.05M | `low`, `high`, **`max`** | - |
+| `glm-5.3-flash` | 1.05M | `low`, `high`, **`max`** | - |
+| `kimi-k3.1-pro` (`kimi`, `kimi-coder`) | 1.05M | `off`, `low`, `high`, **`max`** | - |
+| `minimax-m4` (`minimax`) | 1.05M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `minimax-m3.1-flash` | 1.05M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `qwen4-max` (`qwen`, `qwen-max`, `qwen-coder`) | 1M | `off`, `low`, **`high`**, `xhigh` | - |
+| `qwen3.8-flash` (`qwen-flash`) | 1M | `off`, `low`, `medium`, **`high`** | - |
+| `grok-4.7` (`grok`, `grok-fast`, `grok-code`) | 500k | `low`, `medium`, **`high`**, `xhigh` | - |
+| `mimo-v2.6-pro` | 1.05M | `off`, **`on`** | - |
+| `mimo-v2.6-flash` | 1.05M | `off`, **`on`** | - |
+| `mistral-5-flash` (`mistral`, `devstral`, `magistral`) | 1.05M | `low`, **`high`**, `max` | - |
+| `mistral-5-nano` (`mistral-small`, `ministral`) | 1.05M | `low`, **`high`**, `max` | - |
+| `muse-ember-1.1` (`muse`) | 1.05M | `minimal`, `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `nano-banana-3` | 131k | - | - |
 
-### OpenAI via OpenRouter (`-or` suffix)
+### Anthropic (`anthropic`)
 
-- `gpt-5.5-or` (aliases include `gpt-5.4-or` and `or-gpt-5.4`)
-- `gpt-6-luna-or` (aliases include `gpt-5.4-mini-or`, `gpt-5.4-nano-or`, and their `or-` forms)
-
-### Anthropic Claude Direct (no suffix: primary)
-
-Routed through the native Anthropic-compatible Messages API. Effort via
-`extra_body.output_config.effort`.
-
-- `claude-fable-5.2` (aliases: `claude-fable`, `fable`)
-- `claude-fable-5.1`
-- `claude-fable-5`
-- `claude-opus-5.6` (aliases: `claude-opus`, `opus`)
-- `claude-opus-5.5`
-- `claude-opus-5`
-- `claude-opus-4.8` (legacy: `claude-opus-4.6`, `claude-opus-4.6-direct`)
-- `claude-opus-4.7`
-- `claude-sonnet-5.6` (aliases: `claude`, `claude-sonnet`, `sonnet`; the
-  implicit default for Anthropic)
-- `claude-sonnet-5.5`
-- `claude-sonnet-5` (legacy: `claude-sonnet-4.6`, `claude-sonnet-4.6-direct`)
-- `claude-haiku-5.5` (aliases: `claude-haiku`, `haiku`)
-- `claude-haiku-4.5` (legacy: `claude-haiku-4.5-direct`)
-
-The short names follow the newest release of their family. A creature config,
-`--llm` value or `default_model` that says `opus` runs the model the installed
-version of KT maps it to. A session whose model was picked while it ran keeps
-that exact model. To stay on one model, name it: `anthropic/claude-opus-5.5`.
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `claude-sonnet-5.6` (`claude`, `claude-sonnet`, `sonnet`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `cache` |
+| `claude-opus-5.6` (`claude-opus`, `opus`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `cache` |
+| `claude-fable-5.2` (`claude-fable`, `fable`) | 1M | `low`, `medium`, **`high`**, `xhigh`, `max` | `cache` |
+| `claude-haiku-5.5` (`claude-haiku`, `haiku`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `cache` |
 
 `claude-opus-5.6` needs 30-day data retention on the Anthropic organization or
 workspace. Organizations with standard retention already have it. With zero data
@@ -614,144 +617,99 @@ enabled", unless Anthropic made the organization eligible. Use
 `anthropic/claude-opus-5.5` there; it and `claude-sonnet-5.6` have no such
 requirement.
 
-### Anthropic Claude via OpenRouter (`-or` suffix)
+### OpenAI API (`openai`)
 
-- `claude-fable-5.2-or`
-- `claude-fable-5.1-or`
-- `claude-fable-5-or`
-- `claude-opus-5.6-or`
-- `claude-opus-5.5-or`
-- `claude-opus-5-or`
-- `claude-opus-4.8-or` (legacy: `claude-opus-4.6-or`)
-- `claude-opus-4.7-or`
-- `claude-sonnet-5.6-or`
-- `claude-sonnet-5.5-or`
-- `claude-sonnet-5-or` (legacy: `claude-sonnet-4.6-or`)
-- `claude-haiku-5.5-or`
-- `claude-haiku-4.5-or`
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `gpt-6.2-sol` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | `mode`, `speed` |
+| `gpt-6.3-astra` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | `speed` |
+| `gpt-6.1-terra` | 1.05M | `none`, `low`, **`medium`**, `high`, `xhigh`, `max` | `mode`, `speed` |
+| `gpt-6-luna` | 1.05M | `none`, `low`, **`medium`**, `high`, `xhigh`, `max` | `mode`, `speed` |
 
-### Google Gemini Direct (OpenAI-compat)
+### Google Gemini (`gemini`)
 
-- `gemini-4-carbon` (`gemini-pro`; implicit Gemini default)
-- `gemini-4-argon` (`gemini`)
-- `gemini-3.8-flash` (`gemini-flash`)
-- `gemini-3.5-flash-lite` (`gemini-lite`)
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `gemini-helium` (`gemini`, `helium`) | 1.05M | `minimal`, `low`, `medium`, **`high`**, `xhigh` | - |
+| `gemini-4-neon` (`neon`) | 1.05M | `low`, `medium`, **`high`**, `xhigh` | - |
+| `gemini-4-carbon` (`gemini-pro`, `gemini-carbon`, `carbon`, `argon`) | 1.05M | `low`, **`medium`**, `high` | - |
+| `gemini-4-hydrogen` | 1.05M | `low`, `medium`, **`high`**, `xhigh` | - |
+| `gemini-3.5-flash-lite` (`gemini-lite`) | 1.05M | `minimal`, `low`, **`medium`**, `high` | - |
+| `gemini-3.8-flash` (`gemini-flash`) | 1.05M | `low`, `medium`, **`high`** | - |
 
-### Google Gemini via OpenRouter (`-or` suffix)
+### Xiaomi MiMo (`mimo`)
 
-- `gemini-4-argon-or`
-- `gemini-3.8-flash-or`
-- `gemini-3.5-flash-lite-or`
-- `nano-banana` (Nano Banana 2.1 image-generation model, OpenRouter)
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `mimo-v2.6-pro` (`mimo`) | 1.05M | `off`, **`on`** | - |
+| `mimo-v2.6-flash` | 1.05M | `off`, **`on`** | - |
 
-### Deprecated presets
+### Kimi Code (`kimi-code`)
 
-Deprecated presets can still resolve to their successor on the same provider, with a
-logged warning: `gemini-3.1-pro` → `gemini-4-argon`, `gemini-3.5-flash` →
-`gemini-3.8-flash`, `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` (on
-`gemini` and `openrouter`, including the `-direct` / `-or` names).
-Deleted presets are unknown on their former routes. A user preset with the
-same name takes precedence.
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `kimi-for-coding` (`kimi-code`) | 262k | `low`, `high`, `max` | - |
+| `k3.2-flash` | 262k | `low`, **`high`**, `max` | - |
+| `k3.1-pro` | 262k | `low`, **`high`**, `max` | - |
 
-### Google Gemma (OpenRouter)
+`kimi-for-coding` is on every plan; the others need a higher one. The window is 1M; `context=1m`
+uses all of it on a plan that has it.
 
-- `gemma-4-31b` (aliases: `gemma`, `gemma-4`)
-- `gemma-4-26b`
+### GLM Coding Plan (`glm-coding`)
 
-### Qwen (OpenRouter)
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | - | - |
+| `glm-5.3-flash` | 262k | - | - |
 
-- `qwen3.5-plus` (`qwen`)
-- `qwen3.5-flash`
-- `qwen3.5-397b`
-- `qwen3.5-27b`
-- `qwen3-coder` (`qwen-coder`)
-- `qwen3-coder-plus`
+The window is 1M; the presets work with 262k, `context=1m` uses all of it.
 
-### Moonshot Kimi (OpenRouter)
+### Grok subscription (`grok-subscription`)
 
-- `kimi-k2.5` (`kimi`)
-- `kimi-k2-thinking`
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `grok-4.7-subscription` | 500k | - | - |
+| `grok-4.7-build-fast-subscription` | 500k | - | - |
 
-### Moonshot Kimi Code Direct (Anthropic-compatible)
+### DeepSeek (`deepseek`)
 
-- `kimi-for-coding` (`kimi-code`)
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `deepseek-flash` | 1M | `low`, **`high`**, `max` | - |
+| `deepseek-v4-pro` | 1M | `low`, **`high`**, `max` | - |
 
-### MiniMax (OpenRouter)
+### Qwen (`qwen`)
 
-- `minimax-m2.7` (`minimax`)
-- `minimax-m2.5`
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `qwen4-max` | 1M | `low`, **`high`**, `xhigh` | - |
+| `qwen3.8-flash` | 1M | - | - |
 
-### Xiaomi MiMo Direct (no suffix: primary)
+### MiniMax (`minimax`)
 
-- `mimo/mimo-v2.6-pro` (`mimo`)
-- `mimo/mimo-v2.6-flash`
-- `mimo-v2-pro` (legacy alias: `mimo-v2-pro-direct`)
-- `mimo-v2-flash` (legacy alias: `mimo-v2-flash-direct`)
+| Preset (short names) | Context | Thinking (**start**) | Other groups |
+|---|---|---|---|
+| `minimax-m4` | 1M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `minimax-m3.1-flash` | 1M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
 
-### Xiaomi MiMo via OpenRouter (`-or` suffix)
+### Earlier models and names
 
-- `mimo-v2.6-pro-or` (implicit OpenRouter default)
-- `mimo-v2-pro-or`
-- `mimo-v2-flash-or`
+- **Earlier models** that a provider still serves keep their preset, so a config that names one
+  runs exactly that model. The lists show them behind "more", with the newer one beside them.
+- **Models that are gone**: their names run the successor at the same provider, with a line in the
+  log that says so. An option the successor does not have is left out.
+- **Names with a route** (`claude-opus-5.6-or`, `gpt-5.5-api`, `gemini-3.8-flash-direct`,
+  `or-gpt-5.4`) mean the preset at `openrouter`, `openai` or the maker's own API.
+- **Short names** (`opus`, `sol`, `gemini`) follow the newest model of a family: a creature config,
+  a `--llm` value or `default_model` that says `opus` runs the model the installed version of KT
+  maps it to. A session whose model was picked while it ran keeps that exact model. To stay on one
+  model, name it: `anthropic/claude-opus-5.5`.
 
-### GLM (Z.ai, OpenRouter)
+A user preset with the same name always takes precedence.
 
-- `glm-5`
-- `glm-5-turbo` (alias: `glm`)
-
-### GLM Coding Plan Direct (Anthropic-compatible)
-
-- `glm-5.3` (`glm-code`, `glm-coding`)
-- `glm-5.1`
-- `glm-5-turbo`
-- `glm-4.7`
-- `glm-4.5-air`
-
-### xAI Grok (subscription)
-
-Reuse a local Grok CLI subscription login with the `grok-subscription` backend:
-
-- `grok-subscription/grok-4.7-subscription` → `grok-4.7`
-- `grok-subscription/grok-4.7-build-fast-subscription` → `grok-4.7-build-fast`
-- `grok-subscription/grok-4.6-subscription` → `grok-4.6`
-- `grok-subscription/grok-4.5-subscription` → `grok-4.5`
-
-These presets use a 500,000-token context limit and a 65,536-token output
-limit. Model access depends on the subscription account. Fast uses the
-subscription's Fast model ID; it does not select an OpenRouter or API-key
-provider. Adding these presets does not change an existing default model.
-
-### xAI Grok (OpenRouter)
-
-- `grok-4` (`grok`)
-- `grok-4.20`
-- `grok-4.20-multi`
-- `grok-4-fast` (`grok-fast`)
-- `grok-4.1-fast`
-- `grok-code-fast` (`grok-code`)
-- `grok-3`
-- `grok-3-mini`
-
-### Mistral (OpenRouter)
-
-- `mistral-large-3` (aliases: `mistral`, `mistral-large`)
-- `mistral-medium-3.1` (`mistral-medium`)
-- `mistral-medium-3`
-- `mistral-small-4` (`mistral-small`)
-- `mistral-small-3.2`
-- `magistral-medium` (`magistral`)
-- `magistral-small`
-- `codestral`
-- `devstral-medium`
-- `devstral-small`
-- `pixtral-large`
-- `ministral-3-14b` (`ministral`)
-- `ministral-3-8b`
-
-Preset token windows (`max_context` / `max_output`) are set per preset;
-see `src/kohakuterrarium/llm/presets/catalog.py` for the exact values, or
-`kt config llm show <name>`. `controller.max_tokens` overrides
-`max_output`; to adjust the compaction window, set `compact.max_tokens`.
+Preset token windows (`max_context` / `max_output`) are set per preset; `kt model show <name>`
+prints them. `controller.max_tokens` overrides `max_output`; to adjust the compaction window, set
+`compact.max_tokens`.
 
 Built-in preset merging also picks up `llm_presets` contributed by
 installed packages; see
@@ -763,109 +721,19 @@ A variation group lets one preset expose multiple knobs without
 duplicating the entry. Select with the `preset@group=option` shorthand
 in `llm:` / `--llm`, or via `controller.variation_selections`; see
 [Variation selector in the configuration reference](configuration.md#variation-selector).
+The tables above list the thinking levels of each preset; `kt model show <name>` prints every group.
 
-Presets not listed here have no variation group; their defaults are
-fixed.
-
-### OpenAI: Codex OAuth
-
-| Preset | Group | Options |
+| Group | Options | What it changes |
 |---|---|---|
-| `gpt-6-sol` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
-| `gpt-6-sol` | `speed` | `normal`, `fast` (maps to `service_tier: priority`) |
+| `reasoning`, on Gemini and MiMo `thinking` | the levels of the model; `none` / `off` where thinking can be switched off | how much the model thinks. A known level the model does not have means the nearest one below it, else its lowest. |
+| `speed` | `normal`, `fast`, on some models `ultrafast` | the service tier of OpenAI (`fast` is `service_tier: priority`) |
+| `mode` | `standard`, `pro` | `reasoning.mode` of the GPT models that have it |
+| `cache` | `5m`, `1h` | how long Claude keeps the beginning of a request |
 
-### OpenAI: Direct API (`-api` suffix)
-
-Patches `extra_body.reasoning.effort`.
-
-| Preset | Group | Options |
-|---|---|---|
-| `gpt-5.4-api`, `gpt-5.4-mini-api`, `gpt-5.4-nano-api`, `gpt-5.5-api` | `reasoning` | `none`, `low`, `medium`, `high`, `xhigh` |
-
-### OpenAI: OpenRouter (`-or` suffix)
-
-Patches `extra_body.reasoning.effort` via OpenRouter's unified param.
-
-| Preset | Group | Options |
-|---|---|---|
-| `gpt-5.5-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
-
-### Anthropic: Direct
-
-Patches `extra_body.output_config.effort` via the compat layer.
-
-| Preset | Group | Options |
-|---|---|---|
-| All direct Claude presets except `claude-haiku-4.5` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
-| All direct Claude presets | `cache` | `5m`, `1h` |
-
-`claude-opus-5.6` and `claude-sonnet-5.6` run at effort `medium` unless a level is
-selected; `claude-sonnet-5.5` runs at `high`.
-
-Haiku 4.5 uses the older extended-thinking (`budget_tokens`) and has
-no `reasoning` group.
-
-### Anthropic: OpenRouter (`-or` suffix)
-
-Patches `extra_body.reasoning.effort`.
-
-| Preset | Group | Options |
-|---|---|---|
-| `claude-fable-5.2-or`, `claude-fable-5.1-or`, `claude-opus-5.6-or`, `claude-opus-5.5-or`, `claude-opus-5-or`, `claude-sonnet-5.6-or`, `claude-sonnet-5.5-or` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
-| `claude-fable-5-or`, `claude-opus-4.8-or`, `claude-opus-4.7-or`, `claude-sonnet-5-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
-| `claude-haiku-5.5-or` | `reasoning` | `off`, `low`, `medium`, `high`, `xhigh`, `max` |
-| `claude-haiku-4.5-or` | `reasoning` | `off`, `low`, `medium`, `high` |
-
-### Google Gemini: Direct
-
-Patches `extra_body.extra_body.google.thinking_config.thinking_level`: the
-Gemini OpenAI-compat endpoint reads `google` only inside a body-level
-`extra_body` object.
-
-| Preset | Group | Options |
-|---|---|---|
-| `gemini-4-argon` (default `high`), `gemini-3.8-flash` (default `high`) | `thinking` | `low`, `medium`, `high` |
-| `gemini-3.5-flash-lite` (default `medium`) | `thinking` | `minimal`, `low`, `medium`, `high` |
-
-### Google Gemini: OpenRouter
-
-| Preset | Group | Options |
-|---|---|---|
-| `gemini-4-argon-or`, `gemini-3.8-flash-or` | `reasoning` | `low`, `medium`, `high` |
-| `gemini-3.5-flash-lite-or` | `reasoning` | `minimal`, `low`, `medium`, `high` |
-
-### Gemma / Qwen / Kimi / MiMo / GLM: OpenRouter
-
-Share the same OpenRouter unified reasoning group (unless noted).
-
-| Preset | Group | Options |
-|---|---|---|
-| `gemma-4-31b`, `gemma-4-26b` | `reasoning` | `minimal`, `low`, `medium`, `high` |
-| `qwen3.5-plus`, `qwen3.5-flash`, `qwen3.5-397b`, `qwen3.5-27b`, `qwen3-coder`, `qwen3-coder-plus` | `reasoning` | `minimal`, `low`, `medium`, `high` |
-| `kimi-k2.5` | `reasoning` | `minimal`, `low`, `medium`, `high` |
-| `mimo-v2-pro`, `mimo-v2-flash`, `mimo-v2-pro-or`, `mimo-v2-flash-or` | `reasoning` | `minimal`, `low`, `medium`, `high` |
-| `glm-5`, `glm-5-turbo` | `reasoning` | `minimal`, `low`, `medium`, `high` |
-
-`kimi-k2-thinking` has always-on thinking and no variation group.
-
-### Mistral: OpenRouter
-
-| Preset | Group | Options |
-|---|---|---|
-| `mistral-small-4` | `reasoning` | `none`, `high` |
-
-Other Mistral presets (`mistral-large-3`, `mistral-medium-*`,
-`mistral-small-3.2`, `codestral`, `devstral-*`, `pixtral-large`,
-`ministral-*`) are not reasoning models. `magistral-medium` and
-`magistral-small` have always-on reasoning and no variation group.
-
-### Grok / MiniMax: OpenRouter
-
-Grok 4.x (`grok-4`, `grok-4.20`, `grok-4.20-multi`, `grok-4-fast`,
-`grok-4.1-fast`, `grok-code-fast`) has mandatory non-configurable
-reasoning. `grok-3` / `grok-3-mini` are legacy non-reasoning models.
-`minimax-m2.7` / `minimax-m2.5` have mandatory reasoning. None expose
-a variation group.
+Where a level is written: `reasoning_effort` (ChatGPT sign-in), `extra_body.reasoning.effort` (OpenAI,
+OpenRouter), `extra_body.output_config.effort` (Anthropic, Kimi Code), `extra_body.reasoning_effort`
+(DeepSeek, Qwen, MiniMax), `extra_body.extra_body.google.thinking_config.thinking_level` (Gemini, whose
+OpenAI-compatible endpoint reads `google` only inside a body-level `extra_body` object).
 
 ---
 

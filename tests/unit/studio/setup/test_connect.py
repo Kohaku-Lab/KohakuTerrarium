@@ -90,6 +90,21 @@ async def test_a_key_is_checked_in_three_steps_and_then_saved_with_its_model(ope
     assert readiness.connected(state.load())
 
 
+@pytest.mark.parametrize(
+    ("listed", "started"),
+    [
+        (["gpt-5.6-sol", "gpt-6.2-sol", "gpt-6-luna"], "gpt-6.2-sol"),
+        (["gpt-5.6-luna", "gpt-6-luna"], "gpt-6-luna"),
+        (["gpt-other", "gpt-5.4"], "gpt-5.4"),
+    ],
+)
+async def test_the_start_is_the_best_model_the_account_really_has(
+    openai, listed, started
+):
+    openai.models = listed
+    assert (await _run("key", key=KEY))[-1]["model"] == f"openai/{started}"
+
+
 async def test_a_wrong_key_changes_nothing_and_never_shows_the_key(openai):
     before = _files()
     wrong = "sk-proj-wrong-canary-1234567890"

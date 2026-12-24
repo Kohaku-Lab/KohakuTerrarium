@@ -154,6 +154,23 @@ describe("ModelSwitcher inventory refresh", () => {
     expect(__apiTest.switchCreatureModel).toHaveBeenCalledWith("session-1", "agent", "codex/other")
   })
 
+  it("shows the recommended models and the one in use, the others on request", async () => {
+    __modelInventoryTest.models.value = [
+      { provider: "codex", name: "older", model: "older", available: true, front: false },
+      { provider: "codex", name: "current", model: "current", available: true, front: false },
+      { provider: "codex", name: "best", model: "best", available: true, front: true },
+    ]
+    const wrapper = mountSwitcher()
+    await flushPromises()
+    await wrapper.find(".model-pill").trigger("click")
+    await flushPromises()
+    const names = () => wrapper.findAll(".model-row .truncate").map((one) => one.text())
+    expect(names()).toEqual(["best", "current"])
+    await wrapper.get("[data-test=model-more]").trigger("click")
+    expect(new Set(names())).toEqual(new Set(["best", "older", "current"]))
+    expect(wrapper.find("[data-test=model-more]").exists()).toBe(false)
+  })
+
   it("closes the open drawer when the active host changes", async () => {
     const wrapper = mountSwitcher()
     await flushPromises()

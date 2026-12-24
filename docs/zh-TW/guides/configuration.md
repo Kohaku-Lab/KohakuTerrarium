@@ -25,7 +25,7 @@ tags:
 
 ```yaml
 controller:
-  llm: codex/gpt-6.1-sol
+  llm: codex/gpt-6.2-sol
   reasoning_effort: high
 ```
 
@@ -33,27 +33,27 @@ controller:
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7@reasoning=xhigh
+  llm: anthropic/claude-opus-5.6@reasoning=xhigh
   # 或，明確形式
   variation_selections:
     reasoning: xhigh
 ```
 
-`reasoning_effort: xhigh` 則對生物得到的任何模型都這樣設定，不論是預設模型還是之後選的模型。模型沒有這個檔位時，用最接近的較低檔位。在工作階段裡選的選項（例如 `/model anthropic/claude-opus-4.7@reasoning=low`）優先於兩者。
+`reasoning_effort: xhigh` 則對生物得到的任何模型都這樣設定，不論是預設模型還是之後選的模型。模型沒有這個檔位時，用最接近的較低檔位。在工作階段裡選的選項（例如 `/model anthropic/claude-opus-5.6@reasoning=low`）優先於兩者。
 
 請求裡每個 provider 放 effort 的位置不同；要手動設，見 [reference/configuration：Provider 專屬 `extra_body` 說明](../reference/configuration.md#provider-專屬-extra_body-說明)。
 
 或是在命令列只為這次執行覆寫：
 
 ```bash
-kt run path/to/creature --llm codex/gpt-6-sol
+kt run path/to/creature --llm codex/gpt-6.2-sol
 ```
 
 如果想全部寫在 config 裡、不要 profile 檔，就用 `model` + `api_key_env` + `base_url`：
 
 ```yaml
 controller:
-  model: gpt-4o
+  model: gpt-6.2-sol
   api_key_env: OPENAI_API_KEY
   base_url: https://api.openai.com/v1
   temperature: 0.3
@@ -67,7 +67,7 @@ controller:
 
 打開一個模型，可以選它平常的推理、速度、快取、上下文長度與輸出。每個選擇立刻儲存，使用這個模型的地方都會套用。改過的內建模型保留原名並標示 **已修改**。KT 只保存你改過的部分，其餘照樣跟著新版 KT 更新；在它的 **…** 選單按 **恢復原樣** 會移除你的修改。**所有設定** 裡有其他欄位、可選擇的選項與 `extra_body`。
 
-預設模型帶著自己的推理、速度與上下文長度。在 **設定 → 模型 → 預設模型** 和模型一起選，或在工作階段的模型選單勾 **新的生物也用它**，也可以在終端機寫：`kt model default openai/gpt-5.6-sol@reasoning=high,context=200k`。這些選擇優先於模型平常的設定。
+預設模型帶著自己的推理、速度與上下文長度。在 **設定 → 模型 → 預設模型** 和模型一起選，或在工作階段的模型選單勾 **新的生物也用它**，也可以在終端機寫：`kt model default openai/gpt-6.2-sol@reasoning=high,context=200k`。這些選擇優先於模型平常的設定。
 
 位址在這台電腦或它的網路裡的供應商（例如 Ollama）不需要金鑰。別處的伺服器若不要求金鑰，在 **設定 → 供應商** 按 **設定金鑰 → 不需要金鑰**。
 
@@ -97,29 +97,29 @@ kt config provider models deepseek --save MODEL_ID
 kt config llm show deepseek/MODEL_ID
 ```
 
-### 透過 Codex OAuth 使用 GPT-6
+### 用 ChatGPT 登入使用 GPT 模型
 
-執行 `kt login codex` 後，可以選 `codex/gpt-6.2-sol`、`codex/gpt-6.2-astra`、`codex/gpt-6.1-sol`、`codex/gpt-6.1-terra`、`codex/gpt-6-sol`、`codex/gpt-6-luna` 或 `codex/gpt-6-astra`。更新的 Codex 模型來自 Codex 模型目錄：預設與可選的推理等級依照目錄（例如 GPT-6.3 Astra 預設 `low`，並提供 `persistent`）；先從目錄的模型清單儲存它，才能以 `codex/<model>` 選用。速度選項（fast/ultrafast）依照 [models.dev](https://models.dev)，那裡標為實驗性；預設是 normal。從目錄得到的模型，`context_window` 是目錄的 `max_context_window` 加上 128K 的 Codex 輸出保留量：872K + 128K = 1M。能不能使用某個模型仍取決於帳戶與開放進度；本機的 preset 不會給你存取權。見 [Codex 模型官方文件](https://learn.chatgpt.com/docs/models)。
-
-```yaml
-controller:
-  llm: codex/gpt-6.1-sol@reasoning=high,speed=fast
-```
-
-GPT-6 家族的 preset 以模型完整的 1M 視窗（輸入加輸出）作為 `max_context`，並記錄為 `context_window`。Codex 用戶端自己的 272K/500K 是它的運作上限，這裡不套用；`context=<size>`（例如 `context=872k` 或 `context=272000`）可為 KT 的壓縮門檻選更小的值。GPT-6 preset 提供 low 到 max 的推理等級。這些是訂閱的控制項，和直接使用 OpenAI API 的設定分開。
-
-`sol` 這類別名指向較早的模型；要用新的 preset，請寫明確的 provider/model。
-
-### 透過 Codex OAuth 使用 Daybreak Blue
-
-已開通 [Daybreak Blue](https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest) 的帳戶可以直接選用內建的 Codex OAuth preset：
+執行 `kt login codex` 後，KT 從 `codex/gpt-6.2-sol` 開始，免費帳號從 `codex/gpt-6-luna` 開始。`codex/gpt-6.3-astra` 最強，`codex/gpt-6.1-terra` 和 `codex/gpt-6-luna` 用掉的額度較少。帳號有哪些模型取決於方案。見 [Codex 模型官方文件](https://learn.chatgpt.com/docs/models)。
 
 ```yaml
 controller:
-  llm: gpt-daybreak-blue-latest
+  llm: codex/gpt-6.2-sol@reasoning=high,speed=fast
 ```
 
-選用前先執行 `kt login codex`。Daybreak 的存取限於依 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的身分、工作區、模型與產品介面。Daybreak Blue 這個別名指向 `gpt-5.6-sol`，所以供應商的回應可能顯示那個模型名稱。
+這些預設以模型完整的 1M 視窗（輸入加輸出）作為 `max_context`。Codex 用戶端用的較小數值是它自己的運作上限；`context=<size>`（例如 `context=272000`）可為 KT 的壓縮門檻選更小的值。
+
+帳號的其他模型在 Codex 模型目錄裡：從模型清單儲存後，就能寫成 `codex/<model>`。它的思考強度和預設強度依照目錄，速度選項依照 [models.dev](https://models.dev)。
+
+### 用 ChatGPT 登入使用 Daybreak Blue
+
+已開通 [Daybreak Blue](https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest) 的帳號寫它的預設；清單把它放在「更多」後面：
+
+```yaml
+controller:
+  llm: codex/gpt-daybreak-blue-latest
+```
+
+Daybreak 的存取限於依 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的身分、工作區、模型與產品介面。供應商的回應可能顯示它背後的模型名稱。
 
 ## 怎麼繼承 OOTB 生物？
 
@@ -158,7 +158,7 @@ tools:
 tools:
   - name: web_search
     backend: duckduckgo
-    codex_model: gpt-5.6-luna
+    codex_model: gpt-6-luna
     deepseek_model: deepseek-v4-pro
     fallback: none
 ```
@@ -195,10 +195,10 @@ Codex 搜尋的模型可以單獨選擇，例如：
 tools:
   - name: web_search
     backend: codex
-    codex_model: gpt-6.1-sol
+    codex_model: gpt-6.2-sol
 ```
 
-可選的還有 `gpt-6-sol`、`gpt-6-luna`、`gpt-6-astra` 與 5.x 的模型，預設是 `gpt-5.6-luna`。
+可選的還有 `gpt-6.3-astra`、`gpt-6.1-terra` 和預設的 `gpt-6-luna`。寫著較早模型的設定會使用它的後繼模型。
 
 自訂（本機模組）：
 
@@ -316,7 +316,7 @@ compact:
   threshold: 0.8
   target: 0.5
   keep_recent_turns: 5
-  compact_model: openai/gpt-5.4-mini
+  compact_model: openai/gpt-6-luna
 ```
 
 壓縮在做什麼請看 [工作階段](sessions.md)。
@@ -530,7 +530,7 @@ kt run /path/to/creature
 - **子 config「搞丟」了父層的某個工具。** 因為你寫了 `no_inherit: [tools]`。拿掉就會改成延伸。
 - **Config 載入成功但工具不見。** KT 不認識的工具會略過，並在記錄裡寫一筆警告。`kt doctor path/to/creature` 會指出是哪一個。
 - **供應商原生的工具沒出現。** 確認 backend 在 `provider_native_tools` 裡列出它，而且你沒有用 `disable_provider_tools` 關掉。
-- **換模型時不確定會換到哪一個。** 用完整的 `provider/name`（`/model codex/gpt-6-sol`、`/model openai/gpt-5.4`）。
+- **換模型時不確定會換到哪一個。** 用完整的 `provider/name`（`/model codex/gpt-6.2-sol`、`/model openai/gpt-6.2-sol`）。
 - **兩個設定互相打架。** CLI 覆寫 (`--llm`) > config > `llm_profiles.yaml` 的 `default_model`。
 
 ## 延伸閱讀

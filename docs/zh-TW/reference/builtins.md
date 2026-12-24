@@ -424,283 +424,179 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 ## LLM presets
 
-隨附於 `src/kohakuterrarium/llm/presets/catalog.py`。可作為 `llm:` 或 `--llm` 的值。
+位於 `src/kohakuterrarium/llm/presets/`，那裡的 README 寫明每個數值出自哪個官方頁面。在 `llm:` 或
+`--llm` 裡寫成 `provider/name`。沒有選擇模型時，KT 用該供應商的第一個；`kt model list --all` 列出全部。
 
-命名慣例 (2026-04 重構後)：
+有預設的，是 KT 推薦的模型，或 KT 替它多設了什麼（思考強度、快取、速度）。供應商的其他模型來自它自己的清單：
+在設定 → **模型**、ktui，或用 `kt config llm add` 新增。
 
-- 直連 / 原生 API 變體是主要名稱 (`claude-opus-4.7`、`gemini-4-argon`、`mimo-v2-pro`)。
-- 走 OpenRouter 的變體用 `-or` 後綴 (`claude-opus-4.7-or`)。
-- 不帶路由後綴的 OpenAI 模型（例如 `gpt-6-sol`）可使用 **Codex OAuth**。OpenAI API 直連用 `-api`，OpenRouter 用 `-or`，也可明確指定 provider。
-- 舊名稱 (`claude-opus-4.6-direct`、`or-gpt-5.4`、`mimo-v2-pro-direct`…) 以別名保留，既有 config 仍然可用。
+### ChatGPT 登入（`codex`）
 
-### OpenAI 透過 Codex OAuth
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `gpt-6.2-sol` (`sol`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `speed` |
+| `gpt-6.3-astra` (`astra`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `speed` |
+| `gpt-6.1-terra` (`terra`) | 1M | `low`, `medium`, `high`, **`xhigh`**, `max` | `speed` |
+| `gpt-6-luna` (`luna`) | 1M | `low`, `medium`, **`high`**, `xhigh`, `max` | `speed` |
 
-- `gpt-6-astra`（`gpt6`）、`gpt-6-sol` 及其他 `gpt-6` 變體
-- `gpt-5.6-sol`（`gpt56`）及其他 `gpt-5.6` 變體
+免費的 ChatGPT 帳號在設定時會用 `gpt-6-luna`，也就是這種帳號有的模型。
 
-### OpenAI 直連 API (`-api` 後綴)
+### OpenRouter（`openrouter`）
 
-- `gpt-5.4-api` (舊別名：`gpt-5.4-direct`)
-- `gpt-5.4-mini-api` (`gpt-5.4-mini-direct`)
-- `gpt-5.4-nano-api` (`gpt-5.4-nano-direct`)
-- `gpt-5.5-api`
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `deepseek-v4.1-flash-1214` (`deepseek`) | 1.05M | `off`, `low`, **`high`**, `max` | - |
+| `gemini-helium` | 1.05M | `minimal`, `low`, **`medium`**, `high`, `xhigh` | - |
+| `claude-sonnet-5.6` | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6.2-sol` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `claude-opus-5.6` | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `claude-fable-5.2` | 1M | `low`, `medium`, **`high`**, `xhigh`, `max` | - |
+| `claude-haiku-5.5` | 1M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6.3-astra` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6.1-terra` | 1.05M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gpt-6-luna` | 1.05M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
+| `gemini-4-neon` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
+| `gemini-4-carbon` | 1.05M | `low`, **`medium`**, `high` | - |
+| `gemini-3.8-flash` | 1.05M | `low`, `medium`, **`high`** | - |
+| `gemini-3.5-flash-lite` | 1.05M | `minimal`, `low`, `medium`, **`high`** | - |
+| `glm-5.4` (`glm`) | 1.05M | `low`, `high`, **`max`** | - |
+| `glm-5.3-flash` | 1.05M | `low`, `high`, **`max`** | - |
+| `kimi-k3.1-pro` (`kimi`, `kimi-coder`) | 1.05M | `off`, `low`, `high`, **`max`** | - |
+| `minimax-m4` (`minimax`) | 1.05M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `minimax-m3.1-flash` | 1.05M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `qwen4-max` (`qwen`, `qwen-max`, `qwen-coder`) | 1M | `off`, `low`, **`high`**, `xhigh` | - |
+| `qwen3.8-flash` (`qwen-flash`) | 1M | `off`, `low`, `medium`, **`high`** | - |
+| `grok-4.7` (`grok`, `grok-fast`, `grok-code`) | 500k | `low`, `medium`, **`high`**, `xhigh` | - |
+| `mimo-v2.6-pro` | 1.05M | `off`, **`on`** | - |
+| `mimo-v2.6-flash` | 1.05M | `off`, **`on`** | - |
+| `mistral-5-flash` (`mistral`, `devstral`, `magistral`) | 1.05M | `low`, **`high`**, `max` | - |
+| `mistral-5-nano` (`mistral-small`, `ministral`) | 1.05M | `low`, **`high`**, `max` | - |
+| `muse-ember-1.1` (`muse`) | 1.05M | `minimal`, `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `nano-banana-3` | 131k | - | - |
 
-### OpenAI 透過 OpenRouter (`-or` 後綴)
+### Anthropic（`anthropic`）
 
-- `gpt-5.5-or`（別名包含 `gpt-5.4-or`、`or-gpt-5.4`）
-- `gpt-6-luna-or`（別名包含 `gpt-5.4-mini-or`、`gpt-5.4-nano-or` 及其 `or-` 前綴形式）
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `claude-sonnet-5.6` (`claude`, `claude-sonnet`, `sonnet`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `cache` |
+| `claude-opus-5.6` (`claude-opus`, `opus`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `cache` |
+| `claude-fable-5.2` (`claude-fable`, `fable`) | 1M | `low`, `medium`, **`high`**, `xhigh`, `max` | `cache` |
+| `claude-haiku-5.5` (`claude-haiku`, `haiku`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `cache` |
 
-### Anthropic Claude 直連 （無後綴，主要）
+`claude-opus-5.6` 要求 Anthropic 組織或工作區的資料保留期為 30 天，標準保留的組織已經符合。零資料保留的組織會收到
+「your organization or workspace must have data retention enabled」，除非 Anthropic 特別開放。這時請用
+`anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 沒有這個要求。
 
-走原生 Anthropic-compatible Messages API。Effort 走 `extra_body.output_config.effort`。
+### OpenAI API（`openai`）
 
-- `claude-fable-5.2` (別名：`claude-fable`、`fable`)
-- `claude-fable-5.1`
-- `claude-fable-5`
-- `claude-opus-5.6` (別名：`claude-opus`、`opus`)
-- `claude-opus-5.5`
-- `claude-opus-5`
-- `claude-opus-4.8` (舊：`claude-opus-4.6`、`claude-opus-4.6-direct`)
-- `claude-opus-4.7`
-- `claude-sonnet-5.6` (別名：`claude`、`claude-sonnet`、`sonnet`；Anthropic 的隱含預設模型)
-- `claude-sonnet-5.5`
-- `claude-sonnet-5` (舊：`claude-sonnet-4.6`、`claude-sonnet-4.6-direct`)
-- `claude-haiku-5.5` (別名：`claude-haiku`、`haiku`)
-- `claude-haiku-4.5` (舊：`claude-haiku-4.5-direct`)
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `gpt-6.2-sol` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | `mode`, `speed` |
+| `gpt-6.3-astra` | 1.05M | `low`, **`medium`**, `high`, `xhigh`, `max` | `speed` |
+| `gpt-6.1-terra` | 1.05M | `none`, `low`, **`medium`**, `high`, `xhigh`, `max` | `mode`, `speed` |
+| `gpt-6-luna` | 1.05M | `none`, `low`, **`medium`**, `high`, `xhigh`, `max` | `mode`, `speed` |
 
-短名稱指向該系列最新的版本。生物設定、`--llm` 或 `default_model` 裡寫 `opus`，會使用目前安裝的 KT 版本所對應的模型。執行中選過模型的 session 會保留當時選的那個模型。要固定在某個模型，請寫全名：`anthropic/claude-opus-5.5`。
+### Google Gemini（`gemini`）
 
-`claude-opus-5.6` 要求 Anthropic 組織或 workspace 啟用 30 天資料保留。使用標準保留設定的組織已經符合。使用零資料保留的組織會收到「your organization or workspace must have data retention enabled」錯誤，除非 Anthropic 已將該組織列為符合資格。這種情況請使用 `anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 都沒有這項要求。
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `gemini-helium` (`gemini`, `helium`) | 1.05M | `minimal`, `low`, `medium`, **`high`**, `xhigh` | - |
+| `gemini-4-neon` (`neon`) | 1.05M | `low`, `medium`, **`high`**, `xhigh` | - |
+| `gemini-4-carbon` (`gemini-pro`, `gemini-carbon`, `carbon`, `argon`) | 1.05M | `low`, **`medium`**, `high` | - |
+| `gemini-4-hydrogen` | 1.05M | `low`, `medium`, **`high`**, `xhigh` | - |
+| `gemini-3.5-flash-lite` (`gemini-lite`) | 1.05M | `minimal`, `low`, **`medium`**, `high` | - |
+| `gemini-3.8-flash` (`gemini-flash`) | 1.05M | `low`, `medium`, **`high`** | - |
 
-### Anthropic Claude 透過 OpenRouter (`-or` 後綴)
+### 小米 MiMo（`mimo`）
 
-- `claude-fable-5.2-or`
-- `claude-fable-5.1-or`
-- `claude-fable-5-or`
-- `claude-opus-5.6-or`
-- `claude-opus-5.5-or`
-- `claude-opus-5-or`
-- `claude-opus-4.8-or` (舊：`claude-opus-4.6-or`)
-- `claude-opus-4.7-or`
-- `claude-sonnet-5.6-or`
-- `claude-sonnet-5.5-or`
-- `claude-sonnet-5-or` (舊：`claude-sonnet-4.6-or`)
-- `claude-haiku-5.5-or`
-- `claude-haiku-4.5-or`
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `mimo-v2.6-pro` (`mimo`) | 1.05M | `off`, **`on`** | - |
+| `mimo-v2.6-flash` | 1.05M | `off`, **`on`** | - |
 
-### Google Gemini 直連 (OpenAI-compat)
+### Kimi Code（`kimi-code`）
 
-- `gemini-4-carbon`（`gemini-pro`；Gemini 的隱含預設模型）
-- `gemini-4-argon`（`gemini`）
-- `gemini-3.8-flash` (`gemini-flash`)
-- `gemini-3.5-flash-lite` (`gemini-lite`)
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `kimi-for-coding` (`kimi-code`) | 262k | `low`, `high`, `max` | - |
+| `k3.2-flash` | 262k | `low`, **`high`**, `max` | - |
+| `k3.1-pro` | 262k | `low`, **`high`**, `max` | - |
 
-### Google Gemini 透過 OpenRouter (`-or` 後綴)
+`kimi-for-coding` 每種方案都有，其他的需要更高的方案。視窗是 1M；方案允許時，`context=1m` 用滿它。
 
-- `gemini-4-argon-or`
-- `gemini-3.8-flash-or`
-- `gemini-3.5-flash-lite-or`
-- `nano-banana` (Nano Banana 2.1 生圖模型，OpenRouter)
+### GLM Coding Plan（`glm-coding`）
 
-### 已棄用的預設集
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | - | - |
+| `glm-5.3-flash` | 262k | - | - |
 
-已退役的預設集仍可解析，會落到同一 provider 上的後繼預設集並記錄警告：
-`gemini-3.1-pro` → `gemini-4-argon`、`gemini-3.5-flash` → `gemini-3.8-flash`、
-`gemini-3.1-flash-lite` → `gemini-3.5-flash-lite`（`gemini` 與 `openrouter`，
-含 `-direct` / `-or` 名稱）。
-已刪除的預設集在原路由上不再解析。同名的使用者預設集優先。
+視窗是 1M；預設使用 262k，`context=1m` 用滿它。
 
-### Google Gemma (OpenRouter)
+### Grok 訂閱（`grok-subscription`）
 
-- `gemma-4-31b` (別名：`gemma`、`gemma-4`)
-- `gemma-4-26b`
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `grok-4.7-subscription` | 500k | - | - |
+| `grok-4.7-build-fast-subscription` | 500k | - | - |
 
-### Qwen (OpenRouter)
+### DeepSeek（`deepseek`）
 
-- `qwen3.5-plus` (`qwen`)
-- `qwen3.5-flash`
-- `qwen3.5-397b`
-- `qwen3.5-27b`
-- `qwen3-coder` (`qwen-coder`)
-- `qwen3-coder-plus`
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `deepseek-flash` | 1M | `low`, **`high`**, `max` | - |
+| `deepseek-v4-pro` | 1M | `low`, **`high`**, `max` | - |
 
-### Moonshot Kimi (OpenRouter)
+### Qwen（`qwen`）
 
-- `kimi-k2.5` (`kimi`)
-- `kimi-k2-thinking`
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `qwen4-max` | 1M | `low`, **`high`**, `xhigh` | - |
+| `qwen3.8-flash` | 1M | - | - |
 
-### Moonshot Kimi Code Direct (Anthropic-compatible)
+### MiniMax（`minimax`）
 
-- `kimi-for-coding` (`kimi-code`)
+| 預設（短名） | 上下文 | 思考（**起始**） | 其他 group |
+|---|---|---|---|
+| `minimax-m4` | 1M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
+| `minimax-m3.1-flash` | 1M | `low`, `medium`, `high`, `xhigh`, **`max`** | - |
 
-### MiniMax (OpenRouter)
+### 較早的模型和名稱
 
-- `minimax-m2.7` (`minimax`)
-- `minimax-m2.5`
+- **較早的模型**：供應商還在提供的，預設會保留，寫了它的設定就執行那個模型。清單把它們放在「更多」後面，旁邊寫著較新的。
+- **已經停用的模型**：它的名稱會執行同一供應商的後繼模型，並在日誌裡寫一行。後繼模型沒有的選項會略去。
+- **帶路線的名稱**（`claude-opus-5.6-or`、`gpt-5.5-api`、`gemini-3.8-flash-direct`、`or-gpt-5.4`）指
+  `openrouter`、`openai` 或廠商自己 API 的預設。
+- **短名**（`opus`、`sol`、`gemini`）跟著一個系列最新的模型走：creature 設定、`--llm` 或 `default_model` 寫
+  `opus`，就執行已安裝的 KT 所對應的模型。執行中選定模型的 session 會保留那個模型。要固定用一個模型，寫全名：
+  `anthropic/claude-opus-5.5`。
 
-### 小米 MiMo 直連 （無後綴，主要）
+同名的使用者預設始終優先。
 
-- `mimo/mimo-v2.6-pro`（`mimo`）
-- `mimo/mimo-v2.6-flash`
-- `mimo-v2-pro`（舊別名：`mimo-v2-pro-direct`）
-- `mimo-v2-flash` (舊別名：`mimo-v2-flash-direct`)
+每個預設各有自己的 token 視窗（`max_context` / `max_output`），`kt model show <name>` 會顯示。
+`controller.max_tokens` 會覆蓋 `max_output`；要調整壓縮視窗，請設定 `compact.max_tokens`。
 
-### 小米 MiMo 透過 OpenRouter (`-or` 後綴)
-
-- `mimo-v2.6-pro-or`（OpenRouter 的隱含預設模型）
-- `mimo-v2-pro-or`
-- `mimo-v2-flash-or`
-
-### GLM (Z.ai，OpenRouter)
-
-- `glm-5`
-- `glm-5-turbo` (別名：`glm`)
-
-### GLM Coding Plan Direct (Anthropic-compatible)
-
-- `glm-5.3`（`glm-code`、`glm-coding`）
-- `glm-5.1`
-- `glm-5-turbo`
-- `glm-4.7`
-- `glm-4.5-air`
-
-### xAI Grok（訂閱）
-
-以 `grok-subscription` 後端沿用本機 Grok CLI 的訂閱登入：
-
-- `grok-subscription/grok-4.7-subscription` → `grok-4.7`
-- `grok-subscription/grok-4.7-build-fast-subscription` → `grok-4.7-build-fast`
-- `grok-subscription/grok-4.6-subscription` → `grok-4.6`
-- `grok-subscription/grok-4.5-subscription` → `grok-4.5`
-
-這些 preset 的上下文上限是 500,000 token，輸出上限是 65,536 token。能用哪些模型取決於訂閱帳號。Fast 使用訂閱的 Fast 模型 ID，不會改走 OpenRouter 或 API key 的 provider。它們不會改變既有的預設模型。
-
-### xAI Grok (OpenRouter)
-
-- `grok-4` (`grok`)
-- `grok-4.20`
-- `grok-4.20-multi`
-- `grok-4-fast` (`grok-fast`)
-- `grok-4.1-fast`
-- `grok-code-fast` (`grok-code`)
-- `grok-3`
-- `grok-3-mini`
-
-### Mistral (OpenRouter)
-
-- `mistral-large-3` (別名：`mistral`、`mistral-large`)
-- `mistral-medium-3.1` (`mistral-medium`)
-- `mistral-medium-3`
-- `mistral-small-4` (`mistral-small`)
-- `mistral-small-3.2`
-- `magistral-medium` (`magistral`)
-- `magistral-small`
-- `codestral`
-- `devstral-medium`
-- `devstral-small`
-- `pixtral-large`
-- `ministral-3-14b` (`ministral`)
-- `ministral-3-8b`
-
-每個 preset 的 token window (`max_context` / `max_output`) 會因 preset 而異，確切值請看 `src/kohakuterrarium/llm/presets/catalog.py`，或執行 `kt config llm show <name>`。`controller.max_tokens` 會覆寫 `max_output`；要調壓縮時的 window，請設 `compact.max_tokens`。
-
-內建 preset 合併時也會把安裝套件貢獻的 `llm_presets` 一併納入；見 [configuration.md：Package manifest](configuration.md#套件-manifest-kohakuyaml)。
+已安裝的套件所提供的 `llm_presets` 也會併入內建預設；見
+[configuration.md 的 Package manifest](configuration.md#套件-manifest-kohakuyaml)。
 
 ## Variation groups
 
-Variation group 讓單一 preset 暴露多組旋鈕而不用重複建立條目。在 `llm:` / `--llm` 裡用 `preset@group=option` 簡寫，或用 `controller.variation_selections` 指定；見 [configuration 參考：Variation selector](configuration.md#variation-selector)。
+variation group 讓一個預設提供多個可調的選項，不必複製整個條目。在 `llm:` / `--llm` 裡用 `preset@group=option`，
+或用 `controller.variation_selections` 選擇；見
+[configuration reference 的 Variation selector](configuration.md#variation-selector)。
+上面的表列出每個預設的思考強度；`kt model show <name>` 顯示全部 group。
 
-這裡沒列到的 preset 就沒有 variation group，預設值是固定的。
-
-### OpenAI：Codex OAuth
-
-| Preset | Group | Options |
+| Group | 選項 | 改變什麼 |
 |---|---|---|
-| `gpt-6-sol` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
-| `gpt-6-sol` | `speed` | `normal`、`fast` (對映 `service_tier: priority`) |
+| `reasoning`，Gemini 和 MiMo 是 `thinking` | 該模型有的強度；可以關閉思考的有 `none` / `off` | 模型思考多少。模型沒有的已知強度，取比它低的最近一個，再沒有就取最低的。 |
+| `speed` | `normal`、`fast`，部分模型有 `ultrafast` | OpenAI 的服務層級（`fast` 即 `service_tier: priority`） |
+| `mode` | `standard`、`pro` | 部分 GPT 模型的 `reasoning.mode` |
+| `cache` | `5m`、`1h` | Claude 把請求開頭保留多久 |
 
-### OpenAI：直連 API (`-api` 後綴)
-
-Patch 到 `extra_body.reasoning.effort`。
-
-| Preset | Group | Options |
-|---|---|---|
-| `gpt-5.4-api`、`gpt-5.4-mini-api`、`gpt-5.4-nano-api`、`gpt-5.5-api` | `reasoning` | `none`、`low`、`medium`、`high`、`xhigh` |
-
-### OpenAI：OpenRouter (`-or` 後綴)
-
-透過 OpenRouter 統一參數 patch 到 `extra_body.reasoning.effort`。
-
-| Preset | Group | Options |
-|---|---|---|
-| `gpt-5.5-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
-
-### Anthropic：直連
-
-透過 compat 層 patch 到 `extra_body.output_config.effort`。
-
-| Preset | Group | Options |
-|---|---|---|
-| 除 `claude-haiku-4.5` 外的所有直連 Claude preset | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
-| 所有直連 Claude preset | `cache` | `5m`、`1h` |
-
-沒有選擇檔位時，`claude-opus-5.6` 與 `claude-sonnet-5.6` 使用 `medium`，`claude-sonnet-5.5` 使用 `high`。
-
-Haiku 4.5 走較舊的 extended-thinking (`budget_tokens`)，沒有 `reasoning` group。
-
-### Anthropic：OpenRouter (`-or` 後綴)
-
-Patch 到 `extra_body.reasoning.effort`。
-
-| Preset | Group | Options |
-|---|---|---|
-| `claude-fable-5.2-or`、`claude-fable-5.1-or`、`claude-opus-5.6-or`、`claude-opus-5.5-or`、`claude-opus-5-or`、`claude-sonnet-5.6-or`、`claude-sonnet-5.5-or` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
-| `claude-fable-5-or`、`claude-opus-4.8-or`、`claude-opus-4.7-or`、`claude-sonnet-5-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
-| `claude-haiku-5.5-or` | `reasoning` | `off`、`low`、`medium`、`high`、`xhigh`、`max` |
-| `claude-haiku-4.5-or` | `reasoning` | `off`、`low`、`medium`、`high` |
-
-### Google Gemini：直連
-
-Patch 到 `extra_body.extra_body.google.thinking_config.thinking_level`：Gemini
-OpenAI-compat 端點只在請求本體層級的 `extra_body` 物件中讀取 `google`。
-
-| Preset | Group | Options |
-|---|---|---|
-| `gemini-4-argon` (預設 `high`)、`gemini-3.8-flash` (預設 `high`) | `thinking` | `low`、`medium`、`high` |
-| `gemini-3.5-flash-lite` (預設 `medium`) | `thinking` | `minimal`、`low`、`medium`、`high` |
-
-### Google Gemini：OpenRouter
-
-| Preset | Group | Options |
-|---|---|---|
-| `gemini-4-argon-or`、`gemini-3.8-flash-or` | `reasoning` | `low`、`medium`、`high` |
-| `gemini-3.5-flash-lite-or` | `reasoning` | `minimal`、`low`、`medium`、`high` |
-
-### Gemma / Qwen / Kimi / MiMo / GLM：OpenRouter
-
-共用同一個 OpenRouter 統一 reasoning group (除非另行註明)。
-
-| Preset | Group | Options |
-|---|---|---|
-| `gemma-4-31b`、`gemma-4-26b` | `reasoning` | `minimal`、`low`、`medium`、`high` |
-| `qwen3.5-plus`、`qwen3.5-flash`、`qwen3.5-397b`、`qwen3.5-27b`、`qwen3-coder`、`qwen3-coder-plus` | `reasoning` | `minimal`、`low`、`medium`、`high` |
-| `kimi-k2.5` | `reasoning` | `minimal`、`low`、`medium`、`high` |
-| `mimo-v2-pro`、`mimo-v2-flash`、`mimo-v2-pro-or`、`mimo-v2-flash-or` | `reasoning` | `minimal`、`low`、`medium`、`high` |
-| `glm-5`、`glm-5-turbo` | `reasoning` | `minimal`、`low`、`medium`、`high` |
-
-`kimi-k2-thinking` 永遠開 thinking，沒有 variation group。
-
-### Mistral：OpenRouter
-
-| Preset | Group | Options |
-|---|---|---|
-| `mistral-small-4` | `reasoning` | `none`、`high` |
-
-其他 Mistral preset (`mistral-large-3`、`mistral-medium-*`、`mistral-small-3.2`、`codestral`、`devstral-*`、`pixtral-large`、`ministral-*`) 不是 reasoning 模型。`magistral-medium` 與 `magistral-small` 是永遠開 reasoning，沒有 variation group。
-
-### Grok / MiniMax：OpenRouter
-
-Grok 4.x (`grok-4`、`grok-4.20`、`grok-4.20-multi`、`grok-4-fast`、`grok-4.1-fast`、`grok-code-fast`) 的 reasoning 是強制開啟且不可設定。`grok-3` / `grok-3-mini` 是舊的非 reasoning 模型。`minimax-m2.7` / `minimax-m2.5` 強制開 reasoning。都沒有 variation group。
+強度寫在哪裡：`reasoning_effort`（ChatGPT 登入）、`extra_body.reasoning.effort`（OpenAI、OpenRouter）、
+`extra_body.output_config.effort`（Anthropic、Kimi Code）、`extra_body.reasoning_effort`（DeepSeek、Qwen、MiniMax）、
+`extra_body.extra_body.google.thinking_config.thinking_level`（Gemini；它的 OpenAI 相容端點只讀請求內文裡
+`extra_body` 物件中的 `google`）。
 
 ---
 

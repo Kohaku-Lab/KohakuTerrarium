@@ -111,8 +111,8 @@ def _text_response():
 @pytest.mark.parametrize(
     "selector,level",
     [
-        ("gemini/gemini-4-argon", "HIGH"),
-        ("gemini/gemini-4-argon@thinking=low", "LOW"),
+        ("gemini/gemini-helium", "HIGH"),
+        ("gemini/gemini-4-carbon@thinking=low", "LOW"),
         ("gemini/gemini-3.8-flash@thinking=medium", "MEDIUM"),
         ("gemini/gemini-3.5-flash-lite", "MEDIUM"),
         ("gemini/gemini-3.5-flash-lite@thinking=minimal", "MINIMAL"),
@@ -140,7 +140,7 @@ async def test_thinking_level_is_nested_under_body_extra_body(selector, level):
 @pytest.mark.parametrize(
     "selector,gemini",
     [
-        ("gemini/gemini-4-argon", True),
+        ("gemini/gemini-4-carbon", True),
         ("gateway/google", True),
         ("gateway/other", False),
     ],

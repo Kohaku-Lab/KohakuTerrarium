@@ -199,6 +199,19 @@ async def test_the_default_model_and_its_variations_are_saved(tmp_path):
         now = page.row()
         assert now.choice.value == choice.choice.step(1)
         assert f"{choice.label}={now.choice.value}" in get_default_model()
+
+        # The older models are one row until it is opened.
+        def offered():
+            return [r.key for r in page._rows() if r.enter == "use it"]
+
+        few = offered()
+        more = next(r for r in page._rows() if r.enter == "open")
+        page.picked(page._tree.id, more.key)
+        page.picked(page._tree.id, more.key)
+        await shell.settle()
+        assert set(offered()) > set(few)
+        assert page.row().key in set(offered()) - set(few)
+        assert more.key not in {r.key for r in page._rows()}
     finally:
         await engine.shutdown()
 

@@ -12,7 +12,7 @@ from functools import lru_cache
 
 from kohakuterrarium.llm.presets.aliases import ALIASES
 
-READ_ON = "2026-12-23"
+READ_ON = "2026-12-25"
 # A dated, "latest" or "preview" name of a model costs what the model costs.
 _SAME_MODEL = re.compile(r"(-(latest|preview|thinking|\d{4}-\d\d-\d\d|\d{3,}))*")
 # Service tiers that cost the listed price.
@@ -182,6 +182,7 @@ PRICES: dict[str, Price] = {
             # Its requests go to Carbon, at the rates of Carbon.
             "gemini-4-argon": Rates(4, 20, 0.2),
             "gemini-4-neon": Rates(3, 15, 0.15),
+            "gemini-helium": Rates(1.5, 7.5, 0.075),
             "gemini-4-hydrogen": Rates(1.5, 7.5, 0.075),
             "gemini-3.8-flash": _GEMINI_FLASH,
             "gemini-3.6-flash": _GEMINI_FLASH,
@@ -223,6 +224,7 @@ PRICES: dict[str, Price] = {
     **_made_by(
         "https://docs.z.ai/guides/overview/pricing",
         {
+            "glm-5.4": Rates(1.4, 4.4, 0.26),
             "glm-5.3": Rates(1.4, 4.4, 0.26),
             "glm-5.3-flash": Rates(0.15, 0.5, 0.03),
             "glm-5.2": Rates(1.4, 4.4, 0.26),
@@ -231,6 +233,7 @@ PRICES: dict[str, Price] = {
     **_made_by(
         "https://platform.minimax.io/docs/guides/pricing-paygo",
         {
+            "minimax-m4": Rates(0.8, 3.1, 0.05),
             "minimax-m3.1-flash": Rates(0.15, 0.6, 0.015),
             "minimax-m3": Price(
                 Rates(0.3, 1.2, 0.06), long=Rates(0.6, 2.4, 0.12), long_above=512_000
@@ -240,6 +243,7 @@ PRICES: dict[str, Price] = {
     **_made_by(
         "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
         {
+            "qwen4-max": Rates(1.5, 4.5, 0.15, 1.875),
             "qwen3.8-max": Rates(2, 6, 0.2, 2.5),
             "qwen3.8-flash": Rates(0.15, 0.47, 0.015, 0.1875),
             "qwen3.7-max": Rates(2.5, 7.5, 0.25, 3.125),
@@ -253,6 +257,8 @@ PRICES: dict[str, Price] = {
     **_made_by(
         "https://docs.mistral.ai/inference/pricing",
         {
+            "mistral-5-flash": Rates(0.21, 0.6, 0.025),
+            "mistral-5-nano": Rates(0.105, 0.3, 0.0125),
             "mistral-large-4-0": Rates(0.7, 2.1, 0.07),
             "mistral-small-2603": Rates(0.15, 0.6),
             "ministral-14b-2512": Rates(0.2, 0.2),
@@ -261,7 +267,12 @@ PRICES: dict[str, Price] = {
     ),
     **_made_by(
         "https://dev.meta.ai/products/meta-model-api",
-        {"muse-ember": Rates(0.07, 0.35, 0.002)},
+        {
+            "muse-ember-1.1": Rates(0.07, 0.35, 0.002),
+            "muse-ember": Price(
+                Rates(0.1, 0.5, 0.004), long=Rates(0.3, 1.5, 0.012), long_above=200_000
+            ),
+        },
     ),
     # The scripted model of the demo mode.
     "demo": Price(Rates(0, 0)),

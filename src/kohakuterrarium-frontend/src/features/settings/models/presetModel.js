@@ -33,6 +33,9 @@ export function markOf(preset) {
   return preset.built_in ? "changed" : "yours"
 }
 
+/** The model that came after this one, by its name; "" while KT recommends it or has no newer one. */
+export const newerThan = (preset) => String(preset?.successor || "").split("/").at(-1)
+
 /** 128000 -> "128k", 1000000 -> "1M". */
 export function formatCount(count) {
   if (!count) return ""

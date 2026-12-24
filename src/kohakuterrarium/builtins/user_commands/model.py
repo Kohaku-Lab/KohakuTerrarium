@@ -42,6 +42,7 @@ class ModelCommand(BaseUserCommand):
         current_name = current_identifier
 
         available = [e for e in entries if e.get("available")]
+        available.sort(key=lambda e: not e.get("front", True))
 
         def _identifier(entry: dict) -> str:
             """Return the canonical provider-qualified identifier for an entry."""
@@ -60,7 +61,8 @@ class ModelCommand(BaseUserCommand):
         lines = [say("Current model: {name}", name=current), ""]
         if available:
             lines.append(say("Available models:"))
-            for e in available:
+            shown = [e for e in available if e.get("front", True) or _is_current(e)]
+            for e in shown:
                 marker = " *" if _is_current(e) else ""
                 variations = e.get("variation_groups") or {}
                 variation_note = ""
@@ -73,6 +75,15 @@ class ModelCommand(BaseUserCommand):
                 lines.append(
                     f"  {_identifier(e):<36} {e['model']:<35}{variation_note}{marker}"
                 )
+            if more := len(available) - len(shown):
+                command = to_run("kt model list --all")
+                lines.append(
+                    say(
+                        "{count} more. To list all: {command}",
+                        count=more,
+                        command=command,
+                    )
+                )
         else:
             lines.append(say("No models with API keys configured."))
             lines.append(say("Run: {command}", command=to_run("kt login <provider>")))
@@ -80,7 +91,7 @@ class ModelCommand(BaseUserCommand):
         lines.append(
             say(
                 "Switch: /model <provider>/<name>  "
-                "(e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+                "(e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)"
             )
         )
 

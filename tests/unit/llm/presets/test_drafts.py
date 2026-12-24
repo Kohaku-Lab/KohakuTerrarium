@@ -20,10 +20,7 @@ from kohakuterrarium.llm.presets.drafts import (
     nearest_sibling,
     suggest_drafts,
 )
-from kohakuterrarium.llm.presets.groups import (
-    _OR_REASONING_GROUP_TOP_TOGGLE,
-    _OR_REASONING_TOGGLE_GROUP,
-)
+from kohakuterrarium.llm.presets.groups import ROUTER_SWITCH, router_levels
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.backends import load_yaml_store, save_yaml_store
 from kohakuterrarium.llm.profiles.resolve import (
@@ -155,16 +152,9 @@ class TestSiblingInheritance:
         )
         assert draft["reasoning_effort"] == "xhigh"
 
-    def test_sibling_without_ultra_appends_the_reported_level(self):
-        # gpt-6.1-terra's nearest codex sibling is the 5.6 terra (no ultra),
-        # but the endpoint reported ultra: it is appended with the sibling's
-        # wire shape instead of being dropped.
-        catalog = {
-            k: v
-            for k, v in get_all_presets().items()
-            if k != ("codex", "gpt-6.1-terra")
-        }
-        draft = draft_preset("codex", _codex("gpt-6.1-terra"), "codex", catalog)
+    def test_a_model_of_another_family_member_keeps_every_reported_level(self):
+        catalog = get_all_presets()
+        draft = draft_preset("codex", _codex("gpt-6.2-terra"), "codex", catalog)
         assert list(draft["variation_groups"]["reasoning"]) == [
             "low",
             "medium",
@@ -187,7 +177,7 @@ class TestSiblingInheritance:
                 "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},
                 "provider_native_tools": [],
                 "variation_groups": {
-                    "reasoning": _OR_REASONING_GROUP_TOP_TOGGLE,
+                    "reasoning": router_levels("off minimal low medium high xhigh max"),
                     "context": {"1m": {"max_context": 1000000}},
                 },
             }
@@ -218,7 +208,9 @@ class TestSiblingInheritance:
         catalog = {
             ("openrouter", "s-1"): {
                 "model": "s-1",
-                "variation_groups": {"reasoning": _OR_REASONING_GROUP_TOP_TOGGLE},
+                "variation_groups": {
+                    "reasoning": router_levels("off minimal low medium high xhigh max")
+                },
             }
         }
         model = DiscoveredModel("s-2", reasoning_levels=("none", "minimal", "high"))
@@ -233,12 +225,12 @@ class TestSiblingInheritance:
         catalog = {
             ("openrouter", "t-1"): {
                 "model": "t-1",
-                "variation_groups": {"reasoning": _OR_REASONING_TOGGLE_GROUP},
+                "variation_groups": {"reasoning": ROUTER_SWITCH},
             }
         }
         model = DiscoveredModel("t-2", reasoning_levels=("low",))
         draft = draft_preset("openrouter", model, "openrouter", catalog)
-        assert draft["variation_groups"] == {"reasoning": _OR_REASONING_TOGGLE_GROUP}
+        assert draft["variation_groups"] == {"reasoning": ROUTER_SWITCH}
 
 
 class TestBuiltinReasoningFallback:
@@ -246,7 +238,7 @@ class TestBuiltinReasoningFallback:
         "model,group,key,forbidden",
         [
             ("gpt-6.2-astra", "reasoning", "max", "websocket_mode"),
-            ("GOOGLE/GEMINI-4-ARGON", "reasoning", "low", "cache_control"),
+            ("GOOGLE/GEMINI-4-CARBON", "reasoning", "low", "cache_control"),
             ("qwen3.8-max-2026-11-01", "reasoning", "high", "cache_control"),
             ("mimo-v2.6-flash", "thinking", "off", None),
         ],
@@ -391,7 +383,7 @@ class TestReasoningGroupsWithoutSibling:
         model = DiscoveredModel("solo", reasoning_levels=("low", "medium"))
         assert draft_preset("codex", model, "codex", {})["reasoning_effort"] == "medium"
 
-    @pytest.mark.parametrize("kind", ["", "qwen", "mimo", "package"])
+    @pytest.mark.parametrize("kind", ["", "mimo", "package"])
     def test_unknown_wire_field_adds_no_group(self, kind):
         model = DiscoveredModel("solo", reasoning_levels=("low", "high"))
         draft = draft_preset("prov", model, kind, {})
@@ -834,15 +826,15 @@ class TestCatalogRowsAndSaved:
         assert "latest_preset" not in row
 
     def test_codex_catalog_row_draft_follows_reported_default_and_levels(self):
-        """A discovered GPT-6.3 Astra gets the catalog's own levels and default.
+        """A discovered GPT-6.4 Astra gets the catalog's own levels and default.
 
-        No shipped preset exists for 6.3: the 6.2 sibling supplies the family
+        No shipped preset exists for 6.4: the 6.3 sibling supplies the family
         fields (speed group, websocket_mode, 128k output, the 1M window), the
         catalog's reported levels are kept in order (a new one included) and
         its default_reasoning_level drives the draft default.
         """
         model = DiscoveredModel(
-            "gpt-6.3-astra",
+            "gpt-6.4-astra",
             max_context=1_000_000,
             reasoning_levels=(
                 "low",
@@ -875,7 +867,7 @@ class TestCatalogRowsAndSaved:
     def test_reported_default_outside_the_group_falls_back(self):
         """A default the endpoint names but does not list is not applied."""
         model = DiscoveredModel(
-            "gpt-6.9-astra",
+            "gpt-6.9-terra",
             reasoning_levels=("high", "xhigh"),
             default_reasoning_level="medium",
         )
@@ -1101,7 +1093,7 @@ class TestCodexSpeedFromRegistry:
     def test_sibling_group_gains_the_registry_ultrafast(self):
         """A Codex row whose registry entry has fast+ultrafast merges both.
 
-        gpt-6.3-astra has no exact preset: the 6.2 sibling's speed group
+        gpt-6.3-sol has no exact preset: the 6.2 sibling's speed group
         keeps its options and gains the registry's ultrafast; normal stays
         the default.
         """
@@ -1115,7 +1107,7 @@ class TestCodexSpeedFromRegistry:
             "codex",
             [
                 DiscoveredModel(
-                    "gpt-6.3-astra",
+                    "gpt-6.3-sol",
                     max_context=1_000_000,
                     reasoning_levels=("low",),
                     speed_tiers=(
@@ -1134,9 +1126,9 @@ class TestCodexSpeedFromRegistry:
     def test_fast_only_registry_keeps_normal_and_fast(self):
         """A terra-family row (registry lists fast only) stays normal/fast.
 
-        gpt-6.3-terra has no exact preset: the 6.1-terra sibling's builtin
+        gpt-6.4-terra has no exact preset: the 6.1-terra sibling's builtin
         group is normal/fast and the registry adds no new tier, so the
-        draft offers exactly that. (An astra-family row inherits
+        draft offers exactly that. (A sol-family row inherits
         ultrafast from the 6.2 builtin — see the merge test above.)
         """
         save_backend(
@@ -1149,7 +1141,7 @@ class TestCodexSpeedFromRegistry:
             "codex",
             [
                 DiscoveredModel(
-                    "gpt-6.3-terra",
+                    "gpt-6.4-terra",
                     max_context=1_000_000,
                     reasoning_levels=("low",),
                     speed_tiers=(("fast", "priority"),),
@@ -1174,7 +1166,7 @@ class TestCodexSpeedFromRegistry:
             "codex",
             [
                 DiscoveredModel(
-                    "gpt-6.3-terra",
+                    "gpt-6.4-terra",
                     max_context=1_000_000,
                     reasoning_levels=("low",),
                 )
@@ -1194,7 +1186,7 @@ class TestCodexSpeedFromRegistry:
             "codex",
             [
                 DiscoveredModel(
-                    "gpt-6.3-astra",
+                    "gpt-6.3-sol",
                     max_context=1_000_000,
                     reasoning_levels=("low",),
                     speed_tiers=(("fast", "priority"), ("ultrafast", "ultrafast")),
@@ -1240,9 +1232,9 @@ class TestCodexSpeedPruning:
     """A registry that reports tiers prunes modes it does not list."""
 
     def test_inherited_ultrafast_is_pruned_for_models_without_it(self):
-        """gpt-6.3-astra inherits the 6.2-astra group but loses ultrafast.
+        """gpt-6.3-sol inherits the 6.2-sol group but loses ultrafast.
 
-        models.dev lists ultrafast for the 6.2 models and not for 6.3: the
+        The registry reports only the fast tier for it: the
         sibling group's inherited ultrafast is dropped so the family mode
         does not leak onto a model that lacks it.
         """
@@ -1256,7 +1248,7 @@ class TestCodexSpeedPruning:
             "codex",
             [
                 DiscoveredModel(
-                    "gpt-6.3-astra",
+                    "gpt-6.3-sol",
                     max_context=1_000_000,
                     reasoning_levels=("low",),
                     speed_tiers=(("fast", "priority"),),
@@ -1280,13 +1272,13 @@ class TestCodexSpeedPruning:
             "codex",
             [
                 DiscoveredModel(
-                    "gpt-6.3-astra",
+                    "gpt-6.3-sol",
                     max_context=1_000_000,
                     reasoning_levels=("low",),
                 )
             ],
         )
-        # No registry voice: the 6.2-astra sibling's group is inherited whole.
+        # No registry voice: the 6.2-sol sibling's group is inherited whole.
         assert list(draft["variation_groups"]["speed"]) == [
             "normal",
             "fast",
