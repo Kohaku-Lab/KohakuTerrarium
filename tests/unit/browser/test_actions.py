@@ -1,4 +1,7 @@
-"""Unit tests for ``kohakuterrarium.browser.actions``: parsing, validation, batches."""
+"""``browser.actions``: what a list of actions may say, and how it is carried out.
+
+Lists that find controls by name, wait and repeat are in ``test_longer_lists.py``.
+"""
 
 import asyncio
 import json
@@ -18,7 +21,6 @@ from kohakuterrarium.browser.actions.report import (
     PENDING,
     SKIPPED,
     BatchReport,
-    Outcome,
     format_details,
     format_report,
 )
@@ -35,36 +37,41 @@ from kohakuterrarium.browser.errors import (
     DialogPendingError,
     DriverDisconnectedError,
     DriverError,
+    NotFileInputError,
     PageClosedError,
 )
 from kohakuterrarium.errors import InvalidRequestError
+from tests.helpers.waiting import finish_within, wait_until
 
 CLICK = {"kind": "click", "ref": "e5"}
 
 
 class TestParseShapes:
-    def test_list_of_mappings(self):
-        [action] = parse_actions([CLICK])
-        assert action == Action(index=0, kind="click", ref="e5")
-
-    def test_json_string(self):
-        assert parse_actions(json.dumps([CLICK]))[0].ref == "e5"
-
-    def test_single_mapping_and_actions_wrapper(self):
-        assert parse_actions(CLICK)[0].kind == "click"
-        assert parse_actions({"actions": [CLICK, CLICK]})[1].index == 1
-        assert parse_actions('{"actions": [{"kind": "press", "key": "Enter"}]}')[
-            0
-        ].key == ("Enter")
-
-    def test_call_body_with_prose_and_fences(self):
-        body = 'Clicking now:\n```json\n[{"kind": "click", "ref": "f1e3"}]\n```\n'
-        assert parse_actions(body)[0].ref == "f1e3"
-        body = 'actions = [{"kind": "hover", "ref": "e2"}] then done'
-        assert parse_actions(body)[0].kind == "hover"
-
-    def test_action_alias_for_kind(self):
-        assert parse_actions([{"action": "hover", "ref": "e1"}])[0].kind == "hover"
+    @pytest.mark.parametrize(
+        "value",
+        [
+            [CLICK],
+            CLICK,
+            json.dumps([CLICK]),
+            {"actions": [CLICK]},
+            json.dumps({"actions": [CLICK]}),
+            [{"action": "click", "ref": "e5"}],
+            f"Clicking now:\n```json\n{json.dumps([CLICK])}\n```\n",
+            f"actions = {json.dumps([CLICK])} then done",
+        ],
+        ids=[
+            "list",
+            "one",
+            "json",
+            "wrapped",
+            "wrapped_json",
+            "alias",
+            "fenced",
+            "in_a_sentence",
+        ],
+    )
+    def test_a_list_is_read_in_every_shape_models_send(self, value):
+        assert parse_actions(value) == [Action(index=0, kind="click", ref="e5")]
 
     @pytest.mark.parametrize(
         "value,message",
@@ -102,7 +109,6 @@ class TestValidation:
             ({"kind": "click", "ref": "e1", "button": "side"}, "one of left"),
             ({"kind": "click", "ref": "e1", "double": "yes"}, "true or false"),
             ({"kind": "click", "ref": "e1", "modifiers": ["Hyper"]}, "modifiers"),
-            ({"kind": "type", "ref": "e1", "text": 5}, "must be a string"),
             ({"kind": "type", "ref": "e1", "text": 5}, "must be a string"),
             ({"kind": "type", "ref": "e1", "text": "x" * 10001}, "longer than"),
             ({"kind": "select", "ref": "e1"}, "non-empty list of option labels"),
@@ -153,39 +159,34 @@ class TestValidation:
         with pytest.raises(ActionSpecError, match=r"actions\[2\] \(hover\)"):
             parse_actions([CLICK, CLICK, {"kind": "hover"}])
 
-    def test_secret_names_are_checked_when_known(self):
-        with pytest.raises(
-            ActionSpecError, match="unknown secret 'pw'; known secrets: bank"
-        ):
-            parse_actions(
-                [{"kind": "type", "ref": "e1", "secret": "pw"}], secrets=["bank"]
-            )
-        with pytest.raises(ActionSpecError, match="none are configured"):
-            parse_actions([{"kind": "type", "ref": "e1", "secret": "pw"}], secrets=[])
-        parsed = parse_actions([{"kind": "type", "ref": "e1", "secret": "pw"}])
-        assert parsed[0].secret == "pw" and parsed[0].text is None
-
-    @pytest.mark.parametrize("slowly", [True, "true", "True"])
-    def test_a_secret_typed_slowly_is_refused_and_says_to_omit_slowly(self, slowly):
+    @pytest.mark.parametrize(
+        "slowly,secrets,says",
+        [
+            (False, ["bank"], "unknown secret 'pw'; known secrets: bank"),
+            (False, [], "none are configured"),
+            (True, ["pw"], "a secret cannot be typed slowly"),
+            ("true", ["pw"], "set slowly to false or remove it"),
+            ("True", ["pw"], "a secret cannot be typed slowly"),
+        ],
+        ids=["unknown", "none", "slowly", "slowly_as_text", "slowly_as_word"],
+    )
+    def test_a_secret_that_cannot_be_typed_is_refused(self, slowly, secrets, says):
+        item = {"kind": "type", "ref": "e1", "secret": "pw", "slowly": slowly}
         with pytest.raises(ActionSpecError) as info:
-            parse_actions(
-                [{"kind": "type", "ref": "e1", "secret": "pw", "slowly": slowly}],
-                secrets=["pw"],
-            )
-        message = str(info.value)
-        assert message.startswith("actions[0] (type): ")
-        assert "a secret cannot be typed slowly" in message
-        assert "set slowly to false or remove it" in message
+            parse_actions([item], secrets=secrets)
+        assert str(info.value).startswith("actions[0] (type): ")
+        assert says in str(info.value)
 
-    def test_a_secret_with_neutral_slowly_and_slow_plain_text_still_parse(self):
+    @pytest.mark.parametrize("secrets", [["pw"], None], ids=["known", "not_checked"])
+    def test_a_secret_and_slow_plain_text_are_allowed(self, secrets):
         secret, plain = parse_actions(
             [
                 {"kind": "type", "ref": "e1", "secret": "pw", "slowly": False},
                 {"kind": "type", "ref": "e2", "text": "abc", "slowly": True},
             ],
-            secrets=["pw"],
+            secrets=secrets,
         )
-        assert (secret.secret, secret.slowly) == ("pw", False)
+        assert (secret.secret, secret.text, secret.slowly) == ("pw", None, False)
         assert (plain.text, plain.slowly) == ("abc", True)
 
     def test_values_are_normalised(self):
@@ -247,12 +248,17 @@ class TestValidation:
 
 
 class FakePage:
+    """Records every driver call; ``raises`` maps a call to what it ends with."""
+
     def __init__(self):
         self.calls = []
+        self.raises: dict[str, BaseException] = {}
 
     def __getattr__(self, name):
         async def primitive(*args, **kwargs):
-            self.calls.append((name, args, kwargs))
+            self.calls.append((name, *args, *([kwargs] if kwargs else [])))
+            if name in self.raises:
+                raise self.raises[name]
             return ["x"] if name == "select" else None
 
         return primitive
@@ -268,10 +274,10 @@ class FakeContext:
         self.events = []
         self.pending = False
         self.bad_refs = set()
-        self.raise_on: dict[str, BaseException] = {}
+        self.refused_secret = ""
         self.pause_error: BaseException | None = None
-        self.timeouts: list[float] = []
         self.blocked_after: dict[int, str] = {}
+        self.settle_s = 0.0
         self.done = 0
 
     def require_no_dialog(self):
@@ -280,6 +286,8 @@ class FakeContext:
 
     async def type_secret(self, name, ref):
         self.events.append(("type_secret", name, ref))
+        if self.refused_secret:
+            raise ActionFailedError(self.refused_secret)
 
     async def check_ref(self, ref):
         self.events.append(("check", ref))
@@ -287,15 +295,11 @@ class FakeContext:
             raise ActionFailedError(f"ref {ref} is stale")
 
     async def call(self, operation, timeout):
-        self.timeouts.append(timeout)
-        result = await operation()
-        name = self.page.calls[-1][0]
-        if name in self.raise_on:
-            raise self.raise_on[name]
-        return result
+        return await asyncio.wait_for(operation(), timeout)
 
     async def settle(self):
-        self.events.append(("settle",))
+        self.events.append("settle")
+        await asyncio.sleep(self.settle_s)
 
     async def answer_dialog(self, accept, text):
         self.events.append(("answer", accept, text))
@@ -303,7 +307,7 @@ class FakeContext:
 
     def action_done(self, top):
         self.done += 1
-        self.events.append(("done",))
+        self.events.append("done")
 
     def blocked_landing(self):
         return self.blocked_after.get(self.done)
@@ -314,244 +318,263 @@ class FakeContext:
             raise self.pause_error
 
 
-async def run(items, ctx=None, files=(), deadline_s=None):
-    ctx = ctx or FakeContext(files)
-    report = await run_batch(parse_actions(items, files=files), ctx, deadline_s)
-    return report, ctx
+@pytest.fixture
+def ctx():
+    return FakeContext(files=["/a", "/b"])
+
+
+async def run(items, ctx, deadline_s=None) -> tuple[list[str], BatchReport]:
+    """The status of each action, and the report."""
+    report = await run_batch(parse_actions(items, files=ctx.files), ctx, deadline_s)
+    return [outcome.status for outcome in report.outcomes], report
+
+
+HOVER = {"kind": "hover", "ref": "e6"}
+NOTE = {"kind": "type", "ref": "e1", "text": "my private note"}
+PLAIN = {"button": "left", "click_count": 1, "modifiers": (), "timeout": 1.0}
+
+
+class TestKinds:
+    @pytest.mark.parametrize(
+        "item,calls,reason",
+        [
+            (CLICK, [("click", "e5", PLAIN)], ""),
+            (
+                {**CLICK, "button": "right", "double": True, "modifiers": ["Shift"]},
+                [
+                    (
+                        "click",
+                        "e5",
+                        {
+                            **PLAIN,
+                            "button": "right",
+                            "click_count": 2,
+                            "modifiers": ("Shift",),
+                        },
+                    )
+                ],
+                "",
+            ),
+            (
+                {"kind": "click", "x": 3, "y": 4},
+                [("click_at", 3.0, 4.0, PLAIN)],
+                "",
+            ),
+            (NOTE, [("fill", "e1", "my private note", 1.0)], "typed 15 characters"),
+            (
+                {**NOTE, "submit": True},
+                [
+                    ("fill", "e1", "my private note", 1.0),
+                    ("press", "e1", "Enter", 1.0),
+                ],
+                "typed 15 characters and pressed Enter",
+            ),
+            (
+                {**NOTE, "text": "abcd", "slowly": True},
+                [("fill", "e1", "", 1.0), ("type_text", "e1", "abcd", 1.2)],
+                "typed 4 characters",
+            ),
+            (
+                {"kind": "select", "ref": "e1", "values": ["Red"]},
+                [("select", "e1", ("Red",), 1.0)],
+                "1 option selected",
+            ),
+            (
+                {"kind": "check", "ref": "e1", "checked": False},
+                [("set_checked", "e1", False, 1.0)],
+                "unchecked",
+            ),
+            ({"kind": "press", "key": "a"}, [("press", None, "a", 1.0)], ""),
+            (HOVER, [("hover", "e6", 1.0)], ""),
+            ({"kind": "hover", "x": 1, "y": 2}, [("hover_at", 1.0, 2.0, 1.0)], ""),
+            (
+                {"kind": "scroll", "ref": "e1"},
+                [("scroll_into_view", "e1", 1.0)],
+                "",
+            ),
+            ({"kind": "scroll", "dy": -9}, [("wheel", 0.0, -9.0, 1.0)], ""),
+            (
+                {"kind": "drag", "ref": "e1", "to": "e2"},
+                [("drag", "e1", "e2", 1.0)],
+                "",
+            ),
+            (
+                {"kind": "drag", "x": 1, "y": 2, "to_x": 3, "to_y": 4},
+                [("drag_between", (1.0, 2.0), (3.0, 4.0), 1.0)],
+                "",
+            ),
+            (
+                {"kind": "drag", "ref": "e1", "to_x": 5, "to_y": 6},
+                [("drag_between", "e1", (5.0, 6.0), 1.0)],
+                "",
+            ),
+            (
+                {"kind": "upload", "ref": "e1", "files": [1]},
+                [("set_input_files", "e1", ["/b"], 1.0)],
+                "1 file attached",
+            ),
+            ({"kind": "wait", "seconds": 0.5}, [], ""),
+            ({"kind": "dialog", "text": "hi"}, [], "answered"),
+        ],
+        ids=lambda value: value.get("kind") if isinstance(value, dict) else "",
+    )
+    async def test_each_kind_reaches_its_driver_call(self, ctx, item, calls, reason):
+        statuses, report = await run([item], ctx)
+        assert statuses == [DONE] and report.outcomes[0].reason == reason
+        assert ctx.page.calls == calls
+        checked = [ref for ref in (item.get("ref"), item.get("to")) if ref]
+        assert [e[1] for e in ctx.events if e[0] == "check"] == checked
+        assert ("settle" in ctx.events) is (item["kind"] != "wait")
+        own = {"wait": ("pause", 0.5), "dialog": ("answer", True, "hi")}
+        assert item["kind"] not in own or ctx.events[0] == own[item["kind"]]
+
+    async def test_an_upload_to_a_button_goes_through_the_file_dialog(self, ctx):
+        ctx.page.raises["set_input_files"] = NotFileInputError("not a file input")
+        _, report = await run([{"kind": "upload", "ref": "e1", "files": [0, 1]}], ctx)
+        assert ctx.page.calls[-1] == ("choose_files", "e1", ["/a", "/b"], 1.0)
+        assert report.outcomes[0].reason == "2 files chosen via the file dialog"
+
+    @pytest.mark.parametrize(
+        "submit,refused,calls,reason",
+        [
+            (False, "", [], "typed secret pw"),
+            (
+                True,
+                "",
+                [("press", "e1", "Enter", 1.0)],
+                "typed secret pw and pressed Enter",
+            ),
+            (True, "refused: wrong origin", [], "refused: wrong origin"),
+        ],
+        ids=["typed", "submitted", "refused"],
+    )
+    async def test_a_secret_goes_only_through_its_own_step(
+        self, ctx, submit, refused, calls, reason
+    ):
+        ctx.refused_secret = refused
+        item = {"kind": "type", "ref": "e1", "secret": "pw", "submit": submit}
+        statuses, report = await run([item], ctx)
+        assert ctx.events[:2] == [("check", "e1"), ("type_secret", "pw", "e1")]
+        assert ctx.page.calls == calls, "no plain typing, and no Enter when refused"
+        assert statuses == [FAILED if refused else DONE]
+        assert report.outcomes[0].reason == reason
 
 
 class TestRunBatch:
-    async def test_runs_in_order_and_settles_after_each(self):
-        report, ctx = await run([CLICK, {"kind": "hover", "ref": "e6"}])
-        assert [o.status for o in report.outcomes] == [DONE, DONE] and report.ok
-        assert ctx.events == [
-            ("check", "e5"),
-            ("done",),
-            ("settle",),
-            ("check", "e6"),
-            ("done",),
-            ("settle",),
-        ]
-
-    async def test_stops_at_first_failure_and_skips_the_rest(self):
-        ctx = FakeContext()
+    async def test_it_settles_after_each_and_stops_at_the_first_failure(self, ctx):
         ctx.bad_refs.add("e6")
-        report, _ = await run(
-            [CLICK, {"kind": "hover", "ref": "e6"}, {"kind": "press", "key": "a"}], ctx
+        statuses, report = await run([CLICK, CLICK, HOVER, CLICK], ctx)
+        assert statuses == [DONE, DONE, FAILED, SKIPPED] and not report.ok
+        assert ctx.events == [("check", "e5"), "done", "settle"] * 2 + [("check", "e6")]
+        assert format_report(report) == (
+            "Actions: 2 of 4 done; stopped at 3 (failed)\n"
+            "1. click e5: done\n"
+            "2. click e5: done\n"
+            "3. hover e6: failed — ref e6 is stale\n"
+            "4. click e5: not executed"
         )
-        assert [o.status for o in report.outcomes] == [DONE, FAILED, SKIPPED]
-        assert report.outcomes[1].reason == "ref e6 is stale"
-        assert report.stopped.action.index == 1 and not report.ok
-        assert [c[0] for c in ctx.page.calls] == ["click"]
-
-    async def test_dialog_opened_marks_pending_and_stops(self):
-        ctx = FakeContext()
-        ctx.raise_on["click"] = DialogOpenedError(None, "a confirm opened")
-        report, _ = await run([CLICK, CLICK], ctx)
-        assert [o.status for o in report.outcomes] == [PENDING, SKIPPED]
-        assert report.outcomes[0].reason == "a confirm opened"
-        assert report.outcomes[0].detail == ""
-
-    async def test_pending_dialog_blocks_other_kinds_but_not_dialog(self):
-        ctx = FakeContext()
-        ctx.pending = True
-        report, _ = await run([{"kind": "dialog", "text": "hi"}, CLICK], ctx)
-        assert report.outcomes[0].status == DONE
-        assert ctx.events[0] == ("answer", True, "hi")
-        assert report.outcomes[1].status == PENDING
-        assert ctx.page.calls == []
 
     @pytest.mark.parametrize(
-        "error,lost,reason",
+        "error,status,reason",
         [
-            (DriverDisconnectedError("x"), True, "the browser closed unexpectedly"),
-            (PageClosedError("x"), False, "the tab was closed"),
+            (DialogOpenedError(None, "a confirm opened"), PENDING, "a confirm opened"),
+            (DriverDisconnectedError("x"), FAILED, "the browser closed unexpectedly"),
+            (PageClosedError("x"), FAILED, "the tab was closed"),
         ],
+        ids=["dialog", "browser_lost", "tab_closed"],
     )
-    async def test_browser_or_tab_loss(self, error, lost, reason):
-        ctx = FakeContext()
-        ctx.raise_on["click"] = error
-        report, _ = await run([CLICK, CLICK], ctx)
-        assert report.lost is lost
-        assert report.outcomes[0].reason == reason
-        assert report.outcomes[1].status == SKIPPED
+    async def test_what_interrupts_an_action_ends_the_list(
+        self, ctx, error, status, reason
+    ):
+        ctx.page.raises["click"] = error
+        statuses, report = await run([CLICK, CLICK], ctx)
+        assert statuses == [status, SKIPPED]
+        assert (report.outcomes[0].reason, report.outcomes[0].detail) == (reason, "")
+        assert report.lost is isinstance(error, DriverDisconnectedError)
 
-    async def test_reasons_hide_typed_text(self):
-        ctx = FakeContext()
-        ctx.raise_on["fill"] = DriverError("cannot fill 'my private note'")
-        report, _ = await run(
-            [{"kind": "type", "ref": "e1", "text": "my private note"}], ctx
-        )
-        assert report.outcomes[0].reason == "cannot fill '[typed text]'"
+    async def test_a_waiting_dialog_blocks_every_kind_but_its_answer(self, ctx):
+        ctx.pending = True
+        statuses, _ = await run([{"kind": "dialog"}, CLICK], ctx)
+        assert statuses == [DONE, PENDING] and ctx.page.calls == []
 
-    async def test_wait_seconds_pauses_and_skips_settle(self):
-        report, ctx = await run([{"kind": "wait", "seconds": 0.01}])
-        assert report.ok and ("settle",) not in ctx.events
-        assert ("pause", 0.01) in ctx.events
-
-    async def test_dialog_during_a_pause_is_pending(self):
-        ctx = FakeContext()
+    async def test_a_dialog_during_a_pause_is_pending(self, ctx):
         ctx.pause_error = DialogOpenedError(None, "a confirm dialog opened")
-        report, _ = await run([{"kind": "wait", "seconds": 5}, CLICK], ctx)
-        assert [o.status for o in report.outcomes] == [PENDING, SKIPPED]
+        statuses, _ = await run([{"kind": "wait", "seconds": 5}, CLICK], ctx)
+        assert statuses == [PENDING, SKIPPED]
 
-    async def test_page_detail_is_kept_apart_from_the_reason(self):
-        ctx = FakeContext()
-        ctx.raise_on["fill"] = DriverError(
-            "the call failed", detail="page says 'my private note'"
+    async def test_typed_text_and_text_of_the_page_stay_out_of_the_report(self, ctx):
+        ctx.page.raises["fill"] = DriverError(
+            "cannot fill 'my private note'", detail="page says 'my private note'"
         )
-        report, _ = await run(
-            [{"kind": "type", "ref": "e1", "text": "my private note"}], ctx
-        )
-        outcome = report.outcomes[0]
-        assert outcome.reason == "the call failed"
-        assert outcome.detail == "page says '[typed text]'"
+        _, report = await run([NOTE], ctx)
+        assert report.outcomes[0].reason == "cannot fill '[typed text]'"
         assert format_details(report) == "Action 1: page says '[typed text]'"
         assert "page says" not in format_report(report)
 
-    async def test_typing_slowly_gives_the_driver_the_longer_timeout(self):
-        report, ctx = await run(
-            [{"kind": "type", "ref": "e1", "text": "abcd", "slowly": True}]
-        )
-        assert report.ok
-        typed = [c for c in ctx.page.calls if c[0] == "type_text"]
-        assert typed == [("type_text", ("e1", "abcd", 1.2), {})]
-        assert ctx.timeouts[-1] == pytest.approx(1.2)
+    async def test_a_cancel_ends_the_list(self, ctx):
+        started, ended = asyncio.Event(), []
 
-    async def test_hover_and_drag_by_coordinates(self):
-        report, ctx = await run(
-            [
-                {"kind": "hover", "x": 10, "y": 20},
-                {"kind": "drag", "x": 1, "y": 2, "to_x": 3, "to_y": 4},
-                {"kind": "drag", "ref": "e1", "to_x": 5, "to_y": 6},
-                {"kind": "drag", "ref": "e1", "to": "e2"},
-            ]
-        )
-        assert report.ok
-        assert [c for c in ctx.page.calls] == [
-            ("hover_at", (10.0, 20.0, 1.0), {}),
-            ("drag_between", ((1.0, 2.0), (3.0, 4.0), 1.0), {}),
-            ("drag_between", ("e1", (5.0, 6.0), 1.0), {}),
-            ("drag", ("e1", "e2", 1.0), {}),
-        ]
-        assert ("check", "e1") in ctx.events and ("check", "e2") in ctx.events
+        async def hang(*args, **kwargs):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                ended.append(True)
 
-    async def test_a_secret_is_checked_and_typed_in_one_context_step(self):
-        report, ctx = await run([{"kind": "type", "ref": "e1", "secret": "pw"}])
-        assert ctx.page.calls == [], "the secret never goes through a plain fill"
-        assert ctx.events[:2] == [("check", "e1"), ("type_secret", "pw", "e1")]
-        assert report.outcomes[0].reason == "typed secret pw"
-
-    async def test_submit_after_a_secret_presses_enter_on_the_ref(self):
-        report, ctx = await run(
-            [{"kind": "type", "ref": "e1", "secret": "pw", "submit": True}]
-        )
-        assert ctx.page.calls == [("press", ("e1", "Enter", 1.0), {})]
-        assert report.outcomes[0].reason == "typed secret pw and pressed Enter"
-
-    async def test_a_refused_secret_types_nothing(self):
-        ctx = FakeContext()
-
-        async def refuse(name, ref):
-            raise ActionFailedError(f"refused: secret {name} may not go to {ref}")
-
-        ctx.type_secret = refuse
-        report = await run_batch(
-            parse_actions([{"kind": "type", "ref": "e1", "secret": "pw"}]), ctx
-        )
-        assert ctx.page.calls == []
-        assert report.outcomes[0].status == "failed"
-        assert report.outcomes[0].reason == "refused: secret pw may not go to e1"
-
-    async def test_cancellation_propagates(self):
-        ctx = FakeContext()
-
-        async def never():
-            await asyncio.Event().wait()
-
-        ctx.page.__dict__["click"] = lambda *a, **k: never()
-        task = asyncio.create_task(run_batch(parse_actions([CLICK]), ctx))
-        await asyncio.sleep(0.01)
+        ctx.timeout, ctx.page.click = 60.0, hang
+        task = asyncio.create_task(run([CLICK], ctx))
+        await started.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+        await wait_until(lambda: ended, timeout=5)
 
-    async def test_a_blocked_landing_fails_that_action_and_stops(self):
-        ctx = FakeContext()
+    async def test_a_blocked_landing_fails_that_action_and_stops(self, ctx):
         ctx.blocked_after[2] = "it led to c.test, which the policy blocked"
-        report, _ = await run([CLICK, {"kind": "wait", "seconds": 0.01}, CLICK], ctx)
-        assert [o.status for o in report.outcomes] == [DONE, FAILED, SKIPPED]
+        statuses, report = await run(
+            [CLICK, {"kind": "wait", "seconds": 0.01}, CLICK], ctx
+        )
+        assert statuses == [DONE, FAILED, SKIPPED] and len(ctx.page.calls) == 1
         assert report.outcomes[1].reason == "it led to c.test, which the policy blocked"
-        assert report.stopped.action.index == 1
-        assert [c[0] for c in ctx.page.calls] == ["click"]
 
-    async def test_the_batch_deadline_fails_the_running_action(self):
-        limit = 0.5
-        ctx = FakeContext()
-        started = []
+
+class TestDeadline:
+    async def test_it_fails_the_running_action(self, ctx):
+        ctx.timeout = 60.0
 
         async def hang(*args, **kwargs):
-            started.append(args)
             await asyncio.Event().wait()
 
-        ctx.page.__dict__["hover"] = hang
-        report, _ = await run(
-            [CLICK, {"kind": "hover", "ref": "e6"}, CLICK], ctx, deadline_s=limit
+        ctx.page.hover = hang
+        statuses, report = await finish_within(
+            run([CLICK, HOVER, CLICK], ctx, deadline_s=0.1), "the batch", 5
         )
-        assert [o.status for o in report.outcomes] == [DONE, FAILED, SKIPPED]
+        assert statuses == [DONE, FAILED, SKIPPED] and len(ctx.page.calls) == 1
         assert report.outcomes[1].reason == (
-            f"the batch reached its {limit:g} s time limit while this action ran"
+            "the batch reached its 0.1 s time limit while this action ran"
         )
-        assert report.stopped.action.index == 1
-        assert len(started) == 1
-        assert [c[0] for c in ctx.page.calls] == ["click"]
 
-    async def test_an_action_due_after_the_deadline_is_not_started(self):
-        limit = 0.5
-        ctx = FakeContext()
-
-        async def slow_settle():
-            await asyncio.sleep(limit + 0.1)
-
-        ctx.settle = slow_settle
-        report, _ = await run([CLICK, CLICK, CLICK], ctx, deadline_s=limit)
-        assert [o.status for o in report.outcomes] == [DONE, FAILED, SKIPPED]
+    async def test_an_action_due_after_it_is_not_started(self, ctx):
+        ctx.settle_s = 0.15
+        statuses, report = await run([CLICK, CLICK, CLICK], ctx, deadline_s=0.1)
+        assert statuses == [DONE, FAILED, SKIPPED] and len(ctx.page.calls) == 1
         assert report.outcomes[1].reason == (
-            f"not started: the batch reached its {limit:g} s time limit"
-        )
-        assert [c[0] for c in ctx.page.calls] == ["click"]
-
-    def test_the_default_deadline_leaves_room_for_slow_actions(self):
-        assert batch_deadline_s(5.0) == BATCH_MIN_S
-        assert batch_deadline_s(100.0) == BATCH_SLOW_ACTIONS * (100.0 + WAIT_MAX_S)
-
-    def test_a_repeat_and_a_long_wait_get_more_time(self):
-        wait = {"kind": "wait", "until": {"text": "x"}, "timeout": 120}
-        [long_wait] = parse_actions([wait])
-        [again] = parse_actions([{"kind": "repeat", "steps": [CLICK], "times": 2}])
-        assert batch_deadline_s(5.0, [long_wait]) == BATCH_MIN_S + 120
-        assert batch_deadline_s(5.0, [again]) == LONG_LIST_S
-
-
-class TestFormatReport:
-    def test_lines(self):
-        actions = parse_actions(
-            [CLICK, {"kind": "type", "ref": "e2", "text": "abc"}, CLICK]
-        )
-        report = BatchReport(
-            [
-                Outcome(actions[0], DONE),
-                Outcome(actions[1], FAILED, "ref e2 is stale"),
-                Outcome(actions[2], SKIPPED),
-            ]
-        )
-        assert format_report(report) == (
-            "Actions: 1 of 3 done; stopped at 2 (failed)\n"
-            "1. click e5: done\n"
-            "2. type e2: failed — ref e2 is stale\n"
-            "3. click e5: not executed"
+            "not started: the batch reached its 0.1 s time limit"
         )
 
-    def test_all_done(self):
-        report = BatchReport([Outcome(parse_actions([CLICK])[0], DONE, "")])
-        assert format_report(report) == "Actions: 1 of 1 done\n1. click e5: done"
+    @pytest.mark.parametrize(
+        "timeout,items,seconds",
+        [
+            (5.0, [CLICK], BATCH_MIN_S),
+            (100.0, [CLICK], BATCH_SLOW_ACTIONS * (100.0 + WAIT_MAX_S)),
+            (
+                5.0,
+                [{"kind": "wait", "until": {"text": "x"}, "timeout": 120}],
+                BATCH_MIN_S + 120,
+            ),
+            (5.0, [{"kind": "repeat", "steps": [CLICK], "times": 2}], LONG_LIST_S),
+        ],
+        ids=["usual", "slow_actions", "long_wait", "repeat"],
+    )
+    def test_it_leaves_room_for_slow_lists(self, timeout, items, seconds):
+        assert batch_deadline_s(timeout, parse_actions(items)) == seconds
