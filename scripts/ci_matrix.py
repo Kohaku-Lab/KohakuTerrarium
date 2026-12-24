@@ -13,7 +13,12 @@ PYTHONS = ("3.12", "3.13", "3.14")
 MACOS_DEFAULT_PYTHON = "3.13"
 FULL_EVENTS = {"schedule", "workflow_dispatch"}
 SHELLS = ("windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm")
-SHELL_PATHS = ("packaging/desktop/", ".github/workflows/ci.yml", "scripts/ci_matrix.py")
+SHELL_PATHS = (
+    "packaging/desktop/",
+    "packaging/icons/",
+    ".github/workflows/ci.yml",
+    "scripts/ci_matrix.py",
+)
 
 
 def python_cells(event: str) -> list[dict[str, str]]:

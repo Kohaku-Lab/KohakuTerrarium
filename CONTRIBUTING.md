@@ -109,7 +109,7 @@ The CI matrix that must pass is defined in [`.github/workflows/ci.yml`](.github/
 - **File-size guards**: `pytest tests/unit/test_file_sizes.py`
 - **Dependency-graph guard**: `pytest tests/unit/test_dep_graph_lint.py`
 - **Frontend**: `npm ci`, `npm run format:check`, `npm run test:desktop-dev`, a selection of the vitest suites (desktop, extensions, history and branches, tool and plugin settings) and `npm run build` in `src/kohakuterrarium-frontend/`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`. The other vitest suites do not run in CI (`npm test` runs them all)
-- **Desktop shell**: `cargo fmt --check`, `cargo clippy` and `cargo test` in `packaging/desktop/src-tauri/` on Windows and Linux (x64 and arm64). A pull request adds macOS only when it changes `packaging/desktop/`, `ci.yml` or `scripts/ci_matrix.py`; every other run includes it
+- **Desktop shell**: `cargo fmt --check`, `cargo clippy` and `cargo test` in `packaging/desktop/src-tauri/` on Windows and Linux (x64 and arm64). A pull request adds macOS only when it changes `packaging/desktop/`, `packaging/icons/`, `ci.yml` or `scripts/ci_matrix.py`; every other run includes it
 - **VS Code extension**: format check, tests, build and package check in `extensions/vscode/`
 - **Wheel build**: builds the wheel, installs it into a clean venv, runs `kt --help`, `kt app --help`, `kt-cli --help`, `kt-tui --help` and `kt shims status`
 
