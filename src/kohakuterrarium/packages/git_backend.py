@@ -23,11 +23,18 @@ the abstraction to handle backend selection — they don't need to know
 which one ran.
 """
 
+import os
+import re
 import shutil
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.refusal import Refusal
 
 logger = get_logger(__name__)
 
@@ -158,11 +165,7 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
         # second-attempt plain clone + ``git checkout <ref>`` for
         # those.
         try:
-            subprocess.run(
-                ["git", "clone", "--depth", "1", "-b", ref, url, str(target)],
-                check=True,
-                capture_output=True,
-            )
+            _git("clone", "--depth", "1", "-b", ref, url, str(target))
             return
         except subprocess.CalledProcessError:
             # Clean up the partial dir before falling back.
@@ -170,25 +173,13 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
                 shutil.rmtree(target, ignore_errors=True)
     # Plain clone (no ref pin, or ref was rejected by ``-b``).
     try:
-        subprocess.run(
-            ["git", "clone", url, str(target)],
-            check=True,
-            capture_output=True,
-        )
+        _git("clone", url, str(target))
     except subprocess.CalledProcessError as exc:
-        stderr = exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
-        raise RuntimeError(f"Git clone failed: {stderr}") from exc
+        raise _failed("Git clone failed", exc, url) from exc
     if ref:
         try:
-            subprocess.run(
-                ["git", "-C", str(target), "checkout", ref],
-                check=True,
-                capture_output=True,
-            )
+            _git("-C", str(target), "checkout", ref)
         except subprocess.CalledProcessError as exc:
-            stderr = (
-                exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
-            )
             # Tear down the partial checkout so a later
             # ``install_package(..., ref=...)`` doesn't see
             # ``target.exists()`` and silently fall through to a
@@ -198,20 +189,103 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
             if target.exists():
                 shutil.rmtree(target, ignore_errors=True)
             raise RuntimeError(
-                f"Git checkout {ref!r} failed after clone: {stderr}"
+                f"Git checkout {ref!r} failed after clone: {_stderr(exc)}"
             ) from exc
 
 
 def _pull_native(target: Path) -> None:
     try:
-        subprocess.run(
-            ["git", "-C", str(target), "pull", "--ff-only"],
-            check=True,
-            capture_output=True,
-        )
+        _git("-C", str(target), "pull", "--ff-only")
     except subprocess.CalledProcessError as exc:
-        stderr = exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
-        raise RuntimeError(f"Git pull failed: {stderr}") from exc
+        raise _failed("Git pull failed", exc, _origin(target)) from exc
+
+
+def _git(*args: str) -> None:
+    """Run git with English messages; it asks for a login only under :func:`asking`."""
+    env = {**os.environ, "LANGUAGE": "en"}
+    quiet: dict[str, Any] = {}
+    if not _MAY_ASK.get():
+        env.setdefault("GIT_TERMINAL_PROMPT", "0")
+        # Without the terminal of the server ssh has nowhere to ask either.
+        quiet = {"stdin": subprocess.DEVNULL, "start_new_session": os.name != "nt"}
+    subprocess.run(["git", *args], check=True, capture_output=True, env=env, **quiet)
+
+
+_MAY_ASK: ContextVar[bool] = ContextVar("git_may_ask", default=False)
+
+
+@contextmanager
+def asking() -> Iterator[None]:
+    """Let git ask whoever sits at this terminal for a name and a password."""
+    token = _MAY_ASK.set(True)
+    try:
+        yield
+    finally:
+        _MAY_ASK.reset(token)
+
+
+def _origin(target: Path) -> str:
+    found = subprocess.run(
+        ["git", "-C", str(target), "config", "--get", "remote.origin.url"],
+        capture_output=True,
+    )
+    return (found.stdout or b"").decode(errors="replace").strip()
+
+
+def _stderr(exc: subprocess.CalledProcessError) -> str:
+    return exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
+
+
+# ─── what a server refused ─────────────────────────────────────────
+
+_NO_REPOSITORY = (
+    "could not read username",
+    "could not read password",
+    "terminal prompts disabled",
+    "authentication failed",
+    "permission denied",
+    "host key verification failed",
+    "returned error: 401",
+    "returned error: 403",
+    "returned error: 404",
+    "httpunauthorized",
+    "notgitrepository",
+    "no valid credentials",
+)
+_NOT_FOUND = re.compile(r"\brepository\b.* not found")
+_NOT_REACHED = (
+    "could not resolve host",
+    "failed to connect",
+    "couldn't connect",
+    "connection refused",
+    "connection timed out",
+    "connection reset",
+    "network is unreachable",
+    "operation timed out",
+    "ssl certificate problem",
+    "max retries exceeded",
+    "getaddrinfo failed",
+)
+# Of ``https://name@host/…`` and of ``name@host:…``; a folder has none.
+_HOST = re.compile(r"(?:[a-z+]+://(?:[^@/]+@)?|[^@/:]+@)(?P<host>[^/:]+)")
+
+
+def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
+    """The error of a clone or a pull, with what the server of ``url`` refused first."""
+    native = isinstance(exc, subprocess.CalledProcessError)
+    told = _stderr(exc) if native else str(exc) or type(exc).__name__
+    said = f"{type(exc).__name__} {told}".lower()
+    host = _HOST.match(url)
+    if not host:
+        return RuntimeError(f"{what}: {told}")
+    service = host["host"]
+    if _NOT_FOUND.search(said) or any(mark in said for mark in _NO_REPOSITORY):
+        refusal = Refusal("repository", service)
+    elif any(mark in said for mark in _NOT_REACHED):
+        refusal = Refusal("unreached", service, said=told.splitlines()[-1])
+    else:
+        return RuntimeError(f"{what}: {told}")
+    return RuntimeError(f"{refusal.plain()}\n{what}: {told}")
 
 
 # ─── pure-Python dulwich ──────────────────────────────────────────
@@ -248,7 +322,7 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
             _close_returned_repo(porcelain.clone(url, str(target), depth=1))
             return
         except Exception as exc:
-            raise RuntimeError(f"Git clone failed (dulwich): {exc}") from exc
+            raise _failed("Git clone failed (dulwich)", exc, url) from exc
 
     # ``ref`` set — try branch, then tag.  Dulwich's ``porcelain.clone``
     # accepts ``branch=`` for both heads and tags (when given as a
@@ -275,10 +349,8 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
     except Exception as exc:
         if target.exists():
             shutil.rmtree(target, ignore_errors=True)
-        raise RuntimeError(
-            f"Git clone failed (dulwich): could not resolve ref {ref!r}: "
-            f"{last_exc or exc}"
-        ) from exc
+        what = f"Git clone failed (dulwich): could not resolve ref {ref!r}"
+        raise _failed(what, last_exc or exc, url) from exc
 
     try:
         from dulwich.repo import Repo  # noqa: PLC0415
@@ -349,7 +421,8 @@ def _pull_dulwich(target: Path) -> None:
     try:
         porcelain.pull(str(target))
     except Exception as exc:
-        raise RuntimeError(f"Git pull failed (dulwich): {exc}") from exc
+        url = _origin_dulwich(target)
+        raise _failed("Git pull failed (dulwich)", exc, url) from exc
     # ``porcelain.pull`` can merge; the native backend refuses to. Keep both
     # backends on one contract rather than diverging on Android.
     if before is not None and not _is_ancestor_dulwich(target, before):
@@ -357,6 +430,20 @@ def _pull_dulwich(target: Path) -> None:
             "Git pull failed (dulwich): history diverged and a fast-forward "
             "is not possible; reinstall the package instead."
         )
+
+
+def _origin_dulwich(target: Path) -> str:
+    """The address a clone came from; empty when it cannot be read."""
+    try:
+        from dulwich.repo import Repo  # noqa: PLC0415
+
+        repo = Repo(str(target))
+        try:
+            return repo.get_config().get((b"remote", b"origin"), b"url").decode()
+        finally:
+            repo.close()
+    except Exception:
+        return ""
 
 
 def _head_sha_dulwich(target: Path) -> bytes | None:

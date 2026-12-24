@@ -24,7 +24,10 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceNotFoundError,
     MarketplaceUnavailableError,
 )
-from kohakuterrarium.studio.catalog.packages.packages import install_package_op
+from kohakuterrarium.studio.catalog.packages.packages import (
+    install_failed,
+    install_package_op,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -193,5 +196,5 @@ async def install_by_spec(req: InstallSpecRequest) -> dict[str, Any]:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         logger.error("Marketplace install failed", spec=spec, error=str(exc))
-        raise HTTPException(500, f"Install failed: {exc}") from exc
+        raise HTTPException(500, install_failed(exc)) from exc
     return {"status": "installed", "name": name, "spec": spec}

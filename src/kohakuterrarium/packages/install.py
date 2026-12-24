@@ -383,7 +383,7 @@ def update_package(name: str, *, deps: str = "auto") -> str:
     try:
         git_backend.pull_repo(target)
     except RuntimeError as e:
-        raise PackageError(f"Git pull failed for {name}: {e}") from e
+        raise PackageError(str(e)) from e
 
     _validate_package(target, name)
     _install_python_deps(target, deps=deps)

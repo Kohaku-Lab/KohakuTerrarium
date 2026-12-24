@@ -15,7 +15,7 @@ import json
 import sys
 import time
 
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
@@ -84,7 +84,7 @@ def refresh_cli(args) -> int:  # noqa: ARG001
     try:
         entries = marketplace.fetch_marketplace_sync(force=True)
     except MarketplaceUnavailableError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
     silent = marketplace.unanswered_sources()
     for source, why in silent:
@@ -124,7 +124,7 @@ def search_cli(args) -> int:
             args.query or "", tag=args.tag, author=args.author
         )
     except MarketplaceUnavailableError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
 
     if args.json:
