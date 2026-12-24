@@ -50,12 +50,14 @@ export function refusalKept(t, { kind, again }) {
 
 /** What helps after a refusal, when the service answers again, and that the message is kept where `goesOn`; a refusal with a command ends with what that command is for. */
 export function refusalText(t, message, locale, { mayChange = true, goesOn = false } = {}) {
-  const { kind, own, command } = message.refusal
+  const { kind, own, command, provider } = message.refusal
   const help = command ? "outside" : kind === "away" && own ? "own" : HELP_OF[kind] || kind
   const others = !mayChange && (command || inSettings(message.refusal))
   return [
     message.returnsAt && t("outage.returns", { time: returnTime(message, locale) }),
-    t(others ? "chat.refused.askHost" : `chat.refused.help.${help}`),
+    t(others ? "chat.refused.askHost" : `chat.refused.help.${help}`, {
+      command: `kt login ${provider}`,
+    }),
     goesOn && (others || !command) && refusalKept(t, message.refusal),
   ]
     .filter(Boolean)

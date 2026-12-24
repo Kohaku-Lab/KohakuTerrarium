@@ -47,5 +47,16 @@ def test_a_program_that_is_signed_out_is_told_with_its_own_command(monkeypatch, 
     assert ("Your message is kept" in text) is not again
 
 
+@pytest.mark.parametrize(
+    ("setup", "command"), [("/login", "/login"), ("kt setup", "kt login codex")]
+)
+def test_a_login_that_ran_out_leads_to_a_new_one(monkeypatch, setup, command):
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    refusal = Refusal("expired", "ChatGPT", "codex").to_dict()
+    heading, text = said_error("LoginExpiredError", "x", setup, refusal=refusal)
+    assert "ChatGPT" in heading and "expired" in heading
+    assert command in text and "Your message is kept" in text
+
+
 def test_any_other_failure_stays_as_it_is():
     assert said_error("Stopped", "refused") == ("Stopped", "refused")

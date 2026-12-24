@@ -51,6 +51,7 @@ _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
 _REFUSED = {
     "key": "key",
     "sign_in": "key",
+    "expired": "key",
     "program": "program",
     "credit": "credit",
     "limit": "limit",
