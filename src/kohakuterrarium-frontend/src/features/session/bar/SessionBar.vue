@@ -7,7 +7,6 @@
         <span class="hidden tight:block w-px h-5 -mr-2.25" />
         <InlineName ref="nameEl" class="max-w-full tight:min-w-12 leading-5 kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
         <span v-if="config" class="max-w-full truncate leading-5 kt-text-caption text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
-        <SiteChip v-if="site && site !== '_host'" :node-id="site" class="max-w-full" data-test="session-machine" />
       </div>
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
@@ -23,12 +22,11 @@ import { computed, ref } from "vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
-import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
 import { useTabRoom } from "@/features/session/bar/useTabRoom"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, sessionWork, soleConfigName, soleMachine } from "@/features/session/model/sessionModel"
+import { creatureState, sessionWork, besideSoleName } from "@/features/session/model/sessionModel"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import StatusItems from "@/ext/kinds/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -41,7 +39,6 @@ defineEmits(["stop"])
 const ctx = useSessionV2()
 const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 const t = useV2T()
-const site = computed(() => soleMachine(ctx.instance.value))
 const { asks } = useSessionWaits(ctx)
 
 function answer(ask) {
@@ -53,7 +50,7 @@ const status = computed(() => ctx.instance.value?.status)
 const away = computed(() => status.value === "away")
 const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) ? status.value : "stopped", sessionWork(ctx.chat))))
 const name = sessionTitle.name
-const config = computed(() => soleConfigName(ctx.instance.value, name.value))
+const config = computed(() => besideSoleName(ctx.instance.value, name.value))
 const barEl = ref(null)
 const nameEl = ref(null)
 const tabsEl = ref(null)

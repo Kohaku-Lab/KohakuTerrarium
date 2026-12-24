@@ -58,7 +58,7 @@
               <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("add.recipe") }}</span>
               <ConfigPicker v-model="form.recipePath" kind="terrarium" class="flex-1" @left="close" />
             </div>
-            <LocalPathField v-model="form.recipePath" :label="t('add.localRecipe')" :placeholder="t('add.localRecipePlaceholder')" :browse-label="t('add.browse')" test-id="add-recipe-path" />
+            <LocalPathField v-model="form.recipePath" :on-node="home" :label="t('add.localRecipe')" :placeholder="t('add.localRecipePlaceholder')" :browse-label="t('add.browse')" test-id="add-recipe-path" />
             <span v-if="shown.config" class="-mt-3 kt-text-caption text-coral">{{ t(errors.config) }}</span>
           </template>
 

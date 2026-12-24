@@ -58,7 +58,7 @@ export default {
     "machine.takeover.choose": "Machine to resume on",
     "machine.takeover.resumeOn": "Resume on {machine}",
     "machine.takeover.onReturn":
-      "When {machine} returns, its copy stops; what it did alone becomes a branch of this conversation.",
+      "When {machine} returns, its copy stops; what it did alone becomes a branch of this session.",
     "machine.status.online": "connected",
     "machine.status.silent": "does not answer",
     "machine.status.unknown": "unknown",
@@ -140,7 +140,7 @@ export default {
     "machine.takeover.choose": "要在哪台機器上繼續",
     "machine.takeover.resumeOn": "在 {machine} 上繼續",
     "machine.takeover.onReturn":
-      "{machine} 回來後，它那一份會停止；它獨自做過的事會成為這個對話的一個分支。",
+      "{machine} 回來後，它那一份會停止；它獨自做過的事會成為這個工作階段的一個分支。",
     "machine.status.online": "已連線",
     "machine.status.silent": "沒有回應",
     "machine.status.unknown": "未知",
@@ -220,7 +220,7 @@ export default {
     "machine.takeover.choose": "要在哪台机器上继续",
     "machine.takeover.resumeOn": "在 {machine} 上继续",
     "machine.takeover.onReturn":
-      "{machine} 回来后，它那一份会停止；它独自做过的事会成为这个对话的一个分支。",
+      "{machine} 回来后，它那一份会停止；它独自做过的事会成为这个会话的一个分支。",
     "machine.status.online": "已连接",
     "machine.status.silent": "没有回应",
     "machine.status.unknown": "未知",
@@ -308,7 +308,7 @@ export default {
     "machine.takeover.choose": "再開するマシン",
     "machine.takeover.resumeOn": "{machine} で再開",
     "machine.takeover.onReturn":
-      "{machine} が戻ると、そちらの分は止まります。単独で行ったことは、この会話の分岐になります。",
+      "{machine} が戻ると、そちらのコピーは停止し、単独で行った分はこのセッションのブランチになります。",
     "machine.status.online": "接続中",
     "machine.status.silent": "応答なし",
     "machine.status.unknown": "不明",
@@ -399,7 +399,7 @@ export default {
     "machine.takeover.choose": "이어갈 컴퓨터",
     "machine.takeover.resumeOn": "{machine}에서 이어가기",
     "machine.takeover.onReturn":
-      "{machine}이(가) 돌아오면 그쪽 사본은 멈추고, 혼자 한 일은 이 대화의 한 분기가 됩니다.",
+      "{machine}이(가) 돌아오면 그쪽 사본은 멈추고, 혼자 한 일은 이 세션의 분기가 됩니다.",
     "machine.status.online": "연결됨",
     "machine.status.silent": "응답 없음",
     "machine.status.unknown": "알 수 없음",
@@ -492,7 +492,7 @@ export default {
     "machine.takeover.choose": "Maschine zum Fortsetzen",
     "machine.takeover.resumeOn": "Auf {machine} fortsetzen",
     "machine.takeover.onReturn":
-      "Wenn {machine} zurückkommt, stoppt die dortige Kopie; was sie allein getan hat, wird ein Zweig dieses Gesprächs.",
+      "Kommt {machine} zurück, hält ihre Kopie an; was sie allein getan hat, wird ein Zweig dieser Sitzung.",
     "machine.status.online": "verbunden",
     "machine.status.silent": "antwortet nicht",
     "machine.status.unknown": "unbekannt",

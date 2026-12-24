@@ -1091,7 +1091,7 @@ export default {
   "workspaceResume.cancel": "Abbrechen",
   "workspaceResume.chooseFolder": "Ordner wählen",
   "workspaceResume.remotePathHint":
-    "Gib einen vorhandenen Ordner auf {node} ein. Er wird vor dem Fortsetzen geprüft.",
+    "{node} listet seine Ordner nicht auf. Gib den Pfad eines vorhandenen Ordners dort ein.",
   "workspaceResume.remotePathPlaceholder": "Absoluter Ordnerpfad auf dieser Maschine",
 
   "common.clear": "Leeren",
@@ -1760,6 +1760,7 @@ export default {
   "lab.rail.projects.loadFailed": "Die Sitzungen konnten nicht geladen werden.",
   "lab.rail.projects.missing": "Ordner nicht gefunden",
   "lab.rail.projects.onNode": "auf {node}",
+  "lab.rail.projects.alsoOnNode": "auch auf {node}",
   "lab.rail.projects.running": "{n} aktiv",
   "lab.rail.projects.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
   "lab.new.title": "Neue Sitzung",

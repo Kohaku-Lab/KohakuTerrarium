@@ -26,7 +26,7 @@ import { computed, ref, useId, watch } from "vue"
 import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
 
 /**
- * An editable folder path with a browser and optional project choices.
+ * An editable folder path of the machine `onNode` with a browser and optional project choices.
  * `picked` fires when a path is chosen or a typed one is committed.
  */
 const props = defineProps({
@@ -35,7 +35,6 @@ const props = defineProps({
   placeholder: { type: String, default: "" },
   browseLabel: { type: String, required: true },
   testId: { type: String, default: "add-path" },
-  /** The machine whose folders are browsed. */
   onNode: { type: String, default: "" },
   projects: { type: Array, default: undefined },
   projectListLabel: { type: String, default: "" },

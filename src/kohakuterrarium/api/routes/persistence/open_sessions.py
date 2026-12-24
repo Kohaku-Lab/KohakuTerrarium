@@ -2,7 +2,6 @@
 
 import asyncio
 import os
-from collections.abc import Collection
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -46,7 +45,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     resolve_session_path,
 )
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
+from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups, home_member
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -96,27 +95,27 @@ def _live_rows(
             session = lifecycle.get_session(service, listing.session_id)
         except KeyError:
             continue
-        fact = facts.get(listing.session_id)
+        # A team is where its home is, and is saved and opened as its first session.
+        home = home_member(service, listing.session_id)
+        fact = facts.get(home)
         own = not normalize_node(listing.node_id)
         # One still being resumed, or here only since the facts were asked for: its
         # saved row stands for it.
         if own and (fact is None or fact.get("comes_back")):
             continue
         fact = fact or {}
-        meta: dict[str, Any] = {}
-        saved_name: str | None = None
+        meta = fact["meta"] if fact.get("path") else dict(meta_registry.get(home) or {})
         if fact.get("path"):
-            meta = fact["meta"]
-            path = Path(fact["path"])
-            key = fact.get("key") or session_key(path)
+            key = fact.get("key") or session_key(Path(fact["path"]))
             live_paths.add(key)
-            saved_name = normalize_session_stem(path)
-        else:
-            registry_meta = meta_registry.get(listing.session_id) or {}
-            meta = dict(registry_meta)
-            remote_path = str(meta.get("remote_session_path") or "")
-            if remote_path:
-                saved_name = normalize_session_stem(Path(sent_name(remote_path)))
+        saved_name: str | None = None
+        lead = facts.get(listing.session_id) or {}
+        lead_meta = meta_registry.get(listing.session_id) or {}
+        if lead.get("path"):
+            lead_meta = lead["meta"]
+            saved_name = normalize_session_stem(Path(lead["path"]))
+        elif remote_path := str(lead_meta.get("remote_session_path") or ""):
+            saved_name = normalize_session_stem(Path(sent_name(remote_path)))
 
         # A folded live cluster has one listing but several persisted member
         # files. Suppress each of them from the dormant half of the rail.
@@ -132,7 +131,7 @@ def _live_rows(
             if member_conversation_id:
                 live_conversation_ids.add(member_conversation_id)
 
-        conversation_id = str(meta.get("conversation_id") or "") or None
+        conversation_id = str(lead_meta.get("conversation_id") or "") or None
         if conversation_id is not None:
             live_conversation_ids.add(conversation_id)
         row_id = conversation_id or saved_name or listing.session_id
@@ -155,9 +154,6 @@ def _live_rows(
                 else session.pwd or str(meta.get("pwd") or "")
             )
         )
-        node_id = listing.node_id
-        if not own and (here := _part_here(groups.get(listing.session_id), facts)):
-            own, node_id, pwd = True, "_host", here
         rows.append(
             {
                 "id": row_id,
@@ -179,7 +175,7 @@ def _live_rows(
                 "pwd_exists": ((not pwd or is_dir(pwd)) if own else None),
                 "pwd_change_pending": bool(movement and movement["pending"]),
                 "pwd_change_error": movement["error"] if movement else None,
-                "node_id": node_id,
+                "node_id": listing.node_id,
                 "creatures": list(session.creatures),
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
                 # Whoever keeps the session for itself: it is no conversation of the user.
@@ -192,14 +188,6 @@ def _live_rows(
             }
         )
     return rows, live_paths, live_conversation_ids
-
-
-def _part_here(
-    members: Collection[str] | None, facts: dict[str, dict[str, Any]]
-) -> str:
-    """The folder of the part of a team that runs on this computer, if any."""
-    parts = [facts.get(member) or {} for member in sorted(members or ())]
-    return next((str(p["meta"].get("pwd") or "") for p in parts if p.get("path")), "")
 
 
 def _dormant_row(

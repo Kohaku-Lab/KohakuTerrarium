@@ -8,7 +8,7 @@ import errno
 import os
 import shutil
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -392,6 +392,26 @@ async def browse_directories(path: str | None = None):
         "roots": _root_entries(_browse_roots.known()),
         "directories": listing["directories"],
     }
+
+
+async def browse_open_folders(
+    path: str | None, folders: Iterable[Path], refuses: Callable[[str], bool]
+) -> dict:
+    """:func:`browse_directories` for someone who may use ``folders`` alone.
+
+    They are the roots, and there is no way above them.
+    """
+    listing = {"current": None, "parent": None, "directories": []}
+    if path:
+        listing = await browse_directories(path)
+
+    def keep_open() -> dict:
+        listing["roots"] = [root_entry(folder) for folder in folders]
+        if listing["parent"] and refuses(listing["parent"]):
+            listing["parent"] = None
+        return listing
+
+    return await asyncio.to_thread(keep_open)
 
 
 async def find_file(path: str) -> Path:

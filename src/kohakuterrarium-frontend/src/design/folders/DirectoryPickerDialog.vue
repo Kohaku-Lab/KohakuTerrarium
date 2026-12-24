@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="localOpen" :title="t('studio.picker.title')" width="720px" :close-on-click-modal="true">
+  <el-dialog v-model="localOpen" :title="title" width="720px" :close-on-click-modal="true">
     <!-- Nav bar -->
     <div v-if="!unlisted" class="flex items-center gap-2 mb-3">
       <KButton size="sm" icon="i-carbon-arrow-up" :disabled="!parent || isBlocked(parent)" :class="isBlocked(parent) ? 'opacity-50 cursor-not-allowed' : ''" @click="browseTo(parent)">
@@ -108,7 +108,7 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   /** Path to start at (falls back to roots view when missing). */
   initialPath: { type: String, default: "" },
-  /** The machine whose folders are shown. One that cannot list them takes a typed path. */
+  /** The machine whose folders are listed; this server without one. */
   onNode: { type: String, default: "" },
 })
 
@@ -117,6 +117,7 @@ const emit = defineEmits(["update:modelValue", "pick"])
 const { t } = useI18n()
 const hosts = useHostsStore()
 const remote = computed(() => Boolean(props.onNode && props.onNode !== "_host"))
+const title = computed(() => [t("studio.picker.title"), ...(remote.value ? [props.onNode] : [])].join(" · "))
 
 const localOpen = ref(false)
 /** The other machine did not list its folders: the path is typed. */
@@ -130,6 +131,8 @@ const roots = ref([])
 const directories = ref([])
 const selectedPath = ref("")
 const blocked = ref([])
+// Whether the path is typed, as that machine does not list its folders.
+const typing = ref(false)
 
 // The path in the bar while it is typed, and the name of a folder to make.
 const typing = ref(false)

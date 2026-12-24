@@ -23,7 +23,7 @@ from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.utils.limits import Limits, current_limits
+from kohakuterrarium.utils.limits import current_limits
 
 
 @node_op("files.tree")
@@ -40,32 +40,20 @@ async def tree(
 async def browse(
     service: LocalTerrariumService, *, path: str | None, private_closed: bool
 ) -> dict[str, Any]:
-    """The folders in ``path`` and where to begin: the home folder, then the disks.
-
-    A limited caller begins at its open folders and gets no way above them.
-    """
+    """The folders in ``path``, or where to begin: home and the drives, or the open folders."""
     if path:
         await access.check(path, private_closed=private_closed)
-    listing = await files.browse_directories(path)
-    judge, limits = access.judge_for(private_closed), current_limits()
-    return await asyncio.to_thread(_open_listing, listing, judge, limits)
-
-
-def _open_listing(
-    listing: dict[str, Any], judge: access.Judge, limits: Limits | None
-) -> dict[str, Any]:
-    begin = limits.scope.named if limits is not None else [Path.home()]
-    roots = [files.root_entry(Path(one)) for one in begin]
-    if limits is None:
-        known = {one["path"] for one in roots}
-        roots += [one for one in listing["roots"] if one["path"] not in known]
-    listing["roots"] = roots
-    if listing["parent"] and judge(listing["parent"], "read"):
-        listing["parent"] = None
-    listing["directories"] = [
-        one for one in listing["directories"] if not judge(one["path"], "read")
-    ]
-    return listing
+    judge = access.judge_for(private_closed)
+    limits = current_limits()
+    if limits is None or limits.scope.everywhere:
+        found = await files.browse_directories(path)
+        home = files.root_entry(Path.home())
+        found["roots"] = [home, *(one for one in found["roots"] if one != home)]
+    else:
+        found = await files.browse_open_folders(
+            path, limits.scope.named, lambda one: bool(judge(one, "read"))
+        )
+    return await asyncio.to_thread(access.prune, found, judge)
 
 
 @node_op("files.find")

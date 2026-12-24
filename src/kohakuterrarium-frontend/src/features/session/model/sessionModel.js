@@ -60,11 +60,19 @@ export function configNameOf(creature) {
   return config === creature?.name ? "" : config
 }
 
-/** The same for a session that is one creature, beside the session's `name`. */
-export function soleConfigName(instance, name) {
+/** The machine of a creature that runs on another one than the server; "" otherwise. */
+export function otherMachine(creature) {
+  const node = creature?.home_node || ""
+  return node === "_host" ? "" : node
+}
+
+/** What stands beside the `name` of a session that is one creature: its config and its other machine. */
+export function besideSoleName(instance, name) {
   const creatures = instance?.creatures || []
-  const config = creatures.length === 1 ? configNameOf(creatures[0]) : ""
-  return config === name ? "" : config
+  if (creatures.length !== 1) return ""
+  const config = configNameOf(creatures[0])
+  const parts = [config === name ? "" : config, otherMachine(creatures[0])]
+  return parts.filter(Boolean).join(" · ")
 }
 
 /**
@@ -88,13 +96,6 @@ export function channelMembers(instance, channel, rootName = null) {
     }))
     .filter((m) => m.sends || m.listens)
     .sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.name.localeCompare(b.name))
-}
-
-/** The one machine that all creatures of the session are on, or "" for a team across several. */
-export function soleMachine(instance) {
-  const home = instance?.home_node || "_host"
-  const all = new Set((instance?.creatures || []).map((c) => c.home_node || home))
-  return all.size > 1 ? "" : ([...all][0] ?? home)
 }
 
 /** Whether chat tab `key` belongs to a creature that is in the session. */

@@ -75,21 +75,22 @@ export function statusNow({ status }, live) {
   return live && status ? "running" : status
 }
 
-/**
- * The machine a session is on or last ran on, "" for the computer of the server. For a
- * team on several machines all of them, that computer as `here` names it.
- */
-export function machineOf(row, here = "") {
+/** The machine a session is on or last ran on, all of a team; "" for the computer of the server. */
+export function machineOf(row) {
   if (row.parts?.length) {
-    const nodes = new Set(row.parts.map((part) => part.node_id || HOST))
-    if (nodes.size === 1) return nodes.has(HOST) ? "" : [...nodes][0]
-    return [...nodes]
-      .map((node) => (node === HOST ? here : node))
-      .filter(Boolean)
-      .join(", ")
+    const nodes = row.parts.map((part) => part.node_id)
+    return nodes.filter((one) => one && one !== HOST).join(", ")
   }
   const node = row.live?.node_id || row.node
   return node === HOST ? "" : node
+}
+
+/** Where a session is besides this computer, in words of `t`: "on X", or "also on X" for a team with a part here; "". */
+export function machineText(row, t) {
+  const node = machineOf(row)
+  if (!node) return ""
+  const here = row.parts?.some((part) => !part.node_id || part.node_id === HOST)
+  return t(here ? "lab.rail.projects.alsoOnNode" : "lab.rail.projects.onNode", { node })
 }
 
 /** The machines a `historyRow` waits for or runs without, or "" when there is none or it does not say. */

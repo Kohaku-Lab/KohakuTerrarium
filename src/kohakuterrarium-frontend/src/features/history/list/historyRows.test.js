@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   awayOn,
-  machineOf,
+  machineText,
   baseName,
   groupByProject,
   historyRow,
@@ -259,16 +259,12 @@ it.each([
 })
 
 it("names the machine a session runs on now, else the last one, never the server's own", () => {
-  expect(machineOf({ node: "desk" })).toBe("desk")
-  expect(machineOf({ node: "desk", live: { node_id: "laptop" } })).toBe("laptop")
-  expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
-  expect(machineOf({ node: "" })).toBe("")
-})
-
-it.each([
-  [["_host", "desk"], "Here, desk"],
-  [["desk", "desk"], "desk"],
-  [["_host", "_host"], ""],
-])("names every machine of a team on %s", (nodes, said) => {
-  expect(machineOf({ parts: nodes.map((node_id) => ({ node_id })) }, "Here")).toBe(said)
+  const said = (row) => machineText(row, (key, { node }) => `${key.split(".").pop()} ${node}`)
+  expect(said({ node: "desk" })).toBe("onNode desk")
+  expect(said({ node: "desk", live: { node_id: "laptop" } })).toBe("onNode laptop")
+  expect(said({ node: "desk", live: { node_id: "_host" } })).toBe("")
+  expect(said({ node: "" })).toBe("")
+  const team = (...nodes) => ({ node: "", parts: nodes.map((node_id) => ({ node_id })) })
+  expect(said(team("desk", ""))).toBe("alsoOnNode desk")
+  expect(said(team("desk", "laptop"))).toBe("onNode desk, laptop")
 })

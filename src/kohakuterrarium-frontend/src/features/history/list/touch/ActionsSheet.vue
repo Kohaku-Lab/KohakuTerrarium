@@ -31,7 +31,7 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import { plainLine } from "@/features/chat/message/plainText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
-import { machineOf } from "@/features/history/list/historyRows"
+import { machineText } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import { resumeLabel } from "@/platform/api/resumeProgress"
@@ -57,9 +57,8 @@ const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const about = computed(() => {
   const { row } = props
-  const machine = machineOf(row, machineName("_host", t))
   const what = [recentTitle(row), row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
-  const where = [row.projectName || row.pwd, machine && t("lab.rail.projects.onNode", { node: machine }), row.lastActive && momentLabel(row.lastActive, locale.value)]
+  const where = [row.projectName || row.pwd, machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
   const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.migratedFrom && t("lab.history.migrated")]
   return [what, where, from].map((line) => [...new Set(line.filter(Boolean))].join(" · ")).filter(Boolean)
 })
