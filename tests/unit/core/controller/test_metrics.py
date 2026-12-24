@@ -85,10 +85,10 @@ class TestEmitTokenMetrics:
         emit_token_metrics(llm)
         assert seen == [
             {
+                **no_cost(),
                 "cost_usd": 0.2,
                 "covered_usd": 0.2,
                 "covered_tokens": 100_000,
-                "unpriced_tokens": 0,
             }
         ]
 

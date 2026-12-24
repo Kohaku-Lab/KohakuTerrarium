@@ -58,7 +58,8 @@ It wakes at once. **Watch it** opens the conversation in which it works. Its fir
 says what it found and what comes next. What you write into its list, it begins within a
 minute or two. An entry of the diary opens to what that wake took: minutes, money where the
 price is known, and tokens, with those that came from the cache apart. Its sub-agents are
-counted; sessions it started count for themselves.
+counted; sessions it started count for themselves. The seven days on its page may be more than
+the entries added up, because they hold the sessions it started too.
 
 ## When a Gems wakes
 
