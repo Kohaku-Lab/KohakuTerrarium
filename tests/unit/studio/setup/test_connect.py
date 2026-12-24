@@ -297,7 +297,7 @@ def test_a_new_provider_is_named_after_its_address(url, name):
 
 
 @pytest.mark.parametrize(
-    "typed", ["", "ftp://x", "http://u:p@h/v1", "http://a b", "h:x"]
+    "typed", ["", "ftp://x", "http://u:p@h/v1", "http://a b", "h:x", "htp:/x"]
 )
 def test_unusable_addresses_are_refused(typed):
     with pytest.raises(SetupProblem) as error:
