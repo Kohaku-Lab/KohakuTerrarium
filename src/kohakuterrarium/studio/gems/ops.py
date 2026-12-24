@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -10,7 +11,11 @@ from kohakuterrarium.studio.chat.apps import chat_apps
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.host.host import GemHost
-from kohakuterrarium.studio.gems.rhythm.times import parse_wake, zone_of
+from kohakuterrarium.studio.gems.rhythm.times import (
+    parse_wake,
+    zone_of,
+    zone_to_keep,
+)
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
 
 hosts = Hosts("gems", GemHost)
@@ -46,7 +51,13 @@ async def options(host: GemHost) -> dict[str, Any]:
 
 
 @hosts.op("create")
-async def create(host: GemHost, *, values: dict[str, Any]) -> dict[str, Any]:
+async def create(
+    host: GemHost, *, values: dict[str, Any], zone: str = ""
+) -> dict[str, Any]:
+    """A new Gems; its day follows ``zone`` unless its settings name another."""
+    if kept := zone_to_keep(zone, time.time()):
+        settings = {"timezone": kept, **(values.get("settings") or {})}
+        values = {**values, "settings": settings}
     return view.whole(await host.create(values))
 
 

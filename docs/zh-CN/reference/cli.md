@@ -78,7 +78,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 - 还会被触发器唤醒的生物，或另有自己输入来源的团队，会继续运行到你停止为止；
   除非那些行里有 `/exit`。
 - 模型的服务没有响应时，回合会失败，除非设置要它[等待](configuration.md#服务没有响应时)。
-- 答案写到 stdout；错误与会话提示写到 stderr。`ask_user` 的问题会得到“没有人在”
+- 答案写到 stdout；错误与会话提示写到 stderr。`ask` 的问题会得到“没有人在”
   的回复；`permgate` 的问题会等待，stderr 会写出是哪一个。
 
 执行一个任务后退出（`--task` / `--task-file`）：

@@ -10,7 +10,10 @@ from typing import Any
 from kohakuterrarium.llm.dialect import configured_api_dialect
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
-from kohakuterrarium.llm.profiles.backends import profile_snapshot
+from kohakuterrarium.llm.profiles.backends import (
+    check_profiles_readable,
+    profile_snapshot,
+)
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
     LLMPreset,
@@ -127,6 +130,7 @@ def save_profile_record(
         raise ValueError(
             "A catalog save requires create_only and its original model ID"
         )
+    check_profiles_readable()
     if provider not in load_backends():
         raise ValueError(f"Provider not found: {provider}")
     stored = None if create_only else _get_preset_definition(name, provider)

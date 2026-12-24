@@ -36,11 +36,15 @@ GOES_ON_HERE = "goes_on_here"
 NEW_CONVERSATION = "new_conversation"
 
 # ``count`` pictures were left out of what the model gets: ``service`` refused them and
-# ``said`` why. The model is that of the creature, or of its sub-agent ``subagent``.
+# ``said`` why. The model is that of the creature, or of its sub-agent ``subagent``;
+# ``side`` when that answers a side question.
 PICTURE_LEFT_OUT = "picture_left_out"
 
 # The creature works without the MCP server ``server``: ``error`` says why.
 MCP_MISSING = "mcp_missing"
+
+# The working folder ``folder`` of the creature is not there.
+FOLDER_GONE = "folder_gone"
 
 # The command that has the last message answered again.
 ANSWER_AGAIN = "/regen"
@@ -170,6 +174,7 @@ def file_note_text(note: dict) -> str:
             who = (
                 f"sub-agent {agent}" if (agent := note.get("subagent")) else "creature"
             )
+            who = "side question" if note.get("side") else who
             return (
                 f"{note['service']} refused {what}, so the {who} goes on without "
                 f"{'it' if count == 1 else 'them'}.{why}"
@@ -177,6 +182,11 @@ def file_note_text(note: dict) -> str:
         case "mcp_missing":
             why = str(note["error"]).partition("\n")[0]
             return f"{note['server']} (MCP) is not there for this creature. {why}"
+        case "folder_gone":
+            return (
+                f"The working folder {note['folder']} is not there. What this creature "
+                "does with files or commands fails until it is back or another is chosen."
+            )
         case "away":
             count, (since, until) = note["messages"], away_times(note)
             line = (

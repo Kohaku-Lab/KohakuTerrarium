@@ -17,6 +17,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     is_incoming,
 )
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
+from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
@@ -53,7 +54,7 @@ logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
 # manager of the whole KT started it, its team on other machines and who of it hears its
-# channels, and whether it runs.
+# channels, what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -64,6 +65,7 @@ _PARENT_ONLY_META = frozenset(
         "lent_name",
         TEAM_KEY,
         HEARD_BY_KEY,
+        OPEN_QUESTIONS,
         LIFECYCLE_KEY,
     }
 )

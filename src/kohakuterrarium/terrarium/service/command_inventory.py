@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import limits_of
 
 translations = deferred("kohakuterrarium.builtins.command_words:translations")
 
@@ -100,7 +101,10 @@ def _skill_description_i18n(skill: Any) -> dict[str, str]:
 
 
 def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
-    """Build the live command/skill inventory exposed to interactive clients."""
+    """The commands and skills a client offers for a creature.
+
+    Without the commands that a limited account cannot run.
+    """
     commands = agent.list_user_commands()
     provenance = getattr(agent, "_user_command_provenance", {}) or {}
     command_entries = tuple(
@@ -113,6 +117,7 @@ def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
             description_i18n=translations(getattr(command, "description", "") or ""),
         )
         for name, command in sorted(commands.items())
+        if limits_of(agent) is None or not getattr(command, "closed_to_limited", False)
     )
 
     registry = getattr(agent, "skills", None)

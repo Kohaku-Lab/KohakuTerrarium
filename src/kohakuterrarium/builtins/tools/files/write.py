@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.builtins.tools.files.missing import other_files
+from kohakuterrarium.builtins.tools.files.missing import not_allowed, other_files
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -137,7 +137,7 @@ class WriteTool(BaseTool):
             )
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Write failed", error=str(e))
             return ToolResult(error=str(e))

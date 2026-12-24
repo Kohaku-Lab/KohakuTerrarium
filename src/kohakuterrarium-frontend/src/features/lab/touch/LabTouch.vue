@@ -23,9 +23,9 @@
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <EarlyRows touch />
-      <template v-if="items.length">
-        <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
-        <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
+      <template v-if="open.length">
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
+        <WaitingRow v-for="item in open" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
       <template v-if="sessions.length">
@@ -77,7 +77,7 @@
 </template>
 
 <script setup>
-import { computed, inject, ref } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
@@ -142,10 +142,14 @@ const waiting = useWaiting()
 const go = inject(GO, tabs.openTab)
 
 const items = waiting.items
+const open = waiting.all
 // Who waits stands above the sessions: shown later, it would move them under a finger.
 const ready = computed(() => conversations.runningKnown || conversations.rows.length > 0)
 // The same for the sessions below the projects.
 const settled = computed(() => projects.loaded || !!projects.error)
+// Asked for together with the sessions, since the list waits for both.
+onMounted(() => projects.startPolling())
+onBeforeUnmount(() => projects.stopPolling())
 const { line } = useIndexReading(() => !ready.value || !settled.value || props.recent.loading.value)
 const sitesOpen = ref(false)
 const moreId = ref(null)

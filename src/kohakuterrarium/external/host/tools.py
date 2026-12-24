@@ -130,6 +130,7 @@ class HostToolsMixin:
             "settlement_owner": "external",
             "started_at": time.monotonic(),
         }
+        self._turn_text.part()
 
     async def _settle(self, job_id: str, task: asyncio.Task) -> Any:
         """Await a job without letting its cancellation cancel the caller."""

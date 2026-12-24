@@ -8,7 +8,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.launcher import settings as launcher_settings
-from kohakuterrarium.launcher.feeds import FeedError, resolve_feed
+from kohakuterrarium.launcher.feeds import FeedError, newest_version
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.tree_ops import TreeOpError, read_active_pointer
@@ -29,14 +29,14 @@ def newer_release() -> str | None:
     try:
         if package is not None:
             return newer_than_package(package)
-        target = resolve_feed(cfg)
+        newest = newest_version(cfg)
     except (FeedError, TreeOpError, OSError) as exc:
         logger.debug("update check failed", error=str(exc))
         return None
     active = read_active_pointer()
-    if active is None or target.version == active.version:
+    if active is None or newest == active.version:
         return None
-    return target.version
+    return newest
 
 
 def update_command() -> str:

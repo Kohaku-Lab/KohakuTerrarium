@@ -3,13 +3,14 @@
 from typing import Any
 
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
-from kohakuterrarium.launcher.paths import runtime_dir
+from kohakuterrarium.launcher.paths import runtime_dir, version_dir
 from kohakuterrarium.launcher.tree_ops import (
     ActivePointer,
     TreeOpError,
     list_installed_versions,
     read_active_pointer,
     read_manifest,
+    runs_here,
 )
 from kohakuterrarium.launcher.update_runner import bundled_version, package_release
 from kohakuterrarium.launcher.versions import is_newer
@@ -78,7 +79,11 @@ def describe() -> dict[str, Any]:
         ],
         "bundled": shipped,
         "bundled_newer": shipped is not None
-        and (active is None or is_newer(shipped, active.version)),
+        and (
+            active is None
+            or is_newer(shipped, active.version)
+            or not runs_here(version_dir(active.version))
+        ),
         "runtime_dir": str(runtime_dir()),
         "package": None,
     }

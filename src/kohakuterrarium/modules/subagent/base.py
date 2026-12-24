@@ -29,6 +29,7 @@ from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.output import (
     discard_raw_output_file,
     normalize_tool_output,
@@ -210,6 +211,8 @@ class SubAgent:
         changed = apply_context_repair(self.conversation, repair)
         if changed and repair.kind == "strip_media" and self.on_note is not None:
             note = picture_note(self.llm, changed, repair.reason)
+            if self._audience == "user":
+                note["side"] = True
             self.on_note({**note, "subagent": self.config.name})
 
     @staticmethod
@@ -372,7 +375,7 @@ class SubAgent:
                 build_tool_schemas(self.registry)
             )
 
-        output_parts: list[str] = []
+        said = SpokenText()
         tools_used = self._tools_used = []
 
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
@@ -400,7 +403,9 @@ class SubAgent:
 
             with self._media_scope():
                 tool_calls, turn_output = await self._ask_model(native_tool_schemas)
-            output_parts.extend(turn_output)
+            said.part()
+            for piece in turn_output:
+                said.add(piece)
             if self.on_checkpoint:
                 self.on_checkpoint()
 
@@ -417,7 +422,7 @@ class SubAgent:
                 stop = await self._stopped_by_plugin()
                 if stop is not None and not self._inbox_has_pending():
                     return self._build_result(
-                        output_parts,
+                        said.text,
                         tools_used,
                         error=f"Stopped: {stop.reason}; work may be incomplete.",
                         limit_reached="stopped",
@@ -434,13 +439,13 @@ class SubAgent:
             break
         else:
             return self._build_result(
-                output_parts,
+                said.text,
                 tools_used,
                 error=f"Sub-agent reached its turn limit ({self.config.max_turns}); work may be incomplete.",
                 limit_reached="max_turns",
             )
 
-        return self._build_result(output_parts, tools_used)
+        return self._build_result(said.text, tools_used)
 
     def _setup_conversation(self, task: str) -> None:
         """Initialize conversation with system prompt and task."""
@@ -863,14 +868,14 @@ class SubAgent:
 
     def _build_result(
         self,
-        output_parts: list[str],
+        said: str,
         tools_used: list[str],
         *,
         error: str | None = None,
         limit_reached: str | None = None,
     ) -> SubAgentResult:
         """Build the final SubAgentResult, saving conversation if possible."""
-        final_output = "".join(output_parts).strip()
+        final_output = said.strip()
         metadata = {"tools_used": tools_used}
         if limit_reached:
             metadata["limit_reached"] = limit_reached

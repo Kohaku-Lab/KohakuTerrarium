@@ -88,7 +88,7 @@ WORDS = """(e) => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClient
 WRITER = """name: writer
 system_prompt: You write.
 tool_format: bracket
-tools: [{name: ask_user, type: builtin}, {name: canvas, type: builtin}]
+tools: [{name: ask, type: builtin}, {name: canvas, type: builtin}]
 """
 
 JOINS = {"say": "in", "out": "hear", "give": "take"}
@@ -134,7 +134,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             {"match": "How long", "response": "One page is enough."},
             {
                 "match": "Which colour",
-                "response": "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+                "response": "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
             },
             {
                 "match": "Draw us a map",
@@ -436,7 +436,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         # Closed again, it is found by the count of those that wait.
         node("Otto").locator("[data-test=graph-opened-close]").click()
         page.locator("[data-test=graph-asks-next]").click()
-        reply = node("Otto").locator(".ui-event-card").get_by_role("textbox")
+        reply = node("Otto").locator("[data-test=question-words]")
         reply.fill("Blue")
         reply.press("Enter")
         node("Otto").get_by_text("Blue it is.").wait_for(timeout=SHOWN)

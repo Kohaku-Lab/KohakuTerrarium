@@ -1208,6 +1208,7 @@ class TestApiIntegration:
         whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
         (listed,) = client.get(whole).json()["creatures"].values()
         assert listed == nothing
+        # What happens right after the connection opened reaches the viewer.
         with client.websocket_connect(ws_url) as viewer:
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)

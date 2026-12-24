@@ -38,9 +38,19 @@ function mount(run, more = {}) {
 }
 
 describe("useViewLayout", () => {
+  it("lays out once for a canvas that learns its shape as it is put up", async () => {
+    const run = vi.fn(async () => result("one"))
+    const { view, layout } = mount(run)
+    view.viewportAspect = 2
+    await vi.waitFor(() => expect(layout.layoutEnds.value).toBe(1))
+    expect(run.mock.calls.map(([, { aspect }]) => aspect)).toEqual([2])
+  })
+
   it("drops a layout that finishes after its view was switched away", async () => {
     const slow = deferred()
-    const { view, scope } = mount(() => slow.promise)
+    const run = vi.fn(() => slow.promise)
+    const { view, scope } = mount(run)
+    await vi.waitFor(() => expect(run).toHaveBeenCalled())
     view.setLayoutInfo({ chosen: "next view" })
     scope.stop()
     slow.resolve(result("stale"))

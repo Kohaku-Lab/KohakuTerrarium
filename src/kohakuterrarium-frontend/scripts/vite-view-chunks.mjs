@@ -6,7 +6,7 @@
  *   component style and win over an equally specific one;
  * - `soon`: the parts the app draws right after the first screen, whatever is open;
  * - `touch`: what the first screen of a phone or a tablet adds to that;
- * - `desk`: what the first screen of a desktop adds to it. What both draw is `startup`;
+ * - `desk`: what the first screen of a desktop adds to it. What two of these draw is `startup`;
  * - `desk-parts`: what views opened later share with it, which a phone loads with those;
  * - `pages`: what the pages of the navigation share with a session;
  * - `page-parts`: what they share with each other or with other views;
@@ -107,9 +107,11 @@ export function viewStages(ids, getModuleInfo) {
   const touch = from([SHELL_ROOTS.touch])
   const desk = from([SHELL_ROOTS.desk])
   const startup = reach(entries, getModuleInfo)
-  // Few and small, the styles of both shells come with the start.
-  for (const id of [...touch, ...desk])
-    if ((isStyle(id) && !isElement(posix(id))) || (touch.has(id) && desk.has(id))) startup.add(id)
+  // What two of these draw, and the few small styles of both shells, come with the start.
+  const drawn = [touch, desk, soon]
+  for (const id of new Set([...touch, ...desk]))
+    if ((isStyle(id) && !isElement(posix(id))) || drawn.filter((part) => part.has(id)).length > 1)
+      startup.add(id)
   const pages = from(PAGE_ROOTS)
   const session = from(SESSION_ROOTS)
   const touchSession = from(TOUCH_SESSION)

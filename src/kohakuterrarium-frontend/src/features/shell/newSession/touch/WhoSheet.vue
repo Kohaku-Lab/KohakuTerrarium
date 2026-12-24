@@ -38,6 +38,7 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import { configAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Every creature and recipe of the machine to choose from, by name; a path or
@@ -76,21 +77,27 @@ const found = computed(() => {
 
 const pick = (configPath) => emit("pick", { configPath, kind: shown.value })
 
+async function load() {
+  const kind = shown.value
+  error.value = ""
+  loading.value = !rows.value.length
+  try {
+    const list = kind === "terrarium" ? await configAPI.listTerrariums() : await configAPI.listCreatures({ onNode: props.onNode || "_host" })
+    if (kind === shown.value) rows.value = Array.isArray(list) ? list : []
+  } catch (err) {
+    if (kind === shown.value) error.value = err?.response?.data?.detail || err?.message || String(err)
+  } finally {
+    if (kind === shown.value) loading.value = false
+  }
+}
+
 watch(
   shown,
-  async (kind) => {
+  () => {
     rows.value = []
-    error.value = ""
-    loading.value = true
-    try {
-      const list = kind === "terrarium" ? await configAPI.listTerrariums() : await configAPI.listCreatures({ onNode: props.onNode || "_host" })
-      if (kind === shown.value) rows.value = Array.isArray(list) ? list : []
-    } catch (err) {
-      if (kind === shown.value) error.value = err?.response?.data?.detail || err?.message || String(err)
-    } finally {
-      if (kind === shown.value) loading.value = false
-    }
+    load()
   },
   { immediate: true },
 )
+useServerChanged(["packages"], load)
 </script>
