@@ -17,7 +17,9 @@ paths under it.
 import os
 import re
 import shlex
+from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 from kohakuterrarium.utils.file.look import is_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -26,6 +28,8 @@ _DEFAULT = "~/.kohakuterrarium"
 # What a shell of Windows takes as it is.
 _PLAIN = re.compile(r"[\w.:\\/~-]+")
 
+# Whose texts these are: a worker's are read on the host, whose folder it does not know.
+_place = "terminal"
 _FOLDER_HINT = "For FOLDER, name the folder this server was started with."
 
 
@@ -73,6 +77,37 @@ def for_strangers(command: str) -> tuple[str, str]:
     return f"{command} --home-dir FOLDER", _FOLDER_HINT
 
 
+def speaks_from(place: Literal["server", "worker"]) -> Callable[[], None]:
+    """Say what this process is, for :func:`to_run`; the result undoes it."""
+    global _place
+    before, _place = _place, place
+
+    def undo() -> None:
+        global _place
+        _place = before
+
+    return undo
+
+
+def for_reader(command: str) -> tuple[str, str]:
+    """Return a ``kt`` command for whoever reads the texts of this process, and a hint.
+
+    The hint is empty unless a word stands for the folder, as in :func:`for_strangers`.
+    """
+    if _place == "server":
+        return for_strangers(command)
+    return (with_home(command) if _place == "terminal" else command), ""
+
+
+def to_run(command: str, quote: str = "") -> str:
+    """Return a ``kt`` command for a message, as its reader has to type it.
+
+    Of a server with a folder of its own the reader learns the option and not the path.
+    """
+    command, hint = for_reader(command)
+    return f"{quote}{command}{quote}" + (f" ({hint.rstrip('.')})" if hint else "")
+
+
 def server_run_dir() -> Path:
     """Return where the background server keeps ``web.pid``, ``web.json`` and ``web.log``.
 
@@ -107,9 +142,12 @@ def config_subdir(*parts: str) -> Path:
 __all__ = [
     "config_dir",
     "config_subdir",
+    "for_reader",
     "for_strangers",
     "own_home",
     "saved_sessions_dir",
     "server_run_dir",
+    "speaks_from",
+    "to_run",
     "with_home",
 ]

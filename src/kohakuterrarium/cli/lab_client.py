@@ -53,7 +53,7 @@ from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.config_dir import config_path, speaks_from
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -135,6 +135,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     tune_server_interpreter()
     set_level(args.log_level)
     enable_stderr_logging(args.log_level)
+    undo = speaks_from("worker")
     try:
         asyncio.run(_run_worker(args))
         return 0
@@ -144,6 +145,8 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     except Exception as e:
         print(f"lab-client failed: {e}", file=sys.stderr)
         return 1
+    finally:
+        undo()
 
 
 @dataclass(frozen=True)

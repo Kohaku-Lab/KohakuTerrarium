@@ -38,6 +38,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -120,7 +121,8 @@ class AgentModelMixin:
         ):
             raise LLMNotConfiguredError(
                 f"This KT does not use its {profile.provider} login yet; an "
-                "administrator can switch it on in Settings or with `kt setup`."
+                "administrator can switch it on in Settings or with "
+                f"{to_run('kt setup', '`')}."
             )
         new_llm = create_llm_from_profile_name(profile_name)
         identifier = profile_to_identifier(profile)

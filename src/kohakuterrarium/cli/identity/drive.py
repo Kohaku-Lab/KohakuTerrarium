@@ -12,6 +12,7 @@ from typing import Any
 
 from kohakuterrarium.studio.identity.drive_settings import settings as ds
 from kohakuterrarium.terrarium.drive.errors import DriveError
+from kohakuterrarium.utils.config_dir import to_run
 
 
 def show_cli() -> int:
@@ -78,8 +79,10 @@ def set_cli(field: str | None, value: str | None) -> int:
     except DriveError as exc:
         print(f"invalid setting: {exc}")
         return 1
+    apply = to_run("kt config drive apply", "'")
     print(
-        f"saved (revision {saved.settings.revision}). Run 'kt config drive apply' or "
+        f"saved (revision {saved.settings.revision}). Run "
+        f"{apply} or "
         "restart the running server to apply."
     )
     if saved.durability is ds.SaveDurability.FILE_ONLY:
