@@ -37,10 +37,10 @@ Inside `config.yaml`:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -48,6 +48,8 @@ mcp_servers:
     headers:
       Authorization: "Bearer ${DOCS_API_KEY}"
 ```
+
+`uvx` is a part of [uv](https://docs.astral.sh/uv/); it fetches the server when it is first started.
 
 `headers` apply to the `sse` and `streamable_http` transports; `env` applies to `stdio`.
 
@@ -58,10 +60,10 @@ Only this creature connects to these servers.
 In `~/.kohakuterrarium/mcp_servers.yaml`:
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/var/db/my.db"]
+  command: uvx
+  args: ["mcp-server-git"]
 
 - name: filesystem
   transport: stdio
@@ -74,8 +76,8 @@ Managed interactively:
 ```bash
 kt config mcp list
 kt config mcp add              # interactive: transport (stdio, streamable_http, sse), command, args, env, url, headers
-kt config mcp edit sqlite
-kt config mcp delete sqlite
+kt config mcp edit git
+kt config mcp delete git
 ```
 
 Global servers reach every creature. A server of the same name in the creature's own config takes the place of the global one.
@@ -116,7 +118,7 @@ expanded.
 - **streamable_http**: opens a modern streamable HTTP session to `url` (usually ending in `/mcp`). This is what current remote servers speak, including FastMCP's `streamable_http_app()`.
 - **sse**: opens a legacy SSE session to `url` (usually ending in `/sse`). `http` is the old name of this transport and still works.
 
-Pick stdio for local MCP servers (sqlite, filesystem, git), `streamable_http` for remote servers, and `sse` only when the server only exposes legacy SSE.
+Pick stdio for local MCP servers (git, filesystem), `streamable_http` for remote servers, and `sse` only when the server only exposes legacy SSE.
 
 Every editor offers the same three choices: the web page (Settings → **MCP Servers**, both the
 Add form and the Edit dialog: "stdio (subprocess)", "Streamable HTTP
@@ -161,13 +163,13 @@ and parameter details stay out of the prompt; the model discovers them on
 demand:
 
 - `mcp_list()` returns a bounded overview of connected servers.
-- `mcp_list(server="sqlite")` lists that server's tool summaries.
+- `mcp_list(server="git")` lists that server's tool summaries.
 - `mcp_list(query="query sql")` searches server names, tool names, and full
   descriptions across connected servers (or one with `server=`). Terms are
   casefolded, every word must match, exact tool names rank first, and
   `offset` (default 0) / `limit` (default 10, max 50) pages results with a
   total and next-page hint.
-- `mcp_list(server="sqlite", tool="query")` shows that tool's parameters and
+- `mcp_list(server="git", tool="git_log")` shows that tool's parameters and
   the server's instructions.
 
 Runtime `mcp_connect` / `mcp_disconnect` refresh the prompt section as
@@ -180,9 +182,9 @@ bracket format that reads:
 
 ```
 [/mcp_call]
-@@server=sqlite
-@@tool=query
-@@args={"sql": "SELECT 1"}
+@@server=git
+@@tool=git_status
+@@args={"repo_path": "."}
 [mcp_call/]
 ```
 
@@ -218,20 +220,21 @@ Prints name, transport, command, URL, args, env keys.
 
 ## Programmatic use
 
+<!-- kt-docs: not run: loads an MCP server from the network -->
 ```python
 from kohakuterrarium.mcp import MCPClientManager, MCPServerConfig
 
 manager = MCPClientManager()
 await manager.connect(MCPServerConfig(
-    name="sqlite",
+    name="git",
     transport="stdio",
-    command="mcp-server-sqlite",
-    args=["/tmp/db.sqlite"],
+    command="uvx",
+    args=["mcp-server-git"],
 ))
 
-tools = manager.get_server_tools("sqlite")
-result = await manager.call_tool("sqlite", "query", {"sql": "SELECT 1"})
-await manager.disconnect("sqlite")
+tools = manager.get_server_tools("git")
+result = await manager.call_tool("git", "git_status", {"repo_path": "."})
+await manager.disconnect("git")
 ```
 
 The agent's runtime uses this under the hood.
@@ -277,7 +280,7 @@ appear in messages or logs.
 | `command not found: <command>` | A stdio server whose `command` is not on `PATH`. |
 | `the server process exited before the handshake finished` | A stdio server crashed on start. Run its command in a shell to see its error. |
 
-- **Server not connecting (stdio).** Run `kt config mcp list` to see the resolved command. Try it in a shell first (`mcp-server-sqlite /path/to/db`) and check the server prints its handshake.
+- **Server not connecting (stdio).** Run `kt config mcp list` to see the resolved command. Try it in a shell first (`uvx mcp-server-git`) and check the server prints its handshake.
 - **Server not connecting (http / sse).** Verify the URL is SSE-compatible. Some servers expose both `/sse` and `/ws`; KohakuTerrarium's `http` / `sse` transport expects the SSE endpoint.
 - **Server not connecting (streamable_http).** Verify the URL points at the server's streamable HTTP endpoint (for example FastMCP's `streamable_http_app()` route) rather than a legacy SSE path.
 - **Tool not found.** The meta-tools list is computed at connection time. Reconnect (`mcp_disconnect` + `mcp_connect`) if the server hot-added tools.

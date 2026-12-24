@@ -221,8 +221,9 @@ async with Terrarium() as engine:
 ```python
 from kohakuterrarium import EventFilter, EventKind
 
-async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
-    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
+async def watch(engine):
+    async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+        print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
 在网页和 ktui 里，打开频道就看得到。

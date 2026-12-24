@@ -987,6 +987,7 @@ or in `~/.kohakuterrarium/logs.json`:
 
 Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -1179,10 +1180,12 @@ For an explicitly constructed engine, configure the registration before passing 
 to `Terrarium(drive_registrations=[registration])`:
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1576,10 +1579,10 @@ Global MCP registry. Every creature gets these servers, beside those of its own
 [`mcp_servers:`](#mcp-servers-in-agent-config).
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http

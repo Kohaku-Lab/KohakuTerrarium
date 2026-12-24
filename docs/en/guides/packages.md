@@ -135,6 +135,7 @@ Python modules resolve by dotted path (`my_pack.tools.my_tool:MyTool`). Configs 
 A creature, of this package or of another one, uses what the manifest lists by its `name`
 with `type: package`:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # creatures/researcher/config.yaml
 tools:
@@ -283,9 +284,12 @@ class MyProvider(BaseLLMProvider):
   language of the user:
 
   ```python
-  error = LLMNotConfiguredError("my-program is not signed in")
-  error.refusal = {"kind": "sign_in", "command": "my-program login"}
-  raise error
+  from kohakuterrarium.errors import LLMNotConfiguredError
+
+  def not_signed_in():
+      error = LLMNotConfiguredError("my-program is not signed in")
+      error.refusal = {"kind": "sign_in", "command": "my-program login"}
+      return error
   ```
 
   `kind` is `sign_in` (with the `command` to run in a terminal), `program` (it is
@@ -338,7 +342,7 @@ class MyProvider(BaseLLMProvider):
 
 ```bash
 kt install @kt-biome              # newest non-yanked version
-kt install @kt-biome@v1.2.0       # explicit version pin
+kt install @kt-biome@v4.1.0       # explicit version pin
 kt install @myfork/kt-biome       # name restricted to a specific source
 ```
 
@@ -423,6 +427,7 @@ Everything `kt install` / `kt list` do is importable from
 `kohakuterrarium.packages`, a lazy facade, so importing it doesn't
 drag in the marketplace / installer stack until you touch those names.
 
+<!-- kt-docs: not run: installs from the network -->
 ```python
 from kohakuterrarium import packages
 
@@ -432,11 +437,11 @@ from kohakuterrarium import packages
 packages.ensure("@kt-biome")
 
 # Explicit installs (marketplace spec / git address / folder / zip file):
-packages.install_package_spec("@kt-biome@v1.2.0")
+packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
+packages.update_package("my-pack")        # re-resolve or fast-forward; refuses explicit pins
 packages.install_package("./my-pack", editable=True)
 
-packages.update_package("my-pack")        # re-resolve or fast-forward; refuses explicit pins
 packages.uninstall_package("my-pack")
 
 # Resolution and enumeration:
@@ -489,7 +494,7 @@ kt marketplace reset                         # restore the default-only source l
 | Form | Resolves to |
 |---|---|
 | `@kt-biome` | Newest non-yanked version of `kt-biome` from the first source that lists it, one whose author names your KohakuTerrarium first; when none does, the newest is installed with a note |
-| `@kt-biome@v1.2.0` | Exact version pin (yanked versions allowed for reproducibility) |
+| `@kt-biome@v4.1.0` | Exact version pin (yanked versions allowed for reproducibility) |
 | `@myfork/kt-biome` | `kt-biome` restricted to the source aliased `myfork` |
 
 ### Configuring sources
@@ -559,6 +564,7 @@ kt install @my-pack          # the newest one, and `kt update` works again
 
 When the framework loads a creature, the loader looks up tool/plugin names first in the creature's local config, then in installed packages' manifests. Package-declared tools are surfaced through `type: package` in config:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: my_tool

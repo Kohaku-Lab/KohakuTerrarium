@@ -40,10 +40,10 @@ MCP 是一种让程序提供工具给 AI 使用的通用协定。你把服务器
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -51,6 +51,8 @@ mcp_servers:
     headers:
       Authorization: "Bearer ${DOCS_API_KEY}"
 ```
+
+`uvx` 是 [uv](https://docs.astral.sh/uv/) 的一部分，第一次启动时会下载这个服务器。
 
 `headers` 用于 `sse` 和 `streamable_http`；`env` 用于 `stdio`。
 
@@ -63,10 +65,10 @@ mcp_servers:
 写在 `~/.kohakuterrarium/mcp_servers.yaml`：
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/var/db/my.db"]
+  command: uvx
+  args: ["mcp-server-git"]
 
 - name: filesystem
   transport: stdio
@@ -79,8 +81,8 @@ mcp_servers:
 ```bash
 kt config mcp list
 kt config mcp add              # 会一项一项问：transport（stdio、streamable_http、sse）、command、args、env、url、headers
-kt config mcp edit sqlite
-kt config mcp delete sqlite
+kt config mcp edit git
+kt config mcp delete git
 ```
 
 每只生物都会得到这些服务器。生物自己的设置里有同名的服务器时，用它自己的。
@@ -111,7 +113,7 @@ kt config mcp delete sqlite
 
 网页（设置 → **MCP 服务器**）、`kt config mcp add`、命令行界面和 ktui 都有这三种可以选。以前写成 `http` 的会显示为 SSE。HTTP API 接受 `stdio`、`streamable_http`、`sse` 和 `http`，其他的返回 `422`。
 
-在这台电脑上运行的（sqlite、filesystem、git）选 stdio；远程的先试 `streamable_http`；服务器只有旧的 SSE 地址时才选 `sse`。
+在这台电脑上运行的（git、filesystem）选 stdio；远程的先试 `streamable_http`；服务器只有旧的 SSE 地址时才选 `sse`。
 
 ### 需要登录的服务器
 
@@ -139,9 +141,9 @@ disable_provider_tools: [mcp_read_resource]
 系统提示词里只写服务器的名称、它自我介绍的第一行，和怎么找工具（`mcp_tool_listing: compact`，默认）。模型需要时再用 `mcp_list` 查：
 
 - `mcp_list()`：有哪些服务器。
-- `mcp_list(server="sqlite")`：这个服务器有哪些工具。
+- `mcp_list(server="git")`：这个服务器有哪些工具。
 - `mcp_list(query="query sql")`：在所有服务器里搜索工具的名称和说明，加上 `server=` 就只找一个。每个词都要出现，不分大小写，名称完全相同的排前面。用 `offset`（默认 0）和 `limit`（默认 10，最多 50）翻页。
-- `mcp_list(server="sqlite", tool="query")`：这个工具的参数，和服务器的说明。
+- `mcp_list(server="git", tool="git_log")`：这个工具的参数，和服务器的说明。
 
 在运行中连接或中断后，提示词也会跟着更新。想把每个工具和参数都写进提示词，把生物的 `mcp_tool_listing` 设为 `full`。它和 `tool_doc_mode` 无关。
 
@@ -149,9 +151,9 @@ disable_provider_tools: [mcp_read_resource]
 
 ```
 [/mcp_call]
-@@server=sqlite
-@@tool=query
-@@args={"sql": "SELECT 1"}
+@@server=git
+@@tool=git_status
+@@args={"repo_path": "."}
 [mcp_call/]
 ```
 
@@ -184,20 +186,21 @@ kt mcp list --agent path/to/creature
 
 ## 在 Python 里使用
 
+<!-- kt-docs: not run: loads an MCP server from the network -->
 ```python
 from kohakuterrarium.mcp import MCPClientManager, MCPServerConfig
 
 manager = MCPClientManager()
 await manager.connect(MCPServerConfig(
-    name="sqlite",
+    name="git",
     transport="stdio",
-    command="mcp-server-sqlite",
-    args=["/tmp/db.sqlite"],
+    command="uvx",
+    args=["mcp-server-git"],
 ))
 
-tools = manager.get_server_tools("sqlite")
-result = await manager.call_tool("sqlite", "query", {"sql": "SELECT 1"})
-await manager.disconnect("sqlite")
+tools = manager.get_server_tools("git")
+result = await manager.call_tool("git", "git_status", {"repo_path": "."})
+await manager.disconnect("git")
 ```
 
 生物用的也是这个类。
@@ -222,7 +225,7 @@ await manager.disconnect("sqlite")
 | `command not found: <command>` | 找不到 `command` 写的程序。确认它装好了，而且在 `PATH` 里。 |
 | `the server process exited before the handshake finished` | 服务器一启动就结束了。在终端里运行同一行命令，看它说什么。 |
 
-- **连不上（stdio）。** 用 `kt config mcp list` 看命令，再直接在终端运行一次（例如 `mcp-server-sqlite /path/to/db`），看它能不能启动。
+- **连不上（stdio）。** 用 `kt config mcp list` 看命令，再直接在终端运行一次（例如 `uvx mcp-server-git`），看它能不能启动。
 - **连不上（http、sse）。** 确认网址是 SSE 的地址，例如 `/sse`，不是 `/ws`。
 - **连不上（streamable_http）。** 确认网址是 streamable HTTP 的地址，不是旧的 SSE 地址。
 - **找不到工具。** 工具列表是连接时读的。服务器后来才加的工具，要重新连接才看得到（`mcp_disconnect`，再 `mcp_connect`）。

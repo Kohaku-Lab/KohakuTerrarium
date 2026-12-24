@@ -262,7 +262,7 @@ def check_stock(item: str) -> str:
     """Look up how many units of an item are in stock."""
     return f"{item}: 3 in stock"
 
-agent = await kt.Agent.build(cfg, tools=[check_stock])
+agent = await kt.Agent.build("@kt-biome/creatures/general", tools=[check_stock])
 ```
 
 ---
@@ -313,14 +313,15 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   `TurnEnded(result)`。要提早離開迴圈，請用 `contextlib.aclosing` 包住它，輪次才會立刻中斷。
 
 ```python
-async for ev in agent.run_stream("Refactor utils.py"):
-    match ev:
-        case kt.TextChunk(text=t):
-            print(t, end="", flush=True)
-        case kt.Activity(kind="tool_start", detail=d):
-            print(f"\n[tool] {d}")
-        case kt.TurnEnded(result=r):
-            print(f"\n[done: {r.status}]")
+async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as agent:
+    async for ev in agent.run_stream("Refactor utils.py"):
+        match ev:
+            case kt.TextChunk(text=t):
+                print(t, end="", flush=True)
+            case kt.Activity(kind="tool_start", detail=d):
+                print(f"\n[tool] {d}")
+            case kt.TurnEnded(result=r):
+                print(f"\n[done: {r.status}]")
 ```
 
 ---
@@ -470,11 +471,11 @@ async for ev in agent.run_stream("Refactor utils.py"):
 import kohakuterrarium as kt
 
 async with kt.Terrarium(session_dir="runs/") as engine:
-    alice = await engine.add_creature("@kt-biome/creatures/general")
-    bob = await engine.add_creature("@kt-biome/creatures/general")
+    alice = await engine.add_creature("@kt-biome/creatures/general", name="alice")
+    bob = await engine.add_creature("@kt-biome/creatures/general", name="bob")
 
-    # 先訂閱、再變更：subscribe() 到第一次 await 之間發出的
-    # 事件會被緩衝，一個都不會漏。
+    # 先訂閱再改動：subscribe() 到第一個 await 之間的事件會先存著，
+    # 不會漏掉。
     events = engine.subscribe(kt.EventFilter(kinds={kt.EventKind.TOPOLOGY_CHANGED}))
     result = await engine.connect(alice, bob, channel="alice_to_bob")
     assert result.delta_kind == "merge"   # 兩張圖合而為一
@@ -505,9 +506,10 @@ async with kt.Terrarium(session_dir="runs/") as engine:
   也會捕捉到：
 
   ```python
-  async with creature.attach() as stream:
-      async for ev in stream:
-          ...
+  async def listen(creature):
+      async with creature.attach() as stream:
+          async for ev in stream:
+              print(ev)
   ```
 
 - `creature.chat(message) -> AsyncIterator[str]`：只有文字 (`async for piece in
@@ -559,6 +561,12 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 
 ```python
 import kohakuterrarium as kt
+
+async with kt.Terrarium() as engine:
+    creature = await engine.add_creature(
+        "@kt-biome/creatures/general", session="runs/student-42.kohakutr", io="headless"
+    )
+    await creature.run("Hello")
 
 with kt.SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
@@ -707,6 +715,7 @@ Agent 共用的工作階段：
 `NavigationBlockedError`（同時是 `PermissionError`）、`NavigationError`、
 `PageNavigatingError`。
 
+<!-- kt-docs: not run: opens example.com -->
 ```python
 from kohakuterrarium import browser
 
@@ -821,9 +830,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 ```python
 import kohakuterrarium as kt
 
-kt.validate.config("./scoring-agent")
+kt.validate.config("@kt-biome/creatures/general")
 kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
-report = kt.validate.creature("./scoring-agent")
+report = kt.validate.creature("@kt-biome/creatures/general")
 await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
@@ -860,7 +869,9 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 import kohakuterrarium as kt
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["Hello!"]), io="headless")
+agent = await kt.Agent.build(
+    "@kt-biome/creatures/general", llm=ScriptedLLM(["Hello!"]), io="headless"
+)
 await agent.start()
 result = await agent.run("hi")
 assert result.text == "Hello!"

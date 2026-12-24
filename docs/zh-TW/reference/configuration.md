@@ -721,6 +721,7 @@ KT 的每個程序有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡�
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 載入。
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -884,10 +885,12 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 自己建立引擎時，先設定註冊項，再傳給 `Terrarium(drive_registrations=[registration])`：
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1146,10 +1149,10 @@ presets:
 全域 MCP registry。除了自己的 `mcp_servers:` 之外，每隻生物都會得到這些 server。
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http

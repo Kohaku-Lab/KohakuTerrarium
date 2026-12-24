@@ -313,6 +313,7 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
 
 你寫的是一個常駐程式或 Python 進入點，想直接管理好幾台機器，不經過 FastAPI。那就像伺服器一樣，自己建起主機的節點和 worker 要連的位址：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 import asyncio
 
@@ -367,6 +368,7 @@ asyncio.run(main())
 1. **共用資料夾**：主機和 worker 掛上同一個網路磁碟，什麼都不用送。
 2. **`studio.deploy`**：把生物的資料夾送過去：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 from pathlib import Path
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
@@ -384,6 +386,7 @@ info = await service.add_creature(target_path, on_node="worker-gpu-1")
 
 `AgentConfig` 是在程式裡直接建立、磁碟上沒有資料夾時，把物件傳過去就好：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 
@@ -401,8 +404,11 @@ info = await service.add_creature(cfg, on_node="worker-gpu-1")
 
 一個*生態瓶*可以有分散在好幾台 worker 上的生物，用頻道連在一起。配方檔案裡（目前）不能寫每隻生物在哪一台；頁面的**執行於**（或 `apply_recipe(..., on_node="worker-1")`）會把整份配方放到一台 worker 上，工作階段也存在那裡。同一份配方可以在好幾台 worker 上執行：一個生物 id 同一時間只在一台上使用，第二個團隊會得到帶編號的 id（`coder_2`）。要讓一個生態瓶跨越好幾台，請在程式裡一隻一隻建立：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 # worker-1 上一隻 alpha，worker-2 上一隻 bravo
+alpha_cfg = AgentConfig(name="alpha", system_prompt="You write.")
+bravo_cfg = AgentConfig(name="bravo", system_prompt="You review.")
 alpha = await service.add_creature(alpha_cfg, on_node="worker-1")
 bravo = await service.add_creature(bravo_cfg, on_node="worker-2")
 

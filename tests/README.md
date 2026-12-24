@@ -141,6 +141,28 @@ or alone on the line before it (before a code block it covers the block):
 
 A marker that no wrong command needs fails the test too.
 
+### Code in the documentation
+
+`tests/integration/test_pages.py` uses the English pages, `README.md` and the
+READMEs of `examples/` as a reader does, with kt-biome installed and a scripted
+model. The Python blocks of a page run from its top to its end in one folder and
+one session, so a block may go on with the names of those above it. A YAML block
+with the config of a creature, a team or a package is built; an entry with a
+Python file of the reader's own is left out. The frontend test
+`src/ext/sdk/pages.test.js` runs the JavaScript of the guide on UI extensions.
+Shell blocks are not run; `tests/unit/cli/documented/` reads their `kt` lines
+with KT's own parser.
+
+A block that cannot run as it stands says why, on the line before it:
+
+```markdown
+<!-- kt-docs: not run: needs a connected worker -->
+```
+
+`tests/unit/docs/test_code_blocks.py` compiles every Python block, marked ones
+too, reads every YAML, TOML and JSON block, and compares the code of the other
+languages with the English page; comments and texts may differ.
+
 ### Links in the documentation
 
 `tests/unit/docs/links/` reads every link in `README*`, `docs/`, `examples/`

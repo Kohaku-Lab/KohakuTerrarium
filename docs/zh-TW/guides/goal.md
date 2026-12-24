@@ -103,16 +103,16 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 `goal` 是驅力的一個種類。它的 `spec` 是：
 
 ```python
-{
-    "objective": str,                       # 必填
-    "success_criteria": list[str],
-    "constraints": list[str],
-    "completion_policy": "self_propose" | "user_confirm" | "verifier",
-    "autonomy": "manual" | "continue_when_ready",
+spec = {
+    "objective": "Ship the release",              # 必填
+    "success_criteria": ["CI is green"],
+    "constraints": ["No new dependencies"],
+    "completion_policy": "self_propose",          # 或 "user_confirm"、"verifier"
+    "autonomy": "manual",                         # 或 "continue_when_ready"
     "budgets": {
-        "max_turns": int | None,
-        "max_tool_calls": int | None,
-        "max_walltime_s": int | None,
+        "max_turns": 40,                          # 每一項是數字或 None
+        "max_tool_calls": None,
+        "max_walltime_s": None,
     },
 }
 ```

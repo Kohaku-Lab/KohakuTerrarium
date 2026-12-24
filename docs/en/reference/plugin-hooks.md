@@ -278,11 +278,18 @@ All callbacks are fire-and-forget. Their return value is ignored.
 to the system prompt that `prompt/aggregator.py` assembles:
 
 ```python
-priority: int       # lower = earlier
-name: str
-prompt_renderers: frozenset[str]   # renderer ids whose attach/detach changes the text
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # lower = earlier
+    prompt_renderers = frozenset()     # renderer ids whose attach/detach changes the text
+
+    def get_prompt_content(self, context: PluginContext) -> str | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
 - `get_prompt_content(context) -> str | None`: Return the text block to

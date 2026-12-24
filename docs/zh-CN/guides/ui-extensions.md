@@ -117,6 +117,8 @@ export default defineExtension((kt) => {
 })
 ```
 
+下面以 `kt.` 开头的片段，都写在这个函数里面。
+
 ### `kt` 对象（传给 `register(kt)`）
 
 | 成员 | 用途 |
@@ -251,6 +253,7 @@ contributes:
 ```
 
 ```js
+const Pet = { template: `<img src="${kt.assetUrl("pet.png")}" alt="Pet">` }
 kt.registerOverlay("pet", Pet, { anchor: "top-left" })   // options override the manifest
 kt.showOverlay("pet"); kt.hideOverlay("pet"); kt.toggleOverlay("pet")
 kt.isOverlayVisible("pet")  // reactive visibility, including a native window still loading
@@ -546,11 +549,15 @@ ui:
 
 ```js
 // ui/app.js (a classic script)
-const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
-const data = await kt.api.get("items")       // /api/ext/<package>/items
-const result = await kt.owner.call("reset", {}) // the contribution's owner
-kt.owner.onState((state) => draw(state))
-kt.notify("saved", "success")
+async function start() {
+  const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
+  const data = await kt.api.get("items") // /api/ext/<package>/items
+  const result = await kt.owner.call("reset", {}) // the contribution's owner
+  const show = (state) => (document.querySelector("#app").textContent = JSON.stringify(state))
+  kt.owner.onState(show)
+  kt.notify("saved", "success")
+}
+start()
 ```
 
 | `window.kt` | 用途 |
@@ -690,8 +697,9 @@ class PackageUI:
 ```python
 from kohakuterrarium.terrarium import host_resources_allowed
 
-if not host_resources_allowed(context):  # ToolContext / PluginContext /
-    raise PermissionError("...")          # bound trigger / Agent
+def use_the_device(context):  # ToolContext / PluginContext / bound trigger / Agent
+    if not host_resources_allowed(context):
+        raise PermissionError("Only an administrator may use the device.")
 ```
 
 答案来自引擎的 `host_resources` 标志（`Terrarium(host_resources=...)`，默认 `True`）。独立的 Agent，或不在任何引擎里的来源，视为允许。在多用户主机上，API 层为每个用户的引擎设置它：管理员是 `True`，其他人与匿名者是 `False`；每次请求都会更新，所以改变角色会应用到运行中的引擎。单一用户的主机、`kt run` 与 CLI 保持 `True`。

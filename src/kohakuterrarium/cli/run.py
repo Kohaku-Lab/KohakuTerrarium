@@ -499,7 +499,7 @@ async def _run(
                 read_lines(focus.agent)
                 open_engine_commands(engine, focus)
                 wait_only_if_set(c.agent.outage for c in engine.list_creatures())
-                piped_run = PipedRun(engine, focus)
+                piped_run = PipedRun(engine, focus, takes_task=True)
             for member in waiting_members:
                 await engine.start(member)
 

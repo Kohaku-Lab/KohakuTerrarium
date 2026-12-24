@@ -242,6 +242,7 @@ kt resume ~/backup/run.kohakutr
 
 程式化恢復是同一套 (見[從 Python 操作工作階段](#從-python-操作工作階段))：
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -442,19 +443,19 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
-    for turn in r.turns():               # 重組出來的 live-branch 輪次
+    for turn in r.turns():               # 目前分支的回合，重新組好
         tools = [tc["name"] for tc in turn.tool_calls]
         print(f"[{turn.source}] {turn.user_text!r} -> "
               f"{turn.assistant_text[:60]!r} tools={tools}")
 
-    events = r.events()                  # 原始的 append-only 日誌
-    convo = r.conversation()             # 最終快照 (message dict)
-    chan = r.channel_messages("tasks")   # 一條頻道的歷史
+    events = r.events()                  # 原始的、只增加的紀錄
+    convo = r.conversation()             # 最後的快照（訊息 dict）
+    chan = r.channel_messages("tasks")   # 一個頻道的歷史
 
-    r.index()                            # 臨時建 FTS 索引，然後：
+    r.index()                            # 先建一個 FTS 索引，再：
     hits = r.search("score.json", k=5)
 ```
 

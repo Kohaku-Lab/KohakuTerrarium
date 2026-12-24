@@ -192,11 +192,18 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 `BasePlugin`（位于 `kohakuterrarium.modules.plugin.base`）也可以向 `prompt/aggregator.py` 组装的系统提示词贡献文字：
 
 ```python
-priority: int       # 越小越早
-name: str
-prompt_renderers: frozenset[str]   # 其附加/移除会改变文字的 renderer id
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # 越小越靠前
+    prompt_renderers = frozenset()     # 这些 renderer 出现或离开时，文字会变
+
+    def get_prompt_content(self, context: PluginContext) -> str | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
 - `get_prompt_content(context) -> str | None`：返回要插入的文字块；返回 `None` 代表不提供内容。KT 在生物的每次请求前询问；与模型手上的不同时，新文字放在最新消息旁告诉它，系统提示词则从下一次重建起包含它。没有改变时请返回相同的文字，并且要快：这个 hook 不是 async。
