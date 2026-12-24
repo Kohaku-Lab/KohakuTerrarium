@@ -10,6 +10,7 @@ vi.mock("@/platform/time/useVisibilityInterval", () => ({
 vi.mock("@/platform/api/api", () => ({
   nodesAPI: {
     list: vi.fn(),
+    labStatus: vi.fn(async () => ({ mode: "lab-host" })),
     status: vi.fn(),
     deployCreature: vi.fn(),
   },
@@ -17,14 +18,6 @@ vi.mock("@/platform/api/api", () => ({
 
 import { nodesAPI } from "@/platform/api/api"
 import { siteColorFor, useClusterStore } from "./cluster"
-
-// Build axios-style 404 error so the store's mode-discovery branch
-// recognises standalone.
-function notFoundError() {
-  const e = new Error("Request failed with status code 404")
-  e.response = { status: 404, data: { detail: "Node routes are lab-host-only" } }
-  return e
-}
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -54,13 +47,14 @@ describe("siteColorFor", () => {
 })
 
 describe("cluster store — hydrate", () => {
-  it("standalone mode (404 on /api/nodes) → empty sites", async () => {
-    nodesAPI.list.mockRejectedValueOnce(notFoundError())
+  it("asks a server that takes no other machines for none", async () => {
+    nodesAPI.labStatus.mockResolvedValueOnce({ mode: "standalone" })
     const store = useClusterStore()
     await store.hydrate()
     expect(store.mode).toBe("standalone")
     expect(store.sites).toEqual([])
     expect(store.isCluster).toBe(false)
+    expect(nodesAPI.list).not.toHaveBeenCalled()
   })
 
   it("lab-host (200 on /api/nodes) → fetches and normalizes site list", async () => {
@@ -115,7 +109,7 @@ describe("cluster store — hydrate", () => {
   })
 
   it("network error with no response → keeps state, records error", async () => {
-    nodesAPI.list.mockRejectedValueOnce(new Error("network down"))
+    nodesAPI.labStatus.mockRejectedValueOnce(new Error("network down"))
     const store = useClusterStore()
     await store.hydrate()
     expect(store.mode).toBe("standalone") // initial state preserved
