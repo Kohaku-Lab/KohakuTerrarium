@@ -50,7 +50,7 @@ LOCAL_COMMANDS = [
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
+        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
     },
     {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},

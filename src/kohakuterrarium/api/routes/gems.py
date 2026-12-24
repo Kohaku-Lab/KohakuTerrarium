@@ -8,6 +8,7 @@ from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_optional_user, refuse_anonymous
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
 
@@ -154,6 +155,23 @@ async def remove_work(
 ) -> dict:
     await gems.ask("remove_work", gem_id=gem_id, item_id=item_id)
     return {"status": "removed"}
+
+
+@router.post("/{gem_id}/questions/{question}")
+async def answer_gem(
+    gem_id: str,
+    question: str,
+    body: AnswerBody,
+    gems: AccountManagers = Depends(get_gems),
+) -> dict[str, Any]:
+    """The answer of the user to one version of a question it put."""
+    return await gems.ask(
+        "user_answers",
+        gem_id=gem_id,
+        question=question,
+        action=body.action,
+        values=body.values,
+    )
 
 
 @router.get("/{gem_id}/results")

@@ -50,13 +50,32 @@ def row(living: LivingGem) -> dict[str, Any]:
         "open_entries": len(living.folder.work.open()),
         "unopened_results": len(unopened),
         "ringing": _ringing(living),
+        "questions": questions(living),
     }
 
 
 def elsewhere_row(gem: Gem) -> dict[str, Any]:
     """The line of a Gem that lives in another KT process."""
-    nothing = {"session_id": "", "next_wake": None, "ringing": []}
+    nothing = {"session_id": "", "next_wake": None, "ringing": [], "questions": []}
     return {**_who(gem), **nothing, "state": "elsewhere"}
+
+
+def questions(living: LivingGem) -> list[dict[str, Any]]:
+    """What it asks the user and nobody answered yet, as it was put."""
+    creature = living.session.creature
+    if creature is None:
+        return []
+    desk = creature.agent.output_router.widgets.questions
+    return [
+        {
+            "id": event.id,
+            "type": event.type,
+            "spec": event.payload,
+            "at": event.payload["asked_at"],
+        }
+        for event in desk.open_events()
+        if not event.payload.get("inherited")
+    ]
 
 
 def whole(living: LivingGem) -> dict[str, Any]:
@@ -106,4 +125,12 @@ def _who(gem: Gem) -> dict[str, Any]:
     return {name: getattr(gem, name) for name in names}
 
 
-__all__ = ["diary_entry", "elsewhere_row", "entry", "options", "row", "whole"]
+__all__ = [
+    "diary_entry",
+    "elsewhere_row",
+    "entry",
+    "options",
+    "questions",
+    "row",
+    "whole",
+]

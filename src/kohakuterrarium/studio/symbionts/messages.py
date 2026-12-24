@@ -3,6 +3,7 @@
 An address in ``from`` or ``to`` can be written to as it stands.
 """
 
+from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.builtins.tools.ask.outside import CLOSES_WITH
@@ -13,6 +14,8 @@ from kohakuterrarium.modules.output.questions.model import (
 )
 
 USER = "user"
+#: So much of what it did last is told.
+LAST_LETTERS = 200
 #: What it did or said itself.
 OWN_KINDS = frozenset({"told", "did", "joined", "left", "question", "closed"})
 _NEWS = {
@@ -51,6 +54,26 @@ def as_message(entry: dict[str, Any], name: str) -> dict[str, Any]:
         "text": text,
         "reply_to": entry.get("reply_to"),
         "own": own,
+    }
+
+
+def last_deed(entries: Iterable[dict[str, Any]], name: str) -> dict[str, Any] | None:
+    """What the Symbiont ``name`` did last of ``entries``, the newest first."""
+    entry = next((one for one in entries if is_own(one)), None)
+    if entry is None:
+        return None
+    said, what = as_message(entry, name), entry["kind"]
+    text = said["text"]
+    if what == "question":
+        what, text = "asked", str(entry["spec"].get("title") or "")
+    elif what == "told" or entry.get("do") == "wrote":
+        what = "wrote"
+    return {
+        "at": entry["at"],
+        "what": what,
+        # A person knows a session by its title.
+        "to": entry.get("title") or said["to"],
+        "text": " ".join(text.split())[:LAST_LETTERS],
     }
 
 
@@ -110,4 +133,4 @@ def _deed(entry: dict[str, Any]) -> str:
     return _DEEDS.get(entry["do"], "{text}").format_map({**blank, **entry})
 
 
-__all__ = ["USER", "as_message", "is_own"]
+__all__ = ["USER", "as_message", "is_own", "last_deed"]

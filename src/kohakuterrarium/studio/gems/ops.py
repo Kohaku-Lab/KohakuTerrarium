@@ -6,7 +6,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.chat.apps import chat_apps
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import LivingGem
@@ -104,6 +105,19 @@ async def wake(gem: LivingGem) -> dict[str, Any]:
 async def rest(gem: LivingGem, *, until: float | None, end: bool) -> dict[str, Any]:
     await gem.rest(until, end=end)
     return view.row(gem)
+
+
+@_gem_op("user_answers")
+async def user_answers(
+    gem: LivingGem, *, question: str, action: str, values: dict[str, Any]
+) -> dict[str, str]:
+    """The answer of the user to a question of the Gem, as pressed in its session."""
+    creature = gem.session.creature
+    if question not in {one["id"] for one in view.questions(gem)}:
+        raise ConflictError("This has been answered or replaced already.")
+    reply = UIReply(question, action, values, timestamp=time.time())
+    _taken, status = creature.agent.output_router.submit_reply_with_status(reply)
+    return {"status": status}
 
 
 @_gem_op("diary")

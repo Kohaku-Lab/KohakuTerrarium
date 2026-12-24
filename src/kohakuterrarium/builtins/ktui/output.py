@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
     said_subagent_error,
 )
+from kohakuterrarium.builtins.ktui.asked.card import REPLACED
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
@@ -66,7 +67,12 @@ ENDED = {
 INTERACTIVE = {"confirm", "ask_text", "selection"}
 LEVEL_TONE = {"error": "error", "warning": "warning", "success": "success"}
 # why a question left the screen without an answer given here
-CLOSE_WORDS = {"timeout": "timed out", "cancelled": "cancelled"}
+CLOSE_WORDS = {
+    "timeout": "timed out",
+    "cancelled": "cancelled",
+    "replaced": REPLACED,
+    "settled": "answered in the conversation",
+}
 
 
 class KtuiOutput(BaseOutputModule):

@@ -146,7 +146,7 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 为会话命名；把对话写成文件。 |
 | `/older`、`/copy` | 载入对话或所看频道中更早的内容（`/older all` 载入整个对话，`ctrl+f` 才找得到）；复制最后一条回答。 |
 | `/logs` | 最新的日志。 |
-| `/invite` | 邀请 KT 外面的代理。 |
+| `/invite` | KT 外面的 Agent：谁在、在哪个会话、最后做了什么；写消息、移除、邀请。 |
 | `/gems` | 怎么设置一只 [Gems](gems.md)：照看你整个 KT 的生物。 |
 | `/sticker` | 用文字选一张[贴纸](stickers.md)；后面写了字，就发出最匹配的一张。 |
 | `/exit` | 离开。在 KT 服务器里的会话会继续运行；`/stop` 才会在那里停止它。 |

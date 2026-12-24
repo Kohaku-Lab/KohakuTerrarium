@@ -624,9 +624,11 @@ class RemoteEngine:
         await self.session.refresh_creatures()
         return (body or {}).get("waiting") or []
 
-    async def guests(self) -> dict[str, Any]:
+    async def guests(self, everywhere: bool = False) -> dict[str, Any]:
         """The agents outside KT that were invited (``guests``) and the invitations nobody
-        used yet (``invitations``): into this session, and to manage KT (``whole_kt``).
+        used yet (``invitations``): into this session, and to manage KT (``whole_kt``);
+        with ``everywhere`` also the guests of the other open sessions, ``session`` their
+        title and ``session_id``.
         ``manageable`` says whether the server lets anybody manage it from outside."""
         listed = await self.session.get(
             f"/api/sessions/{self.session.session_id}/guests"
@@ -644,11 +646,45 @@ class RemoteEngine:
                 guests.append({**one, "guest_id": one["id"], "whole_kt": True})
         for one in (managing or {}).get("invitations", ()):
             invitations.append({**one, "whole_kt": True})
+        if everywhere:
+            guests += await self._guests_elsewhere()
         return {
             "guests": guests,
             "invitations": invitations,
             "manageable": managing is not None,
         }
+
+    async def _guests_elsewhere(self) -> list[dict[str, Any]]:
+        open_ = await self.session.get("/api/sessions/active") or []
+        others = [s for s in open_ if s["session_id"] != self.session.session_id]
+        found = await asyncio.gather(
+            *(
+                self.session.get(f"/api/sessions/{s['session_id']}/guests")
+                for s in others
+            ),
+            return_exceptions=True,
+        )
+        return [
+            {**guest, "session": one["name"], "session_id": one["session_id"]}
+            for one, listed in zip(others, found)
+            # one may have ended since
+            if not isinstance(listed, BaseException)
+            for guest in listed["guests"]
+        ]
+
+    async def outside_record(self, symbiont_id: str) -> list[dict[str, Any]]:
+        """The newest entries of what one that manages KT heard and did, oldest first; its
+        messages count as read."""
+        path = f"/api/symbionts/{symbiont_id}"
+        entries = (await self.session.get(f"{path}/timeline", limit=12))["entries"]
+        if entries:
+            await self.session.post(f"{path}/read", {"seq": entries[0]["seq"]})
+        return entries[::-1]
+
+    async def write_outside(self, symbiont_id: str, text: str) -> None:
+        await self.session.post(
+            f"/api/symbionts/{symbiont_id}/messages", {"text": text}
+        )
 
     async def invite_guest(self, privileged: bool) -> dict[str, Any]:
         """A one-time ``code`` and the ``text`` for the agent; the server gives it out only here."""
@@ -666,9 +702,10 @@ class RemoteEngine:
     async def remove_manager(self, guest_id: str) -> None:
         await self.session.delete(f"/api/symbionts/{guest_id}")
 
-    async def remove_guest(self, guest_id: str) -> None:
+    async def remove_guest(self, guest_id: str, session_id: str = "") -> None:
+        """Out of the session ``session_id``, by default the attached one."""
         await self.session.delete(
-            f"/api/sessions/{self.session.session_id}/guests/{guest_id}"
+            f"/api/sessions/{session_id or self.session.session_id}/guests/{guest_id}"
         )
         await self.session.refresh_creatures()
 

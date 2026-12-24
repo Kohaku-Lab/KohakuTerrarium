@@ -2,8 +2,12 @@
 
 from typing import Any
 
+from kohakuterrarium.studio.symbionts.messages import last_deed
 from kohakuterrarium.studio.symbionts.record import Symbiont, SymbiontFolder
 from kohakuterrarium.studio.symbionts.symbiont import LivingSymbiont
+
+# In so many entries the last thing it did is looked for.
+LOOKS_BACK = 50
 
 
 def row(one: LivingSymbiont) -> dict[str, Any]:
@@ -35,6 +39,7 @@ def _about(folder: SymbiontFolder, symbiont: Symbiont) -> dict[str, Any]:
         "last_seen": state.last_seen,
         "unread": len(unread),
         "open_work": len(folder.work.open()),
+        "last": last_deed(folder.timeline.page(LOOKS_BACK), symbiont.name),
     }
 
 

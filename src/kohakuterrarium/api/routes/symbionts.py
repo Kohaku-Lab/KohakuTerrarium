@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import (
@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.first_admin import owned_ids
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.link.keys import Link, LinkKeys
+from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
@@ -29,13 +30,6 @@ router = Router()
 
 class SayBody(BaseModel):
     text: str
-
-
-class AnswerBody(BaseModel):
-    """What was pressed on a question, and what was typed or picked with it."""
-
-    action: str
-    values: dict[str, Any] = Field(default_factory=dict)
 
 
 class InvitationBody(BaseModel):

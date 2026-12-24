@@ -23,10 +23,17 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from kohakutui import Event
-from kohakutui.ui import Cell, Component, Node, Text
+from kohakutui.ui import Cell, Component, Node, Picker, Prompt, Text
 
-from kohakuterrarium.builtins.ktui import asked
-from kohakuterrarium.builtins.ktui.asked import LATER, OWN_WORDS, SHOW_ALL
+from kohakuterrarium.builtins.ktui.asked import card as asked
+from kohakuterrarium.builtins.ktui.asked.card import (
+    LATER,
+    OWN_WORDS,
+    REMARK,
+    REPLACED,
+    SHOW_ALL,
+    Former,
+)
 from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.pending import Pending, clip_rows
 from kohakuterrarium.builtins.ktui.words import many, say
@@ -98,6 +105,8 @@ class Interactions:
         self._timers: dict[str, asyncio.TimerHandle] = {}
         # answered here, until it is known which answer counted
         self._sent: dict[str, tuple[Pending, str, dict]] = {}
+        # the newest version seen of each question of ``ask``, by the id of the question
+        self._newest: dict[str, Former] = {}
         self._tasks: set[asyncio.Task] = set()
 
     @property
@@ -123,6 +132,8 @@ class Interactions:
         if not event.id or any(p.id == event.id for p in self.items):
             return
         pending = Pending(event, router, view)
+        if pending.spec is not None:
+            self._follow_up(pending, pending.spec)
         self._queue(pending)
         pending.hold_call(True)
         if event.timeout_s:
@@ -146,6 +157,15 @@ class Interactions:
             return
         if time.monotonic() - at < FOLLOWS_SECONDS:
             self._go_on()
+
+    def _follow_up(self, pending: Pending, spec: dict[str, Any]) -> None:
+        """Remembers the version, and which one it takes the place of."""
+        question, former = str(spec["question_id"]), None
+        known = self._newest.get(question)
+        if known is not None and known.spec.get("number") != spec.get("number"):
+            former = known
+        self._newest[question] = Former(spec)
+        pending.former = former
 
     def pressed(self) -> None:
         """The user does something else: what arrives from now on is only announced."""
@@ -186,10 +206,12 @@ class Interactions:
     ) -> None:
         """All that a creature asks with ``ask``, as it was at ``read_at``."""
         ids = {event.id for event in questions}
+        asks = {event.payload["question_id"] for event in questions}
         for pending in list(self.items):
             over = pending.view is view and pending.spec and pending.id not in ids
             if over and (read_at is None or pending.created < read_at):
-                self.supersede(pending.id)
+                newer = pending.spec["question_id"] in asks
+                self.supersede(pending.id, *([REPLACED] if newer else []))
         for event in questions:
             self.add(event, router, view)
             pending = self.find(str(event.id))
@@ -273,7 +295,8 @@ class Interactions:
         self, pending: Pending, view: "CreatureView | None" = None
     ) -> None:
         """Writes what was typed for a question that went without it, to be copied."""
-        text, pending.typed = pending.typed or "", None
+        text = asked.unsent({"text": pending.typed, "remarks": pending.remarks})
+        pending.typed, pending.remarks = None, []
         if text.strip():
             said = say("not sent: {text}", text=text)
             (view or pending.view).render("notice", said, "warning", None)
@@ -483,7 +506,7 @@ class Interactions:
             self.app.on("change", node)(typed)
 
         try:
-            while answer in (SHOW_ALL, OWN_WORDS):
+            while answer in (SHOW_ALL, OWN_WORDS, REMARK):
                 place = self._place(pending)
                 self._head = pending.head(place)
                 shown = pending.dialog(self._clipped or more, place)
@@ -500,6 +523,8 @@ class Interactions:
                         self._show_all(pending)
                 elif answer == OWN_WORDS:
                     pending.in_words = True
+                elif answer == REMARK:
+                    await self._remark(pending)
         finally:
             self.app.off(typed)
             if self._open is not None and self._open[1] is asyncio.current_task():
@@ -535,12 +560,32 @@ class Interactions:
             case _:
                 self._reply(pending, str(answer), {"action_id": str(answer)})
 
+    async def _remark(self, pending: Pending) -> None:
+        """Choose a line of the shown files and say something to it; kept until the answer."""
+        rows = await asked.places(pending.spec or {}, pending.view, self.shell)
+        if not rows:
+            self.app.notify(say("the files cannot be read here"), "warning")
+            return
+        self._dialog = None
+        title, back = say("Which line?"), say("back")
+        place = await self.shell.dialog(
+            Picker(dock="input", items=rows, title=title, max_visible=12, esc=back)
+        )
+        if not place:
+            return
+        said = await self.shell.dialog(Prompt(dock="input", question=place, esc=back))
+        if said and str(said).strip():
+            pending.remarks.append({"place": place, "text": str(said).strip()})
+            self.shell.refresh()
+
     def _answer_asked(self, pending: Pending, answer: str) -> None:
+        remarks = {"remarks": pending.remarks} if pending.remarks else {}
         if pending.in_words:
             pending.typed = answer
-            self._reply(pending, "submit", {"text": answer})
+            self._reply(pending, "submit", {"text": answer, **remarks})
             return
         action_id, values = asked.reply_of(answer)
+        values |= remarks
         self._reply(pending, action_id, values)
         if action_id == NO and not pending.waits:
             text = f"{pending.title} · {pending.answer(action_id, values)}"
@@ -548,7 +593,7 @@ class Interactions:
 
     async def _show_parts(self, pending: Pending, spec: dict[str, Any]) -> None:
         """Writes the question with its files into the conversation on screen."""
-        parts = await asked.whole(spec, pending.view, self.shell)
+        parts = await asked.whole(spec, pending.view, self.shell, pending.former)
         parts += map(Text, asked.said_lines(spec))
         self.shell.chrome.to_chat()
         self.shell.focused.view.render("parts_notice", pending.title, parts)
@@ -568,6 +613,9 @@ class Interactions:
     def _reply(self, pending: Pending, action_id: str, values: dict) -> None:
         self._on_page = self.shell.chrome.reads(f"ask:{pending.id}")
         self._answered += pending.waits
+        if pending.spec is not None:
+            question = str(pending.spec["question_id"])
+            self._newest[question].said = pending.answer(action_id, values)
         self._drop(pending)
         self._send(pending, action_id, values)
         if not isinstance(pending.router, LocalRouter):
