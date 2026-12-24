@@ -653,7 +653,7 @@ class TestNativeMode:
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert f"Full output saved to {raw_path}" in tool_message["content"]
+        assert f"Full output saved to {raw_path.as_posix()}" in tool_message["content"]
 
         raw_path.write_text("failed", encoding="utf-8")
         sa = SubAgent(

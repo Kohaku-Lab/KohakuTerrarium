@@ -521,6 +521,16 @@ export default {
   "app.notLoaded":
     "{host}에서 불러올 수 없습니다. 페이지는 네트워크가 없고 정해진 호스트만 쓸 수 있습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
+  "app.notAllowed": "{hosts}은(는) 허용된 호스트가 아니어서 불러오지 않았습니다.",
+  "app.allowHere": "여기서 허용",
+  "app.allowAlways": "항상 허용",
+  "app.allowHint": "이 페이지는 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
+  "app.allowAlwaysHint":
+    "모든 페이지가 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
+  "app.hosts": "모든 페이지가 불러올 수 있는 호스트",
+  "app.hostsHint":
+    "페이지 위에서 허용한 호스트입니다. 페이지는 여기에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다.",
+  "app.hostRemove": "제거",
   "app.dismiss": "닫기",
   "app.openLinkTitle": "앱의 링크를 열까요?",
   "app.open": "열기",

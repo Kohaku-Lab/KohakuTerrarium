@@ -131,12 +131,12 @@ agent = await Agent.build(
 
 | 工具 | 類型 | 用途 |
 |---|---|---|
-| `browser_navigate` | 對外連線 | 開啟一個 `url`（`action` 為 `goto`，即預設值），或做 `back` / `forward` / `reload`，這三種會忽略 `url`。回傳頁首資訊與帶 ref 的頁面文字（頁面超過 8000 個字元時只列可互動元素）。 |
-| `browser_snapshot` | 讀取 | 以帶 ref 的無障礙樹讀取目前頁面。可用 `ref`（單一子樹）、`depth`（0 表示不限）、`query`（含某段文字的行與其祖先）或 `interactive`（只列控制項）縮小範圍；`boxes` 會加上每個元素在 viewport 中的像素位置。 |
+| `browser_navigate` | 對外連線 | 開啟一個 `url`（`action` 為 `goto`，即預設值），或做 `back` / `forward` / `reload`，這三種會忽略 `url`。回傳頁首資訊與帶 ref 的頁面文字（頁面超過 8000 個字元時顯示對話框、主要內容的開頭與控制項）。 |
+| `browser_snapshot` | 讀取 | 以帶 ref 的無障礙樹讀取目前頁面。可用 `ref`（單一子樹）、`depth`（0 表示不限）、`query`（含某段文字的行與其祖先；標題會帶出它底下的內容）、`interactive`（只列控制項）或 `start`（從第幾行開始）縮小範圍；`boxes` 會加上每個元素在 viewport 中的像素位置。 |
 | `browser_act` | 變更 | 在單一分頁上依序執行一批 `actions`。每個動作回傳一行狀態，加上頁面的變化。`files` 列出上傳動作要用的路徑。 |
 | `browser_screenshot` | 讀取、寫檔 | 把 viewport、單一元素（`ref`，優先於 `full_page`）或整頁（`full_page`）擷取成圖片；`path` 會另外存成檔案。 |
 | `browser_tabs` | 工作階段、對外連線 | `list`（預設）、`new`（可帶 `url`，會開啟該頁面）、`select` 或 `close` 分頁，或 `close_browser`。 |
-| `browser_eval` | 指令碼 | 在頁面裡執行 JavaScript 運算式或函式，可選擇作用於某個元素 `ref`，回傳 JSON 結果。 |
+| `browser_eval` | 指令碼 | 在頁面裡執行 JavaScript 運算式或函式，可選擇作用於某個元素 `ref`，回傳 JSON 結果；`path` 會把完整結果寫入檔案。 |
 
 除了 `browser_tabs` 以外，每個工具都接受選用的 `tab`（分頁 id，例如 `t2`；
 預設為使用中的分頁）。工具依風險拆開，讓依名稱判斷的閘門（`permgate`、
@@ -162,14 +162,14 @@ agent = await Agent.build(
 |---|---|
 | `open` | `url`，在這個分頁載入的網址，和 `browser_navigate` 一樣 |
 | `click` | 目標，或 viewport 像素座標 `x` / `y`；`button`、`double`、`modifiers` |
-| `type` | 目標；`text`，或 `secret`（已設定的密鑰名稱）；`submit`；`slowly`（僅搭配 `text`） |
+| `type` | 目標，不給就輸入到目前焦點；`text`，或 `secret`（已設定的密鑰名稱）；`submit`；`slowly`（僅搭配 `text`） |
 | `select` | 目標、`values`（選項標籤） |
 | `check` | 目標、`checked`（預設 true） |
 | `press` | `key`，例如 `Enter` 或 `Control+A`；可選目標 |
 | `hover` | 目標，或 `x` / `y` |
-| `scroll` | 目標（捲動到可見範圍），或 `dx` / `dy` 像素 |
+| `scroll` | 目標（捲動到可見範圍），或 `dx` / `dy` 像素；`x` / `y` 指定要捲動的區域 |
 | `drag` | 起點 `ref` 或 `x` / `y`；終點 `to`（一個 ref）或 `to_x` / `to_y` |
-| `upload` | 目標、`files`（指向該次呼叫 `files` 清單的索引） |
+| `upload` | 目標，或用 `x` / `y` 把檔案拖放到該處；`files`（指向該次呼叫 `files` 清單的索引） |
 | `wait` | `until` 加一個條件，最多等 `seconds` 或 `timeout` 秒；或只給 `seconds` |
 | `repeat` | `steps`；`times`（預設 100）、`until` 加一個條件 |
 | `dialog` | `accept`（預設 true），prompt 對話框用 `text` |
@@ -219,9 +219,13 @@ agent = await Agent.build(
 
 1. **開啟頁面。** `browser_navigate` 回傳一行頁首（`[t1]` 與 URL），以及頁面
    文字，也就是 `browser_snapshot` 給出的同一棵清理過的樹，每個控制項帶一個
-   ref。頁面超過 8000 個字元時只列可互動元素，並附一句說明文字被省略。
+   ref。頁面超過 8000 個字元時，顯示開著的對話框、主要內容的開頭與周圍的控制項，
+   並說明 `browser_snapshot` 用哪個 `start` 接著讀。PDF 會逐頁顯示文字，網址結尾加
+   `#page=8` 會開在第 8 頁（沒有 PDF 檢視器的瀏覽器則會下載檔案）。
 2. **需要時再讀。** `browser_snapshot` 給出整頁內容：標題、文字、控制項。頁面
-   很大時用 `query` 或 `interactive` 縮小範圍，不要整頁讀完。ref 的樣子是
+   很大時用 `query`（一個詞，或用標題讀它底下的內容）或 `interactive` 縮小範圍，
+   不要整頁讀完。表格的一列就是一行文字（`Anna | 41 | Tokyo`），句子裡的連結帶著
+   ref 留在句子裡。ref 的樣子是
    `e12`；分頁載入新頁面後會帶前綴，例如 `f1e12` 或 `f2e12`，frame 裡的元素
    帶該 frame 的前綴。ref 請照原樣使用。ref 只出現在用得上的地方：可互動元素
    （包括可點擊的，或帶 checked、expanded、pressed、selected 狀態的元素）、
@@ -237,10 +241,10 @@ agent = await Agent.build(
    立刻生效，後面的動作都不執行。之所以一個意圖一次呼叫，是因為同一回合裡的工具
    呼叫會並行執行，分開的呼叫無法表達「先點，再輸入，點失敗就停」；而且每次來回模型，正是
    瀏覽任務裡最慢的部分。
-4. **讀結果。** 同一頁面上的一批動作，結果是變化：相對於這批動作前的快照，有哪些
-   行被新增（`+`）或變更（`~`）、哪些元素換了位置（標成 `(moved)`）、URL 與標題的
+4. **讀結果。** 同一頁面上的一批動作，結果是變化：相對於上次讀到的頁面，有哪些
+   行被新增（`+`）或變更（`~`）、哪些消失了（`Gone:`）、哪些元素換了位置（標成 `(moved)`）、URL 與標題的
    變化、新開的分頁、對話框、下載與被擋下的請求，或是 `No change in the page
-   snapshot.`。變化會藏住的比顯示的多時（篩掉大部分的行、關掉遮罩、變化被截斷），
+   snapshot.`。變化會藏住的比顯示的多時（篩掉大部分的行、頁面大半是新的），
    結果改為顯示整個頁面。若這批動作換到新頁面或開了分頁，則像 `browser_navigate`
    一樣顯示那個頁面的文字。回報成功之前，先確認結果裡真的有你要的結果。
 5. **長頁面與延遲載入。** 要到達很長或延遲載入頁面的底部，用較大的 `dy` 做
@@ -248,7 +252,8 @@ agent = await Agent.build(
    in the page snapshot.` 為止。還沒有內容的頁面會說明它可能仍在載入；`wait`
    你期待的文字後再讀一次。
 6. **退回用像素。** 沒有 ref 的東西（canvas、圖表、自製的拖曳區）可以用
-   `browser_screenshot` 看，`click`、`hover`、`drag` 也接受 `x` / `y` 座標。
+   `browser_screenshot` 看，`click`、`hover`、`drag`、`scroll`、`upload` 也接受 `x` / `y` 座標；
+   不帶目標的 `type` 會輸入到上一次點擊取得的焦點。
    截圖像素就是 device scale 為 1 的 CSS 像素，從圖上讀到的座標就是要點的座標。
    `browser_snapshot` 加上 `boxes` 會以文字給出同樣的座標。
 
@@ -276,7 +281,8 @@ Ref 只對模型最後看到的那一版頁面有效。每批動作之前，工�
   還沒存完的下載也會被取消並回報為失敗。
 - **上傳**的路徑來自該次呼叫的 `files` 參數（相對於工作目錄），因此 sandbox
   會像檢查其他檔案讀取一樣檢查它們。藏在自訂樣式按鈕後面的檔案輸入框沒有自己的
-  ref；把 `upload` 對準看得到的那個按鈕，工作階段會改走檔案選擇視窗。
+  ref；把 `upload` 對準看得到的那個按鈕，工作階段會改走檔案選擇視窗。沒有開啟選擇視窗時，或給了 `x` / `y` 時，
+  檔案會拖放到頁面上；該處不接受檔案時動作失敗。
 
 ### 瀏覽器保留什麼、何時重來
 
@@ -624,12 +630,11 @@ async def summarize_page(url: str, context) -> str:
 
 ## 限制與已知缺口
 
-- 每個 `browser_act` 最多執行 10 分鐘，動作數量不限。只給 `seconds` 的 `wait` 最多
-  10 秒。
+- 每個 `browser_act` 最多執行 10 分鐘，動作數量不限。
 - 最多 20 個開著的分頁；`browser_tabs` 會拒絕再開新的，頁面超出上限開的分頁
   （或恢復的 profile 帶來的分頁）會被關閉並回報。
-- `browser_eval` 的結果在 10000 個字元處截斷，指令碼必須在 `action_timeout_s`
-  內完成。
+- `browser_eval` 的結果在 10000 個字元處截斷（用 `path` 寫入檔案時是完整的），
+  指令碼必須在 `nav_timeout_s` 內完成。
 - 截圖為 PNG；PNG 會超過約 500 KB 時改用 JPEG。仍然太大的圖片會被縮小，結果會
   給出把圖片座標換算回 CSS 像素的倍數；需要縮到某邊不足 200 像素的圖片不會回傳。
   整頁截圖與元素截圖最高 8000 像素，結果會寫明這一點。

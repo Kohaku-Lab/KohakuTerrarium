@@ -29,6 +29,9 @@ Runs a command and returns its combined output and exit status.
 - The `bash`, `write`, `edit` and `multi_edit` calls of one answer run in the order
   they are written. What runs in the background holds back no other call.
 
+- Of a very long output the middle is left out, and the note there names the file
+  with all of it.
+
 ## Reference
 
 ### Shell resolution order

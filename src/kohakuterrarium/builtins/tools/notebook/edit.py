@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.builtins.tools.files.edit import build_result_diff
+from kohakuterrarium.builtins.tools.files.edit import brief_diff
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.notebook.utils import (
     NotebookEditFailure,
@@ -38,7 +38,6 @@ logger = get_logger(__name__)
 _VALID_MODES = {"replace", "insert", "delete"}
 _VALID_CELL_TYPES = {"code", "markdown", "raw"}
 _VALID_LOCATIONS = {"after", "before", "beginning", "end"}
-MAX_RESULT_DIFF_LINES = 200
 
 
 @dataclass(slots=True)
@@ -239,12 +238,8 @@ def _build_output(
     header.append("")
     header.extend(stats.statuses)
 
-    diff_text = build_result_diff(file_path, original, final_content)
+    diff_text = brief_diff(original, final_content)
     if diff_text:
-        diff_lines = diff_text.splitlines()
-        if len(diff_lines) > MAX_RESULT_DIFF_LINES:
-            diff_text = "\n".join(diff_lines[:MAX_RESULT_DIFF_LINES])
-            diff_text += f"\n... (diff truncated at {MAX_RESULT_DIFF_LINES} lines)"
         header.extend(["", diff_text])
     return "\n".join(header)
 
@@ -363,7 +358,7 @@ class NotebookEditTool(BaseTool):
                 if stale := _check_notebook_edit_guards(file_path, context):
                     return stale
                 # Nothing is awaited from here on: a written file has its change.
-                final_content = write_notebook(file_path, notebook.data)
+                final_content = write_notebook(file_path, notebook.data, notebook.form)
                 metadata["change"] = change
                 if context and context.file_read_state:
                     mtime_ns = os.stat(file_path).st_mtime_ns

@@ -286,6 +286,6 @@ trigger；一個持久、可指派、可復原的目標才是一個 Drive。
 - [頻道](../modules/channel.md)：另一個廣播投遞的執行期資源。
 - [Programmatic Drive](../../guides/programmatic-drive.md)：從 Python 直接
   驅動 Drive 執行期。
-- [Goal](../../guides/goal.md)：`/goal` 作為 Drive 之上的選用組合。
+- [驅力與 /goal](../../guides/goal.md)：`/goal` 作為 Drive 之上的選用組合。
 - [設定參考](../../reference/configuration.md)：`drive-settings.yaml`
   schema 與 `drive_registrations:` manifest 槽位。

@@ -5,12 +5,14 @@ Timeouts are shortened per test so every hang costs a fraction of a second.
 """
 
 import asyncio
+import base64
 import dataclasses
 import json
 import logging
 import re
 import time
 
+import pymupdf
 import pytest
 
 from kohakuterrarium.browser.errors import (
@@ -41,6 +43,7 @@ from kohakuterrarium.browser.results import WRAPPER_TAG
 from kohakuterrarium.browser.session import BrowserSession
 from kohakuterrarium.browser.session import lifecycle as lifecycle_module
 from kohakuterrarium.browser.session.types import PAGE_TEXT_MAX_CHARS, WINDOW_WAIT_S
+from kohakuterrarium.browser.shown.pdf import FETCH_JS, PDF_TYPE, TYPE_JS
 from tests.helpers.browser_driver import (
     ScriptedBrowser,
     ScriptedDialog,
@@ -1260,6 +1263,20 @@ class TestAct:
             page.calls
         )
 
+    async def test_upload_drops_where_no_file_dialog_opens(self, made, tmp_path):
+        session, driver = made
+        await session.snapshot()
+        page = driver.browser.page
+        page.raises["set_input_files"] = NotFileInputError("e2 is not a file input")
+        page.raises["choose_files"] = DriverTimeoutError("timed out")
+        upload = [{"kind": "upload", "ref": "e2", "files": [0]}]
+        files = [str(tmp_path / "cv.pdf")]
+        assert "1 file dropped" in (await session.act(upload, files=files)).text
+        page.raises["drop_files"] = NotFileInputError("the page takes no files there")
+        refused = await session.act(upload, files=files)
+        assert refused.is_error
+        assert "opened no file dialog, and it takes no dropped files" in refused.text
+
     async def test_wait_for_text_that_never_comes(self, made):
         session, driver = made
         await session.snapshot()
@@ -1827,7 +1844,7 @@ class TestScreenshotAndEvaluate:
         assert "origin=" not in result.text
         assert (
             "evaluate",
-            {"expression": "() => data", "ref": "e2", "timeout": 0.3},
+            {"expression": "() => data", "ref": "e2", "timeout": 0.5},
         ) in (page.calls)
 
     async def test_evaluate_errors_timeouts_and_odd_values(self, made):
@@ -1842,9 +1859,9 @@ class TestScreenshotAndEvaluate:
         page.eval_value = float("nan")
         assert "not JSON-serialisable" in (await session.evaluate("NaN")).text
         page.eval_value = "x" * 20000
-        assert "more characters cut" in (await session.evaluate("big")).text
+        assert "more characters" in (await session.evaluate("big")).text
         page.hang.add("evaluate")
-        with pytest.raises(BrowserTimeoutError, match="did not finish within 0.3 s"):
+        with pytest.raises(BrowserTimeoutError, match="did not finish within 0.5 s"):
             await session.evaluate("while(true){}")
         with pytest.raises(ActionSpecError):
             await session.evaluate("   ")
@@ -2203,7 +2220,6 @@ class TestPageText:
         page.snapshot_text = PAGE + "\n- paragraph: Free delivery over $50"
         result = await session.navigate("http://shop.test/")
         assert "- paragraph: Free delivery over $50" in result.text
-        assert "Page text left out" not in result.text
         acted = await session.act([{"kind": "click", "ref": "e2"}])
         assert acted.meta["ok"], acted.text
         page.load("http://shop.test/next", PAGE.replace('"Buy"', '"Sell"'))
@@ -2211,42 +2227,61 @@ class TestPageText:
         assert not stale.meta["ok"]
         assert "ref e4 is from a page the tab has since left" in stale.text
 
-    async def test_a_page_over_the_cap_falls_back_to_its_controls(self, made):
+    async def test_a_page_over_the_cap_shows_its_beginning_and_goes_on(self, made):
         session, driver = made
         await session.snapshot()
         page = driver.browser.page
         page.snapshot_text = long_page(PAGE_TEXT_MAX_CHARS // 60 + 20)
         result = await session.navigate("http://shop.test/")
-        assert "Paragraph 3 of" not in result.text
-        assert 'button "Subscribe" [ref=e9]' in result.text
-        note = result.text.split("</page_content>")[-1]
-        assert (
-            f"Page text left out: the page has more than {PAGE_TEXT_MAX_CHARS} "
-            "characters, so only its interactive elements are shown; read the text "
-            "with browser_snapshot (query or ref narrows it)."
-        ) in note
-        just_under = long_page(PAGE_TEXT_MAX_CHARS // 80)
-        page.load("http://shop.test/short", just_under)
+        assert "Paragraph 3 of" in result.text
+        assert len(result.text) < PAGE_TEXT_MAX_CHARS + 1000
+        start = int(result.text.split("start=")[1].split(" ")[0])
+        rest = await session.snapshot(start=start)
+        first = next(n for n in range(999) if f"Paragraph {n} of" not in result.text)
+        assert f"Paragraph {first} of" in rest.text
+        assert f"Paragraph {first - 1} of" not in rest.text
+        none = await session.snapshot(start=9999)
+        assert "none at 9999" in none.text
+        page.load("http://shop.test/short", long_page(PAGE_TEXT_MAX_CHARS // 80))
         short = await session.navigate("http://shop.test/short")
-        assert "Paragraph 3 of" in short.text and "Page text left out" not in short.text
+        assert "Paragraph 3 of" in short.text and "start=" not in short.text
 
-    async def test_a_long_page_without_controls_says_no_interactive_elements(
-        self, made
-    ):
+    async def test_a_page_without_controls_says_no_interactive_elements(self, made):
         session, driver = made
         await session.snapshot()
-        page = driver.browser.page
-        page.snapshot_text = long_page(PAGE_TEXT_MAX_CHARS // 60 + 20).replace(
-            '\n- button "Subscribe" [ref=e9]', ""
-        )
-        result = await session.navigate("http://shop.test/")
-        assert "(no interactive elements)" in result.text
-        assert "(no accessible content)" not in result.text
-        assert "Page text left out" in result.text
-        assert "may still be loading" not in result.text
+        driver.browser.page.snapshot_text = "- paragraph: Only text"
         controls = await session.snapshot(interactive=True)
         assert "(no interactive elements)" in controls.text
         assert "(no accessible content)" not in controls.text
+
+    async def test_a_pdf_is_read_by_its_pages(self, made):
+        session, driver = made
+        await session.snapshot()
+        with pymupdf.open() as document:
+            for number in range(1, 13):
+                document.new_page().insert_text((50, 50), f"Chapter {number} is here")
+            encoded = base64.b64encode(document.tobytes()).decode()
+        page = driver.browser.page
+        page.eval_values = {TYPE_JS: PDF_TYPE, FETCH_JS: encoded}
+        page.load("http://a.test/x.pdf", "")
+        book = await session.navigate("http://a.test/x.pdf")
+        assert 'document "PDF, 12 pages"' in book.text
+        assert "Chapter 1 is here" in book.text and "Chapter 12 is" in book.text
+        assert "still be loading" not in book.text
+        page.load("http://a.test/x.pdf#page=7", "")
+        seventh = await session.navigate("http://a.test/x.pdf#page=7")
+        assert "Chapter 7 is" in seventh.text and "Chapter 1 is" not in seventh.text
+        found = await session.snapshot(query="Chapter 11")
+        assert "Page 11 of 12" in found.text and "Chapter 10" not in found.text
+
+    async def test_what_a_script_loaded_is_told_by_the_next_act(self, made):
+        session, driver = made
+        await session.snapshot()
+        page = driver.browser.page
+        await session.evaluate("more()")
+        page.snapshot_text = PAGE + "\n- paragraph: Loaded by the script"
+        result = await session.act([{"kind": "press", "key": "Tab"}])
+        assert "+ - paragraph: Loaded by the script" in result.text
 
     async def test_page_text_keeps_hidden_text_out_and_secrets_redacted(
         self, tmp_path, monkeypatch

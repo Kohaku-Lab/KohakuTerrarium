@@ -154,7 +154,7 @@ class TestLink:
             await answers(graph_id, "submit", remarks=[remark])
             said = (await agent.run("wait", "--for", "30"))[1]
             assert f'[answer to {fix_id} "The fix is ready"]' in said
-            assert "1. fix.diff:1: say why" in said
+            assert "- fix.diff:1: say why" in said
             again = ("--id", fix_id, "--show", "fix.diff", "--for", "30")
             waiting = asyncio.create_task(agent.run("ask", "user", *again))
             await wait_until(

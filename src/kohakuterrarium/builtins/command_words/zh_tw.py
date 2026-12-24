@@ -90,9 +90,7 @@ WORDS = {
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "顯示或切換生物的工作目錄：/workspace [<path>]"
     ),
-    "Manage durable Goal drives (set/show/list/pause/…)": (
-        "管理持久化目標驅力（set/show/list/pause/…）"
-    ),
+    "Manage drives with a goal (set/show/list/pause/…)": "管理有目標的驅力（set/show/list/pause/…）",
     "Desktops of the creatures: list, reset, delete <id>": (
         "生物使用的桌面：list、reset、delete <id>"
     ),
@@ -486,19 +484,11 @@ WORDS = {
     "objective": "目標",
     "autonomy": "自主程度",
     "completion": "完成方式",
-    "Goal": "目標",
-    "Goals": "目標",
-    "Goal created": "已建立目標",
-    "Goal paused": "已暫停目標",
-    "Goal resumed": "已繼續目標",
-    "Goal cancelled": "已取消目標",
-    "Goal completed": "目標已完成",
-    "Goal assigned to {name}": "目標已交給 {name}",
-    "No live goals in this graph.": "這個圖裡沒有進行中的目標。",
-    "No active goal for this creature.": "這個生物沒有進行中的目標。",
-    "list shows live goals in the graph; show <id> can display terminal history; actions without an id select an eligible live goal on the focused creature; resume wakes a manual goal for its next turn, and resume <id> starts a cancelled one again": (
-        "list 列出圖中進行中的目標；show <id> 也能看已結束的目標；沒有給 id 時，會選聚焦的生物身上適用的目標；resume 讓手動目標再進行一輪，resume <id> 會重新開始已取消的目標"
-    ),
+    "Drive completed": "驅力已完成",
+    "Drive assigned to {name}": "驅力已交給 {name}",
+    "No live drives with a goal in this graph.": "這個圖裡沒有進行中、有目標的驅力。",
+    "No live drive with a goal for this creature.": "這個生物沒有進行中、有目標的驅力。",
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list 列出圖中進行中、有目標的驅力；show <id> 也能看已結束的；沒有給 id 時，會選聚焦的生物身上適用的驅力；resume 讓手動的驅力再進行一輪，resume <id> 會重新開始已取消的驅力",
     "/goal needs a running terrarium; none is available in this context": (
         "/goal 需要執行中的生態瓶，這裡沒有"
     ),
@@ -509,32 +499,16 @@ WORDS = {
         "autonomy=manual：現在進行一輪，用 /goal resume 進行下一輪"
     ),
     "(+{n} more)": "（還有 {n} 個）",
-    "{n} other live goal stays assigned here: {goals}; pause or cancel it with /goal pause|cancel <id>": (
-        "這裡還有 {n} 個進行中的目標：{goals}；可用 /goal pause|cancel <id> 暫停或取消"
-    ),
-    "{n} other live goals stay assigned here: {goals}; pause or cancel them with /goal pause|cancel <id>": (
-        "這裡還有 {n} 個進行中的目標：{goals}；可用 /goal pause|cancel <id> 暫停或取消"
-    ),
-    "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
-        "驅力 {name} 不是目標（kind={kind!r}），請用 /drives"
-    ),
-    "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
-        "不能對目標 {name} 執行 {action}：狀態是 {status}，可用的狀態：{allowed}"
-    ),
-    "no goal eligible to {action} (statuses: {allowed}; give an id)": (
-        "沒有可以 {action} 的目標（狀態：{allowed}；請給 id）"
-    ),
+    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "這裡還有 {n} 個進行中的驅力：{drives}；可用 /goal pause|cancel <id> 暫停或取消",
+    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "這裡還有 {n} 個進行中的驅力：{drives}；可用 /goal pause|cancel <id> 暫停或取消",
+    "drive {name} has no goal (kind={kind!r}); use /drives for it": "驅力 {name} 沒有目標（kind={kind!r}），請用 /drives",
+    "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "不能對驅力 {name} 執行 {action}：狀態是 {status}，可用的狀態：{allowed}",
+    "no drive eligible to {action} (statuses: {allowed}; give an id)": "沒有可以 {action} 的驅力（狀態：{allowed}；請給 id）",
     "completion rejected: {error}": "無法標為完成：{error}",
     "invalid goal: {error}": "目標無效：{error}",
-    "no such goal: {name}": "沒有這個目標：{name}",
-    "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
-        "這個生態瓶沒有啟用目標，請到驅力設定啟用"
-    ),
-    "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
-        "目標數量已滿：{error}；先暫停或取消一個（/goal list，再 /goal pause|cancel <id>）"
-    ),
+    "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "這個生態瓶沒有啟用有目標的驅力，請到驅力設定啟用",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "驅力數量已滿：{error}；先暫停或取消一個（/goal list，再 /goal pause|cancel <id>）",
     "conflict: {error}; refresh and retry": "衝突：{error}；請重新整理再試",
-    "goal error: {error}": "目標出錯：{error}",
     "Started by {who}": "由{who}開始",
     "Resumed by {who}": "由{who}繼續",
     "Started again by {who}": "由{who}重新開始",

@@ -58,6 +58,7 @@ from kohakuterrarium.session.pearls.texts import (
     changes_between,
     keep_text,
 )
+from kohakuterrarium.utils.file.text_form import read_form
 
 MAX_DATA_BYTES = 64 * 1024
 # A longer list of what somebody else changed is left for the creature to read.
@@ -224,8 +225,7 @@ class CanvasTool(BaseTool):
             file = self._file(call.path, context)
             if file.stat().st_size > self.max_document_bytes:
                 raise ValueError(self._too_large())
-            raw = await asyncio.to_thread(file.read_bytes)
-            text = raw.decode("utf-8-sig").replace("\r\n", "\n")
+            text, _ = await asyncio.to_thread(read_form, file)
         return self._checked(text)
 
     def _checked(self, text: str | None) -> str:

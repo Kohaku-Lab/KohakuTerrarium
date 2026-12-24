@@ -8,6 +8,7 @@ files outside a tool call.
 """
 
 import asyncio
+import contextlib
 import os
 import shlex
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from kohakuterrarium.builtins.plugins.sandbox.confine import (
     confinement_backend,
 )
 from kohakuterrarium.builtins.plugins.sandbox.roots import workspace_roots
+from kohakuterrarium.builtins.tools.files.glob import split_pattern
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     start_process_tree,
     terminate_process_tree,
@@ -43,7 +45,7 @@ from kohakuterrarium.modules.sandbox.profile import (
     current_syscall,
 )
 from kohakuterrarium.modules.tool.base import resolve_tool_path
-from kohakuterrarium.utils.file.path import real_path
+from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
 from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
@@ -71,6 +73,8 @@ NETWORK_URL_ARGS = {
 NETWORK_TOOLS = {"web_search"}
 
 URL_EDGE_CHARS = "".join(map(chr, range(33)))  # C0 controls and space
+
+_CHUNK = 64 * 1024
 
 NETWORK_DENIED = "network access denied"
 HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
@@ -410,9 +414,12 @@ class SandboxPlugin(BasePlugin):
 
     def _check_glob(self, args: dict[str, Any], context: Any, cwd: Path) -> None:
         """Check the tool's actual base and literal pattern prefix."""
-        base = resolve_tool_path(args.get("path", "."), context)
-        self._check_path("glob", base, "read", cwd, literal=True)
-        pattern = str(args.get("pattern", "")).replace("\\", "/")
+        folder, pattern = split_pattern(
+            args.get("path") or ".", str(args.get("pattern", ""))
+        )
+        base = resolve_tool_path(folder, context)
+        self._check_path("glob", base, "read", cwd)
+        pattern = pattern.replace("\\", "/")
         if pattern.startswith("/") or PureWindowsPath(pattern).drive:
             self._violate("fs_read", pattern, "glob: pattern must be relative to path")
             return
@@ -430,7 +437,7 @@ class SandboxPlugin(BasePlugin):
             if not wildcard:
                 prefix.append(part)
         if prefix:
-            self._check_path("glob", base.joinpath(*prefix), "read", cwd, literal=True)
+            self._check_path("glob", base.joinpath(*prefix), "read", cwd)
 
     def _check_path(
         self,
@@ -438,21 +445,17 @@ class SandboxPlugin(BasePlugin):
         path: Path,
         operation: str,
         cwd: Path,
-        *,
-        literal: bool = False,
     ) -> None:
-        for axis, reason in self._path_denials(path, operation, cwd, literal):
+        for axis, reason in self._path_denials(path, operation, cwd):
             self._violate(axis, str(path), f"{tool_name}: {reason}")
 
     def _path_denials(
-        self, path: Path, operation: str, cwd: Path, literal: bool = False
+        self, path: Path, operation: str, cwd: Path
     ) -> list[tuple[str, str]]:
         """Every ``(axis, reason)`` the file policy has against ``path``."""
         axis = "fs_write" if operation == "write" else "fs_read"
         level = getattr(self._profile, axis)
-        resolved = real_path(
-            path if literal else Path(os.path.expandvars(str(path))).expanduser()
-        )
+        resolved = real_path(path)
         writing = axis == "fs_write"
         if (
             writing
@@ -463,7 +466,7 @@ class SandboxPlugin(BasePlugin):
         denials = [
             (axis, "path is denied")
             for denied in self._profile.fs_deny
-            if _is_relative_to(resolved, _resolve(denied, cwd).resolve())
+            if _is_relative_to(resolved, _configured(denied, cwd).resolve())
         ]
         if level == "deny":
             denials.append((axis, f"{axis}=deny"))
@@ -497,7 +500,9 @@ class SandboxPlugin(BasePlugin):
     @staticmethod
     def _under(resolved: Path, roots: tuple[str, ...] | list[str], cwd: Path) -> bool:
         """Whether ``resolved`` lies under any of ``roots``."""
-        return any(_is_relative_to(resolved, _resolve(r, cwd).resolve()) for r in roots)
+        return any(
+            _is_relative_to(resolved, _configured(r, cwd).resolve()) for r in roots
+        )
 
     def _check_network_tool(
         self, tool_name: str, tool: Any, args: dict[str, Any]
@@ -731,29 +736,21 @@ def _paths_from_value(value: Any, operation: str, cwd: Path) -> list[_ToolPath]:
             out.extend(_paths_from_value(item, operation, cwd))
         return out
     text = str(value)
-    if operation == "read" and any(ch in text for ch in "*?["):
-        base = _glob_base(text)
-        return [_ToolPath(_resolve(base, cwd), operation)]
     return [_ToolPath(_resolve(text, cwd), operation)]
 
 
-def _glob_base(pattern: str) -> str:
-    parts = Path(pattern).parts
-    safe: list[str] = []
-    for part in parts:
-        if any(ch in part for ch in "*?["):
-            break
-        safe.append(part)
-    if not safe:
-        return "."
-    return str(Path(*safe))
-
-
 def _resolve(path: str, cwd: Path) -> Path:
-    p = Path(os.path.expandvars(path)).expanduser()
-    if not p.is_absolute():
-        p = cwd / p
-    return p
+    """``path`` as a tool that is given it would open it."""
+    try:
+        found = coerce_fs_path(path)
+    except ValueError:
+        found = Path(path)
+    return found if found.is_absolute() else cwd / found
+
+
+def _configured(path: str, cwd: Path) -> Path:
+    """A path of the options, which may name variables."""
+    return _resolve(os.path.expandvars(path), cwd)
 
 
 def _is_relative_to(path: Path, base: Path) -> bool:
@@ -817,27 +814,49 @@ async def _run_plain_subprocess(
         stderr=asyncio.subprocess.PIPE,
         **spawn_kwargs,
     )
+    stdout, stderr = bytearray(), bytearray()
+    late = False
     try:
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(input_data), timeout=timeout if timeout else None
-        )
+        work = _talk(process, input_data, stdout, stderr)
+        await asyncio.wait_for(work, timeout=timeout if timeout else None)
     except asyncio.CancelledError:
         await terminate_process_tree(process)
         raise
     except asyncio.TimeoutError:
         await terminate_process_tree(process)
-        return {
-            "returncode": 124,
-            "stdout": b"",
-            "stderr": f"Command timed out after {timeout} seconds".encode(),
-            "timed_out": True,
-        }
+        late = True
     if max_output_bytes and len(stdout) + len(stderr) > max_output_bytes:
         stdout = stdout[:max_output_bytes]
         stderr = stderr[: max(0, max_output_bytes - len(stdout))]
     return {
-        "returncode": process.returncode,
-        "stdout": stdout,
-        "stderr": stderr,
-        "timed_out": False,
+        "returncode": 124 if late else process.returncode,
+        "stdout": bytes(stdout),
+        "stderr": bytes(stderr),
+        "timed_out": late,
     }
+
+
+async def _talk(
+    process: asyncio.subprocess.Process,
+    input_data: bytes | None,
+    stdout: bytearray,
+    stderr: bytearray,
+) -> None:
+    """Give the process its input, and take its output until it ends."""
+
+    async def take(stream: asyncio.StreamReader, into: bytearray) -> None:
+        while chunk := await stream.read(_CHUNK):
+            into += chunk
+
+    async def give() -> None:
+        if process.stdin is None:
+            return
+        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+            process.stdin.write(input_data or b"")
+            await process.stdin.drain()
+        process.stdin.close()
+
+    await asyncio.gather(
+        give(), take(process.stdout, stdout), take(process.stderr, stderr)
+    )
+    await process.wait()

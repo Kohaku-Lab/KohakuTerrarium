@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.cli.recipe_terminal import wakes_itself_later
+from kohakuterrarium.cli.task_end import OnlyServers
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -133,6 +134,7 @@ class PipedRun:
     def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
         self._engine = engine
         self._focus = focus
+        self._servers: dict[str, OnlyServers] = {}
         self._notes = {
             member.creature_id: _Notes(member.agent)
             for member in engine.list_creatures()
@@ -175,14 +177,27 @@ class PipedRun:
         return int(notes.failed or bool(unread) or focus.status == "error")
 
     async def _work_done(self) -> None:
-        """Wait out the turns and background jobs of every creature."""
+        """Wait out the turns and background jobs of every creature.
+
+        A server that only waits for requests is not waited for.
+        """
         while True:
             for member in self._engine.list_creatures():
-                await member.agent.wait_until_settled(
-                    on_wait=self._tell_wait, wait_notice_every=_WAIT_NOTICE_S
+                agent = member.agent
+                enough = self._servers.setdefault(
+                    member.creature_id, OnlyServers(agent)
+                )
+                await agent.wait_until_settled(
+                    on_wait=self._tell_wait,
+                    wait_notice_every=_WAIT_NOTICE_S,
+                    enough=enough,
                 )
             await asyncio.sleep(_DELIVERY_S)
-            if all(member.agent.settled for member in self._engine.list_creatures()):
+            if all(
+                member.agent.settled_but_for(self._servers[member.creature_id].jobs)
+                for member in self._engine.list_creatures()
+                if member.creature_id in self._servers
+            ):
                 return
 
     @staticmethod

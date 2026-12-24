@@ -4,6 +4,7 @@ import hashlib
 from difflib import SequenceMatcher, unified_diff
 from typing import Any
 
+from kohakuterrarium.utils.file.closest import not_there
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -55,9 +56,8 @@ def apply_edits(text: str, edits: Any) -> str:
             raise EditError(f"edits[{index}] needs a non-empty 'find' and a 'replace'")
         count = text.count(find)
         if count == 0:
-            raise EditError(
-                f"edits[{index}] 'find' not found; it must match the current text exactly"
-            )
+            why = not_there(text, find, "'find'", "the current text")
+            raise EditError(f"edits[{index}] {why}")
         if count > 1:
             raise EditError(
                 f"edits[{index}] 'find' matches {count} places; add surrounding "

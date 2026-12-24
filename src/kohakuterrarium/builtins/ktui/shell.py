@@ -10,8 +10,9 @@ context for ``needs_engine`` commands.
 """
 
 import asyncio
+import os
 import shutil
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -24,6 +25,7 @@ from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
+from kohakuterrarium.builtins.ktui.frame import ground
 from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
@@ -80,6 +82,19 @@ class Entry:
     @property
     def agent(self) -> Any:
         return self.creature.agent
+
+
+def wide_lines(env: Mapping[str, str]) -> str:
+    """What to do about a terminal that draws lines two columns wide."""
+    if env.get("STY") and not env.get("TMUX"):
+        return say(
+            "GNU screen counts lines and dots as two columns, so nothing stands in its "
+            "place. Put `cjkwidth off` into ~/.screenrc and start screen again."
+        )
+    return say(
+        "This terminal draws lines and dots two columns wide, so nothing stands in its "
+        "place. Set its characters of ambiguous width to narrow."
+    )
 
 
 def _modes() -> list[dict]:
@@ -370,6 +385,7 @@ class KtuiShell(ShellInput):
     ) -> None:
         """Takes the terminal, replays ``resume_events`` or draws the ``saved`` turns into
         the focus view, serves events."""
+        typed = await asyncio.to_thread(ground.ask)
         self.app.start()
         tell(self.app)
         paint(self.app, self.config.theme)
@@ -377,6 +393,8 @@ class KtuiShell(ShellInput):
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
             self._mount()
+            if typed:
+                self.composer.update(value=typed)
             self.mounted.set()
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
@@ -386,6 +404,9 @@ class KtuiShell(ShellInput):
                 for entry in self.entries.values():
                     entry.output.show_open()
                     self.tell_config_notes(entry)
+            if ground.draws_lines_wide():
+                note = wide_lines(os.environ)
+                self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())

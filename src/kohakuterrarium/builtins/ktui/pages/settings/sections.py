@@ -362,7 +362,7 @@ def _look(source: Source, entry: "Entry") -> Reading:
             choice = Choice(name, tuple(options), now, option_name(name, now))
             row = Row(item["label"], about, choice=choice)
         rows.append(row)
-    return Reading(source.shell.config.theme, rows)
+    return Reading(option_name("theme", source.shell.config.theme), rows)
 
 
 # -- read only ----------------------------------------------------------

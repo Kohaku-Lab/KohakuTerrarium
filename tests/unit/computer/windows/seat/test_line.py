@@ -120,8 +120,15 @@ async def test_quit_ends_it_and_a_program_outside_the_seat_is_not_believed(name)
         await hand.ask("quit")
         await hand.ask("where")
     await hand.close()
-    with pytest.raises(FileNotFoundError):
-        await line.SeatLine.open(sessions.own_session())
+    # Its process may take a moment to end.
+    for _ in range(100):
+        try:
+            late = await line.SeatLine.open(sessions.own_session())
+        except FileNotFoundError:
+            return
+        await late.close()
+        await asyncio.sleep(0.05)
+    pytest.fail("it still answers")
 
 
 async def test_a_caller_that_left_before_it_was_heard_does_not_end_the_server():

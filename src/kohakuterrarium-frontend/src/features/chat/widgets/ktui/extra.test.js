@@ -47,7 +47,7 @@ describe("kt.ui html", () => {
     })
     await flushPromises()
     const frame = w.find('[data-test="app-frame-iframe"]')
-    expect(frame.attributes("sandbox")).toBe("allow-scripts allow-forms")
+    expect(frame.attributes("sandbox")).toBe("allow-scripts allow-forms allow-downloads")
     const srcdoc = frame.attributes("srcdoc")
     expect(srcdoc).toContain("connect-src 'none'")
     expect(srcdoc).not.toContain("https://")

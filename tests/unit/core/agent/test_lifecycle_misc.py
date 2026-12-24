@@ -410,7 +410,7 @@ class TestCompactOverflowRescue:
         )
         a.controller = types.SimpleNamespace(
             registry=Registry(),
-            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
+            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced),
         )
         assert await a._compact_overflow_rescue() == spliced
         assert waited == [True]

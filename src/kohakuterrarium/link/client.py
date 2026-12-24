@@ -77,10 +77,11 @@ person watches it in KT and can write to you there.
     kt-link ask user "The login is repaired" --show fix.diff --show new.png \\
         --yes "I merge it" --undo "git revert"
   --show takes a file or picture of yours, a link or a pearl, --text says more, --until
-  when it is too late, --undo how to take it back once it is done, --ran a command that
-  proves it. It prints an id and ends at once:
+  when it is too late, --undo the command that reverses it after a yes (leave it out when
+  there is none), --ran a command that proves it. It prints an id and ends at once:
   go on with the rest. The card stays open until they answer, which comes through
-  `kt-link wait`, with remarks on lines and pictures. Changed as they said, hand in the
+  `kt-link wait`, with remarks on lines and pictures. Remarks alone are no yes and no
+  choice: change your files as they say, with your own tools as always, and hand in the
   next version with `--id ID`. If they answered in a message, end the card with
   `--id ID --close "what they said"`.
 - Each creature works in a folder of its own, not in yours: ask it about its files.
@@ -828,13 +829,15 @@ def _ask_user(args: argparse.Namespace, said: dict[str, Any]) -> None:
         return
     for name in too_large:
         _note(f"{name} is too large to send; the user sees only its name.")
-    until = time.time() + (args.seconds or 0.0)
-    if _print_answer(args, place, data, asked, until):
-        return
-    told = f"Asked, id {asked}. The answer comes through `kt-link wait`."
-    print(json.dumps(sent) if args.json else as_typed(told))
-    _warn_if_deaf(place)
-    if args.seconds:
+    # Said before the waiting: the shell tool of an agent may cut that short.
+    told = (
+        f"Asked, id {asked}. An answer after this command comes through `kt-link wait`."
+    )
+    print(json.dumps(sent) if args.json else as_typed(told), flush=True)
+    if not args.seconds:
+        _warn_if_deaf(place)
+    elif not _print_answer(args, place, data, asked, time.time() + args.seconds):
+        _note("No answer yet; the card stays open.")
         raise SystemExit(3)
 
 
@@ -1095,7 +1098,7 @@ def _parser() -> argparse.ArgumentParser:
         card.add_argument(name, action="append", default=[], help=about)
     for name, about in (
         ("--yes", "what a yes means"),
-        ("--undo", "how to take it back once it is done"),
+        ("--undo", "the command that reverses it after a yes"),
         ("--until", "when it is too late"),
         ("--id", "question this is the next version of"),
         ("--close", "what the user said to it elsewhere; ends --id"),

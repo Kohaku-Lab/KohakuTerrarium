@@ -5,10 +5,12 @@ the service's own records.
 """
 
 import asyncio
+import contextlib
 import json
 from pathlib import Path
 
 import pytest
+from websockets.exceptions import ConnectionClosed
 
 from tests.e2e._lab_harness import (
     OP_TIMEOUT,
@@ -39,7 +41,9 @@ def _write_cfg(root: Path, name: str) -> Path:
 
 async def _drain_chat(ws, message: str, *, idle: float = 3.0, hard: float = 20.0):
     """Send one chat turn; return (text, frames)."""
-    await ws.send(json.dumps({"type": "input", "content": message}))
+    # A refusal closes the socket by itself; what it said still waits to be read.
+    with contextlib.suppress(ConnectionClosed):
+        await ws.send(json.dumps({"type": "input", "content": message}))
     chunks: list[str] = []
     frames: list[dict] = []
     loop = asyncio.get_event_loop()
@@ -47,7 +51,7 @@ async def _drain_chat(ws, message: str, *, idle: float = 3.0, hard: float = 20.0
     while loop.time() < deadline:
         try:
             raw = await asyncio.wait_for(ws.recv(), timeout=idle)
-        except asyncio.TimeoutError:
+        except (asyncio.TimeoutError, ConnectionClosed):
             break
         try:
             frame = json.loads(raw)

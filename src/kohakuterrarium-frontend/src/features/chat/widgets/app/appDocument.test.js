@@ -261,7 +261,7 @@ describe("kt.app frame document", () => {
       init: { widgetId: "w", state: { n: 1 } },
     })
     expect(page).toContain(
-      '<iframe id="app" title="Plan &lt;b>" sandbox="allow-scripts allow-forms"',
+      '<iframe id="app" title="Plan &lt;b>" sandbox="allow-scripts allow-forms allow-downloads"',
     )
     expect(page).not.toContain("allow-same-origin")
     expect(page.split("<iframe")[0]).not.toContain("Content-Security-Policy")

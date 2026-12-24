@@ -7,6 +7,7 @@ but are marked so the persistence hook does not broadcast them again.
 
 import asyncio
 import time
+from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -104,6 +105,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         # while messages waited for them; both until they subscribe again.
         self._not_yet: set[Key] = set()
         self._ended: set[Key] = set()
+        # How often each peer subscribed: an answer from before the last time is old.
+        self._times: Counter[Key] = Counter()
         # The peer and own graph that what waits goes by instead: the only graph that
         # heard it was resumed elsewhere, or the own one merged or split.
         self._moved: dict[Key, tuple[str, str]] = {}
@@ -262,7 +265,9 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         if key in self._ended:
             return Delivery.LOST
         if key in self._not_yet:
-            if await self._is_awaited(key, booked=True) is not False:
+            times = self._times[key]
+            awaited = await self._is_awaited(key, booked=True)
+            if awaited is not False or times != self._times[key]:
                 forward.doubted_at = None
             elif forward.doubted_at is None:
                 forward.doubted_at = time.monotonic()
@@ -287,6 +292,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         """
         (peer, graph_id), channel = place, key[2]
         where = {"graph_id": graph_id, "channel": channel}
+        subscriber = (peer, graph_id, channel)
+        times = self._times[subscriber]
         try:
             answer = await self._ask_hears(peer, where) if forward.waited else {}
             if "error" not in answer:
@@ -305,11 +312,13 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if "error" not in answer:
                 return Delivery.ARRIVED
             if error_kind(answer) == _NOT_YET:
-                self._not_yet.add(key)
+                if times == self._times[subscriber]:
+                    self._not_yet.add(key)
                 return self._wait(forward)
             reason = str(answer["error"])
             if error_kind(answer) == "not_found":
-                if await self._is_awaited(key, booked=False):
+                awaited = await self._is_awaited(key, booked=False)
+                if awaited or times != self._times[subscriber]:
                     return self._wait(forward)
                 self._unsubscribe(peer, graph_id, channel)
         logger.warning(
@@ -612,6 +621,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 channel = msg.body["channel"]
                 self._subs.setdefault((graph_id, channel), set()).add(msg.sender_node)
                 subscriber = (msg.sender_node, graph_id, channel)
+                self._times[subscriber] += 1
                 self._not_yet.discard(subscriber)
                 self._ended.discard(subscriber)
                 self._moved.pop(subscriber, None)

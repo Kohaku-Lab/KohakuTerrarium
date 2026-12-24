@@ -111,7 +111,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 模型使用。见 [guides/browser](../guides/browser.md)。
 
 **`browser_navigate`**：打开 URL，或后退、前进、重新加载。返回一行头部信息
-（标签页 id 与 URL）以及带 ref 的页面文字；页面超过 8000 个字符时只列可交互元素。被网络策略拒绝的 URL 会返回
+（标签页 id 与 URL）以及带 ref 的页面文字；页面超过 8000 个字符时显示打开的对话框、主要内容的开头和控件。PDF 会逐页显示文字。被网络策略拒绝的 URL 会返回
 写明原因的错误。
 
 - 参数：`url`（http 或 https）、`action`（默认 `goto`，以及 `back`、`forward`、
@@ -121,13 +121,13 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 返回当前页面，ref 标在可交互元素、frame、对话框、表格、行、article 和有名称的容器上，frame 的 origin 与页面不同时写在它那一行，隐藏文字被丢弃，密码与密钥值被遮蔽，长度上限为插件的
 `snapshot_max_chars`。没有浏览器在运行时会启动它。
 
-- 参数：`ref`（单个子树）、`depth`（0 表示不限）、`query`（匹配的行及其祖先）、
-  `interactive`（只看控件）、`boxes`（以视口像素表示的元素位置）。
+- 参数：`ref`（单个子树）、`depth`（0 表示不限）、`query`（匹配的行及其祖先，标题带出它下面的内容）、
+  `interactive`（只看控件）、`start`（从第几行开始）、`boxes`（以视口像素表示的元素位置）。
 
 **`browser_act`**：在一个标签页上按顺序执行一批动作，遇到第一个失败即停止。
-每个动作返回一行状态，并附上页面变化（新增或改变的行、标为 `(moved)` 的元素、
+每个动作返回一行状态，并附上页面变化（新增或改变的行、消失的部分、标为 `(moved)` 的元素、
 导航、新开的标签页及其文字、对话框、下载、被拦截的请求）；载入了新页面、或变化会隐藏的比显示的多时，改为显示整个页面。导向被拦截页面的动作会报告为失败并结束这批动作；卡住的动作（默认超过 60 秒）也会结束这批动作。动作数量不限，一批最多执行 10 分钟。
-`click`、`hover`、`drag` 也接受视口坐标（`x` / `y`、`to_x` / `to_y`）；
+`click`、`hover`、`drag`、`scroll`、`upload` 也接受视口坐标（`x` / `y`、`to_x` / `to_y`）；
 非空的 `ref` 优先于坐标。
 
 - 参数：`actions`（动作对象列表：`click`、`type`、`select`、`check`、
@@ -148,10 +148,10 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   `close_browser`）、`tab`（用于 `select` / `close`）、`url`（用于 `new`）。
 
 **`browser_eval`**：在页面中运行一段 JavaScript 表达式或函数，可选地传入一个
-元素，返回其 JSON 结果（在 10000 字符处截断）。脚本以页面的权限运行：它能看到页面持有的一切，包括
+元素，返回其 JSON 结果（在 10000 字符处截断；`path` 把完整结果写入文件）。脚本以页面的权限运行：它能看到页面持有的一切，包括
 已输入的密钥，还能修改页面，并经由浏览器的代理发出请求。想在没有它的情况下使用插件，就关掉这个工具（`/module disable browser_eval`）。
 
-- 参数：`expression`、`ref`。
+- 参数：`expression`、`ref`、`path`。
 
 
 ### Provider-native 媒体

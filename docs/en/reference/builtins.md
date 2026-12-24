@@ -145,7 +145,8 @@ meaning not given, for models that must fill in every argument. See
 
 **`browser_navigate`**: Open a URL, or go back, forward or reload. Returns a
 header line (tab id and URL) and the page text with refs; a page longer than
-8000 characters shows only its interactive elements.
+8000 characters shows its open dialogs, the beginning of its main part and its
+controls. A PDF shows its text by pages.
 A URL the network policy refuses is an error naming the reason.
 
 - Args: `url` (http or https), `action` (`goto` default, `back`, `forward`,
@@ -160,17 +161,18 @@ values redacted, capped at the plugin's `snapshot_max_chars`. Starts the
 browser when none is running.
 
 - Args: `ref` (one subtree), `depth` (0 = no limit), `query` (matching lines with their
-  ancestors), `interactive` (controls only), `boxes` (element positions in
+  ancestors, a heading with the part under it), `interactive` (controls only),
+  `start` (the line to begin at), `boxes` (element positions in
   viewport pixels).
 
 **`browser_act`**: Run an ordered batch of actions on one tab, stopping at the
 first failure. Returns one status line per action and the page delta (lines
-added or changed, elements marked `(moved)`, navigation, tabs opened with
+added or changed, what is gone, elements marked `(moved)`, navigation, tabs opened with
 their text, dialogs, downloads, blocked requests), or the whole page when it
 loaded a new one or the delta would hide more than it shows. An action that
 led to a blocked page is reported as failed and ends the batch, and so does one
 that hangs (60 s by default). A batch has any number of actions and runs for at
-most 10 minutes. `click`, `hover` and `drag` also take viewport coordinates
+most 10 minutes. `click`, `hover`, `drag`, `scroll` and `upload` also take viewport coordinates
 (`x` / `y`, `to_x` / `to_y`); a non-empty `ref` wins over them.
 
 - Args: `actions` (list of action objects: `open`, `click`, `type`, `select`, `check`,
@@ -195,12 +197,12 @@ beyond that is refused.
 
 **`browser_eval`**: Run a JavaScript expression or function in the page,
 optionally receiving one element, and return its JSON result (cut at 10000
-characters). The script runs with the page's privileges: it sees what the
+characters; `path` writes all of it to a file). The script runs with the page's privileges: it sees what the
 page holds, typed secrets included, can change the page and can send requests
 through the browser's proxy. To run the plugin without it, turn the tool off
 (`/module disable browser_eval`).
 
-- Args: `expression`, `ref`.
+- Args: `expression`, `ref`, `path`.
 
 
 ### Provider-native media
