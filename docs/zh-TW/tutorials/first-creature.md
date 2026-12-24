@@ -161,6 +161,7 @@ kt run creatures/my-swe --mode cli
 
 ## 接下來讀什麼
 
+- [它收到了訊息，為什麼群組裡沒有回音？](thinking-in-modules.md)：讓一隻生物待在群組裡，每則訊息都讀，但不必每則都回。
 - [生物](../guides/creatures.md)：在脈絡中理解每個設定欄位。
 - [Configuration reference](../guides/configuration.md)：精確的 schema 與繼承規則。
 - [First custom tool](first-custom-tool.md)：當 `builtin` 不夠用時該怎麼做。
