@@ -13,6 +13,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from kohakuterrarium.launcher.feeds import current_py_abi_tag
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.paths import (
     active_pointer_path,
@@ -22,6 +23,7 @@ from kohakuterrarium.launcher.paths import (
     version_dir,
     versions_dir,
 )
+from kohakuterrarium.launcher.versions import version_key
 
 
 class TreeOpError(RuntimeError):
@@ -156,6 +158,22 @@ def read_manifest(version_root: Path) -> dict:
     return raw if isinstance(raw, dict) else {}
 
 
+def runs_here(version_root: Path) -> bool:
+    """Whether a release was built for this Python, or does not say for which."""
+    return read_manifest(version_root).get("py_abi") in (None, current_py_abi_tag())
+
+
+def runnable_versions() -> list[ActivePointer]:
+    """The installed versions this Python can run, newest install first."""
+    return [p for p in list_installed_versions() if runs_here(version_dir(p.version))]
+
+
+def highest_runnable() -> ActivePointer | None:
+    """The installed release with the highest version that this Python can run."""
+    rank = lambda pointer: version_key(pointer.version) or ()
+    return max(runnable_versions(), key=rank, default=None)
+
+
 def _read_version_manifest(version_root: Path) -> ActivePointer | None:
     raw = read_manifest(version_root)
     if not raw:
@@ -233,7 +251,7 @@ def gc_old_versions(*, keep: int, always_keep: set[str]) -> list[str]:
 
 
 def revert_active_pointer() -> ActivePointer:
-    """Find the latest non-active version and point at it.
+    """Find the latest non-active version that runs here and point at it.
 
     Returns the new pointer. Raises :class:`TreeOpError` when there's
     no candidate (only the active version is installed, or none at all).
@@ -241,7 +259,7 @@ def revert_active_pointer() -> ActivePointer:
     current = read_active_pointer()
     candidates = [
         p
-        for p in list_installed_versions()
+        for p in runnable_versions()
         if p.version != (current.version if current else None)
     ]
     if not candidates:
@@ -277,6 +295,9 @@ __all__ = [
     "remove_partial",
     "sweep_stale_partials",
     "list_installed_versions",
+    "runnable_versions",
+    "highest_runnable",
+    "runs_here",
     "smoke_test_tree",
     "gc_old_versions",
     "revert_active_pointer",

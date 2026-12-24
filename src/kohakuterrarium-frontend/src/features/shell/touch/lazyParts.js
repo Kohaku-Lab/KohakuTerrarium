@@ -24,6 +24,8 @@ export const NewSessionSheet = lazySheet(
   () => import("@/features/shell/newSession/touch/NewSessionSheet.vue"),
 )
 export const TouchSession = lazyPart(() => import("@/features/session/touch/TouchSession.vue"))
+/** Every project, behind a row of the first page. */
+export const RailProjects = lazyPart(() => import("@/features/shell/rail/RailProjects.vue"))
 /** A question that is no tool approval, in its usual form. */
 export const UIEventBlock = lazyPart(() => import("@/features/chat/message/UIEventBlock.vue"))
 

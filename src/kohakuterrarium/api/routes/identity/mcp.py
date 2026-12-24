@@ -3,11 +3,13 @@
 import asyncio
 import time
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.errors import MCPError
 from kohakuterrarium.mcp.client import (
     DEFAULT_MCP_CONNECT_TIMEOUT,
@@ -31,6 +33,8 @@ leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 router = APIRouter()
 
 _PROBE_GRACE_SECONDS = 5.0
+# The fields of a server that never hold a key.
+_WITHOUT_KEYS = ("name", "transport", "command", "connect_timeout", "probe_timeout")
 
 
 class MCPServerEdit(MCPServerPatch):
@@ -61,12 +65,14 @@ class CreatureRef(BaseModel):
 
 
 @router.get("/mcp")
-async def list_mcp_servers():
+async def list_mcp_servers(paths: HostPaths = Depends(get_host_paths)):
     """Return all registered MCP server configurations.
 
     ``probe_timeout`` on each row is the longest its test route can take, in seconds.
+    An account that is no administrator's gets them without what signs in to them.
     """
-    return {"servers": [_row(server) for server in load_servers()]}
+    rows = [_row(server) for server in load_servers()]
+    return {"servers": rows if paths.everything else [_without_keys(r) for r in rows]}
 
 
 @router.post("/mcp", dependencies=[Depends(verify_admin_token)])
@@ -185,6 +191,17 @@ async def _probe_server(server: dict[str, Any]) -> dict[str, Any]:
 def _row(server: dict[str, Any]) -> dict[str, Any]:
     """A server as the list shows it."""
     return {**server, "probe_timeout": _probe_limit(server)}
+
+
+def _without_keys(row: dict[str, Any]) -> dict[str, Any]:
+    """A row without the fields that may hold a key; of the address the host stays."""
+    try:
+        address = urlsplit(str(row.get("url") or ""))
+    except ValueError:
+        address = urlsplit("")
+    host = address.netloc.rpartition("@")[2]
+    shown = {key: row[key] for key in _WITHOUT_KEYS if key in row}
+    return {**shown, "url": f"{address.scheme}://{host}" if host else ""}
 
 
 def _probe_timeout(server: dict[str, Any]) -> float:

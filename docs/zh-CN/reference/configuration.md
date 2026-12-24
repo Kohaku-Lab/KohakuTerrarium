@@ -475,7 +475,7 @@ subagents:
 
 模板变量 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
-来源的回合失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
+来源的回合失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行，除非它一句话也没说就结束了：那时这行会说明这一点。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
 
 简写：裸字符串等同于 `{to: <str>, with_content: true}`：
 

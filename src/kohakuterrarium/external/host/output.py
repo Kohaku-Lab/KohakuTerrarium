@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.parsing import TextEvent
 from kohakuterrarium.parsing.events import AssistantImageEvent
@@ -37,7 +38,7 @@ class HostOutputMixin:
     creature: Any
 
     def _init_output_state(self) -> None:
-        self._turn_text: list[str] = []
+        self._turn_text = SpokenText()
         self._thoughts: list[str] = []
         self._turn_end_reason: str | None = None
         # What the harness said went wrong in the current turn.
@@ -46,8 +47,8 @@ class HostOutputMixin:
 
     @property
     def turn_text(self) -> str:
-        """Text emitted so far in the current turn."""
-        return "".join(self._turn_text)
+        """Text emitted so far in the current turn, a paragraph between messages."""
+        return self._turn_text.text
 
     @property
     def turn_end_reason(self) -> str | None:
@@ -55,7 +56,7 @@ class HostOutputMixin:
         return self._turn_end_reason
 
     def _begin_turn(self) -> None:
-        self._turn_text = []
+        self._turn_text = SpokenText()
         self._thoughts = []
         self._turn_end_reason = None
         self.turn_error = ""
@@ -89,7 +90,7 @@ class HostOutputMixin:
         if not chunk or self._ended("emit_text"):
             return
         await self._flush_thoughts()
-        self._turn_text.append(chunk)
+        self._turn_text.add(chunk)
         await self.creature.output_router.route(TextEvent(text=chunk))
 
     async def emit_thought(self, chunk: str) -> None:
@@ -147,6 +148,7 @@ class HostOutputMixin:
             return
         await self._flush_thoughts()
         await self.creature._flush_output()
+        self._turn_text.note(kind)
         name = str(payload.get("name") or "tool")
         job_id = f"{name}_{payload.get('id') or uuid.uuid4().hex[:8]}"
         _, label = make_job_label(job_id)

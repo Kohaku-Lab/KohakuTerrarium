@@ -205,6 +205,11 @@ def _target(url: str, path: Path | None, place: MediaPlace | None) -> str:
     return server + url if url.startswith("/") else url
 
 
+def link_of(url: str, place: MediaPlace | None) -> str:
+    """What opening a file of the session opens."""
+    return _target(url, media_path(url, place), place)
+
+
 def image_cell(
     url: str,
     name: str = "",

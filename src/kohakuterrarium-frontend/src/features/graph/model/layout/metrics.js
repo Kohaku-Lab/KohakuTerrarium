@@ -52,6 +52,8 @@ export function segmentHitsBox([a, b], box, inset = 3) {
   const x1 = box.x + box.width - inset
   const y1 = box.y + box.height - inset
   if (x1 <= x0 || y1 <= y0) return false
+  if ((a.x < x0 && b.x < x0) || (a.x > x1 && b.x > x1)) return false
+  if ((a.y < y0 && b.y < y0) || (a.y > y1 && b.y > y1)) return false
   // Liang–Barsky clip against the rectangle.
   let t0 = 0
   let t1 = 1

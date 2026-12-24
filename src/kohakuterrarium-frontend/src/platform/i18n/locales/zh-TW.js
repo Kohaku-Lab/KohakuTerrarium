@@ -242,6 +242,11 @@ export default {
   "software.build": "建置 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.reinstall": "新版本 {version} 需要重新安裝",
+  "software.reinstall.how":
+    "它需要更新的 Python，而更新無法帶來 Python。請從網站直接安裝在現有的 KT 上面；工作階段、設定和套件都會保留。",
+  "software.status.container":
+    "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
   "software.status.unmanaged":
     "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",
@@ -596,6 +601,7 @@ export default {
   "app.loading": "正在載入應用程式…",
   "app.scriptError": "應用程式發生錯誤：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "無法從 {host} 載入：頁面沒有網路，只能用已知的主機。",
   "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
   "app.openLinkTitle": "開啟應用程式中的連結？",

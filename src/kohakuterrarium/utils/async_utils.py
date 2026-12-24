@@ -15,6 +15,21 @@ async def let_loop_run() -> None:
         await asyncio.sleep(0)
 
 
+async def end_tasks(*tasks: asyncio.Future[Any]) -> None:
+    """Cancel ``tasks`` and wait until they have ended; how they ended is not told.
+
+    A cancellation of the caller arrives here as it was sent. ``gather`` would raise one
+    of its own, and the cancel scope of a request or a socket then does not know it.
+    """
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.wait(tasks)
+    for task in tasks:
+        if not task.cancelled():
+            task.exception()
+
+
 async def cancel_tasks(tasks: set[asyncio.Task[Any]]) -> None:
     """Cancel and join a mutable set of owned tasks, then clear it."""
     pending = tuple(tasks)

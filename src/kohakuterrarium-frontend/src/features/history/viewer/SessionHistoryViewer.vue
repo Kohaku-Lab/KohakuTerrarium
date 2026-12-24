@@ -71,6 +71,7 @@ import { provideScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import ReadingChat from "@/features/history/viewer/touch/ReadingChat.vue"
+import { provideQuestionHost } from "@/features/questions/questionHost"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -85,6 +86,7 @@ import { openImageLightbox } from "@/platform/links/imageLightbox"
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const detail = useSessionDetailStore()
+provideQuestionHost({ reading: true })
 
 const sessionName = computed(() => detail.name)
 const title = inject(SAVED_SESSION_TITLE, "")

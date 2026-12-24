@@ -114,14 +114,23 @@ class Desk:
 
     # The book
 
-    def tell(self, text: str, files: list[str]) -> Outcome:
-        text = without_marks(text)
-        if not (text or files):
-            return Outcome("A result is told in words, without a sticker.", failed=True)
+    def ask(self, text: str) -> None:
+        """Ring with a question that stands in its own session; the chat apps get it too."""
+        self._ring(text, [])
+        self._changed()
+
+    def _ring(self, text: str, files: list[str]) -> dict[str, Any]:
         result = self._folder.results.add(
             text, now=self._now(), settings=self._gem.settings, files=files
         )
         self.places.told(result)
+        return result
+
+    def tell(self, text: str, files: list[str]) -> Outcome:
+        text = without_marks(text)
+        if not (text or files):
+            return Outcome("A result is told in words, without a sticker.", failed=True)
+        result = self._ring(text, files)
         when = ""
         if result["ring_at"] > self._now():
             zone = zone_of(self._gem.settings.timezone)

@@ -79,6 +79,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the web interface.
 - [Rich CLI](cli-multi-creature.md): the older inline front end.
 - [Canvas](canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
+- [Proposals](proposals.md): answer what creatures ask, look at what they hand in and say what to change.
 - [Stickers](stickers.md): send them, let a Gems answer with one, and make a pack of your own.
 - [Chat widgets](chat-widgets.md): inline UI, how a creature uses `canvas`, and widget renderers for packages.
 

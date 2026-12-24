@@ -4,6 +4,13 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
   pearlsAPI: { version: vi.fn(), blob: vi.fn() },
 }))
 
+vi.mock("@/platform/api/workspaceFiles", async (original) => ({
+  ...(await original()),
+  readWorkspaceImage: vi.fn(),
+}))
+
+import { readWorkspaceImage } from "@/platform/api/workspaceFiles"
+
 import { pearlFile } from "./pearlFile"
 import { pearlsAPI } from "./pearlsApi"
 
@@ -30,6 +37,33 @@ describe("pearlFile", () => {
     expect(text).toContain('"state":{"tab":2}')
     expect(text).toContain("script-src 'unsafe-inline' https://esm.sh")
     expect(text.endsWith("<h1>Sales</h1>")).toBe(true)
+  })
+
+  it("puts the pictures a page names into its file, as far as they can be read", async () => {
+    pearlsAPI.version.mockResolvedValue({
+      title: "Photos",
+      html: '<img src="shown.png"><img src="lake.png"><img src="gone.png">',
+    })
+    readWorkspaceImage.mockImplementation(async (_, path) => {
+      if (path === "gone.png") throw new Error("missing")
+      return new Blob(["x"], { type: "image/png" })
+    })
+    const from = { session: "g1", creature: "running" }
+    const { blob } = await pearlFile(
+      pearl("page"),
+      { version_id: "v1" },
+      {
+        from,
+        shown: { "shown.png": "data:image/png;base64,AA" },
+      },
+    )
+    expect(readWorkspaceImage.mock.calls).toEqual([
+      [from, "lake.png"],
+      [from, "gone.png"],
+    ])
+    expect(await blob.text()).toContain(
+      '"files":{"shown.png":"data:image/png;base64,AA","lake.png":"data:image/png;base64,eA=="}',
+    )
   })
 
   it("takes every other kind as it was kept", async () => {

@@ -309,6 +309,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT {version}은(는) 전용 설치 프로그램으로 설치되지 않아 스스로 업데이트하지 않습니다.",
         "KT {version} wurde nicht mit dem eigenen Installer installiert und aktualisiert sich deshalb nicht selbst.",
     ),
+    "KT runs in a container here. To update it, get the new image and make "
+    "the container again with the same volume, which holds the data.": (
+        "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
+        "KT 在容器里运行。更新时请获取新的镜像，再用原来的卷重新创建容器，数据就在这个卷里。",
+        "KT はコンテナの中で動いています。更新するには新しいイメージを取得し、データが入っている同じボリュームでコンテナを作り直してください。",
+        "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
+        "KT läuft hier in einem Container. Zum Aktualisieren hole das neue Image und lege den Container mit demselben Volume neu an, in dem die Daten liegen.",
+    ),
     "Update it the way you installed it:": (
         "請用當初安裝的方式更新：",
         "请用当初安装的方式更新：",

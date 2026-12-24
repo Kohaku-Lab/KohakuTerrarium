@@ -20,6 +20,7 @@ from kohakuterrarium.core.compact.shown import writer_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import as_card, left_open
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -144,6 +145,8 @@ class RichCLIOutput(BaseOutputModule):
                 )
             case "resume_batch":
                 await self.on_resume(event.payload.get("events", []))
+            case "ask_text" | "selection" if (card := as_card(event)) is not None:
+                self._render_card(card)
             case "ask_text" | "confirm" | "selection":
                 self._open_bus_overlay(event)
                 self._refresh_attention()
@@ -184,6 +187,9 @@ class RichCLIOutput(BaseOutputModule):
             self._kt_ui.on_widget(event)
             if self.app is not None:
                 self.app._invalidate()
+            return
+        if left_open(event):
+            self.on_supersede(event.update_target)
             return
         await render_widget_as_legacy(self, event)
 

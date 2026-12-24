@@ -54,9 +54,11 @@ import api from "@/platform/api/api"
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
 
-import { createAppBridge, NOT_SENT } from "./appBridge.js"
+import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
 import { buildSrcdoc, buildTabPage, readTheme } from "./appDocument.js"
+import { createPagePictures } from "./page/pagePictures.js"
 
 const CHAT_MAX_VH = 70
 const MAX_FAILURES = 50
@@ -89,7 +91,7 @@ const srcdoc = ref(null)
 const sourceHtml = ref(null)
 const frameKey = ref(0)
 const loadError = ref("")
-// The different script errors of the running document, `{message, line}`.
+// The different errors of the running document, `{message, line, from}`; `from` is a host that nothing loads from.
 const failures = ref([])
 const errorNote = computed(() => (props.host?.pageErrors?.told() ? t("app.errorTold") : ""))
 // How many of them the user has put away.
@@ -140,17 +142,20 @@ function setDocument(html) {
   srcdoc.value = srcdocFor(html, initPayload(), props.pointable)
 }
 
+// What the page may ask for: pictures it names itself, in its text or its data.
+const pictures = createPagePictures(useMediaResolver(), (name) => `${sourceHtml.value}${JSON.stringify(spec.value.data ?? "")}`.includes(name))
+
 const bridge = createAppBridge({
   getFrame: () => frame.value,
   getWidget: () => props.widget,
   host: props.host,
   getInit: initPayload,
-  onError: (message, line, sent) => {
+  onError: (message, line, sent, from) => {
     // The line above the page says it in the user's words.
     if (message === NOT_SENT && (props.host?.awayAt || props.host?.wake)) return
     props.host?.pageErrors?.failed({ message, line, sent })
-    const known = failures.value.some((one) => one.message === message && one.line === line)
-    if (!known && failures.value.length < MAX_FAILURES) failures.value.push({ message, line })
+    if (message === NEEDS_CLICK) return
+    showFailure({ message, line, from })
   },
   onUnsent: () => {
     unsent.value = true
@@ -158,6 +163,7 @@ const bridge = createAppBridge({
   onResize: (h) => {
     height.value = Math.max(80, Math.ceil(h))
   },
+  getPicture,
   onPointed: (place) => {
     if (props.pointing) emit("pointed", place)
   },
@@ -171,7 +177,26 @@ const bridge = createAppBridge({
   },
 })
 
-function failureText({ message, line }) {
+function showFailure(failure) {
+  const known = failures.value.some((one) => one.message === failure.message && one.line === failure.line)
+  if (!known && failures.value.length < MAX_FAILURES) failures.value.push(failure)
+}
+
+// The creature is told of a picture that it named wrongly; the user also of one that cannot be read now.
+async function getPicture(path) {
+  try {
+    return await pictures.get(path)
+  } catch (error) {
+    const gone = ["missing", "outside", "unnamed"].includes(error.code)
+    const message = gone ? `${path}: ${error.message}` : error.userText
+    if (gone) props.host?.pageErrors?.failed({ message, line: 0, sent: false })
+    if (message) showFailure({ message, line: 0 })
+    throw error
+  }
+}
+
+function failureText({ message, line, from }) {
+  if (from) return t("app.notLoaded", { host: from })
   const text = message.replace(/^Uncaught (?:\(in promise\) )?/, "")
   return line ? t("app.errorAtLine", { line, message: text }) : text
 }
@@ -257,7 +282,7 @@ function onKeydown(event) {
 
 function openInTab() {
   if (sourceHtml.value === null) return
-  const init = { ...initPayload(), viewport: { width: 0, height: 0, mode: "tab" } }
+  const init = { ...initPayload(), viewport: { width: 0, height: 0, mode: "tab" }, files: pictures.loaded }
   const page = buildTabPage({ srcdoc: srcdocFor(sourceHtml.value, init), title: appTitle.value, init })
   if (inEditor()) return tellEditor("show-html", { title: appTitle.value, html: page })
   const url = URL.createObjectURL(new Blob([page], { type: "text/html" }))
@@ -332,7 +357,7 @@ watch(viewport, (next, prev) => {
   if (JSON.stringify(next) !== JSON.stringify(prev)) bridge.notify("kt/viewport", next)
 })
 
-defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
+defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload, pictures: pictures.loaded })
 </script>
 
 <style scoped>

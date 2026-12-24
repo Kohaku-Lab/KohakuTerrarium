@@ -13,6 +13,7 @@
       </span>
     </div>
 
+    <LimitedCodeNote class="m-3 mb-0" />
     <RefusalLine v-if="refusal" :refusal="refusal" :mode="mode" />
 
     <!-- Per-kind form body -->
@@ -45,6 +46,7 @@ import { computed } from "vue"
 
 import MonacoEditor from "@/features/studio/code/MonacoEditor.vue"
 import IoForm from "@/features/studio/module/IoForm.vue"
+import LimitedCodeNote from "@/features/studio/common/LimitedCodeNote.vue"
 import ModeToggle from "@/features/studio/module/ModeToggle.vue"
 import PluginForm from "@/features/studio/module/PluginForm.vue"
 import RefusalLine from "@/features/studio/common/RefusalLine.vue"

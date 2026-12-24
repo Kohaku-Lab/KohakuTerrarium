@@ -87,6 +87,7 @@ useTyping({ el: rootEl, size: canvasSize, open: keyboard.isOpen, getViewport, se
 let resizeObserver = null
 let refitTimer = null
 onMounted(() => {
+  if (rootEl.value && !keyboard.isOpen.value) props.view.setViewportSize(rootEl.value.clientWidth, rootEl.value.clientHeight)
   if (typeof ResizeObserver === "undefined" || !rootEl.value) return
   resizeObserver = new ResizeObserver(([entry]) => {
     canvasSize.value = { width: entry.contentRect.width, height: entry.contentRect.height }

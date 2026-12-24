@@ -682,7 +682,8 @@ Available template variables (both formats): `source`, `target`,
 
 When the source's turn failed, was stopped by a plugin or interrupted, a note such
 as `[Note: the sender did not finish this turn. It was interrupted.]`
-follows the rendered text, with any template. A finished turn has no note. Creatures
+follows the rendered text, with any template. A finished turn has no note, unless
+it ended without a word: then the note says that. Creatures
 wired in a circle do not keep waking each other: one that fails again because of a
 failure it reported itself tells nobody.
 

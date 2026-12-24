@@ -305,7 +305,8 @@ updates) are shown only to those who may change them.
 ```
 
 LLM keys, profiles, and MCP servers are **shared** (admin manages
-them once).  Sessions and UI prefs are **per-user**.
+them once).  Other accounts see which MCP servers there are, without their
+arguments, environment and headers.  Sessions and UI prefs are **per-user**.
 
 **Work folder.** Every account has a folder of its own, ``users/<user_id>/work``,
 made on first use. New sessions on this server start there unless another folder
@@ -324,10 +325,10 @@ that the file belongs to the package.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
-their own; users of a lab host can too.
-The list of saved sessions shows operators all of these. A user of a lab host
-sees only the shared sessions they started, although a session's name still
-opens it. A merged session is listed for everyone who started a part of it.
+their own. The list of saved sessions shows operators all of these. A user of a lab
+host sees and opens the shared sessions they started, and no session another account
+started. An older session that names no account opens by its full name. A merged
+session belongs to everyone who started a part of it.
 New sessions of a user are saved in the user's own folder in every mode.
 
 **Workers of an account.** On a host that takes workers

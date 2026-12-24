@@ -94,9 +94,11 @@ What waits for you is at the top of the list. Choosing it opens the question; it
 When a creature asks before a change, or has a question, a notice stands above the input. `F2`
 opens it, whichever creature it comes from, and `alt+j` shows the next one. The first row declines,
 and `esc` keeps the question waiting. A change of a file is shown as the lines that go (`-`) and come (`+`).
-The Work page shows the whole question, such as a long command.
+The Work page shows the whole question, such as a long command or a diff, and is where a
+[proposal](proposals.md) that nobody stands still for waits. Options are picked with their number, and
+your own words are always an answer.
 
-After your answer the oldest question that still waits opens by itself, again on declining, and says which
+After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
 that arrives within 2 seconds of your answer opens in the same way, unless you pressed something since.
 If you have begun a message, the question is only announced.

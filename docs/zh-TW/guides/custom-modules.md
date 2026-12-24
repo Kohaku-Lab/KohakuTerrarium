@@ -265,7 +265,7 @@ input:
 - `async on_processing_start()`、`async on_processing_end()`
 - `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
 - 選用：`async on_user_input(text)`、`async on_resume(events)`
-- 類別屬性 `supports_interactive`：有人能在這個輸出上回答問題（審批、`ask_user`）時設為
+- 類別屬性 `supports_interactive`：有人能在這個輸出上回答問題（審批、`ask`）時設為
   `True`；問題等待回答期間，時間限制暫停計時。`False` 表示沒有人能回答
 
 ```python

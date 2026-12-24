@@ -12,6 +12,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     parse_wake,
     say_rule,
     zone_of,
+    zone_to_keep,
 )
 
 TAIPEI, BERLIN = ZoneInfo("Asia/Taipei"), ZoneInfo("Europe/Berlin")
@@ -88,3 +89,10 @@ def test_window_over_midnight():
 def test_unknown_zone_is_that_of_this_computer():
     assert zone_of("") is None and zone_of("Mars/Base") is None
     assert zone_of("Asia/Taipei") == TAIPEI
+
+
+def test_a_zone_is_kept_where_the_clock_here_shows_something_else():
+    zones = ("Pacific/Kiritimati", "Pacific/Niue")
+    # No computer has both clocks.
+    assert "Pacific/Kiritimati" in [zone_to_keep(name, NOW) for name in zones]
+    assert zone_to_keep("Mars/Base", NOW) == zone_to_keep("", NOW) == ""

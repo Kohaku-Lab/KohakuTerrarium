@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-lg border overflow-hidden" :class="waiting ? 'kt-v2-b bg-amber/5 border-amber/20' : 'max-w-[90%] bg-iolite/6 dark:bg-iolite/8 border-iolite/15 dark:border-iolite/20'" data-testid="inbound-messages">
+  <div class="rounded-lg border overflow-hidden" :class="waiting ? 'kt-v2-b bg-amber/5 border-amber/20' : 'kt-answer-width max-w-[90%] bg-iolite/6 dark:bg-iolite/8 border-iolite/15 dark:border-iolite/20'" data-testid="inbound-messages">
     <RoomQuote v-if="answered" one-line class="mx-3 mt-1.5 !w-auto !pl-4.5" :quote="answered.quote" :id="target(answered)" @jump="goTo(answered)" />
     <div :role="opens ? 'button' : undefined" :tabindex="opens ? 0 : undefined" :aria-expanded="opens ? open : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="[waiting ? 'kt-text-body text-warm-500' : 'kt-text-caption text-iolite-shadow dark:text-iolite-light', opens ? 'cursor-pointer select-none' : '']" @click="toggle" @keydown.enter="toggle" @keydown.space.prevent="toggle">
       <span class="kt-text-body shrink-0" :class="waiting ? 'i-carbon-time text-amber/60' : 'i-carbon-connect text-iolite dark:text-iolite-light'" />

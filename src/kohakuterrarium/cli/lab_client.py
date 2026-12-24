@@ -290,10 +290,12 @@ async def _run_worker(args: argparse.Namespace) -> None:
             f"use --host {meant}",
             file=sys.stderr,
         )
-    watchdog = LoopWatchdog()
-    watchdog.start()
-    try:
+    joined = asyncio.Event()
+
+    async def work() -> None:
+        """Be a worker of the host until the stop."""
         async with running_worker(config, session_dir=args.session_dir or None):
+            joined.set()
             # ``name`` is reserved by LogRecord, so the context uses client_name.
             logger.info("lab-client connected", client_name=args.name, host=args.host)
             print(f"lab-client {args.name!r} connected to {args.host}")
@@ -307,7 +309,23 @@ async def _run_worker(args: argparse.Namespace) -> None:
                 # Some platforms still surface Ctrl+C directly; defer it so
                 # cleanup can await.
                 pass
+
+    watchdog = LoopWatchdog()
+    watchdog.start()
+    working = asyncio.create_task(work())
+    stopping = asyncio.create_task(stop_event.wait())
+    try:
+        await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)
+        if stopping.done() and not joined.is_set():
+            # The host was not there yet, or not set up.
+            working.cancel()
+            await asyncio.wait({working})
+        else:
+            await working
     finally:
+        stopping.cancel()
+        working.cancel()
+        await asyncio.gather(working, return_exceptions=True)
         watchdog.stop()
 
 
