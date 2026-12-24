@@ -27,6 +27,7 @@ from kohakuterrarium.session.files import (
     name_with_version,
     version_in_name,
 )
+from kohakuterrarium.session.given import is_only_a_pearl
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
@@ -624,12 +625,14 @@ class SessionIndex:
         """Every row a query selects, for :func:`page_of`.
 
         A session that was merged into another one is found as that one, and a team on
-        several machines as one row, by the words of any of them, unless
-        ``every_file``. ``reach`` is the last row the caller shows; a search reads
-        enough hits for it.
+        several machines as one row, by the words of any of them, and the file of a
+        pearl that somebody gave is none, unless ``every_file``. ``reach`` is the last
+        row the caller shows; a search reads enough hits for it.
         """
         q = (search or "").strip()
-        rows = every = list(self.rows())
+        rows = every = [
+            row for row in self.rows() if every_file or not is_only_a_pearl(row)
+        ]
         if q and every_file:
             rows = self._hits(" AND ".join(typing_expressions(q)), every, reach)
         elif q:

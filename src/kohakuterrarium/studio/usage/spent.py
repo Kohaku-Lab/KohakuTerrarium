@@ -119,7 +119,9 @@ def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
             continue
         title = row.get("title") or row.get("preview") or ""
         session = Session(row["name"], title, found.started_by)
-        out.rows += [(session, used) for used in _new(found.rows, start, marks)]
+        # Somebody else has used what is older in a copy they gave.
+        since = max(start, (row.get("given") or {}).get("at", 0))
+        out.rows += [(session, used) for used in _new(found.rows, since, marks)]
     return out
 
 
