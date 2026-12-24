@@ -1,5 +1,9 @@
-const PHASES = ["waiting", "reconnecting", "mcp"]
-const LABELS = { waiting: "chat.processingRetry", mcp: "chat.processingMcp" }
+const PHASES = ["waiting", "reconnecting", "mcp", "loading"]
+const LABELS = {
+  waiting: "chat.processingRetry",
+  mcp: "chat.processingMcp",
+  loading: "chat.processingLoading",
+}
 
 /** The words of a phase: what the turn waits for before the model answers. */
 export function recoveryLabel(phase, background, t) {

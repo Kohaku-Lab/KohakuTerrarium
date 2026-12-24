@@ -52,6 +52,7 @@ TEXTS: dict[str, str] = {
     "check.program.running": "{program}에 확인하는 중",
     "check.credentials.running": "로그인 정보 읽는 중",
     "check.service.running": "{provider}에 연결하는 중",
+    "check.service.loading": "{provider}에 연결했고, 모델을 아직 불러오는 중입니다",
     "check.answer.running": "{model}의 답변을 기다리는 중",
     "check.answer.loading": "{model}의 답변을 기다리는 중입니다. 먼저 불러와야 하는 모델은 1분쯤 걸릴 수 있습니다.",
     # Sign-in
@@ -64,6 +65,14 @@ TEXTS: dict[str, str] = {
     "done.connected": "연결되었습니다. 새 세션은 {model} 모델을 씁니다.",
     "done.creature": "연결되었습니다. 새 세션은 {creature} 크리처로 시작합니다.",
     "note.small_context": "{model} 모델이 {tokens} 토큰 공간만으로 실행되고 있습니다. KT는 32,000 이상에서 가장 잘 작동합니다. Ollama라면 OLLAMA_CONTEXT_LENGTH=32768로 설정하고 다시 시작하세요.",
+    "note.address": "주소는 {address}입니다.",
+    "note.no_tools": "{model}은(는) 이 서버에서 도구를 호출할 수 없어 크리처가 대화만 할 수 있습니다. 다른 모델을 고르거나 도구를 켜고 서버를 시작하세요. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
+    # A look at a saved provider
+    "look.ok": "{provider} 응답함, 모델 수: {count}",
+    "look.no_list": "{provider}은(는) 응답하지만 모델 목록을 주지 않습니다. 제공자가 쓰는 그대로 모델 이름을 입력하세요.",
+    "look.no_model": "{provider}에 {model}(이)라는 모델이 없습니다",
+    "look.near": "있는 모델: {models}",
+    "look.corrected": "주소를 완성했습니다: {address}",
     # Problems
     "problem.key_rejected.title": "{provider}에서 이 키를 받아들이지 않습니다",
     "problem.key_rejected.cause": "몇 글자가 빠졌거나 키가 삭제된 경우가 많습니다.",
@@ -111,6 +120,8 @@ TEXTS: dict[str, str] = {
     "problem.login_missing.cause": "로그인 파일이 비어 있거나 프로그램에서 로그아웃되었습니다.",
     "problem.address_invalid.title": "쓸 수 없는 주소입니다",
     "problem.address_invalid.cause": "http://192.168.1.5:8000/v1 같은 형식이어야 하며, 이름이나 비밀번호가 들어가면 안 됩니다.",
+    "problem.address_wrong.title": "{address}에서 응답하는 모델 서비스가 없습니다",
+    "problem.address_wrong.cause": "무언가 있지만 모델 요청을 받지 않습니다. 제공자 페이지에서 base URL을 복사하세요. 대개 /v1로 끝납니다.",
     "problem.port_in_use.title": "포트 {port}번이 사용 중입니다",
     "problem.port_in_use.cause": "KT가 이미 거기서 실행 중이거나 다른 프로그램이 쓰고 있습니다.",
     "problem.config_damaged.title": "설정 파일을 읽을 수 없습니다",

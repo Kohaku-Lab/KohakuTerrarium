@@ -1,15 +1,13 @@
 """Bounded recovery and attempt lifecycle for one Responses request."""
 
 import asyncio
-import time
 from contextlib import aclosing
 from copy import deepcopy
 from typing import Any, AsyncIterator, Awaitable, Callable
-from uuid import uuid4
 
 from websockets.exceptions import ConnectionClosed
 
-from kohakuterrarium.llm.recovery.status import notify_model_recovery
+from kohakuterrarium.llm.recovery.status import RecoveryPhase
 from kohakuterrarium.llm.recovery.errors import RetryPolicy, backoff_delay
 from kohakuterrarium.llm.responses.tools import prepare_request_tools
 from kohakuterrarium.utils.logging import get_logger
@@ -141,10 +139,7 @@ class WSRecovery:
         self.submissions = 0
         self.uncertain_replays = 0
         self.http = False
-        self._phase: str | None = None
-        self._request_id = uuid4().hex
-        self._started_at = time.time()
-        self._sequence = 0
+        self._shown = RecoveryPhase()
 
     def record_submission(self) -> None:
         """Charge an attempted send, including an uncertain failed send."""
@@ -164,19 +159,7 @@ class WSRecovery:
 
     async def status(self, phase: str | None) -> None:
         """Notify the current request's observer when recovery phase changes."""
-        if phase == self._phase:
-            return
-        self._phase = phase
-        self._sequence += 1
-        await notify_model_recovery(
-            {
-                "request_id": self._request_id,
-                "request_started_at": self._started_at,
-                "sequence": self._sequence,
-                "phase": phase,
-            }
-        )
-        if self.notify is not None:
+        if await self._shown.show(phase) and self.notify is not None:
             await self.notify(phase)
 
     async def run(
@@ -218,7 +201,7 @@ class WSRecovery:
                             await session.close()
                         logger.warning(
                             "Responses WS request exceeds the frame ceiling",
-                            request_id=self._request_id,
+                            request_id=self._shown.request_id,
                             ceiling=session.max_message_bytes,
                             submitted=self.submitted,
                         )
@@ -274,7 +257,7 @@ class WSRecovery:
                             reason = "uncertain_replay_exhausted"
                         logger.warning(
                             "Responses WS recovery stopped",
-                            request_id=self._request_id,
+                            request_id=self._shown.request_id,
                             code=exc.code,
                             last_event_type=exc.last_event_type,
                             submitted=self.submitted,
@@ -291,7 +274,7 @@ class WSRecovery:
                         self.uncertain_replays += 1
                     logger.warning(
                         "Responses WS recovering",
-                        request_id=self._request_id,
+                        request_id=self._shown.request_id,
                         code=exc.code,
                         last_event_type=exc.last_event_type,
                         submitted=self.submitted,

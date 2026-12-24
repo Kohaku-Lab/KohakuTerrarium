@@ -483,6 +483,8 @@ export default {
   "chat.processingRecoveryBg": "KohakUwUing... (모델 연결 복구 중… + 백그라운드 {n}개)",
   "chat.processingRetry": "KohakUwUing... (재시도 대기 중…)",
   "chat.processingRetryBg": "KohakUwUing... (재시도 대기 중… + 백그라운드 {n}개)",
+  "chat.processingLoading": "KohakUwUing... (서버가 모델을 불러오는 중…)",
+  "chat.processingLoadingBg": "KohakUwUing... (서버가 모델을 불러오는 중… + 백그라운드 {n}개)",
   "chat.processingStreaming": "KohakUwUing... (스트리밍 중)",
   "chat.processingStreamingBg": "KohakUwUing... (스트리밍 중 + 백그라운드 {n}개)",
   "chat.writingCanvas": "캔버스에 쓰는 중… {size}",

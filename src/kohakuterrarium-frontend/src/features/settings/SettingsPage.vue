@@ -30,6 +30,7 @@
               </div>
               <template v-for="backend in shownKeyBackends" :key="backend.name">
                 <ProviderKeyRow v-model="keyInput" :backend="backend" :editing="editingKey === backend.name" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)" />
+                <ProviderLook :look="looks[backend.name]" />
                 <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providerNode === '_host'" :backend="backend" @saved="loadBackends" />
               </template>
             </section>
@@ -48,10 +49,12 @@
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
                 <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @no-key="saveKey(backend.name, NO_KEY)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
+                    <el-button v-if="backend.base_url && providerNode === '_host'" size="small" data-look :loading="looks[backend.name]?.busy" @click="testBackend(backend.name)">{{ t("settings.providers.look") }}</el-button>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
                   </template>
                 </component>
+                <ProviderLook :look="looks[backend.name]" />
                 <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 py-3">
                   <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="true" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
                 </div>
@@ -214,6 +217,8 @@ import DriveSettingsPanel from "@/features/drives/settings/DriveSettingsPanel.vu
 import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue"
 import OutageSettings from "@/features/settings/providers/OutageSettings.vue"
 import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
+import ProviderLook from "@/features/settings/providers/ProviderLook.vue"
+import { useProviderLooks } from "@/features/settings/providers/useProviderLooks"
 import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
 import { connectModel } from "@/features/setup/state"
@@ -382,6 +387,15 @@ function startEditKey(provider) {
 // What the server keeps for a provider that asks for no key.
 const NO_KEY = "not-needed"
 
+const { looks, look } = useProviderLooks()
+/** Say under the provider whether it can be used; its address may come back corrected. */
+async function testBackend(name) {
+  if (providerNode.value !== "_host") return
+  const found = await look(name)
+  const shown = backends.value.find((backend) => backend.name === name)
+  if (found?.base_url && shown && found.base_url !== shown.base_url) await loadBackends()
+}
+
 async function saveKey(provider, key = keyInput.value) {
   if (!key) return
   try {
@@ -392,6 +406,7 @@ async function saveKey(provider, key = keyInput.value) {
     await loadKeys()
     await loadBackends()
     if (editingKey.value === provider) editingKey.value = ""
+    testBackend(provider)
   } catch (err) {
     ElMessage.error(err.response?.data?.detail || t("settings.keys.saveFailed"))
   }
@@ -606,6 +621,7 @@ async function saveBackend() {
     closeBackendForm()
     await loadBackends()
     await loadKeys()
+    testBackend(backendName)
   } catch (err) {
     ElMessage.error(err.response?.data?.detail || t("settings.provider.saveFailed"))
   }

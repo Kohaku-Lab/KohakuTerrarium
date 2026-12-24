@@ -1081,6 +1081,8 @@ export default {
     "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt… + {n} im Hintergrund)",
   "chat.processingRetry": "KohakUwUing... (wartet auf neuen Versuch…)",
   "chat.processingRetryBg": "KohakUwUing... (wartet auf neuen Versuch… + {n} im Hintergrund)",
+  "chat.processingLoading": "KohakUwUing... (Server lädt das Modell…)",
+  "chat.processingLoadingBg": "KohakUwUing... (Server lädt das Modell… + {n} im Hintergrund)",
   "chat.processingStreaming": "KohakUwUing... (schreibt)",
   "chat.processingStreamingBg": "KohakUwUing... (schreibt + {n} im Hintergrund)",
   "chat.writingCanvas": "Schreibt für den Canvas… {size}",

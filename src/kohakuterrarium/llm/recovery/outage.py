@@ -20,6 +20,7 @@ from kohakuterrarium.llm.recovery.errors import (
     SPENT,
     ErrorClass,
     classify_openai_error,
+    duration,
     error_payload,
     names_passing_fault,
     provider_error_text,
@@ -61,8 +62,6 @@ _TOLD = re.compile(
 _DATE = re.compile(
     r"(\d{4}-\d\d-\d\d)(?:T| at | )(\d\d:\d\d(?::\d\d)?)(?:\.\d+)?\s*(?:Z|UTC|\+00:00)"
 )
-_PART = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|h|m|s)", re.IGNORECASE)
-_UNIT_S = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
 
 
 @dataclass(frozen=True)
@@ -194,10 +193,10 @@ def told_time(exc: BaseException, now: float) -> float | None:
         waits.append(_date(_get(_get(payload, "metadata"), "resets_at"), now))
         details = _get(payload, "details")
         for detail in details if isinstance(details, list) else ():
-            waits.append(_duration(str(_get(detail, "retryDelay") or "")))
+            waits.append(duration(str(_get(detail, "retryDelay") or "")))
     said = provider_error_text(exc)
     if told := _TOLD.search(said):
-        waits.append(_duration(told[1]))
+        waits.append(duration(told[1]))
     if any(word in said.lower() for word in _QUOTA):
         waits.append(_date(said, now))
     for wait in waits:
@@ -225,14 +224,6 @@ def _date(text: Any, now: float) -> float | None:
     except ValueError:
         return None
     return at.replace(tzinfo=timezone.utc).timestamp() - now if at else None
-
-
-def _duration(text: str) -> float | None:
-    """Seconds in ``6m0s``, ``1.5s`` or ``20ms``."""
-    parts = _PART.findall(text)
-    if not parts:
-        return None
-    return sum(float(number) * _UNIT_S[unit.lower()] for number, unit in parts)
 
 
 class Turns:

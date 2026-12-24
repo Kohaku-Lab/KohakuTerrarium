@@ -589,6 +589,8 @@ export default {
     "KohakUwUing... (recovering model connection… + background jobs: {n})",
   "chat.processingRetry": "KohakUwUing... (waiting to retry…)",
   "chat.processingRetryBg": "KohakUwUing... (waiting to retry… + background jobs: {n})",
+  "chat.processingLoading": "KohakUwUing... (the server loads its model…)",
+  "chat.processingLoadingBg": "KohakUwUing... (the server loads its model… + background jobs: {n})",
   "chat.processingStreaming": "KohakUwUing... (streaming)",
   "chat.processingStreamingBg": "KohakUwUing... (streaming + background jobs: {n})",
   "chat.writingCanvas": "Writing for the canvas… {size}",
