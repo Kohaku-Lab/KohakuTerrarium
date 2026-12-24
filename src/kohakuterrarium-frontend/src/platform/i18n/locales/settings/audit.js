@@ -437,7 +437,7 @@ export default {
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",
     "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
     "audit.lab.unencrypted.meaning":
-      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
+      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Gespräche und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
     "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
     "audit.approvals.off.meaning":
       "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",

@@ -56,7 +56,7 @@ export default {
     "chat.slash.error": "Befehle und Skills konnten nicht geladen werden",
     "chat.slash.opens": "Öffnet sich in der App",
     "chat.slash.group.used": "Am häufigsten verwendet",
-    "chat.slash.group.talk": "Unterhaltung",
+    "chat.slash.group.talk": "Gespräch",
     "chat.slash.group.session": "Sitzung",
     "chat.slash.group.setup": "Einrichtung",
     "chat.slash.group.more": "Aus Erweiterungen",

@@ -12,7 +12,11 @@ import uuid
 from typing import Any
 
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
-from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
+from kohakuterrarium.llm.codex.auth import (
+    CodexTokens,
+    _default_token_path,
+    refresh_tokens,
+)
 from kohakuterrarium.llm.codex.rate_limits import get_cached as _get_cached_usage
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
@@ -74,7 +78,7 @@ def run_login_blocking(way: str = "") -> int:
     existing = CodexTokens.load()
     if existing and not existing.is_expired():
         print("Already authenticated (tokens valid).")
-        path = existing.source or "~/.kohakuterrarium/codex-auth.json"
+        path = existing.source or _default_token_path()
         print(f"Token path: {path}")
         answer = input("Re-authenticate? [y/N]: ").strip().lower()
         if answer != "y":
@@ -86,7 +90,7 @@ def run_login_blocking(way: str = "") -> int:
         )
         print()
         print("Signed in.")
-        print("Tokens saved to: ~/.kohakuterrarium/codex-auth.json")
+        print(f"Tokens saved to: {_default_token_path()}")
         return 0
     except KeyboardInterrupt:
         print("\nCancelled")

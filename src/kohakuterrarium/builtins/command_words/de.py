@@ -232,8 +232,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "Diese Einstellungen brauchen ein Terminal. Öffne hier die Einstellungsseite der App."
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "Diese Einstellungen gibt es nur in der Rich CLI.\nDasselbe geht in der Shell mit `kt config`, oder\ndu bearbeitest ~/.kohakuterrarium/*.yaml direkt."
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "Diese Einstellungen gibt es nur in der Rich CLI.\nDasselbe geht in der Shell mit `kt config`, oder\ndu bearbeitest {files} direkt."
     ),
     "Settings overlay unavailable in this frontend": (
         "Einstellungen gibt es in dieser Oberfläche nicht"
