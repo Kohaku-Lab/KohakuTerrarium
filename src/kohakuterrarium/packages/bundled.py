@@ -7,6 +7,7 @@ source checkout has none.
 import json
 import shutil
 import uuid
+import zipfile
 from pathlib import Path
 
 from kohakuterrarium.errors import PackageError
@@ -22,9 +23,9 @@ BUNDLE = Path(__file__).resolve().parents[1] / "bundled_packages"
 
 
 def bundled(name: str) -> Path | None:
-    """The copy of package ``name`` inside this build."""
-    root = BUNDLE / name
-    return root if (root / "kohaku.yaml").is_file() else None
+    """The archive of package ``name`` inside this build."""
+    archive = BUNDLE / f"{name}.zip"
+    return archive if archive.is_file() else None
 
 
 def ensure_bundled(name: str) -> bool:
@@ -42,11 +43,12 @@ def ensure_bundled(name: str) -> bool:
     staging = target.parent / f"{name}.tmp-{uuid.uuid4().hex[:8]}"
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        shutil.copytree(source, staging)
+        with zipfile.ZipFile(source) as archive:
+            archive.extractall(staging)
         _validate_package(staging, name)
         _write_install_info(staging, **_origin(name), brought=fingerprint(staging))
         staging.rename(target)
-    except OSError as error:
+    except (OSError, zipfile.BadZipFile) as error:
         shutil.rmtree(staging, ignore_errors=True)
         if get_package_root(name) is not None:
             return True

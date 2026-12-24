@@ -54,6 +54,7 @@ def _serve_and_report() -> int:
         WEB_DIST_DIR,
         start_uvicorn_with_port_fallback,
     )
+    from kohakuterrarium.session import run_state
 
     # The WebView depends on the bundled SPA being mounted at the host root;
     # without ``static_dir``, startup succeeds but GET / returns 404.
@@ -65,6 +66,8 @@ def _serve_and_report() -> int:
             "Briefcase build should have copied web_dist/ into the APK.",
             expected_path=str(WEB_DIST_DIR),
         )
+    # The app may have served before in this process, until it was swiped away.
+    run_state.begin_boot()
     app = create_app(static_dir=static_dir)
 
     # The configured port is the first candidate; the server helper scans for
