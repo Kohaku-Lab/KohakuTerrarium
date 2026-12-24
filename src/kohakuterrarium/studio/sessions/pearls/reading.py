@@ -13,9 +13,13 @@ from kohakuterrarium.session.pearls.shelf import (
     version_of_file,
 )
 from kohakuterrarium.studio.attach.workspace.source import FileSource
+from kohakuterrarium.studio.node.sessions.here import paths_here, session_of_creature
 from kohakuterrarium.studio.persistence.artifact_source import artifact_source
+from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, copy_from
 from kohakuterrarium.studio.persistence.running import where_running
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.pearls.copies import away_machine, owner_of
+from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
 
 
 async def pearl_of(
@@ -41,6 +45,28 @@ async def _running(service: Any, path: Path, creature: str) -> dict[str, str] | 
         if one.graph_id == found[0] and creature in names:
             return {"session": found[0], "creature": one.creature_id}
     return None
+
+
+async def saved_as(
+    service: Any, node: str, creature_id: str, copy: KeptCopy | None
+) -> dict[str, str]:
+    """The ``session`` and ``creature`` that :func:`pearl_of` finds its pearls by.
+
+    Each machine of a team has a file of its own. ``copy`` is the one kept of a
+    machine that is away, else the creature runs on ``node``.
+    """
+    here = session_of_creature(service, creature_id)
+    if here is not None:
+        path = paths_here(service).get(here)
+        name = (await service.get_creature_info(creature_id)).name
+    else:
+        if copy is None:
+            graph_id = await creature_graph_id(service, creature_id)
+            copy = await copy_from(service, node, graph_id, creature_id)
+        path, name = (copy.path, copy.record_key) if copy else (None, "")
+    if path is None:
+        raise NotFoundError("This session is not saved.")
+    return {"session": normalize_session_stem(path), "creature": name}
 
 
 async def pearl_text_of(
@@ -89,4 +115,4 @@ async def stamp_of(service: Any, path: Path | None, creature: str, pearl_id: str
     ]
 
 
-__all__ = ["pearl_file_of", "pearl_of", "pearl_text_of", "stamp_of"]
+__all__ = ["pearl_file_of", "pearl_of", "pearl_text_of", "saved_as", "stamp_of"]

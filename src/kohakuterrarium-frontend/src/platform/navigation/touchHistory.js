@@ -53,6 +53,14 @@ function stateAt(level) {
   return own
 }
 
+/** The address of the entry `level`, which names its page where the shell gives that one. */
+function addressAt(level) {
+  const { pathname, search, hash } = window.location
+  if (!pages || !nav?.address) return pathname + search + hash
+  const id = pages[Math.min(Math.max(0, level - dropped), pages.length - 1)]
+  return nav.address(id)
+}
+
 /** Bring the number of history entries in line with what is open. */
 function sync() {
   syncTimer = null
@@ -67,11 +75,17 @@ function sync() {
   }
   if (extra < 0 && !mayAdd()) return
   for (let at = depth(); at < levels(); at += 1) {
-    window.history.pushState(stateAt(at + 1), "")
+    window.history.pushState(stateAt(at + 1), "", addressAt(at + 1))
   }
   const saved = window.history.state?.[PAGES]
-  if (String(saved ?? "") !== String(pages ?? "") || savedDropped() !== (pages ? dropped : 0)) {
-    window.history.replaceState(stateAt(depth()), "")
+  const { pathname, search, hash } = window.location
+  const address = addressAt(depth())
+  if (
+    String(saved ?? "") !== String(pages ?? "") ||
+    savedDropped() !== (pages ? dropped : 0) ||
+    address !== pathname + search + hash
+  ) {
+    window.history.replaceState(stateAt(depth()), "", address)
   }
 }
 
@@ -165,7 +179,7 @@ export function savedPages() {
  * Keep `next` as the pages Back walks through; null stops it. `how` is the way of the shell:
  * `show(id)` is called when Back leads to a page, `visit(pages, id)` says which pages stand
  * behind one that is opened, and `onward(saved)`, where Forward leads on, which of the pages of
- * an entry are still there.
+ * an entry are still there. `address(id)`, where given, is what the browser shows for a page.
  */
 export function setPages(next, how = nav) {
   listen()

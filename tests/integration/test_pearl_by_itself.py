@@ -145,6 +145,10 @@ def test_a_pearl_changed_while_its_session_is_closed_is_so_when_it_goes_on(
     here = session.read("Plan")
     assert here["running"]["session"] == session.live
     assert (here["creature"], here["away"]) == ("alice", False)
+    assert (here["session"]["name"], here["session"]["agents"]) == (
+        session.name,
+        ["alice"],
+    )
     session.close()
     if version < 4:
         store_whole(session.file, version)
@@ -267,7 +271,24 @@ async def test_a_pearl_of_a_closed_session_is_changed_on_the_machine_that_has_it
             cid, kind="doc", title="Plan", content="# Plan"
         )
         path = Path(one.engine.get_creature(cid).agent.session_store.path)
-        at = f"/api/pearls/{there.session_id}/far/{made['pearl_id']}"
+        near = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="near")
+        )
+        lead = near.creatures[0]["creature_id"]
+        await one.service.connect(lead, cid, channel="talk")
+
+        async def seen_beside_the_chat(creature: str) -> str:
+            """Where the team's session says that the pearls of a member are."""
+            asked = f"/api/sessions/{near.session_id}/creatures/{creature}/pearls"
+            names = (await http.get(f"{asked}/saved-as")).json()
+            return f"/api/pearls/{names['session']}/{names['creature']}"
+
+        own = await one.service.make_pearl(
+            lead, kind="doc", title="Own", content="# Own"
+        )
+        beside = f"{await seen_beside_the_chat(lead)}/{own['pearl_id']}"
+        assert (await http.get(beside)).json()["pearl"]["title"] == "Own"
+        at = f"{await seen_beside_the_chat(cid)}/{made['pearl_id']}"
 
         async def newest() -> tuple[str, str]:
             """The latest version here: its id and its text."""
@@ -291,6 +312,9 @@ async def test_a_pearl_of_a_closed_session_is_changed_on_the_machine_that_has_it
         await one.leave()
         shown = (await http.get(at)).json()
         assert (shown["away"], shown["machine"]) == (True, "w1")
+        await http.get("/api/pearls", params={"refresh": True})
+        shown = (await http.get(at)).json()
+        assert shown["session"]["agents"] == ["far"]
         assert (await newest())[1] == "# While it is closed"
         assert await save("# While it is away") == 503
         await one.come_back()

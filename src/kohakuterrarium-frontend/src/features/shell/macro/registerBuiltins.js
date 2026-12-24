@@ -27,6 +27,7 @@ const AttachTab = lazyView(async () => {
 const GraphTab = lazyView(() => import("@/features/graph/GraphTab.vue"))
 const SavedSessionsTab = lazyView(() => import("@/features/shell/tabs/kinds/SavedSessionsTab.vue"))
 const PearlsPage = lazyView(() => import("@/features/canvas/everywhere/PearlsPage.vue"))
+const LonePearl = lazyView(() => import("@/features/canvas/alone/LonePearl.vue"))
 const AgentInspectorTab = lazyView(
   () => import("@/features/shell/tabs/kinds/AgentInspectorTab.vue"),
 )
@@ -57,6 +58,7 @@ export function registerBuiltinTabKinds() {
   registerTabKind({ kind: "session-viewer", component: SessionViewerTab })
   registerTabKind({ kind: "saved-sessions", component: SavedSessionsTab })
   registerTabKind({ kind: "pearls", component: PearlsPage })
+  registerTabKind({ kind: "pearl", component: LonePearl })
   registerTabKind({ kind: "stats", component: StatsTab })
   // Studio uses a file-tree + Monaco master-detail layout that
   // genuinely needs horizontal room — Monaco on a phone is fiddly

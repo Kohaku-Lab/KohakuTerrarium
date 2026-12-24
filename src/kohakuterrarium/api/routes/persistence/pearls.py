@@ -28,7 +28,6 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -43,6 +42,9 @@ pearl_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_of")
 pearl_text_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_text_of")
 search_pearls = deferred(
     "kohakuterrarium.studio.persistence.session_index.pearls.search:search_pearls"
+)
+session_row = deferred(
+    "kohakuterrarium.studio.persistence.session_index.pearls.search:session_row"
 )
 
 router = APIRouter()
@@ -135,11 +137,15 @@ async def read_pearl(
 
     ``running`` names the session and creature it can be used with now, or is null.
     ``machine`` is the one that goes on with the session, with ``away`` while that is
-    not connected; what this computer has of it is shown then.
+    not connected; what this computer has of it is shown then. ``session`` is its row
+    as in the list.
     """
-    path, _ = await _find(folders, session_name)
+    path, folder = await _find(folders, session_name)
     found = await pearl_of(service, path, creature, pearl_id)
-    return {**found, "session": normalize_session_stem(path)}
+    row = await run_in_persistence_executor(
+        lambda: session_row(get_session_index_default(folder), path)
+    )
+    return {**found, "session": row}
 
 
 @router.get(_VERSION)

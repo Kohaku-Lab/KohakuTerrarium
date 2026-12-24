@@ -32,7 +32,7 @@ const props = defineProps({ name: { type: String, required: true }, label: { typ
 defineEmits(["artifacts"])
 const { t } = useI18n()
 const about = ref(null)
-const unsaved = textTitles(props.name, { all: true })
+const unsaved = textTitles(props.name)
 const files = computed(() => (about.value?.shown_elsewhere ? 0 : about.value?.files))
 /** What the box deletes: its files, the desktops of its creatures, what a machine that is away may have. */
 const offers = computed(() => {

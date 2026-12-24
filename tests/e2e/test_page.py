@@ -469,7 +469,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert was_read(server, "And in both?") == (both, [])
 
     def a_pearl_is_one_click_away(server):
-        """Kept from an answer, found among all that the creatures made, opened where it is from."""
+        """Kept from an answer, found among all that the creatures made, opened by itself and where it is from."""
         say("Write the plan")
         page.locator(".code-pin-btn").last.click(timeout=SHOWN)
         drawn = page.locator("[data-test=pearl-doc]:visible")
@@ -486,18 +486,51 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=palette-input]").fill("plan of the")
         page.locator("[data-test=find-pearls]").get_by_text("Plan of the day").click()
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
-        page.locator("[data-test=v2-side-close]:visible").click()
         page.locator("[data-test=rail-nav-pearls]").click()
         search.fill("minutes first")
         plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
         search.fill("plan of")
         plan.click(timeout=SHOWN)
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+
+        # It has an address of its own, and a new version shows while it is open.
+        address = page.url
+        page.go_back()
+        plan.wait_for(timeout=SHOWN)
+        page.goto(address)
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        kept = server.get("/api/pearls")["pearls"][0]
+        one = f"/api/pearls/{kept['session']}/{kept['creature']}/{kept['pearl_id']}"
+        runs = server.get(one)["running"]["session"]
+        text = {"title": kept["title"], "content": "Minutes first, then lunch."}
+        based = server.get(one)["pearl"]["versions"][-1]["version_id"]
+        server.post(f"{one}/versions", {"based_on": based, **text})
+        drawn.get_by_text("then lunch").wait_for(timeout=SHOWN)
+
+        # Changed while its session is stopped, which starts nothing, and there afterwards.
+        server.http.delete(f"/api/sessions/active/{runs}").raise_for_status()
+        page.locator("[data-test=canvas-edit]:visible").click()
+        page.locator("[data-test=pearl-edit-title]").fill("Plan of the week")
+        page.locator(".monaco-editor:visible").click()
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" Then home.")
+        page.locator("[data-test=pearl-edit-save]").click()
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
+        assert server.get(one)["running"] is None
+        page.locator("[data-test=canvas-session]").click()
+        page.locator("[data-test=canvas-title]", has_text="Plan of the week").wait_for(
+            timeout=SHOWN
+        )
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=canvas-alone]:visible").click()
+        page.wait_for_url(address, timeout=SHOWN)
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=canvas-session]").click()
         page.locator("[data-test=v2-side-close]:visible").click()
 
         phone = browser.new_page(locale="en-US", **SCREENS[1][2])
         phone.on("pageerror", lambda error: errors.append(str(error)))
-        plan = phone.locator(".pearl-tile", has_text="Plan of the day")
+        plan = phone.locator(".pearl-tile", has_text="Plan of the week")
         phone.goto(f"{server.url}/?open=library/pearls")
         plan.wait_for(timeout=SHOWN)
         phone.locator("[data-test=touch-nav-saved-sessions]").tap()
@@ -505,9 +538,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         phone.locator("[data-test=touch-nav-pearls]").tap()
         plan.tap(timeout=SHOWN)
         drawn = phone.locator("[data-test=pearl-doc]:visible")
-        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
-        phone.go_back()
-        drawn.wait_for(state="hidden", timeout=SOON)
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
         phone.go_back()
         plan.wait_for(timeout=SHOWN)
         phone.close()
@@ -516,7 +547,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         window = browser.new_page(locale="en-US")
         window.on("pageerror", lambda error: errors.append(str(error)))
         window.goto(f"{server.url}/?open=pearls")
-        plan = window.locator(".pearl-place", has_text="Plan of the day")
+        plan = window.locator(".pearl-place", has_text="Plan of the week")
         plan.hover(timeout=SHOWN)
         plan.get_by_role("button", name="Delete").click()
         plan.wait_for(state="detached", timeout=SOON)
