@@ -127,7 +127,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、token 用量、session info 与压缩事件。
 
-上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在回合结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入事件重放环，也不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
+上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在回合结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
 
 ### Logs（`/ws/logs`）
 

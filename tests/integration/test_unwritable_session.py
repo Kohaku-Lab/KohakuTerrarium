@@ -130,7 +130,7 @@ async def test_what_is_said_while_the_file_cannot_be_written_is_kept(
     async with Terrarium(session_dir=tmp_path / "sessions") as engine:
         creature = await engine.add_creature(_alice(tmp_path), llm=ScriptedLLM(answers))
         frames = asyncio.Queue()
-        page = StreamOutput("alice", frames, [], agent=creature.agent)
+        page = StreamOutput("alice", frames, agent=creature.agent)
         creature.agent.output_router.add_secondary(page)
         path = engine._session_stores[creature.graph_id].path
         for words in earlier:
@@ -173,7 +173,7 @@ async def test_a_second_time_is_told_again(tmp_path):
             _alice(tmp_path), llm=ScriptedLLM(["one", "two"])
         )
         frames = asyncio.Queue()
-        page = StreamOutput("alice", frames, [], agent=creature.agent)
+        page = StreamOutput("alice", frames, agent=creature.agent)
         creature.agent.output_router.add_secondary(page)
         path = engine._session_stores[creature.graph_id].path
         service = LocalTerrariumService(engine)

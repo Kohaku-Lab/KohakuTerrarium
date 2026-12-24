@@ -17,7 +17,6 @@ from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
-    get_event_log,
     session_info_frame,
 )
 from kohakuterrarium.studio.node.attach.input_ops import (
@@ -197,7 +196,6 @@ class ChatConnection:
         self._agent = creature.agent
         self._session_id = session_id
         self._authority = authority
-        self._log = get_event_log(f"{session_id}:{creature.creature_id}")
         self._own_inputs: set[str] = set()
         self._name = addressed_name(creature, called)
         # Frames made while the client is introduced follow its introduction.
@@ -210,9 +208,7 @@ class ChatConnection:
         self._watching: asyncio.Task | None = None
 
     def _new_output(self, name: str, agent: Any) -> StreamOutput:
-        return StreamOutput(
-            name, self._sink, self._log, agent=agent, own_inputs=self._own_inputs
-        )
+        return StreamOutput(name, self._sink, agent=agent, own_inputs=self._own_inputs)
 
     def open(self) -> None:
         """Connect the outputs and send the client what it needs to begin."""
