@@ -76,7 +76,7 @@ provider-side prompt caching sees a stable prefix:
 | --- | --- | --- |
 | 1 | Creature base prompt | always |
 | 2 | `## Presenting your answer` | a plugin returns a `presentation_contribution()` |
-| 3 | `## Available Functions` | `tool_format != "native"` or `tool_doc_mode == "full"` |
+| 3 | `## Available Functions` | `tool_format != "native"` |
 | 4 | `## Function Documentation` | any tool resolves to `full` |
 | 5 | `## Tool guidance` | some tool returns a `prompt_contribution()` |
 | 6 | Plugin contributions | a registered plugin returns content |
@@ -135,7 +135,8 @@ states nothing). A resumed session goes on with the prompt it was saved with.
 
 - `run_in_background` appears only on tools declaring `supports_background`.
   Mid-flight promotion (`core/jobs/backgroundify.py`) covers a direct call that turns
-  out to be slow.
+  out to be slow, and a command that was started for the background: that one is
+  promoted once it has started, so the model reads its first output.
 - Sub-agent context isolation is explained in `## Execution model`, not inside
   every `task` parameter.
 - A tool `description` is capped at 160 characters and carries a "Not for …"
@@ -161,8 +162,8 @@ renderers and turned-off tools):
 | Tool results arrive in the next invocation; the call-discipline line | always (while the section exists) |
 | Sub-agents run in the background by default | a visible sub-agent |
 | Tools that accept `run_in_background` | a visible tool declaring `supports_background` |
-| Background work gives no extra turn; do not poll or duplicate it | either of the two above |
-| Servers, watchers and daemons may never finish | a visible background-capable tool |
+| Background work reports once; say what was started, do not poll or duplicate it | either of the two above |
+| Servers, watchers and daemons may never finish; start them in the background | a visible background-capable tool |
 | Sub-agent calls are context-isolated | a visible sub-agent |
 
 A `framework.execution_model` override is literal text. It replaces all of

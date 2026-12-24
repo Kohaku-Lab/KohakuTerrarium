@@ -337,6 +337,33 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     await talk.engine.shutdown()
 
 
+async def test_a_message_beside_an_approval_leaves_the_call_waiting(tmp_path):
+    talk = _Talk(tmp_path)
+    file = tmp_path / "a.txt"
+    await talk.begin(
+        _write(file, "one"),
+        "It waits for you.",
+        "Written.",
+        plugins=[{"name": "permgate", "options": {"gated_tools": ["write"]}}],
+    )
+    talk.ada.agent.output_router.note_answer()
+    turn = talk.say("write it")
+    await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+    (job,) = talk.ada.agent.executor.job_store.get_running_jobs()
+    await wait_until(lambda: job.waiting_for == "user", timeout=15)
+    await talk.say("what is going on?")
+    # The creature reads what the call waits for.
+    await talk.hears("waits for the user")
+    await talk.hears("It waits for you.")
+    assert not file.exists()
+
+    talk.press(question_of(talk.ada).id, "allow_once")
+    await talk.hears("Written.")
+    await turn
+    assert file.read_text() == "one" and job.waiting_for == ""
+    await talk.engine.shutdown()
+
+
 async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     talk = _Talk(tmp_path)
     await talk.begin(_ask(title="Ship it?"), "Handed in.", "unused")

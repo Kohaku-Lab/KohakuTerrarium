@@ -28,7 +28,8 @@ config under `tools:` by bare name.
 **`bash`**: Run a shell command. Uses `bash` by default on every platform
 (Git Bash on Windows). Pass `type="..."` to select another supported shell:
 `bash`, `zsh`, `sh`, `fish`, `pwsh`, or `powershell`. Captures stdout and
-stderr, truncated to a cap. Direct execution.
+stderr; of more than 32 KB come the beginning, the end and the file that holds
+everything (`max_output` sets another size). Direct execution.
 
 - Args: `command` (required), `type` (shell, default `bash`),
   `timeout` (seconds).
@@ -37,6 +38,9 @@ stderr, truncated to a cap. Direct execution.
   Nothing moves to the background in a sub-agent, with `background_jobs: false`,
   under an outside agent or in `kt mcp-serve`: there such a command ends after
   60 seconds.
+- `run_in_background=true` starts a server or a long command: after about three
+  seconds the turn goes on with what it printed so far, its output file and its
+  job id. `python` does the same.
 - The `bash`, `write`, `edit`, `multi_edit` and `notebook_edit` calls of one answer
   run in the order they are written; the wait takes nothing from a `timeout`, and
   the page and the terminal UI show "waiting for" with the job meanwhile. What runs
@@ -294,8 +298,9 @@ loading bodies; pass `name` with optional `arguments` to invoke. Direct.
 - Args: `name`, `arguments`, `query`, `offset` (default 0), `limit` (default 10,
   maximum 50).
 
-**`stop_task`**: Cancel a running background job by id. `delete_trigger` removes
-a trigger. Direct.
+**`stop_task`**: Cancel a running background job by id. It answers once the job has
+ended, and nothing more comes from that job. `delete_trigger` removes a trigger.
+Direct.
 
 - Args: `job_id` (required, from the call that started it).
 

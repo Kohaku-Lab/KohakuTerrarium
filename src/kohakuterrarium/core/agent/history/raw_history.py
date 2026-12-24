@@ -7,12 +7,12 @@ from kohakuterrarium.core.agent.history.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
-from kohakuterrarium.core.compact.branch import (
-    compact_rule_from_event,
-    is_summary_message,
-)
+from kohakuterrarium.core.compact.branch import compact_rule_from_event
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.locator import (
+    is_summary_message,
+    is_user_turn_message,
+)
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     copy_conversation,

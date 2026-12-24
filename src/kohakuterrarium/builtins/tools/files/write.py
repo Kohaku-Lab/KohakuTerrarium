@@ -144,7 +144,8 @@ class WriteTool(BaseTool):
             file_path.parent.mkdir(parents=True, exist_ok=True)
 
             exists = file_path.exists()
-            existing_mode = stat.S_IMODE(file_path.stat().st_mode) if exists else None
+            before = file_path.stat() if exists else None
+            existing_mode = stat.S_IMODE(before.st_mode) if before else None
 
             data, form_note = await asyncio.to_thread(_bytes_of, file_path, content)
             temp_path = file_path.parent / f".kt-write-{secrets.token_hex(12)}.tmp"
@@ -173,7 +174,8 @@ class WriteTool(BaseTool):
                 lines=lines,
             )
 
-            said = f"{action} {file_path} ({lines} lines, {len(data)} bytes)"
+            had = f"; it had {before.st_size} bytes" if before else ""
+            said = f"{action} {file_path} ({lines} lines, {len(data)} bytes{had})"
             said += form_note
             if not exists:
                 said += other_files(path, file_path, context)

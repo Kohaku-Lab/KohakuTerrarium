@@ -18,4 +18,6 @@ Cancels a background tool call or sub-agent run.
 ## Behavior
 
 - Cancelling an already-finished job is a no-op, not an error.
+- The answer comes when the job has ended, with everything it started; one that
+  takes longer than five seconds is reported as still ending.
 - A cancelled job delivers no result, so nothing further arrives for it.
