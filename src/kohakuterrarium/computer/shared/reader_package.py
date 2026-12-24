@@ -157,10 +157,13 @@ class ReaderPackage:
         said = "downloading what reads the words"
         whole = runtime.size + NETWORKS.size
         fresh = await fetched(runtime, self._folder, report, said, whole=whole)
-        source = await fetched(
-            NETWORKS, self._folder, report, said, runtime.size, whole
-        )
-        await asyncio.to_thread(self._join, fresh, source)
+        try:
+            source = await fetched(
+                NETWORKS, self._folder, report, said, runtime.size, whole
+            )
+            await asyncio.to_thread(self._join, fresh, source)
+        finally:
+            await asyncio.to_thread(shutil.rmtree, fresh, True)
 
     def _join(self, fresh: Path, source: Path) -> None:
         kept = fresh / "networks"

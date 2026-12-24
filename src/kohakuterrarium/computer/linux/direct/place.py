@@ -4,6 +4,7 @@ import asyncio
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -44,7 +45,7 @@ PROGRAMS = {
 }
 # Kept from the environment of KohakuTerrarium; the rest may hold keys.
 KEPT = ("PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "SHELL")
-READER_MB = 90
+READER_MB = 110
 FIRST_DISPLAY = 70
 END_S = 5.0
 SAID_CHARS = 400
@@ -85,9 +86,8 @@ class DirectPlace:
             )
             return PlaceState(NOT_HERE, "programs_missing", detail)
         if importlib.util.find_spec("Xlib") is None:
-            detail = (
-                "python-xlib is missing: pip install 'kohakuterrarium[computer-use]'"
-            )
+            python = shlex.quote(sys.executable)
+            detail = f"python-xlib is missing: {python} -m pip install python-xlib"
             return PlaceState(NOT_HERE, "xlib_missing", detail)
         if self._work.running:
             stage = self._work.stage
