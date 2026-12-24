@@ -29,7 +29,7 @@ def add_run(subparsers: Any) -> None:
     run_parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
+        default=None,
         help="How much goes into the log",
     )
     run_parser.add_argument(
@@ -37,8 +37,8 @@ def add_run(subparsers: Any) -> None:
         choices=["auto", "on", "off"],
         default="auto",
         help=(
-            "Print the log in the terminal too. auto: only when ktui does "
-            "not own the terminal"
+            "Print the log in the terminal too. auto: with --log-level, "
+            "unless ktui owns the terminal"
         ),
     )
     session_group = run_parser.add_mutually_exclusive_group()

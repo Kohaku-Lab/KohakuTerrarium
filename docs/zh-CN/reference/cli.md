@@ -46,7 +46,7 @@ Positional：
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--log-level` | `DEBUG\|INFO\|WARNING\|ERROR` | `INFO` | Root logger 等级。 |
-| `--log-stderr` | `auto\|on\|off` | `auto` | 把 log 镜像到 stderr。`auto` = I/O 模式不是 cli/tui 时开启 (例如 `plain`、`stdout`、`custom`、`package`)；`off` = 永不开启；`on` = 永远开启。 |
+| `--log-stderr` | `auto\|on\|off` | `auto` | 把日志也显示在终端（stderr）；日志一定会写进 `~/.kohakuterrarium/logs/` 里的文件。`auto` = 给了 `--log-level`，而且 `--mode` 不是 `cli`、`tui`、`ktui` 时显示；没给 `--log-level` 就只显示错误，而运行任务、输入文字或用管道传入文字时连错误的日志也不显示，因为运行本身会打印错误。`on` = 永远显示；`off` = 永不。需要在 stderr 看到完整日志的服务，用 `--log-stderr on` 启动。 |
 | `--session` | path | 自动 | 会话档；绝对路径或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-selector)。 |
@@ -77,7 +77,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
   失败、输入无法读取时为 `1`。`/exit` 会在它前面的回合之后立刻退出。
 - 还会被触发器唤醒的生物，或另有自己输入来源的团队，会继续运行到你停止为止；
   除非那些行里有 `/exit`。
-- 答案写到 stdout；错误、日志与会话提示写到 stderr。`ask_user` 的问题会得到“没有人在”
+- 答案写到 stdout；错误与会话提示写到 stderr。`ask_user` 的问题会得到“没有人在”
   的回复；`permgate` 的问题会等待，stderr 会写出是哪一个。
 
 执行一个任务后退出（`--task` / `--task-file`）：
@@ -91,7 +91,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。只剩后台
   作业在运行时，stderr 会列出它们的名字，之后每小时再列一次；自己不会结束的作业（例如开发服务器）
   会让进程一直等到你停下它，或给定的 `--task-background-wait` 到期。
-- stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。生物配置的输入和
+- stdout 只输出最后一段有内容的回复。错误和会话提示输出到 stderr。生物配置的输入和
   默认输出不会挂载。
 - 退出码：`0` 运行完成；`1` 运行失败（或生物无法启动，包括模型没有凭证）；
   `124` `--task-timeout` 或 `--task-background-wait` 超时；`130` 被中断；
@@ -119,8 +119,8 @@ Positional：
 | `--pwd` | path | 会话记录的 cwd | 覆盖工作目录。 |
 | `--last` | flag | （无） | 直接 resume 最近一个，不弹选单。 |
 | `--log-level` | 同 `kt run` | | |
-| `--log-stderr` | 同 `kt run` | `auto` | 把 log 镜像到 stderr。 |
-| `--mode` | `cli\|plain\|tui\|ktui` | `tui` | `cli` 与 `plain` 开 rich CLI，`ktui` 开 `kt ui` 的前端。没有终端时，`plain` 或不给旗标会读标准输入的每一行，和 `kt run` 一样。 |
+| `--log-stderr` | 同 `kt run` | `auto` | `on` 把日志也显示在终端。 |
+| `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 开 `kt ui` 的前端，`cli` 与 `plain` 开 rich CLI，`tui` 开全屏 TUI。没有终端时，`plain` 或不给旗标会读标准输入的每一行，和 `kt run` 一样。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
 | `--llm` | str | | 覆盖这次 resume 的 LLM profile。支持 variation 选择器简写。 |
 

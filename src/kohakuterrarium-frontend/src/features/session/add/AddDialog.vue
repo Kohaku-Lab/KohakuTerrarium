@@ -44,7 +44,7 @@
               <span v-if="shown.config" class="text-[11px] text-coral">{{ t(errors.config) }}</span>
             </div>
 
-            <WiringPart :form="form" :creatures="creatures" :channels="existingChannels" :errors="wiringErrors" />
+            <WiringPart v-model:listen="form.listen" v-model:send="form.send" v-model:new-channels="form.newChannels" v-model:output-to="form.outputTo" v-model:inputs-from="form.inputsFrom" :kind="form.kind" :creatures="creatures" :channels="existingChannels" :errors="wiringErrors" />
           </template>
 
           <template v-else-if="form.kind === 'terrarium'">

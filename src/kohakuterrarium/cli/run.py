@@ -71,7 +71,7 @@ TASK_WAIT_NOTICE = 3600.0
 
 def run_agent_cli(
     agent_path: str,
-    log_level: str,
+    log_level: str | None,
     session: str | None = None,
     io_mode: str | None = None,
     llm: str | None = None,
@@ -114,6 +114,11 @@ def run_agent_cli(
 
     ``task_foreground`` runs every tool and sub-agent call of the task in
     the foreground.
+
+    The log goes to its file. ``log_stderr="auto"`` shows it in the terminal too
+    when ``log_level`` was given; without one only errors are shown, until
+    somebody reads the answers there.
+
     ``extra_creatures`` and ``extra_channels`` let callers compose an
     ad-hoc team on the command line:
 
@@ -125,12 +130,16 @@ def run_agent_cli(
     """
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
-    set_level(log_level)
+    set_level(log_level or "INFO")
     # Stderr logging would corrupt prompt-toolkit's redraw region —
     # only enable it when the chosen surface leaves the terminal free.
     overlay_owns_terminal = io_mode in ("tui", "cli", "ktui")
-    if log_stderr == "on" or (log_stderr == "auto" and not overlay_owns_terminal):
-        enable_stderr_logging(log_level)
+    show_log = log_stderr == "on" or (
+        log_stderr == "auto" and not overlay_owns_terminal
+    )
+    only_errors = show_log and log_stderr == "auto" and log_level is None
+    if show_log:
+        enable_stderr_logging("ERROR" if only_errors else log_level or "INFO")
 
     if io_mode == "plain":
         print(
@@ -172,6 +181,7 @@ def run_agent_cli(
                 task_timeout=task_timeout,
                 task_background_wait=task_background_wait,
                 task_foreground=task_foreground,
+                only_errors=only_errors,
             )
         )
     except KeyboardInterrupt:
@@ -304,6 +314,7 @@ async def _run(
     task_timeout: float | None = None,
     task_background_wait: float = TASK_BACKGROUND_WAIT,
     task_foreground: bool = False,
+    only_errors: bool = False,
 ) -> int:
     from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
@@ -330,7 +341,7 @@ async def _run(
     piped_run: PipedRun | None = None
     notes = sys.stderr if task is not None or piped else sys.stdout
     async with (
-        RunEnd(io_mode, notes) as run_end,
+        RunEnd(notes) as run_end,
         Terrarium(pwd=pwd, **drive_kwargs) as engine,
     ):
         mark_startup("engine_entered", surface=surface)
@@ -428,6 +439,12 @@ async def _run(
         )
         if store is not None:
             run_end.ready(engine, graph_id)
+        if only_errors and (
+            task is not None
+            or reads_terminal(engine.get_creature(focus_creature_id).agent.input)
+        ):
+            # What goes wrong from here on is part of the answers.
+            disable_stderr_logging()
         if waiting_members:
             focus = engine.get_creature(focus_creature_id)
             if reads_terminal(focus.agent.input):

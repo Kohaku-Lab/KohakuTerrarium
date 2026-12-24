@@ -21,8 +21,7 @@ from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
-from kohakuterrarium.utils.logging import enable_stderr_logging
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.logging import enable_stderr_logging, get_logger
 from kohakuterrarium.utils.process_identity import (
     Match,
     created_at,

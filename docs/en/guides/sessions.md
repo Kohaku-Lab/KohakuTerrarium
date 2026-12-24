@@ -292,7 +292,7 @@ kt resume my-agent_20240101 # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
 ```
 
-Resume is auto-detected: agent sessions mount a single creature; terrarium sessions mount the full wiring and force TUI mode.
+Resume is auto-detected: agent sessions mount a single creature; terrarium sessions mount the full wiring. Both open in ktui unless `--mode` says otherwise.
 
 Flags the same as `kt run`: `--mode`, `--llm`, `--log-level`, plus `--pwd <dir>` to override the working directory.
 
