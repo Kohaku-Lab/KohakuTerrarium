@@ -5,6 +5,7 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
+import asyncio
 from contextlib import suppress
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -32,6 +33,10 @@ from kohakuterrarium.studio.node.sessions.here import (
 from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.cluster.statuses import (
+    filled,
+    statuses_elsewhere,
+)
 from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-exports
     Session,
     SessionListing,
@@ -46,6 +51,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
     free_in_team,
     of_team,
+    keep_suggested_name,
     mark_name_chosen,
     persist_session_name,
     rename_remote_creature,
@@ -214,8 +220,9 @@ async def start_creature(
         # a live status fetch; older workers omit the field.
         "capabilities": normalize_capabilities(getattr(info, "capabilities", None)),
     }
-    if name and not name_suggested:
-        await mark_name_chosen(service, sid, on_node)
+    if name:
+        note = keep_suggested_name if name_suggested else mark_name_chosen
+        await note(service, sid, on_node)
     logger.info(
         "Remote creature session started",
         session_id=sid,
@@ -559,8 +566,14 @@ async def _present_session(service: "TerrariumService", session_id: str) -> Sess
         session_id
     }:
         return session_here(service, session_id)
-    await refresh_remote_creature_meta(service, session_id)
+    _, statuses = await asyncio.gather(
+        refresh_remote_creature_meta(service, session_id),
+        statuses_elsewhere(service, session_scope(service, session_id)),
+    )
     sess = get_session(service, session_id)
+    sess.creatures = [
+        filled(row, statuses.get(row["creature_id"])) for row in sess.creatures
+    ]
     # Multi-node clusters have no shared host environment, so channel discovery
     # fans out across members and deduplicates by name.
     primary = cluster_fold.sid_to_primary(service).get(session_id, session_id)

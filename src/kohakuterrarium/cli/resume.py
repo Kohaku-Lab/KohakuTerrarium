@@ -67,6 +67,7 @@ read_waiting_inputs = deferred(
     "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
 )
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
+seat_who_asks = deferred("kohakuterrarium.terrarium.guest.seat:seat_who_asks")
 record_key = deferred("kohakuterrarium.terrarium.creature.naming:record_key")
 damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
 is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
@@ -287,6 +288,7 @@ async def _run(
             piped_run = PipedRun(engine, engine.get_creature(focus))
             await piped_run.hand_over()
             return await piped_run.wait()
+        await seat_who_asks(engine, graph_id)
         if io_mode == "ktui":
             await run_engine_with_ktui(engine, focus, store)
         elif io_mode in ("cli", "plain"):

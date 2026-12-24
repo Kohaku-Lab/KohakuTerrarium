@@ -33,7 +33,6 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import encode_branch_view
 from kohakuterrarium.errors import (
-    ChannelRenameError,
     ConflictError,
     HistoryMutationConflictError,
     InvalidRequestError,
@@ -920,8 +919,8 @@ class RemoteTerrariumService(
         return unpack_channel_info(body["channel"])
 
     async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        raise ChannelRenameError(
-            "remote_node_unsupported", "The session is owned by a remote node"
+        return await self.node_call(
+            "group.rename_channel", {"graph_id": graph_id, "old": old, "new": new}
         )
 
     async def update_channel(

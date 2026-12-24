@@ -1607,7 +1607,6 @@ export default {
   "lab.rail.projects.hideHidden": "Ausgeblendete Projekte nicht mehr zeigen",
   "lab.rail.projects.newHere": "Neue Sitzung hier",
   "lab.rail.projects.newHereMissing": "Den Ordner gibt es nicht",
-  "lab.rail.projects.newHereRemote": "Der Ordner liegt auf {node}",
   "lab.rail.projects.openHistory": "Im Verlauf öffnen",
   "lab.rail.projects.rename": "Umbenennen…",
   "lab.rail.projects.renamePrompt": "Name des Projekts (leer: Name des Ordners)",

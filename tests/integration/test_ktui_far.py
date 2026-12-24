@@ -59,6 +59,7 @@ output: {type: stdout}
 tools:
   - {name: vote, type: custom, module: ./tools.py, class: Vote}
   - {name: slow, type: custom, module: ./tools.py, class: Slow}
+  - {name: ask}
 """
 TOOLS = """import asyncio
 from pathlib import Path
@@ -320,14 +321,16 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
 
 
 def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
-    """A command of the user, a choice in a widget and a call that goes to the background
-    while the line is gone; then another client writes, has a message answered again, names
+    """A command of the user, a choice in a widget, a typed answer to a question and a call
+    that goes to the background while the line is gone; then another client writes, has a message answered again, names
     the session, stops a turn and clears, and the terminal shows it."""
     monkeypatch.setenv("KT_HOST_TOKEN", TOKEN)
     script = [
         "good day",
         "[/vote]\n[vote/]",
         "thanks for the vote",
+        "[/ask]\n@@title=Which colour?\n@@wait=true\n[ask/]",
+        "amber it is",
         _slow("one") + "\n" + _slow("two"),
         "it goes on without me",
         "now it is done",
@@ -522,6 +525,17 @@ async def _together(
     await terminal.hides("not sent yet")
     assert "not taken" not in terminal.screen
     terminal.keys("esc")
+
+    # a question that a typed message answers is not said to be answered by somebody else
+    terminal.line("ask me")
+    await terminal.shows("Which colour?")
+    road.cut(answers_only=True)
+    terminal.line("the amber one")
+    await other.rests("amber it is")
+    await terminal.shows("connection lost")
+    road.mend()
+    await terminal.shows("amber it is", "Which colour? · the amber one")
+    assert "answered elsewhere" not in terminal.screen
 
     # one of two calls goes to the background while nothing gets through, and then the turn
     # ends without it

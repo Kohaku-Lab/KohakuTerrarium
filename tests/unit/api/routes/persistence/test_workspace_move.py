@@ -184,7 +184,7 @@ async def test_live_move_rejects_missing_and_cross_node_destinations(env):
     [
         "sandbox_pinned",
         "external_creature_unsupported",
-        "remote_node_unsupported",
+        "machine_away",
         "mixed_node_unsupported",
         "mixed_workspace_unsupported",
     ],
@@ -200,7 +200,7 @@ async def test_stopped_ineligible_workspaces_are_unchanged(env, code):
         config.plugins = [{"name": "sandbox", "options": {"locked": True}}]
     if code == "external_creature_unsupported":
         store.state[f"alice:{HARNESS_STATE_SUFFIX}"] = {"opaque": True}
-    if code == "remote_node_unsupported":
+    if code == "machine_away":
         store.meta["on_node"] = "remote"
     if code == "mixed_node_unsupported":
         store.meta["cluster_members"] = ["_host", "remote"]

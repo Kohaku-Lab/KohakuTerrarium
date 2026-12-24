@@ -268,7 +268,6 @@ class KtuiOutput(BaseOutputModule):
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
-        self.show_open()
         view, running = self.view, is_open(self.agent)
         before = view.usage
         known = {
@@ -299,6 +298,7 @@ class KtuiOutput(BaseOutputModule):
                 self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             self._questions(events)
+            self.show_open()
             return True
         view.versions = recorded.versions
         for method, args in new:
@@ -311,6 +311,7 @@ class KtuiOutput(BaseOutputModule):
             self._to_background(job_id)
         self.follow_machine()
         self._questions(events)
+        self.show_open()
         self.shell.refresh()
         return False
 

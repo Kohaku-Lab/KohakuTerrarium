@@ -301,11 +301,8 @@ def _give_adapter(svc: MultiNodeTerrariumService, adapter) -> None:
 # ── basic properties ───────────────────────────────────────────
 
 
-async def test_rename_rejects_remote_and_mixed_ownership():
+async def test_no_channel_of_a_team_on_several_machines_is_renamed():
     service = _make_service()
-    with pytest.raises(ChannelRenameError) as remote:
-        await service.rename_channel("g1", "old", "new")
-    assert remote.value.code == "remote_node_unsupported"
     service._cluster_links.add((("node-a", "g1"), ("node-b", "g2")))
     with pytest.raises(ChannelRenameError) as mixed:
         await service.rename_channel("g1", "old", "new")

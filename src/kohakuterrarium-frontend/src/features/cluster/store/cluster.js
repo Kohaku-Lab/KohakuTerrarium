@@ -142,6 +142,28 @@ export const useClusterStore = defineStore("cluster", () => {
     return away.value.find((machine) => machine.nodeId === home) || { nodeId: home, since: null }
   }
 
+  /** Whether a machine can be asked now, as far as the lab status says. */
+  function isThere(nodeId) {
+    if (!nodeId || nodeId === HOST_SITE_ID || !connected.value) return true
+    return connected.value.includes(nodeId)
+  }
+
+  /** The one machine all of `nodeIds` name, when it is there; "" for several or one away. */
+  function oneThere(nodeIds) {
+    const [first, ...others] = new Set(nodeIds.map((node) => node || HOST_SITE_ID))
+    return !others.length && first && isThere(first) ? first : ""
+  }
+
+  /** What an open conversation that does not run waits for, as `awayOf` tells it, or null. */
+  function waitsFor(row) {
+    if (row.is_live) return null
+    const machine = awayOf(row.saved_name)
+    if (machine || isRemoved(row.saved_name)) return machine
+    const waiting = { nodeId: row.node_id || HOST_SITE_ID, since: null }
+    if (row.stop_reason === "coming") return { ...waiting, returning: true }
+    return row.stop_reason === "away" ? awayOf(row.saved_name, row.node_id) || waiting : null
+  }
+
   /** Whether every creature of the session was removed while its machine is away. */
   function isRemoved(sessionId) {
     return away.value.some((machine) => machine.removed?.includes(sessionId))
@@ -354,6 +376,9 @@ export const useClusterStore = defineStore("cluster", () => {
     awayKey,
     // actions
     awayOf,
+    isThere,
+    oneThere,
+    waitsFor,
     isRemoved,
     stoppingOf,
     isSilent,

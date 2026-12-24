@@ -67,7 +67,9 @@ def resume_there(
         return None
     if server is None:
         print(_no_server(name, machine, refused))
-    elif away := _reach.out_of_reach(row, server.status):
+    elif row.here is None and (
+        away := _reach.out_of_reach(row.machines, server.status)
+    ):
         print(_reach.away_words(say, name, away))
     elif reads_lines:
         piped = '"{session}" is on {machine}, where you talk to it in a terminal; the input of this command is none.'

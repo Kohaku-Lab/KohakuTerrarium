@@ -18,6 +18,7 @@ DELIVER = "group.deliver"
 CHANGE = "group.change"
 DRIVES = "group.drives"
 KIN = "group.kin"
+RENAME_CHANNEL = "group.rename_channel"
 
 _CHANGES = frozenset(
     {
@@ -97,6 +98,14 @@ async def change(
     return await getattr(LocalChanges(service.engine), change)(**args)
 
 
+@node_op(RENAME_CHANNEL)
+async def rename_channel(
+    service: LocalTerrariumService, *, graph_id: str, old: str, new: str
+) -> str:
+    """Give a channel of a graph that runs here alone another name."""
+    return await service.rename_channel(graph_id, old, new)
+
+
 @node_op(DRIVES)
 async def drives(
     service: LocalTerrariumService,
@@ -142,4 +151,12 @@ async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
             engine._emit_parent_link(creature, "elsewhere")
 
 
-__all__ = ["CHANGE", "DELIVER", "DRIVES", "KIN", "PART", "RemoteSender"]
+__all__ = [
+    "CHANGE",
+    "DELIVER",
+    "DRIVES",
+    "KIN",
+    "PART",
+    "RENAME_CHANNEL",
+    "RemoteSender",
+]

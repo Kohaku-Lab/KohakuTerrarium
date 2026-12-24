@@ -70,8 +70,10 @@ const editingName = ref(false)
 const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name, given: () => [props.label, props.instance.config_name] })
 
 const { awaySentence, sessionLine } = useMachineTexts()
-const away = computed(() => (props.instance.is_live ? null : useClusterStore().awayOf(props.instance.saved_name)))
-const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : away.value ? props.instance.saved_name : null))
+const away = computed(() => useClusterStore().waitsFor(props.instance))
+// One that this computer still brings back is opened as a saved one.
+const awayElsewhere = computed(() => Boolean(away.value) && away.value.nodeId !== "_host")
+const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : awayElsewhere.value ? props.instance.saved_name : null))
 const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget(runtimeTarget.value) : {}))
 const chatOpen = computed(() => Boolean(surfaces.value.chat))
 const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))

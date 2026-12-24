@@ -3,7 +3,8 @@
 * **running**: sessions in the KT servers of this machine, or in the named one; enter
   attaches, → offers to stop it;
 * **recent**: saved sessions, found by their title and by what was said in them; enter
-  resumes, → offers to rename or delete it;
+  resumes, → offers to rename or delete it. Those of a named server are the ones it lists,
+  and it does all of that;
 * what can be started: creatures and terrariums.
 
 ctrl+c leaves, as esc does.
@@ -22,8 +23,14 @@ from typing import Any
 from kohakutui import App
 from kohakutui.ui import Card, Confirm, Picker, Prompt
 
+from kohakuterrarium.builtins.ktui import saved_there
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
-from kohakuterrarium.builtins.ktui.format import literal, one_line, size_text
+from kohakuterrarium.builtins.ktui.format import (
+    literal,
+    one_line,
+    reason_line,
+    size_text,
+)
 from kohakuterrarium.builtins.ktui.frame import ground
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.server_login import WHY_SECONDS, sign_in
@@ -141,12 +148,7 @@ async def _saved(
     damage = await asyncio.to_thread(damage_in, path)
     if not (damage or more):
         return await _resumed(app, path, there)
-    items = [
-        {"label": say("resume"), "value": "resume"},
-        {"label": say("rename"), "value": "rename"},
-        {"label": say("delete"), "value": "delete", "tone": "error"},
-        {"label": say("‹ back"), "value": "back"},
-    ]
+    items = _what_else()
     title = say("Session {name}", name=called)
     if damage:
         title = damaged_line(path, damage)
@@ -158,13 +160,58 @@ async def _saved(
         case "resume":
             return await _resumed(app, path, there)
         case "rename":
-            title = await app.run_dialog_async(
-                Prompt(question=say("New title for {name}", name=called))
-            )
-            if title and str(title).strip():
-                await _rename(app, path, name, str(title).strip(), url)
+            if title := await _new_title(app, called):
+                await _rename(app, path, name, title, url)
         case "delete":
             await _delete(app, name, names, url)
+    return None
+
+
+def _what_else() -> list[dict]:
+    return [
+        {"label": say("resume"), "value": "resume"},
+        {"label": say("rename"), "value": "rename"},
+        {"label": say("delete"), "value": "delete", "tone": "error"},
+        {"label": say("‹ back"), "value": "back"},
+    ]
+
+
+async def _new_title(app: App, called: str) -> str:
+    question = say("New title for {name}", name=called)
+    return str(await app.run_dialog_async(Prompt(question=question)) or "").strip()
+
+
+async def _saved_there(
+    app: App, url: str, row: saved_there.Row, more: bool
+) -> tuple[str, str] | None:
+    """:func:`_saved` for a session that the server at ``url`` lists, which does it all."""
+    name, called = str(row["name"]), saved_there.called(row)
+    choice = "resume"
+    if more:
+        title = say("Session {name}", name=called)
+        choice = await app.run_dialog_async(Picker(items=_what_else(), title=title))
+    match choice:
+        case "resume":
+            app.notify(say("the server starts it…"), "info")
+            session, why = await saved_there.resume(url, row)
+            if session:
+                return ("attach", f"{url}{SEP}{session}")
+            said = say("not started: {why}", why=reason_line(why))
+            app.notify(said, "warning", ttl=WHY_SECONDS)
+        case "rename":
+            if title := await _new_title(app, called):
+                await _rename(app, "", name, title, url)
+        case "delete":
+            about = await saved_there.deletion_of(url, name)
+            desks = int((about or {}).get("desks") or 0)
+            chosen = await _sure_to_delete(app, called, about, desks)
+            if chosen not in ("keep", "all"):
+                return None
+            error, _ = await _delete_now(name, (name,), url, chosen == "all")
+            if error:
+                app.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
+            else:
+                app.notify(say("deleted {name}", name=called), "success")
     return None
 
 
@@ -217,9 +264,29 @@ async def _delete(
     """
     names = names or (name,)
     about, sessions = await asyncio.to_thread(_describe, names)
+    desks = await count_desks(sessions) if about else 0
+    choice = await _sure_to_delete(app, name, about, desks)
+    if choice in ("keep", "all"):
+        error, stay = await _delete_now(name, names, url, choice == "all")
+        if error:
+            app.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
+            return
+        told = [say("deleted {name}", name=name)]
+        if stay:
+            told.append(say("its files stay"))
+        if choice == "all" and await delete_desks_of(sessions):
+            told.append(say("a desktop could not be deleted"))
+        app.notify("; ".join(told), "success")
+
+
+async def _sure_to_delete(
+    app: App, name: str, about: dict | None, desks: int
+) -> str | None:
+    """``keep`` or ``all`` when the session is to be deleted, without or with its other
+    files and its ``desks``."""
     if about is None:
         app.notify(say("{name} is not there any more", name=name), "warning")
-        return
+        return None
     lines = [say("This cannot be undone.")]
     actions = [
         {"id": "keep", "label": say("Delete")},
@@ -245,7 +312,7 @@ async def _delete(
                 node=literal(about["node"]),
             )
         )
-    if desks := await count_desks(sessions):
+    if desks:
         lines.append(say("Its creatures' desktops: {desks}.", desks=desks))
     files = (about["files"] or about["node"]) and not about["shown_elsewhere"]
     if desks or files:
@@ -261,20 +328,9 @@ async def _delete(
             )
         )
     title, body = say("Delete {name}?", name=name), "\n\n".join(lines)
-    choice = await app.run_dialog_async(
+    return await app.run_dialog_async(
         Card(title=title, body=body, actions=actions, default="back")
     )
-    if choice in ("keep", "all"):
-        error, stay = await _delete_now(name, names, url, choice == "all")
-        if error:
-            app.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
-            return
-        told = [say("deleted {name}", name=name)]
-        if stay:
-            told.append(say("its files stay"))
-        if choice == "all" and await delete_desks_of(sessions):
-            told.append(say("a desktop could not be deleted"))
-        app.notify("; ".join(told), "success")
 
 
 async def _delete_now(
@@ -383,16 +439,21 @@ async def _chosen(
 ) -> tuple[str, str] | None:
     """The list, until something of it is chosen; see :func:`launch`."""
     while True:
+        served = await saved_there.rows_of(url) if url else None
+        if served is None:
+            where, recent = "saved", await asyncio.to_thread(recent_sessions)
+        else:
+            where, recent = "there", saved_there.items_of(served)
         items = [
             *({**i, "more": say("stop")} for i in _running_items(running)),
             *(
                 {
                     **i,
                     "group": say("recent"),
-                    "value": f"saved:{i['value']}",
+                    "value": f"{where}:{i['value']}",
                     "more": say("rename, delete"),
                 }
-                for i in await asyncio.to_thread(recent_sessions)
+                for i in recent
             ),
             *runnables,
         ]
@@ -409,6 +470,10 @@ async def _chosen(
         if verb == "attach":
             if await _running(app, value, called):
                 return (verb, value)
+        elif verb == "there":
+            row = next(one for one in served or () if one["name"] == value)
+            if (resumed := await _saved_there(app, url, row, more)) is not None:
+                return resumed
         elif (resumed := await _saved(app, value, called, running, more)) is not None:
             return resumed
         if running:

@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.looks import give_look
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.observers import announce_change
 from kohakuterrarium.terrarium.session.shown_name import shown_name
 
 
@@ -139,6 +140,7 @@ async def rename_session_op(
     """Rename a session; ``in_team`` is what a host with an older KT may add."""
     renamed = await asyncio.to_thread(rename_session, service, session_id, name)
     service.engine._runtime_prompt.name_changed(session_id)
+    announce_change(service.engine, session_id)
     return renamed.to_dict()
 
 
@@ -150,7 +152,9 @@ async def rename_creature_op(
         rename_creature, service, creature_id, name, in_team=in_team
     )
     engine = service.engine
-    engine._runtime_prompt.name_changed(engine.get_creature(creature_id).graph_id)
+    graph_id = engine.get_creature(creature_id).graph_id
+    engine._runtime_prompt.name_changed(graph_id)
+    announce_change(engine, graph_id)
     return status
 
 
