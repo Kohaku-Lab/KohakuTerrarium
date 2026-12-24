@@ -9,7 +9,6 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-
 from kohakuterrarium.builtins.tools.media.svg import draw_svg
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.session.pearls.book import pearl_book
