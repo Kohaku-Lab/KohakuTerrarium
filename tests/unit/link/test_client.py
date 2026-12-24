@@ -313,6 +313,21 @@ class TestCodex:
             * 2
         )
 
+    def test_a_second_wait_leaves_the_news_to_the_one_that_wakes(
+        self, kt, codex, capsys
+    ):
+        """What it printed after the turn had ended would reach nobody."""
+        main(["join", "a", "--name", "codex"])
+        kt.answers["wait"] = [news(message("yes"), at=1)]
+        place = client.places()[0]
+        with place.listening(), place.waking():
+            assert main(["wait"]) == 0
+        assert "end your turn" in capsys.readouterr().out
+        # One that was killed left its name behind and wakes nobody.
+        place.path.with_suffix(".wakes").write_text("1", encoding="utf-8")
+        assert main(["wait"]) == 0
+        assert "yes" in capsys.readouterr().out
+
     def test_what_the_agent_read_meanwhile_wakes_nobody(self, kt, codex, monkeypatch):
         main(["join", "a", "--name", "codex"])
         kt.answers["wait"] = [

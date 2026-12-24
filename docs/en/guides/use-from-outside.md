@@ -29,15 +29,15 @@ was open opens again by itself.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Open or close it | Settings → **Use from outside** | | `kt serve tunnel`, `kt serve tunnel close` |
-| Choose another way in | Settings → **Use from outside** | | `kt serve tunnel --way <way>` |
+| Open or close it | Settings → **Phone and remote** | | `kt serve tunnel`, `kt serve tunnel close` |
+| Choose another way in | Settings → **Phone and remote** | | `kt serve tunnel --way <way>` |
 | Allow a new device | The question on the computer or on a paired device | | The question of `kt serve tunnel` |
-| See and remove devices | Settings → **Use from outside** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
-| Let an agent such as ChatGPT in, see what it did, remove it | Settings → **Use from outside** → **Agents** | | [`kt mcp-serve`](mcp-server.md) |
+| See and remove devices | Settings → **Phone and remote** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
+| Let an agent such as ChatGPT in, see what it did, remove it | Settings → **Phone and remote** → **Agents** | | [`kt mcp-serve`](mcp-server.md) |
 
 ## Turn it on
 
-1. At the computer, open **Settings → Use from outside** and press **Open** next to
+1. At the computer, open **Settings → Phone and remote** and press **Open** next to
    **Home network**. KT checks that nobody gets in without pairing, then shows a QR code.
 2. Scan the code with the camera of the phone. The phone shows a number.
 3. The computer asks whether to allow the phone. Compare the number and allow it. A paired
@@ -153,13 +153,13 @@ If KT has [user accounts](authentication.md), pairing comes first and the login 
 
 The list shows each device and when it was here last. **Remove** disconnects it at once. A
 device stays paired until you remove it; one that was not used for 90 days is marked. On the device itself,
-**Settings → Use from outside → Unpair** does the same.
+**Settings → Phone and remote → Unpair** does the same.
 
 ## Let an agent use this computer
 
 ChatGPT, Claude, Claude Code and other agents that speak MCP can work in folders on this
 computer: read and change files, and run commands. Everything is under
-**Settings → Use from outside → Agents**; no terminal is needed.
+**Settings → Phone and remote → Agents**; no terminal is needed.
 
 1. Choose one or more folders. Commands an agent runs can also reach the rest of the computer;
    a folder is where it works, not a wall around it.
@@ -240,7 +240,7 @@ comes from the internet, for example `https://kt.example.com`, and the KT you ad
 login, that KT does not answer it until you allow the page. Otherwise any website you visit
 could use your computer. Pages on your own network need nothing.
 
-1. At the computer of the KT you want to use, open **Settings → Use from outside** and press
+1. At the computer of the KT you want to use, open **Settings → Phone and remote** and press
    **Show a code** at **Allow another page** (`kt serve tunnel page` in a terminal).
 2. On the other page, add this KT as a server and enter the code.
 3. The computer asks whether to allow the website. Compare the number and allow it.
@@ -291,6 +291,6 @@ Without a login, KT refuses requests that arrive from the internet, for example 
 own `cloudflared` or `ngrok`. Otherwise anybody with the address could use your computer. See
 [Requests from the internet](authentication.md#requests-from-the-internet).
 
-If your tunnel or proxy already checks who gets in, open **Settings → Use from outside** at the
+If your tunnel or proxy already checks who gets in, open **Settings → Phone and remote** at the
 computer after such a request was refused, and press **I protect it myself**. On a server
 without a screen, run `kt serve tunnel allow-public`. **Refuse again** undoes it.

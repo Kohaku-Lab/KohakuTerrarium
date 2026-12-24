@@ -262,7 +262,7 @@ kt mcp-serve status --json
 
 ### 兩個程式用同一個網址
 
-KT 的網頁（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以設定成同一個固定網址：你在 Cloudflare 的網域、ngrok 網址，或 OpenAI 的通道。兩邊都照樣啟動，而且只要另一邊還在，各自都會說明：這裡是 `start` 和 `status`，網頁則在 **設定 → 在外面使用**。只會查看同一個 KT 資料夾，變動會在幾秒內顯示。
+KT 的網頁（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以設定成同一個固定網址：你在 Cloudflare 的網域、ngrok 網址，或 OpenAI 的通道。兩邊都照樣啟動，而且只要另一邊還在，各自都會說明：這裡是 `start` 和 `status`，網頁則在 **設定 → 手機與遠端**。只會查看同一個 KT 資料夾，變動會在幾秒內顯示。
 
 - **Cloudflare 和 OpenAI** 可能把每個請求送到兩者中的任何一個，所以 agent 可能碰到它沒預期的資料夾或登入，網址檢查也可能偶爾失敗。
 - **ngrok** 只會把網址連到其中一個；另一個會被拒絕，直到前一個停止。

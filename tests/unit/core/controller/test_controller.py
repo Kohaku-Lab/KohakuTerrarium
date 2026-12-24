@@ -349,19 +349,6 @@ class TestFormatEventsForContext:
         assert "sub result" in out
 
 
-class TestCollectEvents:
-
-    async def test_pending_events_drained_first(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-        pending = create_user_input_event("pending")
-        c._pending_events = [pending]
-        out = await c._collect_events()
-        # Pending drained.
-        assert pending in out
-        assert c._pending_events == []
-
-
 class TestMaterializeInlineFile:
 
     async def test_same_upload_reuses_path_until_controller_cleanup(self):
@@ -799,24 +786,19 @@ class _DummyEchoTool:
         return ToolResult(output="ok")
 
 
-# ── _collect_events stackable batching ──────────────────────────
-
-
-class TestCollectEventsBatching:
-    async def test_stackable_events_batched(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-        evt1 = TriggerEvent(type="x", content="a", stackable=True)
-        evt2 = TriggerEvent(type="x", content="b", stackable=True)
-        evt3 = TriggerEvent(type="x", content="c", stackable=False)
-        c.push_event_sync(evt1)
-        c.push_event_sync(evt2)
-        c.push_event_sync(evt3)
-        out = await c._collect_events()
-        # First two stackable batched together.
-        assert len(out) >= 2
-        # Non-stackable goes to _pending_events.
-        assert evt3 in c._pending_events
+class TestTakeEvents:
+    async def test_events_stay_in_order_and_one_of_its_own_is_a_message_alone(self):
+        c = TestAgentBuilder().with_llm_script(["x"]).build().controller
+        for text, stackable in (("a", True), ("b", True), ("c", False), ("d", True)):
+            c.push_event_sync(TriggerEvent(type="x", content=text, stackable=stackable))
+        await c.take_left_events()
+        said = [m.content for m in c.conversation.get_messages() if m.role == "user"]
+        assert ["".join(ch for ch in s if ch in "abcd") for s in said] == [
+            "ab",
+            "c",
+            "d",
+        ]
+        assert not c.has_pending_events()
 
 
 # ── _resolve_message_files when no executor (fallback path) ─────

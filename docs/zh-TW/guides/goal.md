@@ -28,7 +28,7 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
-| 在這個 KT 允不允許有目標的驅力 | 設定 → **生物執行** → **驅力種類** → `goal` | | `kt config drive set registration:goal off` |
+| 在這個 KT 允不允許有目標的驅力 | 設定 → **行為** → **進階** → **驅力** → `goal` | | `kt config drive set registration:goal off` |
 | 拿掉一隻生物的 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
 | 開始一個驅力 | 在聊天裡輸入 `/goal <objective>`，或 **驅力** → **新增驅力** | `/goal <objective>`，或在工作頁（`alt+3`）按 `n` | |
 | 暫停、修改或結束 | **驅力** | 工作 | `kt drive` |

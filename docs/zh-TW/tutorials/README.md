@@ -20,6 +20,7 @@ tags:
 - [第一個外掛](first-plugin.md)：在每次呼叫工具前檢查，在每次問模型前加上內容。
 - [第一個套件](first-package.md)：把工具、有設定的外掛和生物放進一個用 `kt install` 安裝的資料夾。
 - [在 Studio 做第一個套件](first-package-in-studio.md)：在網頁上做一隻有自己工具的生物，帶到另一台電腦。
+- [分享套件](sharing-a-package.md)：用 git 位址給別人、發布下一個版本、上架到市集。
 - [第一個生態瓶](first-terrarium.md)：用頻道和輸出接線讓兩隻生物合作，再加一隻和你對話的生物。
 - [第一次從 Python 使用](first-python-embedding.md)：在自己的程式裡跑 agent、給它工具、存下工作階段再恢復。
 

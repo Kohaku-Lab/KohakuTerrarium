@@ -4,7 +4,7 @@ from pathlib import Path
 
 from kohakuterrarium.utils.deferred import deferred
 
-_note_on_change = deferred("kohakuterrarium.packages.install:note_on_change")
+_note_on_change = deferred("kohakuterrarium.packages.installed.record:note_on_change")
 
 
 def package_note(path: Path) -> str:

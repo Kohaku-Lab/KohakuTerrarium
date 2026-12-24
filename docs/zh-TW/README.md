@@ -37,6 +37,7 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [第一個外掛](tutorials/first-plugin.md)
 - [第一個套件](tutorials/first-package.md)
 - [在 Studio 做第一個套件](tutorials/first-package-in-studio.md)
+- [分享套件](tutorials/sharing-a-package.md)
 - [給你的主機加鎖](tutorials/locking-down-your-host.md)
 
 ### Guides

@@ -11,7 +11,7 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import first_at, found_at, spelled
-from kohakuterrarium.utils.project_key import project_key
+from kohakuterrarium.utils.project_key import key_of, project_root
 
 logger = get_logger(__name__)
 
@@ -66,6 +66,7 @@ def place_of(agent: Any, working_dir: Path) -> Place:
             "Memory folder is closed to this account; the project's is used",
             path=str(path),
         )
-    key = project_key(working_dir)
-    name = _KEY_HASH.sub("", key)
+    project = project_root(working_dir)
+    key = key_of(project)
+    name = project.name or _KEY_HASH.sub("", key)
     return Place(root / "projects" / key, PROJECT, name, str(working_dir))

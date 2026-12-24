@@ -16,7 +16,7 @@ that on or off, for the whole KT or one creature, and for choosing which tools n
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Ask, or never ask, in the whole KT | Settings → **Setup and tutorial** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` or `free` |
+| Ask, or never ask, in the whole KT | Settings → **Behaviour** → **Ask me before changes** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` or `free` |
 | Answer a question | In the chat | `F2` | |
 | Choose which tools need no answer | Settings → **Tools & Plugins** → **Plugins** → `permgate` | | |
 | Switch it for one running creature | The session's Settings → **Tools & Plugins** → **Plugins** → `permgate` | `/plugin` → `permgate` | |
@@ -48,7 +48,7 @@ A creature that is spawned by one that asks, asks too. A session that a [Gems](g
 
 ## Ask or never ask
 
-The two answers stand in Settings → **Setup and tutorial**.
+The two answers stand in Settings → **Behaviour** → **Ask me before changes**.
 
 - **Yes, ask me first** holds for sessions started from then on. A creature that runs already
   goes on as it began; switch `permgate` on in it, or ask your Gems to.
@@ -59,7 +59,7 @@ The two answers stand in Settings → **Setup and tutorial**.
 With accounts on, "Allow everything, never ask again" on a question of an ordinary user's creature applies to that
 user's creatures only. The answer is stored in `approvals.json` in the config directory.
 
-**Settings → Check** shows the running creatures that change things without asking, and the tools you
+**Settings → Security check** shows the running creatures that change things without asking, and the tools you
 always allow.
 
 ## See also

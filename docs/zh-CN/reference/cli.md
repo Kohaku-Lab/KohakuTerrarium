@@ -239,7 +239,7 @@ kt setup --check [--json]
 
 ### `kt doctor`
 
-检查环境：配置目录、已安装包、KT 自己的库、终端命令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
+检查环境：配置目录、已安装包、KT 自己的库、终端命令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 安全检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
 
 KT 的库如果缺少、版本不合或少了文件，会列出是哪一个，以及修复这份安装的那一个命令。`PATH` 上有不止一个 KT 时，会全部列出并附上各自的移除命令；`kt --version` 也会列出。
 
@@ -303,7 +303,7 @@ kt shims {install | status | uninstall}
 
 ### `kt install`
 
-从 marketplace、git URL 或本地路径安装包。
+从市场、git 网址、文件夹或 zip 文件安装包，连同它需要的其他包。
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -318,12 +318,15 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 `<source>` 可以是：
 
 - Marketplace 名称：`@name`、`@name@version` 或 `@source/name`。
-- Git URL (clone 到 `~/.kohakuterrarium/packages/<name>`)。
-- 本地目录 (复制进去；若加 `-e` 则 link)。
+- Git 网址，后面可以加 `@版本` 指定 tag、分支或 commit（克隆到 `~/.kohakuterrarium/packages/<name>`）。
+- 文件夹（复制进去；加 `-e` 则是链接）。
+- Zip 文件的路径或网址。
+
+包没装成，或装好了但缺了需要的 Python 库时，以代码 1 结束。
 
 ### `kt uninstall`
 
-移除已安装的包。不写名称时，会列出已安装的包，并说明怎么卸载 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
+移除已安装的包。你在里面改过的文件会留在 `~/.kohakuterrarium/package-changes/` 下面。不写名称时，会列出已安装的包，并说明怎么卸载 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
 
 ```
 kt uninstall [<name>]
@@ -331,7 +334,7 @@ kt uninstall [<name>]
 
 ### `kt update`
 
-更新一个 git 来源的包，或用 `--all` 更新全部。会跳过 editable 与非 git 的包。
+更新一个从 git 或市场安装的包，或用 `--all` 更新全部。链接和复制进来的会跳过，但会补上缺少的 Python 库。你自己的修改[会保留](../guides/packages.md#你改过的文件)。
 
 ```
 kt update [target] [--all]
