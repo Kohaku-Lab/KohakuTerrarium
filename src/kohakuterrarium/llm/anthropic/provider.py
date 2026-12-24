@@ -156,7 +156,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
     def cache_lifetime(self) -> float:
         return anthropic_lifetime(self.extra_body)
 
-    def takes_added_tools(self) -> bool:
+    def _can_add_tools(self) -> bool:
         return is_anthropic_api_endpoint(self.base_url) and takes_system_between(
             self.config.model
         )

@@ -10,6 +10,12 @@ from typing import Any, AsyncIterator, Callable, Protocol, runtime_checkable
 
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, Message
+from kohakuterrarium.llm.recovery.added_tools import (
+    AddedToolsRefused,
+    has_refused,
+    may_refuse_added_tools,
+    remember_refusal,
+)
 from kohakuterrarium.llm.recovery.context_repair import (
     CONTENT_REPAIR_LADDER,
     ContextRepair,
@@ -246,7 +252,28 @@ class BaseLLMProvider:
 
         Without it a new tool changes the tool list, which begins the cached prompt.
         """
+        return self._can_add_tools() and not has_refused(self._endpoint())
+
+    def _can_add_tools(self) -> bool:
+        """Whether the API and model are documented to take added tools."""
         return False
+
+    def _endpoint(self) -> tuple[str, str, str]:
+        base = str(getattr(self, "base_url", "") or "")
+        return type(self).__name__, base, self.config.model
+
+    def _place_added_tools(
+        self, messages: list[dict[str, Any]], tools: list[ToolSchema] | None
+    ) -> tuple[list[dict[str, Any]], list[ToolSchema] | None]:
+        """The request with added tools in the list, for a provider that takes no others."""
+        added = [tool for message in messages for tool in added_schemas(message)]
+        if not added or self.takes_added_tools():
+            return messages, tools
+        plain = [
+            {key: value for key, value in message.items() if key != ADDED_TOOLS_KEY}
+            for message in messages
+        ]
+        return plain, [*(tools or ()), *added]
 
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""
@@ -338,6 +365,18 @@ class BaseLLMProvider:
         written into the reduced request reports the provider's own refusal text,
         including a non-JSON response body.
         """
+        if (
+            any(message.get(ADDED_TOOLS_KEY) for message in current)
+            and self.takes_added_tools()
+            and may_refuse_added_tools(exc, cls)
+        ):
+            logger.warning(
+                "provider_added_tools_refused",
+                model=self.config.model,
+                error=provider_error_text(exc)[:300],
+            )
+            remember_refusal(self._endpoint())
+            raise AddedToolsRefused from exc
         if cls is ErrorClass.OVERFLOW:
             return await self._recover_from_overflow(current, state)
         if cls is ErrorClass.OVERSIZE:
@@ -555,23 +594,27 @@ class BaseLLMProvider:
         self._last_tool_calls = []
         normalized = self._normalize_messages(messages)
 
-        if stream:
+        if not stream:
+            yield (await self._complete(normalized, kwargs)).content
+            return
+        while True:
+            sent, offered = self._place_added_tools(normalized, tools)
             provider_stream = self._stream_chat(
-                normalized,
-                tools=tools,
+                sent,
+                tools=offered,
                 provider_native_tools=provider_native_tools,
                 **kwargs,
             )
             try:
                 async for chunk in provider_stream:
                     yield chunk
+                return
+            except AddedToolsRefused:
+                continue
             finally:
                 close = getattr(provider_stream, "aclose", None)
                 if close is not None:
                     await close()
-        else:
-            response = await self._complete_chat(normalized, **kwargs)
-            yield response.content
 
     async def chat_complete(
         self,
@@ -579,8 +622,19 @@ class BaseLLMProvider:
         **kwargs: Any,
     ) -> ChatResponse:
         """Default complete implementation."""
-        normalized = self._normalize_messages(messages)
-        return await self._complete_chat(normalized, **kwargs)
+        return await self._complete(self._normalize_messages(messages), kwargs)
+
+    async def _complete(
+        self, messages: list[dict[str, Any]], kwargs: dict[str, Any]
+    ) -> ChatResponse:
+        while True:
+            sent, offered = self._place_added_tools(messages, kwargs.get("tools"))
+            # A request that offers no tools stays one without them.
+            tools = {"tools": offered} if "tools" in kwargs else {}
+            try:
+                return await self._complete_chat(sent, **{**kwargs, **tools})
+            except AddedToolsRefused:
+                continue
 
     async def _stream_chat(
         self,

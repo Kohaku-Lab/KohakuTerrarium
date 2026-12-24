@@ -169,7 +169,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             return anthropic_lifetime({**self.extra_body, "prompt_cache_ttl": chosen})
         return openai_lifetime(self.config.model, self.extra_body)
 
-    def takes_added_tools(self) -> bool:
+    def _can_add_tools(self) -> bool:
         return (
             self._websocket_mode
             and "api.openai.com" in self.base_url.lower()
