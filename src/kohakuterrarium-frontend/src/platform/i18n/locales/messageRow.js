@@ -94,6 +94,12 @@ export default {
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
+    "chat.fileNote.keyMissingFile":
+      "This creature works without {key}, which is not on the computer it runs on: write it into {file}, then open the session again.",
+    "chat.fileNote.keyMissingCommand":
+      "This creature works without {key}, which is not on the computer it runs on: give it there with “{command}”, then open the session again.",
+    "chat.fileNote.keyMissingOptions":
+      "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
     "chat.row.notCompacted": "Not compacted",
@@ -216,6 +222,12 @@ export default {
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
+    "chat.fileNote.keyMissingFile":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：把它寫進 {file}，再重新開啟工作階段。",
+    "chat.fileNote.keyMissingCommand":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在那裡用「{command}」輸入，再重新開啟工作階段。",
+    "chat.fileNote.keyMissingOptions":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
@@ -333,6 +345,12 @@ export default {
     "chat.fileNote.folderGone":
       "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
+    "chat.fileNote.keyMissingFile":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开会话。",
+    "chat.fileNote.keyMissingCommand":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那里用“{command}”输入，再重新打开会话。",
+    "chat.fileNote.keyMissingOptions":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
@@ -457,6 +475,12 @@ export default {
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+    "chat.fileNote.keyMissingFile":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。{file} に書いてから、セッションを開き直してください。",
+    "chat.fileNote.keyMissingCommand":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。そこで「{command}」で入力してから、セッションを開き直してください。",
+    "chat.fileNote.keyMissingOptions":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
     "chat.row.notCompacted": "圧縮できませんでした",
@@ -583,6 +607,12 @@ export default {
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+    "chat.fileNote.keyMissingFile":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. {file}에 적은 뒤 세션을 다시 여세요.",
+    "chat.fileNote.keyMissingCommand":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. 그 컴퓨터에서 ‘{command}’로 입력한 뒤 세션을 다시 여세요.",
+    "chat.fileNote.keyMissingOptions":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
     "chat.row.notCompacted": "압축하지 못함",
@@ -713,6 +743,12 @@ export default {
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    "chat.fileNote.keyMissingFile":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Trag es in {file} ein und öffne die Sitzung dann neu.",
+    "chat.fileNote.keyMissingCommand":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es dort mit „{command}“ ein und öffne die Sitzung dann neu.",
+    "chat.fileNote.keyMissingOptions":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
     "chat.row.notCompacted": "Nicht verdichtet",

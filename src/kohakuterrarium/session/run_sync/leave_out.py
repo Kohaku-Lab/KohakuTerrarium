@@ -2,16 +2,27 @@
 
 from contextlib import closing
 from pathlib import Path
+from typing import Any
+
+from kohakuvault import KVault
 
 from kohakuterrarium.session.building import building_name, discard, discard_abandoned
 from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.secret_rows import (
+    MOVED_KEY,
+    drop_secrets,
+    has_secrets,
+)
 from kohakuterrarium.session.vault.apart.process import connect_private, run_apart
+from kohakuterrarium.session.vault.handles import dispose
+from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.session.vault.whole import needs_its_log
 
 # As much as this of the conversations goes along with the session.
 _LITTLE_BYTES = 1024 * 1024
+_SETTINGS = ("meta", "state")
 
 
 def without_runs(path: Path) -> Path | None:
@@ -69,6 +80,46 @@ def own_copy(path: Path) -> Path:
     return copy
 
 
+def copy_for_others(path: Path) -> Path:
+    """:func:`own_copy` for whoever gets the file: no secret is in it, nor was.
+
+    Settings that an earlier KT wrote have marks in their place then.
+    """
+    copy = own_copy(path)
+    packed = building_name(path.with_name(f"clean-{path.name}"))
+    try:
+        if not _has_secrets(copy):
+            return copy
+        for name in _SETTINGS:
+            table = KVault(str(copy), table=name)
+            try:
+                table.enable_auto_pack()
+                drop_secrets(table)
+                if name == "meta":
+                    table.delete(MOVED_KEY)
+            finally:
+                dispose(table)
+        with closing(connect_private(copy, isolation_level=None)) as db:
+            db.execute("VACUUM INTO ?", (str(packed),))
+    except BaseException:
+        discard(packed)
+        discard(copy)
+        raise
+    discard(copy)
+    return packed
+
+
+def _has_secrets(copy: Path) -> bool:
+    tables: list[Any] = []
+    try:
+        for name in _SETTINGS:
+            tables.append(open_read_table_or_absent(copy, name, snapshot=True))
+        return has_secrets(*tables)
+    finally:
+        for table in tables:
+            dispose(table)
+
+
 def _conversations(path: Path) -> list[tuple[bytes]]:
     """The keys of what can stay here, none when that is little."""
     store = SessionStore.open_readonly(path)
@@ -87,4 +138,4 @@ def _conversations(path: Path) -> list[tuple[bytes]]:
     return found if total > _LITTLE_BYTES else []
 
 
-__all__ = ["discard", "own_copy", "whole_copy", "without_runs"]
+__all__ = ["copy_for_others", "discard", "own_copy", "whole_copy", "without_runs"]

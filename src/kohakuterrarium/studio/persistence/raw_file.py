@@ -6,7 +6,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 from kohakuterrarium.session.repair.damage import known_damage, shows_damage
-from kohakuterrarium.session.run_sync.leave_out import discard, own_copy
+from kohakuterrarium.session.run_sync.leave_out import copy_for_others, discard
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     is_incoming,
@@ -89,7 +89,7 @@ def _copy_of(path: Path) -> Path | None:
     if known_damage(path) or not path.stat().st_size:
         return None
     try:
-        return own_copy(path)
+        return copy_for_others(path)
     except Exception as exc:
         if not shows_damage(exc):
             raise
