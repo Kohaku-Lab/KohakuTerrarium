@@ -287,6 +287,13 @@ async def test_listing_and_deleting_desks(fake):
     assert (state.status, state.detail) == (CAN_SET_UP, "")
 
 
+async def test_deleting_where_wsl_was_never_used_finds_nothing(fake, monkeypatch):
+    monkeypatch.setattr(entries, "LIST", r"Software\KohakuTerrarium\no such key")
+    place = WslPlace()
+    await place.clear()
+    assert (await place.state()).status == CAN_SET_UP
+
+
 async def test_only_the_entries_of_our_own_system_are_deleted(monkeypatch, tmp_path):
     def known(name):
         paths = [tmp_path / f"{name}.lnk", tmp_path / f"{name}.json"]
