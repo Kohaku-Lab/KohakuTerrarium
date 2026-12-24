@@ -5,7 +5,7 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { buildGraphModel, indexModel } from "@/features/graph/model/data/model"
@@ -20,6 +20,7 @@ import {
   setHybridPref,
   writeLocalJsonPref,
 } from "@/platform/prefs/uiPrefs"
+import { storeWatch } from "@/platform/reactivity/storeWatch"
 
 export const VIEW_MODES = ["network", "flow", "tiers", "bus"]
 /** Layer toggles each view follows (the rest it reads its own way). */
@@ -111,7 +112,7 @@ function setupView(key) {
   const viewportAspect = ref(DEFAULT_ASPECT)
   const overrides = ref(readLocalJsonPref(POSITIONS_KEY, {}) || {})
 
-  watch(
+  storeWatch(
     [view, groupBy, layers, channelMode, edgeStyle, minimap, privilegedLinks],
     () => {
       setHybridPref(
@@ -148,7 +149,7 @@ function setupView(key) {
   const index = computed(() => indexModel(model.value))
   const isSample = computed(() => !!sample.value)
 
-  watch(opened, (now) => {
+  storeWatch(opened, (now) => {
     const there = indexModel(live.model)
     const kept = Object.entries(now).filter(([id]) => there.has(id))
     const { [key]: _before, ...others } = readLocalJsonPref(OPENED_KEY, {}) || {}
@@ -171,7 +172,7 @@ function setupView(key) {
   // Large scopes open as an overview: every group starts collapsed, the user expands one.
   // While a scope is open only the group of a session that joins it starts collapsed.
   let known = new Set()
-  watch(
+  storeWatch(
     [effectiveSessionId, sample, groupBy, () => model.value.sessions.length],
     ([id, data, by, count], [idBefore, dataBefore, byBefore, countBefore] = []) => {
       const scoped = projectGraph(model.value, {

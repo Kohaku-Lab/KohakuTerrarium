@@ -947,7 +947,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
         def given_back():
             memory.send("HeapProfiler.collectGarbage")
-            return page.evaluate(CLOSED_CHATS) <= 1
+            return not page.evaluate(CLOSED_CHATS)
 
         wait_until_sync(given_back, what="the closed chats to leave the memory")
 
