@@ -237,6 +237,7 @@ class PermGatePlugin(BasePlugin):
                 "detail": describe_args(shown),
                 "tool": tool_name,
                 "subagent": subagent or "",
+                "job_id": str(kwargs.get("job_id") or ""),
                 "args": shown,
                 "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
                 "truncated": any("size" in arg for arg in shown),
