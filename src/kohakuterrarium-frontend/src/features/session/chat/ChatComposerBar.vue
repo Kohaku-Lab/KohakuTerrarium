@@ -35,14 +35,14 @@
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" @stop="stopGuest" @leave="removeGuest" />
-        <PhoneModelChip v-else-if="isCompact" />
+        <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
         <span class="flex-1" />
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
       </template>
       <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /><MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" :list-id="mentionsId" @choose="pick.choose" @select="pick.selected.value = $event" /></template>
-      <template #attachment-icon="{ attachment }"><span class="shrink-0" :class="attachmentIcon(attachment)" /></template>
+      <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
       <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
       <template #file-icon><span class="i-carbon-add" /></template>
@@ -51,7 +51,7 @@
       <template #compact-icon><span class="i-carbon-collapse-all" /></template>
       <template #clear-icon><span class="i-carbon-clean" /></template>
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
-      <template #send-icon><span class="i-carbon-send" /></template>
+      <template #send-icon><span class="i-carbon-send points-right" /></template>
     </ChatComposer>
     <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />
   </div>
@@ -73,7 +73,7 @@ import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
-import { attachmentIcon } from "@/features/session/chat/composerAttachments"
+import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
 import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
 import QueueEdit from "@/features/session/chat/QueueEdit.vue"

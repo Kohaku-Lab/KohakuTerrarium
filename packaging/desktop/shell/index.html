@@ -75,13 +75,26 @@
       }
       .failed h2 {
         color: var(--error);
+        font-size: 20px;
+      }
+      .failed .detail {
+        opacity: 1;
+      }
+      .failed p {
+        margin: 0 0 12px;
+        font-size: 15px;
+        line-height: 1.5;
       }
       pre {
+        margin: 0;
+        font-size: 12px;
         text-align: left;
         white-space: pre-wrap;
+        opacity: 0.7;
       }
       .actions {
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
         justify-content: center;
         margin-top: 14px;
@@ -124,12 +137,28 @@
 
         var core = window.__TAURI__ && window.__TAURI__.core
 
+        // starting, restarting, failed, what to do, the four buttons, an action refused
+        var WORDS = {
+          en: ["Starting KohakuTerrarium…", "Restarting KohakuTerrarium…", "KohakuTerrarium did not start", "Try to restart it. The logs say more.", "Restart", "Repair", "Export diagnostics", "Open logs", "This is already under way or not possible now."],
+          "zh-TW": ["正在啟動 KohakuTerrarium…", "正在重新啟動 KohakuTerrarium…", "KohakuTerrarium 沒有啟動", "請試著重新啟動，詳細原因在記錄檔裡。", "重新啟動", "修復", "匯出診斷資料", "開啟記錄檔", "這個動作已經在進行，或現在無法執行。"],
+          "zh-CN": ["正在启动 KohakuTerrarium…", "正在重新启动 KohakuTerrarium…", "KohakuTerrarium 没有启动", "请试着重新启动，详细原因在日志里。", "重新启动", "修复", "导出诊断信息", "打开日志", "这个操作已经在进行，或现在无法执行。"],
+          ja: ["KohakuTerrarium を起動しています…", "KohakuTerrarium を再起動しています…", "KohakuTerrarium を起動できませんでした", "再起動してみてください。詳しいことはログにあります。", "再起動", "修復", "診断情報を書き出す", "ログを開く", "この操作はすでに実行中か、今は実行できません。"],
+          ko: ["KohakuTerrarium을 시작하는 중…", "KohakuTerrarium을 다시 시작하는 중…", "KohakuTerrarium이 시작되지 않았습니다", "다시 시작해 보세요. 자세한 내용은 로그에 있습니다.", "다시 시작", "복구", "진단 정보 내보내기", "로그 열기", "이 작업은 이미 진행 중이거나 지금은 할 수 없습니다."],
+          de: ["KohakuTerrarium wird gestartet…", "KohakuTerrarium wird neu gestartet…", "KohakuTerrarium ist nicht gestartet", "Versuche einen Neustart. Mehr steht in den Protokollen.", "Neu starten", "Reparieren", "Diagnose exportieren", "Protokolle öffnen", "Das läuft schon oder geht gerade nicht."],
+        }
+        var tag = navigator.language || "en"
+        var language = /^zh/i.test(tag) ? (/tw|hk|mo|hant/i.test(tag) ? "zh-TW" : "zh-CN") : tag.slice(0, 2).toLowerCase()
+        if (!WORDS[language]) language = "en"
+        var words = WORDS[language]
+        document.documentElement.lang = language
+        title.textContent = words[0]
+
         function actionButton(label, command) {
           var button = document.createElement("button")
           button.textContent = label
           button.onclick = function () {
             core.invoke(command).then(function (accepted) {
-              if (accepted === false) window.__ktShowError("The action is already in progress or unavailable.")
+              if (accepted === false) window.__ktShowError(words[8] + "\n\n")
             }).catch(function (error) {
               window.__ktShowError(error)
             })
@@ -139,22 +168,28 @@
 
         window.__ktShowError = function (message) {
           shell.className = "shell failed"
-          title.innerHTML = "<h2>Startup failed</h2>"
+          title.innerHTML = "<h2></h2>"
+          title.firstChild.textContent = words[2]
           detail.innerHTML = ""
+          // the launcher sends a sentence, an empty line and the technical reason
+          var parts = String(message).split("\n\n")
+          var said = document.createElement("p")
+          said.textContent = parts.length > 1 ? parts.shift() : words[3]
+          detail.appendChild(said)
           var pre = document.createElement("pre")
-          pre.textContent = String(message)
+          pre.textContent = parts.join("\n\n")
           detail.appendChild(pre)
           if (core) {
             var actions = document.createElement("div")
             actions.className = "actions"
-            actions.appendChild(actionButton("Restart backend", "restart_backend"))
+            actions.appendChild(actionButton(words[4], "restart_backend"))
             core.invoke("get_desktop_capabilities").then(function (capabilities) {
               if (capabilities && capabilities.runtimeRepair === true && actions.isConnected) {
-                actions.appendChild(actionButton("Repair runtime", "repair_runtime"))
+                actions.appendChild(actionButton(words[5], "repair_runtime"))
               }
             }).catch(function () {})
-            actions.appendChild(actionButton("Export diagnostics", "export_diagnostics"))
-            actions.appendChild(actionButton("Open logs", "open_logs"))
+            actions.appendChild(actionButton(words[6], "export_diagnostics"))
+            actions.appendChild(actionButton(words[7], "open_logs"))
             detail.appendChild(actions)
           }
         }
@@ -164,7 +199,7 @@
           events.listen("kt-backend-state", function (event) {
             if (event.payload && event.payload.state === "restarting") {
               shell.className = "shell"
-              title.textContent = "Restarting KohakuTerrarium…"
+              title.textContent = words[1]
               detail.textContent = ""
             }
           })

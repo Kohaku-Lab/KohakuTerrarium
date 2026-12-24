@@ -9,6 +9,8 @@ import struct
 from collections.abc import AsyncIterator
 from contextlib import suppress
 
+from kohakuterrarium.utils.local_port import open_local
+
 GREETING = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 DATA, HEADERS, RESET, SETTINGS, PING, GO_AWAY, ROOM = 0, 1, 3, 4, 6, 7, 8
 END_OF_STREAM = ACKNOWLEDGED = 0x1
@@ -39,9 +41,7 @@ class Call:
         cls, port: int, token: str, path: str, message: bytes, room: int
     ) -> "Call":
         try:
-            reader, writer = await asyncio.open_connection(
-                "127.0.0.1", port, limit=PART_BYTES
-            )
+            reader, writer = await open_local(port, limit=PART_BYTES)
         except OSError as exc:
             raise CallError("the emulator does not listen for it") from exc
         settings = {_NO_TABLE: 0, _NO_PUSH: 0}

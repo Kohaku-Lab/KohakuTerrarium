@@ -1,6 +1,13 @@
 """What is said of a part of a config that has no effect."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "{said}; did you mean '{meant}'?": (
+        "{said}；你是不是要寫 {meant}？",
+        "{said}；你是不是要写 {meant}？",
+        "{said}。{meant} のことですか？",
+        "{said}. {meant}을(를) 쓰려던 것인가요?",
+        "{said}; meintest du {meant}?",
+    ),
     "`{key}` names {path}, which is not there": (
         "`{key}` 指定的 {path} 不存在",
         "`{key}` 指定的 {path} 不存在",

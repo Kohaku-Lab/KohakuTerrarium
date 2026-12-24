@@ -154,7 +154,7 @@
        parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
-  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
+  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-answer-width max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
       <NoModelRow v-if="noModel !== null" :reason="noModel" />
       <RefusedRow v-else-if="refused" :message="message" />
@@ -216,7 +216,7 @@
   <ConversationMessage v-else-if="message.role === 'assistant'" :message="message" :render-text="renderSharedText" :render-content-part="renderSharedAssistantPart" />
 
   <!-- Channel message (group chat style) -->
-  <div v-else-if="message.role === 'channel'" class="max-w-[90%] chat-cv">
+  <div v-else-if="message.role === 'channel'" class="kt-answer-width max-w-[90%] chat-cv">
     <div v-if="showSenderHeader" class="flex items-center gap-2 mb-1" :class="{ 'mt-2': !isFirst }">
       <span class="w-5 h-5 rounded-md flex items-center justify-center kt-text-micro font-bold text-white" :style="{ background: `var(--kt-color-${senderGem})` }">
         {{ message.sender.charAt(0).toUpperCase() }}

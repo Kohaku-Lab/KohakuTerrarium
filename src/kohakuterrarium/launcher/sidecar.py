@@ -20,6 +20,7 @@ from kohakuterrarium.launcher.paths import (
     scheme_site_dirs,
     site_packages_dir,
 )
+from kohakuterrarium.launcher.trouble import words
 
 
 def emit_progress(phase: str, percent: float, message: str) -> None:
@@ -32,7 +33,11 @@ def emit_progress(phase: str, percent: float, message: str) -> None:
 
 # Where the bar stands when the release is ready and the server starts.
 PREPARED = 80.0
-FIRST_START = "Starting. The first time takes a little longer."
+
+
+def for_the_shell(said: str, reason: str | None) -> str:
+    """What the shell shows: the sentence, and the technical reason as a part below it."""
+    return "\n\n".join(part for part in (said, reason) if part)
 
 
 def publish_error(state_path: Path, message: str) -> None:
@@ -79,14 +84,14 @@ def main(argv: list[str] | None = None) -> int:
 
     result = prepare([], progress=preparing)
     if result.done or result.site_packages is None:
-        message = result.error or "The runtime could not be prepared."
-        publish_error(args.state_path, message)
+        message = for_the_shell(result.said, result.error)
+        publish_error(args.state_path, message or "The runtime could not be prepared.")
         return result.exit_code or 1
 
     site = site_packages_dir(result.version_root)
     interpreter_mode.activate_release(str(site))
     export_release_path(site)
-    said = FIRST_START if unpacked else result.version or ""
+    said = words.say(words.FIRST_START) if unpacked else result.version or ""
     emit_progress("Starting", PREPARED, said)
 
     server = importlib.import_module("kohakuterrarium.serving.desktop.server")

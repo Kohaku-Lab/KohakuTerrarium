@@ -404,7 +404,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
     if not config.model:
         check_profiles_readable()
         setup = to_run("kt setup", "'")
-        raise ValueError(
+        raise LLMNotConfiguredError(
             f"{NO_MODEL_CHOSEN}. "
             f"Run {setup} in a terminal to connect one and make it the default, "
             "or add 'llm: <profile>' to your creature config."

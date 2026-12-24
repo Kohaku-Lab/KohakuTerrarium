@@ -95,10 +95,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   }
   .kt-sheet-card {
     max-width: 35rem;
+    /* What is left above a keyboard is low: nearly all of it. */
+    max-height: max(85%, min(100% - 1rem, 30rem));
     border-radius: 1rem;
+    overflow: hidden;
   }
   .kt-sheet-card--full {
-    height: 80%;
+    height: max(80%, min(100% - 1rem, 30rem));
+    max-height: none;
   }
   .kt-sheet-grip {
     visibility: hidden;

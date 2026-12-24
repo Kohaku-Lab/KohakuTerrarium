@@ -34,9 +34,10 @@ def follow(pkg_dir: Path, *, wanted: bool) -> None:
     makes every Python look again."""
     if not brings_python():
         return
-    unwanted = left_out() - {str(pkg_dir)}
+    folder = str(pkg_dir.resolve())
+    unwanted = left_out() - {folder}
     if not wanted:
-        unwanted.add(str(pkg_dir))
+        unwanted.add(folder)
     _write({"left_out": sorted(unwanted)})
 
 

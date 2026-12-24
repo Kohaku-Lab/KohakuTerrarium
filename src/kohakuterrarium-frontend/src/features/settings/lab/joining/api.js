@@ -8,5 +8,6 @@ export const joiningAPI = {
   read: async () => (await api.get(PATH)).data,
   /** `{ on, place, port, address }`, each only where it is to change; answers like `read`. */
   change: async (values) => (await api.put(PATH, values)).data,
-  token: async () => (await api.get(`${PATH}/token`)).data.token,
+  /** The pass code for machines of `account`, by its id; without one for the caller's own. */
+  token: async (account) => (await api.get(`${PATH}/token`, { params: { account } })).data.token,
 }
