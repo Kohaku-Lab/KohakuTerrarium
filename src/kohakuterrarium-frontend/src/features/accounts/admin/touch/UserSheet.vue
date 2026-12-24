@@ -9,6 +9,7 @@
       <button v-for="role in ['user', 'admin']" :key="role" type="button" role="radio" :aria-checked="user.role === role" class="flex-1 min-h-11 px-2 text-[14.5px]" :class="user.role === role ? 'bg-iolite text-white' : 'text-warm-700 dark:text-warm-200'" :data-test="`user-role-${role}`" @click="$emit('role', role)">{{ t(`kinds.${role}`) }}</button>
     </div>
     <button v-if="user.role !== 'admin'" type="button" :class="SHEET_ROW" data-test="user-access" @click="$emit('access')"><span :class="SHEET_ICON" class="i-carbon-edit" />{{ t("kinds.title") }}</button>
+    <button v-if="!own" type="button" :class="SHEET_ROW" data-test="user-password" @click="$emit('password')"><span :class="SHEET_ICON" class="i-carbon-password" />{{ t("admin.users.newPassword") }}</button>
     <button type="button" :class="SHEET_ROW" class="!text-coral-shadow dark:!text-coral-light" data-test="user-delete" @click="$emit('delete')"><span :class="SHEET_ICON" class="i-carbon-trash-can !text-coral" />{{ t("admin.users.delete") }}</button>
   </AppSheet>
 </template>
@@ -23,7 +24,9 @@ import { useI18n } from "@/platform/i18n/i18n"
 defineProps({
   user: { type: Object, required: true },
   about: { type: Array, default: () => [] },
+  /** Whether it is the account of whoever looks. */
+  own: { type: Boolean, default: false },
 })
-defineEmits(["close", "role", "access", "delete"])
+defineEmits(["close", "role", "access", "password", "delete"])
 const { t } = useI18n()
 </script>

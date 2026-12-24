@@ -46,6 +46,17 @@ def test_a_sent_message_is_shown_as_a_message(app):
     assert [line.value for line in opened.children] == [args["message"], "It waits."]
 
 
+def test_the_middle_of_a_long_message_is_folded(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    view.render("user_message", "\n".join(f"line {n}." for n in range(300)))
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert "line 0." in shown and "line 299." in shown
+    assert "288 more lines" in shown and "line 150." not in shown
+
+
 @pytest.mark.parametrize("columns", [60, 150])
 def test_a_folded_call_says_as_much_as_one_line_has_room_for(columns):
     size = (columns, 24)

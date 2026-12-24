@@ -38,7 +38,7 @@ TEXTS: dict[str, str] = {
     "api.openai": "兼容 OpenAI（大多数供应商）",
     "api.responses": "OpenAI Responses",
     "api.anthropic": "兼容 Anthropic",
-    "notice.request": "KT 接下来会向 {provider} 发送一个很短的请求，确认模型真的会回答。",
+    "notice.request": "为了确认模型真的会回答，KT 会向 {provider} 发送一个很短的请求。",
     "check.credentials": "已读取登录",
     "check.service": "已连上 {provider}",
     "check.answer": "{model} 已回答",

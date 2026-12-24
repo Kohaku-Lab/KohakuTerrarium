@@ -1569,13 +1569,14 @@ Outbound:
 
 The server first replays the last ~200 lines of each file, then streams new ones. The files
 of the last three node processes are followed, so the end of one that crashed is there. A
-file is made with its first line; until then only `meta` is sent.
+file is made with its first line; until then only `meta` is sent. With accounts, the lines of
+the server go to administrators only.
 
 ### `WS /ws/daemon/logs`
 
 The log of the background server, as `kt serve logs --follow` shows it:
 `{"line"}`. Query: `lines` (500, at most 5000), `follow` (true), `level` (`INFO`).
-Not for limited accounts.
+With accounts, for administrators only.
 
 ### `WS /ws/app/update`
 
