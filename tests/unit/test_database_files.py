@@ -57,6 +57,7 @@ PLAIN = {
     "studio/persistence/raw_file.py": "writes into the archive that is sent",
     "studio/sessions/parts.py": "pictures and other artifacts",
     "studio/sessions/pearls/reading.py": "files of a pearl",
+    "studio/sessions/questions.py": "pictures and other artifacts",
     "terrarium/drive/split_intent.py": "a JSON file",
     "terrarium/session/record_copy.py": "pictures and other artifacts",
 }
