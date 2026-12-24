@@ -37,6 +37,7 @@ from kohakuterrarium.api.schemas import (
     TerrariumCreate,
 )
 from kohakuterrarium.api.session_folders import get_session_owner
+from kohakuterrarium.api.start_errors import start_errors_told
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.looks.made import MadeLooks
@@ -128,7 +129,7 @@ async def create_creature_session(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     config = await bringer.creature(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_creature(
             service,
             config_path=config.config,
@@ -142,8 +143,6 @@ async def create_creature_session(
         )
         await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
 
 
 @router.post("/terrarium")
@@ -159,7 +158,7 @@ async def create_terrarium_session(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     await bringer.team(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
@@ -172,8 +171,6 @@ async def create_terrarium_session(
         )
         await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
 
 
 # Compatibility routes preserve historical response identifiers while using the
@@ -192,7 +189,7 @@ async def create_agent_compat(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     config = await bringer.creature(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_creature(
             service,
             config_path=config.config,
@@ -213,8 +210,6 @@ async def create_agent_compat(
             "session_id": session.session_id,
             "status": "running",
         }
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
 
 
 @router.post("/terrariums")
@@ -229,7 +224,7 @@ async def create_terrarium_compat(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     await bringer.team(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
@@ -242,8 +237,6 @@ async def create_terrarium_compat(
         )
         await record_owner(service, session, owner)
         return {"terrarium_id": session.session_id, "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
 
 
 @router.post("/agents/{creature_id}/rename")
@@ -582,15 +575,23 @@ async def add_session_creature(
         send_channels=req.send_channels,
     )
     try:
-        cid = await lifecycle.add_creature(
-            service, session_id, cfg, watched=req.watched
-        )
+        with start_errors_told():
+            cid = await _added(service, session_id, cfg, watched=req.watched)
     except NotFoundError as e:
         raise HTTPException(404, str(e))
-    except (ValueError, KeyError, FileNotFoundError, TypeError, AttributeError) as e:
-        # TypeError / AttributeError: a mistyped field in user-written config.
-        raise HTTPException(400, error_text(e))
     return {"creature_id": cid, "status": "running"}
+
+
+async def _added(
+    service: TerrariumService, session_id: str, config: CreatureConfig, *, watched: bool
+) -> str:
+    """The id of a creature that joined; a mistyped field in its config is a 400."""
+    try:
+        return await lifecycle.add_creature(
+            service, session_id, config, watched=watched
+        )
+    except (TypeError, AttributeError) as e:
+        raise HTTPException(400, error_text(e)) from e
 
 
 @router.post("/{session_id}/recipes")
@@ -611,13 +612,12 @@ async def apply_session_recipe(
         base = Path(pwd) if pwd else None
         await asyncio.to_thread(paths.check_values, named, base=base)
     try:
-        created = await lifecycle.apply_recipe_to_session(
-            service, session_id, config_path=req.config_path, watched=req.watched
-        )
+        with start_errors_told():
+            created = await lifecycle.apply_recipe_to_session(
+                service, session_id, config_path=req.config_path, watched=req.watched
+            )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
-    except (ValueError, FileNotFoundError) as e:
-        raise HTTPException(400, str(e))
     return {"creature_ids": created}
 
 

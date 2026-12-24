@@ -5,33 +5,49 @@
       <li v-for="(line, index) in lines" :key="index" class="break-words" data-test="config-note">{{ line }}</li>
     </ul>
     <button v-else type="button" class="min-w-0 flex-1 truncate border-none bg-transparent p-0 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 text-left text-inherit" :title="notes[0].said" data-test="config-note" @click="open = true">{{ sentence(notes[0], withoutFolder(notes[0].said)) }}</button>
+    <button v-if="behind.length" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline disabled:opacity-60" :disabled="newer.updating" data-test="config-notes-update" @click="newer.update(tr, single)">{{ single ? tr("library.newer.update", { name: single }) : tr("library.updateAll") }}</button>
     <button v-if="open || notes.length > 1" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" :aria-expanded="open" data-test="config-notes-more" @click="open = !open">{{ open ? t("configNotes.less") : t("configNotes.more", { n: notes.length - 1 }) }}</button>
     <button type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 mt-0.5 text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="t('configNotes.close')" :aria-label="t('configNotes.close')" data-test="config-notes-close" @click="close"><span class="i-carbon-close block kt-text-emphasis" /></button>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
+import { useNewerPackagesStore } from "@/features/catalog/newer/newerPackages"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useConfigNotes } from "@/features/session/model/useConfigNotes"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { listText } from "@/platform/i18n/listText"
 
 /**
  * One quiet line about what the creatures' configs say and KT cannot use: the first
- * note, and all of them when it is opened. In a team it names whose config it is.
+ * note, and all of them when it is opened. In a team it names whose config it is. Packages in
+ * them that have a newer version are updated from here.
  */
 const NAMES = 3
 // The folder of the file that a note begins with.
 const FOLDER = /^(?:[A-Za-z]:)?[\\/](?:[^:]*[\\/])?(?=[^\\/:]+\.(?:ya?ml|json|toml): )/
 
 const t = useV2T()
-const { locale } = useI18n()
+const { t: tr, locale } = useI18n()
 const { instance } = useSessionV2()
 const { notes, dismiss } = useConfigNotes(instance)
 const open = ref(false)
+const auth = useAuthStore()
+const newer = useNewerPackagesStore()
+
+const named = computed(() => [...new Set(notes.value.map((note) => note.package))].filter(Boolean).sort())
+/** The packages in the notes that an update brings forward. */
+const behind = computed(() => (auth.mayChangeHost ? named.value.filter((name) => newer.packages.some((one) => one.name === name)) : []))
+const single = computed(() => (behind.value.length === 1 ? behind.value[0] : ""))
+watch(
+  () => named.value.join(),
+  (names) => names && newer.load(),
+  { immediate: true },
+)
 
 const withoutFolder = (said) => said.replace(FOLDER, "")
 

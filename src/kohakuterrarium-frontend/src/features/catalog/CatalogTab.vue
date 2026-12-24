@@ -121,6 +121,7 @@ import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
+import { tellDone, tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
 import { packageName } from "@/features/catalog/packageName"
 import { usersOf } from "@/features/catalog/packageUse"
 import { updateFor } from "@/features/catalog/updates"
@@ -131,7 +132,6 @@ import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
-import { inPageLanguage } from "@/platform/api/said"
 import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
@@ -345,17 +345,10 @@ async function onUninstall(pkg) {
   try {
     const { notes } = await registryAPI.uninstall(pkg.name, { onNode: target.value })
     await loadInstalled()
-    tell(t("library.uninstall.done", { name: pkg.name }), notes)
+    tellDone(t, t("library.uninstall.done", { name: pkg.name }), notes)
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
   }
-}
-
-/** Says that something worked: a line that goes by, or a box when there are `notes`. */
-function tell(done, notes = []) {
-  if (!notes.length) return ElMessage.success(done)
-  const lines = notes.map((note) => inPageLanguage(note, "text")).join("\n\n")
-  ElMessageBox.alert(lines, done, { closeOnPressEscape: true, closeOnClickModal: true, confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line", overflowWrap: "anywhere" } }).catch(() => {})
 }
 
 async function onUpdate(pkg) {
@@ -370,9 +363,7 @@ async function onUpdate(pkg) {
     const listed = asks && !pkg.lacks?.length ? listedAs(pkg) : null
     const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name, onNode }) : await registryAPI.update(pkg.name, { onNode })
     await loadInstalled()
-    if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
-    else if (r?.status === "skipped") ElMessage.info(t("library.update.none", { name: pkg.name }))
-    else tell(t(r?.complete === false ? "library.update.incomplete" : "library.update.done", { name: pkg.name }), r?.notes)
+    tellUpdated(t, pkg.name, r)
   } catch (err) {
     const message = saidOfUpdate(t, err?.response?.data?.detail || err?.message || String(err))
     ElMessage.error({ message, customClass: "whitespace-pre-line" })
@@ -388,8 +379,7 @@ async function onUpdateAll() {
   updatingAll.value = true
   try {
     const r = await registryAPI.updateAll()
-    const lines = (r.lines || []).map((line) => saidOfUpdate(t, inPageLanguage(line, "text"))).join("\n")
-    await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line" } }).catch(() => {})
+    await tellUpdatedAll(t, r)
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))

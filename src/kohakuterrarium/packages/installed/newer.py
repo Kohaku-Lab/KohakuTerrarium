@@ -2,11 +2,13 @@
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.packages import git_backend
+from kohakuterrarium.packages.installed.at_fault import package_in
 from kohakuterrarium.packages.installed.newer_words import (
     NEWER,
     NEWER_STATE,
@@ -32,6 +34,10 @@ HOUR = 3600.0
 AFTER_START = 10.0
 
 _STATE = "package-updates.json"
+# What updates every package that an update can bring forward.
+UPDATE_ALL = "kt update --all"
+# How many packages a line names.
+_NAMED = 4
 
 
 @dataclass(frozen=True)
@@ -44,6 +50,11 @@ class Newer:
 
     version: str
     command: str
+
+    @property
+    def by_update(self) -> bool:
+        """Whether an update of all packages brings it, and no new install is needed."""
+        return self.command.startswith("kt update ")
 
     @property
     def sentence(self) -> str:
@@ -65,6 +76,39 @@ def newer_packages(packages: list[dict] | None = None) -> dict[str, Newer]:
     heads = _state().get("behind") or {}
     found = {package["name"]: _beyond(package, entries, heads) for package in packages}
     return {name: newer for name, newer in found.items() if newer is not None}
+
+
+def updatable() -> dict[str, str]:
+    """The packages that :data:`UPDATE_ALL` brings forward, each with the version it
+    gets, ``""`` for a git repository. Asks nobody (blocking)."""
+    found = newer_packages().items()
+    return {name: new.version for name, new in found if new.by_update}
+
+
+def updates_for(notes: Iterable[str]) -> dict[str, Newer]:
+    """What is there beyond the packages that ``notes`` of a config name (blocking)."""
+    named = {package_in(note) for note in notes} - {""}
+    if not named:
+        return {}
+    found = newer_packages([one for one in list_packages() if one["name"] in named])
+    return {name: new for name, new in found.items() if new.command}
+
+
+def to_tell() -> str:
+    """The names for a line in a terminal about :func:`updatable`, ``""`` when a terminal
+    told the same within a day. Remembers that it is told now (blocking)."""
+    found = updatable()
+    state = _state()
+    told, now = state.get("told") or {}, time.time()
+    if not found or (
+        told.get("packages") == found and 0 <= now - told.get("at", 0.0) < DAY
+    ):
+        return ""
+    state["told"] = {"at": now, "packages": found}
+    write_json(config_dir() / _STATE, state)
+    names = [" ".join(filter(None, one)) for one in found.items()]
+    more = len(names) - _NAMED
+    return ", ".join(names[:_NAMED] + [f"+{more}"] * (more > 0))
 
 
 def _beyond(
@@ -141,8 +185,23 @@ def _state() -> dict[str, Any]:
     return state if isinstance(state, dict) else {}
 
 
+def stamp() -> int:
+    """Changes whenever something new is known (blocking)."""
+    try:
+        return (config_dir() / _STATE).stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+def _is_other_kt(state: dict[str, Any]) -> bool:
+    """Whether another version of KohakuTerrarium asked last, or none."""
+    return state.get("kt") != marketplace.running_version()
+
+
 def _wait(state: dict[str, Any]) -> float:
-    """The seconds until somebody may be asked again."""
+    """The seconds until somebody may be asked again; a new KohakuTerrarium asks at once."""
+    if _is_other_kt(state):
+        return 0.0
     now = time.time()
     due = 0.0
     for key, pause in (("answered", DAY), ("asked", HOUR)):
@@ -154,7 +213,8 @@ def _wait(state: dict[str, Any]) -> float:
 
 
 async def look() -> float:
-    """Ask what is newer, when the last answer is a day old; the seconds until the next time.
+    """Ask what is newer, when the last answer is a day old or an older KohakuTerrarium
+    got it; the seconds until the next time.
 
     Without an answer what is known stays. Nothing is asked while no package has
     somebody to ask.
@@ -165,7 +225,8 @@ async def look() -> float:
     market, clones = await asyncio.to_thread(_whom_to_ask)
     if not market and not clones:
         return HOUR
-    answered = market and await _ask_marketplaces()
+    anew = _is_other_kt(state)
+    answered = market and await _ask_marketplaces(anew)
     behind = {}
     before = state.get("behind") or {}
     for name, root in clones.items():
@@ -176,9 +237,15 @@ async def look() -> float:
         elif not await asyncio.to_thread(git_backend.contains, root, newest):
             behind[name] = await asyncio.to_thread(git_backend.head_commit, root)
     now = time.time()
-    state = {"asked": now, "behind": behind} | (
-        {"answered": now} if answered else {"answered": state.get("answered")}
-    )
+    before = None if anew else state.get("answered")
+    found = {
+        "kt": marketplace.running_version(),
+        "asked": now,
+        "answered": now if answered else before,
+        "behind": behind,
+    }
+    # A terminal may have told something meanwhile.
+    state = await asyncio.to_thread(_state) | found
     await asyncio.to_thread(write_json, config_dir() / _STATE, state)
     return _wait(state)
 
@@ -199,21 +266,24 @@ def _whom_to_ask() -> tuple[bool, dict[str, Path]]:
     return market, clones
 
 
-async def _ask_marketplaces() -> bool:
+async def _ask_marketplaces(anew: bool) -> bool:
+    """Whether one answered; ``anew`` does without the list that is stored."""
     try:
-        await marketplace.fetch_marketplace(quiet=True)
+        await marketplace.fetch_marketplace(force=anew, quiet=True)
     except Exception as error:
         logger.debug("No marketplace answered", error=str(error))
         return False
     return len(marketplace.unanswered_sources()) < len(marketplace.list_sources())
 
 
-async def keep_looking() -> None:
-    """Look once a day for as long as this KT runs."""
+async def keep_looking(then: Callable[[], Awaitable[None]] | None = None) -> None:
+    """Look once a day for as long as this KT runs, and call ``then`` after each look."""
     await asyncio.sleep(AFTER_START)
     while True:
         try:
             wait = await look()
+            if then is not None:
+                await then()
         except Exception as error:
             logger.debug("It is not known which packages are behind", error=str(error))
             wait = HOUR
@@ -221,4 +291,15 @@ async def keep_looking() -> None:
         await asyncio.sleep(min(max(wait, 60.0), HOUR))
 
 
-__all__ = ["Newer", "keep_looking", "look", "newer_packages", "plain"]
+__all__ = [
+    "UPDATE_ALL",
+    "Newer",
+    "keep_looking",
+    "look",
+    "newer_packages",
+    "plain",
+    "stamp",
+    "to_tell",
+    "updatable",
+    "updates_for",
+]
