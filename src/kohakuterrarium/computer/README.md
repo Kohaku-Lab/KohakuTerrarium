@@ -218,5 +218,17 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Graphics cards.** `hand/cards.py` adds up, from the counters of Windows, how long each
   program with a window drew on each card, and names those on another than the one with the
   most memory. The creature gets the two ways to choose the card in `screen.note`.
+- **The user's pointer** (`windows/seat/pointer.py`). The seat has a pointer of its own.
+  While a creature works there, KohakuTerrarium looks every 4 ms at the place of the user's
+  pointer and at the time of their last input, on their side, and ends the work when the
+  seat moves it. Input of the user in the panel is not watched. It stops at once at
+  - a move without an input of the user: Windows tells of none in the last 60 ms, beside
+    the time between two looks;
+  - a jump, more than 400 pixels between two looks at most 30 ms apart, or a move that ends
+    within 2.5 pixels of the place used last in the seat, whatever the user does.
+
+  A step of one or two pixels within half a second of the user's own movement, whose input
+  Windows tells later than that, is counted and does not stop. After a stop no step is done
+  until the user presses **Go on**.
 - **Not reached** are the questions of Windows for an administrator, which show on a desktop
   no program may touch.

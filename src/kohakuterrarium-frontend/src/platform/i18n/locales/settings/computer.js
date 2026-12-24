@@ -36,6 +36,9 @@ export default {
     "computer.seat.signOut.confirm":
       "End the seat with every program in it? What is not saved there is lost.",
     "computer.seat.sound": "Hear the seat",
+    "computer.seat.stopped":
+      "Stopped: your own pointer moved with what a creature did in the seat.",
+    "computer.seat.goOn": "Go on",
     "computer.seat.card":
       "{program} runs on {card}; {better} is the stronger card. Creatures are told how to start it there.",
     "computer.reason.seat_off":
@@ -149,6 +152,8 @@ export default {
     "computer.seat.signOut": "登出座位",
     "computer.seat.signOut.confirm": "結束座位和裡面所有的程式？沒存的東西會不見。",
     "computer.seat.sound": "聽得到座位的聲音",
+    "computer.seat.stopped": "已停下：你自己的滑鼠游標跟著生物在座位裡的動作移動了。",
+    "computer.seat.goOn": "繼續",
     "computer.seat.card":
       "{program} 跑在 {card} 上，比較強的是 {better}。生物已經知道怎麼改用那張顯示卡開啟。",
     "computer.reason.seat_off": "關著。開啟時會先要系統管理員同意，再問你的密碼。",
@@ -258,6 +263,8 @@ export default {
     "computer.seat.signOut": "注销座位",
     "computer.seat.signOut.confirm": "结束座位和里面所有的程序？没保存的东西会丢失。",
     "computer.seat.sound": "听得到座位的声音",
+    "computer.seat.stopped": "已停下：你自己的鼠标指针跟着生物在座位里的动作移动了。",
+    "computer.seat.goOn": "继续",
     "computer.seat.card":
       "{program} 跑在 {card} 上，更强的是 {better}。生物已经知道怎么改用那块显卡打开。",
     "computer.reason.seat_off": "关着。打开时会先要管理员同意，再问你的密码。",
@@ -371,6 +378,9 @@ export default {
     "computer.seat.signOut.confirm":
       "席と中のすべてのプログラムを終了しますか？保存していないものは失われます。",
     "computer.seat.sound": "席の音を鳴らす",
+    "computer.seat.stopped":
+      "停止しました。席でのクリーチャーの操作につられて、あなたのポインターが動きました。",
+    "computer.seat.goOn": "続ける",
     "computer.seat.card":
       "{program} は {card} で動いています。より強力なのは {better} です。そちらで起動する方法はクリーチャーに伝えてあります。",
     "computer.reason.seat_off": "オフです。開くと、管理者の許可、続いてパスワードを求められます。",
@@ -493,6 +503,9 @@ export default {
     "computer.seat.signOut.confirm":
       "자리와 그 안의 모든 프로그램을 끝낼까요? 저장하지 않은 것은 사라집니다.",
     "computer.seat.sound": "자리 소리 듣기",
+    "computer.seat.stopped":
+      "멈췄습니다. 자리에서 크리처가 한 동작에 따라 당신의 포인터가 움직였습니다.",
+    "computer.seat.goOn": "계속",
     "computer.seat.card":
       "{program}이(가) {card}에서 돌고 있습니다. 더 강한 그래픽 카드는 {better}입니다. 크리처에게 그쪽에서 켜는 방법을 알려 주었습니다.",
     "computer.reason.seat_off": "꺼져 있습니다. 열면 관리자 승인과 암호를 차례로 묻습니다.",
@@ -612,6 +625,9 @@ export default {
     "computer.seat.signOut.confirm":
       "Den Platz mit allen Programmen darin beenden? Was dort nicht gespeichert ist, geht verloren.",
     "computer.seat.sound": "Ton des Platzes hören",
+    "computer.seat.stopped":
+      "Angehalten: Dein eigener Zeiger hat sich mit dem bewegt, was eine Kreatur auf dem Platz tat.",
+    "computer.seat.goOn": "Weiter",
     "computer.seat.card":
       "{program} läuft auf {card}; stärker ist {better}. Kreaturen wissen, wie sie es dort starten.",
     "computer.reason.seat_off":

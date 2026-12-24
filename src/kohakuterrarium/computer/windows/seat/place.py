@@ -31,11 +31,13 @@ from kohakuterrarium.computer.shared.reader_package import (
     runtime_for_here,
 )
 from kohakuterrarium.computer.steps.kinds import OF_A_DESKTOP
+from kohakuterrarium.computer.windows.runtime import runtime_link, runtime_there
 from kohakuterrarium.computer.windows.seat import sessions
 from kohakuterrarium.computer.windows.seat.allowing import allow_seats
 from kohakuterrarium.computer.windows.seat.fingerprint import fingerprint
 from kohakuterrarium.computer.windows.seat.holder.holder import Holder
 from kohakuterrarium.computer.windows.seat.line import SeatLine
+from kohakuterrarium.computer.windows.seat.pointer import PointerWatch
 from kohakuterrarium.computer.windows.seat.powershell import start_in
 from kohakuterrarium.computer.windows.seat.screen import SeatConnection, SeatScreen
 from kohakuterrarium.errors import InvalidRequestError
@@ -92,6 +94,7 @@ class SeatPlace:
         self._given_words = words
         self._work = SetUp()
         self._connecting = asyncio.Lock()
+        self._watch = PointerWatch()
 
     @property
     def folder(self) -> Path:
@@ -109,8 +112,12 @@ class SeatPlace:
         )
 
     @property
+    def _reads(self) -> bool:
+        return self.reader.there and runtime_there(PYTHON)
+
+    @property
     def features(self) -> Features:
-        words = self.reader.there
+        words = self._reads
         return Features(
             steps=OF_A_DESKTOP,
             words=words,
@@ -142,6 +149,8 @@ class SeatPlace:
             return PlaceState(
                 CAN_SET_UP, reason, self._work.fault, told_creature=TOLD_CLOSED
             )
+        if self.reader.there and not runtime_there(PYTHON):
+            return PlaceState(READY, "runtime_missing", runtime_link())
         if self.reader.there or runtime_for_here() is None:
             return PlaceState(READY)
         return PlaceState(READY, "words_missing", self._work.fault, READER_MB)
@@ -167,7 +176,7 @@ class SeatPlace:
             )
         hand = await self._connected()
         await hand.ask("folder", path=str(desk.folder or Path.home()))
-        return await SeatScreen.connect(hand)
+        return await SeatScreen.connect(hand, self._watch)
 
     async def _connected(self) -> SeatConnection:
         """A new line to the program in the seat, which is started when it is missing."""
@@ -191,7 +200,7 @@ class SeatPlace:
 
     def _code(self) -> str:
         """What the program in the seat is known by; it is started anew for another."""
-        return f"{fingerprint()} {'reads' if self.reader.there else 'cannot read'}"
+        return f"{fingerprint()} {'reads' if self._reads else 'cannot read'}"
 
     async def _reach(self, session: int, tries: int = 1) -> SeatConnection:
         """Its line is not there for a moment after somebody has left it."""
@@ -265,13 +274,20 @@ class SeatPlace:
                     f"Windows did not sign the second seat out: {exc}"
                 ) from exc
             await asyncio.to_thread(self.holder.end)
+        self._watch.go_on()
 
     async def controls(self) -> dict[str, Any]:
-        """``open`` while the seat runs, ``muted``, and programs on a slower ``cards``."""
+        """``open`` while the seat runs, ``muted``, ``stopped`` when the user's own pointer
+        moved with it, and programs on a slower ``cards``."""
         signed_in = await asyncio.to_thread(sessions.seat_session)
         cards = await self._cards(signed_in) if signed_in else []
         muted = await asyncio.to_thread(lambda: self.holder.muted)
-        return {"open": signed_in is not None, "muted": muted, "cards": cards}
+        return {
+            "open": signed_in is not None,
+            "muted": muted,
+            "stopped": self._watch.stopped,
+            "cards": cards,
+        }
 
     async def _cards(self, session: int) -> list[dict[str, Any]]:
         """Empty while no creature has used the seat yet."""
@@ -292,6 +308,8 @@ class SeatPlace:
         match name, value:
             case "muted", bool():
                 await asyncio.to_thread(self.holder.mute, value)
+            case "stopped", False:
+                self._watch.go_on()
             case "open", False:
                 await self._sign_out()
             case _:

@@ -127,7 +127,7 @@ describe("ComputerSection", () => {
 
   it("the open seat has its sound and its end, and names a program on the slower card", async () => {
     const card = { program: "blender.exe", card: "Slow 5", better: "Fast 9" }
-    const controls = { open: true, muted: true, cards: [card] }
+    const controls = { open: true, muted: true, stopped: true, cards: [card] }
     serve([place("windows.seat", "ready", { walled: false, controls })])
     const { row } = await open()
     const seat = row("windows.seat")
@@ -138,10 +138,13 @@ describe("ComputerSection", () => {
     await flushPromises()
     await seat.find("[data-test='seat-controls'] .confirm").trigger("click")
     await flushPromises()
+    await seat.find("[data-control='seat.go-on']").trigger("click")
+    await flushPromises()
     const path = "/places/windows.seat/control"
     expect(changes()).toEqual([
       ["post", path, undefined, { name: "muted", value: false }],
       ["post", path, undefined, { name: "open", value: false }],
+      ["post", path, undefined, { name: "stopped", value: false }],
     ])
   })
 

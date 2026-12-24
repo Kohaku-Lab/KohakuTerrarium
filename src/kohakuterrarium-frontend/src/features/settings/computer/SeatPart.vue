@@ -8,6 +8,10 @@
       </ul>
     </details>
     <p v-for="card in cards" :key="card.program" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="seat-card">{{ t("computer.seat.card", card) }}</p>
+    <div v-if="place.controls?.stopped" class="flex flex-wrap items-center gap-x-3 gap-y-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="seat-stopped">
+      <span>{{ t("computer.seat.stopped") }}</span>
+      <KButton size="sm" :disabled="busy" data-control="seat.go-on" @click="$emit('control', 'stopped', false)">{{ t("computer.seat.goOn") }}</KButton>
+    </div>
     <div v-if="place.controls?.open" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-test="seat-controls">
       <label class="flex items-center gap-2 kt-text-caption text-warm-600 dark:text-warm-300">
         <el-switch size="small" :model-value="!place.controls.muted" :disabled="busy" :aria-label="t('computer.seat.sound')" data-control="seat.sound" @change="$emit('control', 'muted', !$event)" />

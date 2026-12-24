@@ -134,7 +134,8 @@ async def test_only_the_user_ends_it(windows, seat, tmp_path):
 
 async def test_its_controls(windows, seat):
     await seat.control("muted", True)
-    assert await seat.controls() == {"open": False, "muted": True, "cards": []}
+    shown = await seat.controls()
+    assert shown == {"open": False, "muted": True, "stopped": False, "cards": []}
     await seat.control("muted", False)
     assert (await seat.controls())["muted"] is False
     for name, value in (("open", True), ("muted", "yes"), ("volume", 3)):

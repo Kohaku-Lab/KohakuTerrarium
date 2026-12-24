@@ -269,6 +269,13 @@ class Controlled(Protocol):
 
 
 @runtime_checkable
+class Guarded(Protocol):
+    """A :class:`Screen` that ends a creature's step by itself, but no input of the user."""
+
+    guarded: bool
+
+
+@runtime_checkable
 class Place(Protocol):
     """A kind of computer a creature can work at."""
 
