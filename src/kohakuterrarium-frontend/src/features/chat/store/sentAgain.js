@@ -33,12 +33,14 @@ export function idFor(place, said, mint) {
 
 /** Send the message `said` under `id` through `send`, and remember it when no answer comes. */
 export async function sendUnder(id, place, said, send) {
+  // Another message may have become unsure meanwhile.
+  const settle = () => unsure.get(place)?.id === id && unsure.delete(place)
   try {
     const answer = await send()
-    unsure.delete(place)
+    settle()
     return answer
   } catch (error) {
-    if (refused(error)) unsure.delete(place)
+    if (refused(error)) settle()
     else unsure.set(place, { said: JSON.stringify(said), id, until: Date.now() + KEPT_MS })
     throw error
   }
