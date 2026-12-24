@@ -57,11 +57,11 @@ Flags:
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--log-level` | `DEBUG\|INFO\|WARNING\|ERROR` | `INFO` | Root logger level. |
-| `--log-stderr` | `auto\|on\|off` | `auto` | Mirror logs to stderr. `auto` = on when the I/O mode is not cli/tui (e.g. `plain`, `stdout`, `custom`, `package`); `off` = never; `on` = always. |
+| `--log-stderr` | `auto\|on\|off` | `auto` | Show the log in the terminal (stderr) too; it always goes to its file in `~/.kohakuterrarium/logs/`. `auto` = when `--log-level` is given and `--mode` is not `cli`, `tui` or `ktui`; without `--log-level` only errors, and for a task or typed or piped lines not those either, since the run prints them itself. `on` = always; `off` = never. A service that wants the whole log on stderr starts with `--log-stderr on`. |
 | `--session` | path | auto | Session file to write; absolute or name under `~/.kohakuterrarium/sessions/`. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. `plain` is not available yet and behaves as without the flag, with a warning. |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
@@ -93,7 +93,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
   ends it at once after its turn.
 - A creature that a trigger still wakes, or a team with another input of its own, goes on
   until you stop it, unless `/exit` was among the lines.
-- The answers go to stdout; errors, logs and the session hint go to stderr. A question from
+- The answers go to stdout; errors and the session hint go to stderr. A question from
   `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
 One task, then exit (`--task` / `--task-file`):
@@ -110,7 +110,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   stderr, again every hour; a job that never ends by itself, such as a development server,
   keeps the process until you stop it or a given `--task-background-wait` expires.
 - The last reply that says anything is the only thing written to stdout.
-  Logs, errors and the session hint go to stderr. The creature's configured input and default
+  Errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
 - Exit code: `0` the run completed, `1` it failed (or the creature could
   not start, including a model with no credentials), `124` `--task-timeout`
@@ -143,8 +143,8 @@ Flags:
 | `--pwd` | path | session's stored cwd | Override working directory. |
 | `--last` | flag | (none) | Resume the most-recent session without prompting. |
 | `--log-level` | as `kt run` | | |
-| `--log-stderr` | as `kt run` | `auto` | Mirror logs to stderr. |
-| `--mode` | `cli\|plain\|tui\|ktui` | `tui` | `cli` and `plain` open the rich CLI, `ktui` the front end of `kt ui`. Without a terminal, `plain` or no flag reads the lines of standard input, as `kt run` does. |
+| `--log-stderr` | as `kt run` | `auto` | `on` shows the log in the terminal too. |
+| `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` opens the front end of `kt ui`, `cli` and `plain` the rich CLI, `tui` the full-screen TUI. Without a terminal, `plain` or no flag reads the lines of standard input, as `kt run` does. |
 | `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. |
 | `--llm` | str | | Override LLM profile for the resumed session. Supports the variation-selector shorthand. |
 
@@ -302,12 +302,12 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
-- `list`: who was invited, and when each was last seen.
+- `list`: who was invited, into which session or to manage the whole KT, and when each was last seen.
 - `remove`: take an agent out; its key stops working.
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
-- `--session`: id or name of the session; not needed when only one is open.
-- `--kt`: the whole KT instead of a session: the agent manages it, as a Gem does.
+- `--session`: id or name of the session; `invite` needs it when several are open.
+- `--kt`: the whole KT instead of a session: the agent manages it, as a Gems does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
 
 The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,
@@ -473,7 +473,7 @@ kt config provider delete <name> [--presets | --no-presets]
 `--presets` deletes the provider's presets too; `--no-presets` keeps them. Without
 either, a terminal shows their names and asks, and a script keeps them. Kept
 presets work again when a provider of that name is added. The command says which
-settings, for example the default model or a Gem, have no working model now.
+settings, for example the default model or a Gems, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 
@@ -481,13 +481,13 @@ Manage LLM presets.
 
 #### `kt config llm list`
 
-Show Name, Provider, Model, a Groups column (comma-separated variation
-group names, if any), and a Default marker. By default lists only
-user-defined presets.
+One line for each model: `provider/name`, the provider's own name for it, the
+variations it takes (after `@`), and which one is the default. Lists your own
+presets and the built-in ones of every provider that has a key or a sign-in.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--all` | flag | (none) | Also include every built-in preset. Rows are grouped (User presets / Built-in presets); the Legend marks which entries have API key / OAuth configured. |
+| `--all` | flag | (none) | Every built-in preset too. `✓` marks a model that can be used, `·` one whose provider has no key yet. |
 
 #### `kt config llm show`
 
@@ -652,11 +652,10 @@ kt login <provider> [--device-auth]
 
 ### `kt model`
 
-Thin back-compat wrappers over `kt config llm`. Prefer the `kt config
-llm` forms in new docs; `kt model` stays as a one-liner alias.
+Short forms of `kt config llm list`, `default` and `show`.
 
 ```
-kt model list
+kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
@@ -754,32 +753,32 @@ this top-level automation CLI.
 
 ---
 
-## Gems: `kt gem`
+## Gems: `kt gems`
 
-A [Gem](../guides/gems.md) is a creature that looks after your whole KT and
+A [Gems](../guides/gems.md) is a creature that looks after your whole KT and
 wakes by itself. Gems live in the KT server: every command talks to the running
 one and starts one in the background when there is none.
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
+kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
-- `--json`: print what the server answers. `<gem>` is a name or an id.
+- `--json`: print what the server answers. `<name>` is a name or an id.
 
 | Subcommand | Form | Notes |
 |---|---|---|
 | `list` | `list` | All Gems and when each wakes next. The default. |
 | `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. |
-| `show` | `show <gem>` | Its state and every setting. |
-| `open` | `open <gem>` | Talk to it in the terminal UI. |
-| `wake` | `wake <gem>` | Wake it now, also out of a rest. |
-| `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
-| `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
-| `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
-| `connect` | `connect <gem> [--app APP]` | Connect a bot of a chat app such as Discord, step by step. In a terminal it asks which app; `--app` names it. See [the guide](../guides/gems.md#in-discord). |
-| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | Where it is connected and who is heard there; with flags, change it. |
-| `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
-| `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
+| `show` | `show <name>` | Its state and every setting. |
+| `open` | `open <name>` | Talk to it in the terminal UI. |
+| `wake` | `wake <name>` | Wake it now, also out of a rest. |
+| `rest` | `rest <name> [--end]` | Rest until the next morning; `--end` ends the rest. |
+| `diary` | `diary <name> [-n N]` | What it did, newest first (default 10 entries). |
+| `work` | `work <name> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `connect` | `connect <name> [--app APP]` | Connect a bot of a chat app such as Discord, step by step. In a terminal it asks which app; `--app` names it. See [the guide](../guides/gems.md#in-discord). |
+| `chat` | `chat <name> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | Where it is connected and who is heard there; with flags, change it. |
+| `set` | `set <name> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
+| `remove` | `remove <name>` | Remove it with its list and diary. Its sessions stay. |
 
 ---
 
@@ -809,8 +808,8 @@ kt app [--port 8001] [--log-level ...]
 kt app --quit
 ```
 
-- While a Gem lives in it, KT keeps running after the window is closed; the next `kt app`
-  opens a window on it. See [the guide](../guides/desktop-app.md#kt-app-and-a-gem).
+- While a Gems lives in it, KT keeps running after the window is closed; the next `kt app`
+  opens a window on it. See [the guide](../guides/desktop-app.md#kt-app-and-a-gems).
 - `--quit`: end a KT that runs without a window. While a window is open it changes
   nothing and exits with 1; quit it there.
 
@@ -834,7 +833,7 @@ kt serve start [flags]
 | `--port` | int | `8001` | Bind port. |
 | `--dev` | flag | (none) | API only, as `kt web`. |
 | `--log-level` | as `kt run` | | |
-| `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. |
+| `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. `status` and `stop` find it there too. |
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` also accepts workers on other machines; see [Several machines](#several-machines). |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`: where workers connect. |
@@ -856,8 +855,9 @@ kt serve stop [--timeout 30]
 
 #### `kt serve restart`
 
-`stop` then `start`. Takes `--timeout` as `stop` does and every flag of
-`start`; give the flags of the running server again, they are not remembered.
+`stop`, then `start` with the flags the running server was started with. Takes
+`--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
+from before. `--no-resume` counts for this restart only.
 
 ```
 kt serve restart [--timeout 30] [flags of start]
@@ -1008,12 +1008,13 @@ Access tokens, user accounts and invitations of the web server. See
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
 | `kt admin users trust <username>` | Everything works for the account. |
 | `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
+| `kt admin users reset-password <username>` | Asks for a new password twice and signs the user out. Their sessions stay. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |
 | `kt admin invitations list` | Unused invitations. |
 | `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | Never expires by default. `--limited` and `--folder` as in `users add`. |
 | `kt admin invitations revoke <id>` | |
-| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | Move the shared UI preferences and sessions to a user. `--dry-run` only prints what would move. |
+| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | Move the shared UI preferences, projects and sessions to a user. A session that is open stays, and the exit code is `1`. `--dry-run` only prints what would move. |
 
 ### `kt self-update`
 

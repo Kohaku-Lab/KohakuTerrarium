@@ -1,7 +1,8 @@
 <template>
   <div :draggable="!editingName" class="group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
     <!-- Status dot -->
-    <span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
+    <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"><span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" /></LookPair>
+    <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
 
     <div class="flex-1 min-w-0">
       <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
@@ -39,6 +40,8 @@ import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
+import LookPair from "@/features/looks/figure/LookPair.vue"
+import { looksShown } from "@/features/looks/store/shown"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { railMenuItems } from "@/features/shell/rail/railMenu"
 import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
@@ -75,6 +78,7 @@ const { state: turnState, elapsed } = useRailTurn(() => props.instance)
 const shownName = computed(() => sessionTitle.label.value || props.label || props.instance.config_name || "")
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
+const faces = computed(() => (looksShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
 const statusDot = computed(() => {
   if (!props.instance.is_live) return "bg-warm-400"
   return (

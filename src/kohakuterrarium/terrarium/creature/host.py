@@ -18,7 +18,7 @@ from typing import Any
 
 from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
@@ -31,6 +31,7 @@ from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.core.jobs.job import JobType
 from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
@@ -135,6 +136,8 @@ class Creature:
     config_ref: str | None = None
     build_pwd: str = ""
     injected_runtime: tuple[str, ...] = ()
+    # What it still has to be given before it may work (``creature.settling``).
+    unsettled: dict[str, Any] | None = None
     listen_channels: list[str] = field(default_factory=list)
     send_channels: list[str] = field(default_factory=list)
     output_log: OutputLogCapture | None = None
@@ -158,6 +161,8 @@ class Creature:
     created_name: str = ""
     # Ids the creature had in earlier runs; they mean it only in its own graph.
     former_ids: tuple[str, ...] = ()
+    # The id of its picture (see ``kohakuterrarium.looks``); empty until it is in a graph.
+    look: str = ""
     # The session file that was created when this creature was added, if any.
     created_session: str | None = None
     # Set while a turn or jobs of it ended with its process and nobody has had it go on.
@@ -785,6 +790,7 @@ class Creature:
             "name": self.name,
             "config_name": self.config_name,
             "config_ref": self.config_ref,
+            "look": self.look,
             "model": model,
             "llm_name": llm_identifier,
             "provider": provider,
@@ -796,6 +802,7 @@ class Creature:
             "paused": self.paused,
             "killed": self._killed,
             "is_processing": bool(getattr(agent, "_processing_task", None)),
+            "helpers": _helpers_of(agent),
             "tools": agent.tools,
             "disabled_tools": sorted(getattr(agent, "disabled_tools", ())),
             "subagents": agent.subagents,
@@ -832,6 +839,22 @@ class Creature:
 
 
 CreatureBuildInput = AgentConfig | CreatureConfig | str | Path
+
+
+def _helpers_of(agent: Agent) -> dict[str, int] | None:
+    """How many sub-agents and background commands work for an agent now; None if it cannot be told."""
+    meta = getattr(agent, "_direct_job_meta", {})
+    try:
+        commands = [
+            job
+            for job in agent.executor.get_running_jobs()
+            if job.job_type is not JobType.SUBAGENT
+            and meta.get(job.job_id, {"background": True}).get("background")
+        ]
+        subagents = agent.subagent_manager.get_running_jobs()
+    except AttributeError:
+        return None
+    return {"subagents": len(subagents), "commands": len(commands)}
 
 
 def _with_terrarium_plugin_defaults(config: AgentConfig) -> AgentConfig:
@@ -900,6 +923,14 @@ def apply_creature_name(creature: "Creature", name: str) -> None:
         executor._agent_name = name
 
 
+def check_io(io: str) -> None:
+    """Refuse a value that :func:`build_creature` does not know."""
+    if io not in ("config", "none", "hosted", "headless"):
+        raise ValueError(
+            f"io= must be 'config', 'none', 'hosted' or 'headless' — got {io!r}"
+        )
+
+
 def build_creature(
     config: CreatureBuildInput,
     *,
@@ -940,6 +971,8 @@ def build_creature(
       driven entirely through the attach WebSocket — it must NEVER
       boot its config's own ``input: cli`` loop, which on a worker
       process would hijack the terminal's stdin.
+    - ``"hosted"`` — as ``"none"``, and an output that prints on the
+      terminal is left out: a server's log is no place for what is said.
     - ``"headless"`` — input forced to :class:`NoneInput` AND the
       default output forced to :class:`NoneOutput`.  For batch /
       programmatic runs: agent text is consumed via ``run_stream`` /
@@ -951,8 +984,7 @@ def build_creature(
     """
     if io is None:
         io = "none" if isinstance(config, CreatureConfig) else "config"
-    if io not in ("config", "none", "headless"):
-        raise ValueError(f"io= must be 'config', 'none', or 'headless' — got {io!r}")
+    check_io(io)
     with package_snapshot():
         return _build_creature_from_config(
             config,
@@ -1005,7 +1037,7 @@ def _build_creature_from_config(
     agent_config = _with_terrarium_plugin_defaults(agent_config)
     llm = _effective_llm(llm, fallback_llm, agent_config)
     # One terminal cannot serve a whole team.
-    no_input = io in ("none", "headless") or (
+    no_input = io != "config" or (
         member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES
     )
     agent = Agent(
@@ -1020,6 +1052,8 @@ def _build_creature_from_config(
         tools=tools,
         plugins=plugins,
     )
+    if io == "hosted":
+        leave_terminal(agent.output_router)
     # An input that fails to load falls back to the terminal.
     if member is not None and reads_terminal(agent.input):
         replace_input(agent)

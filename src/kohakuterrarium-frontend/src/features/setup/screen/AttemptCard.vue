@@ -18,7 +18,7 @@
     <ProblemCard v-if="state.problem" :problem="state.problem" :request="request" :apis="apis" @act="(id, value) => $emit('act', id, value)" @copy="copy" />
     <p v-if="state.error" :class="ERROR" role="alert" data-test="setup-error">{{ state.error }}</p>
 
-    <button type="button" :class="LINK" class="self-start -ml-1" data-test="setup-cancel" @click="$emit('cancel')">{{ t(state.running ? "common.cancel" : "common.back") }}</button>
+    <button v-if="closable || state.running" type="button" :class="LINK" class="self-start -ml-1" data-test="setup-cancel" @click="$emit('cancel')">{{ t(state.running ? "common.cancel" : "common.back") }}</button>
   </div>
 </template>
 
@@ -38,6 +38,8 @@ defineProps({
   state: { type: Object, required: true },
   request: { type: Object, default: null },
   apis: { type: Object, default: null },
+  // Whether the card has a Back once the attempt is over.
+  closable: { type: Boolean, default: true },
 })
 defineEmits(["act", "code", "by-code", "cancel"])
 

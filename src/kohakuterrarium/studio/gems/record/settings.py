@@ -62,7 +62,7 @@ class GemSettings:
         """Take over ``values``, all of them or none."""
         for name, value in values.items():
             if name not in _CHECKS:
-                raise InvalidRequestError(f"A Gem has no setting {name!r}")
+                raise InvalidRequestError(f"A Gems has no setting {name!r}")
             if not _CHECKS[name](value):
                 raise InvalidRequestError(f"{value!r} does not fit {name!r}")
         for name, value in values.items():

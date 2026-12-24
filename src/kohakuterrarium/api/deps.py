@@ -83,14 +83,21 @@ async def stop_shared() -> None:
     await node.stop()
 
 
+def _config_of(state: Any) -> AuthConfig:
+    config = getattr(state, "auth_config", None)
+    return config if isinstance(config, AuthConfig) else load_auth_config()
+
+
 def has_accounts(state: Any) -> bool:
     """Whether every account of the app with this ``state`` has a node of its own."""
-    if getattr(state, "scopes", None) is None:
-        return False
-    config = getattr(state, "auth_config", None)
-    if not isinstance(config, AuthConfig):
-        config = load_auth_config()
-    return config.multi_user_enabled
+    return getattr(state, "scopes", None) is not None and (
+        _config_of(state).multi_user_enabled
+    )
+
+
+def needs_login(state: Any) -> bool:
+    """Whether nobody uses the app with this ``state`` without an account."""
+    return has_accounts(state) and _config_of(state).multi_user == "required"
 
 
 def node_of(state: Any, user: User | None) -> HostNode:

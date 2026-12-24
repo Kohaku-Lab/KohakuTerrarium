@@ -7,7 +7,12 @@ vi.mock("@/platform/time/useVisibilityInterval", () => ({
 }))
 
 vi.mock("@/platform/api/api", () => ({
-  nodesAPI: { list: vi.fn(), status: vi.fn(), deployCreature: vi.fn() },
+  nodesAPI: {
+    list: vi.fn(),
+    labStatus: vi.fn(async () => ({ mode: "lab-host" })),
+    status: vi.fn(),
+    deployCreature: vi.fn(),
+  },
 }))
 
 import { nodesAPI } from "@/platform/api/api"

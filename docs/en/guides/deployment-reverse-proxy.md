@@ -98,10 +98,12 @@ server {
         # Streaming responses must not be buffered.
         proxy_buffering off;
         proxy_read_timeout 1h;
+        # Uploads may be larger than the 1 MB that nginx allows by itself.
+        client_max_body_size 0;
     }
 
     # Lab: worker control plane.  Single long-lived WS per worker.
-    location /lab {
+    location = /lab {
         proxy_pass http://kt_lab;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -176,7 +178,7 @@ credentials-file: /etc/cloudflared/<tunnel-uuid>.json
 
 ingress:
   - hostname: kt.example.com
-    path: /lab*
+    path: ^/lab$
     service: ws://127.0.0.1:8100
   - hostname: kt.example.com
     service: http://127.0.0.1:8001
@@ -210,10 +212,10 @@ From outside the network:
 curl -fsS https://kt.example.com/readyz
 
 # Worker WS; should accept the upgrade
-curl -fsS -I -H "Connection: Upgrade" -H "Upgrade: websocket" \
+curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" \
      -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" \
      https://kt.example.com/lab
-# Expect: HTTP/2 101 Switching Protocols  (or 4xx with an explicit reason)
+# Expect: HTTP/1.1 101 Switching Protocols. curl then waits and stops after 3 seconds.
 ```
 
 ## Hardening checklist
@@ -227,7 +229,7 @@ curl -fsS -I -H "Connection: Upgrade" -H "Upgrade: websocket" \
       trusted network OR fronted by an auth proxy.
 - [x] Lab path (`/lab`) reachable from worker boxes only; if all
       workers are behind a NAT, restrict by source IP.
-- [x] Cloudflare: enable "Bot Fight Mode" off on the Lab path (the
+- [x] Cloudflare: turn "Bot Fight Mode" off on the Lab path (the
       WS handshake from a Python client trips heuristics).
 
 ## See also

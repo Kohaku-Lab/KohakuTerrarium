@@ -17,6 +17,9 @@ import kohakuterrarium.serving.web as web_mod
 from kohakuterrarium.api import lifespan
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import connection, ensure_migrated
+from kohakuterrarium.api.auth.first_admin import COMMAND, MissingAdmin
+from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.serving.web import (
     _publish_actual_port,
     _resolve_config_dirs,
@@ -93,6 +96,12 @@ def test_an_unused_server_stays_while_other_devices_or_a_manager_may_need_it(
     assert (server.should_exit is True) == stops
 
 
+def _app(**settings) -> SimpleNamespace:
+    state = SimpleNamespace(auth_config=AuthConfig(**settings), unread_settings=[])
+    state.missing_admin = MissingAdmin(state)
+    return SimpleNamespace(state=state)
+
+
 def _serve_nothing(monkeypatch, state=None) -> list[str]:
     """Replace uvicorn's start and loop; returns ``state``'s text when it started."""
     seen = []
@@ -110,9 +119,7 @@ def _serve_nothing(monkeypatch, state=None) -> list[str]:
 
 
 def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
-    app = SimpleNamespace(
-        state=SimpleNamespace(auth_config=AuthConfig(), unread_settings=[])
-    )
+    app = _app()
     monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
     monkeypatch.setattr(web_mod.uvicorn.Server, "run", lambda self: None)
     state = tmp_path / "web.json"
@@ -125,9 +132,7 @@ def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
 
 def test_web_server_records_ready_boundary(monkeypatch):
     milestones = []
-    app = SimpleNamespace(
-        state=SimpleNamespace(auth_config=AuthConfig(), unread_settings=[])
-    )
+    app = _app()
     monkeypatch.setattr(web_mod, "configure_utf8_stdio", lambda **_kwargs: None)
     monkeypatch.setattr(web_mod, "set_level", lambda _level: None)
     monkeypatch.setattr(web_mod, "enable_stderr_logging", lambda _level: None)
@@ -308,11 +313,7 @@ class TestAddressLines:
     def test_the_server_prints_and_publishes_them(
         self, monkeypatch, tmp_path, capsys, settings, warned
     ):
-        app = SimpleNamespace(
-            state=SimpleNamespace(
-                auth_config=AuthConfig(**settings), unread_settings=[]
-            )
-        )
+        app = _app(**settings)
         for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
             monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
         monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))
@@ -328,4 +329,13 @@ class TestAddressLines:
         assert before == ["{}"], "published before the server took connections"
         assert saved["url"] == "http://127.0.0.1:8123" and saved["bound"] is True
         assert ("no login" in out) is warned
+        # The state file is what ``kt serve status`` shows as long as the server runs.
+        missing = "multi_user" in settings
+        assert (COMMAND in out, COMMAND in "".join(saved["notes"])) == (missing,) * 2
+        ensure_migrated()
+        with connection() as conn:
+            create_user(conn, "root", "x", role="admin", bcrypt_rounds=4)
+        app.state.missing_admin.look()
+        notes = json.loads(state.read_text(encoding="utf-8"))["notes"]
+        assert notes == [note for note in saved["notes"] if COMMAND not in note]
         assert any("no login" in note for note in saved["notes"]) is warned

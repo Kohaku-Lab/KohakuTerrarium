@@ -39,7 +39,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_TABLES = frozenset({"meta", "events", "state", "conversation", "messages", "channels"})
+_TABLES = frozenset(
+    {"meta", "events", "state", "conversation", "messages", "channels", "subagents"}
+)
 _LENIENT = frozenset({"meta", "state", "messages"})
 _PATHS = "event_paths"
 
@@ -153,6 +155,11 @@ class SessionReadView:
             )
             return default
         return default if value is _MISSING else value
+
+    def has_rows(self, table: str) -> bool:
+        """Whether ``table`` holds anything; reads no value."""
+        found = self._table(table)
+        return found is not None and next(iter(found.keys()), None) is not None
 
     def items(self, table: str, *, prefix: str = "") -> Iterator[tuple[str, Any]]:
         """Yield decoded rows in key order, skipping unreadable ones.

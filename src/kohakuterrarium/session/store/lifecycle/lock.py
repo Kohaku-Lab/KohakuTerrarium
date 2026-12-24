@@ -59,7 +59,7 @@ def acquire_writer_lock(path: str) -> FileLock:
         if holder is not None and holder == os.getpid():
             raise SessionLockedError(
                 f"Session is open in this process (pid {holder}): {path}. "
-                f"Stop the session before deleting it.",
+                f"Stop it first.",
                 holder_pid=holder,
             ) from exc
         name = lock.read_holder_name() or "another process"

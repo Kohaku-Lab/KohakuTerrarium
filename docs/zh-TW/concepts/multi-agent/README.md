@@ -51,7 +51,7 @@ CrewAI、AutoGen、MetaGPT 瞄準的就是這個軸。
 
 ## 關於定位
 
-我們把生態瓶定位為橫向多代理的**一種提案架構**。各塊拼圖今天都可以組在一起用：頻道處理選用/條件性的流量，**輸出接線 (output wiring)** 處理確定性的 pipeline 邊 (框架層級的設定，會自動把生物回合結束的文字推進目標的事件佇列，不用 `send_channel`)，再加上熱插拔、觀察、以及對 root 的生命週期通報。kt-biome 的 `auto_research`、`deep_research`、`swe_team`、`pair_programming` 生態瓶把這些東西完整走過一遍。
+我們把生態瓶定位為橫向多代理的**一種提案架構**。各塊拼圖今天都可以組在一起用：頻道處理選用/條件性的流量，**輸出接線 (output wiring)** 處理確定性的 pipeline 邊 (框架層級的設定，會自動把生物回合結束的文字推進目標的事件佇列，不用 `send_channel`)，再加上熱插拔、觀察、以及對 root 的生命週期通報。kt-biome 的 `swe_team`、`deep_research`、`adaptive_team` 生態瓶把這些東西完整走過一遍。
 
 我們還在摸索的是**習慣**：什麼時候該用接線、什麼時候該用頻道；條件分支不手刻頻道拼裝怎麼表達；怎麼讓 UI 對接線活動的顯示和頻道流量一樣清楚。這些沒結論的問題放在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
@@ -68,15 +68,14 @@ CrewAI、AutoGen、MetaGPT 瞄準的就是這個軸。
 | [頻道](../modules/channel.md) | 身份、接線、廣播投遞 | 訊息意味著什麼、是否行動 |
 | [Drive](drive.md) | 身份、指派、就緒、持久投遞、復原 | 承諾意味著什麼、如何追求 |
 
-Drive 是最新也最選用的：一份持久、可指派的承諾，由引擎以普通事件投遞。
-它只在生態瓶帶 Drive 設定建構時才存在，一隻生物在零個 Drive 下也完全
-有效。
+Drive 是一份持久、可指派的承諾，由引擎以普通事件投遞。一隻生物在零個
+Drive 下也完全有效。
 
 ## 這一節有什麼
 
 - [生態瓶](terrarium.md)：橫向多生物圖的執行期引擎。
 - [特權節點](privileged-node.md)：圖中持有群組工具的生物；`root:` 配方關鍵字會把一個節點提升為特權。
-- [動態圖](dynamic-graph.md)：自動合併 / 自動分裂、圖編輯器，以及 recipe 在 resume 時是真理來源的設計。
+- [動態圖](dynamic-graph.md)：自動合併 / 自動分裂、圖編輯器，以及 resume 時重建什麼。
 - [Drive](drive.md)：與 session、頻道並列的選用持久承諾執行期資源；至少一次投遞、所有權邊界、註冊啟用。
 
 ## 延伸閱讀

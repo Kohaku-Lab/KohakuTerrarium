@@ -34,12 +34,8 @@ function setRatio(path, ratio) {
 
 // ── Keyboard (VS Code-style editor groups) ──
 //
-// Conflict guard: when a chat (``attach``) tab is the focused group's
-// active tab, its own ``ChatPanelContainer`` already binds Ctrl+\\ /
-// Ctrl+W / Ctrl+Tab for the chat-internal split tree. We yield those
-// to it and only act at the macro level when the focused content is
-// NOT a chat surface. Users can still split a chat tab out via drag.
-function focusedIsChat() {
+// Ctrl and a digit belong to the pages of a session that has the focus.
+function sessionHasFocus() {
   const t = tabs.groupActiveTab(tabs.focusedGroupId)
   return t?.kind === "attach"
 }
@@ -54,7 +50,6 @@ function onKey(ev) {
   // Ctrl+\  → split focused group horizontally
   // Ctrl+Alt+\ → split vertically
   if (ev.key === "\\" && !ev.shiftKey) {
-    if (focusedIsChat()) return
     if (!tabs.focusedGroupId) return
     ev.preventDefault()
     const direction = ev.altKey ? "vertical" : "horizontal"
@@ -69,7 +64,6 @@ function onKey(ev) {
 
   // Ctrl+Shift+W → close the focused group (only when >1 exists)
   if ((ev.key === "w" || ev.key === "W") && ev.shiftKey) {
-    if (focusedIsChat()) return
     if (tabs.groupCount <= 1 || !tabs.focusedGroupId) return
     ev.preventDefault()
     tabs.removeTabGroup(tabs.focusedGroupId)
@@ -78,7 +72,6 @@ function onKey(ev) {
 
   // Ctrl+Tab / Ctrl+Shift+Tab → cycle focused group in tree order
   if (ev.key === "Tab") {
-    if (focusedIsChat()) return
     if (tabs.groupCount < 2) return
     ev.preventDefault()
     cycleFocus(ev.shiftKey ? -1 : 1)
@@ -88,7 +81,7 @@ function onKey(ev) {
   // Ctrl+1..9 → focus the Nth group in tree order. Only claimed while the
   // tabs are split, so a single group leaves the keys to its session.
   if (!ev.altKey && !ev.shiftKey && /^[1-9]$/.test(ev.key)) {
-    if (focusedIsChat()) return
+    if (sessionHasFocus()) return
     const order = tabs.groupOrder()
     const idx = parseInt(ev.key, 10) - 1
     if (order.length >= 2 && idx >= 0 && idx < order.length) {

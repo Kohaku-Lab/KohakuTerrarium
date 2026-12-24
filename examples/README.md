@@ -18,6 +18,11 @@ kt run examples/agent-apps/<name>
 | rp_agent | Character roleplay | Memory-first, startup trigger |
 | compact_test | Compaction stress test | Auto-compact with small context |
 | web_tester | Browser QA | `browser` plugin limited to localhost, native tool calls |
+| swe_agent | Coding agent | `kt-biome`'s `swe`, inherited |
+| bounded_agent | Turn budget | `max_iterations`, shared with sub-agents |
+
+They run on your default model; `--llm NAME` picks another one. Those with a
+`base_config` need `kt install @kt-biome`.
 
 ## Terrariums (`terrariums/`)
 
@@ -32,6 +37,8 @@ kt run examples/terrariums/<name> --mode tui
 | novel_terrarium | Pipeline with feedback loop | brainstorm → planner → writer |
 | code_review_team | Loop with gate (review → approve/reject) | developer, reviewer, tester |
 | research_assistant | Star with coordinator | coordinator, searcher, analyst |
+| pair_programming | Two in turn (draft → review) | driver, navigator |
+| auto_research | Endless loop (experiment → evaluate) | ideator, coder, runner, analyzer |
 
 ## Plugins (`plugins/`)
 
@@ -48,6 +55,8 @@ See [`plugins/README.md`](plugins/README.md) for the full reference.
 | budget_enforcer | `post_llm_call` + `pre_llm_call` (blocking), state | Advanced |
 | subagent_tracker | `pre/post_subagent_run`, `on_task_promoted` | Advanced |
 | webhook_notifier | All callbacks, `inject_event`, `switch_model` | Advanced |
+| turn_journal | `on_turn_end`, `background_model`, `data_dir` | Advanced |
+| [json_tools](plugins/json_tools/README.md) | Two custom tools, not a plugin | Intermediate |
 
 ## Packages (`packages/`)
 
@@ -56,6 +65,16 @@ Installable extensions combining backend modules with dashboard UI:
 | Package | UI | Features |
 |---------|----|----------|
 | [Virtual pets](packages/virtual_pet/README.md) | Settings + session-aware application overlay | User library, Codex V1/V2 import, active session work cues, hover jumps, click waves, and directional drag animations |
+| [Live2D pets](packages/live2d_pet/README.md) | Overlay with its own settings | A Live2D companion that follows the work of a session |
+
+## Blocks in the chat (`ui-extensions/`)
+
+[poll-block](ui-extensions/poll-block/README.md) teaches the model a block of its own
+and draws it in the web page as buttons.
+
+## Deployment (`deployment/`)
+
+Compose files and an nginx template, see [deployment/README.md](deployment/README.md).
 
 ## Code (`code/`)
 

@@ -21,6 +21,7 @@ class BudgetPlugin(BasePlugin):
     """Self-contained multi-axis runtime budget enforcement."""
 
     name = "budget"
+    description = "Limits turns, tool calls and time: a reminder first, then the end."
     # Budget gates run before most user plugins to prevent downstream side effects.
     priority = 5
 

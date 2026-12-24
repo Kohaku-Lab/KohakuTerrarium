@@ -4,6 +4,7 @@
       <span :class="LABEL">{{ t("gems.setup.name") }}</span>
       <el-input v-model="draft.name" maxlength="40" data-test="gem-name" />
     </label>
+    <LookChoice v-model="draft.look" :name="draft.name" />
     <div class="flex flex-col gap-1.5">
       <span :class="LABEL">{{ t("gems.setup.creature") }}</span>
       <el-select v-model="draft.creature" filterable :empty-values="[null, undefined]" :aria-label="t('gems.setup.creature')" data-test="gem-creature">
@@ -35,6 +36,7 @@
 <script setup>
 import { computed } from "vue"
 
+import LookChoice from "@/features/gems/setup/LookChoice.vue"
 import { HINT, LABEL, LINK } from "@/features/gems/setup/words"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { connectModel } from "@/features/setup/state"

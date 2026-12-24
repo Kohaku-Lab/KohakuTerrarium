@@ -276,13 +276,13 @@ export default {
     "Dieses Tastenkürzel konnte nicht verwendet werden. Möglicherweise belegt es eine andere App.",
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
   "settings.desktop.trayGem":
-    "Hier lebt ein Gem, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
-  "settings.desktop.stayTitle": "Hier lebt ein Gem",
+    "Hier lebt ein Gems, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
+  "settings.desktop.stayTitle": "Hier lebt ein Gems",
   "settings.desktop.stayHint":
-    "KT läuft weiter, wenn du das Fenster schließt. Beenden hält alles an, auch das Gem, bis du KT wieder öffnest.",
+    "KT läuft weiter, wenn du das Fenster schließt. Beenden hält alles an, auch das Gems, bis du KT wieder öffnest.",
   "settings.desktop.stayQuit": "KT beenden",
   "settings.desktop.stayAsk":
-    "KT wird beendet und das Gem hier schläft, bis du KT wieder öffnest. Beenden?",
+    "KT wird beendet und das Gems hier schläft, bis du KT wieder öffnest. Beenden?",
   "settings.desktop.trayHint":
     "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
@@ -1150,7 +1150,7 @@ export default {
   "software.status.current": "Du bist auf dem neuesten Stand",
   "software.status.available": "Version {version} ist verfügbar",
   "software.status.unmanaged":
-    "Diese Installation wird nicht vom Launcher verwaltet; aktualisiere sie mit deinem Paketmanager oder kt self-update.",
+    "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.status.unknown": "Noch nicht geprüft",
   "software.status.checked": "Geprüft {time}",
   "software.action.check": "Nach Updates suchen",
@@ -1792,12 +1792,15 @@ export default {
   "lab.history.resumeInspector": "Mit Inspektor fortsetzen",
   "lab.history.fork": "Abzweigung",
   "lab.history.forks": ({ n }) => (n === 1 ? "1 Abzweigung" : `${n} Abzweigungen`),
-  "lab.history.migrated": "migriert v{v}",
+  "lab.history.migrated": "aus einer älteren Version von KohakuTerrarium",
   "lab.history.status.running": "läuft",
   "lab.history.status.crashed": "abgebrochen",
   "lab.history.status.shutdown": "Server beendet",
   "lab.history.status.crashedHint": "Der Server ist ausgefallen, während diese Sitzung lief",
   "lab.history.status.shutdownHint": "Der Server wurde beendet, während diese Sitzung lief",
+  "lab.history.status.coming": "kommt zurück",
+  "lab.history.status.comingHint":
+    "Der Server ist wieder gestartet und stellt diese Sitzung wieder her",
   "lab.history.turns": ({ n }) => (n === 1 ? "1 Runde" : `${n} Runden`),
   "lab.history.showQuote": "Letzten Austausch zeigen",
   "lab.history.hideQuote": "Austausch ausblenden",

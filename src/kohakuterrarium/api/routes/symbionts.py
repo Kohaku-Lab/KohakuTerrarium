@@ -7,9 +7,14 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
-from kohakuterrarium.api.auth.dependencies import get_optional_user, refuse_anonymous
+from kohakuterrarium.api.auth.dependencies import (
+    get_auth_config,
+    get_optional_user,
+    refuse_anonymous,
+)
+from kohakuterrarium.api.auth.first_admin import owned_ids
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
@@ -42,17 +47,18 @@ async def get_symbionts(
     return symbionts_of(conn_info, user)
 
 
-def _user_id(user: User | None) -> int | None:
-    return user.id if user is not None else None
+def _links_of(conn: Request, user: User | None) -> list[Link]:
+    return LinkKeys().of_whole_kt(owned_ids(get_auth_config(conn), user))
 
 
 @router.get("")
 async def list_symbionts(
+    request: Request,
     symbionts: AccountManagers = Depends(get_symbionts),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """Those with a key, those that left, and the invitations still open."""
-    links = await asyncio.to_thread(LinkKeys().of_whole_kt, _user_id(user))
+    links = await asyncio.to_thread(_links_of, request, user)
     return {
         "symbionts": await symbionts.ask("list"),
         "invitations": [
@@ -72,7 +78,7 @@ async def invite_symbiont(
 ) -> dict[str, Any]:
     """Create a one-time code, shown only in this answer; ``text`` is for the agent."""
     code, link = await asyncio.to_thread(
-        lambda: LinkKeys().invite(privileged=True, user_id=_user_id(user))
+        lambda: LinkKeys().invite(privileged=True, user_id=user.id if user else None)
     )
     return {
         "code": code,
@@ -86,15 +92,15 @@ async def invite_symbiont(
 @router.delete("/{symbiont_id}")
 async def end_symbiont(
     symbiont_id: str,
+    request: Request,
     symbionts: AccountManagers = Depends(get_symbionts),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """Take back an invitation or a key; its timeline is kept."""
-    keys = LinkKeys()
-    links = await asyncio.to_thread(keys.of_whole_kt, _user_id(user))
+    links = await asyncio.to_thread(_links_of, request, user)
     has_key = symbiont_id in {link.guest_id for link in links}
     if has_key:
-        await asyncio.to_thread(keys.forget, symbiont_id)
+        await asyncio.to_thread(LinkKeys().forget, symbiont_id)
     seated = await symbionts.ask("dismiss", symbiont_id=symbiont_id)
     if not seated and not has_key:
         raise NotFoundError(f"There is no Symbiont {symbiont_id!r}")

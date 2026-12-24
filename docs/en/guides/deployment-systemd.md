@@ -25,10 +25,10 @@ systemd.
   system-wide or into a venv on `PATH`:
 
   ```bash
-  sudo pip install --break-system-packages kohakuterrarium==1.5.0
+  sudo pip install --break-system-packages kohakuterrarium
   # OR
   python3 -m venv /opt/kohakuterrarium
-  /opt/kohakuterrarium/bin/pip install kohakuterrarium==1.5.0
+  /opt/kohakuterrarium/bin/pip install kohakuterrarium
   sudo ln -s /opt/kohakuterrarium/bin/kt /usr/local/bin/kt
   sudo ln -s /opt/kohakuterrarium/bin/kt-aio /usr/local/bin/kt-aio
   ```
@@ -256,9 +256,13 @@ python -c "import secrets;print(secrets.token_hex(32))" | \
 
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
+```
 
-# Create the first admin (interactive password prompt).
-sudo -u kohakuterrarium-host kt admin users add operator --role admin
+Then open the page: it asks for the host token and lets you create the first administrator.
+The command line does the same, with the folder that `--home-dir` named:
+
+```bash
+sudo env KT_CONFIG_DIR=/var/lib/kohakuterrarium/host kt admin users add operator --role admin
 ```
 
 The drop-in uses systemd's ``LoadCredential=`` directive: secrets

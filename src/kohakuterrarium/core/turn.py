@@ -233,8 +233,15 @@ class ReplyCapture(BaseOutputModule):
             self.close()
 
 
+class _ObserverCapture(TurnCapture):
+    """The capture of an observer; the agent stopping ends its queue."""
+
+    async def _on_stop(self) -> None:
+        self._queue.put_nowait(None)
+
+
 class AgentEventStream:
-    """Observe an agent's typed output until the stream is detached.
+    """Observe an agent's typed output until it is detached or the agent stops.
 
     Each attachment is an independent secondary sink, allowing concurrent
     non-destructive observers.
@@ -242,9 +249,10 @@ class AgentEventStream:
 
     def __init__(self, agent: Any) -> None:
         self._agent = agent
-        self._queue: "asyncio.Queue[TurnEvent]" = asyncio.Queue()
-        self._capture = TurnCapture(queue=self._queue)
+        self._queue: "asyncio.Queue[TurnEvent | None]" = asyncio.Queue()
+        self._capture = _ObserverCapture(queue=self._queue)
         self._open = False
+        self._ended = False
 
     async def __aenter__(self) -> "AgentEventStream":
         self._agent.output_router.add_secondary(self._capture)
@@ -259,16 +267,16 @@ class AgentEventStream:
         if self._open:
             self._agent.output_router.remove_secondary(self._capture)
             self._open = False
-            # A sentinel releases an iterator currently blocked on the queue.
-            self._queue.put_nowait(TurnEnded(TurnResult(status="ok")))
+            self._queue.put_nowait(None)
 
     def __aiter__(self) -> "AgentEventStream":
         return self
 
     async def __anext__(self) -> TurnEvent:
-        if not self._open and self._queue.empty():
-            raise StopAsyncIteration
-        event = await self._queue.get()
-        if not self._open and isinstance(event, TurnEnded):
+        event = None
+        if not self._ended:
+            event = await self._queue.get()
+        if event is None:
+            self._ended = True
             raise StopAsyncIteration
         return event

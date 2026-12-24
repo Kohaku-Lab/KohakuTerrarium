@@ -1,0 +1,159 @@
+"""``kt admin migrate``: give an account what was there before there were accounts."""
+
+import argparse
+import shutil
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.namespace import (
+    shared_session_dir,
+    shared_ui_prefs_path,
+    user_session_dir,
+    user_ui_prefs_path,
+)
+from kohakuterrarium.api.auth.users import get_user_by_username
+from kohakuterrarium.session.files import is_session_file_name
+from kohakuterrarium.studio.persistence.moved import follow_moved
+from kohakuterrarium.studio.persistence.projects.store import (
+    load_records,
+    projects_path,
+    update_document,
+)
+from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+
+
+def migrate(args: argparse.Namespace) -> int:
+    """Move shared UI preferences, projects and sessions into a user namespace."""
+    if not args.from_shared_state:
+        print(
+            "this verb currently supports only --from-shared-state",
+            file=sys.stderr,
+        )
+        return 2
+    with connection() as conn:
+        target = get_user_by_username(conn, args.to_user)
+        if target is None:
+            print(f"user not found: {args.to_user}", file=sys.stderr)
+            return 1
+
+    files, sessions = _shared_files(target.id), _shared_sessions()
+    if not files and not sessions:
+        print(f"nothing to migrate from {shared_ui_prefs_path().parent}")
+        return 0
+
+    for src, dst in files:
+        if src == projects_path() and dst.exists():
+            _add_projects(target.id, dry_run=args.dry_run)
+        else:
+            _move(src.name, src, dst, dry_run=args.dry_run)
+    own = user_session_dir(target.id)
+    moved: dict[Path, Path] = {}
+    in_use = 0
+    try:
+        for session in sessions:
+            try:
+                _move_session(session, own, moved, dry_run=args.dry_run)
+            except FileLockBusy:
+                in_use += 1
+                print(f"  skip session: {_name_of(session[0])}: it is open")
+    finally:
+        # Also when a later file could not be moved.
+        follow_moved(moved)
+    if args.dry_run:
+        print("(dry-run; nothing actually changed)")
+    if in_use:
+        print(
+            f"{in_use} open in a KT that runs now. Stop it, then run this again to "
+            "move the rest."
+        )
+    return 1 if in_use else 0
+
+
+def _shared_files(user_id: int) -> list[tuple[Path, Path]]:
+    """The shared projects and preferences, and where they go."""
+    both = [
+        (projects_path(), projects_path(user_id)),
+        (shared_ui_prefs_path(), user_ui_prefs_path(user_id)),
+    ]
+    return [(src, dst) for src, dst in both if src.is_file()]
+
+
+def _add_projects(user_id: int, *, dry_run: bool) -> None:
+    """Add the shared projects to those the user has saved since."""
+    if dry_run:
+        print(f"  would add projects.json to {projects_path(user_id)}")
+        return
+    shared = [one for one in load_records() if not one.get("discovered")]
+
+    def add(document: dict[str, Any]) -> None:
+        since = [one for one in document["projects"] if not one.get("discovered")]
+        known = {one["id"] for one in since}
+        added = [one for one in shared if one["id"] not in known]
+        known |= {one["id"] for one in added}
+        found = [one for one in document["projects"] if one["id"] not in known]
+        document["projects"] = [*since, *added, *found]
+
+    update_document(add, user_id=user_id)
+    projects_path().unlink()
+    print(f"  added projects.json to {projects_path(user_id)}")
+
+
+def _name_of(path: Path) -> str:
+    """The name of the session that a file or a folder of artifacts belongs to."""
+    before, is_file, _ending = path.name.partition(".kohakutr")
+    return before if is_file else path.stem
+
+
+def _shared_sessions() -> list[list[Path]]:
+    """Everything of each shared session, but for the locks."""
+    folder = shared_session_dir()
+    found: dict[str, list[Path]] = {}
+    for path in sorted(folder.iterdir()) if folder.is_dir() else ():
+        if ".kohakutr" not in path.name and path.suffix != ".artifacts":
+            continue
+        if not path.name.endswith("lock"):
+            found.setdefault(_name_of(path), []).append(path)
+    return list(found.values())
+
+
+def _move_session(
+    paths: list[Path], own: Path, moved: dict[Path, Path], *, dry_run: bool
+) -> None:
+    """Move a session with all that belongs to it; ``moved`` learns where its files went.
+
+    One that is open raises ``FileLockBusy``, and one whose file is there already
+    stays as it is.
+    """
+    files = [path for path in paths if is_session_file_name(path.name)]
+    if there := next(
+        (own / one.name for one in files if (own / one.name).exists()), None
+    ):
+        print(f"  skip session: {_name_of(there)}: target already exists at {there}")
+        return
+    with ExitStack() as locks:
+        for file in files if not dry_run else ():
+            locks.enter_context(FileLock(f"{file}.lock"))
+        for path in paths:
+            label, new = f"session: {path.name}", own / path.name
+            if _move(label, path, new, dry_run=dry_run) and path in files:
+                moved[path] = new
+
+
+def _move(label: str, src: Path, dst: Path, *, dry_run: bool) -> bool:
+    """Whether ``src`` was moved to ``dst``; prints what was done."""
+    if dst.exists():
+        print(f"  skip {label}: target already exists at {dst}")
+    elif dry_run:
+        print(f"  would move {label}: {src} -> {dst}")
+    else:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dst))
+        print(f"  moved {label} -> {dst}")
+        return True
+    return False
+
+
+__all__ = ["migrate"]

@@ -88,6 +88,8 @@ class Wire:
         self._mute = False
         # Bytes that pass at once, and the seconds between.
         self.pace = (65536, 0.0)
+        # Bytes that both ends together have sent.
+        self.carried = 0
         self._lines: list[tuple] = []
         # Lines on which one end never learns that the other is gone.
         self._dead: list[tuple] = []
@@ -124,6 +126,7 @@ class Wire:
     async def _carry(self, line, source, target) -> None:
         while data := await source.read(self.pace[0]):
             await asyncio.sleep(self.pace[1])
+            self.carried += len(data)
             if self._carries(line, target):
                 target.write(data)
         if self._carries(line, target):

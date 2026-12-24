@@ -160,10 +160,10 @@ implementation.
 
 | Layer | Concern | Key files |
 |-------|---------|-----------|
-| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `_internal/transport_ws.py`, `_internal/transport_inproc.py` |
+| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
 | **L2** Envelope | framing, routing metadata, signatures | `_internal/envelope.py` |
 | **L3** Connection | handshake, heartbeat, addressing, membership | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | user-visible delivery primitives + APP namespacing | `verbs.py` (`Channel`, `Topic`), `_internal/app.py` (`AppMessage`) |
+| **L4** Verbs | user-visible delivery primitives + APP namespacing | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
 
 ### Envelope kinds
 
@@ -306,9 +306,21 @@ At the moment the worker attaches the store, it also installs a
    `terrarium.session.sync` (type `meta` for the snapshot, type
    `event` for each append), addressed to the host.
 4. Sends the `meta` keys that changed after each graph checkpoint, so
-   members and channels added later come back on resume.
+   members and channels added later come back on resume. What is chosen
+   for a creature (its model, plugins, tools, their options, prompt
+   edits, the branch it shows) is sent as soon as it is saved.
 5. Sends every channel message (type `channel`) under the number it
    has in the worker's file. It first asks what the mirror has.
+6. Sends what plugins keep with `set_state` and `set_session_state`
+   (types `plugin_state` and `plugin_state_piece`) when no record
+   waits: writes that follow quickly go together, and only rows that
+   the mirror does not have. At the end of a session this goes before
+   the session counts as sent, because a resume reads it from the
+   mirror. A value over 8 MiB, or one that is no plain data, stays on
+   the worker, and its log says so.
+7. Sends the conversation of each sub-agent that has ended (types
+   `runs` and `run_piece`), one small piece at a time and only while
+   nothing else waits. A broken transfer goes on where it stopped.
 
 The host runs a **`SessionMirrorWriter`** that receives those
 messages and writes them into a **mirror store** under its own session
@@ -432,10 +444,10 @@ load from on this machine. To make those resumable on any node, the
 worker's `_ensure_store_meta`
 (`src/kohakuterrarium/laboratory/adapters/_worker_session.py`)
 captures the full `AgentConfig` via `pack_agent_config` and stores it
-under `meta["config_snapshot"]`. The resume path
-(`session/resume/resume.py::_rebuild_agent`) prefers `config_path` when the
-folder exists, and falls back to `unpack_agent_config(snapshot)`
-otherwise.
+under `meta["config_snapshot"]`. The graph manifest of the session holds
+the same for every creature, and resume rebuilds from it. Only a session
+without a manifest uses `config_path` when the folder exists, and the
+snapshot otherwise (`session/resume/resume.py::_rebuild_agent`).
 
 ### Single-creature resume (CF-6 baseline)
 
@@ -448,7 +460,7 @@ host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
         → resume_agent_async (reads meta, rebuilds Agent, injects saved
-          conversation + scratchpad + triggers, attaches store)
+          conversation + memory + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
 worker: WorkerSessionAttacher.attach(creature_id)
@@ -497,38 +509,12 @@ the bridge, deletes both active sessions, then resumes via the
 members API and verifies `_cluster_links` is repopulated and chat
 still routes correctly.
 
-### Runtime topology mutations: snapshot + replay
+### Runtime topology changes
 
-A recipe (`terrarium.yaml`) describes the topology a graph starts
-with. Everything the user (or a privileged tool) adds AFTER the
-recipe loads (extra channels via `service.add_channel`, extra wires
-via `service.connect`, removals via `disconnect` / `unwire`) lives
-only in the engine's in-memory `GraphTopology`. Without persistence
-it would be lost on every close + resume.
-
-The engine writes a *full snapshot* of the current topology into
-`store.meta["runtime_topology"]` after every mutation
-(`add_channel`, `remove_channel`, `connect`, `disconnect`,
-`wire_creature`, `unwire_creature`). The shape:
-
-```
-{
-    "channels":     [{"name": str, "description": str}, ...],
-    "listen_edges": {creature_id: [channel_name, ...]},
-    "send_edges":   {creature_id: [channel_name, ...]}
-}
-```
-
-At resume time, `_resume_terrarium_into_engine` rebuilds the
-recipe-described topology first, then calls
-`topology_snapshot.replay(engine, sid)` which adds every channel +
-wire from the saved snapshot that isn't already in the graph.
-Because the snapshot is *full* (not a delta log), user removals are
-also reflected: anything the user removed simply isn't in the
-snapshot.
-
-Implementation: `src/kohakuterrarium/terrarium/graph/snapshot.py`.
-Tested by `tests/integration/test_runtime_topology_resume.py`.
+What the user or a privileged tool adds or removes after a recipe has been
+applied is written, with the rest of the graph, into the graph manifest of the
+session after every change, and a resume rebuilds from it. See
+[the live graph manifest](impl-notes/graph-and-sessions.md).
 
 ### Known limits today
 
@@ -544,7 +530,7 @@ Tested by `tests/integration/test_runtime_topology_resume.py`.
 
 ## Identity: local-first
 
-LLM credentials are per-process, not per-cluster. The 1.5.x default
+LLM credentials are per-process, not per-cluster. The default
 is **local-first**:
 
 1. The worker's `IdentityCache.sync_api_key(provider)` first reads

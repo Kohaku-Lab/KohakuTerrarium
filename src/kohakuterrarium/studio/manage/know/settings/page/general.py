@@ -38,6 +38,12 @@ def _open_file(here: Here) -> str:
     return on_off(here.prefs.get(page.OPEN_FILE_KEY, "1") != "0")
 
 
+def _pictures(here: Here) -> str:
+    if here.prefs.get(page.PICTURES_KEY, "1") == "0":
+        return "off"
+    return f"on, {here.prefs.get(page.PICTURES_SIZE_KEY) or 'small'} in the chat"
+
+
 def _attention(here: Here) -> str:
     def chosen(name: str) -> bool:
         return bool(here.prefs.get(f"kt.attention.{name}"))
@@ -145,6 +151,18 @@ ENTRIES = (
         host=False,
         words=("font", "bigger", "smaller", "compact"),
         write=page.DISPLAY,
+        own=True,
+    ),
+    setting(
+        "appearance",
+        "pictures",
+        "The figures that show in the chat and in the graph what a creature is doing, "
+        "and how large the one in the chat is.",
+        _pictures,
+        "settings",
+        host=False,
+        words=("figure", "character", "avatar", "look", "desk pet"),
+        write=page.PICTURES,
         own=True,
     ),
     setting(

@@ -27,6 +27,8 @@ while (request := asked.get()) is not None:
         case "slow": answer["ended"] = stop.wait(20)
         case "bad": answer["error"] = "there is no key 'x'"
         case "die": sys.exit("Xlib.error: display is gone")
+        case "warn": print("Schema error: registered twice", file=sys.stderr, flush=True)
+        case "leave": sys.exit()
         case "echo": answer["said"] = request["text"]
     print(json.dumps(answer), flush=True)
 """
@@ -69,6 +71,15 @@ async def test_the_end_of_the_program_is_a_lost_screen_with_its_last_words(hand)
         await hand.ask("die")
     with pytest.raises(ScreenLostError):
         await hand.ask("echo", text="x")
+
+
+async def test_a_warning_from_long_before_is_not_why_it_ended(hand):
+    await hand.ask("warn")
+    for text in "abc":
+        await hand.ask("echo", text=text)
+    with pytest.raises(ScreenLostError) as lost:
+        await hand.ask("leave")
+    assert "Schema" not in str(lost.value)
 
 
 async def test_a_program_that_cannot_start_says_why():

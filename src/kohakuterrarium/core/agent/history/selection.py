@@ -12,6 +12,8 @@ the default rather than failing the resume.
 import json
 from typing import Any
 
+from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2
+from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -19,6 +21,8 @@ logger = get_logger(__name__)
 
 MODEL_SELECTION_STATE_KEY = "model_selection"
 PLUGIN_SELECTION_STATE_KEY = "plugin_selection"
+# Every plugin there was when the selection was saved, on or off.
+PLUGINS_KNOWN_STATE_KEY = "plugins_known"
 TOOL_SELECTION_STATE_KEY = "disabled_tools"
 PROMPT_EDITS_STATE_KEY = "prompt_edits"
 
@@ -47,19 +51,23 @@ def persist_model_selection(agent: Any, selector: str) -> None:
     if store is None or key is None:
         return
     try:
-        store.state[key] = str(selector)
+        keep_setting(store, key, str(selector))
     except Exception:  # pragma: no cover - persistence must never break a switch
         logger.warning("model selection persist skipped", exc_info=True)
 
 
 def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
-    """Snapshot the currently enabled plugin names."""
+    """Snapshot the currently enabled plugin names, and which there were to choose from."""
     store = _store_of(agent)
     key = _state_key(agent, PLUGIN_SELECTION_STATE_KEY)
     if store is None or key is None:
         return
     try:
-        store.state[key] = json.dumps(sorted(enabled_names))
+        manager = getattr(agent, "plugins", None)
+        if manager is not None:
+            known = sorted(p["name"] for p in manager.list_plugins())
+            store.state[_state_key(agent, PLUGINS_KNOWN_STATE_KEY)] = json.dumps(known)
+        keep_setting(store, key, json.dumps(sorted(enabled_names)))
     except Exception:  # pragma: no cover - persistence must never break a toggle
         logger.warning("plugin selection persist skipped", exc_info=True)
 
@@ -71,7 +79,7 @@ def persist_tool_selection(agent: Any, disabled_names: list[str]) -> None:
     if store is None or key is None:
         return
     try:
-        store.state[key] = json.dumps(sorted(disabled_names))
+        keep_setting(store, key, json.dumps(sorted(disabled_names)))
     except Exception:  # pragma: no cover - persistence must never break a toggle
         logger.warning("tool selection persist skipped", exc_info=True)
 
@@ -87,7 +95,7 @@ def persist_prompt_edits(agent: Any) -> None:
         "added": list(agent._system_prompt_appends),
     }
     try:
-        store.state[key] = json.dumps(edits)
+        keep_setting(store, key, json.dumps(edits))
     except Exception:  # pragma: no cover - persistence must never break an edit
         logger.warning("prompt edits persist skipped", exc_info=True)
 
@@ -237,7 +245,9 @@ def restore_selections(
                 plugin_name=name,
                 exc_info=True,
             )
-    for name in sorted(current - persisted):
+    known, known_ok = _load_name_list(agent, store, PLUGINS_KNOWN_STATE_KEY)
+    came_later = current - set(known) if known_ok else NEW_SINCE_2
+    for name in sorted(current - persisted - came_later):
         if pm.get_plugin(name) is None:
             continue
         try:

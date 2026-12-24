@@ -5,18 +5,37 @@
 .kt-v2-transcript :deep(.kt-conversation-list) {
   width: 100%;
   max-width: var(--kt-v2-read-width);
-  margin-inline: auto;
+  --slide-most: -1.25rem;
+  margin-right: auto;
+  /* In the middle, or as far left of it as an open window needs (`useWindowPlace.js`). */
+  margin-left: clamp(
+    var(--slide-most),
+    100% - min(100%, var(--kt-v2-read-width)) - var(--kt-v2-covered, -1rem),
+    50% - min(100%, var(--kt-v2-read-width)) / 2
+  );
+  /* Room to scroll the last lines out from under a window (`roomBelow` of the column). */
+  margin-bottom: var(--kt-v2-room-below, 0);
+  transition: margin-left 0.18s ease;
   padding-inline: 1rem;
 }
 /* A narrow chat keeps its width for the words. */
 @container (max-width: 25rem) {
   .kt-v2-transcript :deep(.kt-conversation-list) {
+    --slide-most: -0.25rem;
     padding-inline: 0;
   }
 }
 .kt-v2-transcript :deep(.kt-transcript-viewport) {
   padding-bottom: 1rem;
   scroll-padding-bottom: 1rem;
+}
+/* What a figure on the composer keeps free of lines, as a part of the list, so that its growth is followed. */
+.kt-v2-transcript :deep(.kt-conversation-list::after) {
+  flex: none;
+  height: var(--kt-figure-room, 0px);
+  margin-top: -0.75rem;
+  transition: height var(--kt-figure-room-ease, 0s) ease-out;
+  content: "";
 }
 /* The buttons of an answer hang below it where a mouse points; with a finger they have a row of their own. */
 @media not (pointer: coarse) {

@@ -55,6 +55,10 @@ class JoinedIndex:
         rows = self._matching(reach=limit + offset, **query)
         return page_of(rows, sort=sort, order=order, limit=limit, offset=offset)
 
+    def count(self) -> int:
+        """How many rows it lists at most."""
+        return sum(index.count() for index, _ in self._parts)
+
     @property
     def folders(self) -> tuple[Path, ...]:
         """The session folders it lists."""
@@ -65,4 +69,11 @@ class JoinedIndex:
         return count_locations(self._matching())
 
 
-__all__ = ["JoinedIndex"]
+def as_one_index(*parts: tuple[SessionIndex, str | None]) -> SessionIndex | JoinedIndex:
+    """``parts`` as :class:`JoinedIndex` takes them, read as one list."""
+    if len(parts) == 1 and parts[0][1] is None:
+        return parts[0][0]
+    return JoinedIndex(*parts)
+
+
+__all__ = ["JoinedIndex", "as_one_index"]

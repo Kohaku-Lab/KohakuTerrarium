@@ -10,6 +10,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.looks import own_looks, pick
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
@@ -36,7 +37,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-ABOUT = ("name", "creature", "model", "color", "purpose", "looks_after")
+ABOUT = ("name", "creature", "model", "look", "purpose", "looks_after")
 NAME_CHARS = 60
 
 
@@ -58,38 +59,45 @@ class GemHost:
         self._reach = reach
         self._clock = clock or Clock()
         self._root = gems_folder(reach.session_dir)
+        # Where saved Gems are found; a new one goes to the first.
+        self._roots = [gems_folder(folder) for folder in reach.session_dirs]
         self._living: dict[str, LivingGem] = {}
         self._elsewhere: dict[str, Gem] = {}
-        self._broken: set[str] = set()
+        self._broken: set[Path] = set()
         self._lock = asyncio.Lock()
 
     async def start(self) -> None:
         letters.register(self.engine, self)
+        self.engine.looks_taken = self._looks
         await self.tend()
 
     async def tend(self) -> None:
         """Let every saved Gem live that does not live yet."""
         async with self._lock:
-            for path in await asyncio.to_thread(saved_gems, self._root):
-                if path.name not in self._living:
+            for path in await asyncio.to_thread(self._saved):
+                if path not in {gem.folder.path for gem in self._living.values()}:
                     self._wake_up(path)
 
     async def stop(self) -> None:
         """End every life in this process; another one may go on with them."""
         letters.unregister(self.engine, self)
+        self.engine.looks_taken = tuple
         async with self._lock:
             living, self._living = list(self._living.values()), {}
             for gem in living:
                 await gem.stop()
                 gem.folder.lock.release()
 
+    def _saved(self) -> list[Path]:
+        return [path for root in self._roots for path in saved_gems(root)]
+
     def _wake_up(self, path: Path) -> LivingGem | None:
         folder = GemFolder(path)
         gem = folder.load()
         if gem is None:
-            if path.name not in self._broken:
-                self._broken.add(path.name)
-                logger.error("The file of a Gem cannot be read", path=str(path))
+            if path not in self._broken:
+                self._broken.add(path)
+                logger.error("The file of a Gems cannot be read", path=str(path))
             return None
         try:
             folder.lock.acquire()
@@ -97,11 +105,16 @@ class GemHost:
             self._elsewhere[gem.id] = gem
             return None
         self._elsewhere.pop(gem.id, None)
+        if gem.look not in own_looks():
+            gem.look = pick([], self._looks())
+            folder.save(gem)
+        if gem.id in self._living:
+            gem.id = self._free_id(gem.id)
         living = LivingGem(self.service, folder, gem, self._reach, self._clock)
         self._living[gem.id] = living
         living.session.claim()
         living.start()
-        logger.info("A Gem lives", gem=gem.name)
+        logger.info("A Gems lives", gem=gem.name)
         return living
 
     # Asking
@@ -152,7 +165,7 @@ class GemHost:
             try:
                 await living.session.leave()
             except Exception:  # noqa: BLE001 - the Gem goes all the same
-                logger.exception("The session of a Gem was not unloaded")
+                logger.exception("The session of a Gems was not unloaded")
             await living.places.delete()
             living.folder.lock.release()
             await asyncio.to_thread(living.folder.delete)
@@ -180,11 +193,17 @@ class GemHost:
             raise ConflictError(TAKEN_BY_OTHERS.format(name=name))
         if about.get("creature") and self._reach.refuses(about["creature"]):
             raise InvalidRequestError(f"{about['creature']!r} cannot be used")
+        if about.get("look") and about["look"] not in own_looks():
+            known = ", ".join(own_looks())
+            raise InvalidRequestError(f"There is no look {about['look']!r}: {known}")
         settings = GemSettings.from_dict(gem.settings.to_dict())
         settings.change(values.get("settings") or {})
         for key, value in about.items():
             setattr(gem, key, value)
         gem.settings = settings
+
+    def _looks(self) -> list[str]:
+        return [living.gem.look for living in self._living.values()]
 
     def _places(self, value: Any) -> list[str]:
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
@@ -205,7 +224,8 @@ class GemHost:
     def _free_id(self, name: str) -> str:
         """A short id for a folder name, from the name where it has Latin letters."""
         base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "gem"
-        taken = {path.name.lower() for path in self._root.glob("*")}
+        taken = {path.name.lower() for root in self._roots for path in root.glob("*")}
+        taken |= {gem_id.lower() for gem_id in self._living}
         number, gem_id = 1, base
         while gem_id in taken:
             number += 1

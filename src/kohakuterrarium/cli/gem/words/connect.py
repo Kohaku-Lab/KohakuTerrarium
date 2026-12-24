@@ -1,4 +1,4 @@
-"""What ``kt gem connect`` and ``chat`` say on the way."""
+"""What ``kt gems connect`` and ``chat`` say on the way."""
 
 WORDS = {
     "Chat app": ("聊天軟體", "聊天软件", "チャットアプリ", "채팅 앱", "Chat-App"),
@@ -86,15 +86,15 @@ WORDS = {
         "나만: 대화 전체가 거기에 나타납니다",
         "nur für dich: Das ganze Gespräch erscheint dort",
     ),
-    "a group: only what the Gem says there appears there": (
-        "一群人：只出現牠在那裡說的話",
+    "a group: only what it says there appears there": (
+        "一群人：只出現它在那裡說的話",
         "一群人：只出现它在那里说的话",
         "グループ: そこで話したことだけが出ます",
         "그룹: 거기서 한 말만 나타납니다",
         "eine Gruppe: Dort steht nur, was es dort sagt",
     ),
     "heard: {names}": (
-        "牠會聽的人：{names}",
+        "它會聽的人：{names}",
         "它会听的人：{names}",
         "話を聞く相手: {names}",
         "말을 듣는 사람: {names}",
@@ -115,7 +115,7 @@ WORDS = {
         "alle",
     ),
     "wrote there and is not heard: {names}": (
-        "在那裡寫過、但牠不聽的人：{names}",
+        "在那裡寫過、但它不聽的人：{names}",
         "在那里写过、但它不听的人：{names}",
         "そこに書いたが聞かない相手: {names}",
         "거기에 썼지만 듣지 않는 사람: {names}",

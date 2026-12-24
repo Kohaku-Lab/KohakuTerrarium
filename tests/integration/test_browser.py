@@ -31,7 +31,9 @@ from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
+from kohakuterrarium.terrarium.creature.modules import (
+    agent_toggle_plugin,
+)
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.browser_site import (
     FixtureSite,

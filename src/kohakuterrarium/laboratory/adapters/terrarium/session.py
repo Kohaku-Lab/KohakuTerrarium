@@ -586,6 +586,7 @@ class TerrariumSessionAdapter:
                     image_repair_confirmation=body.get("image_repair_confirmation"),
                     graph_id=body.get("graph_id"),
                     closed_members=body.get("closed_members") or (),
+                    io="hosted",
                 )
         except MissingResumeImagesError as exc:
             return {"missing_resume_images": exc.report.detail()}

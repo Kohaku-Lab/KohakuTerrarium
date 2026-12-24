@@ -34,13 +34,13 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 ## 我们怎么定义它
 
 `OutputModule` 是一个非同步 consumer，具有像是
-`on_text(chunk)`、`on_tool_start(...)`、`on_tool_complete(...)`、
-`on_resume(events)`、`start()`、`stop()` 等方法。`OutputRouter`
-持有一组这类模块（一个预设输出，以及任意数量的 `named_outputs`），
+`write(text)`、`write_stream(chunk)`、`flush()`、
+`on_activity(type, detail)`（工具开始与结束）、`on_resume(events)`、`start()`、`stop()` 等方法。`OutputRouter`
+持有一组这类模块（一个默认输出，以及任意数量的 `named_outputs`），
 并把事件扇出出去。
 
-控制器的文字串流会流向预设输出。若要在途中改写文字（rewriter、安全过滤器、
-摘要器），请把自订模块设为预设输出。
+控制器的文字串流会流向默认输出。若要在途中改写文字（rewriter、安全过滤器、
+摘要器），请把自订模块设为默认输出。
 
 ## 我们怎么实现它
 
@@ -63,7 +63,7 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 
 - **依用途分流 sink**。 把给用户看的回答送到 stdout，把除错笔记送到
   写档的 `logs` named output，把最终产物送到 Discord webhook。
-- **后处理文字**。 把自订模块设为预设输出，
+- **后处理文字**。 把自订模块设为默认输出，
   在控制器文字抵达用户之前先清理、翻译或加上浮水印。
 - **与传输层无关的代码**。 同一只生物可以跑在 CLI、web 或桌面环境，
   因为输出层已把传输抽象化了。

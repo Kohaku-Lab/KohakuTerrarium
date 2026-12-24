@@ -75,6 +75,14 @@ async def remove_desk(place: Place, desk_id: str) -> None:
     _owner_path(desk_id.rpartition("-")[2]).unlink(missing_ok=True)
 
 
+async def clear_place(place: Place) -> None:
+    """Delete all desks of ``place``, what was set up for it, and what is remembered."""
+    names = [desk.id for desk in await kept_desks([place], sizes=False)]
+    await place.clear()
+    for name in names:
+        _owner_path(name.rpartition("-")[2]).unlink(missing_ok=True)
+
+
 async def kept_desks(places: Iterable[Place], sizes: bool = True) -> list[DeskInfo]:
     """The desks of every one of ``places`` that can be asked now."""
 

@@ -3,6 +3,7 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import { chatPx, looksShown } from "@/features/looks/store/shown"
 import { useDensity } from "@/platform/device/useDensity"
 import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
@@ -32,5 +33,20 @@ it("picks this device's layout, and names a pinned desktop density as the deskto
   expect(chosen()).toBe("Phone")
   await layout(wrapper).findAll("input")[0].setValue()
   expect(localStorage.getItem("kt.density.override")).toBe(null)
+  wrapper.unmount()
+})
+
+it("one switch takes the pictures away, and the size counts while they are there", async () => {
+  const wrapper = mount(AppearanceSection, { global: { plugins: [ElementPlus] } })
+  const size = () => wrapper.find("[data-test='settings-looks-size']")
+  expect(looksShown.value).toBe(true)
+  expect(chatPx.value).toBe(160)
+  await size().findAll("input")[2].setValue()
+  expect(chatPx.value).toBe(240)
+  await wrapper.get("[data-test='settings-looks'] .el-switch").trigger("click")
+  expect(looksShown.value).toBe(false)
+  expect(size().exists()).toBe(false)
+  await wrapper.get("[data-test='settings-looks'] .el-switch").trigger("click")
+  expect([looksShown.value, chatPx.value]).toEqual([true, 240])
   wrapper.unmount()
 })

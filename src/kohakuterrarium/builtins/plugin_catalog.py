@@ -69,6 +69,9 @@ _DEFAULT_ON: frozenset[str] = frozenset(
     {"computer", "persistent", "repeat_guard", "ui.apps", "ui.declarative"}
 )
 
+# Those of them that a selection saved by KohakuTerrarium 2 could not name.
+NEW_SINCE_2: frozenset[str] = frozenset({"computer", "persistent"})
+
 # Plugin packs are syntactic sugar for opting into multiple plugins by
 # name. Budget is intentionally NOT bundled into any default pack — it
 # is opt-in per agent / sub-agent and must be requested explicitly with

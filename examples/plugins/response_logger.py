@@ -10,7 +10,7 @@ Usage in config.yaml:
     plugins:
       - name: response_logger
         type: custom
-        module: examples.plugins.response_logger
+        module: ./plugins/response_logger.py
         class: ResponseLoggerPlugin
         options:
           path: ./logs/responses.log
@@ -34,11 +34,16 @@ class ResponseLoggerPlugin(BasePlugin):
     name = "response_logger"
     priority = 95  # Late observation captures prior plugin transformations.
 
-    def __init__(self, options: dict[str, Any] | None = None):
-        opts = options or {}
-        self._log_path = Path(opts.get("path", "./logs/responses.log"))
-        self._full = bool(opts.get("include_full_response", False))
-        self._max_preview = int(opts.get("max_preview", 500))
+    def __init__(
+        self,
+        path: str = "./logs/responses.log",
+        include_full_response: bool = False,
+        max_preview: int = 500,
+    ):
+        super().__init__()
+        self._log_path = Path(path)
+        self._full = include_full_response
+        self._max_preview = max_preview
         self._file: TextIO | None = None
 
     def _write(self, line: str) -> None:

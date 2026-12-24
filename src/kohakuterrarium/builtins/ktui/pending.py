@@ -6,7 +6,7 @@ highlight onto another row.
 """
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +34,10 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
+# lets a prompt say what is typed in it, with a KohakuTUI that can
+REPORTS_DRAFT = (
+    {"report_draft": True} if "report_draft" in {f.name for f in fields(Prompt)} else {}
+)
 ALLOW = "Allow tool: {tool}?"
 ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
@@ -53,6 +57,8 @@ class Pending:
     router: Any
     view: "CreatureView"
     created: float = field(default_factory=time.monotonic)
+    # what stands in its dialog and was not given as the answer; None: nothing typed
+    typed: str | None = None
 
     @property
     def id(self) -> str:
@@ -119,6 +125,15 @@ class Pending:
             case _:
                 return []
 
+    def answer(self, action_id: str, values: dict) -> str:
+        """An answer to it in words, as its dialog shows them."""
+        if "text" in values:
+            return one_line(str(values["text"]), TITLE_LIMIT)
+        chosen = values.get("selected", action_id)
+        labels = {o.get("id"): str(o.get("label") or o["id"]) for o in self.options()}
+        picked = chosen if isinstance(chosen, list) else [chosen]
+        return ", ".join(labels.get(one, str(one)) for one in picked)
+
     def _approval_option(self, option: dict) -> dict:
         payload = self.event.payload or {}
         said = ANSWERS.get(option.get("id"))
@@ -139,13 +154,15 @@ class Pending:
         titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
         match self.event.type:
             case "ask_text":
+                value = payload.get("default") if self.typed is None else self.typed
                 return Prompt(
                     dock="input",
                     question=titled,
                     placeholder=payload.get("placeholder") or None,
                     multiline=bool(payload.get("multiline")) or None,
-                    value=payload.get("default") or None,
+                    value=value or None,
                     esc=say("later"),
+                    **REPORTS_DRAFT,
                 )
             case "selection":
                 multi = bool(payload.get("multi"))

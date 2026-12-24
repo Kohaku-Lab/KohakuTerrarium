@@ -8,7 +8,10 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.node.sessions.open_store import open_store_entry
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.running import running_session, where_running
-from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.persistence.session_index import (
+    close_session_index,
+    get_session_index_default,
+)
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
@@ -39,6 +42,7 @@ async def converted(life, monkeypatch):
         creature = await life.creature("helper", "Mine")
     old = Path(life.engine._session_stores[creature.graph_id].path)
     await lifecycle.stop_session(life.service, creature.graph_id)
+    get_session_index_default(old.parent)
     session = await resume_session(life.service, old)
     store = life.engine._session_stores[session.session_id]
     assert store.path == f"{old}-v{FORMAT_VERSION}" and old.exists()
@@ -51,6 +55,13 @@ async def test_the_old_file_finds_the_running_session(life, converted):
     found = await resume_session(life.service, old)
     assert found.session_id == session_id
     assert open_store_entry(life.engine, life.file_of(_creature(life)))[0] == session_id
+
+
+async def test_the_list_shows_it_once_as_it_is_now(life, converted):
+    old, _ = converted
+    shown = get_session_index_default(old.parent).matching()
+    rows = [(row["filename"], row["format_version"]) for row in shown]
+    assert rows == [(f"{old.name}-v{FORMAT_VERSION}", FORMAT_VERSION)]
 
 
 async def test_a_worker_is_found_by_the_file_it_was_resumed_from(

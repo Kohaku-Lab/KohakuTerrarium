@@ -69,20 +69,22 @@ from kohakuterrarium.terrarium.creature.memory import (
     agent_patch_scratchpad as _agent_patch_scratchpad,
     agent_scratchpad as _agent_scratchpad,
 )
-from kohakuterrarium.terrarium.creature.ops import (
-    agent_env as _agent_env,
+from kohakuterrarium.terrarium.creature.modules import (
     agent_get_module_options as _agent_get_module_options,
     agent_get_native_tool_options as _agent_get_native_tool_options,
-    agent_job_output as _agent_job_output,
     agent_list_modules as _agent_list_modules,
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
     agent_set_module_options as _agent_set_module_options,
     agent_set_native_tool_options as _agent_set_native_tool_options,
-    agent_set_working_dir as _agent_set_working_dir,
-    agent_system_prompt as _agent_system_prompt,
     agent_toggle_module as _agent_toggle_module,
     agent_toggle_plugin as _agent_toggle_plugin,
+)
+from kohakuterrarium.terrarium.creature.ops import (
+    agent_env as _agent_env,
+    agent_job_output as _agent_job_output,
+    agent_set_working_dir as _agent_set_working_dir,
+    agent_system_prompt as _agent_system_prompt,
     agent_triggers as _agent_triggers,
     agent_working_dir as _agent_working_dir,
     attach_policies_for as _attach_policies_for,
@@ -698,7 +700,7 @@ class LocalTerrariumService(
             is_privileged=is_privileged,
             parent_creature_id=parent_creature_id,
             name=name,
-            io="none",
+            io="hosted",
         )
         if enroll:
             await self._engine.enroll_members(creature.graph_id)

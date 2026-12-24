@@ -15,7 +15,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "중지. 세션은 저장됩니다",
         "Beenden; seine Sitzungen werden gespeichert",
     ),
-    "Restart it": ("重新啟動", "重新启动", "再起動", "다시 시작", "Neu starten"),
+    "Restart it with the options it was started with": (
+        "用當初啟動的選項重新啟動",
+        "用当初启动的选项重新启动",
+        "起動したときのオプションで再起動",
+        "시작할 때의 옵션으로 다시 시작",
+        "Mit den Optionen des letzten Starts neu starten",
+    ),
     "Whether it runs, and where": (
         "有沒有在執行、在哪裡",
         "有没有在运行、在哪里",

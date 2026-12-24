@@ -66,6 +66,7 @@ import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
+import { dropTypedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
 import {
   isOpenQuestion,
   legacyKindOf,
@@ -111,6 +112,8 @@ function _triggerMessage(data, id, timestamp) {
     channel,
     sender,
     messageId: data.message_id || "",
+    replyTo: data.reply_to || "",
+    quote: data.quote || null,
     timestamp,
   }
 }
@@ -359,6 +362,10 @@ function _rememberSentInput(store, id) {
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
   if (message.role === "ui_event") {
+    if (reason === "replied" && close.action_id) {
+      _showAnswer(message, close, { recorded })
+      return
+    }
     const unanswered = reason === "timeout" || reason === "cancelled"
     if (message.replied && (recorded || !unanswered)) return
     if (unanswered) _takeBackAnswer(message)
@@ -370,11 +377,6 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
       message.cancelled = true
       return
     }
-    if (reason === "replied") {
-      message.repliedActionId = close.action_id || ""
-      message.repliedValues = close.values || null
-      message.repliedBy = close.by || ""
-    }
     if (reason === "replied" && recorded) message.replied = true
     else message.superseded = true
     return
@@ -382,6 +384,39 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   message.closed = true
   message.closeReason = reason
   message.awaiting = false
+}
+
+/** Show the answer that counted, which may be another than the one given here. */
+function _showAnswer(message, close, { recorded = false } = {}) {
+  const text = (values) => JSON.stringify(values || {})
+  const own =
+    message.replied &&
+    message.repliedActionId === close.action_id &&
+    text(message.repliedValues) === text(close.values)
+  message.repliedActionId = close.action_id
+  message.repliedValues = close.values || null
+  message.repliedBy = close.by || ""
+  message.cancelled = false
+  message.replied = recorded || own
+  message.superseded = !message.replied
+  message.answerCounted = own
+}
+
+/** What became of the answer given here: it counted, came second, or nobody waited for it. */
+function _answerAcked(message, eventId, status) {
+  if (status === "accepted") {
+    message.replied = true
+    message.superseded = false
+    message.answerCounted = true
+    dropTypedAnswer(eventId)
+  } else if (message.answerCounted) {
+    // One that counted was sent twice.
+  } else if (status === "superseded") {
+    if (message.replied) _takeBackAnswer(message)
+    message.superseded = true
+  } else if (status === "unknown") {
+    _answeredTooLate(message)
+  }
 }
 
 /** Nobody got the answer that ``message`` shows as given. */
@@ -393,7 +428,7 @@ function _takeBackAnswer(message) {
 
 /** The server knows of nobody who waits for the answer to ``message``. */
 function _answeredTooLate(message) {
-  _takeBackAnswer(message)
+  if (message.replied) _takeBackAnswer(message)
   if (isOpenQuestion(message)) message.cancelled = true
 }
 
@@ -2597,7 +2632,7 @@ const _chatStoreOptions = {
     unreadCounts: {},
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
-    /** @type {?{tab: string, answerTo: string}} A chat being opened at its answer to a channel message */
+    /** @type {?{tab: string, message?: string, answerTo?: string}} A chat being opened, at a message or at its answer to one */
     landing: null,
     attentionByTab: {},
     /**
@@ -4338,23 +4373,7 @@ const _chatStoreOptions = {
       const tab = source || ""
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === data.event_id)
-      if (!target) return
-      if (data.status === "accepted") {
-        // Confirms our optimistic update; idempotent.
-        target.replied = true
-        return
-      }
-      if (data.status === "superseded") {
-        // Another renderer beat us. Mark superseded only if we
-        // haven't already optimistically claimed replied — otherwise
-        // this is the post-success ack of a previous race that's no
-        // longer relevant.
-        if (!target.replied) {
-          target.superseded = true
-        }
-        return
-      }
-      if (data.status === "unknown") _answeredTooLate(target)
+      if (target) _answerAcked(target, data.event_id, data.status)
     },
 
     _findWidgetMessage(tab, eventId) {
@@ -4464,13 +4483,9 @@ const _chatStoreOptions = {
       if (kind !== "message") return
       switch (data.status) {
         case "accepted":
-          target.replied = true
-          break
         case "superseded":
-          if (!target.replied) target.superseded = true
-          break
         case "unknown":
-          _answeredTooLate(target)
+          _answerAcked(target, data.event_id, data.status)
           break
         case "dropped":
         case "rate_limited":

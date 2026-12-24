@@ -197,6 +197,7 @@ class WindowsPlace:
             await hand.close()
 
     async def clear(self) -> None:
+        self._work.forget()
         for name in list(self._running):
             await self.remove(name)
         await asyncio.to_thread(self.package.delete)

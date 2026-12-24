@@ -266,13 +266,13 @@ export default {
     "このショートカットは使用できません。他のアプリが使用している可能性があります。",
   "settings.desktop.trayTitle": "トレイで実行を続ける",
   "settings.desktop.trayGem":
-    "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
-  "settings.desktop.stayTitle": "ここには Gem が住んでいます",
+    "ここには Gems が住んでいるので、これをオフにしても KT はトレイに残ります。",
+  "settings.desktop.stayTitle": "ここには Gems が住んでいます",
   "settings.desktop.stayHint":
-    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gem も含めてすべて止まります。",
+    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gems も含めてすべて止まります。",
   "settings.desktop.stayQuit": "KT を終了",
   "settings.desktop.stayAsk":
-    "KT は終了し、次に KT を開くまでここの Gem は眠ります。終了しますか？",
+    "KT は終了し、次に KT を開くまでここの Gems は眠ります。終了しますか？",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",
@@ -1449,7 +1449,7 @@ export default {
   "software.status.current": "最新の状態です",
   "software.status.available": "バージョン {version} があります",
   "software.status.unmanaged":
-    "このインストールはランチャーの管理外です。パッケージマネージャーか kt self-update で更新してください。",
+    "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
   "software.status.unknown": "まだ確認していません",
   "software.status.checked": "{time} に確認",
   "software.action.check": "更新を確認",
@@ -1758,12 +1758,14 @@ export default {
   "lab.history.resumeInspector": "インスペクター付きで再開",
   "lab.history.fork": "分岐",
   "lab.history.forks": "分岐 {n}",
-  "lab.history.migrated": "v{v} から移行",
+  "lab.history.migrated": "以前のバージョンの KohakuTerrarium から変換",
   "lab.history.status.running": "実行中",
   "lab.history.status.crashed": "途中で切断",
   "lab.history.status.shutdown": "サーバー停止",
   "lab.history.status.crashedHint": "このセッションの実行中にサーバーが落ちました",
   "lab.history.status.shutdownHint": "このセッションの実行中にサーバーが停止されました",
+  "lab.history.status.coming": "復元中",
+  "lab.history.status.comingHint": "サーバーが再起動し、このセッションを復元しています",
   "lab.history.turns": "{n} ターン",
   "lab.history.showQuote": "最近のやり取りを表示",
   "lab.history.hideQuote": "やり取りを隠す",

@@ -1,4 +1,4 @@
-"""How to get a Gem (``/gem``). It lives in a KT server, so it is set up beside ktui."""
+"""How to get a Gems (``/gems``). It lives in a KT server, so it is set up beside ktui."""
 
 from typing import TYPE_CHECKING
 
@@ -10,11 +10,11 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 HOW = (
-    "A Gem is a creature that looks after your whole KT. It wakes by itself, at least once a "
+    "A Gems is a creature that looks after your whole KT. It wakes by itself, at least once a "
     "day, and tells you what is worth knowing, in Discord or Telegram too.\n\n"
     "Set one up in a terminal. The first line makes it, the second talks with it here, the "
     "third links a chat app:\n\n"
-    '```\nkt gem new Ruby --for "keep my projects tidy"\nkt gem open Ruby\nkt gem connect Ruby\n```'
+    '```\nkt gems new Ruby --for "keep my projects tidy"\nkt gems open Ruby\nkt gems connect Ruby\n```'
 )
 
 

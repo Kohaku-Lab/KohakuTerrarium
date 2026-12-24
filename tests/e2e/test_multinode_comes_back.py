@@ -9,7 +9,8 @@ one line about the other one, and that one whole on the branch the line names. A
 that the worker still had to send is "away" until then and there afterwards. If nothing
 was said on the host, the conversation goes on with the whole answer. Until something is
 said, a line tells who was answering. All the time the user can read what is kept beside
-the talk, and delete it.
+the talk, and delete it, and read what a sub-agent said and did. A creature that waits
+for something still does after its session was stopped and opened again.
 """
 
 import socket
@@ -17,6 +18,7 @@ import threading
 from contextlib import ExitStack, contextmanager, suppress
 
 import pytest
+from kohakuvault import KVault
 
 from kohakuterrarium.session.file_note import notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
@@ -108,6 +110,11 @@ class Chat:
             {"content": text, "event_id": text},
         )
 
+    def command(self, name: str, args: str = "") -> str:
+        """What a command of the user answers."""
+        path = f"/api/sessions/{self.session_id}/creatures/bay/command"
+        return self.server.post(path, {"command": name, "args": args})["output"]
+
     def page(self) -> dict:
         path = f"/api/sessions/{self.session_id}/creatures/bay/history"
         answer = self.server.http.get(path)
@@ -115,12 +122,12 @@ class Chat:
 
     def shown(self) -> list[str]:
         page = self.page()
-        view = {int(turn): one for turn, one in page.get("branch_view", {}).items()}
+        view = {int(turn): one for turn, one in (page.get("branch_view") or {}).items()}
         return _said(page["events"], view)
 
     def _notes(self, kind: str) -> list[dict]:
         page = self.page()
-        view = {int(turn): one for turn, one in page.get("branch_view", {}).items()}
+        view = {int(turn): one for turn, one in (page.get("branch_view") or {}).items()}
         live = select_live_event_ids(page["events"], branch_view=view)
         shown = [e for e in page["events"] if e.get("event_id") in live]
         rows = notes_at_their_turn(shown, view)
@@ -298,6 +305,22 @@ class Machines:
 
 
 @contextmanager
+def _two_machines(host: Kt, desk: Kt):
+    door = free_port()
+    options = ("--dev", "--mode", "lab-host", "--lab-token", TOKEN)
+    options += ("--lab-bind", f"127.0.0.1:{door}")
+    with host.serve(*options) as server, Cable(door) as cable:
+        address = ("--host", f"ws://127.0.0.1:{cable.port}", "--token", TOKEN)
+        join = ("lab-client", *address, "--name", "desk")
+        both = Machines(server, desk, cable, join)
+        both.door = f"ws://127.0.0.1:{door}"
+        try:
+            yield both
+        finally:
+            both.worker.kill()
+
+
+@contextmanager
 def _in_the_middle_of_an_answer(tmp_path, process="same", *, team=False):
     host = Kt(tmp_path / "host", ["On the host now."] * 3)
     # Whether the creatures of the host have a process of their own.
@@ -315,19 +338,9 @@ def _in_the_middle_of_an_answer(tmp_path, process="same", *, team=False):
         (mate / "config.yaml").write_text(
             "name: perch\nsystem_prompt: You help.\n", encoding="utf-8"
         )
-    door = free_port()
-    options = ("--dev", "--mode", "lab-host", "--lab-token", TOKEN)
-    options += ("--lab-bind", f"127.0.0.1:{door}")
-    with host.serve(*options) as server, Cable(door) as cable:
-        address = ("--host", f"ws://127.0.0.1:{cable.port}", "--token", TOKEN)
-        join = ("lab-client", *address, "--name", "desk")
-        both = Machines(server, desk, cable, join)
-        both.door = f"ws://127.0.0.1:{door}"
-        try:
-            both.begin(folder, mate)
-            yield both
-        finally:
-            both.worker.kill()
+    with _two_machines(host, desk) as both:
+        both.begin(folder, mate)
+        yield both
 
 
 @pytest.mark.parametrize(
@@ -425,3 +438,107 @@ def test_what_is_kept_beside_the_talk_is_there_without_its_machine(tmp_path):
         wait_until_sync(lambda: both.kept() == left, what="the deletion")
         server.post(f"{path}/versions", mine)
         assert both.kept() == {**KEPT, "texts": {"Shopping": "flour, eggs"}}
+
+
+def _has_work(both: Machines, work: str) -> list[bool]:
+    """Whether the only sub-agent run ends with ``work``, as a page of the running and
+    one of the saved session reads it."""
+    session_id, server = both.chat.session_id, both.server
+    events = both.chat.page()["events"]
+    [job] = {e["job_id"] for e in events if e["type"] == "subagent_call"}
+    ways = (
+        (f"/api/sessions/{session_id}/creatures/bay/subagents/conversation", {}),
+        (f"/api/sessions/{session_id}/subagents/conversation", {"parent": "bay"}),
+    )
+    found = []
+    for path, params in ways:
+        answer = server.http.get(path, params={"job_id": job, **params})
+        messages = answer.json()["messages"] if answer.is_success else []
+        found.append(bool(messages) and messages[-1]["content"] == work)
+    return found
+
+
+def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
+    work = "looked at a shelf; " * 60_000
+    script = [
+        {"response": "[/explore]survey it all[explore/]", "match": "Look around"},
+        {"response": work, "match": "survey it all", "chunk_size": 4000},
+        {
+            "response": "[/wake_later]\n@@seconds=3600\n@@note=look at the kiln\n"
+            "[wake_later/]",
+            "match": "Wait for it",
+        },
+        "All is well.",
+    ]
+    host, desk = Kt(tmp_path / "host", ["Never asked."]), Kt(tmp_path / "desk", script)
+    folder = desk.home / "bay"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        "name: bay\nsystem_prompt: You help.\ntool_format: bracket\n"
+        "subagents:\n  - name: explore\n    type: builtin\n",
+        encoding="utf-8",
+    )
+    with _two_machines(host, desk) as both:
+        server = both.server
+        wait_until_sync(both.connected, what="the desk", timeout=90)
+        where = {"pwd": str(desk.work), "on_node": "desk"}
+        made = server.post(
+            "/api/sessions/active/creature", {"config_path": str(folder), **where}
+        )
+        chat = both.chat = Chat(server, made["session_id"])
+        chat.say("Look around")
+        wait_until_sync(lambda: chat.shown()[-1:] == ["All is well."], what="the end")
+        assert _has_work(both, work) == [True, True]
+        assert "is on" in chat.command("persistent", "on")
+        chat.say("Wait for it")
+        wait_until_sync(
+            lambda: "look at the kiln" in chat.command("persistent"), what="the wake"
+        )
+        wait_until_sync(lambda: chat.shown()[-1:] == ["All is well."], what="its end")
+
+        [copy] = host.sessions(".kohakutr")
+        wait_until_sync(lambda: _has_run(copy), what="the copy", timeout=60)
+        with _before_it_had_runs(copy):
+            assert _has_work(both, work) == [True, True]
+            both.cable.pull()
+            wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+            path = f"/api/sessions/{chat.session_id}/subagents/conversation"
+            which = {"parent": "bay", "name": "explore", "run": 0}
+            missing = server.http.get(path, params=which)
+            assert (missing.status_code, "desk" in missing.text) == (404, True)
+        assert _has_work(both, work) == [True, True]
+
+        both.cable.plugged = True
+        wait_until_sync(both.connected, what="the desk", timeout=90)
+        server.http.delete(f"/api/sessions/active/{chat.session_id}").raise_for_status()
+        server.post(f"/api/sessions/{chat.session_id}/resume", {"on_node": "desk"})
+        assert "look at the kiln" in chat.command("persistent")
+        chat.say("Go on")
+        wait_until_sync(lambda: "Go on" in chat.shown(), what="the session at the desk")
+        assert _has_work(both, work) == [True, True]
+        sent = [path for path in desk.sessions(".kohakutr") if "resume" in path.parts]
+        saved = copy.stat().st_size - len(work) / 2
+        assert sent and all(path.stat().st_size < saved for path in sent)
+
+
+@contextmanager
+def _before_it_had_runs(path):
+    """A session file without its sub-agent runs, which it has again afterwards."""
+    runs = KVault(str(path), table="subagents")
+    try:
+        kept = {key: runs[key] for key in list(runs.keys())}
+        for key in kept:
+            del runs[key]
+        yield
+        for key, value in kept.items():
+            runs[key] = value
+    finally:
+        runs.close()
+
+
+def _has_run(path) -> bool:
+    store = SessionStore.open_readonly(path)
+    try:
+        return bool(store.list_subagent_runs())
+    finally:
+        store.close(update_status=False)

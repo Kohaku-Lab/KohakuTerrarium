@@ -1,44 +1,44 @@
 ---
-title: Gem
+title: Gems
 summary: 照看你整个 KohakuTerrarium 的生物。它自己醒来、开启并检查会话、记着自己的清单，并把结果告诉你。
 tags:
   - guides
   - gems
 ---
 
-# Gem
+# Gems
 
-Gem 是照看你整个 KohakuTerrarium 的生物，而不是只在一个会话里。它自己醒来，看看发生了
+Gems 是照看你整个 KohakuTerrarium 的生物，而不是只在一个会话里。它自己醒来，看看发生了
 什么，把较大的工作交给新的会话，检查结果，并告诉你值得知道的事。没有事做时它什么也不做：
 一整周只有两三条消息是正常的。
 
 ```bash
-kt gem new Ruby --for "整理我的项目"
-kt gem list
-kt gem open Ruby
+kt gems new Ruby --for "整理我的项目"
+kt gems list
+kt gems open Ruby
 ```
 
-Gem 看得到你 KT 里的每个会话和每个项目，以后新增的也是，这台电脑上任何地方的文件它都能读，
+Gems 看得到你 KT 里的每个会话和每个项目，以后新增的也是，这台电脑上任何地方的文件它都能读，
 不需要指定文件夹。想让它先看某个地方，可以请它特别留意：`--folder ~/code/project`，或它页面上的
-**特别留意**；其他的它一样看得到。启用账户时，Gem 看得到的是自己账户的会话，以及那个账户能打开的文件。
+**特别留意**；其他的它一样看得到。启用账户时，Gems 看得到的是自己账户的会话，以及那个账户能打开的文件。
 
-Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停了它就停；再次启动时
+Gems 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停了它就停；再次启动时
 它会继续，中间错过的时间合成一次醒来，并告诉它晚了多久。
 
-电脑重启后，Gem 会睡到 KT 再次运行。要让 KT 在你登录时自动启动：
-设置 → **启动** → **登录时启动**，或 `kt serve at-login on`；设置 Gem 时也会提供这个开关。桌面应用的**登录时启动**在设置 → **桌面应用**。
+电脑重启后，Gems 会睡到 KT 再次运行。要让 KT 在你登录时自动启动：
+设置 → **启动** → **登录时启动**，或 `kt serve at-login on`；设置 Gems 时也会提供这个开关。桌面应用的**登录时启动**在设置 → **桌面应用**。
 
 ## 在哪里设置
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 设置一只 Gem | 侧边栏的 **Gem** 那一行 → **设置一只** | `/gem` 告诉你怎么做 | `kt gem new [name] --for "<what>"` |
-| 看它的日记与清单 | 它那一行 → **日记**、**清单** | | `kt gem diary <name>`、`kt gem work <name>` |
-| 和它聊天 | 它那一行 → **聊天** | | `kt gem open <name>` |
-| 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | | `kt gem wake <name>`、`kt gem rest <name>` |
-| 改模型、节奏、时间或安静时段 | 它那一行 → **设置** | | `kt gem set <name> <key>=<value>` |
-| 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | | `kt gem connect <name>`、`kt gem chat <name>` |
-| 移除 | 它那一行 → **设置** → **移除** | | `kt gem remove <name>` |
+| 设置一只 Gems | 侧边栏的 **Gems** 那一行 → **设置一只** | `/gems` 告诉你怎么做 | `kt gems new [name] --for "<what>"` |
+| 看它的日记与清单 | 它那一行 → **日记**、**清单** | | `kt gems diary <name>`、`kt gems work <name>` |
+| 和它聊天 | 它那一行 → **聊天** | | `kt gems open <name>` |
+| 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | | `kt gems wake <name>`、`kt gems rest <name>` |
+| 改样子、模型、节奏、时间或安静时段 | 它那一行 → **设置** | | `kt gems set <name> <key>=<value>` |
+| 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | | `kt gems connect <name>`、`kt gems chat <name>` |
+| 移除 | 它那一行 → **设置** → **移除** | | `kt gems remove <name>` |
 
 ## 什么时候醒来
 
@@ -55,39 +55,39 @@ Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停
 - 它开启的、或选择关注的会话结束回合、失败或提问；
 - 清单上某一项到时间，或它自己选的时间到了；
 - 你在它的清单上加了一件事：大约一分钟后醒来，连续加好几件也只醒一次。休息中则等休息结束才看；
-- 有生物写消息给它。每只生物都能在 `group_status` 看到 Gem，用 `group_send` 写给它；
+- 有生物写消息给它。每只生物都能在 `group_status` 看到 Gems，用 `group_send` 写给它；
 - 你叫醒它。
 
 你自己开的会话不会叫醒它。醒来失败时（例如连不上模型），会在 5、30、120 分钟后再试，之后
 照平常的时间。
 
-`kt gem rest Ruby` 会中断它与它开启的会话正在做的事，让它睡到第二天早上。
+`kt gems rest Ruby` 会中断它与它开启的会话正在做的事，让它睡到第二天早上。
 
 ## 它能做什么
 
-Gem 有七个针对整个 KT 的工具：`kt_look`（什么在运行、什么已保存、谁在等回答、文档与设置、用了多少 token、你打开着哪个页面）、`kt_start`
+Gems 有七个针对整个 KT 的工具：`kt_look`（什么在运行、什么已保存、谁在等回答、文档与设置、用了多少 token、你打开着哪个页面）、`kt_start`
 （开启或继续会话）、`kt_send`（写给生物、频道或你）、`kt_change`（中断、停止、结束、改名、
 加入生物、频道与接线）、`kt_set`（照你说的改设置）、`kt_point`（在页面上指给你看要按哪里）、`kt_work`（它的清单与下一次时间）。此外还有它所用的生物本来的工具。
 
-Gem 的任何事都不会等你。它自己的会话与它开启的会话都关闭工具批准；你在其中一个开启
+Gems 的任何事都不会等你。它自己的会话与它开启的会话都关闭工具批准；你在其中一个开启
 `permgate` 插件的话，就保持开启。30 分钟没有回答的问题会关闭，由生物自己决定。你自己的
-会话里的批准仍由你决定：Gem 看不到，也不会回答。
+会话里的批准仍由你决定：Gems 看不到，也不会回答。
 
 它自己想到的修改放在分支 `gem/<name>`。这是提示词里的指示，不是强制的限制。
 
 ## 问它 KT 怎么用
 
-“怎么加一个模型？”“为什么每件事都先问我？”“想用手机操作”：Gem 会查你这个版本的文档，看目前是怎么设置的，
+“怎么加一个模型？”“为什么每件事都先问我？”“想用手机操作”：Gems 会查你这个版本的文档，看目前是怎么设置的，
 再一起回答你。需要你设置的地方，它会给一个链接，点了就打开那个设置；在 ktui 和聊天软件里则说出位置。密钥、令牌与密码，
 它只知道有没有设置。
 
 它也能直接示范：在你打开着的页面上，把要按的按钮或要填的字段框起来，旁边一句说明；你做完这一步，框就移到下一步，
 换到别的页面也跟着走。可以试试“教我加一个自己的供应商”。每一步都由你自己做；按 Esc、按“关闭”或点框外就结束。
-没有打开页面时，它给你一个链接，点了就开始。Gem 看得到你在 KT 的哪个地方、画面上有哪些这类按钮，看不到你输入的内容。
+没有打开页面时，它给你一个链接，点了就开始。Gems 看得到你在 KT 的哪个地方、画面上有哪些这类按钮，看不到你输入的内容。
 
 叫它改设置，它就会改：主题、语言、缩放、通知、默认模型、压缩用的模型、谁写摘要、日志保留多久、工具与插件的选项、改东西前先询问、
 一个团队可以有几只生物、套件与套件的来源、MCP 服务器、Drive、电脑操作的地方、更新、生物在哪个进程运行、登录时要不要启动 KT、桌面应用、
-消息要不要带上打开的文件、你的生物的配置文件，还有 Gem 自己。打开着的页面和 ktui 几秒内就跟着变；桌面应用自己的设置，
+消息要不要带上打开的文件、你的生物的配置文件，还有 Gems 自己。打开着的页面和 ktui 几秒内就跟着变；桌面应用自己的设置，
 在它的窗口打开时套用。需要重启 KT 才生效的，它会说。它会告诉你原本是什么、现在是什么、
 怎么改回来，日记里也留着前后两个值。开了账号时，它能改的就是你自己在页面上能改的。密钥、登录、从外面使用、账号、
 移除机器与设备，以及存着密钥的配置文件由你自己来，这些它会给你链接。已保存的会话只能在页面上删除。
@@ -96,21 +96,21 @@ Gem 的任何事都不会等你。它自己的会话与它开启的会话都关�
 
 ## 它怎么告诉你
 
-Gem 得到的结果一定写在日记里。KT 开着或留在系统托盘时，允许通知的每台设备也会跳出通知，
-点一下就打开这只 Gem。安静时间内的结果等时间过了才通知。这两项在设置的最后一步和 Gem 的
+Gems 得到的结果一定写在日记里。KT 开着或留在系统托盘时，允许通知的每台设备也会跳出通知，
+点一下就打开这只 Gems。安静时间内的结果等时间过了才通知。这两项在设置的最后一步和 Gems 的
 设置里，聊天软件也在同一处。
 
-在安装版的桌面应用里，只要住着 Gem，关闭窗口后 KT 就会留在系统托盘。设置 Gem 时也可以选择电脑开机时一起启动 KT；之后在[设置 → 桌面应用](desktop-app.md)的**登录时启动**更改。
+在安装版的桌面应用里，只要住着 Gems，关闭窗口后 KT 就会留在系统托盘。设置 Gems 时也可以选择电脑开机时一起启动 KT；之后在[设置 → 桌面应用](desktop-app.md)的**登录时启动**更改。
 
-用 `kt app` 时，关闭窗口后 KT 会继续运行，但没有托盘图标。再运行一次 `kt app` 就能打开它；要结束它，按 Gem 设置里的**退出 KT**，或运行 `kt app --quit`。
+用 `kt app` 时，关闭窗口后 KT 会继续运行，但没有托盘图标。再运行一次 `kt app` 就能打开它；要结束它，按 Gems 设置里的**退出 KT**，或运行 `kt app --quit`。
 
 ## 在 Discord 里
 
-可以在 Discord 里和 Gem 说话，用的是你自己的机器人。Discord 支持由 `kt-biome`
-提供（`kt install @kt-biome`，或在 Gem 设置的“聊天软件”里按“安装”）。
+可以在 Discord 里和 Gems 说话，用的是你自己的机器人。Discord 支持由 `kt-biome`
+提供（`kt install @kt-biome`，或在 Gems 设置的“聊天软件”里按“安装”）。
 
 ```
-kt gem connect Ruby
+kt gems connect Ruby
 ```
 
 1. 打开 [Discord 的机器人页面](https://discord.com/developers/applications)，登录后按
@@ -119,37 +119,37 @@ kt gem connect Ruby
 3. 把 token 贴进 KT。它存在 KT 的密钥库里；KT 会替机器人打开“Message Content Intent”，
    这样它才读得到你写的内容。
 4. 打开 KT 显示的邀请链接，把机器人加进你的服务器。只有你一个人的服务器也可以。
-5. Gem 会在 Discord 私信你打招呼，直接回它就好。在频道里则写 `@Ruby 你好`。
+5. Gems 会在 Discord 私信你打招呼，直接回它就好。在频道里则写 `@Ruby 你好`。
 
 你在哪个频道或私信里做了第 5 步，那里就成为一个**地点**。地点有两种，KT 会先选比较可能的
 那一种，你可以改：
 
-- `mine`：只给你。整段对话都会出现在那里，你在 KT 里写给 Gem 的话也会以你的名字出现。
-  Gem 自己醒来时做的事留在日记里；它的结果在该响铃的时间送到。
-- `group`：别人也看得到。你们的对话绝不会出现在那里。Gem 会读那里的消息，想说话时才说。
+- `mine`：只给你。整段对话都会出现在那里，你在 KT 里写给 Gems 的话也会以你的名字出现。
+  Gems 自己醒来时做的事留在日记里；它的结果在该响铃的时间送到。
+- `group`：别人也看得到。你们的对话绝不会出现在那里。Gems 会读那里的消息，想说话时才说。
 
 你在每个地点都会被听到；别人只有在你加入之后才会，在群组里也可以让所有人都被听到。没有被
 听到的人不会得到回答。
 
 ```
-kt gem chat Ruby                                 # 有哪些地点，谁会被听到
-kt gem chat Ruby --place work --hear Eve         # Eve 在那里写过，让它听 Eve 的
-kt gem chat Ruby --place work --everybody on
-kt gem chat Ruby --place ruby --kind mine
-kt gem chat Ruby --place work --collect 30       # 等 30 秒，看还有没有话
-kt gem chat Ruby --place work --typing off
-kt gem chat Ruby --disconnect Rubybot            # 移除机器人与它的 token
+kt gems chat Ruby                                 # 有哪些地点，谁会被听到
+kt gems chat Ruby --place work --hear Eve         # Eve 在那里写过，让它听 Eve 的
+kt gems chat Ruby --place work --everybody on
+kt gems chat Ruby --place ruby --kind mine
+kt gems chat Ruby --place work --collect 30       # 等 30 秒，看还有没有话
+kt gems chat Ruby --place work --typing off
+kt gems chat Ruby --disconnect Rubybot            # 移除机器人与它的 token
 ```
 
-接连写来的几条消息会一起回答。在 `mine` 的地点，Gem 等到 2 秒内没有新消息为止，你还在输入时会等
-久一点；群组则收集 10 秒。Gem 一开始处理，应用里就会显示它正在输入；在群组里只有有人对它说话时
+接连写来的几条消息会一起回答。在 `mine` 的地点，Gems 等到 2 秒内没有新消息为止，你还在输入时会等
+久一点；群组则收集 10 秒。Gems 一开始处理，应用里就会显示它正在输入；在群组里只有有人对它说话时
 才显示。
 
-KT 关着时你写的话，启动后会读到。模型连不上时，机器人只说一次，恢复后马上回答。Gem 做的图片
+KT 关着时你写的话，启动后会读到。模型连不上时，机器人只说一次，恢复后马上回答。Gems 做的图片
 会跟着回答一起送出，文件最大 10 MB。
 
-服务器的自定义表情、贴纸与 GIF，Gem 看到的是图片，同一段对话里每张只给一次；不能看图的模型读到
-名字。机器人所在服务器的表情，以及你在 Discord 页面替机器人上传的表情，Gem 都能用名字写：
+服务器的自定义表情、贴纸与 GIF，Gems 看到的是图片，同一段对话里每张只给一次；不能看图的模型读到
+名字。机器人所在服务器的表情，以及你在 Discord 页面替机器人上传的表情，Gems 都能用名字写：
 `:hypercat:` 送到时就是那个表情。它也可以只用一个反应来回答。你对它的消息加上反应不会叫醒它，
 它会和你的下一条消息一起读到。KT 的对话里也会显示同样的图片。较早邀请的机器人如果没有“使用外部
 表情符号”与“添加反应”的权限，再打开一次邀请链接就会得到。
@@ -162,7 +162,7 @@ KT 关着时你写的话，启动后会读到。模型连不上时，机器人�
 Telegram 支持也由 `kt-biome` 提供。连接由你的电脑向外建立，不需要公开的地址。
 
 ```
-kt gem connect Ruby --app telegram
+kt gems connect Ruby --app telegram
 ```
 
 1. 在 Telegram 打开 [@BotFather](https://t.me/BotFather)，发送 `/newbot`，回答它的两个
@@ -172,21 +172,21 @@ kt gem connect Ruby --app telegram
 3. 打开 KT 显示的链接，按 **Start**。KT 由此知道机器人是你的，并连上你的私聊。
 4. 要用在群组里，就打开第二个链接并选择群组。群组里的每个话题是一个单独的地点。
 
-地点、谁会被听到、`kt gem chat` 都和 Discord 一样。不同的是：
+地点、谁会被听到、`kt gems chat` 都和 Discord 一样。不同的是：
 
-- 你在 KT 里写给 Gem 的话，由机器人以引用的形式发出，上面是你的名字。
+- 你在 KT 里写给 Gems 的话，由机器人以引用的形式发出，上面是你的名字。
 - Telegram 不告诉机器人有人正在输入，也不让它回头查看：发送回答时如果断线，同一条可能会
   出现两次。
 - KT 关着时你写的话，Telegram 会保留 24 小时。
-- Gem 可以发送最大 50 MB 的文件，读取最大 20 MB 的文件。
+- Gems 可以发送最大 50 MB 的文件，读取最大 20 MB 的文件。
 - 机器人不能先开口：请按 **Start**。
-- 大家在它的聊天里用过的自定义表情，Gem 都能写。创建机器人的账号有 Telegram Premium 时会显示
+- 大家在它的聊天里用过的自定义表情，Gems 都能写。创建机器人的账号有 Telegram Premium 时会显示
   出来，否则显示普通的表情。在群组里，机器人要是管理员才收得到反应。
 - 一个机器人只能有一个读取者。请用没有被其他程序使用的机器人。
 
 ## 设置
 
-`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`（特别留意的文件夹）、
+`kt gems set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`（特别留意的文件夹）、
 `creature`、`model` 之外：
 
 | 设置 | 默认 | 意义 |
@@ -213,13 +213,13 @@ kt gem connect Ruby --app telegram
 
 ## 存在哪里
 
-一个 Gem 是会话旁边的文件夹 `gems/<id>/`：`gem.json`（描述、设置、状态）、清单、结果与
-日记。它的对话是普通的会话，在历史里带有 Gem 的标记。`kt gem remove` 删除文件夹，所有会话都留着。
+一个 Gems 是会话旁边的文件夹 `gems/<id>/`：`gem.json`（描述、设置、状态）、清单、结果与
+日记。它的对话是普通的会话，在历史里带有 Gems 的标记。`kt gems remove` 删除文件夹，所有会话都留着。
 
-开启账号时，每个账号有自己的 Gem。在 [laboratory](laboratory.md) 的 host 上，它们住在 host，
+开启账号时，每个账号有自己的 Gems。在 [laboratory](laboratory.md) 的 host 上，它们住在 host，
 照看那里的会话，不照看 worker 的会话。
 
 ## 另见
 
-- [`kt gem`](../reference/cli.md#gemkt-gem)
-- [HTTP API](../reference/http.md#gem)
+- [`kt gems`](../reference/cli.md#gemskt-gems)
+- [HTTP API](../reference/http.md#gems)

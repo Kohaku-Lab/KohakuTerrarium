@@ -13,9 +13,10 @@ export function provideInnerPage() {
 
 /**
  * While `isOpen`, the section shows a page of its own: the phone's page bar
- * carries `title` (the section's name when empty), and Back calls `back`.
+ * carries `title` (the section's name when empty), and Back calls `back`, `levels` times
+ * until the page is left.
  */
-export function useInnerPage({ title = "", back, isOpen }) {
+export function useInnerPage({ title = "", back, isOpen, levels = 1 }) {
   const bar = inject(INNER, shallowRef(null))
   let mine = null
   const show = (page) => {
@@ -28,5 +29,5 @@ export function useInnerPage({ title = "", back, isOpen }) {
     { immediate: true },
   )
   onBeforeUnmount(() => show(null))
-  useBackClose(back, isOpen)
+  useBackClose(back, isOpen, levels)
 }

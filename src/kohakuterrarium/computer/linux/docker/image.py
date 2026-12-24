@@ -42,6 +42,7 @@ class DesktopImage:
 
     async def delete(self) -> None:
         """Delete the image in use, and those of other versions that nothing uses."""
+        self.set_up.forget()
         used = await self.usable()
         for name in await self._listed():
             try:

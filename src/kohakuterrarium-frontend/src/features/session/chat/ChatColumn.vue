@@ -1,8 +1,8 @@
 <template>
-  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
+  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :style="roomBelow ? { '--kt-v2-room-below': `${roomBelow}px` } : null" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
-    <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
+    <div v-if="empty" ref="greetingEl" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
@@ -12,15 +12,17 @@
       <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     </Teleport>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
-    <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome' : ''">
+    <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
+      <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" />
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
-        <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
+        <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
           <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
           <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
+          <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
@@ -34,7 +36,7 @@
 </template>
 
 <script setup>
-import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, useSlots, watch } from "vue"
+import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, toRef, useSlots, watch } from "vue"
 
 import RoomEmpty from "@/features/room/RoomEmpty.vue"
 import RoomComposer from "@/features/room/composer/RoomComposer.vue"
@@ -45,6 +47,12 @@ import { isMine, messageId } from "@/features/room/model/rows"
 import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { situationOf } from "@/features/looks/play/situation"
+import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
+import { useSleep } from "@/features/looks/play/useSleep"
+import { lookOf } from "@/features/looks/store/catalog"
+import { PHONE_PX, chatPx, looksShown } from "@/features/looks/store/shown"
+import { helpersOf } from "@/features/looks/helpers/animals"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
@@ -66,7 +74,7 @@ import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
-import { creatureOfTab } from "@/features/session/model/sessionModel"
+import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/sessionModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
@@ -96,14 +104,16 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
+  // px of room under the last message, while a window covers the end.
+  roomBelow: { type: Number, default: 0 },
   // The conversation beside the active one instead of the active one.
   second: { type: Boolean, default: false },
   // A conversation of its own choice instead of the active one.
   tab: { type: String, default: "" },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
-  // Keeps the right lane free for an open floating widget.
-  reserveRight: { type: Boolean, default: false },
+  // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
+  figureSize: { type: Number, default: undefined },
 })
 
 const ctx = useSessionV2()
@@ -132,8 +142,8 @@ const pictures = useGemSymbols({
 })
 provideSymbols(pictures)
 
-const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
-const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
+const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
+const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
@@ -218,6 +228,28 @@ const watchDraft = computed(() => {
   const key = pearlHost?.draftKey?.(pearlHost.creatureOf(tabKey.value))
   return key && !pearlHost.isShown(key) ? { label: it("pearl.watch"), run: () => pearlHost.show(key) } : null
 })
+
+// With a look the creature itself stands at the end of the conversation, also when it rests.
+const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
+const look = computed(() => (looksShown.value && !room.channel.value && lookOf(creature.value?.look)) || null)
+const helpers = computed(() => helpersOf(chat.runningJobs, tabKey.value))
+const workState = computed(() => {
+  if (asked.value) return "waiting"
+  return showProcessing.value ? "processing" : creatureState(creatureStatus(creature.value), false)
+})
+const asleep = useSleep(() => workState.value === "idle")
+const situation = computed(() => situationOf(workState.value, asleep.value))
+const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
+const greetingEl = ref(null)
+const figure = computed(() => ({
+  look: look.value,
+  situation: situation.value,
+  helpers: helpers.value,
+  size: figurePx.value,
+  transcript: viewport.viewportEl.value,
+  greeting: greetingEl.value,
+  reading: !empty.value && !viewport.isNearBottom.value,
+}))
 
 // Whether a creature wrote to the channel while the reader was further up.
 const newBelow = ref(false)
@@ -347,6 +379,20 @@ onUnmounted(unlisten)
 }
 .kt-v2-read {
   max-width: var(--kt-v2-read-width);
+  margin-right: auto;
+  /* Beside the messages, which an open window can move left. */
+  margin-left: clamp(0px, 100% - 0.25rem - min(100%, var(--kt-v2-read-width)) - var(--kt-v2-covered, -1rem), 50% - min(100%, var(--kt-v2-read-width)) / 2);
+  transition: margin-left 0.18s ease;
+}
+/* The composer in the middle of an empty chat stays where it is. */
+.kt-v2-chatcol--empty {
+  --kt-v2-covered: -1rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-v2-read,
+  .kt-v2-transcript :deep(.kt-conversation-list) {
+    transition: none;
+  }
 }
 /* A row for the dock where the chat tab puts it on the composer (`--kt-v2-dock-row`). */
 .kt-v2-composer-pad {
@@ -354,6 +400,7 @@ onUnmounted(unlisten)
 }
 .kt-v2-transcript--narrow :deep(.kt-conversation-list) {
   max-width: none;
+  margin-left: 0;
   padding-inline: 0;
 }
 /* The rows of a channel set their own distances. */
@@ -371,6 +418,7 @@ onUnmounted(unlisten)
     padding-inline: 0;
   }
   .kt-v2-transcript--room :deep(.kt-conversation-list) {
+    --slide-most: 0rem;
     padding-inline: 0.875rem;
   }
 }

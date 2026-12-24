@@ -64,7 +64,7 @@ Reuse an existing creature as the base:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high
+  reasoning_effort: high      # Codex; elsewhere: llm: <model>@reasoning=high
 tools:
   - name: my_tool          # new tool, appended
     type: custom
@@ -152,7 +152,7 @@ Inside `system.md`:
 
 The aggregator appends tool-list, framework hints, env info, and `CLAUDE.md` automatically. Do not duplicate those yourself.
 
-## Skill mode: dynamic vs static
+## How much tool documentation goes into the prompt
 
 - `tool_doc_mode: standard` (default): tools reach the model as a name, a one-line description, and a parameter schema. The controller loads full docs on demand with the `info` tool.
 - `tool_doc_mode: full`: every tool's usage tier is inlined upfront (larger prompt, fewer round-trips). Set `doc_mode: full` on a single `tools:` entry to pay it for one tool only.
@@ -215,7 +215,7 @@ Controls the syntax the LLM emits to call tools (and to invoke framework command
 
 Concrete examples for a `bash` call with `command=ls`:
 
-- `bracket` (default): opens with `[/name]`, closes with `[name/]`, args as `@@key=value` lines:
+- `bracket`: opens with `[/name]`, closes with `[name/]`, args as `@@key=value` lines:
   ```
   [/bash]
   @@command=ls
@@ -225,7 +225,7 @@ Concrete examples for a `bash` call with `command=ls`:
   ```
   <bash command="ls"></bash>
   ```
-- `native`: provider-native function calling (OpenAI / Anthropic tool use). The LLM emits no text block; the API carries the call structurally.
+- `native` (default): provider-native function calling (OpenAI / Anthropic tool use). The LLM emits no text block; the API carries the call structurally.
 - dict: custom delimiters (see [`tool_format` in the configuration reference](../reference/configuration.md)).
 
 All three formats are interchangeable; pick whichever your model handles best. `native` tends to be most reliable on major providers; `bracket` works everywhere including local models.
@@ -242,7 +242,7 @@ tools:
     class: MyTool
   - name: web_search
     options:
-      max_results: 5
+      backend: duckduckgo
   # Expose a universal trigger as a setup tool: the LLM can install it
   # at runtime by calling this tool name. The framework wraps the trigger
   # class with `CallableTriggerTool`; the short description is prefixed
@@ -336,7 +336,7 @@ Default is the creature's `name`. Inside a terrarium, each creature gets a priva
 
 The controller can emit inline directives that talk to the framework (no tool round-trip). They are documented in the framework-hints prompt block:
 
-Framework commands use the same syntax family as tool calls: whichever `tool_format` you've configured (bracket, XML, native). Default bracket examples, with placeholders as bare identifiers:
+They exist with a text `tool_format` (bracket, XML) and share its syntax; a `native` creature uses the tools `info` and `skill` instead. Bracket examples, with placeholders as bare identifiers:
 
 - `[/info]tool_or_subagent[info/]`: load full documentation on demand.
 - `[/read_job]job_id[read_job/]`: read output from a background job (accepts `--lines N` and `--offset M` in the body).
@@ -413,7 +413,7 @@ compact:
   threshold: 0.8             # fraction of max_tokens to trigger
   target: 0.5                # compression target
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini  # who summarizes; `inherit`: its own model
+  compact_model: openai/gpt-5.4-mini  # who summarizes; `inherit`: its own model
 ```
 
 Compaction runs in the background and does not block the controller. See [Sessions](sessions.md) and [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md).

@@ -54,7 +54,7 @@ triggers:
     - { to: root, with_content: false }   # lifecycle ping
 ```
 
-**對照。** Channels 需要 LLM 記得去送；wiring 不管 LLM 做什麼都一定會觸發。兩種機制可以在同一個生態瓶裡自由共存：kt-biome 的 `auto_research` 就是用 wiring 來處理棘輪式邊（ideator → coder → runner → analyzer），再用 channels 處理 analyzer 的保留 / 丟棄決策，以及團隊聊天狀態。
+**對照。** Channels 需要 LLM 記得去送；wiring 不管 LLM 做什麼都一定會觸發。兩種機制可以在同一個生態瓶裡自由共存：[`auto_research`](../guides/examples.md) 就是用 wiring 來處理棘輪式邊（ideator → coder → runner → analyzer），再用 channels 處理 analyzer 的保留 / 丟棄決策，以及團隊聊天狀態。
 
 ## 2. 用 agent-in-plugin 做智慧守門員
 
@@ -82,7 +82,7 @@ triggers:
 
 ## 5. Tool-as-state-bus
 
-**形狀。** 在同一個生態瓶內合作的兩隻生物，都把共享 environment 裡像 scratchpad 一樣的 channels 當作會合點：一方寫入 `tasks_done: 3` 這種記錄；另一方輪詢它。或者，在生態瓶之外，它們設定相同的 `session_key`，共用同一份 `memory`。
+**形狀。** 在同一個生態瓶內合作的兩隻生物，都把共享 environment 裡的頻道 當作會合點：一方寫入 `tasks_done: 3` 這種記錄；另一方輪詢它。或者，在生態瓶之外，它們設定相同的 `session_key`，共用同一份 `memory`。
 
 **為什麼可行。** Sessions 和 environments 本來就有 KV 儲存。tools 只是把它們暴露給 LLM 使用。
 
@@ -98,9 +98,9 @@ triggers:
 
 ## 7. 用 framework commands 做 inline control
 
-**形狀。** 在同一輪內，controller 可以送出一些直接跟框架對話的小型 inline 指令：`info` 可按需載入某個 tool 的完整文件，`read_job` 可讀取執行中背景工具的部分輸出，`jobs` 可列出待處理工作，`wait` 可等待某個 stateful sub-agent。這些都是 inline 執行，不需要新的 LLM round-trip。
+**形狀。** 在同一輪內，controller 可以送出一些直接跟框架對話的小型 inline 指令：`info` 可按需載入某個 tool 的完整文件，`read_job` 可讀取執行中背景工具的部分輸出，`jobs` 可列出待處理工作，`wait` 可等待某個 stateful sub-agent。答案直接放進訊息裡、緊接在指令之後；訊息在那裡結束時，模型會在同一輪帶著答案繼續。
 
-語法取決於生物設定的 `tool_format`；在預設的 bracket 形式下，一個 command 呼叫會長成 `[/info]tool_name[info/]`。
+這是給文字形式的 `tool_format` 用的；在 bracket 形式下，一個 command 呼叫會長成 `[/info]tool_name[info/]`。
 
 **為什麼可行。** Framework commands 是 parser 層級的 affordance，不是 tools，所以呼叫它們本身幾乎沒有成本。
 

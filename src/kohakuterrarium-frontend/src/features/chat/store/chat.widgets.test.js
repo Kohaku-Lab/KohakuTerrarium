@@ -265,20 +265,58 @@ describe("chat store: legacy kinds as widget frames", () => {
     },
   )
 
-  it("a superseded ack does not undo our own answer", () => {
-    const { chat } = store()
-    chat._onMessage(legacyConfirm)
-    const [msg] = chat.messagesByTab.main
-    chat.submitUIReply("main", "w_c1", "allow", {})
-    chat._onMessage({
-      type: "widget_ack",
-      source: "main",
-      event_id: "w_c1",
-      kind: "message",
-      status: "superseded",
+  describe("two answers to one question", () => {
+    const at = { source: "main", event_id: "w_q" }
+    const answered = (text) => ({
+      ...at,
+      type: "widget_close",
+      payload: { reason: "replied", action_id: "submit", values: { text } },
     })
-    expect(msg.replied).toBe(true)
-    expect(msg.superseded).toBe(false)
+    const ack = (status) => ({ ...at, type: "widget_ack", kind: "message", status })
+    const oldAck = (status) => ({ ...at, type: "ui_reply_ack", status })
+
+    /** The question once "mine" was sent as its answer and `frames` came. */
+    function after(...frames) {
+      const { chat } = store()
+      const payload = { renderer: "kt.ask_text", spec: { prompt: "?" } }
+      chat._onMessage({ ...at, type: "widget", interactive: true, payload })
+      chat.submitUIReply("main", "w_q", "submit", { text: "mine" })
+      for (const frame of frames) chat._onMessage(frame)
+      return chat.messagesByTab.main[0]
+    }
+    const theirs = {
+      replied: false,
+      superseded: true,
+      cancelled: false,
+      repliedActionId: "submit",
+      repliedValues: { text: "theirs" },
+    }
+
+    it.each([
+      ["superseded", ack],
+      ["unknown", ack],
+      ["superseded", oldAck],
+      ["unknown", oldAck],
+    ])("shows the one that counted, not the user's own (%s)", (status, told) => {
+      expect(after(answered("theirs"))).toMatchObject(theirs)
+      expect(after(answered("theirs"), told(status))).toMatchObject(theirs)
+      expect(after(told(status), answered("theirs"))).toMatchObject(theirs)
+    })
+
+    it.each([ack, oldAck])("shows none while only that much is known", (told) => {
+      const shown = { ...theirs, repliedActionId: "", repliedValues: null }
+      expect(after(told("superseded"))).toMatchObject(shown)
+    })
+
+    it.each([ack, oldAck])("keeps the user's own when that one counted", (told) => {
+      const ours = { replied: true, superseded: false, repliedValues: { text: "mine" } }
+      expect(after(answered("mine"))).toMatchObject(ours)
+      // Pressed twice: the second is late.
+      for (const late of ["superseded", "unknown"]) {
+        expect(after(answered("mine"), told("accepted"), told(late))).toMatchObject(ours)
+        expect(after(told("accepted"), told(late))).toMatchObject(ours)
+      }
+    })
   })
 
   it("widget_close marks timed out or answered elsewhere, never over our own answer", () => {

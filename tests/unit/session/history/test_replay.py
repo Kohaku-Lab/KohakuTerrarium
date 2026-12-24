@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.session.history import branch_paths
 from kohakuterrarium.session.history import replay as history
+from kohakuterrarium.session.store.events import duplicates
 
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
@@ -1703,14 +1704,14 @@ class TestDedupe:
         self, monkeypatch
     ):
         encoded = []
-        original = history._event_signature_value
+        original = duplicates._event_signature_value
 
         def counting(value):
             if isinstance(value, list):
                 encoded.append(value)
             return original(value)
 
-        monkeypatch.setattr(history, "_event_signature_value", counting)
+        monkeypatch.setattr(duplicates, "_event_signature_value", counting)
         path = [[turn, 1] for turn in range(1, 400)]
         same_text = [list(pair) for pair in path]
         events = [

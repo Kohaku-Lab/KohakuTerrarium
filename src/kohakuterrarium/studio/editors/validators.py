@@ -47,8 +47,18 @@ class TriggerConfigIn(_ConfigIn):
     name: str | None = None
 
 
-class ToolConfigItemIn(_ConfigIn):
+class _NamedConfigIn(_ConfigIn):
+    """A list entry; a plain string names a built-in one."""
+
     name: str
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_name(cls, data: Any) -> Any:
+        return {"name": data} if isinstance(data, str) else data
+
+
+class ToolConfigItemIn(_NamedConfigIn):
     type: str = "builtin"
     module: str | None = None
     class_name: str | None = None
@@ -56,10 +66,7 @@ class ToolConfigItemIn(_ConfigIn):
     options: dict[str, Any] = Field(default_factory=dict)
 
 
-class SubAgentConfigItemIn(_ConfigIn):
-    """A sub-agent entry; a plain string names a built-in one."""
-
-    name: str
+class SubAgentConfigItemIn(_NamedConfigIn):
     type: str = "builtin"
     module: str | None = None
     config_name: str | None = None
@@ -70,11 +77,6 @@ class SubAgentConfigItemIn(_ConfigIn):
     # into ``options`` because subagent bootstrap reads it there.
     model: str = ""
     options: dict[str, Any] = Field(default_factory=dict)
-
-    @model_validator(mode="before")
-    @classmethod
-    def _from_name(cls, data: Any) -> Any:
-        return {"name": data} if isinstance(data, str) else data
 
 
 class OutputConfigItemIn(_ConfigIn):

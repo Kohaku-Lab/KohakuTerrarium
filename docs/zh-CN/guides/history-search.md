@@ -19,8 +19,8 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
-| 搜索已保存的会话 | **历史** → **查看** → **Find** | | `kt search <session> <query>` |
-| 创建按意思搜索用的索引 | **历史** → **查看** → **Find** → **构建嵌入向量** | | `kt embedding <session>` |
+| 搜索已保存的会话 | **历史** → **查看** → **搜索** | | `kt search <session> <query>` |
+| 创建按意思搜索用的索引 | **历史** → **查看** → **搜索** → **构建嵌入向量** | | `kt embedding <session>` |
 | 选择生物用的嵌入模型 | **Studio** → 该生物 → **历史搜索 / 嵌入** | | 生物设置的 `history.embedding` |
 | 让生物自己搜索 | 直接请它找；它的工具是 `search_history` | 相同 | |
 
@@ -53,7 +53,7 @@ Source Anchor 用于定位确切物理事件。
 | `api` | 网路 + API key | 远端 embedder（OpenAI、Jina、Gemini）。品质最好，但按次计费。 |
 | `auto` | （无） | 若可用 API，优先用 `jina-v5-nano`，否则退回 `model2vec`。 |
 
-默认模型名称（可跨 provider 使用）：
+预设模型名称（可跨 provider 使用）：
 
 - `@tiny`：最小、最快
 - `@base`：默认平衡
@@ -67,13 +67,13 @@ Source Anchor 用于定位确切物理事件。
 ## 建立索引
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
+kt embedding "fix the login"
 ```
 
 指定明确选项：
 
 ```bash
-kt embedding swe.kohakutr \
+kt embedding "fix the login" \
   --provider sentence-transformer \
   --model @best \
   --dimensions 384
@@ -117,12 +117,12 @@ Resume 和普通搜索不保证检测或修复部分重建的索引。即使进�
 ## 从 CLI 搜索
 
 ```bash
-kt search swe "auth bug"                # auto 模式（若已有向量则 hybrid，否则 fts）
-kt search swe "auth bug" --mode fts     # 仅关键字
-kt search swe "auth bug" --mode semantic
-kt search swe "auth bug" --mode hybrid
-kt search swe "auth bug" --agent swe -k 5
-kt search swe "auth bug" --type tool_result --tool bash
+kt search "fix the login" "auth bug"                # auto 模式（若已有向量则 hybrid，否则 fts）
+kt search "fix the login" "auth bug" --mode fts     # 仅关键字
+kt search "fix the login" "auth bug" --mode semantic
+kt search "fix the login" "auth bug" --mode hybrid
+kt search "fix the login" "auth bug" --agent swe -k 5
+kt search "fix the login" "auth bug" --type tool_result --tool bash
 ```
 
 模式：
@@ -159,7 +159,7 @@ history:
 搜索被取消时也一样，重启后从中断处接着做。模型失败或太慢时，`auto` 和 `hybrid`
 改用关键字并说明；明确指定 `semantic` 时则返回错误。
 
-工具参数（形状；实际语法取决于你的 `tool_format`，下面示范默认 bracket 格式）：
+工具参数（形状；实际语法取决于你的 `tool_format`，下面以 bracket 格式示范）：
 
 ```
 [/search_history]
@@ -209,7 +209,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 
-store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
+store = SessionStore("~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr")
 index = HistoryIndex(store.path, store=store)
 
 index.index_events("swe", sourced_events(store, "swe"))

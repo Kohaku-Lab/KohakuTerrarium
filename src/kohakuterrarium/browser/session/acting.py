@@ -217,6 +217,8 @@ class SessionActMixin:
             if self._dialogs.pending is None:
                 try:
                     before = seen = await self._observe(tab)
+                except DialogOpenedError:
+                    seen = None  # the first action is reported as not started
                 except PageNavigatingError as exc:
                     line = f"Actions not run: {exc}."
                     return self._error_result(tab, op, line, "")

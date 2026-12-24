@@ -6,6 +6,7 @@ answers must be the same. Every operation a node offers takes part, so a new
 one that is not called here fails the test.
 """
 
+import asyncio
 import json
 import re
 from dataclasses import asdict
@@ -23,6 +24,7 @@ from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
+from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
@@ -113,6 +115,8 @@ class _Script:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
+        # Each creature is given a figure at random.
+        text = re.sub(r'"look": "[\w-]+"', '"look": "<figure>"', text)
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
@@ -133,6 +137,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     alice = started["creatures"][0]["creature_id"]
     engine.get_creature(alice).agent.plugins.register(_Counter())
     assert [t async for t in script.service.chat(alice, _LONG)]
+    # The summary is written after the answer has been given.
+    while not read_summary(engine._session_stores[sid]):
+        await asyncio.sleep(0.01)
     await engine._session_stores[sid].run(engine._session_stores[sid].flush)
 
     # What is running, and where.
@@ -179,6 +186,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await ask("sessions.view", name=sid, view=view, args=args)
     messages = await ask("sessions.messages", name=sid, agent="alice")
     assert "hello there" in str(messages[0])
+    assert await ask("sessions.prepare_search", name=sid, wait=20) == {}
     query = {"q": "hello", "mode": "fts", "k": 5, "agent": None}
     found = await ask(
         "sessions.search_history", name=sid, **query, types=["user"], tool=None

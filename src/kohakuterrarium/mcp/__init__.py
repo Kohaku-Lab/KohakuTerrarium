@@ -6,11 +6,15 @@ with external MCP servers. MCP tools are NOT
 injected as direct agent tools — the agent calls them through meta-tools.
 """
 
-from importlib import import_module
+from kohakuterrarium.utils.deferred import lazy_exports
 
+_EXPORTS = {
+    "MCPClientManager": "kohakuterrarium.mcp.client",
+    "MCPServerConfig": "kohakuterrarium.mcp.client",
+    "MCPServerInfo": "kohakuterrarium.mcp.client",
+    "oauth": "kohakuterrarium.mcp.oauth",
+}
 
-def __getattr__(name: str):
-    """Load the SDK-dependent OAuth module only when requested."""
-    if name == "oauth":
-        return import_module(".oauth", __name__)
-    raise AttributeError(name)
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)
+
+__all__ = list(_EXPORTS)

@@ -81,6 +81,15 @@ describe("session v2 context", () => {
     expect(ctx.tab.value).toBe("chat")
     expect(ctx.side.value.kind).toBe("canvas")
     expect(ctx.widget.value).toBe(null)
+    // The pinned one was only behind the canvas; every session shows it until it is closed.
+    ctx.closeSide()
+    expect(ctx.side.value.payload).toEqual({ id: "agents" })
+    ctx.openWidget("agents")
+    expect(ctx.widget.value).toBe(null)
+    const other = make("s2")
+    expect(other.side.value.payload).toEqual({ id: "agents" })
+    other.closeSide()
+    expect([ctx.side.value, other.side.value]).toEqual([null, null])
   })
 
   it("opens the add dialog on a kind and closes it", () => {

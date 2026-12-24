@@ -14,24 +14,24 @@ and for several. This page is about the rich CLI, the older inline front end:
 `kt run --mode cli`, or the `legacy-cli` command. `kt run` without `--mode`
 opens it for a creature whose input is `cli`.
 
-One creature gives you a bordered input box, a live region, slash commands and
+One creature gives you an input line, a live region, slash commands and
 an input history. A **multi-creature terrarium** adds a **roster row** above
 the input, focus switching, a draft per creature, `@name` retargeting, and
 slash commands for the graph.
 
 ## The roster
 
-When more than one creature is loaded, a single horizontal row
-appears just above the input box:
+When more than one creature is loaded, a row appears just above the input
+box, the focused creature first:
 
 ```
-  ┌─ Creatures ─────────────────────────────────────────────────────┐
-  │ ▸clawd ● Edit src/sprite.py    physics ○ idle 2m   power-up ⚠   │
-  └─────────────────────────────────────────────────────────────────┘
-  [clawd]> _
+  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask_user
+──────────────────────────────────────────────────────────────────────
+› _
+──────────────────────────────────────────────────────────────────────
 ```
 
-Each slot is `<focus-marker><name> <glyph> <activity>`:
+Each slot is `<focus-marker><name> <new> <glyph> <activity>`:
 
 | Glyph | State | Meaning |
 |---|---|---|
@@ -51,10 +51,8 @@ If there's no room for every creature, idle / stopped ones collapse
 to a count:
 
 ```
-  ┌─ Creatures ─────────────────────────────────────────────────────┐
-  │ ▸power-up ⚠ needs choice   ●clawd Edit src...   ●collision...   │
-  │   +2 idle  +1 stopped                                           │
-  └─────────────────────────────────────────────────────────────────┘
+  ▸power-up ⚠ ask_user   clawd ● Edit src...   collision ● bash...
+  +2 idle  +1 stopped
 ```
 
 Working and waiting creatures always stay visible by name (those are
@@ -72,7 +70,7 @@ When you switch focus, the rich CLI gives you a **full context
 swap**: you see only the newly-focused creature's history, not an
 interleaved log of every creature:
 
-- The input prompt prefix changes: `[clawd]> ` → `[physics]> `
+- The `▸` in the roster moves to the creature you are writing to
 - The live region (in-flight streaming + active tools) swaps to the
   new creature's buffer
 - The **footer** repaints from the new creature's agent: model name,
@@ -103,8 +101,8 @@ To send a single message to a creature without changing focus, prefix
 the input with `@<name>`:
 
 ```
-  [clawd]> @physics what's the collision check returning?
-                ↑ goes to physics, focus stays on clawd
+  › @physics what's the collision check returning?
+    ↑ goes to physics, clawd stays in view
 ```
 
 `@all <msg>` broadcasts to every creature, but only when the focused
@@ -126,7 +124,7 @@ the **focused** creature. For the graph:
 | `/stop` | Stop the focused creature |
 | `/stop <name>` | Stop a specific creature |
 | `/start` / `/start <name>` | Start a stopped creature |
-| `/spawn <recipe>` | Spawn a new creature (privileged focus only) |
+| `/spawn <creature>` | Start a new creature from a folder or an `@package/creatures/…` name (privileged focus only) |
 | `/jobs` | List the focused creature's running jobs |
 | `/channels` | List channels the focused creature participates in |
 | `/memory` | Show the notes in the focused creature's memory; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too |
@@ -136,30 +134,26 @@ the **focused** creature. For the graph:
 Press `Ctrl+A` to open a full-list overlay grouped by state:
 
 ```
-  ┌─ Creatures ────────────────────────────────────────────────────┐
-  │ Filter: [           ]                              Esc to close│
-  ├────────────────────────────────────────────────────────────────┤
-  │ Needs input                                                    │
-  │   ⚠ power-up        needs: double jump or wall climb?    15s   │
-  │                                                                │
-  │ Working                                                        │
-  │   ● clawd           Edit src/sprite.py                    3s   │
-  │   ● collision       bash: pytest tests/collision.py      12s   │
-  │                                                                │
-  │ Idle                                                           │
-  │   ○ physics         idle 2m                                    │
-  │                                                                │
-  │ Stopped                                                        │
-  │   ■ debug-helper    stopped 30m ago                            │
-  ├────────────────────────────────────────────────────────────────┤
-  │ ↑↓ select  Space peek  Enter focus  Esc close                  │
-  └────────────────────────────────────────────────────────────────┘
+╭──────────── Creatures ─────────────╮╭───────── physics (peek) ─────────╮
+│  Filter: (none)                    ││ Last 30s of output:              │
+│                                    ││                                  │
+│  Needs input                       ││   The box is hit from below.     │
+│    ⚠  power-up   ask_user          ││                                  │
+│                                    ││ What you type below goes to this │
+│  Working                           ││ creature.                        │
+│    ●  clawd      Edit src/sprite.py│╰──────────────────────────────────╯
+│                                    │
+│  Idle                              │
+│  ▸ ○  physics    idle              │
+│                                    │
+│  ↑↓ select  Space peek  Enter …    │
+╰────────────────────────────────────╯
 ```
 
 | Key | Action |
 |---|---|
 | `↑` / `↓` | Move selection |
-| `Space` | Peek selected creature (right pane preview, no focus change) |
+| `Space` | Peek at the selected creature without changing focus; again to close |
 | `Enter` | Focus selected creature and close overlay |
 | `→` | (when peeking) promote peek to focus |
 | `Esc` | Close overlay |
@@ -167,10 +161,10 @@ Press `Ctrl+A` to open a full-list overlay grouped by state:
 
 ### Peek
 
-`Space` on a selected row opens a right-side panel showing the last
-30 seconds of that creature's output. **Typing while peek is open
-routes your message to the peeked creature**, handy for replying to
-an `ask_user` prompt without changing focus.
+`Space` on a selected row opens a panel beside the list (below it in a
+narrow terminal) with the last 30 seconds of that creature's output.
+**What you type while peek is open goes to the peeked creature**; the one
+in view and your draft for it stay as they are.
 
 ## When to use this vs other frontends
 

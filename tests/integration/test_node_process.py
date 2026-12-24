@@ -40,6 +40,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.logging import LOG_NAME
+from tests.helpers.slow_start import SlowCreature
 from tests.helpers.lab_sockets import Wire, join
 from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
@@ -320,6 +321,31 @@ def _asked_as_it_ends(client, keeper, posts):
         return [one.result(30) for one in waiting]
 
 
+def _cut_off_in(client, keeper, late, url, body):
+    """The answer when the process ends while ``late`` gets ready.
+
+    Returns once the next process is ready.
+    """
+    with ThreadPoolExecutor(1) as pool:
+        starts = pool.submit(client.post, url, json=body)
+        _until(late.is_halfway)
+        cut_pid = keeper.status.pid
+        psutil.Process(cut_pid).kill()
+        told = starts.result(30)
+    assert told.status_code == 502, told.text
+    late.let_go()
+    _until(lambda: keeper.status.pid != cut_pid)
+    _until(lambda: client.get("/api/node").json()["state"] == "ready")
+    return told.json()
+
+
+def _members(client, session_id, names):
+    """The creatures of a session by name, once they are ``names``."""
+    answer = client.get(f"/api/sessions/active/{session_id}").json()
+    found = {c["name"]: c["creature_id"] for c in answer.get("creatures", ())}
+    return found if found.keys() == names else None
+
+
 def _stopped(client):
     """What the page is told of a process that is stopped, else None."""
     told = client.get("/api/node").json()
@@ -350,6 +376,54 @@ class TestNodeProcessIntegration:
             _until(lambda: get("/api/node")["state"] == "ready")
             assert get("/api/node")["separate"] is True
             keeper = deps._node.keeper
+            # The first session, whose creature was still getting ready, comes back as
+            # it was started: with its name, and it asks before it changes something.
+            asks = client.post("/api/setup/approvals", json={"choice": "ask"})
+            assert asks.status_code == 200, asks.text
+            late = SlowCreature(tmp_path / "late", "late")
+            body = {"config_path": str(late.folder), "name": "Later", "watched": True}
+            url = "/api/sessions/active/creature"
+            assert (
+                _cut_off_in(client, keeper, late, url, body)["code"] == "start_cut_off"
+            )
+            (later,) = _until(
+                lambda: [
+                    one for one in get("/api/sessions/active") if one["name"] == "Later"
+                ]
+            )
+            (one,) = get(f"/api/sessions/active/{later['session_id']}")["creatures"]
+            place = f"sessions/{later['session_id']}/creatures/{one['creature_id']}"
+            with client.websocket_connect(f"/ws/{place}/chat") as ws:
+                ws.send_json({"type": "input", "content": "are you there?"})
+                _read_until(ws, "processing_end")
+            assert "are you there?" in json.dumps(get(f"/api/{place}/history"))
+            modules = get(f"/api/{place}/modules")["modules"]
+            assert [m["enabled"] for m in modules if m["name"] == "permgate"] == [True]
+            # So does one that joins it, and is not ready when the process ends again.
+            late.hold()
+            url = f"/api/sessions/active/{later['session_id']}/creatures"
+            body = {"config_path": str(late.folder), "name": "helper", "watched": True}
+            assert _cut_off_in(client, keeper, late, url, body)["code"] == "add_cut_off"
+            members = _until(
+                lambda: _members(client, later["session_id"], {"Later", "helper"})
+            )
+            for one in members.values():
+                place = f"sessions/{later['session_id']}/creatures/{one}"
+                modules = get(f"/api/{place}/modules")["modules"]
+                asks = [m["enabled"] for m in modules if m["name"] == "permgate"]
+                assert asks == [True]
+            late_row = row_of(later["session_id"])["saved_name"]
+
+            def reason():
+                rows = get("/api/sessions")["sessions"]
+                return [r["stop_reason"] for r in rows if r["name"] == late_row]
+
+            _until(lambda: reason() == [None])
+            gone = client.delete(f"/api/sessions/{late_row}")
+            assert gone.status_code == 200, gone.text
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: get("/api/node")["state"] == "ready")
+
             first_pid = keeper.status.pid
             assert psutil.pid_exists(first_pid)
 
@@ -760,7 +834,7 @@ class TestNodeProcessIntegration:
             stopped = _until(lambda: _stopped(ann))
             assert stopped["next_try"] == round(clock.now() + 600)
             ended = [r.was_doing for r in caplog.records if hasattr(r, "was_doing")]
-            assert len(ended) == 3 and "a wake of the Gem Ruby" in ended[-1]
+            assert len(ended) == 3 and "a wake of Ruby (Gems)" in ended[-1]
             asked = ann.get("/api/gems/ruby")
             again = time.strftime("%H:%M", time.localtime(stopped["next_try"]))
             assert asked.status_code == 503 and again in asked.json()["detail"]

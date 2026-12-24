@@ -15,6 +15,15 @@
         </SettingsRow>
       </SettingsGroup>
 
+      <SettingsGroup data-place="pictures" :title="t('looks.title')">
+        <SettingsRow data-test="settings-looks" :title="t('looks.shown')" :hint="t('looks.hint')" inline>
+          <el-switch v-model="looksShown" />
+        </SettingsRow>
+        <SettingsRow v-if="looksShown" data-test="settings-looks-size" :title="t('looks.size')" :hint="t('looks.sizeHint')">
+          <el-segmented v-model="chatSize" :options="sizeOptions" size="small" />
+        </SettingsRow>
+      </SettingsGroup>
+
       <SettingsGroup data-place="display" :title="t('settings.appearance.display')">
         <SettingsRow :title="isCompact ? t('settings.prefs.mobileZoom') : t('settings.prefs.desktopZoom')" :hint="t('settings.appearance.zoomHint')">
           <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('settings.appearance.zoomOut')" :disabled="zoom <= MIN_UI_ZOOM" @click="setZoom(zoom - ZOOM_STEP)" />
@@ -41,6 +50,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { CHAT_SIZES, chatSize, looksShown } from "@/features/looks/store/shown"
 import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -62,6 +72,7 @@ const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_D
 const LAYOUTS = ["auto", "compact", "desktop"]
 const layoutOptions = computed(() => LAYOUTS.map((value) => ({ value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
+const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ value, label: t(`looks.size.${value}`) })))
 const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ value, label: t(`settings.prefs.readingSize.${value}`) })))
 
 // Zoom is kept per device class; the row shows the one this screen uses.

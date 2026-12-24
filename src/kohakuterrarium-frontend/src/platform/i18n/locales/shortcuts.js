@@ -2,7 +2,7 @@
 export default {
   en: {
     "palette.hud": "Running creatures: show or hide the overlay",
-    "palette.gemChat": "Talk to a Gem from a chat app",
+    "palette.gemChat": "Talk to Gems from a chat app",
     "shortcuts.title": "Keyboard shortcuts",
     "shortcuts.global": "Everywhere",
     "shortcuts.session": "This session",
@@ -20,13 +20,13 @@ export default {
   },
   "zh-TW": {
     "palette.hud": "執行中的生物：顯示或隱藏浮動面板",
-    "palette.gemChat": "用聊天軟體和 Gem 說話",
+    "palette.gemChat": "用聊天軟體和 Gems 說話",
     "shortcuts.title": "鍵盤快速鍵",
     "shortcuts.global": "所有頁面",
     "shortcuts.session": "目前工作階段",
     "shortcuts.extensions": "擴充功能",
     "shortcuts.zoom": "縮放",
-    "shortcuts.chat": "聊天",
+    "shortcuts.chat": "對話",
     "shortcuts.palette": "搜尋與指令",
     "shortcuts.help": "顯示這份說明",
     "shortcuts.zoomIn": "放大",
@@ -38,13 +38,13 @@ export default {
   },
   "zh-CN": {
     "palette.hud": "运行中的生物：显示或隐藏悬浮面板",
-    "palette.gemChat": "用聊天软件和 Gem 说话",
+    "palette.gemChat": "用聊天软件和 Gems 说话",
     "shortcuts.title": "键盘快捷键",
     "shortcuts.global": "所有页面",
     "shortcuts.session": "当前会话",
     "shortcuts.extensions": "扩展",
     "shortcuts.zoom": "缩放",
-    "shortcuts.chat": "聊天",
+    "shortcuts.chat": "对话",
     "shortcuts.palette": "搜索与命令",
     "shortcuts.help": "显示此帮助",
     "shortcuts.zoomIn": "放大",
@@ -56,7 +56,7 @@ export default {
   },
   ja: {
     "palette.hud": "実行中のクリーチャー：オーバーレイの表示を切り替え",
-    "palette.gemChat": "チャットアプリから Gem と話す",
+    "palette.gemChat": "チャットアプリから Gems と話す",
     "shortcuts.title": "キーボードショートカット",
     "shortcuts.global": "どの画面でも",
     "shortcuts.session": "このセッション",
@@ -74,7 +74,7 @@ export default {
   },
   ko: {
     "palette.hud": "실행 중인 크리처: 오버레이 표시 전환",
-    "palette.gemChat": "채팅 앱에서 Gem과 대화하기",
+    "palette.gemChat": "채팅 앱에서 Gems와 대화하기",
     "shortcuts.title": "키보드 단축키",
     "shortcuts.global": "모든 화면",
     "shortcuts.session": "현재 세션",
@@ -92,7 +92,7 @@ export default {
   },
   de: {
     "palette.hud": "Laufende Kreaturen: Einblendung ein- oder ausschalten",
-    "palette.gemChat": "Mit einem Gem über eine Chat-App reden",
+    "palette.gemChat": "Mit einem Gems über eine Chat-App reden",
     "shortcuts.title": "Tastenkürzel",
     "shortcuts.global": "Überall",
     "shortcuts.session": "Diese Sitzung",

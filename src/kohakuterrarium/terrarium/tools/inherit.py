@@ -121,18 +121,17 @@ async def take_options(child_agent: Any, passed: Mapping[str, dict[str, Any]]) -
         )
 
 
-async def inherit_plugin_options(
+def inherited_settings(
     parent_agent: Any,
     child_agent: Any,
     working_dir: str,
     *,
     only: tuple[str, ...] | None = None,
-) -> list[str]:
-    """Apply every option set a parent plugin passes on; return their names.
+) -> dict[str, Any]:
+    """The settings (``creature.settling``) a child that was built has from its parent.
 
     ``working_dir`` is the child's absolute working directory, ``only`` limits
-    the plugins that pass something on. Raises when
-    the child cannot take an option set, so the caller can undo the spawn.
+    the plugins that pass something on.
     """
     manager = getattr(child_agent, "plugins", None)
 
@@ -144,6 +143,5 @@ async def inherit_plugin_options(
         )
 
     config = getattr(child_agent, "config", None)
-    passed = dict(passed_on(parent_agent, config, working_dir, is_active, only=only))
-    await take_options(child_agent, passed)
-    return list(passed)
+    passed = passed_on(parent_agent, config, working_dir, is_active, only=only)
+    return {"plugins": dict(passed)}
