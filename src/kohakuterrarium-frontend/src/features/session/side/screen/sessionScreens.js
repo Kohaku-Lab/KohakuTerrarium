@@ -1,6 +1,5 @@
 /** The way from the calls and cards of a conversation of a live session to the screen beside it. */
 
-import { savedPicture } from "@/features/canvas/store/pearlsApi"
 import { BROWSER, provideScreenLink } from "@/features/chat/tools/screen/screenLink"
 import { screensOf } from "@/features/session/model/sessionModel"
 import { screenPath } from "@/features/session/side/screen/useScreenStream"
@@ -19,7 +18,6 @@ export function provideSessionScreens(ctx, writer) {
     pathOf: (place, creature = writer()) =>
       access.isOpen("screen") ? screenPath(session(), creature, place) : "",
     named: (place, creature = writer()) => place || firstOf(creature),
-    fileOf: (path) => savedPicture({ session: session(), artifact: path }),
   }
   provideScreenLink(link)
   return link

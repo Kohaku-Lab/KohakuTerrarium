@@ -11,9 +11,14 @@ import asyncio
 import base64
 import io
 
+import httpx
 import pytest
+from fastapi import FastAPI
 from PIL import Image
 
+from kohakuterrarium.api.deps import get_service_factory
+from kohakuterrarium.api.routes.persistence import artifacts
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -140,6 +145,13 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
     (folder / "config.yaml").write_text(CONFIG.format(port=site.port))
     llm = StepLLM()
     engine = Terrarium(session_dir=tmp_path / "sessions")
+    web = FastAPI()
+    web.include_router(artifacts.router, prefix="/api/sessions")
+    service = LocalTerrariumService(engine)
+    web.dependency_overrides[get_service_factory] = lambda: lambda: service
+    web.dependency_overrides[get_session_folders] = lambda: SessionFolders(
+        tmp_path / "sessions"
+    )
     host = await engine.add_creature(str(folder), llm=llm, pwd=str(work))
     creature = Creature(host.agent, llm)
     session = host.agent.plugins.get_plugin("browser").session
@@ -251,8 +263,11 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         assert card["job_id"] and card["screen"]["private"] is False
         assert card["screen"]["title"] == "Twice"
         assert card["screen"]["url"] == site.url("/form")
-        saved = host.agent.session_store.artifacts_dir / card["screen"]["picture"]
-        assert Image.open(saved).size == (960, 600)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(web), base_url="http://kt"
+        ) as page_of_user:
+            answer = await page_of_user.get(card["screen"]["picture"])
+        assert Image.open(io.BytesIO(answer.content)).size == (960, 600)
         name, secret = ref_of(page, "textbox", "Name"), ref_of(
             page, "textbox", "Password"
         )

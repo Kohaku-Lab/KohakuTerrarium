@@ -21,6 +21,7 @@ from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.windows import package
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
+from kohakuterrarium.computer.windows.screen import WindowsScreen
 from tests.helpers.fake_reader import serve_wheels, write_package, write_reader
 
 # Answers like the hand, without any window.
@@ -135,7 +136,11 @@ async def test_it_is_not_there_elsewhere(place, monkeypatch):
     assert (state.status, state.reason) == (NOT_HERE, "not_windows")
 
 
-async def test_two_screens_of_a_desk_share_one_hand(place, started, tmp_path):
+@pytest.mark.parametrize("follows", [False, True])
+async def test_two_screens_of_a_desk_share_one_hand(
+    place, started, tmp_path, monkeypatch, follows
+):
+    monkeypatch.setattr(WindowsScreen, "follows", follows)
     desk = Desk("s", "painter", tmp_path)
     screen, viewer = await place.open(desk), await place.open(desk)
     assert len(started) == 1 and screen.size == (1600, 1000)

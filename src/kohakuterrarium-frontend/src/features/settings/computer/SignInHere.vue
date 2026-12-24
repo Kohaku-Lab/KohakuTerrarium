@@ -1,5 +1,5 @@
 <template>
-  <div class="h-[min(40rem,75vh)] rounded-lg border kt-v2-b overflow-hidden" data-test="sign-in-here">
+  <div class="h-[min(40rem,75vh)] rounded-lg border border-warm-200 dark:border-warm-700 kt-v2-b overflow-hidden" data-test="sign-in-here">
     <LiveScreen :stream="stream" place="browser">
       <template #head
         ><span class="min-w-0 truncate font-medium text-warm-700 dark:text-warm-200">{{ t("browser.logins.here") }}</span></template

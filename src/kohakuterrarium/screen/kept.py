@@ -20,11 +20,12 @@ WITHIN_S = 5.0
 
 
 async def keep(
-    source: Source, name: str, write: Callable[[str, bytes], Any] | None
+    source: Source, name: str, write: Callable[[str, bytes], str] | None
 ) -> dict[str, Any]:
     """What the conversation keeps of ``source`` as it is now, for its card.
 
-    ``write`` stores the picture under a path in the session's files. There is none
+    ``write`` stores the picture under a path in the session's files and returns the
+    address it is served at, which is what is kept. There is none
     when the screen does not run, or shows what must not be kept (``private``).
     """
     told: dict[str, Any] = {"place": source.where, "picture": ""}
@@ -38,11 +39,9 @@ async def keep(
     if picture and write is not None:
         path = f"{FOLDER}/{name}.jpg"
         try:
-            write(path, picture)
+            told["picture"] = write(path, picture)
         except OSError as exc:
             logger.warning("The picture of a screen was not saved", error=str(exc))
-        else:
-            told["picture"] = path
     return told
 
 

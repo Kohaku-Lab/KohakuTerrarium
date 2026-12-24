@@ -19,6 +19,7 @@ import { provideScreenLink, screenCards } from "./screenLink.js"
 let wrapper
 let drawn
 const open = vi.fn()
+const PICTURE = "/api/sessions/s1/artifacts/screens/a.jpg"
 
 function card(props) {
   const Host = defineComponent({
@@ -28,7 +29,6 @@ function card(props) {
         open,
         pathOf: (place) => `/ws/${place}`,
         named: (place) => place,
-        fileOf: (path) => `/files/${path}`,
       })
       return () => h(ScreenCard, { place: "browser", kept: host.kept })
     },
@@ -86,13 +86,13 @@ describe("the card of a screen", () => {
     await wrapper.get("[data-testid=screen-card]").trigger("click")
     expect(open).toHaveBeenLastCalledWith("browser", null, undefined)
 
-    await wrapper.setProps({ kept: { picture: "screens/a.jpg", title: "Shop", url: "" } })
+    await wrapper.setProps({ kept: { picture: PICTURE, title: "Shop", url: "" } })
     expect(socket.closed).toBe(true)
     expect(shown("canvas")).toBe(true)
     await wrapper.get("img").trigger("load")
     expect([shown("canvas"), shown("img")]).toEqual([false, true])
     await wrapper.get("[data-testid=screen-card]").trigger("click")
-    expect(open).toHaveBeenLastCalledWith("browser", "/files/screens/a.jpg", undefined)
+    expect(open).toHaveBeenLastCalledWith("browser", PICTURE, undefined)
   })
 
   it("draws nothing until the server says that it is not private", async () => {

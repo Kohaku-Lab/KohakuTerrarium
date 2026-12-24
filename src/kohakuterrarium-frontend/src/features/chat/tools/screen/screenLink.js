@@ -10,11 +10,11 @@ const COMPUTER_TOOLS = new Set(["computer_look", "computer_do"])
 export const BROWSER = "browser"
 
 /**
- * `link` is `{ open(place, kept, creature), pathOf(place, creature), named(place, creature), fileOf(path) }`:
+ * `link` is `{ open(place, kept, creature), pathOf(place, creature), named(place, creature) }`:
  * the first shows the screen beside the chat, or the address `kept` of its last picture when it
  * does not run ("" when there is none, null for a screen that is to run); the second is the
- * address of its live pictures, empty when none can be had; the third is the place that an empty
- * one means; the last is the address of a kept picture.
+ * address of its live pictures, empty when none can be had; the last is the place that an empty
+ * one means.
  */
 export function provideScreenLink(link) {
   provide(SCREEN_LINK_KEY, link)

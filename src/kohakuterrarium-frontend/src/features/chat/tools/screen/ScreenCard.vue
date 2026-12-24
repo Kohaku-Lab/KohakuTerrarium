@@ -13,6 +13,7 @@ import { computed, ref, watch } from "vue"
 
 import { useNearView } from "@/design/dom/useNearView"
 import ChatCard from "@/features/canvas/cards/ChatCard.vue"
+import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
 import { BROWSER, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { stepText } from "@/features/session/side/screen/stepWords"
@@ -37,6 +38,7 @@ const ROOM = [512, 224]
 const { t } = useI18n()
 const words = useV2T()
 const link = useScreenLink()
+const media = useMediaResolver()
 const cardEl = ref(null)
 const el = ref(null)
 const near = useNearView(
@@ -55,7 +57,7 @@ const hidden = computed(() => live.value && now.value?.running && now.value.priv
 const hasPicture = computed(() => Boolean(props.kept?.picture))
 const withheld = computed(() => (props.kept ? props.kept.private : now.value?.private) === true)
 const painted = computed(() => drawn.value && !loaded.value && !hidden.value && (live.value || hasPicture.value))
-const keptUrl = computed(() => (hasPicture.value ? link.fileOf(props.kept.picture) : ""))
+const keptUrl = computed(() => (hasPicture.value ? media.resolveMedia(props.kept.picture) : ""))
 /** Keeps its height at the end of the turn it was shown in, so that nothing below it moves. */
 const began = live.value
 const roomy = computed(() => began || hasPicture.value)

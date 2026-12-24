@@ -67,7 +67,6 @@
 </template>
 
 <script setup>
-import { savedPicture } from "@/features/canvas/store/pearlsApi"
 import { provideScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -125,8 +124,7 @@ watch(
   { immediate: true },
 )
 // Nothing runs here: a card shows what was kept of the screen, large.
-const pictureAt = (path) => savedPicture({ session: sessionName.value, artifact: path })
-provideScreenLink({ open: (_, kept) => kept && openImageLightbox(kept), pathOf: () => "", named: (place) => place, fileOf: pictureAt })
+provideScreenLink({ open: (_, kept) => kept && openImageLightbox(kept), pathOf: () => "", named: (place) => place })
 const loading = ref(false)
 const error = ref("")
 const viewerMeta = ref(null)

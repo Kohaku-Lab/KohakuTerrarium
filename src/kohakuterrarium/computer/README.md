@@ -132,6 +132,8 @@ picture is put together from the windows of the desk alone.
   graphics card draws, so the driver, which takes a tenth of a second, is asked for its
   own: before a window is first shown, after a step, and every five seconds. A window
   where the two differ is shown as the driver sees it. `view` is answered beside a step.
+  It is used when `WindowsScreen.follows` is set; it is not by default, and the live
+  picture is then the driver's own, asked for again and again, and stands during a step.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from uuid import uuid4
 
+from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.screen.kept import SCREEN_KEPT, keep
 from kohakuterrarium.screen.source import Source
@@ -27,11 +28,15 @@ class TurnPictures:
         if router is None:
             return
         store = context.session_store
+
+        def write(path: str, picture: bytes) -> str:
+            return artifact_served_url(store, path, store.write_artifact(path, picture))
+
         for place, job_id in first.items():
             source = source_of(place)
             told = {"place": place, "picture": ""}
             if source is not None:
-                told = await keep(source, uuid4().hex, store and store.write_artifact)
+                told = await keep(source, uuid4().hex, store and write)
             router.notify_activity(
                 SCREEN_KEPT, "", metadata={"job_id": job_id, "screen": told}
             )
