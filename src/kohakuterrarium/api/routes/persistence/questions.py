@@ -5,17 +5,21 @@ in; ``POST /{session_name}/questions/{question}/decline`` says "no, or not now" 
 """
 
 import asyncio
+from functools import partial
 from typing import Any
 
 from fastapi import Depends
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence.saved_parts import (
+    member_files_or_404,
+    read_part,
+)
 from kohakuterrarium.api.routes.persistence.summary_edit import change_session
-from kohakuterrarium.api.routes.persistence.viewer import session_view
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import ask_live, written_elsewhere
-from kohakuterrarium.studio.sessions.questions import decline_saved
+from kohakuterrarium.studio.sessions.questions import decline_saved, since_asked_at
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
@@ -31,19 +35,19 @@ async def questions_since(
 
     One of a machine that is away tells nothing.
     """
+    operation = "sessions.questions_since"
     path = await asyncio.to_thread(folders.exact, session_name)
     there = path and await asyncio.to_thread(written_elsewhere, service, path)
     if there and there.connected:
-        found = await there.ask(service, "sessions.view", view="questions", args={})
-        return {"since": found["since"]}
-
-    def merge(parts: list[tuple[str, Any]]) -> dict[str, Any]:
-        return {"since": {k: v for _, part in parts for k, v in part["since"].items()}}
-
-    found = await session_view(
-        service, folders, session_name, "questions", {}, merge=merge
-    )
-    return {"since": found["since"]}
+        return {"since": await there.ask(service, operation)}
+    members = await member_files_or_404(session_name, service, folders)
+    parts = [
+        await read_part(
+            service, name, operation, {}, file, partial(since_asked_at, file)
+        )
+        for name, file in members
+    ]
+    return {"since": {key: one for part in parts for key, one in part.items()}}
 
 
 @router.post("/{session_name}/questions/{question}/decline")

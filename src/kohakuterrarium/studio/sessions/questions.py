@@ -17,6 +17,7 @@ from kohakuterrarium.modules.output.questions.model import (
     split_version_id,
 )
 from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.store import SessionStore
 
 
 async def since_asked_in(store: Any) -> dict[str, dict[str, str]]:
@@ -28,15 +29,19 @@ async def since_asked_in(store: Any) -> dict[str, dict[str, str]]:
     return await asyncio.to_thread(_look, Path(store.artifacts_dir), specs)
 
 
-def build_questions_payload(store: Any, session_name: str) -> dict[str, Any]:
-    """``since``: what :func:`since_asked_in` tells, for a view of a session. Blocking.
+def since_asked_at(path: Path) -> dict[str, dict[str, str]]:
+    """:func:`since_asked_in` for the file of a session that does not run. Blocking.
 
     A copy of a session of another machine tells nothing: its files are there.
     """
-    if Path(store.path).parent.name == MIRROR_FOLDER:
-        return {"session_name": session_name, "since": {}}
-    since = _look(Path(store.artifacts_dir), _proposals(store))
-    return {"session_name": session_name, "since": since}
+    if path.parent.name == MIRROR_FOLDER:
+        return {}
+    store = SessionStore.open_to_read(path)
+    try:
+        folder, specs = Path(store.artifacts_dir), _proposals(store)
+    finally:
+        store.close(update_status=False)
+    return _look(folder, specs)
 
 
 async def decline_saved(store: Any, version: str) -> None:
@@ -90,4 +95,4 @@ def _decline(store: Any, version: str) -> None:
     raise NotFoundError("The question has been answered or closed already")
 
 
-__all__ = ["build_questions_payload", "decline_saved", "since_asked_in"]
+__all__ = ["decline_saved", "since_asked_at", "since_asked_in"]

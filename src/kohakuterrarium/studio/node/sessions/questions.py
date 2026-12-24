@@ -4,11 +4,19 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
+from kohakuterrarium.studio.sessions.questions import since_asked_in
 from kohakuterrarium.terrarium.service.direct import (
     decline_question,
     open_questions_of,
 )
 from kohakuterrarium.terrarium.service.node.registry import node_op
+
+
+@node_op("sessions.questions_since")
+async def questions_since(service: Any, *, name: str) -> dict[str, dict[str, str]]:
+    """What became of the work that the open proposals of a session hand in."""
+    _, store = require_open_store(service.engine, name)
+    return await since_asked_in(store)
 
 
 @node_op("sessions.decline_question")
