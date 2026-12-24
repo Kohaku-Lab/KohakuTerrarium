@@ -1,5 +1,5 @@
 <template>
-  <div class="canvas-lists" data-test="canvas-menu">
+  <div ref="root" class="canvas-lists" data-test="canvas-menu">
     <template v-if="kind === 'entries'">
       <template v-for="group in groups" :key="group.head">
         <div class="canvas-head">{{ group.head }}</div>
@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onMounted, ref } from "vue"
 
 import { changeText } from "@/features/canvas/cards/pearlText"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
@@ -53,6 +53,10 @@ const props = defineProps({
 defineEmits(["entry", "remove", "version", "action"])
 
 const { t } = useI18n()
+
+// The list opens at what is shown, however long it is.
+const root = ref(null)
+onMounted(() => root.value.querySelector(".canvas-item-on")?.scrollIntoView?.({ block: "nearest" }))
 
 const groups = computed(() =>
   [
@@ -139,6 +143,11 @@ function versionDetail(item) {
   text-overflow: ellipsis;
 }
 .canvas-item-text > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-weight: 500;
 }
 .canvas-item-text > small {
