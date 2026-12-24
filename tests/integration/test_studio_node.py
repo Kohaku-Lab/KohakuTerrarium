@@ -431,6 +431,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("login.switch", on=True) == no_worker
     await ask("login.renew_token", token="next")
     await ask("sessions.stop", session_id=team["session_id"])
+    path = str(engine._session_stores[sid].path)
+    # Who deletes a session hears that it runs, and stops it.
+    assert await ask("sessions.let_go", paths=[path]) == [sid]
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)
     await ask("sessions.path", name=sid)
