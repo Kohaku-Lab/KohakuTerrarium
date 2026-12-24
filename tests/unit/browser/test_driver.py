@@ -892,7 +892,7 @@ async def test_boxes_coordinates_moves_dialog_chain_popups_and_navigation(live, 
     assert '["Gamma","Alpha","Beta"]' in order.replace(" ", "").replace("\n", "")
     _, (mx, my, mw, mh) = boxes_of(boxed, "generic")[0]
     hovered = await live.act([{"kind": "hover", "x": mx + 5, "y": my + mh / 2}])
-    assert 'link "Billing"' in hovered.text, hovered.text
+    assert '"Billing" [ref=' in hovered.text, hovered.text
 
     text = (await live.snapshot()).text
     started = time.perf_counter()
