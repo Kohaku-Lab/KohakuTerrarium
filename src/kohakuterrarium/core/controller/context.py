@@ -131,7 +131,10 @@ def _formatted_events(
     firsts: list[int] = []
 
     def append_multimodal(prefix: str, content: list[ContentPart]) -> None:
-        part_text = render_content_text(content)
+        content = normalize_content_parts(content)
+        # A file brings its own name, place and content.
+        words = [part for part in content if not isinstance(part, FilePart)]
+        part_text = render_content_text(words)
         parts.append(TextPart(text=f"{prefix}\n{part_text}" if part_text else prefix))
         parts.extend(
             part for part in content if isinstance(part, (ImagePart, FilePart))
