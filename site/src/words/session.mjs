@@ -33,9 +33,9 @@ export default {
     '`root` 把工作贴到 #tasks，`swe` 接手。同一个 session 在浏览器里画成关系图：绿线是频道，蓝线是接线，把每次的回答送给下一只。',
   ],
   'ses.2.c': [
-    'Taken at +13 s: `root` is idle again and `swe` is working.',
-    '畫面取自 +13 s：`root` 已經閒置，`swe` 正在做。',
-    '画面取自 +13 s：`root` 已经闲置，`swe` 正在做。',
+    'Taken at +13 s: `root` is idle again and `swe` waits for your answer.',
+    '畫面取自 +13 s：`root` 已經閒置，`swe` 在等你回答。',
+    '画面取自 +13 s：`root` 已经闲置，`swe` 在等你回答。',
   ],
   'ses.3': ['The reviewer says no', '審查者說不行', '审查者说不行'],
   'ses.3.p': [

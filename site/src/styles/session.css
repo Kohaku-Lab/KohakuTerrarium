@@ -219,7 +219,7 @@ path.birth {
   align-items: center;
   gap: 16px;
   margin-inline: calc(-1 * var(--gap));
-  padding: 4px var(--gap);
+  padding: 18px var(--gap) 4px;
   border-bottom: 1px solid var(--kg-line-strong);
   background: var(--kg-chrome);
 }
@@ -242,7 +242,7 @@ path.birth {
 }
 
 .now .figure {
-  --size: 60px !important;
+  --size: 52px !important;
 }
 
 .now .stand {
