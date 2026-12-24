@@ -7,7 +7,15 @@ import api from "@/platform/api/api"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 
-const NONE = { supported: false, on: false, gone: "", to_outlive_logout: "", can_switch: false }
+const NONE = {
+  supported: false,
+  on: false,
+  gone: "",
+  to_outlive_logout: "",
+  can_switch: false,
+  // The computer the server runs on; empty for a page that is on it.
+  computer: "",
+}
 
 export const useServerStartStore = defineStore("serverStart", () => {
   const state = ref(NONE)
@@ -46,5 +54,5 @@ export const useServerStartStore = defineStore("serverStart", () => {
     if (mine === asked) state.value = data
   }
 
-  return { state, relevant, canOffer, follow, change }
+  return { state, relevant, canOffer, load, follow, change }
 })

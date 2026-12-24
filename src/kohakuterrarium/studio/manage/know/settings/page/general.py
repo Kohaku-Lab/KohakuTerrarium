@@ -1,5 +1,7 @@
 """Settings of the page itself, and of using KT from other devices."""
 
+from typing import Any
+
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
@@ -9,7 +11,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     on_off,
     setting,
 )
-from kohakuterrarium.studio.manage.know.settings.write import page
+from kohakuterrarium.studio.manage.know.settings.write import page, system
 
 WAYS = {
     "home": "home network",
@@ -69,13 +71,32 @@ def _desktop_values(here: Here) -> list[str]:
     ]
 
 
+def _start(here: Here) -> dict[str, Any]:
+    """The state of the start at login; empty for a KT that no such server runs."""
+    server = here.reach.own_server()
+    now = server.state() if server is not None else {}
+    return now if now.get("supported") else {}
+
+
 def _at_login(here: Here) -> str:
-    start = here.server.get("at_login")
-    if start is None:
-        return NOT_KNOWN
-    if not start["supported"]:
-        return "this account of this system starts nothing at login"
-    return on_off(start["on"]) + (", but it points to nothing" if start["gone"] else "")
+    if not (now := _start(here)):
+        return "not possible in this KT"
+    return on_off(now["on"]) + (", but it points to nothing" if now["gone"] else "")
+
+
+def _about_the_start(here: Here) -> list[str]:
+    now = _start(here)
+    lines = []
+    if now.get("gone"):
+        lines.append(
+            f"{now['gone']} is gone; switched off and on again it is repaired."
+        )
+    if command := now.get("to_outlive_logout"):
+        lines.append(
+            "KT ends when its user logs out of the computer. To keep it running, they "
+            f"type once in a terminal there: {command}"
+        )
+    return lines
 
 
 def _outside(here: Here) -> str:
@@ -168,14 +189,15 @@ ENTRIES = (
     setting(
         "startup",
         "at-login",
-        "Whether the KT server starts by itself when the user logs in to this computer, "
-        "so that Gems and Drives go on after a restart. Off at first.",
+        "Whether the KT server starts by itself when its user logs in to the computer "
+        "it runs on, so that Gems and Drives go on after a restart. Off at first; the "
+        "desktop app has its own in tray.",
         _at_login,
         "serving",
+        more=_about_the_start,
         words=("autostart", "boot", "restart"),
-        there=lambda here: (here.server.get("at_login") or {}).get("supported", False),
-        by_user="The user switches it at the computer: on the page, or in a terminal "
-        "with `kt serve at-login on` and `kt serve at-login off`.",
+        there=lambda here: bool(_start(here)),
+        write=system.AT_LOGIN,
     ),
     setting(
         "remote",

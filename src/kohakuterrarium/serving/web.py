@@ -332,14 +332,6 @@ def worker_join_lines(app) -> list[str]:
     ]
 
 
-def _running_server(options: list[str], lab_token: str | None) -> RunningServer:
-    """This server, for a switch of its start at login."""
-    environment = dict(os.environ)
-    if lab_token:
-        environment["KT_LAB_TOKEN"] = lab_token
-    return RunningServer(config_path(), options, environment)
-
-
 def run_web_server(
     host: str = "127.0.0.1",
     port: int = 8001,
@@ -409,9 +401,8 @@ def run_web_server(
     )
     app.state.bound_host = host
     if not dev:
-        app.state.at_login = _running_server(
-            start_options(host, port, log_level, mode, lab_bind or ""), lab_token
-        )
+        options = start_options(host, port, log_level, mode, lab_bind or "")
+        app.state.at_login = RunningServer(config_path(), options, lab_token or "")
     mark_startup("web_app_created", surface="web")
 
     # The requested port names this server even if the bound port drifts.

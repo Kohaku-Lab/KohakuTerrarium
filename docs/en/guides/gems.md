@@ -113,8 +113,8 @@ Tell it to change a setting, and it does: theme, language, zoom, notifications, 
 default model, the model for compaction, who writes summaries, how long log files stay,
 options of tools and plugins, asking before changes, how many creatures a team may have,
 packages and the libraries they come from, MCP servers, drives, the places for computer
-use, updates, the process the creatures run in, the desktop app, whether messages name the
-open file, the config of your creatures, and a Gem itself. Every open page and ktui follow
+use, updates, the process the creatures run in, whether KT starts when you log in, the
+desktop app, whether messages name the open file, the config of your creatures, and a Gem itself. Every open page and ktui follow
 within seconds; the desktop app takes over its own settings when its window is open. When
 something needs a restart of KT, it says so. It tells you what it was, what
 it is now and how to change it back, and its diary keeps both values. With accounts, it

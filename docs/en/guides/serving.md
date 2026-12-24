@@ -22,7 +22,7 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Start, stop, see the server | | `kt serve start`, `stop`, `restart`, `status` |
 | Choose address and port | | `--host`, `--port` of `kt serve start` and `kt web` |
 | Read its log | A session's **Debug** page | `kt serve logs` |
-| Start it whenever you log in | Settings → **Startup** → **Start at login**, in the browser of the same computer | `kt serve at-login on` |
+| Start it whenever you log in | Settings → **Startup** → **Start at login**, also from a phone | `kt serve at-login on` |
 | Start it with the machine (Linux) | | `kt service install` |
 | Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
 | [Run creatures in a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process separate` |

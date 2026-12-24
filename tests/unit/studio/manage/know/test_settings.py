@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ import kohakuterrarium
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.serving.running_server import RunningServer
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
 from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
@@ -30,6 +32,7 @@ from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, show, visi
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.file.scope import FolderScope
+from tests.helpers.login_starts import use_system
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = FRONTEND / "features/settings/builtinSections.js"
@@ -116,10 +119,21 @@ class _Node:
         return [{"title": "Open door", "meaning": "Close it.", "level": "others"}]
 
 
+@pytest.fixture(autouse=True)
+def starts_at_login(monkeypatch):
+    return use_system(monkeypatch, "darwin")
+
+
 def _here(tmp_path, *, user_id=None, **server):
     folder = tmp_path / "sessions"
     folder.mkdir(exist_ok=True)
-    reach = Reach(session_dir=folder, user_id=user_id, server=lambda: server)
+    own = RunningServer(tmp_path / "home", ["--port", "9000"], "lab-Zebra4711")
+    reach = Reach(
+        session_dir=folder,
+        user_id=user_id,
+        server=lambda: server,
+        own_server=lambda: own,
+    )
     return Here(_Node(), reach)
 
 
@@ -193,7 +207,6 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
         "public-requests",
         "logins",
         "server",
-        "at-login",
     }
 
 
@@ -202,7 +215,6 @@ async def test_what_only_the_server_knows(tmp_path):
         tmp_path,
         runs_host=True,
         address="http://127.0.0.1:9",
-        at_login={"supported": True, "on": True, "gone": ""},
         accounts={
             "on": True,
             "name": "ann",
@@ -229,7 +241,6 @@ async def test_what_only_the_server_knows(tmp_path):
     text = await show(here)
     assert "ann, administrator" in text and "not known" not in text
     assert "this computer and attic; away: cellar" in text
-    assert "Now: on (/?open=settings/startup/at-login)" in text
     assert "open over home network, address http://10.0.0.2:8443" in text
     assert (
         "accounts required (2; new ones: invite), host token set, admin token not"
@@ -392,6 +403,7 @@ CHANGES = {
         {"places": ["linux.docker"], "network": "off"},
         {"places": ["the moon"]},
     ),
+    "at-login": ({"start_at_login": "on"}, {"start_at_login": "perhaps"}),
     "drives": (
         {"name": "goal", "on": "off", "runtime": {"retry": {"max_attempts": 9}}},
         {"name": "goal", "runtime": {"speed": 1}},
@@ -462,6 +474,17 @@ async def test_what_is_in_the_hands_of_the_user_gets_the_way_there(tmp_path):
     # Two groups of one section: it has to say which.
     with pytest.raises(InvalidRequestError, match="look, display"):
         await adjust(here.service, here.reach, {"setting": "appearance"})
+
+
+async def test_a_kt_that_cannot_start_at_login_says_so(tmp_path):
+    """The desktop app starts itself, and ``ktui`` has no server."""
+    here = _here(tmp_path)
+    here = Here(here.service, replace(here.reach, own_server=lambda: None))
+    told = await show(here, "at-login")
+    assert "not possible in this KT" in told and "/?open=" not in told
+    change = {"setting": "at-login", "values": {"start_at_login": "on"}}
+    with pytest.raises(InvalidRequestError, match="setting 'tray'"):
+        await adjust(here.service, here.reach, change)
 
 
 async def test_an_account_changes_what_its_page_changes(tmp_path):

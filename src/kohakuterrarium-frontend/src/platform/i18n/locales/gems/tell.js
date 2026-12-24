@@ -24,6 +24,8 @@ export default {
     "gems.stay.withComputer": "Start KT with the computer",
     "gems.stay.serverHint":
       "KT runs in the background once you log in, so your Gem goes on after a restart.",
+    "gems.stay.serverHintThere":
+      "KT on {computer} starts when its user logs in there, so your Gem goes on after a restart.",
     "gems.stay.withComputerHint": "It starts in the tray, without a window.",
     "gems.tell.quiet": "Quiet hours",
     "gems.tell.quiet_from": "Quiet hours begin",
@@ -91,6 +93,8 @@ export default {
     "gems.stay.askQuit": "KT 會結束，Gem 會睡到你再次打開 KT。要結束嗎？",
     "gems.stay.withComputer": "電腦開機時一起啟動 KT",
     "gems.stay.serverHint": "登入電腦後 KT 就在背景執行，重新開機後 Gem 也會繼續活動。",
+    "gems.stay.serverHintThere":
+      "{computer} 上的 KT 會在它的使用者登入那台電腦時啟動，重新開機後 Gem 也會繼續活動。",
     "gems.stay.withComputerHint": "會在系統匣中啟動，不開視窗。",
     "gems.tell.quiet": "安靜時間",
     "gems.tell.quiet_from": "安靜時間開始",
@@ -156,6 +160,8 @@ export default {
     "gems.stay.askQuit": "KT 会退出，Gem 会睡到你再次打开 KT。要退出吗？",
     "gems.stay.withComputer": "电脑开机时一起启动 KT",
     "gems.stay.serverHint": "登录电脑后 KT 就在后台运行，重启后 Gem 也会继续活动。",
+    "gems.stay.serverHintThere":
+      "{computer} 上的 KT 会在它的用户登录那台电脑时启动，重启后 Gem 也会继续活动。",
     "gems.stay.withComputerHint": "会在托盘中启动，不开窗口。",
     "gems.tell.quiet": "安静时间",
     "gems.tell.quiet_from": "安静时间开始",
@@ -227,6 +233,8 @@ export default {
     "gems.stay.withComputer": "コンピューターと一緒に KT を起動する",
     "gems.stay.serverHint":
       "ログインすると KT がバックグラウンドで動くので、再起動後も Gem は活動を続けます。",
+    "gems.stay.serverHintThere":
+      "{computer} の KT は、そのコンピューターにユーザーがログインすると起動するので、再起動後も Gem は活動を続けます。",
     "gems.stay.withComputerHint": "ウィンドウを開かず、トレイで起動します。",
     "gems.tell.quiet": "通知を控える時間",
     "gems.tell.quiet_from": "控える時間の始まり",
@@ -298,6 +306,8 @@ export default {
     "gems.stay.withComputer": "컴퓨터를 켤 때 KT도 시작",
     "gems.stay.serverHint":
       "로그인하면 KT가 백그라운드에서 실행되어, 다시 시작한 뒤에도 Gem이 계속 활동합니다.",
+    "gems.stay.serverHintThere":
+      "{computer}의 KT는 그 컴퓨터에 사용자가 로그인하면 시작되어, 다시 시작한 뒤에도 Gem이 계속 활동합니다.",
     "gems.stay.withComputerHint": "창을 열지 않고 트레이에서 시작합니다.",
     "gems.tell.quiet": "방해 금지 시간",
     "gems.tell.quiet_from": "방해 금지 시작",
@@ -371,6 +381,8 @@ export default {
     "gems.stay.withComputer": "KT mit dem Computer starten",
     "gems.stay.serverHint":
       "KT läuft im Hintergrund, sobald du dich anmeldest: Dein Gem macht nach einem Neustart weiter.",
+    "gems.stay.serverHintThere":
+      "KT auf {computer} startet, wenn sich sein Benutzer dort anmeldet: Dein Gem macht nach einem Neustart weiter.",
     "gems.stay.withComputerHint": "Es startet im Infobereich, ohne Fenster.",
     "gems.tell.quiet": "Ruhezeit",
     "gems.tell.quiet_from": "Beginn der Ruhezeit",

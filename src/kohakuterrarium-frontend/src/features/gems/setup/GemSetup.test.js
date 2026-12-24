@@ -189,7 +189,14 @@ it("offers to start KT with the computer in the app, and does it only for a Gem 
 })
 
 it("has the server start at login when the user takes that offer", async () => {
-  const off = { supported: true, on: false, gone: "", to_outlive_logout: "", can_switch: true }
+  const off = {
+    supported: true,
+    on: false,
+    gone: "",
+    to_outlive_logout: "",
+    can_switch: true,
+    computer: "tower",
+  }
   // Where it is on already, or cannot be switched, nothing is offered.
   for (const other of [{ on: true }, { can_switch: false }]) {
     setActivePinia(createPinia())
@@ -207,6 +214,8 @@ it("has the server start at login when the user takes that offer", async () => {
   await step(4)
   await flushPromises()
   expect(wrapper.text()).toContain("Notifications need KT to be open")
+  // On a phone it says which computer is meant.
+  expect(wrapper.text()).toContain("KT on tower starts when its user logs in there")
   await part("gem-with-computer").trigger("click")
   expect(http.put).not.toHaveBeenCalled()
   // The Gem lives all the same when the start cannot be switched on.

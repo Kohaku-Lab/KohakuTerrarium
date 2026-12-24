@@ -24,7 +24,7 @@
       </ul>
       <span v-if="!way" :class="HINT">{{ t("gems.tell.whereHint") }}</span>
     </div>
-    <WithComputer v-if="asksForChat && serverStart.canOffer" v-model="withComputer" class="-mt-1.5" :hint="t('gems.stay.serverHint')" />
+    <WithComputer v-if="asksForChat && serverStart.canOffer" v-model="withComputer" class="-mt-1.5" :hint="startHint" />
     <AppStays v-if="way" v-model="withComputer" :way="way" :offers="asksForChat" />
     <slot />
     <div class="flex flex-col gap-1.5">
@@ -68,6 +68,10 @@ const NAME = "flex-1 min-w-0 kt-text-body text-warm-800 dark:text-warm-100"
 const { t } = useI18n()
 const { way } = useStays()
 const serverStart = useServerStartStore()
+const startHint = computed(() => {
+  const { computer } = serverStart.state
+  return computer ? t("gems.stay.serverHintThere", { computer }) : t("gems.stay.serverHint")
+})
 onMounted(() => props.asksForChat && serverStart.follow())
 const hasQuiet = computed(() => draft.value.settings.quiet_from !== draft.value.settings.quiet_to)
 

@@ -1,6 +1,7 @@
 """``/api/app/at-login``: the start at login of the server that is asked."""
 
 import asyncio
+import platform
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +15,8 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.studio.identity.changed import settings_stamp
+from kohakuterrarium.utils.config_dir import config_path
 from tests.helpers.login_starts import SYSTEMS, use_system
 
 URL = "/api/app/at-login"
@@ -23,6 +26,7 @@ NONE = {
     "gone": "",
     "to_outlive_logout": "",
     "can_switch": False,
+    "computer": "",
 }
 
 
@@ -74,7 +78,9 @@ def test_the_page_switches_it_as_the_server_was_started(system, serve, home):
     )
     off = {**NONE, "supported": True, "can_switch": True}
     assert here.get(URL).json() == off
+    before = settings_stamp()
     now = here.put(URL, json={"on": True}).json()
+    assert settings_stamp() != before, "the other open pages do not hear of it"
     assert (now["on"], now["gone"], now["can_switch"]) == (True, "", True)
     assert here.get(URL).json() == now
 
@@ -89,52 +95,58 @@ def test_the_page_switches_it_as_the_server_was_started(system, serve, home):
 
     start.order_file.unlink()
     assert here.get(URL).json()["gone"] == str(start.order_file)
-    # Who is elsewhere sees that it is on, and nothing of this computer.
-    away = _client(here.app, "192.168.1.9").get(URL).json()
-    assert away == {**NONE, "supported": True, "on": True}
     assert here.put(URL, json={"on": False}).json() == off
     assert system.names(start.PREFIX) == []
 
 
 @pytest.mark.parametrize(
     "caller, headers",
-    [
-        ("192.168.1.9", {}),
-        ("127.0.0.1", {"Origin": "https://evil.example"}),
-        ("127.0.0.1", {"X-Forwarded-For": "192.168.1.9"}),
-    ],
+    [("192.168.1.9", {}), ("127.0.0.1", {"X-Forwarded-For": "192.168.1.9"})],
 )
-def test_only_the_computer_itself_switches_it(system, serve, caller, headers):
+def test_who_runs_it_switches_it_from_any_device(system, serve, caller, headers):
+    client = _client(serve(), caller)
+    # Its page names the computer that is meant.
+    off = client.get(URL, headers=headers).json()
+    assert off["can_switch"] and off["computer"] == platform.node()
+    now = client.put(URL, json={"on": True}, headers=headers).json()
+    assert now == {**off, "on": True, "to_outlive_logout": now["to_outlive_logout"]}
+    assert len(system.names(ServerStart.PREFIX)) == 1
+
+
+def test_it_takes_the_admin_token_like_every_setting(system, serve):
     app = serve()
-    # Also where the owner lets everybody in.
-    app.state.auth_config = AuthConfig(refuse_public_without_login=False)
-    client = _client(app, caller)
-    refused = client.put(URL, json={"on": True}, headers=headers)
-    assert refused.status_code == 403
-    assert refused.json()["detail"]["error"] == "only_at_computer"
-    assert client.get(URL, headers=headers).json()["can_switch"] is False
+    app.state.auth_config = AuthConfig(admin_token="a")
+    client = _client(app)
+    # The page offers it, and asks for the token at the change.
+    assert client.get(URL).json()["can_switch"] is True
+    refused = client.put(URL, json={"on": True})
+    assert refused.json()["detail"]["error"] == "admin_required"
     assert system.names(ServerStart.PREFIX) == []
+    admin = {"X-Admin-Token": "a"}
+    assert client.put(URL, json={"on": True}, headers=admin).json()["on"] is True
 
 
 def test_an_ordinary_account_only_sees_it(system, serve):
     app = serve()
     app.state.auth_config = AuthConfig(multi_user="required")
     ensure_migrated()
-    seen = {}
+    clients = {}
     with connection() as conn:
         for role in ("admin", "user"):
             create_user(conn, role, "pass-word-1", role=role, bcrypt_rounds=4)
-    for role in ("user", "admin"):
-        client = _client(app)
-        assert client.get(URL).status_code == 401
+    for role in ("admin", "user"):
+        clients[role] = _client(app, "192.168.1.9")
+        assert clients[role].get(URL).status_code == 401
         login = {"username": role, "password": "pass-word-1"}
-        assert client.post("/api/auth/login", json=login).status_code == 200
-        seen[role] = client.get(URL).json()["can_switch"]
-        seen[role, "put"] = client.put(URL, json={"on": True}).status_code
-    assert seen == {"user": False, ("user", "put"): 403} | {
-        "admin": True,
-        ("admin", "put"): 200,
-    }
+        assert clients[role].post("/api/auth/login", json=login).status_code == 200
+    assert clients["admin"].put(URL, json={"on": True}).json()["on"] is True
+    ServerStart(config_path()).order_file.unlink()
+    assert clients["admin"].get(URL).json()["gone"]
+    # Nothing of the computer: neither its name nor its files.
+    seen = clients["user"].get(URL).json()
+    assert seen == {**NONE, "supported": True, "on": True}
+    assert clients["user"].put(URL, json={"on": False}).status_code == 403
+    assert len(system.names(ServerStart.PREFIX)) == 1
 
 
 def test_a_server_that_cannot_start_so_offers_nothing(system, serve, monkeypatch):

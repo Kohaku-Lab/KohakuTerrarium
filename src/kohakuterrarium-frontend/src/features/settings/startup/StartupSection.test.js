@@ -3,7 +3,8 @@ import ElementPlus, { ElMessage } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const { http, desktop } = vi.hoisted(() => ({
+const { http, desktop, changed } = vi.hoisted(() => ({
+  changed: {},
   http: { get: vi.fn(), put: vi.fn() },
   desktop: { is: false },
 }))
@@ -13,6 +14,10 @@ vi.mock("@/platform/desktop/hostBridge", async (original) => ({
   hasDesktopHost: () => desktop.is,
 }))
 
+vi.mock("@/platform/ws/serverChanges/useServerChanged", () => ({
+  useServerChanged: (kinds, reload) => kinds.forEach((kind) => (changed[kind] = reload)),
+}))
+
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import StartupSection from "@/features/settings/startup/StartupSection.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
@@ -20,7 +25,14 @@ import { visibleSettingsSections } from "@/features/settings/store/settingsSecti
 import { useHostsStore } from "@/platform/hosts/hosts"
 import "@/platform/i18n/settingsTexts"
 
-const OFF = { supported: true, on: false, gone: "", to_outlive_logout: "", can_switch: true }
+const OFF = {
+  supported: true,
+  on: false,
+  gone: "",
+  to_outlive_logout: "",
+  can_switch: true,
+  computer: "",
+}
 let wrapper
 const offered = () => visibleSettingsSections().some((section) => section.id === "startup")
 const part = (name) => wrapper.find(`[data-test="${name}"]`)
@@ -65,7 +77,21 @@ it("stays as it was when it could not be switched", async () => {
   expect(part("server-at-login").classes()).not.toContain("is-checked")
 })
 
-it.each([true, false])("shows a phone or another account the state alone (on: %s)", async (on) => {
+it("names the computer of KT where the page is on another one", async () => {
+  await open({ ...OFF, computer: "tower" })
+  expect(wrapper.text()).toContain("KT on tower starts when its user logs in there")
+  expect(part("server-at-login").exists()).toBe(true)
+})
+
+it("follows when a Gem or another page switches it", async () => {
+  await open(OFF)
+  http.get.mockResolvedValue({ data: { ...OFF, on: true } })
+  changed.settings()
+  await flushPromises()
+  expect(part("server-at-login").classes()).toContain("is-checked")
+})
+
+it.each([true, false])("shows an ordinary account the state alone (on: %s)", async (on) => {
   await open({ ...OFF, on, can_switch: false })
   expect(part("server-at-login").exists()).toBe(false)
   expect(part("server-at-login-state").text()).toBe(on ? "On" : "Off")

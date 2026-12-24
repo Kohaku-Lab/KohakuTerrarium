@@ -2,14 +2,17 @@
 
 import os
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.serving.at_login.entries import SERVER_PREFIX
+from kohakuterrarium.serving.at_login.keeper import ORDER
 from kohakuterrarium.serving.at_login.worker import (
     LoginStart,
     plain_program,
     start_order,
 )
+from kohakuterrarium.utils.config_dir import config_path
 
 RUN_COMMAND = "__serve-at-login"
 # What tells a server where its files are and who may reach it.
@@ -65,8 +68,13 @@ class ServerStart(LoginStart):
         return command[at:]
 
 
+def order_path() -> Path:
+    """The file that is there while the server of this config folder starts at login."""
+    return config_path() / ServerStart.FOLDER / ORDER
+
+
 def _whole(path: str) -> str:
     return os.path.abspath(os.path.expanduser(path))
 
 
-__all__ = ["RUN_COMMAND", "ServerStart"]
+__all__ = ["RUN_COMMAND", "ServerStart", "order_path"]

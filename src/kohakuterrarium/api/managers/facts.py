@@ -43,8 +43,6 @@ def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
     bound = getattr(state, "bound_host", "")
     users = users_of(config)
     facts["address"] = _address(bound, own_port())
-    server = getattr(state, "at_login", None)
-    facts["at_login"] = server.state() if server is not None else None
     facts["accounts"] |= {
         "mode": config.multi_user,
         "registration": config.registration,
