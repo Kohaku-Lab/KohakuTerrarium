@@ -29,7 +29,6 @@ from kohakuterrarium.terrarium.drive.manager.admit import (
     recovery_admission_version,
 )
 from kohakuterrarium.terrarium.drive.manager.readiness import (
-    _LIVE_DELIVERY_STATES,
     _PENDING_DELIVERY_STATES,
     ReadinessOutcome,
 )
@@ -53,6 +52,7 @@ from kohakuterrarium.terrarium.drive.repository.repository import (
     new_outbox,
 )
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
+from kohakuterrarium.terrarium.drive.standing import LIVE_DELIVERY_STATES
 
 
 class DriveManagerReconcileMixin:
@@ -326,7 +326,7 @@ class DriveManagerReconcileMixin:
         ):
             return False
         if any(
-            d.state in _LIVE_DELIVERY_STATES and d.delivery_id not in superseding
+            d.state in LIVE_DELIVERY_STATES and d.delivery_id not in superseding
             for d in deliveries
         ):
             return False

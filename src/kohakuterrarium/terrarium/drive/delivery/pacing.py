@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.models import DriveDelivery
+from kohakuterrarium.terrarium.drive.standing import last_line
 
 # The tools that only handle drives; they are no work on one.
 DRIVE_TOOLS = ("drive_", "group_drive")
@@ -21,7 +22,8 @@ _CALLS = frozenset({"tool_start", "subagent_start"})
 
 
 def work_of(result: Any) -> dict[str, Any]:
-    """The calls and seconds of a finished turn, and whether it was ``idle``."""
+    """The calls and seconds of a finished turn, what it said last, and whether it was
+    ``idle``."""
     names = [
         str((call.metadata or {}).get("tool_name") or "")
         for call in getattr(result, "activities", None) or ()
@@ -33,6 +35,7 @@ def work_of(result: Any) -> dict[str, Any]:
         "tool_calls": len(names),
         "took_s": float(getattr(result, "duration_s", 0) or 0),
         "idle": not worked and len(said) < SHORT_ANSWER,
+        "said": last_line(said),
     }
 
 

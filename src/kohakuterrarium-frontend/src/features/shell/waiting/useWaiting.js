@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
-import { isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
+import { driveKey, isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
 import {
   askingTargets,
   followedScopes,
@@ -115,6 +115,11 @@ function create() {
   const beside = ({ sessionId, scope }) =>
     !tabs.showsSession(scope) && !tabs.showsSession(sessionId)
   const elsewhere = computed(() => all.value.filter((item) => isPatient(item) || beside(item)))
+  /** The user decided about the drive `id` here: no older list brings it back. */
+  function decided(id) {
+    settled.set(driveKey(id), Date.now() + FETCH_MS)
+    setTimeout(() => conversations.fetchAll(), FETCH_MS)
+  }
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
   // An answered question leaves the server's list only at its next read.
@@ -208,6 +213,7 @@ function create() {
     finished,
     sessionName,
     answer,
+    decided,
     decline,
     show,
     stop,

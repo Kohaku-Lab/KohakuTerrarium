@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.history.inbound import RESTARTED, as_shown
@@ -208,21 +210,56 @@ def test_read_killed_jobs_scopes_to_the_dead_boot(tmp_path, monkeypatch):
     }
 
 
-def test_read_killed_jobs_without_a_hosting_mark_uses_the_last_turn(tmp_path):
-    path = tmp_path / "legacy.kohakutr"
+@pytest.mark.parametrize("server_before", [False, True])
+def test_the_jobs_of_a_killed_terminal_are_those_since_it_began(
+    tmp_path, monkeypatch, server_before
+):
+    path = tmp_path / "terminal.kohakutr"
     store = SessionStore(str(path))
     store.init_meta("l", "agent", "", ".", ["a", "b"])
-    store.append_event("a", "tool_call", {"name": "bash", "call_id": "old", "ts": 50})
-    store.append_event("a", "tool_call", {"name": "bash", "call_id": "new", "ts": 150})
-    store.append_event(
-        "b", "tool_call", {"name": "bash", "call_id": "unknown", "ts": 150}
-    )
-    rs.write_run(store, "a", rs.IDLE, now=100.0)
-    store.state["run:a"] = {**rs.read_run(store, "a"), "started_at": 100.0}
+    if server_before:
+        monkeypatch.setattr(rs.time, "time", lambda: 90.0)
+        rs.set_lifecycle(store, live=True)
+        rs.mark_shutdown(store)
+        rs.thaw(store)
+        monkeypatch.undo()
+    monkeypatch.setattr(rs, "BOOT_AT", 100.0)
+    rs.write_run(store, "a", rs.STARTED, now=300.0)
+    for agent, job, ts in (("a", "old", 50), ("a", "first turn", 150), ("b", "x", 95)):
+        store.append_event(
+            agent, "tool_call", {"name": "bash", "call_id": job, "ts": ts}
+        )
+    stopped = {"name": "bash", "call_id": "stopped by the user", "ts": 160}
+    store.append_event("a", "tool_call", stopped)
+    store.append_event("a", "tool_result", {**stopped, "cancelled": True, "ts": 170})
     store.close(update_status=False)
-    assert {
-        a: [j["job_id"] for j in js] for a, js in read_killed_jobs(path).items()
-    } == {"a": ["new"]}
+    lost = {a: [j["job_id"] for j in js] for a, js in read_killed_jobs(path).items()}
+    assert lost.pop("a") == ["first turn"]
+    assert lost == ({"b": ["x"]} if server_before else {})
+
+
+async def test_who_opens_a_session_has_its_lost_jobs_told_with_the_next_message(
+    scripted, creature_dir, tmp_path
+):
+    path = tmp_path / "s.kohakutr"
+    lost = {"jobs": {"keep": [_job("bg")]}, "nudge": False}
+    async with Terrarium() as engine:
+        keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
+        await engine.attach_session(keep.graph_id, path)
+        await apply_run_classes(engine, keep.graph_id, {}, **lost)
+        await asyncio.sleep(0.05)
+        assert _user_messages(keep) == []
+    assert read_killed_jobs(path) == {}
+
+    # It was closed again before anybody wrote.
+    engine = await Terrarium.resume(str(path))
+    async with engine:
+        (keep,) = engine.list_creatures()
+        for text in ("hello", "and now?"):
+            await keep.run(text, timeout=20)
+        first, second = keep.agent.llm.call_log
+        assert str(first[-1]["content"]).count("job bg") == 1
+        assert "job bg" not in str(second[-1]["content"])
 
 
 def test_nudge_text_names_the_cut_off_turn_and_each_killed_job():

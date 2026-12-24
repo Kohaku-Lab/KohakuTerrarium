@@ -10,8 +10,8 @@ from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 
 class TestBudgetAlarmInjection:
     async def test_inserts_alarms_after_all_leading_system_messages(self):
-        plugin = BudgetPlugin()
-        plugin._pending = [("turn", AlarmState.SOFT)]
+        plugin = BudgetPlugin(turn_budget=[1, 9])
+        await plugin.post_llm_call([], "", {})
         messages = [
             {"role": "system", "content": "framework"},
             {"role": "system", "content": "creature"},
@@ -27,9 +27,9 @@ class TestBudgetAlarmInjection:
             "user",
         ]
         assert result[:2] == messages[:2]
-        assert result[2]["content"].startswith("[budget soft]")
+        assert result[2]["content"].startswith("[budget] 1 of 9 ")
         assert result[3:] == messages[2:]
-        assert plugin._pending == []
+        assert await plugin.pre_llm_call(messages) is None
 
 
 class TestBudgetReconfigure:
@@ -70,7 +70,7 @@ class TestBudgetReconfigure:
         plugin.set_options({"turn_budget": {"hard": 1}})
         messages = await plugin.pre_llm_call([])
         assert len(messages) == 1
-        assert "[budget hard]" in messages[0]["content"]
+        assert "tools have stopped" in messages[0]["content"]
         assert plugin.budgets.turn.pending_transitions == []
         assert await plugin.pre_llm_call([]) is None
 
