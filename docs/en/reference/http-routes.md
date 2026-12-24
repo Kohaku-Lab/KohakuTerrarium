@@ -273,7 +273,9 @@ server shows the types.
 | `GET /api/symbionts` | Those with a key, those that left, and the invitations still open. |  |
 | `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at}` |
 | `DELETE /api/symbionts/{symbiont_id}` | Take back an invitation or a key; its timeline is kept. |  |
+| `GET /api/symbionts/{symbiont_id}/files/{path}` | The copy of a file it showed with a question. |  |
 | `POST /api/symbionts/{symbiont_id}/messages` | Words of the user; they wake it if it waits, else it reads them later. | `{text*}` |
+| `POST /api/symbionts/{symbiont_id}/questions/{question}` | The answer of the user to one version of a question it put. | `{action*, values}` |
 | `POST /api/symbionts/{symbiont_id}/read` |  | `{seq*}` |
 | `DELETE /api/symbionts/{symbiont_id}/record` | Delete the timeline and the list of one that has left. |  |
 | `GET /api/symbionts/{symbiont_id}/timeline` |  | `?limit, before` |
