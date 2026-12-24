@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.db import connection, ensure_migrated
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.namespace import shared_session_dir
 from kohakuterrarium.api.auth.users import list_users
+from kohakuterrarium.utils.config_dir import with_home
 
 #: Makes an administrator on the computer that runs the server.
 COMMAND = "kt admin users add NAME --role admin"
@@ -58,7 +59,7 @@ class MissingAdmin:
 
     def command(self) -> str:
         """How to make one here; empty when none is missing (requires blocking)."""
-        return COMMAND if needs_admin(self._state.auth_config) else ""
+        return with_home(COMMAND) if needs_admin(self._state.auth_config) else ""
 
     def look(self) -> None:
         """Look again whether there is one now (requires blocking)."""

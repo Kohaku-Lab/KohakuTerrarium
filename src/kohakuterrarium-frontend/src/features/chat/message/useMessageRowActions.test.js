@@ -422,25 +422,26 @@ describe("useMessageRowActions order-preserving save", () => {
     expect(source[1].text).toBe("hello")
   })
 
-  it("fits a photo over the limit into the edited message, unless the edit has ended", async () => {
+  it.each([
+    ["added", {}, -1],
+    ["put in the place of a picture", { editTarget: "0" }, 0],
+  ])("fits a photo over the limit that is %s", async (_, dataset, place) => {
+    const editMessage = vi.fn(async () => ({ ok: true }))
     const message = partsMessage(originalParts)
-    const { api } = mountActions({ message, messagesByTab: { main: [message] } })
+    const { api } = mountActions({ message, editMessage, messagesByTab: { main: [message] } })
     const photo = new File(["x"], "photo.jpg", { type: "image/jpeg" })
     Object.defineProperty(photo, "size", { value: 9e6 })
     const small = new File(["s"], "photo.jpg", { type: "image/jpeg" })
     fitPicture.mockResolvedValue(small)
 
     api.startEdit()
-    const before = api.editAttachments.value.length
-    await api.onEditFileChange({ target: { files: [photo] } }, "image")
-    expect(api.editAttachments.value.at(-1)).toMatchObject({ name: "photo.jpg", kind: "image" })
-    expect(api.editAttachments.value.at(-1).file.size).toBe(1)
-
-    const late = api.onEditFileChange({ target: { files: [photo] } }, "image")
-    api.cancelEdit()
-    await late
-    api.startEdit()
-    expect(api.editAttachments.value).toHaveLength(before)
+    await api.onEditFileChange({ target: { files: [photo], dataset } }, "image")
+    await api.confirmEdit()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(editMessage.mock.calls[0][1].at(place)).toMatchObject({
+      type: "image_url",
+      image_url: { url: `data:image/jpeg;base64,${btoa("s")}` },
+    })
   })
 
   it("deletes/replaces by original occurrence and appends new attachments at the end", async () => {
@@ -455,7 +456,7 @@ describe("useMessageRowActions order-preserving save", () => {
     api.replaceEditAttachment(0, replacement, "image")
     const extra = new File(["TAIL"], "extra.txt", { type: "text/plain" })
     Object.defineProperty(extra, "size", { value: 4 })
-    api.onEditFileChange({ target: { files: [extra], value: "x" } }, "file")
+    await api.onEditFileChange({ target: { files: [extra], value: "x" } }, "file")
     await api.confirmEdit()
     const payload = editMessage.mock.calls[0][1]
     expect(payload.map((part) => part.type)).toEqual([

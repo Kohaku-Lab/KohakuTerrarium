@@ -3,10 +3,11 @@
     <div class="flex items-center gap-1 h-9 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
       <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded text-xs flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
       <span class="flex-1" />
+      <TextSizeButton class="w-7 h-7 rounded text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :place="PLACES[tab]" />
       <button class="i-carbon-close text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('graph.dock.close')" data-test="graph-opened-close" @click="view.closeNode(nodeId)" />
     </div>
     <NodeChat v-if="chatShown" v-show="tab === 'chat'" class="flex-1 min-h-0" :session-id="item.sessionId" :creature="kind === 'creature' ? item : null" :channel="kind === 'channel' ? item : null" :sample="view.isSample" :box="view.opened[nodeId]" />
-    <div v-if="tab === 'details'" class="flex-1 min-h-0 overflow-y-auto p-3" @click.capture="before = view.selection" @click="onDetails">
+    <div v-if="tab === 'details'" v-text-place="PLACES.details" class="flex-1 min-h-0 overflow-y-auto p-3" :style="textZoom(PLACES.details)" @click.capture="before = view.selection" @click="onDetails">
       <ConfirmCard v-if="request" :key="request.title" class="mb-3" :request="request" @cancel="ask(null)" @done="ask(null)" />
       <CreatureDetails v-if="kind === 'creature'" :view="view" :actions="actions" :creature="item" @open-chat="show('chat')" @confirm="ask" />
       <ChannelDetails v-else :view="view" :actions="actions" :channel="item" @open-chat="show('chat')" @confirm="ask" />
@@ -19,12 +20,16 @@
 <script setup>
 import { computed, inject, ref, watch } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
 import NodeChat from "@/features/graph/canvas/opened/NodeChat.vue"
 import ChannelDetails from "@/features/graph/details/ChannelDetails.vue"
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import CreatureDetails from "@/features/graph/details/CreatureDetails.vue"
 import { useI18n } from "@/platform/i18n/i18n"
+import { textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /** What an opened node holds below its head: its conversation, and its details as a second tab. */
 const props = defineProps({
@@ -37,6 +42,9 @@ const TABS = [
   { id: "chat", icon: "i-carbon-chat" },
   { id: "details", icon: "i-carbon-information" },
 ]
+
+/** The places whose text sizes the tabs have (`platform/textSize/places.js`). */
+const PLACES = { chat: "graphChat", details: "graphDetails" }
 
 const { t } = useI18n()
 const { view, actions, asked, goTo } = inject("ktGraphParts")
@@ -61,14 +69,8 @@ function startSizing(event) {
   const card = node.getBoundingClientRect()
   const zoom = card.width / node.offsetWidth
   const from = { x: event.clientX, y: event.clientY }
-  const move = (e) => view.sizeNode(props.nodeId, { width: (card.width + e.clientX - from.x) / zoom, height: (card.height + e.clientY - from.y) / zoom })
-  const up = () => {
-    window.removeEventListener("pointermove", move)
-    window.removeEventListener("pointerup", up)
-    window.removeEventListener("pointercancel", up)
-  }
-  window.addEventListener("pointermove", move)
-  window.addEventListener("pointerup", up)
-  window.addEventListener("pointercancel", up)
+  holdPointer(event, {
+    move: (e) => view.sizeNode(props.nodeId, { width: (card.width + e.clientX - from.x) / zoom, height: (card.height + e.clientY - from.y) / zoom }),
+  })
 }
 </script>

@@ -1,7 +1,7 @@
 <template>
   <div class="kt-graph-chat" data-test="graph-node-chat" @focusin="focused = true" @focusout="focused = false">
     <p v-if="sample" class="kt-graph-chat-note">{{ t("graph.chat.sample") }}</p>
-    <ChatColumn v-else-if="instance && tab" :tab="tab" :strip="false" narrow :figure-size="figurePx" />
+    <ChatColumn v-else-if="instance && tab" :tab="tab" text-place="graphChat" :strip="false" narrow :figure-size="figurePx" />
     <p v-else class="kt-graph-chat-note">{{ loading ? t("graph.chat.loading") : t("graph.chat.unavailable") }}</p>
   </div>
 </template>

@@ -81,7 +81,7 @@ activity and session records a normal turn produces.
 | `async steer(inputs)` | `steer` | input that arrives while a turn runs; a user's message begins with KT's note that the current task still stands |
 | `async interrupt_turn()` | `interrupt` | the user interrupts the running turn |
 | `harness_state() -> dict` | `resume` | after every turn and on stop; saved in the session |
-| `async restore_harness(state)` | `resume` | before the first turn of a resumed session |
+| `async restore_harness(state)` | `resume` | before the first turn of a resumed session, on the machine that saved the state; raises when it cannot go on with it |
 | `async set_model(model, options)` | `model` | before the next turn after a model switch |
 | `async system_prompt_changed(prompt)` | `system_prompt` | the prompt from `host.system_prompt()` changed |
 
@@ -110,7 +110,7 @@ part of KT keeps working unchanged.
 | `plugin_hooks` | `host.pre_tool_hook()` for harness built-in tools | built-ins get no KT plugin verdict (KT tools run through `execute_tool` always run the plugin chain) |
 | `approvals` | `host.request_approval()` | no approval round-trips |
 | `interrupt` | `interrupt_turn()` asks the harness to stop | interrupt only marks the turn and cancels the KT tool calls it awaits; the turn ends when the harness ends |
-| `resume` | harness state saved and restored | a resumed session starts a fresh harness; the session history is still shown |
+| `resume` | harness state saved and restored; on another machine, or when `restore_harness` raises, a new conversation begins and the chat says so (`resumes_anywhere = True` on the class: the state is valid on every machine) | a resumed session starts a fresh harness; the session history is still shown |
 | `model` | an allowed switch goes to `set_model()` | model switch is refused with a clear message |
 | `usage` | `host.emit_usage()` updates tokens, context fill and, with `cost_usd`, the dollars the agent reports | no usage updates |
 | `activity` | `host.emit_activity()` shows built-in tool calls | built-in tool calls are not shown |

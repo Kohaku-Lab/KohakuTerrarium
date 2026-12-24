@@ -1,6 +1,12 @@
 import { webSearchPresentation } from "./searchPresentation"
 import { messages } from "@/platform/i18n/locales"
 
+/** What is said of a value that cannot be used, by the code the server gives. */
+const UNAVAILABLE = {
+  deepseek_key: "settings.moduleForm.deepseekUnavailable",
+  codex_login: "settings.moduleForm.codexUnavailable",
+}
+
 function translated(t, key, fallback) {
   const value = t(key)
   return value === key ? fallback : value
@@ -25,14 +31,11 @@ export function moduleSearchText(module) {
 export function modulePresentation(module, values, t) {
   const prefix = `settings.moduleInfo.${module.type}.${module.name}`
   const known = translated(t, prefix, null) !== null
-  const reason = (message) => {
-    if (message === "DeepSeek API key is not configured. Run: kt config key set deepseek") {
-      return t("settings.moduleForm.deepseekUnavailable", { command: "kt config key set deepseek" })
-    }
-    if (message === "Codex subscription is not connected. Run: kt login codex") {
-      return t("settings.moduleForm.codexUnavailable", { command: "kt login codex" })
-    }
-    return message
+  const reason = (message, why) => {
+    const text = why && UNAVAILABLE[why.code]
+    if (!text) return message
+    const said = t(text, { command: why.command })
+    return why.folder ? `${said}\n${t("hosts.ownHome")}` : said
   }
   const fields = Object.fromEntries(
     Object.entries(module.schema || {}).map(([key, rawSpec]) => {
@@ -63,7 +66,7 @@ export function modulePresentation(module, values, t) {
           disabledValues: Object.fromEntries(
             Object.entries(spec.disabled_values || {}).map(([value, message]) => [
               value,
-              known ? reason(message) : message,
+              known ? reason(message, spec.disabled_reasons?.[value]) : message,
             ]),
           ),
         },

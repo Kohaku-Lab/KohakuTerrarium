@@ -29,7 +29,7 @@
       <div v-if="access.isOpen('screen')" class="flex flex-wrap justify-center gap-2">
         <KButton v-if="link === 'open' && !screen?.running" size="sm" :disabled="starting" data-action="start" @click="start">{{ t("side.screen.start") }}</KButton>
         <KButton v-if="mayChoose && (link === 'none' || error)" size="sm" :variant="link === 'none' ? 'primary' : 'secondary'" data-action="settings" @click="openSettingsSection('computer')">{{ t("side.screen.settings") }}</KButton>
-        <KButton v-if="path && (link === 'none' || link === 'closed')" size="sm" data-action="again" @click="connect">{{ t("side.screen.again") }}</KButton>
+        <KButton v-if="path && (link === 'none' || link === 'closed')" size="sm" icon="i-carbon-renew" data-action="again" @click="connect">{{ t("side.screen.again") }}</KButton>
       </div>
     </div>
   </div>

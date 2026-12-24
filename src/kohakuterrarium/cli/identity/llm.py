@@ -36,6 +36,7 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     split_identifier,
 )
 from kohakuterrarium.studio.identity.settings import config_paths
+from kohakuterrarium.utils.config_dir import to_run
 
 
 def list_cli(include_builtins: bool = False) -> int:
@@ -54,7 +55,7 @@ def list_cli(include_builtins: bool = False) -> int:
         _print_models(entries)
     else:
         print(say("No provider is set up yet, so no model can be used."))
-        print(say("Set one up: {command}", command="kt login"))
+        print(say("Set one up: {command}", command=to_run("kt login")))
     print()
     if not include_builtins:
         command = "kt model list --all"

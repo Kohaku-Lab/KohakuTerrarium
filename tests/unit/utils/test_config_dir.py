@@ -14,6 +14,8 @@ from kohakuterrarium.utils.config_dir import (
     config_path,
     config_subdir,
     saved_sessions_dir,
+    speaks_from,
+    to_run,
 )
 
 
@@ -125,3 +127,24 @@ class TestSavedSessionsDir:
         for named in (str(tmp_path / "s"), (tmp_path / "s").as_uri()):
             monkeypatch.setenv("KT_SESSION_DIR", named)
             assert saved_sessions_dir() == tmp_path / "s"
+
+
+@pytest.mark.parametrize(
+    "place, own, usual",
+    [
+        ("terminal", "'kt login x --home-dir {home}'", "'kt login x'"),
+        ("server", "'kt login x --home-dir FOLDER' (For FOLDER", "'kt login x'"),
+        ("worker", "'kt login x'", "'kt login x'"),
+    ],
+)
+def test_a_command_in_a_message(tmp_path, monkeypatch, place, own, usual):
+    """The path is for the terminal; a worker knows nothing of the folder of its host."""
+    undo = speaks_from(place) if place != "terminal" else lambda: None
+    try:
+        assert to_run("kt login x", "'") == usual
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "own"))
+        said = to_run("kt login x", "'")
+    finally:
+        undo()
+    assert said.startswith(own.format(home=tmp_path / "own"))
+    assert (str(tmp_path) in said) is (place == "terminal")

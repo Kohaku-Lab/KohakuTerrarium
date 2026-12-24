@@ -12,6 +12,7 @@ from kohakuterrarium.laboratory.node.apart.order import NodeOrder
 from kohakuterrarium.laboratory.node.apart.process import VENV_LAUNCHER
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.node.run import run_node
+from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -84,6 +85,7 @@ def main() -> int:
     order, pipe = taken
     run_state.BOOT_ID = order.boot_id
     run_state.SERVER_KEY = order.server_key
+    speaks_from("server")
     set_process_name(order.process_name)
     configure_utf8_stdio(log=True)
     enable_file_logging(order.log_name)

@@ -195,6 +195,7 @@ class ExternalTurnMixin:
         await self._apply_pending_model()
         if not inputs or self._interrupt_requested:
             return
+        self._tell_new_conversation()
         self._external_turn_active = True
         if self.supports("steer"):
             self._steer_task = asyncio.create_task(self._steer_loop())

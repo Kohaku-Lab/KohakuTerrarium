@@ -111,9 +111,9 @@ class TestCreateToolBuiltin:
         assert tool.config.timeout == 30.0
 
     def test_lenient_web_search_keeps_unavailable_config_editable(self, monkeypatch):
-        from kohakuterrarium.builtins.tools.web import search as web_search
+        from kohakuterrarium.builtins.tools.web import missing
 
-        monkeypatch.setattr(web_search, "has_api_key", lambda provider: False)
+        monkeypatch.setattr(missing, "has_api_key", lambda provider: False)
         cfg = ToolConfigItem(
             name="web_search",
             type="builtin",
@@ -413,10 +413,10 @@ class TestStrictMode:
             create_tool(cfg, loader=None, strict=True)
 
     def test_deepseek_search_without_key_raises(self, monkeypatch):
-        from kohakuterrarium.builtins.tools.web import search as web_search
+        from kohakuterrarium.builtins.tools.web import missing
         from kohakuterrarium.errors import ConfigError
 
-        monkeypatch.setattr(web_search, "has_api_key", lambda provider: False)
+        monkeypatch.setattr(missing, "has_api_key", lambda provider: False)
         cfg = ToolConfigItem(
             name="web_search",
             type="builtin",

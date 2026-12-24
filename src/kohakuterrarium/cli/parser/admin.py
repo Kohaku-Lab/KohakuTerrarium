@@ -2,6 +2,8 @@
 
 import argparse
 
+from kohakuterrarium.cli.parser.base import add_home_dir
+
 
 def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
     """Mount the ``kt admin`` parser tree."""
@@ -151,6 +153,7 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Print what would be moved without touching the filesystem",
     )
+    add_home_dir(admin)
 
 
 def _add_kind_arguments(parser: argparse.ArgumentParser) -> None:

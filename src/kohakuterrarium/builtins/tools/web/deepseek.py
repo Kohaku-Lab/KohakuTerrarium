@@ -7,6 +7,7 @@ import time
 from typing import Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY
 from kohakuterrarium.builtins.tools.web.search_types import SearchResponse
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.utils.deferred import deferred_module
@@ -157,9 +158,7 @@ class DeepSeekWebClient:
     async def _request(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
         key = get_api_key("deepseek")
         if not key:
-            raise DeepSeekWebError(
-                "DeepSeek API key is not configured. Run: kt config key set deepseek"
-            )
+            raise DeepSeekWebError(str(DEEPSEEK_KEY))
         try:
             return await asyncio.wait_for(
                 self._attempts(endpoint, payload, key), REQUEST_TIMEOUT

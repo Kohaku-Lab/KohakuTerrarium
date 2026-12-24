@@ -65,6 +65,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
 )
 from kohakuterrarium.llm.responses.tools import function_tool, prepare_request_tools
 from kohakuterrarium.modules.tool.request_replay import tool_request_replay
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -74,7 +75,10 @@ httpx = deferred_module("httpx")
 AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
-SIGN_IN_HINT = "Sign in with 'kt login codex' or in the web UI's settings."
+
+def _sign_in_hint() -> str:
+    command = to_run("kt login codex", "'")
+    return f"Sign in with {command} or in the web UI's settings."
 
 
 class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
@@ -150,7 +154,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         """Raise :class:`LLMNotConfiguredError` when nobody is signed in."""
         if not self._api_key and CodexTokens.load() is None:
             raise LLMNotConfiguredError(
-                f"Not signed in to Codex. {SIGN_IN_HINT}{unread_hint('codex')}"
+                f"Not signed in to Codex. {_sign_in_hint()}{unread_hint('codex')}"
             )
 
     async def ensure_authenticated(self) -> None:
@@ -175,7 +179,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                 self._tokens = None
                 raise LLMNotConfiguredError(
                     f"The Codex sign-in has expired and could not be renewed ({e}). "
-                    f"{SIGN_IN_HINT}"
+                    f"{_sign_in_hint()}"
                 ) from e
 
         self._rebuild_client()

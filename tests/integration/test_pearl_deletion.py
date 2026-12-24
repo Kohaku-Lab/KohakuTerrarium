@@ -717,7 +717,10 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
             creature.agent.waiting_slip("canvas", pearl_id)
             for pearl_id in found["deleted"]
         ]
-        assert ["Kept" in slip.text for slip in waiting if slip] == [True]
+        # It had not heard of the first deletion yet, so that news moved along with it.
+        told = [slip.text for slip in waiting if slip]
+        assert len(told) == 2
+        assert all(any(name in text for text in told) for name in ("Old", "Kept"))
         await one.service.make_pearl(
             creature.creature_id, kind="doc", title="Later", content="Later"
         )

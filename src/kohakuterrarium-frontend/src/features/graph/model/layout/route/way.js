@@ -8,8 +8,12 @@ export const STUB = 22
 export const LANE = 10
 const LEAST = 12
 const LANES = 4
-const CLEAR = 16
+export const CLEAR = 16
+/** Too near a node: for the stretch at a port, which stays where it is, and for one between two bends (see `setFree`). */
 const NEXT_TO = 14
+const NEXT_TO_INNER = 7
+/** Two lines this near read as one. */
+const AS_ONE = 5
 const BESIDE = 5
 export const INSIDE = 3
 const HIT = 100000
@@ -17,15 +21,23 @@ const CLOSE = 600
 const TOUCHING = 3000
 const BEND = 24
 const CROSSING = 160
-const SHARED = 4
+/** To lie on another line, which is set apart from it afterwards. */
+const SHARED = 160
+/** To go back on the way to a port that lies ahead, or past the height of both ends. */
+const WINDING = 300
+/** To turn a second time on the way to a port that lies ahead. */
+const STAIR = 150
 const ALONG_FRAME = 20
 const TOGETHER = 0.95
 const OVER_TITLE = 12000
 const SAME = 1e-6
-
+/** A free space narrower than `ROOMY` between two nodes costs `NARROW` for each px it lacks. */
+const ROOMY = 60
+const NARROW = 1
 export const near = (a, b) => Math.abs(a - b) < 0.5
 
-function tidy(points) {
+/** The same line without points that make no bend. */
+export function tidy(points) {
   const out = []
   for (const p of points) {
     const last = out[out.length - 1]
@@ -103,9 +115,9 @@ function bundleOf(lanes) {
   }
 }
 
-const turn = ({ x, y }) => ({ x: y, y: x })
-const turnBox = (b) => ({ ...b, x: b.y, y: b.x, width: b.height, height: b.width })
-const turnLane = (l) => ({ ...l, flat: !l.flat })
+export const turn = ({ x, y }) => ({ x: y, y: x })
+export const turnBox = (b) => ({ ...b, x: b.y, y: b.x, width: b.height, height: b.width })
+export const turnLane = (l) => ({ ...l, flat: !l.flat })
 const NOTHING = Object.freeze({ joined: [], apart: [], frames: [] })
 
 /**
@@ -117,16 +129,27 @@ const NOTHING = Object.freeze({ joined: [], apart: [], frames: [] })
  * `frames` may be crossed. `before`: the route it had.
  */
 export function portRoute(from, to, direction, boxes = [], lying = NOTHING, before = null) {
-  if (direction !== "down") return routeRight(from, to, boxes, lying, before)
+  if (direction !== "down") return cheapest(from, to, boxes, lying, before).points
   const turned = Object.fromEntries(
     Object.entries(lying).map(([kind, lanes]) => [kind, lanes.map(turnLane)]),
   )
-  const route = routeRight(turn(from), turn(to), boxes.map(turnBox), turned, before?.map(turn))
-  return route.map(turn)
+  const way = cheapest(turn(from), turn(to), boxes.map(turnBox), turned, before?.map(turn))
+  return way.points.map(turn)
 }
 
-function routeRight(from, to, boxes, lying, before) {
-  const lanes = [...Array(LANES)].map((_, i) => i * LANE)
+/** How much longer the way of `points` is than the `best` one, turns and nearness to nodes counted, as if no other line were there. */
+export function detourOf(points, direction, boxes) {
+  const down = direction === "down"
+  const [way, passed] = down ? [points.map(turn), boxes.map(turnBox)] : [points, boxes]
+  const [from, to] = [way[0], way[way.length - 1]]
+  const best = cheapest(from, to, passed, NOTHING, null, 1).score
+  const own = searchOf(from, to, passed, NOTHING, bundleOf([])).scoreOf(way)
+  return { by: Math.max(0, own - best), best }
+}
+
+/** The cheapest way to the right, {points, score}. */
+function cheapest(from, to, boxes, lying, before, beside = LANES) {
+  const lanes = [...Array(beside)].map((_, i) => i * LANE)
   const span = to.x - from.x
   const walls = boxes.flatMap((b) => [b.x - CLEAR, b.x + b.width + CLEAR])
   const fits = (x) => x >= from.x + CLEAR && x <= to.x - CLEAR
@@ -151,14 +174,14 @@ function routeRight(from, to, boxes, lying, before) {
     if (x <= to.x - CLEAR) pairs.push([from.x + STUB, x])
   }
   const best = search.around(pairs, rows)
-  if (best.score < HIT) return best.points
+  if (best.score < HIT) return best
   // A node lies beside an end: the line first passes it, then turns to the other end.
   const aside = []
   for (const x of walls) {
     if (x <= to.x - CLEAR) aside.push([from.x + STUB, x])
     if (x >= from.x + CLEAR) aside.push([x, to.x - STUB])
   }
-  return search.around(aside, rows).points
+  return search.around(aside, rows)
 }
 
 /** A way with its two ends moved to `from` and `to`, or null when it has no turn, or no room before one, to take that up. */
@@ -188,15 +211,26 @@ function searchOf(from, to, boxes, lying, bundle) {
   const cost = stretchCost(from, to, boxes, lying, bundle)
   let best = { points: null, score: Infinity, nth: 0 }
   let count = 0
+  const ahead = to.x - from.x >= LEAST
+  const [top, bottom] = [Math.min(from.y, to.y) - 0.5, Math.max(from.y, to.y) + 0.5]
+  /** Whether a line that runs in the row `y` from `x0` to `x1` leaves the direct way. */
+  const winds = (y, x0, x1) => ahead && (x1 < x0 - 0.5 || y < top || y > bottom)
   // Of two ways that cost the same the one named first is taken, so the same drawing has the same lines.
   const wins = (score, nth) =>
     score < best.score - SAME || (score <= best.score + SAME && nth < best.nth)
 
-  function take(points, nth = count++) {
-    if (!points) return
+  function scoreOf(points) {
     const lanes = lanesOf(points)
     let score = (points.length - 2) * BEND
     lanes.forEach((l, i) => (score += cost(l, i === 0 || i === lanes.length - 1)))
+    if (ahead && points.length > 4) score += STAIR
+    if (points.some((p, i) => winds(p.y, i ? points[i - 1].x : p.x, p.x))) score += WINDING
+    return score
+  }
+
+  function take(points, nth = count++) {
+    if (!points) return
+    const score = scoreOf(points)
     if (wins(score, nth)) best = { points, score, nth }
   }
 
@@ -213,7 +247,7 @@ function searchOf(from, to, boxes, lying, bundle) {
   function around(pairs, rows) {
     const open = []
     for (const [x0, x1] of pairs) {
-      const ends = near(x0, x1) ? 0 : out(x0) + into(x1) + 4 * BEND
+      const straight = near(x0, x1) ? 0 : out(x0) + into(x1) + 4 * BEND + (ahead ? STAIR : 0)
       for (const y of rows) {
         const nth = count++
         const [a, b] = [
@@ -225,6 +259,7 @@ function searchOf(from, to, boxes, lying, bundle) {
           take(tidy([from, { x: x0, y: from.y }, a, b, { x: x1, y: to.y }, to]), nth)
           continue
         }
+        const ends = straight + (winds(y, x0, x1) ? WINDING : 0)
         if (ends > best.score + SAME) continue
         const floor =
           ends +
@@ -250,6 +285,7 @@ function searchOf(from, to, boxes, lying, bundle) {
 
   return {
     take,
+    scoreOf,
     across: (x) => take(tidy([from, { x, y: from.y }, { x, y: to.y }, to])),
     around,
   }
@@ -263,31 +299,43 @@ const nears = ({ flat, at, lo, hi }, b, gap) =>
 
 /**
  * `(lane, end)` → cost of one stretch of a way, the first or last one (`end`)
- * or not. What runs along the `bundle` counts for little of its length.
+ * or not. What runs along the `bundle` counts for little of its length, and
+ * a narrow space between two nodes costs more than a wide one.
  */
 function stretchCost(from, to, boxes, { joined, apart, frames }, bundle) {
   const own = (b) =>
     [from.x, to.x].some((x) => near(x, b.x) || near(x, b.x + b.width)) &&
     [from.y, to.y].some((y) => y > b.y && y < b.y + b.height)
   const walls = boxes.map((box) => ({ box, title: box.title, mine: own(box) }))
-  const beside = [
-    ...apart.map((l) => ({ ...l, weight: SHARED })),
-    ...frames.map((l) => ({ ...l, weight: ALONG_FRAME })),
+  const alongs = [
+    ...apart.map((l) => ({ ...l, weight: (run) => (run > 1 ? SHARED : 0) })),
+    ...frames.map((l) => ({ ...l, weight: (run) => run * ALONG_FRAME })),
   ]
   const byWay = (list) => ({ flat: list.filter((l) => l.flat), up: list.filter((l) => !l.flat) })
-  const [lines, alongside] = [byWay([...joined, ...apart]), byWay(beside)]
+  const [lines, alongside] = [byWay([...joined, ...apart]), byWay(alongs)]
   return (l, end = false) => {
     let cost = l.hi - l.lo - TOGETHER * bundle.along(l)
+    let [low, high] = [-Infinity, Infinity]
     for (const { box, title, mine } of walls) {
-      if (!nears(l, box, NEXT_TO)) continue
+      if (!end && !title) {
+        const [lo, hi, start, size] = l.flat
+          ? [box.x, box.x + box.width, box.y, box.height]
+          : [box.y, box.y + box.height, box.x, box.width]
+        if (l.hi > lo && l.lo < hi) {
+          if (start + size <= l.at) low = Math.max(low, start + size)
+          else if (start >= l.at) high = Math.min(high, start)
+        }
+      }
+      if (!nears(l, box, end ? NEXT_TO : NEXT_TO_INNER)) continue
       if (nears(l, box, -INSIDE)) cost += title ? OVER_TITLE : HIT
       else if (!title && !(mine && end)) cost += nears(l, box, BESIDE) ? TOUCHING : CLOSE
     }
+    cost += NARROW * Math.max(0, ROOMY - (high - low))
     const [lo, hi] = [l.lo + 0.5, l.hi - 0.5]
     for (const o of l.flat ? lines.up : lines.flat)
       if (o.at > lo && o.at < hi && l.at > o.lo + 0.5 && l.at < o.hi - 0.5) cost += CROSSING
     for (const o of l.flat ? alongside.flat : alongside.up)
-      if (Math.abs(l.at - o.at) < LANE - 1) cost += shared(l, o) * o.weight
+      if (Math.abs(l.at - o.at) < AS_ONE) cost += o.weight(shared(l, o))
     return cost
   }
 }

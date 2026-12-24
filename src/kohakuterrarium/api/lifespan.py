@@ -35,6 +35,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
@@ -85,6 +86,7 @@ class _Parts:
 
 
 async def _start(app: FastAPI, parts: _Parts) -> None:
+    parts.stops_with("texts for others", speaks_from("server"))
     # The first event of the first turn counts too.
     get_aggregator()
     parts.stops_with("session index", _read_index(Path(_session_dir())))

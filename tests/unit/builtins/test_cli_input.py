@@ -107,6 +107,8 @@ async def test_unexpected_executor_read_error_is_logged_only_once(monkeypatch):
     def fail_read():
         raise RuntimeError("broken input")
 
+    # Its own: a read of the shared one may be left over from an earlier test.
+    monkeypatch.setattr(cli.sys, "stdin", io.StringIO())
     monkeypatch.setattr(input_module, "_read_line", fail_read)
     monkeypatch.setattr(
         cli.logger,

@@ -3,7 +3,7 @@
  *
  * `lazyView` wraps a dynamic import. `prefetchViews` loads every one while the
  * page is idle, so a view opened later draws at once, as if it had been part
- * of the first load. A view comes with all texts. `loadView` loads one now,
+ * of the first load. A view comes with all texts and icons. `loadView` loads one now,
  * `loadPart` code that is no view but shows one. A view that takes long shows that
  * it loads, and one that cannot load says so.
  */
@@ -12,6 +12,7 @@ import { defineAsyncComponent, h } from "vue"
 
 import LoadingPart from "@/platform/pageVersion/LoadingPart.vue"
 import { loadLaterTexts } from "@/platform/i18n/locales"
+import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import MissingPart from "@/platform/pageVersion/MissingPart.vue"
 import { partFailed } from "@/platform/pageVersion/pageVersion"
 
@@ -26,9 +27,9 @@ const opening = new Set()
 let ahead = false
 const Nothing = () => null
 
-/** What `loader`, a dynamic import, brings, once the texts it may show are here. */
+/** What `loader`, a dynamic import, brings, once the texts and icons it may show are here. */
 export const loadPart = (loader) =>
-  Promise.all([loader(), loadLaterTexts()]).then(([module]) => module)
+  Promise.all([loader(), loadLaterTexts(), loadLaterIcons()]).then(([module]) => module)
 
 /** `part` inside the view's own `frame`, which is left the way the view is: by its `close` and `back`. */
 const framed = (part, frame, frameProps) =>
@@ -46,7 +47,7 @@ const framed = (part, frame, frameProps) =>
  * @param {() => Promise<{default: object}>} loader  dynamic import of the component
  * @param {{prefetch?: boolean | (() => boolean), early?: boolean, quiet?: boolean, frame?: object, frameProps?: object}} [opts]  whether `prefetchViews`
  *   loads it, asked at that time; `false` for a large library few pages open. `early` is for a
- *   part of the first screen (`FIRST_SCREEN` in `vite-view-chunks.mjs`), whose texts are here. `frame` is the page
+ *   part of the first screen (`FIRST_SCREEN` in `vite-view-chunks.mjs`), whose texts and icons are here. `frame` is the page
  *   or sheet the view brings along, drawn around what stands in for it. `quiet` draws nothing in
  *   its place, for a part that is mostly invisible
  */

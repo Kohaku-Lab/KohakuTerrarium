@@ -68,6 +68,20 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             ]
         case "cut_off":
             said = [say("This turn was cut off before it was done.")]
+        case "new_conversation" if note.get("elsewhere"):
+            said = [
+                say(
+                    "The former conversation of this creature is on another machine, so "
+                    "it began a new one here. It does not know what was said before."
+                )
+            ]
+        case "new_conversation":
+            said = [
+                say(
+                    "This creature could not go on with its former conversation, so it "
+                    "began a new one. It does not know what was said before."
+                )
+            ]
         case "not_saved":
             said = [
                 say(

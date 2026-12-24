@@ -1,4 +1,4 @@
-"""The text in which the state of a plugin travels.
+"""The text in which a row of the ``state`` table travels.
 
 It is JSON, and a value that JSON does not have is written as ``{MARK: kind, "of": ...}``.
 """

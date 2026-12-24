@@ -85,7 +85,7 @@ export function useDriveActions(store, { sessionId = null } = {}) {
   }
 
   function assignTo(creatureId) {
-    return runAction(() => store.assign(store.selectedId, creatureId), "Assigned.")
+    return runAction(() => store.assign(store.selectedId, creatureId), t("said.assigned"))
   }
 
   async function onAssign() {

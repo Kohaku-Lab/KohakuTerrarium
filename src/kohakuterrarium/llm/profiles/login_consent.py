@@ -19,7 +19,7 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.config_dir import config_path, to_run
 from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.saved_sessions import any_saved_session
@@ -118,7 +118,8 @@ def unread_hint(provider: str) -> str:
     if waiting(provider):
         return (
             " A login of another application is on the computer that runs KT; "
-            "whoever runs it can switch it on in Settings or with `kt setup`."
+            "whoever runs it can switch it on in Settings or with "
+            f"{to_run('kt setup', '`')}."
         )
     return ""
 

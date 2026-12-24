@@ -12,16 +12,14 @@ from typing import Any
 import numpy as np
 from kohakuvault import TextVault, VectorKVault
 
+from kohakuterrarium.session.search.tables.previous_keys import (
+    DIMENSIONS_KEY,
+    REMOVED_KEY,
+    STATE_KEY,
+)
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
-REMOVED_KEY = "index:previous_removed"
-_STATE_KEY = re.compile(
-    r"(.*):(?:cursor:(?:keywords|vectors:\d+)(?::(?:pending|revision))?"
-    r"|indexed_(?:events|keywords|vectors:\d+)|generation)\Z",
-    re.S,
-)
 _VECTOR_KEY = re.compile(r".*:(?:cursor:|indexed_)vectors:(\d+)", re.S)
-_DIMENSIONS_KEY = "vec_dimensions"
 # A table up to this size is emptied in one step, a larger one row by row.
 _CLEAR_ROWS = 2_000
 
@@ -48,7 +46,7 @@ class PreviousIndex:
         if self._state.get(REMOVED_KEY):
             return []
         keys = [key_text(key) for key in scan_keys(self._state)]
-        return [k for k in keys if k == _DIMENSIONS_KEY or _STATE_KEY.match(k)]
+        return [k for k in keys if k == DIMENSIONS_KEY or STATE_KEY.match(k)]
 
     @property
     def exists(self) -> bool:
@@ -58,14 +56,14 @@ class PreviousIndex:
     @property
     def names(self) -> list[str]:
         """The agents it has a cursor for."""
-        return sorted({m[1] for key in self._keys if (m := _STATE_KEY.match(key))})
+        return sorted({m[1] for key in self._keys if (m := STATE_KEY.match(key))})
 
     @property
     def dimensions(self) -> list[int]:
         """The vector sizes it has a table for."""
         sizes = {int(m[1]) for key in self._keys if (m := _VECTOR_KEY.match(key))}
-        if _DIMENSIONS_KEY in self._keys:
-            sizes.add(int(self._state.get(_DIMENSIONS_KEY) or 0))
+        if DIMENSIONS_KEY in self._keys:
+            sizes.add(int(self._state.get(DIMENSIONS_KEY) or 0))
         return sorted(sizes - {0})
 
     def _open(self, factory: Any, table: str, **options: Any) -> Any:

@@ -158,6 +158,7 @@ TEXTS: dict[str, str] = {
     "view.not_ready.detail": "The person who runs this server has not connected a model yet. Please ask them.",
     "view.admin_first.title": "This server has no administrator yet",
     "view.admin_first.detail": "This server works with accounts. Create the first administrator on the server: kt admin users add {example} --role admin",
+    "view.own_home": "For FOLDER, name the folder this server was started with.",
     "view.sign_in.title": "Sign in first",
     "view.sign_in.detail": "This server needs an account.",
     "view.admin_token.title": "The admin token is needed",

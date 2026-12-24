@@ -38,6 +38,13 @@ def test_it_is_off_until_it_is_switched_on(system, capsys):
     assert system.names(switch.ServerStart.PREFIX) == []
 
 
+def test_the_way_back_names_the_folder(system, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "usual"))
+    where = f"--home-dir {tmp_path / 'own'}"
+    assert _serve("at-login", "on", *where.split(maxsplit=1)) == 0
+    assert f"kt serve at-login off {where}" in capsys.readouterr().out
+
+
 def test_a_start_that_points_to_nothing_is_told(system, capsys):
     assert _serve("at-login", "on") == 0
     switch.ServerStart(switch.config_path()).order_file.unlink()
