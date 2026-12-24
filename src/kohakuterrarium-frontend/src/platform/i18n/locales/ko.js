@@ -332,6 +332,8 @@ export default {
   "settings.mcp.args": "인수(공백 구분)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "서버 추가",
+  "settings.mcp.nameTaken": "같은 이름의 서버가 이미 있습니다. 저장하면 기존 서버를 대체합니다.",
+  "settings.mcp.replace": "대체",
   "settings.mcp.added": 'MCP 서버 "{name}"이 추가되었습니다',
   "settings.mcp.addFailed": "MCP 서버 추가 실패",
   "settings.mcp.removed": 'MCP 서버 "{name}"이 제거되었습니다',

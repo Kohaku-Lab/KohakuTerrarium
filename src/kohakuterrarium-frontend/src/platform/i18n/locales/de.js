@@ -348,6 +348,9 @@ export default {
   "settings.mcp.args": "Argumente (durch Leerzeichen getrennt)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "Server hinzufügen",
+  "settings.mcp.nameTaken":
+    "Es gibt bereits einen Server mit diesem Namen; beim Speichern wird er ersetzt.",
+  "settings.mcp.replace": "Ersetzen",
   "settings.mcp.added": 'MCP-Server "{name}" hinzugefügt',
   "settings.mcp.addFailed": "Hinzufügen des MCP-Servers fehlgeschlagen",
   "settings.mcp.removed": 'MCP-Server "{name}" entfernt',

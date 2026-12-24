@@ -423,6 +423,8 @@ export default {
   "settings.mcp.args": "参数（以空格分隔）",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "新增服务器",
+  "settings.mcp.nameTaken": "已有同名的服务器；保存会替换它。",
+  "settings.mcp.replace": "替换",
   "settings.mcp.added": "已新增 MCP 服务器“{name}”",
   "settings.mcp.addFailed": "新增 MCP 服务器失败",
   "settings.mcp.removed": "已移除 MCP 服务器“{name}”",
