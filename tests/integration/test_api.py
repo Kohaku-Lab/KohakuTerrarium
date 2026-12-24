@@ -957,7 +957,9 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["ok"] is False
+            # The server speaks the other protocol, which is tried too.
+            assert probe["ok"] is True, probe
+            assert probe["tool_count"] == 1
             # A second window saves what it made from the row before that change.
             late = {"url": "http://late/mcp", "based_on": sandbox}
             resp = client.patch("/api/settings/mcp/sandbox", json=late)
@@ -969,12 +971,6 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json=again)
             assert resp.status_code == 200, resp.text
             assert "based_on" not in client.get("/api/settings/mcp").text
-            assert probe["error"].endswith(
-                f"\nMCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
-                "may speak streamable HTTP: try the streamable_http transport"
-            )
-            assert probe["elapsed_ms"] < 5000
-
             resp = client.patch(
                 "/api/settings/mcp/sandbox",
                 json={
