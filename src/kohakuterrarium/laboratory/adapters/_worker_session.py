@@ -18,7 +18,9 @@ from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
+from kohakuterrarium.session.parts import PART_KEY, is_part
 from kohakuterrarium.session.path_list import PathList
+from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.sync import (
@@ -26,6 +28,8 @@ from kohakuterrarium.session.sync import (
     announce_copy,
     complete_mirror,
     mirror_ends,
+    part_sent,
+    wanted_part,
     withdraw_session,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -168,12 +172,31 @@ class WorkerSessionAttacher:
 
         async def finish() -> None:
             await pump
-            if tee.artifacts_sent:
+            if not await self._part_taken(graph_id) and tee.artifacts_sent:
                 await self._confirm(graph_id)
 
         ending = self._keep_until_done(graph_id, finish, tee.records_sent)
         ending.pump = pump
         ending.task.add_done_callback(lambda _: pump.cancel())
+
+    async def _part_taken(self, session_id: str) -> bool:
+        """Whether another machine has the session now; then its part is on its way.
+
+        What this one recorded alone goes to the controller, which makes a branch of it.
+        """
+        path = self._listed.get(session_id)
+        if path is None or is_part(session_id):
+            return False
+        part = await wanted_part(self._node, session_id)
+        if part is None:
+            return False
+        known = part.get("known")
+        if known is None or await asyncio.to_thread(has_more_than, path, known):
+            await self.send_copy(
+                path, part["id"], {"session_id": part["id"], PART_KEY: part}
+            )
+        self._listed.remove(session_id)
+        return True
 
     async def _confirm(self, graph_id: str) -> None:
         """Take a session off the list once the controller has all of it."""
@@ -240,6 +263,8 @@ class WorkerSessionAttacher:
                 if session_id in self._graph_tees:
                     return
                 self._listed.add(session_id, path)
+            if await self._part_taken(session_id):
+                return
             whole = await complete_mirror(
                 self._node,
                 session_id,
@@ -248,6 +273,8 @@ class WorkerSessionAttacher:
                 records_sent=records,
             )
             if whole:
+                if is_part(session_id):
+                    await part_sent(self._node, session_id)
                 self._listed.remove(session_id)
 
         return self._keep_until_done(session_id, complete, records)

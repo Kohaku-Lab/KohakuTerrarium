@@ -1464,7 +1464,7 @@ class TestWorkerSessionResume:
         )
         await say("w2", "second")
 
-        # Back again it stops, and what it did alone is a session of its own.
+        # Back again it stops, and what it did alone is a branch where the session runs.
         service.add_remote("w1")
         await service.list_creatures()
         await wait_until(lambda: not workers["w1"][1].list_graphs(), timeout=10)
@@ -1472,36 +1472,27 @@ class TestWorkerSessionResume:
         assert workers["w2"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w2"
         assert cluster_groups(service) == {}
-        [copy] = [
-            path
-            for path in cluster.sessions.rglob("*.kohakutr")
-            if path.stem not in (graph_id, stays.session_id)
-        ]
-        await wait_until(
-            lambda: told(mirror.store_for(copy.stem))
-            == ["first", "said to the old one"],
-            timeout=10,
-        )
-        assert told(mirror.store_for(graph_id)) == [
-            "first",
-            "typed meanwhile",
-            "second",
-        ]
-        kept = mirror.store_for(copy.stem).load_meta()
-        assert kept["name"] == "Meeting notes (w1)"
-        assert kept["lineage"]["fork"]["kept_from"] == "w1"
 
-        # That session can be resumed like any other.
-        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-            resumed = await http.post(
-                f"/sessions/{copy.stem}/resume", json={"on_node": "w3"}
-            )
-        assert resumed.status_code == 200, resumed.text
-        [creature] = resumed.json()["session"]["creatures"]
-        assert creature["creature_id"] != alpha
-        live = workers["w3"][1].get_creature(creature["creature_id"])
-        assert told(live.agent.session_store) == ["first", "said to the old one"]
-        assert service._home[alpha] == "w2"
+        def notes(store):
+            return [e for e in store.get_events("alpha") if e["type"] == "file_note"]
+
+        await wait_until(lambda: notes(gone_on), timeout=20)
+        [note] = notes(gone_on)
+        assert (note["machine"], note["here"], note["there"]) == ("w1", 1, 2)
+        [away] = [
+            e
+            for e in gone_on.get_events("alpha")
+            if (e["type"], e.get("branch_id")) == ("user_input", note["there"])
+        ]
+        assert away["content"] == "said to the old one"
+        history = taken.conversation_history
+        said = [m["content"] for m in history if m["role"] == "user"]
+        assert said == ["first", "typed meanwhile", "second"]
+        await wait_until(lambda: notes(mirror.store_for(graph_id)), timeout=10)
+        assert {p.stem for p in cluster.sessions.rglob("*.kohakutr")} == {
+            graph_id,
+            stays.session_id,
+        }
 
         # Back on its first worker it runs on, whoever lists the creatures meanwhile.
         await lifecycle.stop_session(service, graph_id)

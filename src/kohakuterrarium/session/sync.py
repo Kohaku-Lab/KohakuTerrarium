@@ -15,6 +15,10 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.core.conversation.continuation import (
+    keep_branch_views,
+    saved_branch_views,
+)
 from kohakuterrarium.core.memory.team.board import keep_from_events
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.client import LinkLostError
@@ -31,6 +35,13 @@ from kohakuterrarium.session.machines import (
     MACHINE_KEYS,
     TEAM_KEY,
     ends_left_by,
+)
+from kohakuterrarium.session.parts import (
+    COMPLETE_KEY,
+    PART_KEY,
+    PARTS_FOLDER,
+    is_part,
+    part_from,
 )
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
@@ -53,7 +64,9 @@ NAMESPACE = "terrarium.session.sync"
 
 # What the host knows better than the worker: the mirror's own file, which worker it
 # belongs to, and its team.
-_OWN_META = frozenset({*HOST_KEYS, "format_version", SOURCE_KEY})
+_OWN_META = frozenset(
+    {*HOST_KEYS, "format_version", SOURCE_KEY, PART_KEY, COMPLETE_KEY}
+)
 # A controller that does not know format 4 gives its mirror the format named here. The
 # events are written alike in both.
 _FORMAT_OF_MIRROR = 3
@@ -182,7 +195,7 @@ class SessionEventTee:
     def send_meta(self) -> None:
         """Queue the metadata that changed since it was last queued."""
         try:
-            meta = self._store.load_meta()
+            meta = _told_meta(self._store)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync: failed to read metadata")
             return
@@ -220,7 +233,7 @@ class SessionEventTee:
         if self._attached:
             self._follow_no_more()
             if not self._store._closed:
-                self._final = self._store.event_ends(), self._store.load_meta()
+                self._final = self._store.event_ends(), _told_meta(self._store)
             # Behind the events that other threads handed to the loop.
             self._loop.call_soon_threadsafe(self._enqueue, ("end", {}), "end")
         return self._pump_task
@@ -380,7 +393,7 @@ class SessionEventTee:
         """Send what is left of a session that records no more."""
         if self._final is None:
             await self._send_missed()
-            meta = await self._read(lambda store: store.load_meta())
+            meta = await self._read(_told_meta)
         else:
             ends, meta = self._final
             if any(self._held.get(name, 0) < end for name, end in ends.items()):
@@ -584,14 +597,39 @@ async def mirror_ends(
     Per namespace, how many events, and the id and time of the last. None when the
     controller has no such mirror from this node. Raises when it does not answer.
     """
-    answer = await node.request(
+    answer = await _ask_mirror(node, "ends", session_id, target_node)
+    return answer.get("ends")
+
+
+async def _ask_mirror(
+    node: LabSender, kind: str, session_id: str, target_node: str = "_host"
+) -> dict[str, Any]:
+    return await node.request(
         to_node=target_node,
         namespace=NAMESPACE,
-        type="ends",
+        type=kind,
         body={"session_id": session_id},
         timeout=_ANSWER_SECONDS,
     )
-    return answer.get("ends")
+
+
+async def wanted_part(node: LabSender, session_id: str) -> dict[str, Any] | None:
+    """What the controller wants of a session that it or another machine has now.
+
+    None when this node has the session still, or never had it. Raises when that is
+    not settled yet or the controller does not answer.
+    """
+    answer = await _ask_mirror(node, "ends", session_id)
+    if answer.get("unsettled"):
+        raise RuntimeError(f"the session {session_id!r} is being resumed elsewhere")
+    return answer.get("part")
+
+
+async def part_sent(node: LabSender, part_id: str) -> None:
+    """Tell the controller that a part is complete; returns once that is saved there."""
+    answer = await _ask_mirror(node, "part_done", part_id)
+    if not answer.get("ok"):
+        raise RuntimeError(f"the controller did not take the part {part_id!r}")
 
 
 async def complete_mirror(
@@ -649,6 +687,11 @@ async def announce_copy(
     await node.notify(to_node="_host", namespace=NAMESPACE, type="meta", body=body)
 
 
+def _told_meta(store: SessionStore) -> dict[str, Any]:
+    """The metadata of a session, and which branches it shows."""
+    return store.load_meta() | {_VIEWS_KEY: saved_branch_views(store)}
+
+
 def _last_event(store: SessionStore, name: str, end: int) -> list[Any]:
     """The id and time of the last of the ``end`` first events of ``name``."""
     event = store.get_events_at_seqs(name, [end - 1]).get(end - 1) or {}
@@ -671,6 +714,11 @@ def _continues(store: SessionStore, ends: Mapping[str, list[Any]]) -> bool:
 
 
 DEFAULT_MIRROR_MAX_OPEN_STORES = 64
+
+# Beside the metadata a tee sends: the branches its session shows of each creature.
+_VIEWS_KEY = "branch_views"
+
+_TYPES = ("meta", "event", "withdraw", "ends", "part_done")
 
 # In the mirror directory: the saved files that sessions are mirrored into.
 SAVED_PATHS_FILE = "continued.json"
@@ -710,6 +758,8 @@ class SessionMirrorWriter:
         self._handed_to: dict[str, tuple[str, object]] = {}
         # The teams of sessions that have sent nothing yet.
         self._teams: dict[str, list[dict[str, str]]] = {}
+        # Told of each part that is complete.
+        self.on_part: Callable[[str], None] = lambda _part_id: None
         # Per session, the workers whose messages about it were refused.
         self._refused: set[tuple[str, str]] = set()
         self._max_open_stores = max(1, max_open_stores)
@@ -724,6 +774,15 @@ class SessionMirrorWriter:
     def folder(self) -> Path:
         """The folder of the mirrors, below that of the saved sessions."""
         return self._mirror_dir
+
+    @property
+    def parts_folder(self) -> Path:
+        """The folder of what machines recorded of sessions that others have now."""
+        return self._mirror_dir / PARTS_FOLDER
+
+    def is_deleted(self, session_id: str) -> bool:
+        """Whether a session was deleted here since this computer started."""
+        return session_id in self._deleted
 
     def close(self) -> None:
         """Idempotently unregister and close every cached mirror store."""
@@ -873,6 +932,8 @@ class SessionMirrorWriter:
 
     def path_of(self, session_id: str) -> Path:
         """The newest file of ``session_id``, which it is mirrored into."""
+        if is_part(session_id):
+            return self.parts_folder / f"{session_id}.kohakutr"
         saved = self._saved_paths.get(session_id)
         if saved is not None and (path := current_file(saved)).exists():
             return path
@@ -916,6 +977,7 @@ class SessionMirrorWriter:
         if not isinstance(meta, dict):
             return None
         meta = {key: value for key, value in meta.items() if key not in _OWN_META}
+        views = meta.pop(_VIEWS_KEY, None)
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -928,6 +990,7 @@ class SessionMirrorWriter:
                 store.meta.setdefault("on_node", sender)
             if (team := self._teams.pop(session_id, None)) is not None:
                 _set_team(store, team)
+            keep_branch_views(store, views)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: store_for failed for %s", session_id)
             return None
@@ -985,11 +1048,52 @@ class SessionMirrorWriter:
         )
 
     async def _ends(self, session_id: str, sender: str) -> dict[str, Any]:
-        """Answer what the mirror holds to the worker it came from."""
+        """Answer what the mirror holds to the worker it came from.
+
+        A worker whose session another machine has now is told which part to send.
+        """
         if not self._is_from(session_id, sender):
-            return {"ends": None}
+            return {"ends": None, **self._parting(session_id, sender)}
         store = self.store_for(session_id)
         return {"ends": await store.run(_event_ends, store)}
+
+    def _parting(self, session_id: str, sender: str) -> dict[str, Any]:
+        if session_id in self._deleted or not self.path_of(session_id).exists():
+            return {}
+        if session_id in self._handed_to:
+            return {"unsettled": True}
+        part = part_from(session_id, self._meta_of(session_id, MACHINE_KEYS), sender)
+        return {} if part is None else {"part": part}
+
+    def _admits(self, part_id: str, body: Mapping[str, Any], sender: str) -> bool:
+        """Whether there is a part, or ``body`` begins one that ``sender`` was asked for.
+
+        Which session it belongs to is written down here and not taken from a worker.
+        """
+        if self.path_of(part_id).exists():
+            return True
+        said = body.get("meta") if isinstance(body.get("meta"), dict) else {}
+        said = said.get(PART_KEY)
+        session_id = said.get("session_id") if isinstance(said, dict) else None
+        if not _is_file_name(session_id) or is_part(session_id):
+            return False
+        part = self._parting(session_id, sender).get("part")
+        if part is None or part["id"] != part_id:
+            return False
+        self.store_for(part_id).meta.update({"on_node": sender, PART_KEY: part})
+        return True
+
+    def _part_done(self, part_id: str, sender: str) -> dict[str, Any]:
+        """Save that a part is complete, and tell of it. One that is gone was taken."""
+        if not is_part(part_id):
+            return {"ok": False}
+        if self._is_from(part_id, sender):
+            store = self.store_for(part_id)
+            store.meta[COMPLETE_KEY] = True
+            store.checkpoint()
+            self.release(part_id)
+            self.on_part(part_id)
+        return {"ok": True}
 
     def _withdraw(self, session_id: str, body: dict[str, Any], sender: str) -> None:
         """Delete the mirror of a session that its worker deleted.
@@ -1029,7 +1133,7 @@ class SessionMirrorWriter:
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
         body = msg.body or {}
         artifacts = msg.type in ArtifactReceiver.TYPES
-        if not artifacts and msg.type not in ("meta", "event", "withdraw", "ends"):
+        if not artifacts and msg.type not in _TYPES:
             return {
                 "error": {
                     "kind": "unknown_type",
@@ -1049,6 +1153,8 @@ class SessionMirrorWriter:
             session_id, msg.sender_node
         ):
             return None
+        if is_part(session_id) and not self._admits(session_id, body, msg.sender_node):
+            return {"ends": None, "ok": msg.type == "part_done"}
         if msg.type == "meta":
             return self._apply_meta(session_id, body, msg.sender_node)
         if msg.type == "withdraw":
@@ -1061,6 +1167,8 @@ class SessionMirrorWriter:
             )
         if msg.type == "ends":
             return await self._ends(session_id, msg.sender_node)
+        if msg.type == "part_done":
+            return self._part_done(session_id, msg.sender_node)
         key = body.get("key")
         data = event_in_order(body.get("data") or {})
         if not isinstance(key, str):
@@ -1148,5 +1256,7 @@ __all__ = [
     "announce_copy",
     "complete_mirror",
     "mirror_ends",
+    "part_sent",
+    "wanted_part",
     "withdraw_session",
 ]

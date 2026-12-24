@@ -102,6 +102,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "event",
                 "withdraw",
                 "ends",
+                "part_done",
                 "artifacts",
                 "artifact_piece",
                 "artifact_end",

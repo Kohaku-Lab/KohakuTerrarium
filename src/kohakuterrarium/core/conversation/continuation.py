@@ -26,6 +26,9 @@ from kohakuterrarium.session.history.replay import (
     resolve_live_path,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 BRANCH_VIEW_STATE_SUFFIX = "branch_view"
 
@@ -93,6 +96,27 @@ def persist_branch_view(
         store.state.pop(key, None)
     else:
         store.state[key] = encoded
+
+
+def saved_branch_views(store: Any) -> dict[str, dict[str, int]]:
+    """The view persisted for each creature of a session, for a copy of its log."""
+    names = store.meta.get("agents") or ()
+    return {
+        name: raw
+        for name in names
+        if isinstance(raw := store.state.get(branch_view_state_key(name)), dict)
+    }
+
+
+def keep_branch_views(store: Any, views: Any) -> None:
+    """Persist in a copy what :func:`saved_branch_views` told of the original."""
+    if not isinstance(views, dict):
+        return
+    for name in {*views, *(store.meta.get("agents") or ())}:
+        try:
+            persist_branch_view(store, name, normalize_branch_view(views.get(name)))
+        except ValueError:
+            logger.warning("branch view of a copy is not valid", creature=name)
 
 
 def live_branch_path(agent: Any) -> dict[int, int]:

@@ -39,7 +39,7 @@ def retire_copy(
 ) -> None:
     """Have ``node_id`` stop its copy of a graph another worker goes on with.
 
-    What the copy recorded alone becomes a saved session of its own.
+    What the copy recorded alone becomes a branch of the session.
     """
     key = (node_id, graph_id)
     if service._host is None or key in service._retiring:
@@ -60,11 +60,12 @@ async def _retire(
         "label": node_id,
         "title": service._record.saved_title(graph_id),
         "resumed_on": resumed.node,
+        "as_part": True,
     }
     try:
         answer = await _ask(service, node_id, "set_aside", body)
         if (answer.get("error") or {}).get("kind") == "unknown_type":
-            # An older worker stops it, and what it recorded stays in its file.
+            # A worker before that stops it, and what it recorded stays in its file.
             answer = await _ask(service, node_id, "unload", {"graph_id": graph_id})
     except Exception as exc:
         answer = {"error": str(exc)}
