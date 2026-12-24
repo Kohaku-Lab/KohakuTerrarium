@@ -1,80 +1,47 @@
+"""The taskbar flashes for a window the user does not look at."""
+
+import ctypes
 from types import SimpleNamespace
+
+import pytest
 
 import kohakuterrarium.serving.desktop.attention as attention
 
 
-class Window:
-    def __init__(self, native=None):
-        self.native = native
-        self.exposed = []
-
-    def expose(self, *functions):
-        self.exposed.extend(functions)
-
-
-def test_expose_registers_named_pywebview_functions():
-    window = Window()
-
+@pytest.fixture
+def page():
+    """A window and what its page can call."""
+    functions = {}
+    window = SimpleNamespace(
+        native=SimpleNamespace(Handle=SimpleNamespace(ToInt64=lambda: 4242)),
+        expose=lambda *given: functions.update({one.__name__: one for one in given}),
+    )
     attention.expose_desktop_attention(window)
-
-    assert [function.__name__ for function in window.exposed] == [
-        "get_desktop_capabilities",
-        "request_desktop_attention",
-    ]
-    assert window.exposed[0]()["surface"] == "desktop"
+    return functions
 
 
-def test_windows_attention_uses_native_intptr_handle(monkeypatch):
-    calls = []
-
-    class Handle:
-        def ToInt64(self):
-            return 4242
-
+@pytest.mark.parametrize("in_front, flashes", [(7, True), (4242, False)])
+def test_windows_flashes_only_what_is_not_in_front(
+    monkeypatch, page, in_front, flashes
+):
+    flashed = []
     user32 = SimpleNamespace(
-        GetForegroundWindow=lambda: 7,
-        FlashWindowEx=lambda info: calls.append(info) or 1,
+        GetForegroundWindow=lambda: in_front,
+        FlashWindowEx=lambda info: flashed.append(info) or 1,
     )
     monkeypatch.setattr(attention.sys, "platform", "win32")
-    monkeypatch.setattr(
-        attention.ctypes, "windll", SimpleNamespace(user32=user32), raising=False
-    )
-    window = Window(SimpleNamespace(Handle=Handle()))
-
-    assert attention.request_desktop_attention(window) is True
-    assert len(calls) == 1
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
+    assert page["get_desktop_capabilities"]()["nativeAttention"] is True
+    assert page["request_desktop_attention"]() is flashes
+    assert len(flashed) == flashes
 
 
-def test_active_window_does_not_request_attention(monkeypatch):
-    class Handle:
-        def ToInt64(self):
-            return 4242
-
-    user32 = SimpleNamespace(
-        GetForegroundWindow=lambda: 4242,
-        FlashWindowEx=lambda info: (_ for _ in ()).throw(
-            AssertionError("must not flash")
-        ),
-    )
-    monkeypatch.setattr(attention.sys, "platform", "win32")
-    monkeypatch.setattr(
-        attention.ctypes, "windll", SimpleNamespace(user32=user32), raising=False
-    )
-
-    assert (
-        attention.request_desktop_attention(Window(SimpleNamespace(Handle=Handle())))
-        is False
-    )
-
-
-def test_missing_native_capability_degrades_safely(monkeypatch):
+def test_missing_native_capability_degrades_safely(monkeypatch, page):
     monkeypatch.setattr(attention.sys, "platform", "linux")
-    window = Window()
-
-    assert attention.get_desktop_capabilities(window) == {
+    assert page["get_desktop_capabilities"]() == {
         "surface": "desktop",
         "protocol": 1,
         "nativeAttention": False,
         "staysForGem": True,
     }
-    assert attention.request_desktop_attention(window) is False
+    assert page["request_desktop_attention"]() is False

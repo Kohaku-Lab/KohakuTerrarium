@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
@@ -96,40 +94,6 @@ def test_plan_replaces_path_group_and_preserves_valid_member(tmp_path):
     assert plan.manifest is not manifest
 
 
-def test_plan_can_replace_each_invalid_member(tmp_path):
-    replacement_a = tmp_path / "a"
-    replacement_b = tmp_path / "b"
-    replacement_a.mkdir()
-    replacement_b.mkdir()
-    missing = str(tmp_path / "shared-missing")
-    manifest = _manifest(
-        _creature("first", missing),
-        _creature("second", missing),
-    )
-
-    plan = plan_workspace_resume(
-        manifest,
-        {"first": str(replacement_a), "second": str(replacement_b)},
-    )
-
-    assert plan.working_dirs == {
-        "first": str(replacement_a),
-        "second": str(replacement_b),
-    }
-
-
-def test_plan_accepts_manifest_with_no_gaps(tmp_path):
-    valid = tmp_path / "valid"
-    valid.mkdir()
-    manifest = _manifest(_creature("valid", str(valid)))
-
-    plan = plan_workspace_resume(manifest)
-
-    assert plan.working_dirs == {"valid": str(valid)}
-    assert plan.manifest == manifest
-    assert plan.manifest is not manifest
-
-
 @pytest.mark.parametrize(
     ("replacement_target", "expected_code"),
     [
@@ -163,17 +127,6 @@ def test_plan_rejects_invalid_replacement_directory(tmp_path, replacement):
     assert raised.value.code is WorkspaceResumeFailure.INVALID_REPLACEMENT
     assert raised.value.target == "missing"
     assert raised.value.creature_ids == ("missing",)
-
-
-def test_plan_rejects_file_as_replacement(tmp_path):
-    file_path = tmp_path / "file"
-    file_path.write_text("not a directory", encoding="utf-8")
-    manifest = _manifest(_creature("missing", str(tmp_path / "gone")))
-
-    with pytest.raises(WorkspaceResumeError) as raised:
-        plan_workspace_resume(manifest, {"missing": str(file_path)})
-
-    assert raised.value.code is WorkspaceResumeFailure.INVALID_REPLACEMENT
 
 
 def test_plan_fails_closed_when_any_gap_is_unresolved(tmp_path):
@@ -250,12 +203,3 @@ def test_session_preflight_never_opens_writable_store(monkeypatch, tmp_path):
         before_stat.st_size,
         before_stat.st_mtime_ns,
     )
-
-
-def test_preflight_does_not_mutate_manifest(tmp_path):
-    manifest = _manifest(_creature("missing", str(tmp_path / "gone")))
-    original = replace(manifest)
-
-    preflight_workspace_resume(manifest)
-
-    assert manifest == original

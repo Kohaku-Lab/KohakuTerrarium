@@ -1,10 +1,10 @@
 <template>
   <div class="rounded-lg border border-coral/40 bg-coral/8 p-3 flex flex-col gap-2 [overflow-wrap:anywhere]" role="alertdialog" :aria-label="request.title">
-    <div class="text-sm font-semibold text-coral">{{ request.title }}</div>
-    <div class="flex flex-col gap-0.5 text-xs text-warm-600 dark:text-warm-300">
+    <div class="kt-text-body font-semibold text-coral">{{ request.title }}</div>
+    <div class="flex flex-col gap-0.5 kt-text-caption text-warm-600 dark:text-warm-300">
       <div v-for="(line, i) in request.lines" :key="i" :class="line.startsWith('·') ? 'font-mono pl-2' : ''">{{ line }}</div>
     </div>
-    <div v-if="request.choices" class="flex flex-col gap-1 text-xs text-warm-700 dark:text-warm-200" role="radiogroup" :aria-label="request.title">
+    <div v-if="request.choices" class="flex flex-col gap-1 kt-text-caption text-warm-700 dark:text-warm-200" role="radiogroup" :aria-label="request.title">
       <template v-for="choice in request.choices" :key="choice.id">
         <label class="flex items-start gap-2 cursor-pointer">
           <input v-model="picked" type="radio" name="graph-confirm-choice" class="mt-0.5 accent-coral" :value="choice.id" :data-test="`confirm-choice-${choice.id}`" />
@@ -16,8 +16,8 @@
       </template>
     </div>
     <div class="flex justify-end gap-2 pt-1">
-      <button class="btn-secondary text-xs px-3 py-1" @click="$emit('cancel')">{{ t("graph.action.cancel") }}</button>
-      <button ref="confirmBtn" class="text-xs px-3 py-1 rounded bg-[var(--kg-solid-coral)] text-white hover:bg-coral-shadow disabled:opacity-50" :disabled="busy" data-test="confirm-run" @click="onConfirm">{{ request.confirmLabel }}</button>
+      <button class="btn-secondary kt-text-caption px-3 py-1" @click="$emit('cancel')">{{ t("graph.action.cancel") }}</button>
+      <button ref="confirmBtn" class="kt-text-caption px-3 py-1 rounded bg-[var(--kg-solid-coral)] text-white hover:bg-coral-shadow disabled:opacity-50" :disabled="busy" data-test="confirm-run" @click="onConfirm">{{ request.confirmLabel }}</button>
     </div>
   </div>
 </template>

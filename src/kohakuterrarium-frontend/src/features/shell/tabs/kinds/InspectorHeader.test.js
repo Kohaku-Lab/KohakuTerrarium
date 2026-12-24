@@ -1,9 +1,11 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 import InspectorHeader from "./InspectorHeader.vue"
 import { useChatStore } from "@/features/chat/store/chat"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 
 beforeEach(() => {
@@ -34,6 +36,21 @@ function mountHeader(instance = null) {
     global: { provide: { "kt:scope": "g1" } },
   })
 }
+
+describe("the state of the session", () => {
+  it("names the machine it waits for, also while no list has the session", async () => {
+    const wrapper = mount(InspectorHeader, {
+      props: { target: "g1" },
+      global: { provide: { "kt:scope": "g1" } },
+    })
+    const cluster = useClusterStore()
+    cluster.mode = "lab-host"
+    cluster.away = [{ nodeId: "desk", since: null, sessions: ["g1"], creatures: {} }]
+    await nextTick()
+    expect(wrapper.find("[data-test='watch-status']").text()).toContain("desk")
+    wrapper.unmount()
+  })
+})
 
 describe("InspectorHeader — token total source (Bug 1)", () => {
   it("shows the backend graph summary total, not the partially-restored chat total", () => {

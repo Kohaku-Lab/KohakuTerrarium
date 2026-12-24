@@ -6,7 +6,7 @@
     </g>
     <path v-if="pulsing" :key="data.pulseAt" :d="geometry.path" class="kt-graph-pulse-edge" :style="{ stroke: color }" fill="none" />
     <EdgeLabelRenderer v-if="label">
-      <div class="nodrag nopan absolute pointer-events-none px-1.5 rounded text-[10px] leading-4 font-mono whitespace-nowrap kt-graph-edge-label" :class="labelClass" :style="labelStyle">
+      <div class="nodrag nopan absolute pointer-events-none px-1.5 rounded kt-graph-text-line leading-4 font-mono whitespace-nowrap kt-graph-edge-label" :class="labelClass" :style="labelStyle">
         {{ label }}
       </div>
     </EdgeLabelRenderer>
@@ -17,6 +17,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { BaseEdge, EdgeLabelRenderer } from "@vue-flow/core"
 
+import { useGlide } from "@/features/graph/canvas/edges/useGlide"
 import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { floatingPath, nodeBox } from "@/features/graph/model/layout/route/floating"
 import { arrowHead, arrowSize, shapeOf } from "@/features/graph/model/layout/route/lines"
@@ -41,8 +42,14 @@ const STRAIGHT_WIDTH = 5
 const ported = computed(() => !!props.data.ports)
 const isStraight = computed(() => ported.value && props.data.line === "straight")
 
+const course = useGlide(
+  () => props.data.points,
+  () => props.data.direction,
+)
+
 const geometry = computed(() => {
-  const { points, ports, line, direction, labelPos } = props.data
+  const { ports, line, direction, labelPos } = props.data
+  const points = course.value
   if (ported.value) return shapeOf(line, ports, points, direction, labelPos)
   if (points?.length > 1) {
     const mid = labelPos || routeMidpoint(points)

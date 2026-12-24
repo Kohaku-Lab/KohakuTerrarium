@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest"
 import { directionOf, heldRoutes, portRoutes } from "@/features/graph/model/layout/route/ports"
 import { portPoint, withPorts } from "@/features/graph/model/ports"
 import { stage } from "@/features/graph/testing/dragging"
-import { jumpOf, offMiddle, roomOfBends } from "@/features/graph/testing/steadiness"
+import {
+  jumpOf,
+  offMiddle,
+  roomOfBends,
+  roomOfStretches,
+} from "@/features/graph/testing/steadiness"
 import { TEAMS } from "@/features/graph/testing/teams"
 
 const STEP = 4
@@ -104,6 +109,12 @@ it.each([
   const s = await stage(TEAMS[team], view)
   expect(share(roomOfBends(s.lines(), s.boxes()), 0.1)).toBeGreaterThanOrEqual(room)
   expect(share(offMiddle(s.lines(), s.boxes()), 0.5)).toBeLessThan(0.6)
+})
+
+it("no line runs through the slit between the title of a group and its cards", async () => {
+  const s = await stage(TEAMS.twelve, "network", 2.1)
+  expect(s.groups.some((g) => !g.collapsed)).toBe(true)
+  expect(Math.min(...roomOfStretches(s.lines(), s.boxes()))).toBeGreaterThan(8)
 })
 
 describe("lines that hold their way", () => {

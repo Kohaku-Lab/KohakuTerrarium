@@ -554,7 +554,7 @@ export default {
     "pearl.change.restoredOld": "Frühere Version zurückgeholt",
     "pearl.find": "Nach Name suchen…",
     "pearl.list.title": "Perlen",
-    "pearl.list.search": "Nach Name, Text, Projekt oder Kreatur suchen…",
+    "pearl.list.search": "Name, Text, Projekt oder Kreatur…",
     "pearl.list.by": "von {name}",
     "pearl.list.byYou": "von dir",
     "pearl.list.opening": "Sitzung wird geöffnet…",

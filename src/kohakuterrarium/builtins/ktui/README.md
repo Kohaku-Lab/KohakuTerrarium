@@ -70,6 +70,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
 | `view_inbound.py` | `InboundCells`: messages of other creatures, those taken together as one cell that opens, and what still waits (live region) |
 | `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
+| `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit); below it with an engine that knows no keys |
 | `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
 | `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |

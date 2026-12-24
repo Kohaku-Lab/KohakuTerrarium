@@ -9,7 +9,7 @@ export const TEXT_PLACES = {
   chat: { usual: 1, min: 0.7, max: 1.6 },
   // The same in a node opened on the graph, and the details of that node.
   graphChat: { usual: 0.85, min: 0.6, max: 1.6 },
-  graphDetails: { usual: 0.9, min: 0.6, max: 1.6 },
+  graphDetails: { usual: 0.85, min: 0.6, max: 1.6 },
   // The rows of the file tree and of the files a creature touched.
   files: { usual: 1, min: 0.8, max: 1.8 },
   // A file: the editors, the rendered page, the read-only view and the comparisons.

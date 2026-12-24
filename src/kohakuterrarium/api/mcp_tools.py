@@ -21,6 +21,7 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig
 from kohakuterrarium.mcp_server.origins import transport_security
+from kohakuterrarium.mcp_server.records import CALLER_SCOPE_KEY
 from kohakuterrarium.mcp_server.runtime import (
     JobOperationResult,
     ToolCatalog,
@@ -232,7 +233,7 @@ def create_app(
             tools += await more.list(server.request_context.request.scope)
         return tools
 
-    async def dispatch(runtime, name, arguments):
+    async def dispatch(runtime, name, arguments, caller=""):
         args = arguments or {}
         if config.delegation and (name == "delegate" or name.startswith("delegation_")):
             try:
@@ -247,7 +248,7 @@ def create_app(
                     timeout=args.get("timeout", 10),
                 )
             )
-        result = await runtime.call(name, args)
+        result = await runtime.call(name, args, caller=caller)
         if isinstance(result, PromotionResult):
             return _reply(
                 {
@@ -269,21 +270,22 @@ def create_app(
     @server.call_tool()
     async def call_tool(name, arguments):
         args = dict(arguments or {})
+        scope = server.request_context.request.scope
+        caller = scope.get(CALLER_SCOPE_KEY, "")
         if more is not None:
-            scope = server.request_context.request.scope
             answer = await more.call(scope, name, args)
             if answer is not None:
                 return answer
         if pool is None:
-            return await dispatch(owner, name, args)
+            return await dispatch(owner, name, args, caller)
         if name == "workspaces":
             return _reply({"instance_id": pool.instance_id, "workspaces": pool.list()})
         workspace_id = args.pop("workspace_id", None)
         if not isinstance(workspace_id, str) or not workspace_id:
             return _reply({"error": "workspace_id is required; call workspaces first"})
         try:
-            async with pool.use(workspace_id) as runtime:
-                result = await dispatch(runtime, name, args)
+            async with pool.use(workspace_id, caller) as runtime:
+                result = await dispatch(runtime, name, args, caller)
                 if result.structuredContent is not None:
                     result.structuredContent.update(
                         workspace_id=workspace_id,

@@ -329,7 +329,8 @@ class _OwnServer:
     @staticmethod
     def _part_from(process: ServerProcess, path: Path, quits: bool) -> None:
         try:
-            if not quits and leave_server(process, path, _STOP_SECONDS):
+            can_stay = not isinstance(process, _InProcessServer)
+            if can_stay and not quits and leave_server(process, path, _STOP_SECONDS):
                 return
             _stop_server_child(process, path)
             path.unlink(missing_ok=True)

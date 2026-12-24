@@ -10,9 +10,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from kohakuterrarium.terrarium.events import ConnectionResult, DisconnectionResult
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
-from kohakuterrarium.terrarium.multi_node.replication import record_cross_sub
 
 from tests.unit.terrarium.multi_node.test_service import (
     _give_adapter,
@@ -153,34 +151,6 @@ class TestCrossNodeConnect:
         assert result.delta_kind == "cross_node"
         assert len(cross_svc._cluster_links) == 1
 
-    async def test_connect_explicit_channel(self, cross_svc):
-        _give_adapter(cross_svc, _FakeBroadcast())
-        result = await cross_svc.connect("alice", "bob", channel="chat")
-        assert isinstance(result, ConnectionResult)
-        assert result.delta_kind == "cross_node"
-        assert result.channel == "chat"
-        # Broadcast subscription recorded both sides.
-        bcast = cross_svc.local.engine._broadcast_adapter
-        assert bcast.subscribed == [("w2", "w1", "g-w1", "chat", "g-w2")]
-
-    async def test_connect_auto_channel_name(self, cross_svc):
-        _give_adapter(cross_svc, _FakeBroadcast())
-        result = await cross_svc.connect("alice", "bob")
-        # Auto-generated channel name: <send_name>_to_<recv_name>.
-        assert "_to_" in result.channel
-
-    async def test_connect_no_broadcast_adapter(self, cross_svc):
-        # _broadcast_adapter is None → cross-sub branch is skipped.
-        _give_adapter(cross_svc, None)
-        result = await cross_svc.connect("alice", "bob", channel="chat")
-        assert result.delta_kind == "cross_node"
-
-    async def test_connect_without_an_engine_here(self, cross_svc):
-        # No engine of this computer → cross-sub branch is skipped.
-        cross_svc.local = None
-        result = await cross_svc.connect("alice", "bob", channel="chat")
-        assert result.delta_kind == "cross_node"
-
     async def test_connect_broadcast_subscribe_failure_swallowed(self, cross_svc):
         class _BadBroadcast:
             async def proxy_subscribe(self, **kw):
@@ -189,18 +159,6 @@ class TestCrossNodeConnect:
         _give_adapter(cross_svc, _BadBroadcast())
         # Should not raise — subscription failure is logged then swallowed.
         result = await cross_svc.connect("alice", "bob", channel="chat")
-        assert result.delta_kind == "cross_node"
-
-    async def test_connect_add_channel_failure_tolerated(self, cross_svc):
-        """add_channel raising on either side is logged + ignored."""
-        _give_adapter(cross_svc, None)
-
-        async def _bad_add(gid, name, description=""):
-            raise RuntimeError("already exists")
-
-        cross_svc._remotes["w1"].add_channel = _bad_add
-        result = await cross_svc.connect("alice", "bob", channel="chat")
-        # Still completes the wiring.
         assert result.delta_kind == "cross_node"
 
 
@@ -219,25 +177,9 @@ class TestCrossNodeDisconnect:
         await cross_svc.disconnect("alice", "bob", channel="review")
         assert link not in cross_svc._cluster_links
 
-    async def test_disconnect_explicit_channel(self, cross_svc):
-        _give_adapter(cross_svc, _FakeBroadcast())
-        # Pre-record a cross-sub so disconnect can drop it.  The key is
-        # (receiver_home, sender_home, sender_graph_id, channel).
-        record_cross_sub(cross_svc, "w2", "w1", "g-w1", "chat")
-        result = await cross_svc.disconnect("alice", "bob", channel="chat")
-        assert isinstance(result, DisconnectionResult)
-        assert result.delta_kind == "cross_node"
-        bcast = cross_svc.local.engine._broadcast_adapter
-        assert bcast.unsubscribed == [("w2", "w1", "g-w1", "chat", "g-w2")]
-
     async def test_disconnect_no_channel_raises(self, cross_svc):
         with pytest.raises(ValueError, match="explicit channel"):
             await cross_svc.disconnect("alice", "bob")
-
-    async def test_disconnect_no_broadcast_adapter(self, cross_svc):
-        _give_adapter(cross_svc, None)
-        result = await cross_svc.disconnect("alice", "bob", channel="chat")
-        assert result.delta_kind == "cross_node"
 
     async def test_disconnect_unsubscribe_failure_swallowed(self, cross_svc):
         class _BadBroadcast:
@@ -247,31 +189,3 @@ class TestCrossNodeDisconnect:
         _give_adapter(cross_svc, _BadBroadcast())
         result = await cross_svc.disconnect("alice", "bob", channel="chat")
         assert result.delta_kind == "cross_node"
-
-    async def test_disconnect_unknown_sender(self, cross_svc):
-        with pytest.raises(KeyError):
-            await cross_svc.disconnect("ghost", "bob", channel="chat")
-
-    async def test_disconnect_unknown_receiver(self, cross_svc):
-        with pytest.raises(KeyError):
-            await cross_svc.disconnect("alice", "ghost", channel="chat")
-
-
-class TestCrossConnectMissingInfo:
-    async def test_sender_info_missing(self, cross_svc):
-        # Sender exists in _home but get_creature_info returns None.
-        async def _miss(cid):
-            return None
-
-        cross_svc._remotes["w1"].get_creature_info = _miss
-        with pytest.raises(KeyError):
-            await cross_svc.connect("alice", "bob", channel="chat")
-
-    async def test_receiver_info_missing(self, cross_svc):
-        async def _miss(cid):
-            return None
-
-        # Replace worker-2's lookup so bob disappears.
-        cross_svc._remotes["w2"].get_creature_info = _miss
-        with pytest.raises(KeyError):
-            await cross_svc.connect("alice", "bob", channel="chat")

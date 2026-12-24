@@ -37,7 +37,7 @@ provide(
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
-  font-size: 10px;
+  font-size: var(--kt-graph-fs-line, 11px);
 }
 .kt-graph-badge {
   display: inline-flex;
@@ -52,7 +52,7 @@ provide(
 }
 .kt-graph-panel-title {
   margin-bottom: 0.25rem;
-  font-size: 10px;
+  font-size: var(--kt-fs-caption);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   opacity: 0.6;

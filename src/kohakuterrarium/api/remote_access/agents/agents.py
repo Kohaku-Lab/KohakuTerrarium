@@ -246,10 +246,14 @@ class Agents(Audience):
     async def _forget(self, agent: Agent) -> None:
         await self.connections.end(agent.id)
         self._calls.pop(agent.id, None)
-        try:
-            await self._extras.forget(agent)
-        except Exception as exc:  # noqa: BLE001 - it is shut out all the same
-            logger.warning("Not all of an agent was removed", error=str(exc))
+        for end, whose in (
+            (self.workshop.end_agent, agent.id),
+            (self._extras.forget, agent),
+        ):
+            try:
+                await end(whose)
+            except Exception as exc:  # noqa: BLE001 - it is shut out all the same
+                logger.warning("Not all of an agent was removed", error=str(exc))
 
     async def add_folder(self, path: str) -> None:
         await run_in_io_executor(self.folders.add, path)

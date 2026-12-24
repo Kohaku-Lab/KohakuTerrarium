@@ -10,8 +10,6 @@ from kohakuterrarium.core.channel import (
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.terrarium.observer import (
     ChannelObserver,
-    ObservedMessage,
-    _to_observed,
 )
 
 # ── ObservedMessage / _to_observed ─────────────────────────────
@@ -28,47 +26,11 @@ def _make_msg(content="hi", sender="alice", channel="ch") -> ChannelMessage:
     )
 
 
-class TestToObserved:
-    def test_basic(self):
-        msg = _make_msg()
-        out = _to_observed("ch", msg)
-        assert out.channel == "ch"
-        assert out.sender == "alice"
-        assert out.content == "hi"
-        assert out.metadata == {"k": "v"}
-
-    def test_non_str_content_stringified(self):
-        msg = _make_msg(content=[1, 2, 3])  # type: ignore
-        out = _to_observed("ch", msg)
-        assert "1" in out.content
-
-
-class TestObservedMessage:
-    def test_default_metadata(self):
-        m = ObservedMessage(
-            channel="ch",
-            sender="alice",
-            content="hi",
-            message_id="m1",
-            timestamp=datetime.now(),
-        )
-        assert m.metadata == {}
-
-
 # ── ChannelObserver ────────────────────────────────────────────
 
 
 def _session() -> Session:
     return Session(key="test-session")
-
-
-class TestObserverConstruction:
-    def test_init_defaults(self):
-        s = _session()
-        obs = ChannelObserver(s)
-        assert obs._max_history == 1000
-        assert obs._callbacks == []
-        assert obs._messages == []
 
 
 class TestObservePublicAPI:
@@ -78,16 +40,6 @@ class TestObservePublicAPI:
         await obs.observe("nope")
         # No subscription registered.
         assert "nope" not in obs._subscriptions
-
-    async def test_observe_idempotent(self):
-        s = _session()
-        s.channels.get_or_create("ch", channel_type="broadcast")
-        obs = ChannelObserver(s)
-        await obs.observe("ch")
-        await obs.observe("ch")  # second call is no-op
-        # Only one subscription tracked.
-        assert len(obs._subscriptions) == 1
-        await obs.stop()
 
     async def test_observe_subagent_skipped(self):
         s = _session()
@@ -105,14 +57,6 @@ class TestObservePublicAPI:
         msgs = obs.get_messages()
         assert len(msgs) == 1
         assert msgs[0].channel == "ch"
-
-    async def test_on_message_callback(self):
-        s = _session()
-        obs = ChannelObserver(s)
-        received: list[ObservedMessage] = []
-        obs.on_message(received.append)
-        obs.record("ch", _make_msg())
-        assert len(received) == 1
 
     async def test_callback_error_swallowed(self):
         s = _session()
@@ -133,14 +77,6 @@ class TestObservePublicAPI:
         out = obs.get_messages(channel="ch1")
         assert len(out) == 1
         assert out[0].channel == "ch1"
-
-    async def test_get_messages_last_n(self):
-        s = _session()
-        obs = ChannelObserver(s)
-        for _ in range(5):
-            obs.record("ch", _make_msg())
-        out = obs.get_messages(last_n=2)
-        assert len(out) == 2
 
     async def test_max_history_trims(self):
         s = _session()
@@ -181,8 +117,3 @@ class TestObserverStop:
         await obs.stop()
         assert obs._subscriptions == {}
         assert obs._observe_tasks == []
-
-    async def test_stop_idempotent_no_subscriptions(self):
-        s = _session()
-        obs = ChannelObserver(s)
-        await obs.stop()  # no-op

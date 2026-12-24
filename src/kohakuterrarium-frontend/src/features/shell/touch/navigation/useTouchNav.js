@@ -1,7 +1,5 @@
-import { onBeforeUnmount, watch } from "vue"
-
 import { prunePages, restorePages, visitPage } from "@/platform/navigation/stack"
-import { currentPages, savedPages, setPages } from "@/platform/navigation/touchHistory"
+import { usePageNav } from "@/features/shell/navigation/usePageNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { parseTabId } from "@/features/shell/tabs/store/tabsUrl"
 
@@ -20,18 +18,11 @@ export function useTouchNav() {
     else tabs.openTab(parseTabId(id))
   }
 
-  watch(
-    [() => tabs.activeId, () => tabs.tabs.map((tab) => tab.id).join(",")],
-    ([active]) => {
-      if (!active) return
-      const pages = currentPages()
-      const next = pages
-        ? visitPage(prunePages(pages, isOpen), active)
-        : restorePages(savedPages(), active, isOpen)
-      if (String(next) !== String(pages)) setPages(next, show)
-    },
-    { immediate: true },
-  )
-
-  onBeforeUnmount(() => setPages(null, null))
+  usePageNav({
+    shown: () => tabs.activeId,
+    open: () => tabs.tabs.map((tab) => tab.id).join(","),
+    restore: (saved, id) => restorePages(saved, id, isOpen),
+    next: (pages, id) => visitPage(prunePages(pages, isOpen), id),
+    how: { show, visit: visitPage },
+  })
 }

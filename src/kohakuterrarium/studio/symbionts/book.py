@@ -50,6 +50,9 @@ class SymbiontBook:
     def unfollow(self, session_path: str) -> None:
         self._watcher.unfollow(session_path)
 
+    def saw(self, session_path: str, creatures: list[str]) -> None:
+        """It is told all the same: it may be waiting for just that news."""
+
     def work(self, args: dict[str, Any]) -> Outcome:
         """Show the list, or change an entry of it."""
         given = {key: args[key] for key in args if args[key] not in (None, "")}

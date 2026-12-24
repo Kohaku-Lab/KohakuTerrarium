@@ -179,7 +179,7 @@ export default {
     "settings.drive.card.schema": "스키마 v{version}",
   },
   de: {
-    "palette.placeholder": "Sitzungen, Einstellungen, Seiten suchen…",
+    "palette.placeholder": "Sitzung oder Seite suchen…",
     "palette.noMatch": "Keine Treffer",
     "toast.dismiss": "Schließen",
     "toast.undo": "Rückgängig",

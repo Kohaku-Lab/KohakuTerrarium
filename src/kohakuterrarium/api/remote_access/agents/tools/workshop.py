@@ -8,10 +8,9 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.remote_access.agents.paths import AGENT_SCOPE_KEY
 from kohakuterrarium.api.remote_access.agents.tools.folders import Folders
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig
-from kohakuterrarium.mcp_server.records import SECRET_HEADER
+from kohakuterrarium.mcp_server.records import CALLER_SCOPE_KEY, SECRET_HEADER
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -94,6 +93,11 @@ class Workshop:
         else:
             await run_in_io_executor(self.folders.remove, name)
 
+    async def end_agent(self, agent_id: str) -> None:
+        """End the commands of an agent that was removed."""
+        if self._pool is not None:
+            await self._pool.end_caller(agent_id)
+
     async def serve(
         self, agent_id: str, scope: Scope, receive: Receive, send: Send
     ) -> None:
@@ -109,7 +113,7 @@ class Workshop:
             "raw_path": path.encode(),
             "query_string": b"",
             "headers": [*kept, (b"host", _HOST)],
-            AGENT_SCOPE_KEY: agent_id,
+            CALLER_SCOPE_KEY: agent_id,
         }
         await self._app(inner, receive, send)
 

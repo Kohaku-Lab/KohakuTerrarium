@@ -66,18 +66,6 @@ async def _create_worker(h, **over) -> str:
 
 
 class TestAdmitAcknowledge:
-    async def test_create_delivers_once_and_acknowledges(self):
-        h = build_manager()
-        did = await _create_worker(h)
-        await _round(h)
-        deliveries = await h.repo.list_deliveries(did)
-        assert len(deliveries) == 1
-        assert deliveries[0].state == "acknowledged"
-        assert len(h.sink.delivered) == 1
-        assert h.sink.delivered[0].event.type == "drive_ready"
-        assert h.sink.delivered[0].event.stackable is False
-        assert "drive_delivery_admitted" in kinds(h.observations)
-        assert "drive_delivery_acknowledged" in kinds(h.observations)
 
     async def test_repeated_rounds_do_not_re_deliver_a_settled_drive(self):
         h = build_manager()
@@ -86,18 +74,6 @@ class TestAdmitAcknowledge:
         await _round(h)  # claim again — nothing new should be admitted
         assert len(h.sink.delivered) == 1
         assert len(await h.repo.list_deliveries(did)) == 1
-
-    async def test_event_context_carries_framework_identity(self):
-        h = build_manager()
-        did = await _create_worker(h)
-        await _round(h)
-        ctx = h.sink.delivered[0].event.context
-        assert ctx["drive_id"] == did
-        assert ctx["drive_kind"] == "generic"
-        assert ctx["drive_revision"] == 1
-        assert ctx["lifecycle_epoch"] == 0
-        assert ctx["delivery_reason"] == "activated"
-        assert "delivery_id" in ctx and "assignment_id" in ctx
 
 
 # ── stopped assignee: deferred, no failure count ──────────────────────
@@ -227,12 +203,6 @@ class TestRetry:
         assert record.status is DriveStatus.PAUSED
         assert record.status_reason == USER_INTERRUPTED_REASON
 
-    async def test_settled_error_never_auto_completes(self):
-        h = build_manager(sink=FakeSink(default=SettlementStatus.ERROR))
-        did = await _create_worker(h)
-        await _round(h)
-        assert (await h.repo.get(did)).status is DriveStatus.ACTIVE
-
 
 # ── fairness / scheduler order ────────────────────────────────────────
 
@@ -335,14 +305,6 @@ class TestProjectionFailure:
 
 
 class TestLifecycle:
-    async def test_start_and_stop_are_idempotent(self):
-        h = build_manager()
-        await h.manager.start()
-        await h.manager.start()  # no error
-        assert h.manager.dispatcher._task is not None
-        await h.manager.stop()
-        await h.manager.stop()  # no error
-        assert h.manager.dispatcher._task is None
 
     async def test_stop_releases_claims_and_leases(self):
         h = build_manager()

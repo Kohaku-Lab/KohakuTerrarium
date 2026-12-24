@@ -11,6 +11,7 @@ import sys
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
+from kohakuterrarium.builtins.ktui.notices import LINK, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
@@ -120,6 +121,7 @@ async def _attach_once(
 def show_in(shell: KtuiShell, session: RemoteSession) -> None:
     """What the server says of the session is drawn in ``shell``."""
     session.on_state = lambda level, text: shell.app.notify(text, level)
+    session.on_link = lambda level, text: tell_about(shell.app, LINK, text, level)
     session.on_refused = shell.give_back
     session.on_connect = lambda: draw(session, shell)
     session.on_join = lambda creature: draw_newcomer(session, shell, creature)

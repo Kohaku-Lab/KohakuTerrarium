@@ -7,16 +7,10 @@ from kohakuterrarium.studio.sessions.handles import (
     SessionListing,
     channel_row,
 )
-from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.node.registry import node_op
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
-
-_NAMES = ("name", "terrarium_name", "agents")
+from kohakuterrarium.terrarium.session.shown_name import shown_name
 
 
 def has_session(engine: Terrarium, session_id: str) -> bool:
@@ -30,25 +24,6 @@ def _graph(engine: Terrarium, session_id: str) -> Any:
     raise KeyError(f"session {session_id!r} not found")
 
 
-def _shown_name(engine: Terrarium, session_id: str) -> str:
-    """What a session is called, also while it starts and is not registered yet."""
-    if name := meta_for(engine).get(session_id, {}).get("name"):
-        return name
-    saved = {}
-    store = engine._session_stores.get(session_id)
-    try:
-        if store is not None:
-            saved = {key: store.meta.get(key) for key in _NAMES}
-    except Exception as exc:  # noqa: BLE001 - its creatures have names too
-        logger.debug("session name unreadable", session_id=session_id, error=str(exc))
-    names = [creature.name for creature in graph_members(engine, session_id)]
-    return name_in_meta(
-        saved,
-        next((name for name in names if name), session_id),
-        creatures=[{"name": name} for name in names],
-    )
-
-
 def session_listings(engine: Terrarium) -> list[SessionListing]:
     """One listing per graph."""
     metas = meta_for(engine)
@@ -58,7 +33,7 @@ def session_listings(engine: Terrarium) -> list[SessionListing]:
         listings.append(
             SessionListing(
                 session_id=graph.graph_id,
-                name=_shown_name(engine, graph.graph_id),
+                name=shown_name(engine, graph.graph_id, meta.get("name", "")),
                 running=True,
                 creatures=len(graph.creature_ids),
                 node_id=meta.get("on_node", "_host"),
@@ -88,7 +63,7 @@ def session_handle(engine: Terrarium, session_id: str) -> Session:
         status["home_node"] = home_node
     return Session(
         session_id=session_id,
-        name=_shown_name(engine, session_id),
+        name=shown_name(engine, session_id, meta.get("name", "")),
         creatures=creatures,
         channels=_channels(engine, graph),
         created_at=meta.get("created_at", ""),
