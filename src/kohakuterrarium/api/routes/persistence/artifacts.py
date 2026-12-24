@@ -43,6 +43,8 @@ def _resolve_artifact(
     """
     missing = NotFoundError("session artifacts not found")
     for folder, fuzzy in folders.attempts():
+        if not folders.reaches(session_name, folder, fuzzy):
+            continue
         try:
             artifacts = resolve_artifacts_dir(
                 session_name, folder, isolated=True, partial=fuzzy

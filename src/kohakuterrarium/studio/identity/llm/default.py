@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.llm.profiles.backends import check_profiles_readable
 from kohakuterrarium.llm.profiles.compact_model import set_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
@@ -72,6 +73,7 @@ def _chosen(save: Callable[[str], None], identifier: str) -> tuple[str, str | No
 
 def _resolved(name: str) -> tuple[str, str | None]:
     _ = split_identifier(name)
+    check_profiles_readable()
     try:
         profile = get_profile_for_identifier(name)
     except ValueError as e:

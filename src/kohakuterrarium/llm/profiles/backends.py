@@ -37,6 +37,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.written import profile_text
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.computer import why_unreadable
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
@@ -168,9 +169,7 @@ def _read_yaml_store(*, strict: bool) -> dict[str, Any]:
         raise
     except (OSError, yaml.YAMLError, ValueError) as e:
         if strict:
-            raise ConfigError(
-                "Cannot read llm_profiles.yaml. Check the YAML and file permissions."
-            ) from e
+            raise ConfigError(why_unreadable(path, e)) from e
         logger.warning("Failed to load LLM profiles", error=str(e))
         return {}
 
@@ -229,10 +228,17 @@ def profile_update():
         yield
 
 
+def check_profiles_readable() -> None:
+    """Raise ``ConfigError`` when there is a profile store that cannot be read."""
+    _read_yaml_store(strict=True)
+
+
 def write_profile_bytes(path: Path, content: bytes) -> None:
     """Replace the file under the caller's transaction; readers see complete YAML."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, staging = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    fd, staging = tempfile.mkstemp(
+        dir=path.parent, prefix=f"{path.name}.", suffix=".kt-tmp"
+    )
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(content)

@@ -13,7 +13,7 @@
  * (quoted), ``expr`` (braced) or ``bare``.
  */
 
-import { stringEnd } from "../expr.js"
+import { MAX_DEPTH, stringEnd } from "../expr.js"
 import { COMPONENTS, INLINE, PARTS, PROPS, kindOf, own, plain, shortName } from "./words.js"
 
 /** The prop that the words inside a component stand for. */
@@ -151,8 +151,10 @@ export function nestedEnd(text, i, end, loose = false) {
       i = after
       continue
     }
-    if (ch === "{" || ch === "[" || ch === "(") waiting.push(NESTED_CLOSE[ch])
-    else if (waiting.length && ch === waiting.at(-1)) {
+    if (ch === "{" || ch === "[" || ch === "(") {
+      waiting.push(NESTED_CLOSE[ch])
+      if (waiting.length > MAX_DEPTH) return -1
+    } else if (waiting.length && ch === waiting.at(-1)) {
       waiting.pop()
       if (!waiting.length) return i + 1
     } else if (ch === "}" && waiting[0] === "}") return i + 1
@@ -368,6 +370,7 @@ class Reader {
       attrs.push({ name, kind: "expr", value })
       return end
     }
+    if (text[k] === "<" && this.isTag(k)) return k
     const bare = find(BARE_VALUE, text, k, hard)
     if (!bare) return k
     attrs.push({ name, kind: "str", value: bare[0] })

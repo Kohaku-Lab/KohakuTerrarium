@@ -224,3 +224,20 @@ class TestMentionNeutralization:
         )
         assert "`@vars`" in body
         assert " @vars" not in body
+
+
+def test_a_written_text_takes_the_place_of_the_list(repo, render, tmp_path):
+    _commit(repo, "feat: before the release")
+    _git(repo, "tag", "v2.1.0")
+    _commit(repo, "fix: a detail")
+    text = tmp_path / "en.md"
+    written = "# What is new\n\nMuch, on\ntwo lines.\n\n- one\n  more\n- two\n"
+    text.write_text(f"{written}\n```\na\nb\n```\n", encoding="utf-8")
+
+    notes = render("--text", str(text), "--github-repo", "Kohaku-Lab/KohakuTerrarium")
+
+    # the page of a release shows every line break
+    shown = "# What is new\n\nMuch, on two lines.\n\n- one more\n- two\n"
+    assert notes.startswith(f"{shown}\n```\na\nb\n```\n")
+    assert "fix: a detail" not in notes
+    assert "/compare/v2.1.0...HEAD" in notes

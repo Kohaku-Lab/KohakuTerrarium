@@ -9,7 +9,7 @@
 
 import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
-import { doubtServer, trustServer } from "@/platform/ws/serverSilent"
+import { doubtServer, lookAgain, trustServer } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const PATH = "/ws/changes"
@@ -145,6 +145,13 @@ function onVisibility() {
   else disconnect()
 }
 
+// A socket that lost its network may stay open and silent.
+function onNetwork() {
+  if (!visible()) return
+  if (navigator.onLine) lookAgain()
+  else doubtServer()
+}
+
 function onScope() {
   disconnect()
   connect()
@@ -154,6 +161,8 @@ function onScope() {
 export function watchKind(kind, subscriber) {
   if (!subscribers.size) {
     document.addEventListener("visibilitychange", onVisibility)
+    window.addEventListener("offline", onNetwork)
+    window.addEventListener("online", onNetwork)
     stopScopeWatch = watchRuntimeScope(onScope, { flush: "sync" })
   }
   const known = subscribers.get(kind)
@@ -168,6 +177,8 @@ export function watchKind(kind, subscriber) {
     accepted.delete(kind)
     if (!subscribers.size) {
       document.removeEventListener("visibilitychange", onVisibility)
+      window.removeEventListener("offline", onNetwork)
+      window.removeEventListener("online", onNetwork)
       stopScopeWatch?.()
       stopScopeWatch = null
     }

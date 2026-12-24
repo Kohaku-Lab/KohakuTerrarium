@@ -38,16 +38,17 @@ _ENTITY = re.compile(r"&(?:#(\d{1,6})|#[xX]([0-9a-fA-F]{1,5})|([a-z]+));")
 _CODE = re.compile(r"(```.*?(?:```|$)|`[^`\n]*`)", re.DOTALL)
 _BREAK = re.compile(r"[ \t]*<br\s*/?>[ \t]*\n?", re.IGNORECASE)
 _LINK = re.compile(
-    r"<a\s[^>]*?href=[\"'{]*([^\"'}\s>]+)[^>]*>(.*?)</a\s*>", re.IGNORECASE | re.DOTALL
+    r"<a\s[^<>]*?href=[\"'{]*([^\"'}\s>]+)[^<>]*>(.*?)</a\s*>",
+    re.IGNORECASE | re.DOTALL,
 )
 _IMAGE = re.compile(r"<img\s[^>]*?src=[\"']([^\"']+)[\"'][^>]*>", re.IGNORECASE)
 _ALT = re.compile(r"alt=[\"']([^\"']*)[\"']", re.IGNORECASE)
-_CODE_TAG = re.compile(r"<code(?:\s[^>]*)?>([^`\n]*?)</code\s*>", re.IGNORECASE)
+_CODE_TAG = re.compile(r"<code(?:\s[^<>]*)?>([^`\n]*?)</code\s*>", re.IGNORECASE)
 # one that is not closed ends with its paragraph
 _PAIRS = [
     (
         re.compile(
-            rf"<{name}(?:\s[^>]*)?>(\s*)(.*?)(\s*)(?:</{name}\s*>|(?=\n[ \t]*\n)|\Z)",
+            rf"<{name}(?:\s[^<>]*)?>(\s*)(.*?)(\s*)(?:</{name}\s*>|(?=\n[ \t]*\n)|\Z)",
             re.IGNORECASE | re.DOTALL,
         ),
         mark,

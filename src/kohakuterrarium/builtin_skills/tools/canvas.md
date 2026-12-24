@@ -38,7 +38,7 @@ change is a version the user can go back to.
 
 ## Limits
 
-- A page loads only from the allowed hosts and no files; pictures are `data:` URLs.
+- A page loads only from the allowed hosts; of files only `<img>` pictures.
 - Only its maker edits a pearl.
 
 ## Reference
@@ -51,7 +51,9 @@ The same file again is the next version of its pearl.
 ### A page
 
 One self-contained HTML document. It shows in a side pane of about 400px, in the
-chat or full screen, so build it responsive.
+chat or full screen, so build it responsive. The result names what will not load.
+There is no `fetch`, and `alert`, `confirm` and `prompt` show nothing.
+`localStorage` holds up to 48 KB and is kept with the page like `kt.state`.
 
 ### Bridge (inside a page)
 

@@ -121,6 +121,13 @@ describe("auth store — login prompt", () => {
     expect(auth.pendingLoginPrompt).toBeNull()
   })
 
+  it("learns that accounts are new to the server from the first refusal", async () => {
+    const auth = useAuthStore()
+    stubServers({ "": { accounts: "required" } })
+    auth.requestLogin().catch(() => {})
+    await vi.waitFor(() => expect(auth.multiUserEnabled).toBe(true))
+  })
+
   it("rejectLoginPrompt rejects the awaiter (interceptor won't hang)", async () => {
     const auth = useAuthStore()
     const p = auth.requestLogin()

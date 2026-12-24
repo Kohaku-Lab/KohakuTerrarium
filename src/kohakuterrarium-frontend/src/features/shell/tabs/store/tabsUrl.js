@@ -8,6 +8,7 @@ const SINGLETONS = new Set([
   "settings",
   "saved-sessions",
   "pearls",
+  "waiting",
   "stats",
   "graph",
   "gem",

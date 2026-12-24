@@ -1,6 +1,7 @@
 """TUI output module: renders to Textual app with Collapsible tool blocks."""
 
 import asyncio
+from dataclasses import replace
 from typing import Any
 
 from textual.containers import VerticalScroll
@@ -38,6 +39,11 @@ from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.core.session import get_session
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.modules.output.questions.model import (
+    as_card,
+    in_full,
+    left_open,
+)
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
 from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
@@ -234,6 +240,13 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 await self.on_resume(event.payload.get("events", []))
             case "confirm":
                 await self._handle_confirm_event(event)
+            case "ask_text" | "selection" if (card := as_card(event)) is not None:
+                self._handle_card_event(card)
+            case "selection" if (event.payload or {}).get("question_id"):
+                # Its numbered options stand in the text, beside room for own words.
+                prompt = {"prompt": in_full(event.payload)}
+                asked = replace(event, payload={**event.payload, **prompt})
+                await self._handle_ask_text_event(asked)
             case "ask_text":
                 await self._handle_ask_text_event(event)
             case "selection":
@@ -450,6 +463,9 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         """Draw ``kt.ui`` and the legacy kinds; other renderers show their fallback text."""
         if self._kt_ui.handles(event):
             self._kt_ui.on_widget(event)
+            return
+        if left_open(event):
+            self.on_supersede(event.update_target)
             return
         await render_widget_as_legacy(self, event)
 

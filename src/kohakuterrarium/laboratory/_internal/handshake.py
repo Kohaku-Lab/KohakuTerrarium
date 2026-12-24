@@ -86,10 +86,20 @@ async def refuse(
     await conn.close()
 
 
+class NotYetError(Exception):
+    """A client whose token will open a host here, once the server is set up."""
+
+
+async def put_off(conn: Connection, hello: HelloPayload, why: NotYetError) -> None:
+    """Tell a client to come back later."""
+    _log.info("client has to wait", client_name=hello.client_name, why=str(why))
+    await refuse(conn, hello, reason="not_yet", detail=str(why))
+
+
 async def refuse_token(conn: Connection, hello: HelloPayload) -> None:
     """Refuse a client whose token opens nothing here."""
     _log.warning("rejecting client: auth failed", client_name=hello.client_name)
     await refuse(conn, hello, reason="auth_failed", detail="token validation failed")
 
 
-__all__ = ["read_hello", "refuse", "refuse_token"]
+__all__ = ["NotYetError", "put_off", "read_hello", "refuse", "refuse_token"]

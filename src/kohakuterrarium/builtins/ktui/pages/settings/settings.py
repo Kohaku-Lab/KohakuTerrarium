@@ -37,7 +37,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     with_variation,
 )
 from kohakuterrarium.builtins.ktui.palette.entry import Entry as ListEntry
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
@@ -189,7 +189,8 @@ class SettingsPage:
             except Exception as exc:
                 logger.warning("settings not read", section=section_id, error=str(exc))
                 reading = Reading(
-                    "?", [Row(say("unavailable: {why}", why=one_line(str(exc), 120)))]
+                    "?",
+                    [Row(say("unavailable: {why}", why=one_line(reason_of(exc), 300)))],
                 )
             if not reading.rows:
                 reading = replace(reading, rows=[Row(say("nothing here"), faint=True)])
@@ -399,7 +400,7 @@ class SettingsPage:
             await coro
         except Exception as exc:
             logger.warning("Settings action failed", error=str(exc))
-            self.shell.app.notify(one_line(str(exc), 90), "error")
+            self.shell.app.notify(one_line(reason_of(exc), 300), "error")
         self.reload()
         self.shell.refresh()
 
@@ -470,7 +471,7 @@ class SettingsPage:
             else:
                 applied = ws.set(os.path.expanduser(path))
         except Exception as exc:
-            return one_line(str(exc), 160)
+            return one_line(reason_of(exc), 300)
         self.shell.app.notify(
             say("{name} works in {applied}", name=entry.view.name, applied=applied),
             "success",

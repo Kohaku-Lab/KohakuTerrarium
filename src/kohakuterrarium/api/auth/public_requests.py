@@ -89,9 +89,11 @@ def is_public_address(text: str) -> bool:
     """Whether ``text`` is an address of the public internet, with or without a port."""
     for candidate in (text, host_name(text)):
         try:
-            return ip_address(candidate).is_global
+            address = ip_address(candidate)
         except ValueError:
             continue
+        # An IPv4 address that is written as an IPv6 one.
+        return (getattr(address, "ipv4_mapped", None) or address).is_global
     return False
 
 

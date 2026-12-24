@@ -23,7 +23,7 @@ PUBLISHERS = {
     "publish-pypi",
     "publish-channel-manifests",
     "github-release",
-    "build-android-nightly",
+    "build-android",
     "publish-package-indexes",
     "publish-winget",
 }
@@ -77,9 +77,29 @@ def test_images_are_built_before_anything_else_is_published(publisher):
     assert "build-docker" in _needs(publisher)
 
 
-@pytest.mark.parametrize("publisher", ["publish-package-indexes", "publish-winget"])
-def test_package_managers_hear_of_files_that_are_there(publisher):
+@pytest.mark.parametrize(
+    "publisher",
+    [
+        "publish-package-indexes",
+        "publish-winget",
+        "publish-channel-manifests",
+        "build-android",
+    ],
+)
+def test_nothing_names_or_joins_a_release_that_is_not_there(publisher):
     assert "github-release" in _needs(publisher)
+
+
+def test_a_tag_starts_one_workflow_which_alone_makes_the_release():
+    """Two of them would race, and the first to finish would publish half a release."""
+    # YAML reads the key ``on`` as true
+    starts = {
+        path.name: yaml.safe_load(path.read_text(encoding="utf-8"))[True]
+        for path in WORKFLOWS.glob("*.yml")
+    }
+    assert [
+        name for name, on in starts.items() if "tags" in (on.get("push") or {})
+    ] == ["release.yml"]
 
 
 @pytest.mark.parametrize("build", sorted(BUILDS))

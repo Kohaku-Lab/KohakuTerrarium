@@ -133,7 +133,7 @@ def _tokenize(text: str, loose: bool = False) -> list[tuple[str, Any]]:
                     j = k
                     while j < n and _digit(text[j]):
                         j += 1
-            tokens.append(("num", float(text[i:j])))
+            tokens.append(("num", finite(float(text[i:j]))))
             i = j
         elif ch in "\"'`":
             j = string_end(text, i, n, loose)
@@ -366,7 +366,7 @@ class _Parser:
             case "name":
                 if tv == "Math" and self.at("op", "."):
                     self.take()
-                    tv = self.take()[1]
+                    tv = self.expect("name")[1]
                 if not self.at("op", "("):
                     return ("name", tv)
                 called = tv if tv in FUNCTIONS else ALIASES.get(tv)
@@ -458,7 +458,10 @@ def parse_loose(text: str) -> tuple:
 
 
 def _whole(parser: _Parser) -> tuple:
-    node = parser.ternary()
+    try:
+        node = parser.ternary()
+    except RecursionError:
+        raise ExprError("limit", "expression nests too deeply") from None
     if not parser.at("end"):
         raise ExprError("syntax", "unexpected token after the expression")
     if len(parser.tokens) > MAX_HEIGHT and _is_higher(node, MAX_HEIGHT):

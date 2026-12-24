@@ -95,7 +95,9 @@ If you were invited to the whole KT, you sit in no session and manage all of the
                                       sender is what `send ... --reply '#ID'` answers
     kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, or
                                       somebody `who` names
-    kt-link send QUESTION "text"      answer a creature that asks, by the question's id
+    kt-link send QUESTION "text"      answer a creature that asks, by the question's id;
+                                      what it hands in the user decides, and your
+                                      words are kept on its card
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
                                       name; --name is the title, --project where it works,
                                       --machine the other machine it runs on

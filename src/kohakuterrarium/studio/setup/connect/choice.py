@@ -6,7 +6,7 @@ from typing import Any
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 
 # actions that open a page, and actions that only say something
-PAGES = ("key_page", "billing_page")
+PAGES = ("key_page", "billing_page", "program_page")
 INFORM = ("set_proxy", "certificate", "pull_model", "copy_command")
 
 

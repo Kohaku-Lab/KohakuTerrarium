@@ -194,6 +194,17 @@ function reveal() {
   font-size: var(--kt-fs-caption);
   z-index: 1;
 }
+@media (pointer: coarse) {
+  .widget-to-canvas::after,
+  .ui-event-minimize::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+  }
+  .widget-to-canvas {
+    right: 3.25rem;
+  }
+}
 .widget-to-canvas:hover,
 .ui-event-minimize:hover {
   background: var(--color-card-hover, rgba(160, 160, 160, 0.12));

@@ -108,6 +108,7 @@ class KtuiOutput(BaseOutputModule):
         self._take_held(self._held.keys() - self.view.waiting_ids)
         self.view.processing = True
         self.view.turn_began = time.monotonic()
+        self.view.turn_starts()
         self.view.render("status_on")
         self.shell.refresh()
 
@@ -116,6 +117,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("status_off")
         # direct calls finish inside the turn, so a cell still open now never will
         self.view.render("close_open", say("no result"))
+        self.view.turn_ends()
         self.shell.refresh()
         self.shell.turn_finished(self.view)
 
@@ -125,6 +127,14 @@ class KtuiOutput(BaseOutputModule):
         if self.shell.tool_widgets.handles(event):
             self.shell.tool_widgets.handle(event, self._router, self.view.ui, self)
             self.shell.refresh()
+            return
+        if event.type == "widget" and event.update_target:
+            if event.payload.get("left_open"):
+                self.shell.interactions.goes_on(event.update_target)
+                return
+        said = (event.payload.get("state") or {}).get("said")
+        if event.type == "widget_state" and said:
+            self.shell.interactions.remarked(str(event.update_target), said)
             return
         await render_widget_as_legacy(self, event)
 
@@ -196,6 +206,14 @@ class KtuiOutput(BaseOutputModule):
         self._count_unshown()
         self.shell.refresh()
 
+    def show_open(self) -> None:
+        """What the creature asked the user before this ktui looked."""
+        held = getattr(self.agent, "session_store", None)
+        if (questions := getattr(held, "questions", None)) is None:
+            questions = self.agent.output_router.widgets.questions.open_events()
+        read_at = getattr(held, "questions_at", None)
+        self.shell.interactions.hold(self.view, self._router, questions, read_at)
+
     def on_saved(self, part: Part) -> None:
         """Draws the last turns of a session that was resumed."""
         with self.shell.app.batch():
@@ -217,6 +235,7 @@ class KtuiOutput(BaseOutputModule):
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
+        self.show_open()
         view, running = self.view, self.agent.processing
         before = view.usage
         known = {

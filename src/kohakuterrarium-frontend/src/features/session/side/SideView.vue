@@ -70,6 +70,7 @@ const SIDE_ICONS = {
   graph: "i-carbon-network-3",
   widget: "i-carbon-apps",
   widgets: "i-carbon-apps",
+  question: "i-carbon-help",
 }
 const icon = computed(() => SIDE_ICONS[props.side.kind] || "i-carbon-side-panel-open")
 

@@ -4,37 +4,26 @@
  * them, and along the lines it shares a port with. Pure.
  */
 
+import {
+  HIT,
+  INSIDE,
+  TOGETHER,
+  near,
+  shared,
+  stretchCost,
+} from "@/features/graph/model/layout/route/stretch"
+
 export const STUB = 22
 export const LANE = 10
 const LEAST = 12
 const LANES = 4
 export const CLEAR = 16
-/** Too near a node: for the stretch at a port, which stays where it is, and for one between two bends (see `setFree`). */
-const NEXT_TO = 14
-const NEXT_TO_INNER = 7
-/** Two lines this near read as one. */
-const AS_ONE = 5
-const BESIDE = 5
-export const INSIDE = 3
-const HIT = 100000
-const CLOSE = 600
-const TOUCHING = 3000
 const BEND = 24
-const CROSSING = 160
-/** To lie on another line, which is set apart from it afterwards. */
-const SHARED = 160
 /** To go back on the way to a port that lies ahead, or past the height of both ends. */
 const WINDING = 300
 /** To turn a second time on the way to a port that lies ahead. */
 const STAIR = 150
-const ALONG_FRAME = 20
-const TOGETHER = 0.95
-const OVER_TITLE = 12000
 const SAME = 1e-6
-/** A free space narrower than `ROOMY` between two nodes costs `NARROW` for each px it lacks. */
-const ROOMY = 60
-const NARROW = 1
-export const near = (a, b) => Math.abs(a - b) < 0.5
 
 /** The same line without points that make no bend. */
 export function tidy(points) {
@@ -71,9 +60,6 @@ function laneOf([a, b]) {
 }
 
 export const lanesOf = (points) => segments(points).map(laneOf)
-
-/** How far two spans run along each other. */
-const shared = (a, b) => Math.max(0, Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo))
 
 /** The same rows and columns with every stretch that several lanes cover taken once. */
 export function covered(lanes) {
@@ -137,13 +123,31 @@ export function portRoute(from, to, direction, boxes = [], lying = NOTHING, befo
   return way.points.map(turn)
 }
 
-/** How much longer the way of `points` is than the `best` one, turns and nearness to nodes counted, as if no other line were there. */
-export function detourOf(points, direction, boxes) {
+/** Whether a node or title covers the first or last stretch that every way from `from` to `to` has. */
+export function isShutIn(from, to, direction, boxes) {
+  const along = direction === "down" ? "y" : "x"
+  const span = to[along] - from[along]
+  const out = span >= LEAST ? Math.min(CLEAR, span / 2) : CLEAR
+  const stubs = [
+    [from, { ...from, [along]: from[along] + out }],
+    [{ ...to, [along]: to[along] - out }, to],
+  ]
+  return stubs.some((stub) => boxes.some((box) => meets(stub, box, -INSIDE)))
+}
+
+/**
+ * How much longer the way of `points` is than the `best` one, turns and nearness to nodes
+ * counted, as if no other line were there. Null, without a search for the best, when `allowed`
+ * (px for a best way of that length) permits it even beside a straight one.
+ */
+export function detourOf(points, direction, boxes, allowed = null) {
   const down = direction === "down"
   const [way, passed] = down ? [points.map(turn), boxes.map(turnBox)] : [points, boxes]
   const [from, to] = [way[0], way[way.length - 1]]
-  const best = cheapest(from, to, passed, NOTHING, null, 1).score
   const own = searchOf(from, to, passed, NOTHING, bundleOf([])).scoreOf(way)
+  const straight = Math.abs(from.x - to.x) + Math.abs(from.y - to.y)
+  if (allowed && own - straight <= allowed(straight)) return null
+  const best = cheapest(from, to, passed, NOTHING, null, 1).score
   return { by: Math.max(0, own - best), best }
 }
 
@@ -288,54 +292,5 @@ function searchOf(from, to, boxes, lying, bundle) {
     scoreOf,
     across: (x) => take(tidy([from, { x, y: from.y }, { x, y: to.y }, to])),
     around,
-  }
-}
-
-/** Whether a lane comes nearer than `gap` to the box (see `meets`). */
-const nears = ({ flat, at, lo, hi }, b, gap) =>
-  flat
-    ? hi > b.x - gap && lo < b.x + b.width + gap && at > b.y - gap && at < b.y + b.height + gap
-    : hi > b.y - gap && lo < b.y + b.height + gap && at > b.x - gap && at < b.x + b.width + gap
-
-/**
- * `(lane, end)` → cost of one stretch of a way, the first or last one (`end`)
- * or not. What runs along the `bundle` counts for little of its length, and
- * a narrow space between two nodes costs more than a wide one.
- */
-function stretchCost(from, to, boxes, { joined, apart, frames }, bundle) {
-  const own = (b) =>
-    [from.x, to.x].some((x) => near(x, b.x) || near(x, b.x + b.width)) &&
-    [from.y, to.y].some((y) => y > b.y && y < b.y + b.height)
-  const walls = boxes.map((box) => ({ box, title: box.title, mine: own(box) }))
-  const alongs = [
-    ...apart.map((l) => ({ ...l, weight: (run) => (run > 1 ? SHARED : 0) })),
-    ...frames.map((l) => ({ ...l, weight: (run) => run * ALONG_FRAME })),
-  ]
-  const byWay = (list) => ({ flat: list.filter((l) => l.flat), up: list.filter((l) => !l.flat) })
-  const [lines, alongside] = [byWay([...joined, ...apart]), byWay(alongs)]
-  return (l, end = false) => {
-    let cost = l.hi - l.lo - TOGETHER * bundle.along(l)
-    let [low, high] = [-Infinity, Infinity]
-    for (const { box, title, mine } of walls) {
-      if (!end && !title) {
-        const [lo, hi, start, size] = l.flat
-          ? [box.x, box.x + box.width, box.y, box.height]
-          : [box.y, box.y + box.height, box.x, box.width]
-        if (l.hi > lo && l.lo < hi) {
-          if (start + size <= l.at) low = Math.max(low, start + size)
-          else if (start >= l.at) high = Math.min(high, start)
-        }
-      }
-      if (!nears(l, box, end ? NEXT_TO : NEXT_TO_INNER)) continue
-      if (nears(l, box, -INSIDE)) cost += title ? OVER_TITLE : HIT
-      else if (!title && !(mine && end)) cost += nears(l, box, BESIDE) ? TOUCHING : CLOSE
-    }
-    cost += NARROW * Math.max(0, ROOMY - (high - low))
-    const [lo, hi] = [l.lo + 0.5, l.hi - 0.5]
-    for (const o of l.flat ? lines.up : lines.flat)
-      if (o.at > lo && o.at < hi && l.at > o.lo + 0.5 && l.at < o.hi - 0.5) cost += CROSSING
-    for (const o of l.flat ? alongside.flat : alongside.up)
-      if (Math.abs(l.at - o.at) < AS_ONE) cost += o.weight(shared(l, o))
-    return cost
   }
 }

@@ -22,7 +22,11 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
     install_flight,
     install_identity,
 )
-from kohakuterrarium.packages.locations import packages_dir, project_dir
+from kohakuterrarium.packages.locations import (
+    is_package_name,
+    packages_dir,
+    project_dir,
+)
 from kohakuterrarium.studio.catalog.packages.packages import (
     NEWEST,
     install_failed,
@@ -165,7 +169,8 @@ async def update_all():
 def _resolve_pkg_root(name: str) -> Path:
     """Find ``<packages_dir()>/<name>``, or the local project for ``@``; else 404."""
     root = project_dir() if name == LOCAL_PROJECT else packages_dir() / name
-    if not root.is_dir():
+    is_named = name == LOCAL_PROJECT or is_package_name(name)
+    if not is_named or not root.is_dir():
         raise HTTPException(404, f"Package not found: {name}")
     return root
 

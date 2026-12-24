@@ -7,7 +7,7 @@ const TITLE = "chat.refused.title."
 /** Injected by a conversation: `{model(), compact()}`, the ways out that its creature has. */
 export const AFTER_REFUSAL = Symbol("after-refusal")
 
-const FIXED_IN_SETTINGS = ["key", "sign_in", "address"]
+const FIXED_IN_SETTINGS = ["key", "sign_in", "expired", "address"]
 
 /** Whether this page has words for the refusal. */
 export const knowsRefusal = (refusal) => `${TITLE}${refusal?.kind}` in messages.en
@@ -16,8 +16,8 @@ export const refusalTitle = (t, { kind, service, model }) =>
   t(`${TITLE}${kind}`, { service, model })
 
 /** Whether only the settings of the provider help. */
-export const inSettings = ({ kind, own }) =>
-  FIXED_IN_SETTINGS.includes(kind) || (kind === "away" && !!own)
+export const inSettings = ({ kind, own, command }) =>
+  !command && (FIXED_IN_SETTINGS.includes(kind) || (kind === "away" && !!own))
 
 /** The buttons that lead out of it, the one that helps most first. */
 export function refusalSteps(refusal) {

@@ -255,6 +255,11 @@ export default {
   "software.build": "构建 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.reinstall": "新版本 {version} 需要重新安装",
+  "software.reinstall.how":
+    "它需要更新的 Python，而更新无法带来 Python。请从网站直接安装在现有的 KT 上面；会话、设置和包都会保留。",
+  "software.status.container":
+    "KT 在容器里运行。更新时请获取新的镜像，再用原来的卷重新创建容器，数据就在这个卷里。",
   "software.status.unmanaged":
     "KT 不会自己更新这个安装。请用当初安装的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安装的，也由它更新：",
@@ -597,6 +602,7 @@ export default {
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "无法从 {host} 加载：页面没有网络，只能用已知的主机。",
   "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.openLinkTitle": "打开应用中的链接？",

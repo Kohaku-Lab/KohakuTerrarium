@@ -87,8 +87,9 @@ briefcase package android \
 
 ## CI
 
-`.github/workflows/android.yml` runs the full build on tag push +
-on workflow_dispatch.  Sandbox-fetch results are cached between
+`.github/workflows/android.yml` runs the full build when `release.yml`
+calls it, once the GitHub release exists, and on workflow_dispatch.
+Dispatched on a tag it adds the signed files to that release.  Sandbox-fetch results are cached between
 runs keyed by the manifest hash, so version-bump triggers a fresh
 fetch and a stable manifest is a cache hit.
 

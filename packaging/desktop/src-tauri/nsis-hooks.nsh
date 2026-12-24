@@ -29,7 +29,10 @@
 ; A worker or server that starts at login runs from the app's own Python and holds its files open.
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro KT_OWN_FOLDER
-  !insertmacro KT_RUN "before"
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\python-runtime.json" "${KT_HOOKS}\..\python-runtime.json"
+  System::Call 'kernel32::SetEnvironmentVariable(t "KT_NEW_PYTHON", t "$PLUGINSDIR\python-runtime.json")'
+  !insertmacro KT_RUN "before-install"
   ; The archive of the version before has another name.
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst"
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"

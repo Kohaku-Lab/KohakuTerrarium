@@ -11,7 +11,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import recent_exc
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.terrarium.service.direct import Question, open_questions_of
 
 EXCHANGE = 1500
 MADE = 5
@@ -50,9 +50,20 @@ async def pearls_of(agent: Any) -> dict[str, Any]:
     return await book.store.run(newest_pearls, book.store, book.creature, view)
 
 
+def _question_row(question: Question) -> dict[str, Any]:
+    return {
+        "id": question.id,
+        "text": question.text,
+        "tool": question.tool,
+        "detail": question.detail,
+        "choices": list(question.choices),
+    }
+
+
 def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict:
     """One creature: who it is, what it does and what it waits for."""
-    question = question_of(creature)
+    questions = open_questions_of(creature)
+    waiting = next((one for one in questions if one.waits), None)
     return {
         "id": creature.creature_id,
         "name": creature.name,
@@ -67,14 +78,17 @@ def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict
         "screens": screens_of(creature.agent),
         "model": model_of(creature.agent),
         "asks": asks_first(creature),
-        "question": question
-        and {
-            "id": question.id,
-            "text": question.text,
-            "tool": question.tool,
-            "detail": question.detail,
-            "choices": list(question.choices),
-        },
+        # A host that does not know ``questions`` reads the one that waits.
+        "question": waiting and _question_row(waiting),
+        "questions": [
+            {
+                **_question_row(one),
+                "own_words": one.own_words,
+                "waits": one.waits,
+                "for_user": one.for_user,
+            }
+            for one in questions
+        ],
         "exchanges": (
             live_exchanges(creature, exchanges, limit)
             if exchanges and creature.agent is not None

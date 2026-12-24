@@ -26,7 +26,8 @@ class Knock:
     ticket: str
     number: str
     name: str
-    # The site the browser goes back to, which nobody can make up.
+    # The site the browser goes back to, as the agent names it; only the number
+    # tells that it is the one the user has just added.
     host: str
     expires_at: float
     # What the sign-in needs to go on.

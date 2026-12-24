@@ -469,7 +469,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
         *("usage", "details", "spent", "server", "version", "learn", "sessions"),
-        "pearls",
+        *("pearls", "waiting"),
     }
 
 

@@ -7,7 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.turn import ReplyCapture
-from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.errors import (
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
+)
+from kohakuterrarium.modules.output.questions.model import is_question_id
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
@@ -16,12 +21,16 @@ from kohakuterrarium.studio.manage.targets import Target, Targets
 from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.sessions import topology
 from kohakuterrarium.terrarium.service.direct import (
+    Question,
     answer_question,
     question_of,
     send_direct,
+    waits_with,
 )
+from kohakuterrarium.utils.page_links import page_address
 
 WOKEN = "You are woken when the session ends its turn, fails or asks something."
+WAITING = page_address("waiting")
 
 
 async def send(
@@ -69,7 +78,13 @@ async def send(
         )
     views = await sessions(service)
     # The id alone says which question it is; an address may stand before it.
-    if (asked := _asked(views, to.rpartition("/")[2])) is not None:
+    session, _, named = to.rpartition("/")
+    asked = _asked(views, named)
+    if asked is None and session and is_question_id(named):
+        asked = _asked([await targets.bring_back(session)], named)
+        if asked is None:
+            raise NotFoundError(f"{named} has been answered or closed already")
+    if asked is not None:
         return await _answer(service, caller, book, *asked, text)
 
     target = await targets.resolve(to, views)
@@ -85,11 +100,14 @@ async def send(
     said = await speak(service, caller, view, member, text)
     who = f"{member.name} in {view.word}"
     if said.asks:
-        answer = (
-            f"{who} reads it later: it still waits for the answer to "
-            f"{said.asks['id']}: {said.asks['text']} To answer, send to "
-            f"{said.asks['id']}."
-        )
+        answer = f"{who} reads it later: it still waits for "
+        if said.asks.get("for_user"):
+            answer += f"the user to decide {said.asks['id']}: {said.asks['text']}"
+        else:
+            answer += (
+                f"the answer to {said.asks['id']}: {said.asks['text']} To answer, "
+                f"send to {said.asks['id']}."
+            )
         return Outcome(answer, did=did)
     if said.held_for:
         answer = f"{who} {waits_for(said.held_for)}"
@@ -110,12 +128,13 @@ def waits_for(machine: str) -> str:
 
 def _asked(
     views: Sequence[SessionView], question_id: str
-) -> tuple[SessionView, Member] | None:
-    """Who waits with the question of that id."""
+) -> tuple[SessionView, Question] | None:
+    """The open question of that id, and the session it is of."""
     for view in views:
         for member in view.members:
-            if member.question is not None and member.question.id == question_id:
-                return view, member
+            for question in member.questions:
+                if question.is_called(question_id):
+                    return view, question
     return None
 
 
@@ -124,27 +143,38 @@ async def _answer(
     caller: Caller,
     book: Book,
     view: SessionView,
-    member: Member,
+    question: Question,
     text: str,
 ) -> Outcome:
-    question = member.question
     if question.is_approval:
         raise InvalidRequestError(
             "This approval is for the user to give"
             if caller.kind == "gem"
             else "This is an approval, not a question to answer in words"
         )
-    if member.creature is not None:
-        answer_question(question, text, user=caller.name)
+    if isinstance(question.creature, Member):
+        await answer_there(service, caller.name, question, text=text)
     else:
-        await answer_there(service, caller.name, member, text=text)
+        answer_question(question, text, user=caller.name)
     book.follow(view, always=False)
-    did = {"do": "answered", "session": view.word, "title": view.title, "text": text}
-    return Outcome(f"{member.name} has your answer.", did=did)
+    did = "wrote" if question.for_user else "answered"
+    did = {"do": did, "session": view.word, "title": view.title, "text": text}
+    who = question.creature.name
+    if not question.for_user:
+        return Outcome(f"{who} has your answer.", did=did)
+    kept = (
+        f"Your words are on the card of {question.id}, under your name, for the user to "
+        f"read. The user decides this one; it is open under [For you to decide]({WAITING}). "
+        f"{who} has not read them: to tell it something, send to {view.word}/{who}."
+    )
+    return Outcome(kept, did=did)
 
 
-async def answer_there(service: Any, user: str, member: Member, **answer: Any) -> None:
-    """Answer what a creature of another machine waits with, or close it."""
+async def answer_there(
+    service: Any, user: str, question: Question, **answer: Any
+) -> None:
+    """Answer what a creature of another machine asks, or close it."""
+    member = question.creature
     if member.away:
         raise ConflictError(
             f"{member.name} is on {member.machine}, which is away now, so it cannot be "
@@ -155,7 +185,7 @@ async def answer_there(service: Any, user: str, member: Member, **answer: Any) -
         "answer",
         machine=member.machine,
         creature_id=member.id,
-        question_id=member.question.id,
+        question_id=question.id,
         user=user,
         **answer,
     )
@@ -215,8 +245,8 @@ class Spoken:
     """How words to a creature fared: what it does, or the machine they wait for."""
 
     busy: bool = False
-    # The id and the text of a question that it waits with.
-    asks: dict[str, str] | None = None
+    # The question that it waits with, see :func:`waits_with`.
+    asks: dict[str, Any] | None = None
     held_for: str = ""
 
 
@@ -254,7 +284,7 @@ async def speak(
     if not creature.is_running:
         await engine.start(creature.creature_id)
     send_direct(creature, text, sender=caller.name, kind=kind, reply=reply)
-    return Spoken(busy, {"id": question.id, "text": question.text} if asks else None)
+    return Spoken(busy, waits_with(question) if asks else None)
 
 
 def _actions(given: Any) -> dict[str, dict[str, Any]]:

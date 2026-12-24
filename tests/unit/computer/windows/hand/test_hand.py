@@ -28,6 +28,7 @@ from tests.helpers.fake_windows import (
     FakePage,
     FakeScrolling,
     desk_of,
+    own_ways,
 )
 
 
@@ -61,10 +62,12 @@ def hand(api, driver):
     calls, scrolling = FakeMenuCalls(), FakeScrolling(api)
     entrances = FakeEntrances(api)
     quiet = {"menus": Menus(calls), "scrolling": scrolling, "entrances": entrances}
+    own = own_ways(api)
+    quiet |= own
     quiet["opener"] = Opener(desk, arrivals, entrances, threading.Event())
     hand = Hand(desk, user, driver, script, threading.Event(), arrivals, **quiet)
     hand.user, hand.calls, hand.scrolling = user, calls, scrolling
-    hand.desk = desk
+    hand.desk, hand.own = desk, own
     hand.entrances = entrances
     hand.ran = ran
     return hand
@@ -103,7 +106,7 @@ async def test_words_are_read_in_the_creatures_windows_where_they_stand(api, dri
     arrivals = Arrivals(api)
     desk, user = desk_of(api, arrivals), UserWatch(api)
     quiet = {"menus": Menus(FakeMenuCalls()), "scrolling": FakeScrolling(api)}
-    quiet |= {"entrances": FakeEntrances(api), "opener": None}
+    quiet |= {"entrances": FakeEntrances(api), "opener": None, **own_ways(api)}
     hand = Hand(desk, user, driver, None, threading.Event(), arrivals, read, **quiet)
     whole = await hand.answer({"op": "words", "region": None})
     assert whole["words"] == [{"x": 50, "y": 30, "size": (400, 300)}]
@@ -195,15 +198,18 @@ async def test_a_button_of_a_dialog_behind_is_pressed_by_the_dialog(hand, api, d
 @pytest.mark.parametrize(
     ("tool", "wanted", "words"),
     [
-        ("press_key", {"do": "key", "keys": "ctrl+s"}, "shortcut"),
+        ("press_key", {"do": "key", "keys": "ctrl+s"}, "click where"),
+        ("press_key", {"do": "key", "keys": "win+r"}, "Windows key"),
+        ("type_text", {"do": "type", "text": "a"}, "click where"),
         ("scroll", {"do": "scroll", "dy": 3}, "wheel"),
-        ("click", {"do": "click", "x": 60, "y": 40}, "background"),
+        ("click", {"do": "click", "x": 60, "y": 40, "with": "ctrl"}, "background"),
     ],
 )
 async def test_what_does_not_work_says_so_and_what_else_to_do(
     hand, api, driver, tool, wanted, words
 ):
     driver.says[tool] = REFUSED
+    hand.own["keyboard"].deaf.add(2)
     # a window that opens meanwhile does not make it done
     driver.on[tool] = lambda: api.open(9, "Hint", (200, 100, 50, 50))
     with pytest.raises(HandError, match=words):
@@ -236,12 +242,55 @@ async def test_a_shortcut_the_driver_refuses_goes_through_the_menu(hand, api, dr
     driver.says["press_key"] = REFUSED
     hand.calls.bars[2] = (Entry("File", opens=(Entry("Save", "Ctrl+S", 7),)),)
     await step(hand, do="key", keys="ctrl+s")
-    assert hand.calls.sent == [(2, 7)]
-    with pytest.raises(HandError, match="shortcut"):
-        await step(hand, do="key", keys="ctrl+shift+s")
+    assert hand.calls.sent == [(2, 7)] and hand.own["keyboard"].told == []
+    await step(hand, do="key", keys="ctrl+shift+s")
+    assert hand.own["keyboard"].told == [(2, ["ctrl", "shift"], "s")]
     driver.says.clear()
     await step(hand, do="key", keys="ctrl+s")
     assert hand.calls.sent == [(2, 7)]
+
+
+async def test_text_the_driver_refuses_is_typed_and_must_be_seen(hand, driver):
+    driver.says["type_text"] = REFUSED
+    await step(hand, do="type", text="a")
+    assert hand.own["keyboard"].told == [(2, "a")]
+    hand.own["keyboard"].losing.add(2)
+    with pytest.raises(HandError, match="nothing in the window is seen"):
+        await step(hand, do="type", text="b")
+
+
+async def test_where_the_driver_only_believes_in_its_keys_it_is_not_asked(hand, driver):
+    hand.own["keyboard"].needed.add(2)
+    await step(hand, do="key", keys="esc")
+    assert hand.own["keyboard"].told == [(2, [], "escape")] and driver.told == []
+
+
+async def test_keys_wait_while_the_user_types_in_the_same_program(hand, api, driver):
+    hand.own["keyboard"].user_types_in = 1
+    for values in ({"do": "key", "keys": "ctrl+a"}, {"do": "type", "text": "a"}):
+        with pytest.raises(UserWorksError) as fault:
+            await step(hand, **values)
+        assert fault.value.title == "Bank"
+    assert driver.told == hand.own["keyboard"].told == []
+
+
+async def test_a_menu_the_driver_leaves_out_is_shown_and_clicked(hand, api, driver):
+    api.open(6, "", (150, 100, 100, 200), colour="yellow")
+    driver.silent.add(6)
+    assert (await picture(hand)).getpixel((60, 60)) == (255, 255, 0)
+    await step(hand, do="click", x=60, y=60)
+    assert hand.own["mouse"].told == [("click", 6, (160, 110), "left", 1)]
+    assert driver.told == []
+
+
+async def test_clicks_and_drags_the_driver_refuses_are_told_to_the_window(hand, driver):
+    driver.says |= {"click": REFUSED, "drag": REFUSED}
+    await step(hand, do="click", x=60, y=40, button="right")
+    await step(hand, do="drag", path=[[60, 40], [90, 80]], ms=320)
+    assert hand.own["mouse"].told == [
+        ("click", 2, (160, 90), "right", 1),
+        ("drag", 2, (160, 90), (190, 130), "left", 320, 20),
+    ]
 
 
 async def test_a_menu_step_chooses_in_the_window_on_top_unless_the_user_is_in_it(
@@ -268,6 +317,15 @@ async def test_what_the_wheel_does_not_reach_scrolls_another_way(
     await step(hand, do="scroll", dy=3, x=60, y=40)
     # the window lies at (150, 80) on the monitor and at (50, 30) on the desk
     assert hand.scrolling.at == [(160, 90, 0, 3)]
+
+
+async def test_a_page_goes_to_its_place_before_other_ways_are_tried(hand, driver):
+    driver.says["scroll"] = REFUSED
+    hand.scrolling.known[2] = 0
+    hand.own["pages"].moved[2] = []
+    await step(hand, do="scroll", dy=3, x=60, y=40)
+    assert hand.own["pages"].moved[2] == [(160, 90, 0, 3)]
+    assert hand.scrolling.at == []
 
 
 async def test_keys_text_and_wheel_reach_the_window_on_top(hand, driver):
@@ -406,16 +464,17 @@ async def test_a_program_with_an_entrance_is_driven_through_its_page(
     assert driver.told == []
 
 
-async def test_beside_the_page_and_in_its_dialogs_the_driver_acts(
+async def test_beside_the_page_the_window_is_told_and_in_dialogs_the_driver_acts(
     hand, api, driver, page
 ):
+    """The driver would bring a browser to the front, and lose a drag in it."""
     await step(hand, do="click", x=150, y=60)
+    await step(hand, do="drag", path=[[150, 60], [200, 65]])
     api.open(3, "Save as", (200, 100, 200, 100), owner=2)
     await step(hand, do="click", x=150, y=80)
-    assert [(tool, window) for tool, window, _ in driver.told] == [
-        ("click", 2),
-        ("click", 3),
-    ]
+    told = [(tool, window) for tool, window, *_ in hand.own["mouse"].told]
+    assert told == [("click", 2), ("drag", 2)]
+    assert [(tool, window) for tool, window, _ in driver.told] == [("click", 3)]
     assert page.told == []
 
 

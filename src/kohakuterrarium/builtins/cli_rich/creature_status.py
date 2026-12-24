@@ -4,7 +4,7 @@ State priorities (highest first, used by the roster at narrow widths):
 
     waiting > working > stopped > idle
 
-- ``waiting``: an ``ask_user`` tool or the ``permgate`` plugin asks the user.
+- ``waiting``: the ``ask`` tool or the ``permgate`` plugin asks the user.
 - ``working``: a turn of the controller runs.
 - ``stopped``: the creature does not run.
 - ``idle``: none of these.

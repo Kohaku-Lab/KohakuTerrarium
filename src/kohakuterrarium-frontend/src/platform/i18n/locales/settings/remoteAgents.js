@@ -36,7 +36,7 @@ export default {
       "Let an agent such as ChatGPT work in folders on this computer: read and change files, run commands.",
     "remote.agents.ask.compare": "The page of the agent must show the same number:",
     "remote.agents.ask.here": "It asks from a program on the computer where that page is open.",
-    "remote.agents.ask.host": "It goes back to {host}.",
+    "remote.agents.ask.host": "It says that it goes back to {host}. Only the number proves it.",
     "remote.agents.ask.means":
       "It can then change files and run commands on this computer. Refuse if you did not just add an agent.",
     "remote.agents.ask.there": "Answer at the computer KT runs on.",
@@ -137,7 +137,7 @@ export default {
     "remote.agents.intro": "讓 ChatGPT 這類 agent 在這台電腦的資料夾裡工作：讀寫檔案、執行指令。",
     "remote.agents.ask.compare": "agent 打開的頁面上必須顯示相同的數字：",
     "remote.agents.ask.here": "請求來自打開那個頁面的電腦上的程式。",
-    "remote.agents.ask.host": "允許後會回到 {host}。",
+    "remote.agents.ask.host": "它自稱允許後會回到 {host}，只有數字能證明。",
     "remote.agents.ask.means":
       "允許後，它可以在這台電腦上修改檔案、執行指令。如果你剛才沒有加入 agent，請拒絕。",
     "remote.agents.ask.there": "請到執行 KT 的那台電腦上回答。",
@@ -231,7 +231,7 @@ export default {
     "remote.agents.intro": "让 ChatGPT 这类 agent 在这台电脑的文件夹里工作：读写文件、执行命令。",
     "remote.agents.ask.compare": "agent 打开的页面上必须显示相同的数字：",
     "remote.agents.ask.here": "请求来自打开那个页面的电脑上的程序。",
-    "remote.agents.ask.host": "允许后会回到 {host}。",
+    "remote.agents.ask.host": "它自称允许后会回到 {host}，只有数字能证明。",
     "remote.agents.ask.means":
       "允许后，它可以在这台电脑上修改文件、执行命令。如果你刚才没有加入 agent，请拒绝。",
     "remote.agents.ask.there": "请到运行 KT 的那台电脑上回答。",
@@ -329,7 +329,8 @@ export default {
       "ChatGPT のようなエージェントに、このコンピューターのフォルダーで作業させます。ファイルの読み書きとコマンドの実行ができます。",
     "remote.agents.ask.compare": "エージェントが開いたページに同じ数字が出ているはずです:",
     "remote.agents.ask.here": "そのページを開いているコンピューター上のプログラムからの要求です。",
-    "remote.agents.ask.host": "許可すると {host} に戻ります。",
+    "remote.agents.ask.host":
+      "許可すると {host} に戻ると名乗っています。証明になるのは数字だけです。",
     "remote.agents.ask.means":
       "許可すると、このコンピューターでファイルの変更とコマンドの実行ができます。いまエージェントを追加していないなら拒否してください。",
     "remote.agents.ask.there": "KT が動いているコンピューターで答えてください。",
@@ -438,7 +439,7 @@ export default {
       "ChatGPT 같은 에이전트가 이 컴퓨터의 폴더에서 일하게 합니다. 파일을 읽고 고치고 명령을 실행합니다.",
     "remote.agents.ask.compare": "에이전트가 연 페이지에 같은 숫자가 보여야 합니다:",
     "remote.agents.ask.here": "그 페이지가 열려 있는 컴퓨터의 프로그램이 요청했습니다.",
-    "remote.agents.ask.host": "허용하면 {host}(으)로 돌아갑니다.",
+    "remote.agents.ask.host": "허용하면 {host}(으)로 돌아간다고 합니다. 숫자만이 이를 증명합니다.",
     "remote.agents.ask.means":
       "허용하면 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다. 방금 에이전트를 추가하지 않았다면 거절하세요.",
     "remote.agents.ask.there": "KT가 실행 중인 컴퓨터에서 답하세요.",
@@ -545,7 +546,8 @@ export default {
     "remote.agents.ask.compare": "Die Seite des Agenten muss dieselbe Zahl zeigen:",
     "remote.agents.ask.here":
       "Die Anfrage kommt von einem Programm auf dem Computer, auf dem diese Seite offen ist.",
-    "remote.agents.ask.host": "Danach geht es zurück zu {host}.",
+    "remote.agents.ask.host":
+      "Nach eigener Angabe geht es danach zurück zu {host}. Nur die Zahl beweist es.",
     "remote.agents.ask.means":
       "Er kann dann auf diesem Computer Dateien ändern und Befehle ausführen. Lehne ab, wenn du nicht gerade einen Agenten hinzufügst.",
     "remote.agents.ask.there": "Antworte an dem Computer, auf dem KT läuft.",

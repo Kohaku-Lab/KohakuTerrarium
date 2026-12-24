@@ -14,7 +14,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
 from kohakuterrarium.builtins.ktui.remote_drives import drive_service
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
@@ -140,7 +140,9 @@ class Goals:
             done = await self._act(view, action)
         except Exception as exc:
             logger.warning("goal action failed", action=action, error=str(exc))
-            shell.app.notify(say("goal: {why}", why=one_line(str(exc), 90)), "error")
+            shell.app.notify(
+                say("goal: {why}", why=one_line(reason_of(exc), 300)), "error"
+            )
             return
         if done:
             shell.app.notify(done, "success")

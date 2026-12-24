@@ -44,6 +44,7 @@ _HELP = {
     "key": _AGAIN,
     "no_sign_in": _SIGN_IN,
     "sign_in": _SIGN_IN,
+    "expired": _SIGN_IN,
     "credit": _PAY_THERE,
     "limit": _COMES_BACK,
     "busy": _WAIT,
@@ -79,13 +80,20 @@ def said_service(
     refusal: Refusal, say: Callable[..., str], tool: str = ""
 ) -> list[str]:
     """The title, what helps and the reason, a line each."""
-    kind, service = refusal.kind, refusal.service
     lines = [said_title(refusal, say)]
     lines += _help(refusal, say, tool)
     if refusal.said:
-        words = _REASON if kind in NOTICED_HERE else _SAID
-        lines.append(say(words, service=service, said=refusal.said))
+        lines.append(said_reason(refusal, say))
     return lines
+
+
+def said_reason(refusal: Refusal, say: Callable[..., str]) -> str:
+    """The service's own words, or the reason that KT found."""
+    if refusal.kind in NOTICED_HERE:
+        return say(_REASON, said=refusal.said)
+    if not refusal.service:
+        return refusal.said
+    return say(_SAID, service=refusal.service, said=refusal.said)
 
 
 def said_tool_error(text: str, say: Callable[..., str], tool: str = "") -> str:
@@ -325,6 +333,13 @@ _WORDS = {
         "アドレスを確かめてください。非公開のものは、先にこのコンピューターで Git にサインインします。たとえば gh auth login です。",
         "주소를 확인하세요. 비공개라면 먼저 이 컴퓨터에서 Git에 로그인하세요. 예: gh auth login",
         "Prüfe die Adresse. Für ein privates melde dich zuerst auf diesem Computer bei Git an, zum Beispiel mit gh auth login.",
+    ),
+    _SAID: (
+        "{service} 的原話：{said}",
+        "{service} 的原话：{said}",
+        "{service} からの返事：{said}",
+        "{service}의 답: {said}",
+        "{service} sagt: {said}",
     ),
     _REASON: (
         "原因：{said}",
