@@ -110,6 +110,14 @@ describe("history rows", () => {
     expect(resumeNode({ node_id: "w3" }, "")).toBe("w3")
     expect(resumeNode({ node_id: "w3" }, "w9")).toBe("w9")
     expect(resumeNode({}, "")).toBe("_host")
+    // Each part of a team goes on where it was, unless none of its machines is there.
+    const team = { node_id: "w3", parts: [{ node_id: "w3" }, { node_id: "w4" }] }
+    expect(resumeNode(team, "", ["w4"])).toBe("")
+    expect(resumeNode(team, "")).toBe("")
+    expect(resumeNode(team, "", [])).toBe("w3")
+    expect(resumeNode(team, "w9", ["w4"])).toBe("w9")
+    team.parts[1] = { node_id: "", state: "gone" }
+    expect(resumeNode(team, "", [])).toBe("w3")
     expect(baseName("/a/b/")).toBe("b")
     expect(baseName("")).toBe("")
   })

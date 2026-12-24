@@ -7,12 +7,13 @@ suite in ``test_engine.py`` does not reach.
 """
 
 import asyncio
-from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine import engine as engine_mod
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -111,83 +112,26 @@ class TestConstructionClassmethods:
         finally:
             await t.shutdown()
 
-    async def test_resume_preflights_before_constructing_runtime(self, monkeypatch):
-        events = []
-        monkeypatch.setattr(engine_mod._resume, "resolve_resume_path", Path)
-
-        def fake_prepare(store, **kwargs):
-            events.append(("preflight", store, kwargs))
-            return object()
+    async def test_a_resume_in_a_folder_that_is_not_there_builds_no_engine(
+        self, tmp_path
+    ):
+        built = []
 
         class ProbeTerrarium(Terrarium):
             def __init__(self, **kwargs):
-                events.append(("construct", kwargs))
+                built.append(kwargs)
                 super().__init__(**kwargs)
 
-        async def fake_resume(engine, store, **kwargs):
-            events.append(("adopt", store, kwargs))
-
-        monkeypatch.setattr(
-            engine_mod._resume, "prepare_resume_workspace", fake_prepare
-        )
-        monkeypatch.setattr(engine_mod._resume, "resume_into_engine", fake_resume)
-        engine = await ProbeTerrarium.resume(
-            "saved", workspace_overrides={"gap": "/new"}
-        )
-        assert [event[0] for event in events] == ["preflight", "construct", "adopt"]
-        assert "prepared_workspace" not in events[-1][2]
-        await engine.shutdown()
-
-    async def test_resume_delegates(self, monkeypatch):
-        captured = {}
-        monkeypatch.setattr(engine_mod._resume, "resolve_resume_path", Path)
-
-        prepared = object()
-
-        def fake_prepare(store, **kwargs):
-            assert store == Path("s.kohakutr")
-            assert kwargs == {"pwd": "/wd", "workspace_overrides": None}
-            return prepared
-
-        async def fake_resume(
-            engine,
-            store,
-            *,
-            pwd=None,
-            llm=None,
-            prepared_workspace=None,
-            missing_images="warn",
-            image_repair_confirmation=None,
-            io="config",
-        ):
-            captured["store"] = store
-            captured["pwd"] = pwd
-            captured["llm"] = llm
-            captured["io"] = io
-            captured["prepared_workspace"] = prepared_workspace
-            captured["missing_images"] = missing_images
-            captured["image_repair_confirmation"] = image_repair_confirmation
-            return "graph-1"
-
-        monkeypatch.setattr(
-            engine_mod._resume, "prepare_resume_workspace", fake_prepare
-        )
-        monkeypatch.setattr(engine_mod._resume, "resume_into_engine", fake_resume)
-        t = await Terrarium.resume("s.kohakutr", pwd="/wd", llm="gpt")
-        try:
-            assert isinstance(t, Terrarium)
-            assert t._running is True
-            assert captured == {
-                "store": Path("s.kohakutr"),
-                "pwd": "/wd",
-                "llm": "gpt",
-                "io": "none",
-                "prepared_workspace": None,
-                "missing_images": "warn",
-                "image_repair_confirmation": None,
-            }
-        finally:
-            await t.shutdown()
+        async with Terrarium(session_dir=str(tmp_path)) as engine:
+            made = await engine.add_creature(
+                AgentConfig(name="one"), llm=ScriptedLLM(["ok"]), io="headless"
+            )
+            saved = made.agent.session_store.path
+        with pytest.raises(SessionNotResumableError):
+            await ProbeTerrarium.resume(saved, pwd=str(tmp_path / "nowhere"))
+        assert built == []
+        async with await ProbeTerrarium.resume(saved, llm=ScriptedLLM(["ok"])):
+            assert len(built) == 1
 
     async def test_adopt_session_delegates(self, monkeypatch):
         captured = {}

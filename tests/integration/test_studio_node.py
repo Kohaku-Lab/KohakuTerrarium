@@ -267,6 +267,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.add_owner", name=sid, owner="7")
     renamed = await ask("sessions.rename", session_id=sid, name="Greeting")
     assert renamed["name"] == "Greeting"
+    alone = await ask("sessions.team", name=sid)
+    assert (Path(alone["path"]).is_file(), alone["team"]) == (True, {})
 
     # Who is in it.
     config = {"name": "bob", "config_data": {"name": "bob", "system_prompt": "hi"}}

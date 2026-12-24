@@ -16,8 +16,8 @@ from kohakuterrarium.session.artifact_sync.names import (
     folder_files,
 )
 from kohakuterrarium.session.store.records.artifacts import (
-    DELETED_SUFFIX,
     artifact_target,
+    put_artifact,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -104,29 +104,16 @@ def _write(path: Path, offset: int, data: bytes) -> None:
 def _keep(folder: Path, incoming: _Incoming, name: str, sent: FileState) -> bool:
     """Give a complete file its name; False when that is not possible now."""
     try:
-        target = artifact_target(folder, name)
         if not sent.size:
             _write(incoming.partial, 0, b"")
         moment = sent.modified * 1_000_000
         os.utime(incoming.partial, ns=(moment, moment))
-        target.parent.mkdir(parents=True, exist_ok=True)
-        incoming.partial.replace(target)
-        _follow_deletion(folder, name)
+        put_artifact(folder, name, incoming.partial)
     except (OSError, ValueError) as exc:
         incoming.partial.unlink(missing_ok=True)
         logger.warning("artifact not kept", artifact=name, error=str(exc))
         return False
     return True
-
-
-def _follow_deletion(folder: Path, name: str) -> None:
-    """Delete the file whose mark arrived, or the mark of a file that is there again."""
-    if name.endswith(DELETED_SUFFIX):
-        artifact_target(folder, name.removesuffix(DELETED_SUFFIX)).unlink(
-            missing_ok=True
-        )
-    else:
-        artifact_target(folder, name + DELETED_SUFFIX).unlink(missing_ok=True)
 
 
 _BINARY = getattr(os, "O_BINARY", 0)

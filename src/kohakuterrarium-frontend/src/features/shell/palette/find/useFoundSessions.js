@@ -6,7 +6,7 @@
 
 import { computed, ref, watch } from "vue"
 
-import { historyRow, whenLabel } from "@/features/history/list/historyRows"
+import { historyRow, liveOf, whenLabel } from "@/features/history/list/historyRows"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
@@ -41,7 +41,7 @@ export function useFoundSessions(isOpen, text) {
       recent.value = { scope, sessions: answer?.sessions || [], total: answer?.total ?? null }
   }
 
-  const isLive = (session) => conversations.liveBySavedName.has(historyRow(session).key)
+  const isLive = (session) => Boolean(liveOf(session, conversations.liveBySavedName))
 
   /** What is listed now, then again with what running sessions said since. */
   async function opened() {
@@ -87,12 +87,17 @@ export function useFoundSessions(isOpen, text) {
 
   function entryOf(session) {
     const row = historyRow(session)
-    const live = conversations.liveBySavedName.get(row.key)
+    const live = liveOf(session, conversations.liveBySavedName)
     return {
       id: `session:${row.key}`,
       icon: "i-carbon-chat",
       label: row.label,
-      description: [whenLabel(row.lastActive, t), row.projectName, row.line || row.asked]
+      description: [
+        whenLabel(row.lastActive, t),
+        row.agents > 1 && row.agentNames.join(", "),
+        row.projectName,
+        row.line || row.asked,
+      ]
         .filter(Boolean)
         .join(" · "),
       live: Boolean(live),

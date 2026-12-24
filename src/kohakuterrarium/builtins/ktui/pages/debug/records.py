@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.format import args_preview, one_line, tokens
+from kohakuterrarium.builtins.ktui.frame.look import colourless
 from kohakuterrarium.builtins.ktui.words import many, say
 
 # events that say little alone: consecutive ones are one row
@@ -226,7 +227,12 @@ def _event(kind: str, event: dict) -> Record:
     bad = "error" in kind or bool(get("error"))
     name = kind.removeprefix("activity:").replace("_", " ")
     return replace(
-        made, kind="·", text=f"{name}  {text}", tone="error" if bad else None, **said
+        made,
+        kind="·",
+        text=f"{name}  {text}",
+        icon="✗" if bad and colourless() else " ",
+        tone="error" if bad else None,
+        **said,
     )
 
 

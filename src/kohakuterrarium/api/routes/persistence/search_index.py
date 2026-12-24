@@ -6,6 +6,7 @@ The ``/memory/`` paths are the former names of the ``/search/`` paths.
 """
 
 from contextlib import suppress
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -16,6 +17,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -54,16 +56,31 @@ async def get_index_status(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> IndexStatus:
-    """Return the current vector-index state of a session."""
-    with suppress(SessionNotLiveError):
-        return IndexStatus(
-            **await ask_live(service, "sessions.search_status", session_name)
+    """Return the current vector-index state of a session, of its whole team."""
+    members = await member_files_or_404(session_name, service, folders)
+    states = [
+        await _status_of(
+            service, name if len(members) > 1 else session_name, member_path
         )
-    path = await run_in_persistence_executor(folders.find, session_name)
-    if path is None:
-        raise HTTPException(404, f"Session not found: {session_name}")
-    payload = await run_in_persistence_executor(_index_status, path)
-    return IndexStatus(**payload)
+        for name, member_path in members
+    ]
+    return IndexStatus(
+        **{
+            **states[0],
+            "indexed": all(one["indexed"] for one in states),
+            "fts_blocks": sum(one["fts_blocks"] for one in states),
+            "vec_blocks": sum(one["vec_blocks"] for one in states),
+            "agents": list(dict.fromkeys(a for one in states for a in one["agents"])),
+        }
+    )
+
+
+async def _status_of(
+    service: TerrariumService, name: str, path: Path
+) -> dict[str, Any]:
+    with suppress(SessionNotLiveError):
+        return await ask_live(service, "sessions.search_status", name)
+    return await run_in_persistence_executor(_index_status, path)
 
 
 @router.post("/{session_name}/search/build")

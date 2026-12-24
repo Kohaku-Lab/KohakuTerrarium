@@ -18,6 +18,7 @@ from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
+from kohakuterrarium.studio.persistence.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 
@@ -55,8 +56,10 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 7 has only what was said of prompts that came through a channel.
 # Version 8 has no sender in the summary either.
 # Version 9 has the session that one was merged into.
-# Version 10 finds Chinese, Japanese and Korean words inside a sentence.
-SCHEMA_VERSION = 10
+# Version 10 has the team a session names.
+# Version 11 finds words by their beginning, and Chinese, Japanese and Korean
+# ones inside a sentence.
+SCHEMA_VERSION = 11
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -108,6 +111,8 @@ class SessionIndexEntry:
     kept_from: str = ""
     # The session that continues this one since it was merged into that.
     merged_into: str = ""
+    # The sessions this one names as its team, each with its machine.
+    team: dict[str, str] = field(default_factory=dict)
     migrated_from_version: int | None = None
     title: str = ""
     summary: str = ""
@@ -201,6 +206,7 @@ class SessionIndexEntry:
             forked_children=forked_children,
             kept_from=str((fork or {}).get("kept_from") or ""),
             merged_into=normalize_session_stem(successor) if successor else "",
+            team=named_by(meta),
             migrated_from_version=(
                 (migration or {}).get("source_version") if migration else None
             ),
@@ -255,6 +261,7 @@ class SessionIndexEntry:
             "forked_children",
             "kept_from",
             "merged_into",
+            "team",
             "migrated_from_version",
             "title",
             "summary",
@@ -305,6 +312,7 @@ class SessionIndexEntry:
         d = asdict(self)
         d.pop("_search_rowid", None)
         d.pop("converted_from", None)
+        d.pop("team", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

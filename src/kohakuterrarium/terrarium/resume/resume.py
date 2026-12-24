@@ -18,6 +18,8 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.session.machines import is_of_worker, take_from_worker
+from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
@@ -37,6 +39,7 @@ from kohakuterrarium.session.resume.async_flow import (
     inject_saved_state_async,
     resume_agent_async,
 )
+from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.store.workspace_move import (
@@ -145,7 +148,10 @@ async def resume_new_engine(
     image_repair_confirmation: str | None = None,
     io: str = "none",
 ) -> "Terrarium":
-    """Preflight, construct, and adopt into a fresh engine."""
+    """Preflight, construct, and adopt into a fresh engine.
+
+    The copy of a session that a worker ran belongs to this computer from then on.
+    """
     _check_io(io)
     path = resolve_resume_path(_resolve_store_path(store))
     prepare_resume_workspace(
@@ -155,6 +161,9 @@ async def resume_new_engine(
     )
     if isinstance(store, SessionStore):
         await asyncio.to_thread(store.close, update_status=False)
+    saved = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
+    from_worker = is_of_worker(saved)
+    ends = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
     engine = engine_cls(
         pwd=pwd,
         drive_config=drive_config,
@@ -172,12 +181,21 @@ async def resume_new_engine(
         }
         if workspace_overrides is not None:
             resume_kwargs["workspace_overrides"] = workspace_overrides
-        await resume_into_engine(engine, path, **resume_kwargs)
+        graph_id = await resume_into_engine(engine, path, **resume_kwargs)
+        if from_worker:
+            store = engine._session_stores[graph_id]
+            await store.run(_take_over, store, ends)
         engine._runtime_prompt.attach()
     except BaseException:
         await engine.shutdown()
         raise
     return engine
+
+
+def _take_over(store: SessionStore, ends: Mapping[str, int] | None) -> None:
+    """Have the file say that the session goes on here, not how it ran on its worker."""
+    take_from_worker(store.meta, ends)
+    store.meta.pop(LIFECYCLE_KEY, None)
 
 
 def _check_io(io: str) -> None:

@@ -13,14 +13,14 @@ reads or cancels it. Every frame carries the ``job_id``.
               "error": str | None, "stats": dict | None}``
 """
 
-import asyncio
 from contextlib import suppress
 from typing import Any
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.terrarium.service.node.calls import follow_job
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -61,8 +61,8 @@ def _terminal(state: dict[str, Any]) -> dict[str, Any]:
 
 async def _stream_build(
     ws: WebSocket, service: TerrariumService, path: str, options: dict[str, Any]
-) -> None:
-    """Start the build and send its progress until it ends or the reader leaves."""
+) -> dict[str, Any]:
+    """Start the build and send its progress; returns how it ended."""
     started = await service.start_job(
         "sessions.build_search_index", {"path": path, **options}, node=service.node_id
     )
@@ -71,8 +71,7 @@ async def _stream_build(
         if state["progress"] and state["progress"] != sent:
             sent = state["progress"]
             await ws.send_json({**sent, "job_id": state["job_id"]})
-        if state["state"] != "running":
-            await ws.send_json(_terminal(state))
+    return _terminal(state)
 
 
 @router.websocket("/ws/sessions/{session_name}/search/build")
@@ -83,12 +82,18 @@ async def ws_search_build(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> None:
-    """Build the index of a session; a session takes one build at a time."""
+    """Build the index of a session; a session takes one build at a time.
+
+    A team on several machines has a file for each: they are built one after the other.
+    """
     await accept_with_auth_echo(ws)
-    path = await asyncio.to_thread(folders.find, session_name)
+    try:
+        files = await member_files_or_404(session_name, service, folders)
+    except HTTPException:
+        files = []
     # A reader that left makes the next send fail.
     with suppress(WebSocketDisconnect, RuntimeError, OSError):
-        if path is None:
+        if not files:
             await ws.send_json(
                 {
                     "status": "failed",
@@ -97,7 +102,11 @@ async def ws_search_build(
                 }
             )
         else:
-            await _stream_build(ws, service, str(path), _parse_query(ws))
+            for _name, path in files:
+                end = await _stream_build(ws, service, str(path), _parse_query(ws))
+                if end["status"] != "ok":
+                    break
+            await ws.send_json(end)
         await ws.close()
 
 

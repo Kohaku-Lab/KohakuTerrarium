@@ -2,6 +2,8 @@
 belongs to the user one step further. Violet behind something means it has the keys.
 """
 
+import os
+
 from kohakutui import App
 
 # the head row, the columns beside a page and the key line
@@ -12,3 +14,8 @@ ROLES = {"user_bg": "raised", "current_bg": "raised"}
 
 def paint(app: App, theme: str) -> None:
     app.set_theme(theme, ROLES)
+
+
+def colourless() -> bool:
+    """``NO_COLOR`` is set: what only a colour says needs a mark."""
+    return bool(os.environ.get("NO_COLOR"))

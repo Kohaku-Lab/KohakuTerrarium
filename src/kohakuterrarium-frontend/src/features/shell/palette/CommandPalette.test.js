@@ -120,16 +120,18 @@ it("finds sessions by what was said and hands the rest to History", async () => 
   expect(tabs.takeHistorySearch("saved-sessions")).toBe("the budget")
 })
 
-it("finds what a running session said since it was last listed", async () => {
-  useConversationsStore().rows = [{ is_live: true, runtime_id: "g1", saved_name: "one" }]
+it("finds what a team that runs said since it was last listed", async () => {
+  useConversationsStore().rows = [{ is_live: true, runtime_id: "g1", saved_name: "two" }]
+  const team = { name: "one", agents: ["ann", "ben"], parts: [{ name: "one" }, { name: "two" }] }
   let isListed = false
   list.mockImplementation(async ({ search, refresh }) => {
     isListed ||= Boolean(refresh)
-    return page(search && !isListed ? [] : ["one"])
+    return search && !isListed ? page([]) : { sessions: [team], total: 1 }
   })
   palette.openPalette("#budget")
   await settle(300)
   expect(rows()).toEqual(["session:one"])
+  expect(row("session:one").textContent).toContain("ann, ben")
 })
 
 it("does not show the answer to an older question under a newer one", async () => {

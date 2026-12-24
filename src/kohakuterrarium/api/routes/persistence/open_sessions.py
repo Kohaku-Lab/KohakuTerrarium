@@ -35,7 +35,11 @@ from kohakuterrarium.studio.persistence.session_index import get_session_index_d
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.persistence.teams import parts_of
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    normalize_session_stem,
+    resolve_session_path,
+)
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
@@ -85,8 +89,11 @@ def _live_rows(
                 saved_name = normalize_session_stem(Path(sent_name(remote_path)))
 
         # A folded live cluster has one listing but several persisted member
-        # files. Suppress every member mirror from the dormant half of the rail.
+        # files. Suppress each of them from the dormant half of the rail.
         for member_id in groups.get(listing.session_id, {listing.session_id}):
+            here = facts.get(member_id) or {}
+            if here.get("path"):
+                live_paths.add(here.get("key") or session_key(Path(here["path"])))
             member_meta = meta_registry.get(member_id) or {}
             member_path = str(member_meta.get("remote_session_path") or "")
             if member_path:
@@ -173,6 +180,7 @@ def _dormant_row(
         ),
         "node_id": str(row.get("node_id", "") or "_host"),
         "creatures": [{"name": agent} for agent in agents],
+        "parts": row.get("parts") or [],
         "last_active": str(row.get("last_active", "") or ""),
         "pwd_change_pending": row.get("pwd_change_pending", False),
         "pwd_change_error": row.get("pwd_change_error"),
@@ -181,45 +189,14 @@ def _dormant_row(
     }
 
 
-def _saved_conversation_paths(path: Path, session_dir: Path) -> list[Path]:
-    """Resolve cluster members that share the selected saved conversation."""
-    selected = SessionStore.open_readonly(path)
-    try:
-        conversation_id = str(selected.meta.get("conversation_id") or "")
-        raw_members = selected.meta.get("cluster_members")
-    finally:
-        selected.close(update_status=False)
-
-    paths = [path]
-    if isinstance(raw_members, list):
-        for member in raw_members:
-            sid = member.get("sid") if isinstance(member, dict) else None
-            if not isinstance(sid, str) or not sid:
-                continue
-            candidate = resolve_session_path_in(
-                str(member.get("file") or sid), session_dir=session_dir
-            )
-            if candidate is None:
-                continue
-            candidate_store = SessionStore.open_readonly(candidate)
-            try:
-                candidate_id = str(candidate_store.meta.get("conversation_id") or "")
-            finally:
-                candidate_store.close(update_status=False)
-            if conversation_id and candidate_id == conversation_id:
-                paths.append(candidate)
-
-    unique: dict[str, Path] = {}
-    for candidate in paths:
-        unique.setdefault(session_key(candidate), candidate)
-    return list(unique.values())
-
-
 def _end_saved_conversation(path: Path, session_dir: Path) -> None:
-    """End every host-side member copy, rolling back partial marker writes."""
+    """End every part of the session's team, rolling back partial marker writes."""
+    parts = parts_of(
+        path, lambda name: resolve_session_path(name, session_dir, partial=False)
+    )
     updated: list[tuple[Path, bool, str]] = []
     try:
-        for member_path in _saved_conversation_paths(path, session_dir):
+        for member_path in [part.path for part in parts if part.path]:
             store = SessionStore(member_path)
             try:
                 original_open = bool(store.meta.get("conversation_open"))
@@ -272,7 +249,7 @@ def _open_rows(
     index = get_session_index_default(session_dir)
     reconcile_guarded(session_dir, index, full_rescan=False, running=live_paths)
     folder = file_key(session_dir)
-    dormant_rows: list[dict[str, Any]] = []
+    waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
     for indexed in index.iter_entries():
         if indexed.get("conversation_open") is not True:
@@ -293,6 +270,9 @@ def _open_rows(
             os.path.join(folder, "mirror", filename),
         }:
             continue
+        waiting.append(indexed)
+    dormant_rows: list[dict[str, Any]] = []
+    for indexed in index.as_one(waiting):
         row = _dormant_row(indexed, kept)
         if row["id"] in used_ids:
             continue

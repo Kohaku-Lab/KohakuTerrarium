@@ -814,7 +814,7 @@ class TestHelpers:
 
     def test_strip_internal_removes_underscore_keys(self):
         out = _strip_internal({"a": 1, "_search_rowid": 7, "_fts_score": 0.5})
-        assert out == {"a": 1, "stop_reason": None}
+        assert out == {"a": 1, "stop_reason": None, "parts": []}
 
     def test_strip_internal_judges_stop_reason_against_this_boot(self, monkeypatch):
         monkeypatch.setattr(run_state, "BOOT_ID", "now")
