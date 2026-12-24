@@ -62,7 +62,7 @@ class TestCreateLLMProviderInlinePath:
     def test_no_model_raises(self, monkeypatch):
         monkeypatch.setattr(llm_mod, "resolve_controller_llm", lambda *a, **kw: None)
         cfg = AgentConfig(name="a")  # no model
-        with pytest.raises(ValueError, match="No LLM model"):
+        with pytest.raises(LLMNotConfiguredError, match="No LLM model"):
             create_llm_provider(cfg)
 
     def test_inline_no_api_key_raises(self, monkeypatch):
