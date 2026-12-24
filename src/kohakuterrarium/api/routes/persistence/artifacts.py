@@ -8,7 +8,6 @@ import asyncio
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Request
@@ -19,25 +18,13 @@ from kohakuterrarium.api.session_folders import SessionFolders, get_session_fold
 from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
-    WorkspaceFileError,
 )
-from kohakuterrarium.session.machines import MACHINE_KEYS, workers_of
-from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.store.records.artifacts import (
-    artifacts_folder,
-    was_deleted,
-)
-from kohakuterrarium.studio.attach.workspace.machine import pace_from
-from kohakuterrarium.studio.attach.workspace.source import (
-    FileSource,
-    file_here,
-    file_in_parts,
-)
+from kohakuterrarium.studio.attach.workspace.source import file_here
+from kohakuterrarium.studio.persistence.artifact_source import from_its_machine
 from kohakuterrarium.studio.persistence.artifacts import (
     resolve_artifact_file,
     resolve_artifacts_dir,
 )
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -68,55 +55,6 @@ def _resolve_artifact(
     raise missing
 
 
-def _machines(saved: Path, name: str) -> list[str]:
-    """The workers that may have the artifact ``name`` of a session (blocking).
-
-    None once the user deleted it.
-    """
-    if was_deleted(artifacts_folder(saved), name):
-        return []
-    return workers_of(read_session_meta(saved, keys=MACHINE_KEYS))
-
-
-async def _from_its_machine(
-    service: TerrariumService, saved: Path, name: str
-) -> FileSource | None:
-    """An artifact that has not reached this server, from a machine that ran the session.
-
-    ``None`` when none of them has it. Raises when one that may is not connected.
-    """
-    if not hasattr(service, "connected_nodes"):
-        return None
-    session_id = normalize_session_stem(saved)
-    away = ""
-    for node in await asyncio.to_thread(_machines, saved, name):
-        if node not in service.connected_nodes():
-            away = away or node
-            continue
-        ask = partial(_ask, service, node, session_id, name)
-        try:
-            return await file_in_parts(ask, pace_from(service, node))
-        except NotFoundError:
-            continue
-    if away:
-        raise WorkspaceFileError(
-            "away", f"This file is on {away}, which is not connected"
-        )
-    return None
-
-
-async def _ask(
-    service: TerrariumService,
-    node: str,
-    session_id: str,
-    name: str,
-    offset: int,
-    size: int,
-) -> dict[str, Any]:
-    args = {"session_id": session_id, "name": name, "offset": offset, "size": size}
-    return await service.node_call("files.session_part", args, node=node)
-
-
 @router.get("/{session_name}/artifacts/{filepath:path}")
 async def get_session_artifact(
     session_name: str,
@@ -139,7 +77,7 @@ async def get_session_artifact(
         )
     except NotFoundError:
         saved = await asyncio.to_thread(folders.exact, session_name)
-        source = saved and await _from_its_machine(service(), saved, decoded)
+        source = saved and await from_its_machine(service(), saved, decoded)
         if not source:
             raise
         return file_answer(source, request.headers)
