@@ -573,7 +573,7 @@ async def list_open_sessions(
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
     running: bool = False,
-):
+) -> list[dict[str, Any]]:
     """Return conversations that are live or not explicitly ended by the user.
 
     ``running=true`` gives only the live ones, also while the saved ones are still

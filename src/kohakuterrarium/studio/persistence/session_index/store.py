@@ -156,6 +156,8 @@ class SessionIndex:
         # The rows of ``entries`` by filename. What another process writes there is
         # missing: the next look at the files finds that they changed.
         self._known: dict[str, dict[str, Any]] | None = None
+        # The counts of ``location_counts`` and the revision they are of.
+        self._counted: tuple[int, dict[tuple[str, str], tuple[int, str]]] | None = None
         self._stamp_schema()
         self._hold.take()
 
@@ -449,7 +451,11 @@ class SessionIndex:
 
         One pass over the entry table; project grouping folds these pairs.
         """
-        return count_locations(self.matching())
+        with self._write_lock:
+            revision = self._revision
+            if self._counted is None or self._counted[0] != revision:
+                self._counted = revision, count_locations(self.matching())
+            return dict(self._counted[1])
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:
         """The sessions that were merged into ``name`` and are listed as that one."""
