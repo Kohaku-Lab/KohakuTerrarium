@@ -25,7 +25,7 @@ def _list_migrations() -> list[tuple[int, Path]]:
         if not m:
             logger.warning(
                 "auth.migrations: skipping non-conforming file",
-                name=path.name,
+                file=path.name,
             )
             continue
         found.append((int(m.group(1)), path))

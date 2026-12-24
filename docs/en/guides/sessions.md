@@ -126,6 +126,11 @@ of its own once a newer version opens or lists it. 2.2 refuses a session that al
 has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
 version are only for the new version.
 
+Settings > Storage lists the old files and what they take, and deletes them when you
+ask for it. 2.x can then no longer open these sessions, and KohakuTerrarium can no
+longer repair a damaged session from its old file. Sessions whose old file was written
+to since are not in the list.
+
 Some older writers recorded canonical messages with event, turn, and branch IDs
 without updating the session format marker. Migration preserves those event logs,
 snapshots, and compaction references rather than translating them again.

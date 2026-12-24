@@ -16,7 +16,7 @@ from kohakuterrarium.utils.file.look import file_key
 
 _FIRST_WITH_DASH = 4
 _VERSION_RE = re.compile(r"(?:(?<=\.kohakutr)|(?<=\.kt))[.-]v([0-9]+)\Z", re.IGNORECASE)
-_FILE_RE = re.compile(r"\.(?:kohakutr(?:[.-]v[0-9]+)?|kt)\Z")
+_FILE_RE = re.compile(r"\.(?:kohakutr|kt)(?:[.-]v[0-9]+)?\Z")
 
 
 def is_session_file_name(name: str) -> bool:
@@ -35,7 +35,7 @@ def normalize_session_stem(path: Path) -> str:
         return name[: -len(".kohakutr")]
     if name.endswith(".kt"):
         return name[: -len(".kt")]
-    if found := re.search(r"\.kohakutr[.-]v", name):
+    if found := re.search(r"\.(?:kohakutr|kt)[.-]v", name):
         return name[: found.start()]
     return path.stem
 
