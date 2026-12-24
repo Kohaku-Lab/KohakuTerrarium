@@ -553,10 +553,13 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Name the user sees; for code a file name",
             },
-            "content": {"type": "string", "description": "The whole text"},
+            "content": {
+                "type": "string",
+                "description": "The whole text; for an image SVG",
+            },
             "path": {
                 "type": "string",
-                "description": "Local file instead of content; images need it",
+                "description": "Local file instead of content",
             },
             "pearl": {"type": "string", "description": "edit, read: id from make"},
             "version": {

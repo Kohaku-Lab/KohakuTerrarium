@@ -55,7 +55,12 @@ from kohakuterrarium.parsing import (
     TextEvent,
     ToolCallEvent,
 )
-from kohakuterrarium.session.pearls.generated import keep_generated
+from kohakuterrarium.session.pearls.generated import (
+    Made,
+    keep_generated,
+    place_of,
+    stored_path,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import says_yes
 
@@ -429,8 +434,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                             self._commands_answered = []
                     await self.output_router.route(parse_event)
                     if isinstance(parse_event, AssistantImageEvent):
-                        title = parse_event.revised_prompt or ""
-                        await keep_generated(self, [parse_event.url], title)
+                        made = Made(parse_event.revised_prompt or "")
+                        if path := stored_path(parse_event.url):
+                            await keep_generated(
+                                self, [path], await place_of(self, made)
+                            )
         except asyncio.CancelledError:
             controller.keep_stopped_answer()
             raise

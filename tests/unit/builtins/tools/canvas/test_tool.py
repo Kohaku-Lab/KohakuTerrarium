@@ -510,8 +510,12 @@ class TestImages:
         read = await tool._execute({"action": "read", "pearl": pearl}, ctx)
         (image,) = [p for p in read.output if isinstance(p, ImagePart)]
         assert image.url.endswith("/b.png")
-        for wrong in ({"content": "x"}, {"title": "t"}):
-            assert (await tool._execute({**edit, **wrong}, ctx)).error
+        assert (await tool._execute({**edit, "content": "x"}, ctx)).error
+        named = await tool._execute({**edit, "title": "Sea"}, ctx)
+        assert named.success
+        await agent.recorder.drain()
+        found = await _pearl(agent, store)
+        assert (found["title"], len(found["versions"])) == ("Sea", 2)
 
 
 class TestWait:

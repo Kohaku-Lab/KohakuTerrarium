@@ -281,7 +281,7 @@ Response：
 
 Side effect：索引在第一次请求或 30 秒过后会重建。
 
-每一行还带 `"project": {"id", "name"}`（该会话所属的项目，见 [项目](#项目-projects)）
+每一行还带 `"project": {"id", "name", "above"}`（该会话所属的项目，见 [项目](#项目-projects)）
 或 `null`。启用多用户验证时，列表只读取当前用户自己的会话目录。
 
 有 `search` 时，回应带有 `unread`：还有几个会话说过的话没有读过；用 `read=true` 再问，直到它是 0。因为说过的话而找到的行带有 `said`：`{"text", "agent", "turn"}`，也就是那个地方，否则是 `null`。
@@ -314,7 +314,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 会话栏：正在运行的运行时，加上仍标记为打开的已存对话。返回 JSON 数组；每行有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
-（`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
+（`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
 Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
@@ -410,7 +410,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
-传回存在会话旁边 `<session>.artifacts/` 目录里的文件，例如 `image_gen` 产生的图片。
+传回存在会话旁边 `<session>.artifacts/` 目录里的文件，例如 `image_gen` 产生的图片。加上 `small=true` 时，静态图片以每边最多 720 px 的 WebP 传回；本来就小或无法缩小的照原样传回。
 
 - `filepath` 相对于那个目录（例如 `generated_images/cat.png`）。
 - 绝对路径与 `..` 会以 `400` 拒绝。
@@ -554,7 +554,7 @@ job 不存在时返回 404。
 - Query：`include_hidden`（bool，默认 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
   "running_count", "last_active"}}`。顺序：置顶在前；每一组里先是没有指定位置的项目
-  （按 `last_active` 由新到旧，再按名字），然后是其他项目，按保存的顺序。
+  （按 `last_active` 由新到旧，再按名字），然后是其他项目，按保存的顺序。项目的 `above` 是能与同名项目区分的上层文件夹（或它的机器），没有同名项目时为空。
 
 ### `PUT /api/projects/order`
 

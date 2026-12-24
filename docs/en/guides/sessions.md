@@ -508,6 +508,7 @@ its filter shows one project only.
   `users/<id>/projects.json`, when multi-user auth is on).
 - **Forget** removes only the saved record. The sessions stay, and a folder
   that still has sessions shows again as a found project.
+- Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that

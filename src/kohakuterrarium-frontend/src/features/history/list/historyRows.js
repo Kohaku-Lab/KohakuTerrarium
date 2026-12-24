@@ -12,6 +12,7 @@ import {
   savedSessionLabel,
   writtenSummary,
 } from "@/features/shell/store/sessionLabels"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { dateText } from "@/platform/time/dateText"
 
 const HOST = "_host"
@@ -164,7 +165,7 @@ export function historyRow(session) {
     pwd: session?.pwd || "",
     pwdName: baseName(session?.pwd),
     projectId: session?.project?.id || "",
-    projectName: session?.project?.name || "",
+    projectName: projectLabel(session?.project),
     preview,
     lastUser,
     lastReply,
