@@ -15,8 +15,8 @@ _NOTCH = 120
 _FULL = 65535
 _TO_SCAN_CODE = 4
 KEY_GAP_S = 0.012
-# Between the keys of a text, which programs take from their queue.
-STROKE_GAP_S = 0.002
+# Between the keys of a text; those held for one, as Shift, are read a moment later.
+STROKE_GAP_S, HELD_GAP_S = 0.004, 0.01
 # Windows names the place of another key for print screen.
 _PLACES = {0x2C: 0x37}
 # Apart from the number pad, which has the same places: page up to down, insert, delete,
@@ -139,7 +139,7 @@ class Devices:
         try:
             for code in one.held:
                 held.append(code)
-                self.key(code, True, STROKE_GAP_S)
+                self.key(code, True, HELD_GAP_S)
             self._check_front()
             flags = _BY_PLACE | (_EXTENDED if one.place & 0xFF00 else 0)
             place = one.place & 0xFF
@@ -149,7 +149,7 @@ class Devices:
             )
         finally:
             for code in reversed(held):
-                self.key(code, False, STROKE_GAP_S)
+                self.key(code, False, HELD_GAP_S)
 
     def character(self, char: str) -> None:
         """Give the program in front a character without a key."""

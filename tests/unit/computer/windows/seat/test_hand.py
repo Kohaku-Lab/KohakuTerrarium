@@ -28,6 +28,12 @@ class FakeKeyboard:
     def __exit__(self, *_exc) -> None:
         self._devices.said.append("as before")
 
+    def make_plain(self):
+        self._devices.said.append("plain")
+
+    def moved_on(self):
+        pass
+
     def stroke(self, char):
         return ("key", char) if self.takes_keys and char.isascii() else None
 
@@ -65,7 +71,7 @@ class FakeDevices:
         self.arrives(char)
 
     def code_of(self, name):
-        return {"ctrl": 1, "s": 2, "enter": 3, "plus": 4}.get(name, 0)
+        return {"ctrl": 1, "s": 2, "enter": 3, "plus": 4, "shift": 5}.get(name, 0)
 
 
 @pytest.fixture
@@ -189,12 +195,42 @@ def test_text_that_had_no_effect_is_told(seat):
     assert hand.do(do="type", text="abc def", ms=0)["note"] is None
     note = hand.do(do="type", text="a琥珀\n", ms=0)["note"]["text"]
     assert "'琥珀'" in note and "clipboard" in note
+    # the last key is drawn when the first character without one is on its way
+    waiting = []
+
+    def draws_late(what):
+        waiting.append(what)
+
+    grabs = []
+
+    def late(box):
+        grabs.append(box)
+        if waiting and len(grabs) > 2:
+            takes_only_keys(waiting.pop(0))
+        return program.crop((0, 0, *box[2:]))
+
+    devices.arrives, before = draws_late, hand._eyes._grab
+    hand._eyes._grab = late
+    assert "'琥珀'" in hand.do(do="type", text="a琥珀", ms=0)["note"]["text"]
+    hand._eyes._grab = before
     # nothing listens: a caret that blinks is not text
     devices.arrives = lambda what: program.paste("black", (0, 0, 2, 20))
     note = hand.do(do="type", text="abc", ms=0)["note"]["text"]
     assert "nothing in the window" in note and "clipboard" not in note
     # spaces alone show nothing in most fields
     assert hand.do(do="type", text="  \n", ms=0)["note"] is None
+
+
+def test_a_key_for_a_letter_goes_past_the_input_method(seat):
+    hand, _, devices, _ = seat
+    for keys in ("s", "shift+s"):
+        devices.said.clear()
+        hand.do(do="key", keys=keys)
+        assert devices.said[:2] == ["letters", "plain"]
+        assert devices.said[-1] == "as before"
+    devices.said.clear()
+    hand.do(do="key", keys="ctrl+s")
+    assert "plain" not in devices.said
 
 
 def test_text_goes_without_keys_where_they_would_mean_something_else(seat):
