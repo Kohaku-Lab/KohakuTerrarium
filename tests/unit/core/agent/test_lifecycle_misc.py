@@ -64,7 +64,7 @@ def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None)
     a.config = types.SimpleNamespace(name="alice")
     a._running = True
     a._shutdown_event = asyncio.Event()
-    a.executor = types.SimpleNamespace(_tasks={})
+    a.executor = types.SimpleNamespace(_tasks={}, waits_for_user=lambda job_id: False)
     if has_mcp:
         a._mcp_manager = types.SimpleNamespace(shutdown=AsyncMock())
     return a
@@ -254,12 +254,12 @@ class TestAgentLifecycle:
         if slot == "stale_owner":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "collector" and slot == "open":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "stop" and slot == "open":
             expected.append("Agent stopped while this job was still running.")

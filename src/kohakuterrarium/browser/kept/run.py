@@ -3,9 +3,12 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, nullcontext
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.browser.kept.routing import Routing
+from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.policy import EVERYTHING, Reach, ReachNow
 from kohakuterrarium.browser.profiles import ProfileClaim, forget_if_released
 from kohakuterrarium.browser.protocol import BrowserDriver, EventSink, PageDriver
 from kohakuterrarium.browser.proxy import FilteringProxy
@@ -29,12 +32,11 @@ class Run:
         self,
         program: str,
         viewport: tuple[int, int] | None,
-        proxy: FilteringProxy,
         around: Around = nullcontext,
     ) -> None:
         self.program = program
         self.viewport = viewport
-        self.proxy = proxy
+        self.proxy = FilteringProxy(BrowserOptions().network_policy(reach=self.reach))
         self.around = around
         self.claim: ProfileClaim | None = None
         self.routing = Routing()
@@ -50,6 +52,14 @@ class Run:
     def shown(self) -> bool:
         """Whether it runs with windows."""
         return self.viewport is None
+
+    def reach(self) -> Reach:
+        """What its pages may open: the own servers only while they are open to all.
+
+        One proxy serves every session, and it does not know whose request it sees.
+        """
+        closed = any(not lease.reach().own_servers for lease in self.leases)
+        return replace(EVERYTHING, own_servers=not closed)
 
     def used(self) -> bool:
         return bool(self.leases or self.windows)
@@ -110,9 +120,11 @@ class Lease:
         sink: EventSink,
         viewport: tuple[int, int],
         over: Callable[["Lease"], Awaitable[None]],
+        reach: ReachNow | None = None,
     ) -> None:
         self.run = run
         self.sink = sink
+        self.reach = reach or (lambda: EVERYTHING)
         self._viewport = viewport
         self._tell_over = over
         self._over = asyncio.Event()

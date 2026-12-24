@@ -16,21 +16,20 @@ Runs a command and returns its combined output and exit status.
 | command | string | yes | Command to run |
 | type | string | no | Shell: bash (default), zsh, sh, fish, pwsh, powershell |
 | timeout | number | no | End it after it ran this many seconds; 0 = never |
-| run_in_background | boolean | no | Return immediately; the result arrives in a later turn |
+| run_in_background | boolean | no | For a server or a long command: go on once it has started |
 
 ## Behavior
 
 - Commands run through bash on every platform unless `type` says otherwise;
   the ambient `$SHELL` is not consulted.
-- Without `timeout`, a command still running after 60 seconds goes on in the
-  background; its result arrives in a later turn. (In a sub-agent it ends.)
-- A command has no input: a program that asks gets the end of it at once.
-  Answer in the command: `git commit -m …`, `npm init -y`, `echo y | …`.
+- With `run_in_background=true` you get the job id and what it printed in its
+  first three seconds. `stop_task` ends it.
+- Without `timeout`, a command moves there by itself after 60 seconds. (In a
+  sub-agent it ends.)
+- A command has no input. Answer in the command: `npm init -y`, `echo y | …`.
 - The `bash`, `write`, `edit` and `multi_edit` calls of one answer run in the order
   they are written. What runs in the background holds back no other call.
-
-- Of a very long output the middle is left out, and the note there names the file
-  with all of it.
+- Of more than 32 KB of output you get both ends and the file with all of it.
 
 ## Reference
 

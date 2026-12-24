@@ -7,7 +7,7 @@
         <KButton v-if="settled && !active" size="sm" variant="ghost" class="mt-1 -ml-2 !h-auto !whitespace-normal text-left" :disabled="remote.busy" data-action="forget" @click="forget">{{ devices ? t("remote.setup.againDevices", { n: devices }) : t("remote.setup.again") }}</KButton>
       </template>
       <KButton v-if="active" size="sm" :disabled="remote.busy" :data-control="`way.close:${way.id}`" data-action="close" @click="remote.close()">{{ t("remote.close") }}</KButton>
-      <KButton v-else-if="way.download" size="sm" :disabled="remote.busy || downloading" :data-control="`way.download:${way.id}`" data-action="download" @click="download">{{ t("remote.download") }}</KButton>
+      <KButton v-else-if="way.download" size="sm" :disabled="remote.busy || downloading" :data-control="`way.download:${way.id}`" data-action="download" @click="remote.download(way.id)">{{ t("remote.download") }}</KButton>
       <KButton v-else-if="way.missing === 'setup_needed'" size="sm" :aria-expanded="settingUp" :data-control="`way.set-up:${way.id}`" data-action="set-up" @click="settingUp = !settingUp">{{ t("remote.setup.start") }}</KButton>
       <KButton v-else size="sm" :variant="other ? 'secondary' : 'primary'" :disabled="remote.busy || Boolean(way.missing)" :data-control="`way.open:${way.id}`" data-action="open" @click="remote.open(way.id)">{{ t("remote.open") }}</KButton>
     </SettingsRow>
@@ -20,7 +20,7 @@
 import { computed, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import { agreesToDownload, megabytes } from "@/features/settings/remote/askDownload"
+import { aboutDownload, megabytes } from "@/features/settings/remote/program"
 import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
@@ -54,6 +54,7 @@ const note = computed(() => {
   if (waiting.value && reason.value === "open_elsewhere") return t("remote.reason.open_elsewhere")
   if (active.value) return t(`remote.state.${cutsOff.value ? "openHere" : remote.status.state}`)
   if (downloading.value) return t("remote.download.progress", { done: megabytes(props.way.download.done), size: megabytes(props.way.download.size) })
+  if (reason.value === "program_missing" && props.way.download) return aboutDownload(props.way.download, t)
   return reason.value ? t(`remote.reason.${reason.value}`, { detail: remote.status.reason_detail }) : ""
 })
 const tone = computed(() => {
@@ -62,10 +63,6 @@ const tone = computed(() => {
   if (downloading.value || TO_DO.includes(reason.value)) return "muted"
   return ALARMING.includes(reason.value) ? "error" : "warn"
 })
-
-async function download() {
-  if (await agreesToDownload(props.way.download, t)) await remote.download(props.way.id)
-}
 
 async function forget() {
   settingUp.value = true

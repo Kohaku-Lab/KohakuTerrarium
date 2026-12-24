@@ -143,7 +143,7 @@ class TestActiveTabContext:
         probe = _RecordingCommand()
         registry = {"probe": probe}
         root_agent = _RegistryAgent("root", registry)
-        engine, graph_id = await _engine_with_agents([("root", root_agent)])
+        engine, _ = await _engine_with_agents([("root", root_agent)])
         try:
             for active in ("#chat", "ghost"):
                 probe.calls.clear()
@@ -154,12 +154,34 @@ class TestActiveTabContext:
                     engine,
                     root_agent,
                     "root",
-                    graph_id,
                     _builtin_snapshot(),
                 )
                 assert handled is True
                 assert probe.calls[-1]["creature_id"] == "root"
                 assert tui.notices[-1]["target"] == "root"
+        finally:
+            await engine.shutdown()
+
+    @pytest.mark.asyncio
+    async def test_a_tab_that_came_with_a_merge_is_its_own_target(self):
+        """Whichever graph lives on, the tab of the other creature is not the focus."""
+        probe = _RecordingCommand()
+        agents = {name: _RegistryAgent(name, {"probe": probe}) for name in "ab"}
+        engine, _ = await _engine_with_agents([("a", agents["a"])])
+        try:
+            other = Creature(creature_id="b", name="b", agent=agents["b"])
+            await engine.add_creature(other)
+
+            async def target(focus: str, tab: str) -> str:
+                await _dispatch_active_engine_command(
+                    "/probe", _TabTUI(tab), engine, agents[focus], focus, {}
+                )
+                return probe.calls[-1]["creature_id"]
+
+            assert await target("a", "b") == "a"
+            await engine.connect("a", "b", channel="talk")
+            assert await target("a", "b") == "b"
+            assert await target("b", "a") == "a"
         finally:
             await engine.shutdown()
 
@@ -172,7 +194,7 @@ class TestLivePluginRegistry:
         plugins = PluginManager()
         plugins.register(GoalPlugin())
         agent = _PluginAgent("root", plugins)
-        engine, graph_id = await _engine_with_agents([("root", agent)])
+        engine, _ = await _engine_with_agents([("root", agent)])
         try:
             # Enabled: /goal reaches the command against the trusted service
             # context and renders a real (non-error) result on the focus tab.
@@ -183,7 +205,6 @@ class TestLivePluginRegistry:
                 engine,
                 agent,
                 "root",
-                graph_id,
                 _builtin_snapshot(),
             )
             assert handled is True
@@ -202,7 +223,6 @@ class TestLivePluginRegistry:
                 engine,
                 agent,
                 "root",
-                graph_id,
                 _builtin_snapshot(),
             )
             assert handled2 is False

@@ -734,7 +734,8 @@ Sessions and reads:
   `async with BrowserSession(...) as session:` closes it on exit.
   Without `downloads_dir`, downloads are cancelled.
   `external_check(host, port) -> str | None` is asked for every
-  connection (a reason refuses it).
+  connection (a reason refuses it). `reach() -> Reach` says what may be opened
+  besides the web; without it everything is.
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`:
   load `url` in a temporary tab invisible to the session's other
   operations and return it as data. Same URL check, proxy and network
@@ -907,9 +908,9 @@ on the first problem; `kt doctor` is the CLI wrapper.
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5.5@reasoning=high")
+kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5.5")
+await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
 ---

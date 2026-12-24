@@ -1,68 +1,14 @@
-"""Canonical-name + alias tables for built-in LLM presets.
+"""Short names of models, and the names presets had before."""
 
-Map flat preset keys and user-facing aliases to canonical provider/name pairs.
-"""
+from kohakuterrarium.llm.presets.shipped.retired import RETIRED
+from kohakuterrarium.llm.presets.shipped.shelf import PRESETS
 
-# Provider identity disambiguates flat keys whose public names drop route suffixes.
-_CANONICAL_NAMES: dict[str, str] = {
-    # OpenAI Direct API — ``-api`` suffix.
-    "gpt-5.6-sol-api": "gpt-5.6-sol",
-    "gpt-5.6-terra-api": "gpt-5.6-terra",
-    "gpt-5.6-luna-api": "gpt-5.6-luna",
-    "gpt-5.5-api": "gpt-5.5",
-    "gpt-5.4-api": "gpt-5.4",
-    "gpt-5.4-mini-api": "gpt-5.4-mini",
-    "gpt-5.4-nano-api": "gpt-5.4-nano",
-    # OpenAI via OpenRouter — ``-or`` suffix.
-    "gpt-5.6-sol-or": "gpt-5.6-sol",
-    "gpt-5.6-terra-or": "gpt-5.6-terra",
-    "gpt-5.6-luna-or": "gpt-5.6-luna",
-    "gpt-6-astra-or": "gpt-6-astra",
-    "gpt-6.1-sol-or": "gpt-6.1-sol",
-    "gpt-6-sol-or": "gpt-6-sol",
-    "gpt-6.1-terra-or": "gpt-6.1-terra",
-    "gpt-6-luna-or": "gpt-6-luna",
-    "gpt-5.5-or": "gpt-5.5",
-    # Anthropic Claude via OpenRouter — ``-or`` suffix.
-    "claude-fable-5.2-or": "claude-fable-5.2",
-    "claude-fable-5.1-or": "claude-fable-5.1",
-    "claude-fable-5-or": "claude-fable-5",
-    "claude-opus-5.6-or": "claude-opus-5.6",
-    "claude-opus-5.5-or": "claude-opus-5.5",
-    "claude-opus-5-or": "claude-opus-5",
-    "claude-sonnet-5.6-or": "claude-sonnet-5.6",
-    "claude-sonnet-5.5-or": "claude-sonnet-5.5",
-    "claude-haiku-5.5-or": "claude-haiku-5.5",
-    "claude-opus-4.8-or": "claude-opus-4.8",
-    "claude-opus-4.7-or": "claude-opus-4.7",
-    "claude-sonnet-5-or": "claude-sonnet-5",
-    "claude-haiku-4.5-or": "claude-haiku-4.5",
-    # Gemini via OpenRouter — ``-or`` suffix.
-    "gemini-4-carbon-or": "gemini-4-carbon",
-    "gemini-3.6-flash-or": "gemini-3.6-flash",
-    "gemini-4-argon-or": "gemini-4-argon",
-    "gemini-3.8-flash-or": "gemini-3.8-flash",
-    "gemini-3.5-flash-lite-or": "gemini-3.5-flash-lite",
-    # GLM via OpenRouter — ``-or`` suffix.
-    "glm-5.3-or": "glm-5.3",
-    "glm-5.2-or": "glm-5.2",
-    "mimo-v2.6-pro-or": "mimo-v2.6-pro",
-}
-
-
-# Aliases cover both convenient short names and backward-compatible identifiers.
 ALIASES: dict[str, tuple[str, str]] = {
-    # Common short names.
-    "gpt6": ("codex", "gpt-6-astra"),
-    "astra": ("codex", "gpt-6-astra"),
-    "gpt56": ("codex", "gpt-5.6-sol"),
-    "sol": ("codex", "gpt-5.6-sol"),
-    "terra": ("codex", "gpt-5.6-terra"),
-    "luna": ("codex", "gpt-5.6-luna"),
-    "gemini": ("gemini", "gemini-4-argon"),
-    "gemini-pro": ("gemini", "gemini-4-carbon"),
-    "gemini-flash": ("gemini", "gemini-3.8-flash"),
-    "gemini-lite": ("gemini", "gemini-3.5-flash-lite"),
+    "gpt6": ("codex", "gpt-6.3-astra"),
+    "astra": ("codex", "gpt-6.3-astra"),
+    "sol": ("codex", "gpt-6.2-sol"),
+    "terra": ("codex", "gpt-6.1-terra"),
+    "luna": ("codex", "gpt-6-luna"),
     "claude": ("anthropic", "claude-sonnet-5.6"),
     "claude-sonnet": ("anthropic", "claude-sonnet-5.6"),
     "claude-opus": ("anthropic", "claude-opus-5.6"),
@@ -72,136 +18,100 @@ ALIASES: dict[str, tuple[str, str]] = {
     "opus": ("anthropic", "claude-opus-5.6"),
     "haiku": ("anthropic", "claude-haiku-5.5"),
     "fable": ("anthropic", "claude-fable-5.2"),
-    "carbon": ("gemini", "gemini-4-carbon"),
+    "gemini": ("gemini", "gemini-helium"),
+    "gemini-pro": ("gemini", "gemini-4-carbon"),
+    "gemini-flash": ("gemini", "gemini-3.8-flash"),
+    "gemini-lite": ("gemini", "gemini-3.5-flash-lite"),
     "gemini-carbon": ("gemini", "gemini-4-carbon"),
-    "argon": ("gemini", "gemini-4-argon"),
-    "ripple": ("openrouter", "ripple-65b-preview"),
-    "muse": ("openrouter", "muse-ember"),
-    "deepseek": ("openrouter", "deepseek-v4.1-flash"),
-    "hy": ("openrouter", "hy4"),
+    "helium": ("gemini", "gemini-helium"),
+    "neon": ("gemini", "gemini-4-neon"),
+    "carbon": ("gemini", "gemini-4-carbon"),
+    "argon": ("gemini", "gemini-4-carbon"),
+    "muse": ("openrouter", "muse-ember-1.1"),
+    "deepseek": ("openrouter", "deepseek-v4.1-flash-1214"),
     "gemma": ("openrouter", "gemma-4-31b"),
     "gemma-4": ("openrouter", "gemma-4-31b"),
-    "qwen": ("openrouter", "qwen3.8-max"),
-    "qwen-max": ("openrouter", "qwen3.8-max"),
+    "hy": ("openrouter", "hy4"),
+    "ripple": ("openrouter", "ripple-65b-preview"),
+    "qwen": ("openrouter", "qwen4-max"),
+    "qwen-max": ("openrouter", "qwen4-max"),
     "qwen-flash": ("openrouter", "qwen3.8-flash"),
-    "qwen-coder": ("openrouter", "qwen3-coder-next"),
+    "qwen-coder": ("openrouter", "qwen4-max"),
     "kimi": ("openrouter", "kimi-k3.1-pro"),
-    "kimi-coder": ("openrouter", "kimi-k2.7-code"),
+    "kimi-coder": ("openrouter", "kimi-k3.1-pro"),
     "kimi-code": ("kimi-code", "kimi-for-coding"),
-    "minimax": ("openrouter", "minimax-m3"),
+    "minimax": ("openrouter", "minimax-m4"),
     "mimo": ("mimo", "mimo-v2.6-pro"),
-    # The unqualified model id previously resolved to OpenRouter alone.
+    # Several providers have these; the bare name means the one that had it first.
     "mimo-v2.6-pro": ("openrouter", "mimo-v2.6-pro"),
-    "glm": ("openrouter", "glm-5.3"),
-    "glm-code": ("glm-coding", "glm-5.3"),
-    "glm-coding": ("glm-coding", "glm-5.3"),
+    "mimo-v2.6-flash": ("mimo", "mimo-v2.6-flash"),
+    "minimax-m3.1-flash": ("openrouter", "minimax-m3.1-flash"),
+    "qwen3.8-flash": ("openrouter", "qwen3.8-flash"),
+    "glm-5.3-flash": ("glm-coding", "glm-5.3-flash"),
+    "glm": ("openrouter", "glm-5.4"),
+    "glm-code": ("glm-coding", "glm-5.4"),
+    "glm-coding": ("glm-coding", "glm-5.4"),
     "grok": ("openrouter", "grok-4.7"),
-    "grok-fast": ("openrouter", "grok-4.3"),
+    "grok-fast": ("openrouter", "grok-4.7"),
     "grok-code": ("openrouter", "grok-4.7"),
-    "mistral": ("openrouter", "mistral-large-4"),
+    "mistral": ("openrouter", "mistral-5-flash"),
     "mistral-large": ("openrouter", "mistral-large-4"),
     "mistral-medium": ("openrouter", "mistral-medium-3.5"),
-    "mistral-small": ("openrouter", "mistral-small-4"),
-    "ministral": ("openrouter", "ministral-3-14b"),
-    # Historical route-suffixed names.
-    # OpenAI direct (``-direct`` / ``-api`` both → openai bare name).
-    "gpt-5.6-sol-api": ("openai", "gpt-5.6-sol"),
-    "gpt-5.6-terra-api": ("openai", "gpt-5.6-terra"),
-    "gpt-5.6-luna-api": ("openai", "gpt-5.6-luna"),
-    "gpt-5.5-api": ("openai", "gpt-5.5"),
-    "gpt-5.4-api": ("openai", "gpt-5.4"),
-    "gpt-5.4-mini-api": ("openai", "gpt-5.4-mini"),
-    "gpt-5.4-nano-api": ("openai", "gpt-5.4-nano"),
-    "gpt-5.5-direct": ("openai", "gpt-5.5"),
-    "gpt-5.4-direct": ("openai", "gpt-5.4"),
-    "gpt-5.4-mini-direct": ("openai", "gpt-5.4-mini"),
-    "gpt-5.4-nano-direct": ("openai", "gpt-5.4-nano"),
-    # OpenAI via OpenRouter (``or-`` prefix / ``-or`` suffix).
-    "gpt-5.6-sol-or": ("openrouter", "gpt-5.6-sol"),
-    "gpt-5.6-terra-or": ("openrouter", "gpt-5.6-terra"),
-    "gpt-5.6-luna-or": ("openrouter", "gpt-5.6-luna"),
-    "gpt-5.5-or": ("openrouter", "gpt-5.5"),
-    "gpt-5.4-or": ("openrouter", "gpt-5.5"),
-    "gpt-5.4-mini-or": ("openrouter", "gpt-6-luna"),
-    "gpt-5.4-nano-or": ("openrouter", "gpt-6-luna"),
-    "or-gpt-5.5": ("openrouter", "gpt-5.5"),
-    "or-gpt-5.4": ("openrouter", "gpt-5.5"),
-    "or-gpt-5.4-mini": ("openrouter", "gpt-6-luna"),
-    "or-gpt-5.4-nano": ("openrouter", "gpt-6-luna"),
-    # Anthropic direct (``-direct`` → bare under anthropic).
-    "claude-opus-4.6-direct": ("anthropic", "claude-opus-4.8"),
-    "claude-sonnet-4.6-direct": ("anthropic", "claude-sonnet-5"),
-    "claude-haiku-4.5-direct": ("anthropic", "claude-haiku-4.5"),
-    # Anthropic via OpenRouter.
-    "claude-fable-5-or": ("openrouter", "claude-fable-5"),
-    "claude-opus-4.8-or": ("openrouter", "claude-opus-4.8"),
-    "claude-opus-4.7-or": ("openrouter", "claude-opus-4.7"),
-    "claude-opus-4.6-or": ("openrouter", "claude-opus-4.8"),
-    "claude-sonnet-5-or": ("openrouter", "claude-sonnet-5"),
-    "claude-sonnet-4.6-or": ("openrouter", "claude-sonnet-5"),
-    "claude-haiku-4.5-or": ("openrouter", "claude-haiku-4.5"),
-    "claude-fable-5.2-or": ("openrouter", "claude-fable-5.2"),
-    "claude-fable-5.1-or": ("openrouter", "claude-fable-5.1"),
-    "claude-opus-5.6-or": ("openrouter", "claude-opus-5.6"),
-    "claude-opus-5.5-or": ("openrouter", "claude-opus-5.5"),
-    "claude-opus-5-or": ("openrouter", "claude-opus-5"),
-    "claude-sonnet-5.6-or": ("openrouter", "claude-sonnet-5.6"),
-    "claude-sonnet-5.5-or": ("openrouter", "claude-sonnet-5.5"),
-    "claude-haiku-5.5-or": ("openrouter", "claude-haiku-5.5"),
-    "gpt-6-astra-or": ("openrouter", "gpt-6-astra"),
-    "gpt-6.1-sol-or": ("openrouter", "gpt-6.1-sol"),
-    "gpt-6-sol-or": ("openrouter", "gpt-6-sol"),
-    "gpt-6.1-terra-or": ("openrouter", "gpt-6.1-terra"),
-    "gpt-6-luna-or": ("openrouter", "gpt-6-luna"),
-    "gemini-4-carbon-or": ("openrouter", "gemini-4-carbon"),
-    "gemini-3.6-flash-or": ("openrouter", "gemini-3.6-flash"),
-    "glm-5.3-or": ("openrouter", "glm-5.3"),
-    "mimo-v2.6-pro-or": ("openrouter", "mimo-v2.6-pro"),
-    # Gemini direct (``-direct``) + OR.
-    "gemini-3.1-pro-direct": ("gemini", "gemini-4-argon"),
-    "gemini-3.5-flash-direct": ("gemini", "gemini-3.8-flash"),
-    "gemini-3.1-flash-lite-direct": ("gemini", "gemini-3.5-flash-lite"),
-    "gemini-3.1-pro-or": ("openrouter", "gemini-4-argon"),
-    "gemini-3.5-flash-or": ("openrouter", "gemini-3.8-flash"),
-    "gemini-3.1-flash-lite-or": ("openrouter", "gemini-3.5-flash-lite"),
-    "gemini-4-argon-or": ("openrouter", "gemini-4-argon"),
-    "gemini-3.8-flash-or": ("openrouter", "gemini-3.8-flash"),
-    "gemini-3.5-flash-lite-or": ("openrouter", "gemini-3.5-flash-lite"),
-    # GLM via OpenRouter.
-    "glm-5.2-or": ("openrouter", "glm-5.2"),
+    "mistral-small": ("openrouter", "mistral-5-nano"),
+    "ministral": ("openrouter", "mistral-5-nano"),
+    "devstral": ("openrouter", "mistral-5-flash"),
+    "magistral": ("openrouter", "mistral-5-flash"),
+    # Names of a version whose model is gone.
+    "gpt4o": ("codex", "gpt-6.2-sol"),
+    "gpt5": ("codex", "gpt-6.2-sol"),
+    "gpt53": ("codex", "gpt-6.2-sol"),
+    "gpt54": ("codex", "gpt-6.2-sol"),
+    "gpt55": ("codex", "gpt-6.2-sol"),
+    "gpt56": ("codex", "gpt-6.2-sol"),
 }
 
-
-# Retired presets keep resolving, to the successor on the same provider.
-DEPRECATED_PRESETS: dict[tuple[str, str], str] = {
-    ("gemini", "gemini-3.1-pro"): "gemini-4-argon",
-    ("gemini", "gemini-3.5-flash"): "gemini-3.8-flash",
-    ("gemini", "gemini-3.1-flash-lite"): "gemini-3.5-flash-lite",
-    ("openrouter", "gemini-3.1-pro"): "gemini-4-argon",
-    ("openrouter", "gemini-3.5-flash"): "gemini-3.8-flash",
-    ("openrouter", "gemini-3.1-flash-lite"): "gemini-3.5-flash-lite",
-    ("anthropic", "claude-opus-4.6"): "claude-opus-4.8",
-    ("anthropic", "claude-sonnet-4.6"): "claude-sonnet-5",
-    ("openrouter", "claude-opus-4.6"): "claude-opus-4.8",
-    ("openrouter", "claude-sonnet-4.6"): "claude-sonnet-5",
-    ("openrouter", "gpt-5.4"): "gpt-5.5",
-    ("openrouter", "gpt-5.4-mini"): "gpt-6-luna",
-    ("openrouter", "gpt-5.4-nano"): "gpt-6-luna",
-    ("openrouter", "grok-code-fast"): "grok-4.7",
-    ("openrouter", "mistral-large-3"): "mistral-large-4",
-    ("openrouter", "qwen3.5-397b"): "qwen3.8-max",
-    ("openrouter", "qwen3.5-27b"): "qwen3.8-flash",
-    ("openrouter", "qwen3.6-flash"): "qwen3.8-flash",
-    ("openrouter", "kimi-k2.6"): "kimi-k3.1-pro",
-    ("openrouter", "qwen3-coder-plus"): "qwen3-coder-next",
-    ("openrouter", "grok-4.1-fast"): "grok-4.3",
+# How a name once said which provider it is for.
+_ROUTES: dict[str, tuple[str, ...]] = {
+    "-or": ("openrouter",),
+    "-api": ("openai",),
+    "-direct": ("openai", "anthropic", "gemini", "mimo"),
+    "-codex": ("codex",),
+    "-coding": ("glm-coding",),
 }
+_ROUTER_PREFIX = "or-"
 
 
-def resolve_deprecated(name: str, provider: str = "") -> list[tuple[str, str]]:
-    """Map a retired preset name to its successors, on one or every provider."""
+def _is_name(provider: str, name: str) -> bool:
+    return (provider, name) in PRESETS or (provider, name) in RETIRED
+
+
+def resolve_alias(name: str) -> tuple[str, str] | None:
+    """The provider and preset that a short or earlier name means, if it is one."""
+    if name in ALIASES:
+        return ALIASES[name]
+    if name.startswith(_ROUTER_PREFIX):
+        bare = name.removeprefix(_ROUTER_PREFIX)
+        return ("openrouter", bare) if _is_name("openrouter", bare) else None
+    for route, providers in _ROUTES.items():
+        bare = name.removesuffix(route)
+        if bare != name:
+            return next(((p, bare) for p in providers if _is_name(p, bare)), None)
+    return None
+
+
+def own_name(provider: str, name: str) -> str:
+    """The preset of ``provider`` that ``name`` means there, else ``name``."""
+    aliased = None if _is_name(provider, name) else resolve_alias(name)
+    return aliased[1] if aliased and aliased[0] == provider else name
+
+
+def resolve_retired(name: str, provider: str = "") -> list[tuple[str, str]]:
+    """The models that a name of a gone one means now, at one or every provider."""
     return [
-        (prov, successor)
-        for (prov, old), successor in DEPRECATED_PRESETS.items()
-        if old == name and (not provider or prov == provider)
+        (owner, successor)
+        for (owner, old), successor in RETIRED.items()
+        if old == name and (not provider or owner == provider)
     ]
+
+
+__all__ = ["ALIASES", "own_name", "resolve_alias", "resolve_retired"]

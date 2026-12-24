@@ -10,6 +10,8 @@ import asyncio
 
 from kohakuterrarium.core.events import EventType
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.testing.clock import FakeClock
+from tests.helpers.waiting import wait_until
 
 
 class TestImmediateFire:
@@ -47,6 +49,18 @@ class TestIntervalFire:
         await t.start()
         ev = await asyncio.wait_for(t.wait_for_trigger(), timeout=1)
         assert "Timer fired" in ev.content
+
+    async def test_a_sleep_counts_and_a_clock_that_is_set_does_not(self):
+        t = TimerTrigger(interval=3600, prompt="tick")
+        t.clock = clock = FakeClock(1_000_000)
+        await t.start()
+        waiting = asyncio.create_task(t.wait_for_trigger())
+        await wait_until(lambda: clock.waiters)
+        clock.set(1_000_000 + 7200)
+        await clock.advance(60, lambda: asyncio.sleep(0.01))
+        assert not waiting.done()
+        clock.sleep(7200)
+        assert (await asyncio.wait_for(waiting, timeout=5)).content == "tick"
 
 
 class TestStopBehavior:

@@ -415,7 +415,9 @@ class TestWhoCanBeWoken:
         main(["send", "bob", "hi"])
         said = capsys.readouterr()
         assert said.out.endswith("Sent to bob.\n")
-        assert "Nothing wakes you yet: keep `kt-link wait` running" in said.err
+        assert (
+            "Nothing wakes you yet: start `kt-link wait` in the background" in said.err
+        )
 
         place = client.places()[0]
         with place.listening():

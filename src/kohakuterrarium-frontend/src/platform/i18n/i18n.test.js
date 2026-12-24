@@ -37,10 +37,10 @@ describe("i18n helpers", () => {
 
   it("translates starter labels and summaries and falls back to server text when missing", () => {
     expect(translateStarterText("zh-CN", "creatures", "coder", "label", "Work in a folder")).toBe(
-      "在文件夹里干活",
+      messages["zh-CN"]["studio.starters.creatures.coder.label"],
     )
     expect(translateStarterText("zh-CN", "creatures", "coder", "summary", "Edits files.")).toBe(
-      "在工作目录里读取、编辑和运行文件，还带一个负责探索的助手。",
+      messages["zh-CN"]["studio.starters.creatures.coder.summary"],
     )
     expect(translateStarterText("zh-TW", "creatures", "coder", "label", "Work in a folder")).toBe(
       "在資料夾裡工作",

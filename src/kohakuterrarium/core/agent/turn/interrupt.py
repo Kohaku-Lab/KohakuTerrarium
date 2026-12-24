@@ -35,7 +35,7 @@ class AgentInterruptMixin:
         # Jobs whose completion notifications the clear flow drops.
         self._cleared_job_ids: set[str] = set()
         # Deliverable background jobs (notify=True, non-stateful/-interactive)
-        # this turn spawned; the output-wiring guard defers only on these.
+        # this turn spawned; the output wiring waits for these, running commands aside.
         self._turn_dispatched_bg: set[str] = set()
 
     def interrupt(self, *, send_now: bool = False, by_user: bool = True) -> None:

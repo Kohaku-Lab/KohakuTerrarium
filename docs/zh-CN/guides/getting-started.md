@@ -106,7 +106,7 @@ kt list
  **Codex（ChatGPT 订阅，无需 API key）** 
 ```bash
 kt login codex
-kt model default codex/gpt-6-sol
+kt model default codex/gpt-6.2-sol
 ```
 
 ChatGPT 的登录页会在浏览器中打开，完成后自动回到 KT；登录信息存到 `~/.kohakuterrarium/codex-auth.json`。通过 SSH 或在没有桌面的机器上，会改为给出一个网址和一个代码，可在任何设备上输入；`kt login codex --device-auth` 可直接使用这种方式。

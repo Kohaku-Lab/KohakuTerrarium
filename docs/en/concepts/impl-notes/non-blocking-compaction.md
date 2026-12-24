@@ -86,8 +86,14 @@ Flow:
   for word, under `### Carried Over`. The list takes at most a quarter of the
   room of a summary, and newer text holds over it. A value that the first
   summary after it leaves out is not covered; notes are for those.
+- **The user's own words stay.** Behind the summary stand the user's messages and
+  answers to questions word for word, under `### What The User Wrote`. The newest
+  come first when the room is short: it is as large as that of the carried facts,
+  and a message of more than 2,000 characters keeps its beginning and its end.
+  Later rounds take the list along.
 - **What the summarizer reads.** A tool result of more than 500 characters is
-  shortened to its beginning and its end. Behind the messages stands that the
+  shortened to its beginning and its end, and named with its tool and file or
+  command. Behind the messages stands that the
   conversation goes on, with the beginning of what the same turn says next, so
   that an answered question is not called open.
 - **Opt-out per creature.** `compact.enabled: false` disables automatic

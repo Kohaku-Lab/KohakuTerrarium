@@ -297,10 +297,11 @@ WORDS = {
     # /model
     "Current model: {name}": "今のモデル：{name}",
     "Available models:": "使えるモデル：",
+    "{count} more. To list all: {command}": "ほか {count} 個。すべて表示：{command}",
     "No models with API keys configured.": "API キーが設定されたモデルがありません。",
     "Run: {command}": "実行してください：{command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "切り替え：/model <provider>/<name>（例：/model codex/gpt-6-sol、/model openai/gpt-5.6-sol@reasoning=high）"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "切り替え：/model <provider>/<name>（例：/model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
     ),
     "Switch Model": "モデルを切り替え",
     "No agent context for model switching.": "モデルを切り替えるクリーチャーがありません。",

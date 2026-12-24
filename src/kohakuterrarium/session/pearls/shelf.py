@@ -84,7 +84,7 @@ def _read(path: Path, read: Callable[[SessionStore, Path], _T]) -> _T:
     """Read the session at ``path`` through the store that writes it, or its file."""
     if (asked := _ask_running(path, read)) is not None:
         return asked.result()
-    store = SessionStore.open_readonly(path)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         return read(store, path)
     finally:

@@ -146,7 +146,11 @@ def runtime(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt"))
     for version in ("1.0.0", "2.0.0"):
         package = site_packages_dir(version_dir(version)) / "kohakuterrarium"
-        shutil.copytree(Path(launcher.__file__).parent, package / "launcher")
+        shutil.copytree(
+            Path(launcher.__file__).parent,
+            package / "launcher",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
         (package / "__init__.py").touch()
         (package / "cli.py").write_text(
             f"import sys\nprint('release {version}', *sys.argv[1:3])\nsys.exit(1)\n",

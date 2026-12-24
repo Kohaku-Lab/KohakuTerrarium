@@ -220,6 +220,8 @@ async def _resume(
     # Before the row of the list, which is made of what this writes.
     _live.track(engine)
     if store is not None:
+        if restore_runs:
+            await store.run(store.touch)
         stores_for(service)[sid] = store
         await asyncio.to_thread(_index_hooks.attach, sid, store)
     _summary.track(engine)

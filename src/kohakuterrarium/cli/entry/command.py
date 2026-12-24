@@ -13,6 +13,7 @@ run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+forget_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:forget_cli")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 native_window_available = deferred(
     "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
@@ -98,6 +99,8 @@ def attach_command(args: argparse.Namespace) -> int:
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
         return 1
+    if args.forget:
+        return forget_cli(args.url)
     return attach_cli(args.session, args.url, args.creature, args.mode)
 
 

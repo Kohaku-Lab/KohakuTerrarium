@@ -2,22 +2,28 @@
 user said kept until the server has it.
 
 The socket may take a frame and lose it with the line. A frame the server answers (a message,
-an answer to a question, taking a message back) therefore stays until that answer, and goes out
-again over the next socket under the same id; the server takes it once.
+an answer to a question, taking a message back, a click in a widget and what a widget shows)
+therefore stays until that answer, and goes out again over the next socket under the same id;
+the server takes it once.
 """
 
 import asyncio
 import time
+import uuid
 from collections import deque
 from collections.abc import AsyncIterator, Collection, Iterator
 from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.studio.node.attach.input_ops import CONFIRMS_INPUT, KNOWS_CONTENT
+from kohakuterrarium.studio.node.attach.widget_frames import CONFIRMS
 
 INPUT, REPLY, CANCEL = "input", "ui_reply", "input_cancel"
-# the frames that the server answers with their id
-ANSWERED = (INPUT, REPLY, CANCEL)
+CLICK, STATE, BLOCK_STATE = "widget_msg", "widget_state", "inline_ui_state"
+# the frames that the server answers with their id: what the user said, and
+SAID = (INPUT, REPLY, CANCEL, CLICK)
+# how widgets stand, of which the newest counts
+STANDS = (STATE, BLOCK_STATE)
 # a long frame goes in pieces of so many characters, so many of them on their way at once
 PIECE = 64 * 1024
 UNDER_WAY = 8
@@ -27,9 +33,12 @@ class Letter:
     """One frame; ``text`` is what the user typed for it."""
 
     def __init__(self, frame: dict, text: str = "", ready: bool = True) -> None:
-        kind, about = str(frame.get("type")), str(frame.get("event_id") or "")
+        kind = str(frame.get("type"))
+        about = str(frame.get(CONFIRMS) or frame.get("event_id") or "")
         self.frame, self.text = frame, text
-        self.key = (kind, about) if kind in ANSWERED and about else None
+        self.key = (kind, about) if kind in SAID + STANDS and about else None
+        # the user waits for the answer
+        self.is_said = self.key is not None and kind in SAID
         # False while something of it is still on its way to the server
         self.ready = ready
         # over the socket that is open now
@@ -40,6 +49,13 @@ class Letter:
     @property
     def is_input(self) -> bool:
         return self.frame.get("type") == INPUT
+
+    def replaces(self, other: "Letter") -> bool:
+        """Whether it says how the widget of ``other`` stands by now."""
+        same = ("type", "target", "event_id", "ui_turn", "ui_branch", "block")
+        return self.frame.get("type") in STANDS and all(
+            self.frame.get(one) == other.frame.get(one) for one in same
+        )
 
 
 class Outbox:
@@ -53,12 +69,12 @@ class Outbox:
 
     def __len__(self) -> int:
         """How many things the user said the server is not known to have."""
-        return sum(one.key is not None for one in self._letters) + len(self._beside)
+        return sum(one.is_said for one in self._letters) + len(self._beside)
 
     @property
     def oldest(self) -> float | None:
         """Since when the first of them waits."""
-        since = [one.since for one in self._letters if one.key is not None]
+        since = [one.since for one in self._letters if one.is_said]
         return min([*since, *(at for _, at in self._beside.values())], default=None)
 
     @property
@@ -76,7 +92,10 @@ class Outbox:
                 CONFIRMS_INPUT: frame["event_id"],
                 KNOWS_CONTENT: True,
             }
+        elif frame.get("type") in (CLICK, *STANDS):
+            frame = {**frame, CONFIRMS: uuid.uuid4().hex}
         letter = Letter(frame, text, ready)
+        self._letters = [one for one in self._letters if not letter.replaces(one)]
         self._letters.append(letter)
         self._news.set()
         return letter
@@ -143,6 +162,11 @@ class Outbox:
         for letter in list(self._letters):
             if letter.is_input and letter.frame.get("event_id") in event_ids:
                 self._drop(letter)
+
+    @property
+    def messages(self) -> set[str]:
+        """The ids of the messages that the server is not known to have."""
+        return {str(one.frame.get("event_id")) for one in self._letters if one.is_input}
 
     def shown(self, event_id: Any) -> Any:
         """The content of a message sent from here that the server shows now."""

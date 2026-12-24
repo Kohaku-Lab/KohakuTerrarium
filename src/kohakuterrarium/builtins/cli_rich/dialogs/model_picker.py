@@ -35,18 +35,22 @@ class ModelPicker:
         self._on_apply = on_apply
         self.visible = False
         self._entries: list[dict[str, Any]] = []
+        # All models while some are left out of ``_entries``; a last row stands for these.
+        self._all: list[dict[str, Any]] = []
         self._cursor = 0
         self._selections: dict[str, dict[str, str]] = {}
         self._group_cursor: dict[str, int] = {}
 
     def open(self) -> None:
-        self._entries = list(self._load())
+        every = list(self._load())
+        first = [e for e in every if e.get("front", True) and e.get("available", True)]
+        self._entries = first or every
+        self._all = every if len(self._entries) < len(every) else []
         # Provider-qualified keys prevent collisions between same-named presets.
         self._selections = {
-            self._entry_key(e): dict(e.get("selected_variations") or {})
-            for e in self._entries
+            self._entry_key(e): dict(e.get("selected_variations") or {}) for e in every
         }
-        self._group_cursor = {self._entry_key(e): 0 for e in self._entries}
+        self._group_cursor = {self._entry_key(e): 0 for e in every}
         self._cursor = 0
         for i, e in enumerate(self._entries):
             if e.get("is_default"):
@@ -101,14 +105,24 @@ class ModelPicker:
         return False
 
     def _current(self) -> dict[str, Any] | None:
-        if not self._entries:
+        if not self._entries or self._on_more():
             return None
         return self._entries[max(0, min(self._cursor, len(self._entries) - 1))]
+
+    def _on_more(self) -> bool:
+        return bool(self._all) and self._cursor >= len(self._entries)
+
+    def _show_all(self) -> None:
+        shown = {self._entry_key(e) for e in self._entries}
+        self._entries, self._all = self._all, []
+        hidden = (self._entry_key(e) not in shown for e in self._entries)
+        self._cursor = next((i for i, new in enumerate(hidden) if new), 0)
 
     def _move_cursor(self, delta: int) -> None:
         if not self._entries:
             return
-        self._cursor = max(0, min(len(self._entries) - 1, self._cursor + delta))
+        last = len(self._entries) - (0 if self._all else 1)
+        self._cursor = max(0, min(last, self._cursor + delta))
 
     def _current_group_names(self, entry: dict[str, Any]) -> list[str]:
         return sorted((entry.get("variation_groups") or {}).keys())
@@ -148,6 +162,9 @@ class ModelPicker:
         self._group_cursor[key] = idx
 
     def _apply(self) -> None:
+        if self._on_more():
+            self._show_all()
+            return
         entry = self._current()
         if entry is None:
             self.close()
@@ -218,6 +235,11 @@ class ModelPicker:
 
         if end < total:
             rows.append(Text(f"  ↓ {total - end} more below", style="dim bright_black"))
+        if self._all:
+            mark = "  › " if self._on_more() else "    "
+            text = f"{mark}{len(self._all) - total} more models"
+            rows.append(Text(""))
+            rows.append(Text(text, style="bold" if self._on_more() else "dim"))
 
         hint = Text()
         hint.append("↑↓", style="cyan")

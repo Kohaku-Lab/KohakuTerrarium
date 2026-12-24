@@ -2,7 +2,8 @@
 
 Emit configured agent output wiring after a turn completes.
 
-Emission is deferred while the turn owes a deliverable background result.
+Emission is deferred while the turn owes a deliverable background result, but not for
+a command that runs on: a server never ends.
 Membership in ``_turn_dispatched_bg``, rather than current job status, closes a
 race where a completed job's queued follow-up still owns the emission.
 """
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -40,7 +42,14 @@ class AgentOutputWiringMixin:
         its queued completion may still own the follow-up emission. Mid-turn
         folding removes jobs whose results were consumed by the current turn.
         """
-        return bool(getattr(self, "_turn_dispatched_bg", None))
+        owed = getattr(self, "_turn_dispatched_bg", None) or ()
+        return any(not self._is_running_command(job_id) for job_id in owed)
+
+    def _is_running_command(self, job_id: str) -> bool:
+        """Whether this job is a command that has not reported back yet."""
+        kind, name, _ = self._open_calls.get(job_id, ("", "", {}))
+        tool = self.executor.get_tool(name) if kind == "tool" else None
+        return isinstance(tool, BaseTool) and tool.moves_to_background
 
     def _unfinished_note(self, trigger_event: TriggerEvent, ending: TurnEnding) -> str:
         """What a receiver is told about a turn that was cut short, else nothing."""
@@ -62,9 +71,9 @@ class AgentOutputWiringMixin:
 
         Called at the end of ``_finalize_processing``. No-op when the
         creature has no wiring configured or no resolver is attached
-        (standalone mode). Skips while this turn still owes a deliverable
-        background completion; the completion of that work drives a
-        follow-up turn whose finalization re-emits with the real result.
+        (standalone mode). Skips while this turn still owes the result of a
+        sub-agent or a background tool; its completion drives a follow-up turn
+        whose finalization re-emits with the real result.
 
         A failure goes to the receivers as a note. The event names the creatures
         that failed on the way to it; one that is among them and fails again tells

@@ -116,7 +116,9 @@ def test_summary_input_reads_as_one_conversion_of_all_messages():
     whole = capture_context(conversation, provider_safe=False).conversation()
     text = summary_input(conversation.get_messages())
     assert text == format_messages_for_summary(whole.get_messages())
-    assert text.startswith("[user]: first\n\n[user]: u0\n\n[user]: p1\n\n[tool]: t3")
+    assert text.startswith(
+        "[user]: first\n\n[user]: u0\n\n[user]: p1\n\n[tool read]: t3"
+    )
     assert summary_input([]) == ""
 
 

@@ -49,6 +49,7 @@ from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.requests import cut_off_slip
+from kohakuterrarium.core.compact.words import with_words
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
@@ -72,6 +73,7 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.core.conversation.pinned import pin_message
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import Activity, TurnCapture
 from kohakuterrarium.llm.message import (
     FilePart,
@@ -141,6 +143,18 @@ from tests.helpers.stable_compact_history import exercise_compact_media_history
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — real BaseTool subclasses, no faked methods.
 # ---------------------------------------------------------------------------
+
+
+SUMMARIZED = "[Previous context summary (compact round 1)]\n\nsummary "
+
+
+def _said_by_user(rows):
+    """What the user wrote in ``rows`` of role and text, without the news of jobs."""
+    return [
+        row[1]
+        for row in rows
+        if row[0] == "user" and "background-finished" not in row[1]
+    ]
 
 
 class _HistoryReplayLLM(ScriptedLLM):
@@ -2435,6 +2449,9 @@ class TestCoreIntegration:
             # replaced the older turns, so the message count dropped.
             msgs_after = len(agent.controller.conversation.get_messages())
             assert msgs_after < msgs_before
+            # What the user wrote stays, each message in one place.
+            left = str(agent.controller.conversation.to_messages())
+            assert [left.count(f"turn {word}") for word in ("three", "four")] == [1, 1]
             # The pin stayed out of the summary and out of the history.
             assert summarizer_inputs
             assert all("PINNED-PERSONA" not in text for text in summarizer_inputs)
@@ -3455,8 +3472,15 @@ class TestCoreIntegration:
             return NativeToolCall(call_id, "bash", args)
 
         serve = "echo ready; while true; do sleep 0.05; done"
+        reviewer_llm = ScriptedLLM(["looks good"] * 9)
         wait_for_go = "while [ ! -f go ]; do sleep 0.05; done"
         async with Terrarium(session_dir=tmp_path / "saved") as engine:
+            reviewer = await engine.add_creature(
+                AgentConfig(name="reviewer", system_prompt="plain"),
+                llm=reviewer_llm,
+                io="headless",
+                start=True,
+            )
             developer = await engine.add_creature(
                 AgentConfig(
                     name="developer",
@@ -3467,7 +3491,9 @@ class TestCoreIntegration:
                         *(ToolConfigItem(name=name) for name, _ in edits[:-1]),
                         ToolConfigItem(name="read"),
                     ],
+                    output_wiring=[OutputWiringEntry(to=reviewer.creature_id)],
                 ),
+                graph=reviewer.graph_id,
                 llm=_HistoryReplayLLM(
                     True,
                     plan=[
@@ -3495,6 +3521,9 @@ class TestCoreIntegration:
             agent = developer.agent
             turn = await developer.run("change them", timeout=60)
             assert turn.text == "all changed"
+            # That goes over the wire although the server runs on.
+            await wait_until(lambda: reviewer_llm.call_count == 1, timeout=15)
+            assert "all changed" in str(reviewer_llm.call_log[0])
             (server,) = agent._active_handles
             assert agent.executor.get_status(server).is_running
             ended = {
@@ -3589,6 +3618,85 @@ class TestCoreIntegration:
             with pytest.raises(ShutdownIncompleteError) as again:
                 await hung_agent.stop()
             assert again.value.report.terminated
+
+    @pytest.mark.timeout(120)
+    async def test_a_server_beside_the_work(self, tmp_path):
+        """A creature starts a server for the background, goes on beside it in the
+        same turn, edits, stops it, and hears nothing more of it.
+        """
+
+        def call(name, call_id, **args):
+            return NativeToolCall(call_id, name, json.dumps(args))
+
+        serve = "echo ready on 8765; while true; do sleep 0.05; done"
+        job = {}
+        plan = [
+            [call("bash", "serve", command=serve, run_in_background=True)],
+            [call("write", "note", path="note.txt", content="beside it")],
+            [call("bash", "brief", command="echo at once", run_in_background=True)],
+            [],
+            "all done",
+        ]
+
+        class _Creature(_HistoryReplayLLM):
+            async def chat(self, messages, **kwargs):
+                if self.call_count == 3:
+                    (job["id"],) = agent._active_handles
+                    plan[3] = [call("stop_task", "stop", job_id=job["id"])]
+                async for chunk in super().chat(messages, **kwargs):
+                    yield chunk
+
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            creature = await engine.add_creature(
+                AgentConfig(
+                    name="server",
+                    system_prompt="plain",
+                    tool_format="native",
+                    tools=[
+                        ToolConfigItem(name=name)
+                        for name in ("bash", "write", "stop_task")
+                    ],
+                ),
+                llm=_Creature(True, plan=plan),
+                io="headless",
+                pwd=str(tmp_path),
+                start=True,
+            )
+            agent = creature.agent
+            agent.executor.start_seconds = 1.0
+            turn = await creature.run("show me the page", timeout=60)
+            assert turn.text == "all done"
+            answers = {
+                m["tool_call_id"]: m["content"]
+                for m in agent.controller.conversation.to_messages()
+                if m.get("tool_call_id")
+            }
+            assert job["id"] in answers["serve"]
+            assert "ready on 8765" in answers["serve"]
+            assert (tmp_path / "note.txt").read_text(encoding="utf-8") == "beside it"
+            assert (
+                "at once" in answers["brief"] and "background" not in answers["brief"]
+            )
+            assert not agent.executor.get_status(job["id"]).is_running
+            # The list of running jobs is told once, not with every result.
+            told = [
+                m
+                for m in agent.controller.conversation.to_messages()
+                if m["role"] == "user" and "## Running Jobs" in str(m["content"])
+            ]
+            assert len(told) <= 1
+            asked = agent.llm.call_count
+            turn = await creature.run("and now?", timeout=30)
+            assert turn.text == "all done" and agent.llm.call_count == asked + 1
+            assert not any(
+                "[Tool " in str(m.get("content")) for m in agent.llm.call_log[-1]
+            )
+            (ended,) = [
+                event
+                for event in agent.session_store.get_events("server")
+                if event["type"] == "tool_result" and event.get("call_id") == job["id"]
+            ]
+            assert ended["final_state"] == "cancelled"
 
     @pytest.mark.timeout(120)
     async def test_history_ops(self, make_creature, tmp_path, monkeypatch):
@@ -4706,12 +4814,9 @@ class TestCoreIntegration:
                     )
                     if notify:
                         assert [3, 1] not in compact_event["compact_source_path"]
-                    selected = prefix(messages)
-                    assert selected[-3:] == [
-                        (
-                            "assistant",
-                            "[Previous context summary (compact round 1)]\n\nsummary SIBLING",
-                        ),
+                    said, selected = _said_by_user(selected[:-2]), prefix(messages)
+                    assert said and selected[-3:] == [
+                        ("assistant", with_words(SUMMARIZED + "SIBLING", said, 9999)),
                         ("user", "continue sibling"),
                         ("assistant", "sib cont"),
                     ]
@@ -5020,16 +5125,16 @@ class TestCoreIntegration:
                 manager.config.keep_recent_turns = 1
                 summary_llm = ScriptedLLM(["summary OLD_LAUNCH"])
                 manager._llm = summary_llm
+                said = _said_by_user(
+                    prefix(agent.controller.conversation.to_messages())[:-2]
+                )
                 assert manager.trigger_compact()
                 await asyncio.wait_for(manager.wait_for_current(), 8)
                 await agent._session_output.drain()
                 assert manager._compact_count == 1
                 compacted = prefix(agent.controller.conversation.to_messages())
-                assert compacted == [
-                    (
-                        "assistant",
-                        "[Previous context summary (compact round 1)]\n\nsummary OLD_LAUNCH",
-                    ),
+                assert said and compacted == [
+                    ("assistant", with_words(SUMMARIZED + "OLD_LAUNCH", said, 9999)),
                     ("user", "fourth"),
                     ("assistant", "fourth done"),
                 ]
@@ -5038,7 +5143,7 @@ class TestCoreIntegration:
                 compact_event = [
                     event for event in raw if event["type"] == "compact_complete"
                 ][-1]
-                assert compact_event["summary"] == "summary OLD_LAUNCH"
+                assert compact_event["summary"].startswith("summary OLD_LAUNCH")
                 expected_source = (
                     [[t, 1] for t in range(1, 4)] if compact_origin == "known" else None
                 )

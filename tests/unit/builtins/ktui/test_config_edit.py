@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     model_rows,
 )
 from kohakuterrarium.builtins.ktui.forms import Forms
+from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
@@ -21,6 +22,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.recovery.outage import OutagePolicy
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 
 
@@ -29,9 +31,8 @@ def _left(work):
     work.close()
 
 
-@pytest.mark.parametrize("confirm", [False, True])
-async def test_catalog_action_respects_confirmation_and_preserves_existing(
-    monkeypatch, confirm
+async def test_a_model_chosen_from_the_catalog_is_saved_and_an_own_one_stays(
+    monkeypatch,
 ):
     async def upstream(self, request):
         assert request.url.path == "/inference/go/v1/models"
@@ -51,7 +52,7 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", upstream)
     row = next(r for r in model_rows() if r["label"] == "Browse provider models")
     shell = SimpleNamespace(
-        panel=AsyncMock(side_effect=["opencode-go", "catalog-model", confirm]),
+        panel=AsyncMock(side_effect=["opencode-go", "catalog-model"]),
         app=Mock(),
         spawn=_left,
     )
@@ -62,9 +63,6 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
         "catalog-model" in model_item["label"] and "Pretty name" in model_item["label"]
     )
     saved = load_presets().get(("opencode-go", "catalog-model"))
-    if not confirm:
-        assert saved is None
-        return
     assert saved.max_context == 64000
     assert any(
         i["value"] == "cfg:model:opencode-go/catalog-model" for i in model_rows()
@@ -72,7 +70,7 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
 
     saved.max_context = 1000
     save_profile(saved)
-    shell.panel.side_effect = ["opencode-go", "catalog-model", True]
+    shell.panel.side_effect = ["opencode-go", "catalog-model"]
     await edit.act(row["value"].removeprefix("cfg:"))
     assert load_presets()[("opencode-go", "catalog-model")].max_context == 1000
 
@@ -311,3 +309,15 @@ async def test_a_provider_without_presets_is_a_plain_question():
     await ConfigEdit(shell).act("provider:relay")
     assert shell.panel.await_args_list[1].args[0].question == "Delete provider relay?"
     assert "relay" not in load_backends()
+
+
+async def test_what_a_creature_does_while_a_provider_is_silent():
+    tries = ({"tries": "-1", "first_wait": "soon"}, {"tries": "0", "first_wait": "90"})
+    shell = SimpleNamespace(panel=AsyncMock(return_value="outage"), app=Mock())
+    shell.forms = _Tries(*tries)
+    await ConfigEdit(shell).act("provider:openai")
+    assert len(shell.forms.wrong) == 1
+    assert outage_policy("openai") == OutagePolicy(tries=0, first_wait=90)
+    shell.forms = _Tries({"enabled": "off"})
+    await ConfigEdit(shell).act("provider:openai")
+    assert not outage_policy("openai").enabled

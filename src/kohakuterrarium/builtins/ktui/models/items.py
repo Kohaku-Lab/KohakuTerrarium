@@ -3,13 +3,14 @@
 Items are grouped by provider (in the order providers first appear), open on the creature's
 current model with its variations preselected, and carry every variation group as picker
 ``choices`` in definition order, so ←/→ pick ``reasoning=high`` the way kt-cli's picker does.
-A group the preset gives no default gets a leading ``default`` option, preselected: choosing it
+Those KT recommends come first within a provider. A group the preset gives no default gets a leading ``default`` option, preselected: choosing it
 leaves the group out of the selector, so the provider's own default applies. The answer becomes a
 ``provider/name@group=option,…`` selector for the ``/model`` command.
 """
 
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 
 DEFAULT = "default"
@@ -29,7 +30,7 @@ def model_items(presets: list[dict[str, Any]], current: str) -> list[dict[str, A
 
     items: list[dict[str, Any]] = []
     for provider, group in by_provider.items():
-        for preset in group:
+        for preset in sorted(group, key=lambda one: not one.get("front", True)):
             name = str(preset.get("name", ""))
             key = f"{provider}/{name}" if provider else name
             is_current = key == current_base or (not provider and name == current_base)
@@ -53,7 +54,8 @@ def model_items(presets: list[dict[str, Any]], current: str) -> list[dict[str, A
                     "label": name,
                     "value": key,
                     "group": provider or None,
-                    "detail": model if model and model != name else None,
+                    "detail": _detail(preset, name, model),
+                    "front": is_current or bool(preset.get("front", True)),
                     "current": is_current,
                     "available": bool(preset.get("available", True)),
                     "provider_missing": bool(preset.get("provider_missing")),
@@ -62,6 +64,15 @@ def model_items(presets: list[dict[str, Any]], current: str) -> list[dict[str, A
                 }
             )
     return items
+
+
+def _detail(preset: dict[str, Any], name: str, model: str) -> str | None:
+    newer = str(preset.get("successor") or "").rpartition("/")[2]
+    parts = (
+        model if model != name else "",
+        say("newer: {model}", model=newer) if newer else "",
+    )
+    return " · ".join(filter(None, parts)) or None
 
 
 def model_name(selector: str, presets: list[dict[str, Any]]) -> str:

@@ -21,7 +21,7 @@
     <div v-if="failureLines.length" class="app-frame-error" role="alert" data-test="app-frame-error">
       <button type="button" class="app-frame-error-line" :title="t('app.scriptError', { error: failureLines[0] })" :aria-expanded="failuresOpen" data-test="app-frame-error-toggle" @click="failuresOpen = !failuresOpen">
         <span class="i-carbon-warning-alt app-frame-error-icon" />
-        <span class="app-frame-error-text">{{ failureLines[0] }}</span>
+        <span class="app-frame-error-text" :class="{ 'is-whole': blocked.length }">{{ failureLines[0] }}</span>
         <span v-if="failureLines.length > 1 && !failuresOpen" class="app-frame-error-more" data-test="app-frame-error-more">+{{ failureLines.length - 1 }}</span>
         <span v-if="errorNote && !failuresOpen && !blocked.length" class="app-frame-error-note" data-test="app-frame-error-note">{{ errorNote }}</span>
       </button>
@@ -52,16 +52,18 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { ElDialog, ElMessageBox } from "element-plus"
+import { ElDialog } from "element-plus"
 
 import api from "@/platform/api/api"
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { openExternal } from "@/platform/links/openLinks"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
 
 import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
 import { SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
+import { gemsReady } from "./page/gems/gems.js"
 import { usePageHostsStore } from "./page/pageHosts.js"
 import { createPagePictures } from "./page/pagePictures.js"
 
@@ -145,16 +147,16 @@ function initPayload() {
 }
 
 function srcdocFor(html, init, pointable = false) {
-  const own = cleanHosts(props.allowedHosts || (props.host ? spec.value.allowed_hosts : []))
-  const hosts = [...own, ...pageHosts.of(props.widget?.id), ...allowedHere]
-  return buildSrcdoc({ html, hosts, init, theme: theme.value, bridge: withBridge.value, pointable })
+  const hosts = props.allowedHosts || (props.host ? spec.value.allowed_hosts : [])
+  const openHosts = [...pageHosts.of(props.widget?.id), ...allowedHere]
+  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable })
 }
 
 // The hosts allowed for a page that has no id to keep them by.
 const allowedHere = []
 const pageHosts = usePageHostsStore()
 
-/** Let the page load from the hosts it wanted, or all pages from now on, and run it again. */
+/** Let the page load from the hosts it wanted and send to them, or all pages from now on, and run it again. */
 async function allow(always) {
   const hosts = cleanHosts(blocked.value)
   const page = props.widget?.id
@@ -187,11 +189,11 @@ const bridge = createAppBridge({
   getWidget: () => props.widget,
   host: props.host,
   getInit: initPayload,
-  onError: (message, line, sent, from) => {
+  onError: (message, line, sent, from, quiet) => {
     // The line above the page says it in the user's words.
     if (message === NOT_SENT && (props.host?.awayAt || props.host?.wake)) return
     props.host?.pageErrors?.failed({ message, line, sent })
-    if (message === NEEDS_CLICK) return
+    if (message === NEEDS_CLICK || quiet) return
     showFailure({ message, line, from })
   },
   onUnsent: () => {
@@ -204,14 +206,7 @@ const bridge = createAppBridge({
   onPointed: (place) => {
     if (props.pointing) emit("pointed", place)
   },
-  openLink: async (url) => {
-    try {
-      await ElMessageBox.confirm(url, t("app.openLinkTitle"), { confirmButtonText: t("app.open"), cancelButtonText: t("app.cancel") })
-      globalThis.open?.(url, "_blank", "noopener,noreferrer")
-    } catch {
-      /* dismissed */
-    }
-  },
+  openLink: openExternal,
 })
 
 function showFailure(failure) {
@@ -243,16 +238,23 @@ function askForPlace() {
 }
 watch(() => props.pointing, askForPlace)
 
+async function dressAndShow(html) {
+  try {
+    await gemsReady(html)
+  } catch (err) {
+    showFailure({ message: err?.message || String(err), line: 0 })
+  }
+  setDocument(html)
+}
+
 async function loadDocument() {
   loadError.value = ""
   await pageHosts.ready()
   if (typeof props.html === "string") {
-    setDocument(props.html)
-    return
+    return dressAndShow(props.html)
   }
   if (typeof spec.value.html === "string") {
-    setDocument(spec.value.html)
-    return
+    return dressAndShow(spec.value.html)
   }
   const url = spec.value.document_url
   if (typeof url !== "string" || !url.startsWith("/api/sessions/")) {
@@ -261,7 +263,7 @@ async function loadDocument() {
   }
   try {
     const resp = await api.get(url.slice(4), { responseType: "text", transformResponse: (r) => r })
-    setDocument(String(resp.data ?? ""))
+    await dressAndShow(String(resp.data ?? ""))
   } catch (err) {
     loadError.value = err?.message || String(err)
   }
@@ -543,7 +545,8 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload, pictu
   unicode-bidi: plaintext;
   white-space: nowrap;
 }
-[aria-expanded="true"] > .app-frame-error-text {
+[aria-expanded="true"] > .app-frame-error-text,
+.app-frame-error-text.is-whole {
   white-space: normal;
   overflow-wrap: anywhere;
 }

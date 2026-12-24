@@ -974,9 +974,9 @@ class SubAgent:
                     tool_name=tool_call.name,
                 )
                 return content, change
+            max_output = tool.output_limit if isinstance(tool, BaseTool) else 0
             # Preserve compatibility with tools predating the ToolResult contract.
             if isinstance(result, str):
-                max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
                 normalized = normalize_tool_output(
                     result,
                     max_output=max_output,
@@ -985,7 +985,6 @@ class SubAgent:
                 content = f"[{tool_call.name}]\n{normalized.text}"
                 self._note_call(tool_call)
                 return content, change
-            max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
             result_metadata = (
                 result.metadata if isinstance(result.metadata, dict) else {}
             )
@@ -997,8 +996,8 @@ class SubAgent:
                 saved_to=result_metadata.get("raw_output_path"),
                 media_policy=resolve_media_policy(tool, result_metadata),
             )
-            if tool_call.name in RECORDED_TOOLS and (
-                not result.success or not normalized.metadata.get("truncated")
+            if tool_call.name in RECORDED_TOOLS and not normalized.metadata.get(
+                "truncated"
             ):
                 discard_raw_output_file(result_metadata)
             self._note_call(
@@ -1032,7 +1031,8 @@ class SubAgent:
                 )
             else:
                 error = cut_error(result.error or "Unknown error", max_output)
-                content = f"[{tool_call.name}] Error: {error}"
+                printed = f"\n{normalized.text}" if normalized.text else ""
+                content = f"[{tool_call.name}] Error: {error}{printed}"
                 logger.warning(
                     "Sub-agent tool failed",
                     subagent_name=self.config.name,
@@ -1040,7 +1040,7 @@ class SubAgent:
                     error=error,
                 )
         except (Exception, SystemExit) as e:
-            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
             fault = cut_error(fault_text(e), limit)
             content = f"[{tool_call.name}] Error: {fault}"
             self._note_call(tool_call, fault)

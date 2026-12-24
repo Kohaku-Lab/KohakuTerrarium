@@ -10,6 +10,7 @@ from pathlib import Path
 from types import ModuleType
 
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import SECRET_STORE
@@ -101,8 +102,7 @@ def set_configured_mode(mode: str) -> None:
     if mode not in MODES:
         raise SecretStoreError(f"unknown secret store {mode!r}")
     path = _settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"mode": mode}), encoding="utf-8")
+    write_json(path, {"mode": mode})
 
 
 def active() -> bool:
@@ -130,8 +130,7 @@ def stored_providers() -> list[str]:
 
 def _write_index(providers: list[str]) -> None:
     path = _index_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(sorted(set(providers))), encoding="utf-8")
+    write_json(path, sorted(set(providers)))
 
 
 def get(provider: str) -> str:

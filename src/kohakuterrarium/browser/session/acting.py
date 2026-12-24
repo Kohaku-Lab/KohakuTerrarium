@@ -296,6 +296,8 @@ class SessionActMixin:
         ``files`` are the absolute paths ``upload`` actions index into.
         """
         parsed = parse_actions(actions, files=files, secrets=self._secrets.names)
+        for action in parsed:
+            self._secrets.learn_login(action.url or "")
         async with self._operation(steps=True) as op:
             if parsed[0].kind != "dialog" and self._dialogs.pending is not None:
                 return self._pending_result(op)

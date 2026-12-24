@@ -56,6 +56,7 @@ from kohakuterrarium.browser.shown.pdf import (
     PDF_NOTE,
     PDF_TYPE,
     TYPE_JS,
+    local_pdf,
     page_query,
     pdf_nodes,
 )
@@ -141,7 +142,10 @@ class SessionObserveMixin:
         try:
             if await ask(TYPE_JS) != PDF_TYPE:
                 return obs
-            nodes = await asyncio.to_thread(pdf_nodes, await ask(FETCH_JS))
+            encoded = await asyncio.to_thread(local_pdf, page.url)
+            if encoded is None:
+                encoded = await ask(FETCH_JS)
+            nodes = await asyncio.to_thread(pdf_nodes, encoded)
         except ContextDestroyedError:
             return obs
         except (BrowserTimeoutError, DriverError) as exc:
