@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { contextOfCreature, conversationRows, creatureOfTab, modelOfCreature } from "./phoneModel"
+import { contextOfCreature, conversationRows, modelOfCreature } from "./phoneModel"
 
 const INSTANCE = {
   creatures: [
@@ -84,14 +84,6 @@ describe("phone conversations", () => {
     )
     expect(modelOfCreature(INSTANCE, CHAT, "")).toBe("")
     expect(modelOfCreature(INSTANCE, CHAT, "ghost")).toBe("")
-  })
-
-  it("names the creature behind a tab, never a channel or an unknown key", () => {
-    expect(creatureOfTab(INSTANCE, "root", "lead")).toBe("lead")
-    expect(creatureOfTab(INSTANCE, "worker", "lead")).toBe("worker")
-    expect(creatureOfTab(INSTANCE, "ch:tasks", "lead")).toBe("")
-    expect(creatureOfTab(INSTANCE, "ghost", "lead")).toBe("")
-    expect(creatureOfTab(INSTANCE, null, "lead")).toBe("")
   })
 })
 

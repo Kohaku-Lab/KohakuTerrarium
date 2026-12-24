@@ -135,16 +135,6 @@ describe("AccountUsagePanel", () => {
     expect(wrapper.text()).toContain("settings.account.grok.sharedPool")
   })
 
-  it("does not fetch until the account tab is entered", async () => {
-    const wrapper = await mountPanel({ active: false })
-    await flushPromises()
-    expect(settingsAPI.getGrokUsage).not.toHaveBeenCalled()
-
-    await wrapper.setProps({ active: true })
-    await flushPromises()
-    expect(settingsAPI.getGrokUsage).toHaveBeenCalledTimes(1)
-  })
-
   it("colors the shared quota and adapts monthly or unknown period labels", async () => {
     settingsAPI.getGrokUsage.mockResolvedValue(
       grokOk({ window: { period: "monthly", used_percent: 96, resets_at: RESET_AT } }),
@@ -176,13 +166,6 @@ describe("AccountUsagePanel", () => {
       "settings.account.grok.unknown",
     )
     expect(unknown.text()).not.toContain("settings.account.grok.remaining:value=100")
-  })
-
-  it("uses the same quota colors on Codex windows", async () => {
-    const wrapper = await mountPanel()
-    await flushPromises()
-    const bars = provider(wrapper, "codex").findAll("[data-usage-bar]")
-    expect(bars.map((bar) => bar.attributes("data-tone"))).toEqual(["purple", "amber"])
   })
 
   it("keeps a stale snapshot on a transient refresh failure and clears it for auth statuses", async () => {

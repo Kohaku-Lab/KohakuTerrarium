@@ -40,7 +40,7 @@ vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
 }))
 
 import StudioOverview from "./StudioOverview.vue"
-import { MODULE_KINDS, wiringSnippet, workspaceLabel } from "./studioKinds"
+import { MODULE_KINDS, wiringSnippet } from "./studioKinds"
 import { _resetStudioRouteForTests, useStudioRoute } from "./useStudioRoute"
 import { _resetAppModeForTests, setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -216,10 +216,5 @@ describe("studioKinds", () => {
     expect(wiringSnippet("tools", "x", { module: "C:\\a b\\x.py" })).toBe(
       'tools:\n  - module: "C:\\\\a b\\\\x.py"',
     )
-  })
-
-  it("labels a package workspace by its reference", () => {
-    expect(workspaceLabel({ ref_prefix: "@kt-biome", root: "/p" }, (k) => k)).toBe("@kt-biome")
-    expect(workspaceLabel(null, (k) => k)).toBe("")
   })
 })

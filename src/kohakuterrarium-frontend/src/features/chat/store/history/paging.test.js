@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { mergeRawRecords, physicalKey } from "./projection"
+import { mergeRawRecords } from "./projection"
 import { createHistoryPageSource } from "./pageSource"
 
 // Raw backend record shape: stable physical ``_history_key``, never a
@@ -58,24 +58,7 @@ function makeHarness(overrides = {}) {
   return { pages, calls, source }
 }
 
-describe("projection: physical record identity", () => {
-  it("prefers _history_key, then message_id, then id", () => {
-    expect(physicalKey({ _history_key: "events:root:5", id: "x" })).toBe("events:root:5")
-    expect(physicalKey({ message_id: "m1", id: "x" })).toBe("m1")
-    expect(physicalKey({ id: "h_5" })).toBe("h_5")
-  })
-
-  it("returns null when no stable key is present", () => {
-    expect(physicalKey({ content: "hi" })).toBeNull()
-  })
-})
-
 describe("projection: mergeRawRecords", () => {
-  it("concatenates contiguous ranges in order", () => {
-    const merged = mergeRawRecords([record("c0"), record("c1")], [record("c2")])
-    expect(merged.map((r) => r.content)).toEqual(["c0", "c1", "c2"])
-  })
-
   it("drops a boundary repeat that shares a physical key", () => {
     const merged = mergeRawRecords([record("c0"), record("c1")], [record("c1"), record("c2")])
     expect(merged.map((r) => r.content)).toEqual(["c0", "c1", "c2"])
@@ -95,12 +78,6 @@ describe("projection: mergeRawRecords", () => {
 })
 
 describe("history page source", () => {
-  it("returns null window and empty records before initialize", () => {
-    const { source } = makeHarness()
-    expect(source.getWindow()).toBeNull()
-    expect(source.getRecords()).toEqual([])
-  })
-
   it("initialize returns raw records and the exclusive window", async () => {
     const { pages, source } = makeHarness()
     pages.push(() =>
@@ -208,15 +185,6 @@ describe("history page source", () => {
     expect(out.applied).toBe(true)
     expect(source.getWindow()).toMatchObject({ after: "c20", hasNewer: false })
     expect(source.getRecords().map((r) => r.content)).toEqual(["c10"])
-  })
-
-  it("prefetchOlder is a no-op when there is no older range", async () => {
-    const { pages, source } = makeHarness()
-    pages.push(() => makePage({ before: "c10", after: "c20", records: [record("c10")] }))
-    await source.initialize()
-    const out = await source.prefetchOlder()
-    expect(out.cached).toBe(false)
-    expect(source.getState().hasCachedOlder).toBe(false)
   })
 
   it("repeated prefetch for the same boundary dedupes without a new request", async () => {

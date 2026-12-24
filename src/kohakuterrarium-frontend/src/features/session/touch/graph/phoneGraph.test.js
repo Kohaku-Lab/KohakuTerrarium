@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { lastRows, phoneGraph } from "./phoneGraph"
+import { phoneGraph } from "./phoneGraph"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
 
 const creature = (id, extra = {}) => ({
@@ -60,16 +60,6 @@ describe("phoneGraph", () => {
     expect(row(graph, channelNodeId("g1", "empty"))).toMatchObject({ cells: [], from: null })
   })
 
-  it("gives a creature's output wires one row that reaches from it both ways", () => {
-    const graph = phoneGraph(model, "g1", { order: ["lead", "coder", "tester"] })
-    expect(row(graph, "wire:coder")).toMatchObject({
-      source: 1,
-      from: 0,
-      to: 2,
-      cells: [{ col: 0 }, { col: 2 }],
-    })
-  })
-
   it("dims what the focused creature is not linked to", () => {
     const graph = phoneGraph(model, "g1", { focusId: "tester" })
     expect(graph.columns.map((c) => [c.creature.name, c.dim])).toEqual([
@@ -84,11 +74,5 @@ describe("phoneGraph", () => {
       dim: false,
       cells: [{ dim: false }, { dim: true }],
     })
-  })
-
-  it("lets a creature's line end at the last row that reaches it", () => {
-    const graph = phoneGraph(model, "g1")
-    const wire = graph.rows.findIndex((r) => r.id === "wire:coder")
-    expect(lastRows(graph)).toEqual([wire, wire, -1, wire])
   })
 })

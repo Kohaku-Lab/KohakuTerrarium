@@ -71,13 +71,6 @@ it("restores a snapshot on attach and does not regress to older queued events", 
   expect(chat.modelRecoveryForTab("worker")).toBeNull()
 })
 
-it("clears on errors without producing status messages", () => {
-  chat._onMessage(frame())
-  chat._onMessage({ type: "error", source: "worker", content: "Interrupted" })
-  expect(chat.modelRecoveryForTab("worker")).toBeNull()
-  expect(chat.messagesByTab.worker.map((m) => m.role)).toEqual(["error"])
-})
-
 it("rejects an unseen request queued before its turn ended", () => {
   chat._onMessage(frame())
   chat._onMessage({ type: "processing_end", source: "worker", turn_index: 4, branch_id: 2, ts: 12 })

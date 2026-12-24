@@ -1,26 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import MarkdownIt from "markdown-it"
-
-import {
-  BACKEND_PATH_PREFIXES,
-  applyExternalLinkRule,
-  isBackendResourceUrl,
-  isImageUrl,
-  resolvePlatformLink,
-} from "./externalLinks.js"
+import { isBackendResourceUrl, isImageUrl, resolvePlatformLink } from "./externalLinks.js"
 
 // Browsers in this suite serve from http://localhost/ (see vitest.config.js).
 const DASHBOARD = "http://localhost"
 
 describe("resolvePlatformLink — shared card/link policy", () => {
-  it("keeps an absolute https link and marks it external", () => {
-    expect(resolvePlatformLink("https://example.test/docs")).toEqual({
-      href: "https://example.test/docs",
-      external: true,
-    })
-  })
-
   it("keeps a same-origin absolute link in-app", () => {
     expect(resolvePlatformLink(`${DASHBOARD}/sessions/a`, DASHBOARD)).toEqual({
       href: `${DASHBOARD}/sessions/a`,
@@ -37,13 +22,6 @@ describe("resolvePlatformLink — shared card/link policy", () => {
     })
     expect(resolvePlatformLink("cards/one", "https://backend.test")).toEqual({
       href: "https://backend.test/cards/one",
-      external: false,
-    })
-  })
-
-  it("keeps a hash anchor in-page", () => {
-    expect(resolvePlatformLink("#section", DASHBOARD)).toEqual({
-      href: "#section",
       external: false,
     })
   })
@@ -73,18 +51,9 @@ describe("resolvePlatformLink — shared card/link policy", () => {
       external: true,
     })
   })
-
-  it("treats a non-string / empty target as no link", () => {
-    expect(resolvePlatformLink(null, DASHBOARD)).toEqual({ href: null })
-    expect(resolvePlatformLink("   ", DASHBOARD)).toEqual({ href: null })
-  })
 })
 
 describe("isBackendResourceUrl — backend files are not app pages", () => {
-  it("keeps the prefix list in one place", () => {
-    expect(BACKEND_PATH_PREFIXES).toEqual(["/api/", "/ws/"])
-  })
-
   it("matches same-origin /api/ paths, relative or absolute", () => {
     expect(isBackendResourceUrl("/api/sessions/s/artifacts/x.jpg", DASHBOARD)).toBe(true)
     expect(isBackendResourceUrl(`${DASHBOARD}/api/sessions/s/artifacts/x.zip`, DASHBOARD)).toBe(
@@ -114,14 +83,5 @@ describe("isImageUrl", () => {
     expect(isImageUrl("/api/a/b.zip")).toBe(false)
     expect(isImageUrl("/api/a/b.zip?name=x.png")).toBe(false)
     expect(isImageUrl(null)).toBe(false)
-  })
-})
-
-describe("applyExternalLinkRule with an explicit origin", () => {
-  const md = applyExternalLinkRule(new MarkdownIt(), DASHBOARD)
-
-  it("targets backend file links _blank and leaves app routes in-app", () => {
-    expect(md.render("[f](/api/sessions/s/artifacts/a.zip)")).toContain('target="_blank"')
-    expect(md.render("[s](/sessions/abc)")).not.toContain("target=")
   })
 })

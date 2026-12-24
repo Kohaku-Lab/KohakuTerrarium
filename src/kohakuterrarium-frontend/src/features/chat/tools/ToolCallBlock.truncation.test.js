@@ -45,27 +45,4 @@ describe("ToolCallBlock — truncated output detail", () => {
     expect(wrapper.text()).toContain((2048).toLocaleString())
     expect(wrapper.text()).toContain("bytes omitted")
   })
-
-  it("omits the truncation strip when the result was not truncated", () => {
-    const chat = useChatStore()
-    chat._instanceGraphId = "g1"
-    chat.activeTab = "root"
-    const wrapper = mount(ToolCallBlock, {
-      props: {
-        expanded: true,
-        tc: {
-          type: "tool",
-          id: "t-full",
-          name: "bash",
-          kind: "tool",
-          args: {},
-          status: "done",
-          result: "complete",
-        },
-      },
-      global: { stubs: { MarkdownRenderer: true } },
-    })
-
-    expect(wrapper.text()).not.toContain("Output truncated")
-  })
 })

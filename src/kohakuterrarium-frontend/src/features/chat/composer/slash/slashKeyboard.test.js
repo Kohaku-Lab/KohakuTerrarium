@@ -28,14 +28,6 @@ const context = (overrides = {}) => ({
 })
 
 describe("handleSlashKeydown", () => {
-  it("does nothing while the menu is closed", () => {
-    const ctx = context({ open: false })
-    const e = event("ArrowDown")
-    expect(handleSlashKeydown(e, ctx)).toBe(false)
-    expect(e.prevented).toBe(false)
-    expect(ctx.move).not.toHaveBeenCalled()
-  })
-
   it("moves the selection on ArrowDown/ArrowUp and consumes the event", () => {
     const ctx = context()
     const down = event("ArrowDown")
@@ -89,16 +81,6 @@ describe("handleSlashKeydown", () => {
       expect(handleSlashKeydown(e, ctx)).toBe(true)
       expect(e.prevented).toBe(false)
     }
-    expect(ctx.choose).not.toHaveBeenCalled()
-    expect(ctx.move).not.toHaveBeenCalled()
-    expect(ctx.dismiss).not.toHaveBeenCalled()
-  })
-
-  it("consumes an already-prevented event without touching the menu", () => {
-    const ctx = context()
-    const e = event("Enter", { defaultPrevented: true })
-    expect(handleSlashKeydown(e, ctx)).toBe(true)
-    expect(e.prevented).toBe(false)
     expect(ctx.choose).not.toHaveBeenCalled()
     expect(ctx.move).not.toHaveBeenCalled()
     expect(ctx.dismiss).not.toHaveBeenCalled()

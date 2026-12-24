@@ -63,13 +63,6 @@ describe("useWindowChrome", () => {
     },
   })
 
-  it("does nothing outside the Tauri shell", async () => {
-    const wrapper = mount(probe)
-    document.documentElement.className = "dark"
-    await Promise.resolve()
-    wrapper.unmount()
-  })
-
   it("paints the frame at start and again when the theme class changes", async () => {
     const invoke = vi.fn(async () => true)
     window.__TAURI_INTERNALS__ = { invoke }

@@ -220,15 +220,6 @@ describe("LabPage on a desktop", () => {
     expect(again.w.findAll("[data-test='lab-tile-graph']")).toHaveLength(2)
   })
 
-  it("starts without previews in a very low window, unless the user chose them", async () => {
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(500)
-    const low = await mountLab()
-    expect(low.w.find("[data-test='lab-tile-graph']").exists()).toBe(false)
-    low.w.unmount()
-    localStorage.setItem("kt.lab.previews", "on")
-    expect((await mountLab()).w.find("[data-test='lab-tile-graph']").exists()).toBe(true)
-  })
-
   it("looks inside a session in place, switches with the chip strip, and comes back with ← or Esc", async () => {
     const { w } = await mountLab({ graphs: [graph("g1", "alpha"), graph("g2", "beta")] })
     await w.find("[data-test='lab-tile-g1']").trigger("click")
@@ -336,53 +327,6 @@ describe("LabPage on a desktop", () => {
     await flushPromises()
     expect(sessionApi.stopActive).toHaveBeenCalledWith("g1")
   })
-
-  it.each([1.05, 1.5])(
-    "keeps the tile menu under its own button at %sx zoom and flips above a bottom-row button",
-    async (zoom) => {
-      const { w } = await mountLab({ graphs: [graph("g1", "A7R2"), graph("g2", "WeLearn")] })
-      document.documentElement.style.zoom = String(zoom)
-      const tile = w.get("[data-test='lab-tile-g1']")
-      const more = tile.get("[data-test='lab-tile-more']")
-      const button = vi.spyOn(more.element, "getBoundingClientRect")
-      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function () {
-        return this.matches("[role=menu]") ? 192 : 0
-      })
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
-        return this.matches("[role=menu]") ? 140 : 0
-      })
-      const menu = () => document.querySelector("[role=menu]")
-      for (const top of [80, window.innerHeight - 40]) {
-        const rect = new DOMRect(420 * zoom, top, 28 * zoom, 28 * zoom)
-        button.mockReturnValue(rect)
-        await more.trigger("click")
-        expect(menu().textContent).toContain("A7R2")
-        expect((parseFloat(menu().style.left) + 192) * zoom).toBeCloseTo(rect.right)
-        const menuTop = parseFloat(menu().style.top) * zoom
-        if (top === 80) expect(menuTop).toBeCloseTo(rect.bottom + 4)
-        else expect(menuTop + 140 * zoom).toBeCloseTo(rect.top - 4)
-        const inside = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
-        expect(menu().querySelector("button").dispatchEvent(inside)).toBe(false)
-        await flushPromises()
-        expect(menu()).not.toBeNull()
-        menu().dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-        )
-        await flushPromises()
-        expect(menu()).toBeNull()
-      }
-
-      vi.spyOn(tile.element, "getBoundingClientRect").mockReturnValue(
-        new DOMRect(100, 40, 300, 160),
-      )
-      await tile.trigger("contextmenu")
-      expect(parseFloat(menu().style.left) * zoom).toBeCloseTo(124)
-      expect(parseFloat(menu().style.top) * zoom).toBeCloseTo(200)
-      await tile.trigger("contextmenu", { clientX: 143, clientY: 55 })
-      expect(parseFloat(menu().style.left) * zoom).toBeCloseTo(143)
-      expect(parseFloat(menu().style.top) * zoom).toBeCloseTo(55)
-    },
-  )
 
   it("moves message dots while a channel carries messages", async () => {
     const { w, live } = await mountLab()

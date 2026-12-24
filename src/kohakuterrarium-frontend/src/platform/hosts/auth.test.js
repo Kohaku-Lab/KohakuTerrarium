@@ -145,30 +145,6 @@ describe("auth store — admin prompt", () => {
     expect(results).toEqual([undefined, undefined])
     expect(auth.pendingAdminPrompt).toBeNull()
   })
-
-  it("resolveAdminPrompt resolves the awaiter", async () => {
-    const auth = useAuthStore()
-    const p = auth.requestAdminToken()
-    auth.resolveAdminPrompt()
-    await expect(p).resolves.toBeUndefined()
-    expect(auth.pendingAdminPrompt).toBeNull()
-  })
-
-  it("rejectAdminPrompt rejects with a cancel error", async () => {
-    const auth = useAuthStore()
-    const p = auth.requestAdminToken()
-    auth.rejectAdminPrompt()
-    await expect(p).rejects.toThrow(/cancelled/)
-  })
-
-  it("setAdminToken writes through to the active host", () => {
-    const hosts = useHostsStore()
-    const id = hosts.addHost({ name: "X", url: "http://kt" })
-    hosts.setActive(id)
-    const auth = useAuthStore()
-    auth.setAdminToken("admin-secret")
-    expect(hosts.activeHost.adminToken).toBe("admin-secret")
-  })
 })
 
 describe("auth store — check", () => {

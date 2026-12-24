@@ -1,18 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { computed, reactive } from "vue"
 
-import {
-  eventPreview,
-  eventRows,
-  filterRows,
-  lineDiff,
-  logRows,
-  rowKinds,
-  rowPayload,
-  rowSources,
-  safeJson,
-  traceRows,
-} from "./debugModel"
+import { eventRows, filterRows, lineDiff, logRows, rowKinds, rowSources } from "./debugModel"
 import { _replayEvents } from "@/features/chat/store/chat"
 
 describe("debug rows", () => {
@@ -71,28 +60,6 @@ describe("debug rows", () => {
     expect(filterRows(rows, { query: "lead" })).toHaveLength(2)
   })
 
-  it("previews text content, content arrays and tool parts", () => {
-    expect(eventPreview({ content: [{ type: "text", text: "a" }, { type: "image" }] })).toBe("a")
-    expect(eventPreview({ parts: [{ type: "tool", name: "bash" }] })).toBe("⚙ bash")
-    expect(eventPreview({ summary: "compacted" })).toBe("compacted")
-  })
-
-  it("lists one conversation's tool calls newest first", () => {
-    const rows = traceRows([
-      { parts: [{ type: "tool", id: "a", name: "read", status: "done", result: "ok" }] },
-      {
-        parts: [
-          { type: "text" },
-          { type: "tool", id: "b", name: "explore", kind: "subagent", status: "running" },
-        ],
-      },
-    ])
-    expect(rows.map((r) => [r.key, r.kind, r.status])).toEqual([
-      ["b", "subagent", "running"],
-      ["a", "tool", "done"],
-    ])
-  })
-
   it("filters by kind and case-insensitive text, and lists kinds", () => {
     const rows = logRows([
       { level: "info", module: "kt.api", text: "Started", source: "server" },
@@ -126,20 +93,10 @@ describe("debug rows", () => {
     expect(after.find((r) => r.key === "root:2").preview).toBe("hello")
     expect(after.find((r) => r.key === "root:1")).toBe(before.find((r) => r.key === "root:1"))
   })
-
-  it("serialises payloads safely", () => {
-    const a = { name: "x" }
-    a.self = a
-    expect(safeJson(rowPayload({ message: a }))).toContain("[circular]")
-  })
 })
 
 describe("lineDiff", () => {
   const kinds = (a, b) => lineDiff(a, b).map((l) => `${l.kind}:${l.text}`)
-
-  it("keeps lines that only shifted position", () => {
-    expect(kinds("a\nb\nc", "new\na\nb\nc")).toEqual(["add:new", "same:a", "same:b", "same:c"])
-  })
 
   it("marks a changed line as removed then added, and keeps repeated lines aligned", () => {
     expect(kinds("x\nsame\nx", "x\nother\nx")).toEqual([

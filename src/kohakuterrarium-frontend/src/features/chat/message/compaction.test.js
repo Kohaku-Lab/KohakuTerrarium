@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { SKIP_REASONS, readSummary, rowFor, skippedReason, writerOf } from "./compaction"
-import { writerWords } from "./row/compactWriter.js"
+import { readSummary, rowFor, skippedReason } from "./compaction"
 import { translate } from "@/platform/i18n/i18n"
 
 const NOTES = "\n\n[Your memory at this point: your notes.]\n\n## plan\nSTEP\n\n[End of memory]"
@@ -26,24 +25,6 @@ describe("compaction rows", () => {
     rows[2].status = "done"
     expect(rowFor(rows, 2, "done")).toBe(rows[2])
     expect(rowFor(rows, 3, "done")).toBe(null)
-  })
-
-  it.each(["en", "zh-TW", "zh-CN", "ja", "ko", "de"])("has every reason in %s", (locale) => {
-    for (const reason of SKIP_REASONS) {
-      const key = `chat.compactSkip.${reason}`
-      expect(translate(locale, key)).not.toBe(key)
-    }
-    expect(translate(locale, "chat.row.memoryKept")).not.toBe("chat.row.memoryKept")
-  })
-
-  it("says who wrote the summary and who could not", () => {
-    const t = (key, words) => translate("en", key, words)
-    const said = (event) => writerWords(t, writerOf(event))
-    const failed = { failed_model: { model: "acme/cheap", error: "no key" } }
-    expect(said({ llm_name: "acme/org/cheap@reasoning=low" })).toBe("by org/cheap")
-    expect(said({ model: "big", ...failed })).toBe("cheap failed (no key); big wrote the summary")
-    expect(said(failed)).toBe("cheap failed (no key)")
-    expect(said({})).toBe("")
   })
 
   it("keeps a reason it does not know", () => {

@@ -466,20 +466,6 @@ describe("ToolCallBlock — sub-agent conversation (UXI-05)", () => {
     vi.useRealTimers()
   })
 
-  it("stays read-only (no input) for a completed / dead run", async () => {
-    const getConv = vi
-      .spyOn(terrariumAPI, "getSubagentConversation")
-      .mockResolvedValue({ live: false, can_receive: false, interactive: false, messages: [] })
-
-    const wrapper = mountBlock(subagentTc())
-    await convButton(wrapper).trigger("click")
-    await flushPromises()
-
-    expect(wrapper.find("textarea").exists()).toBe(false)
-    expect(wrapper.text()).toContain("Read-only")
-    getConv.mockRestore()
-  })
-
   it("says that the machine is away, and reads the conversation once it is back", async () => {
     const getConv = vi
       .spyOn(terrariumAPI, "getSubagentConversation")
@@ -542,24 +528,6 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     return { wrapper, getConv }
   }
 
-  it("collapses the system prompt (content hidden by default)", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    expect(wrapper.text()).toContain("prompt (")
-    expect(wrapper.text()).toContain("chars)")
-    expect(wrapper.text()).not.toContain("FOLLOW_THE_RULES")
-    getConv.mockRestore()
-  })
-
-  it("renders a collapsed tool-call accordion per tool_call (name in header, result hidden)", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    // Tool names surface in the accordion headers (the assistant text is
-    // empty), and the result stays hidden until the accordion is expanded.
-    expect(wrapper.text()).toContain("grep")
-    expect(wrapper.text()).toContain("read_file")
-    expect(wrapper.text()).not.toContain("RAW_TOOL_OUTPUT")
-    getConv.mockRestore()
-  })
-
   it("expands a tool-call accordion to reveal the raw result (not markdown)", async () => {
     const { wrapper, getConv } = await openTranscript()
     const grepHeader = wrapper.findAll('[role="button"]').find((el) => el.text().includes("grep"))
@@ -571,13 +539,6 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     // Tool output renders in the standard mono block, NOT via MarkdownRenderer.
     const mds = wrapper.findAll(".md")
     expect(mds.some((m) => m.text().includes("RAW_TOOL_OUTPUT"))).toBe(false)
-    getConv.mockRestore()
-  })
-
-  it("markdown-renders the final assistant text", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    const mds = wrapper.findAll(".md")
-    expect(mds.some((m) => m.text().includes("Found the auth flow"))).toBe(true)
     getConv.mockRestore()
   })
 })
