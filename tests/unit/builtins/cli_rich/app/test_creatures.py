@@ -167,8 +167,15 @@ async def test_what_one_does_stays_with_it(terminal):
     await wait_until(lambda: terminal.is_busy("bob"), timeout=10)
     assert "is complete" in terminal.log("bob") and "Unknown" in terminal.log("bob")
     assert terminal.log("alice") == "" and not terminal.is_busy("alice")
-    assert "●" in terminal.app.roster_ansi(150)
+    # Only an answer is news, and once, in however many pieces it comes.
+    assert "●" not in terminal.app.roster_ansi(150)
+    for count in ("●1", "●2"):
+        for piece in ("Half of it", " and the rest"):
+            await router.emit(OutputEvent(type="text", content=piece))
+        await wait_until(lambda: count in terminal.app.roster_ansi(150), timeout=10)
+        await router.emit(OutputEvent(type="processing_end"))
     terminal.look_at("bob")
+    assert "●" not in terminal.app.roster_ansi(150)
     assert "bash" in terminal.app.live_region.to_ansi(100)
     for name in ("alice", "bob", "carol"):
         terminal.look_at(name)
