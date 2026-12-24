@@ -133,6 +133,13 @@ class TestMarketplaceRoute:
         assert "v2.0.0" in note and ">=99" in note
         assert install_mod.untried_note("absent") == ""
 
+    def test_a_record_without_a_range_leaves_it_to_the_package(self, tmp_path, routed):
+        """So it is with what an earlier KohakuTerrarium installed."""
+        root = _pkg(tmp_path, pinned=False, spec="@demo", version="v1.0.0")
+        manifest = root / "kohaku.yaml"
+        manifest.write_text('name: demo\nframework: ">=99"\n', encoding="utf-8")
+        assert ">=99" in install_mod.untried_note("demo")
+
     def test_source_alias_is_preserved_on_reresolution(self, tmp_path, routed):
         _pkg(tmp_path, pinned=False, spec="@myfork/demo", source_alias="myfork")
         install_mod.update_package("demo")

@@ -435,6 +435,8 @@ export default {
   "settings.mcp.args": "Args (space-separated)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "Add Server",
+  "settings.mcp.nameTaken": "There is already a server with this name; saving replaces it.",
+  "settings.mcp.replace": "Replace",
   "settings.mcp.added": 'MCP server "{name}" added',
   "settings.mcp.addFailed": "Failed to add MCP server",
   "settings.mcp.removed": 'MCP server "{name}" removed',
@@ -1495,6 +1497,8 @@ export default {
   "graph.section.members": "Members",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures} creature${creatures === 1 ? "" : "s"} · ${busy} working · ${channels} channel${channels === 1 ? "" : "s"} · ${wires} wire${wires === 1 ? "" : "s"}`,
+  "graph.asks.count": "{n} waiting for you",
+  "graph.asks.next": "Open the chat of the next one that waits for you",
   "graph.summary.sample": "sample data",
   "graph.summary.sampleData": "sample",
   "graph.summary.keys": "drag a port to connect · Del remove · Enter chat · F fit · / search",

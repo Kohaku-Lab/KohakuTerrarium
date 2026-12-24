@@ -23,6 +23,7 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceSource,
     MarketplaceUnavailableError,
 )
+from kohakuterrarium.utils.secrets import hide_logins
 
 
 def _render_table(rows: list[dict[str, str]], cols: list[str]) -> None:
@@ -46,7 +47,7 @@ def list_sources_cli(args) -> int:  # noqa: ARG001 — kept for dispatcher signa
         return 0
     for i, src in enumerate(sources, 1):
         tag = "  (default)" if src.url == marketplace.DEFAULT_SOURCE_URL else ""
-        print(f"{i}. [{src.alias}] {src.url}{tag}")
+        print(f"{i}. [{src.alias}] {hide_logins(src.url)}{tag}")
     return 0
 
 
@@ -58,7 +59,7 @@ def add_source_cli(args) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     sources = marketplace.list_sources()
-    print(f"Added source [{added.alias}] {added.url}")
+    print(f"Added source [{added.alias}] {hide_logins(added.url)}")
     print(f"({len(sources)} source{'s' if len(sources) != 1 else ''} now configured.)")
     return 0
 
@@ -66,9 +67,9 @@ def add_source_cli(args) -> int:
 def remove_source_cli(args) -> int:
     """``kt marketplace remove <url-or-alias>``."""
     if marketplace.remove_source(args.target):
-        print(f"Removed source: {args.target}")
+        print(f"Removed source: {hide_logins(args.target)}")
         return 0
-    print(f"No source matches {args.target!r}", file=sys.stderr)
+    print(f"No source matches {hide_logins(args.target)!r}", file=sys.stderr)
     return 1
 
 
@@ -181,7 +182,7 @@ def info_cli(args) -> int:
     print(f"  author:      {entry.author}")
     print(f"  license:     {entry.license}")
     print(f"  framework:   {entry.framework}")
-    print(f"  homepage:    {entry.homepage or entry.repo}")
+    print(f"  homepage:    {entry.homepage or hide_logins(entry.repo)}")
     print(f"  source:      [{entry.source_alias}] {entry.source_url}")
     print(f"  tags:        {', '.join(entry.tags)}")
     print()
@@ -213,7 +214,7 @@ def _entry_to_dict(entry: marketplace.MarketplaceEntry) -> dict[str, object]:
     """Convert a marketplace entry to its JSON output shape."""
     return {
         "name": entry.name,
-        "repo": entry.repo,
+        "repo": hide_logins(entry.repo),
         "description": entry.description,
         "tags": list(entry.tags),
         "author": entry.author,

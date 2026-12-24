@@ -59,7 +59,8 @@ def test_no_sentence_about_a_config_is_only_in_english(file):
     said = [
         _written(argument)
         for call in calls
-        if getattr(call.func, "id", "") in RAISE | {"config_note", "config_problem", "unusable"}
+        if getattr(call.func, "id", "")
+        in RAISE | {"config_note", "config_problem", "unusable"}
         for argument in call.args
     ]
     assert [

@@ -62,7 +62,8 @@ export function sizeOf(node) {
 
 /**
  * Layered options for one candidate. `variant`: placement, cycles,
- * modelOrder (input order = flow rank), aspect (viewport width / height).
+ * modelOrder (input order = flow rank), aspect (viewport width / height),
+ * beyond (ids of `beyondChannels`), most (nodes side by side in one layer).
  */
 export function layeredOptions(direction, variant = {}) {
   return {
@@ -92,9 +93,57 @@ export function layeredOptions(direction, variant = {}) {
           "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
         }
       : {}),
+    ...(variant.most
+      ? {
+          "elk.layered.layering.strategy": "COFFMAN_GRAHAM",
+          "elk.layered.layering.coffmanGraham.layerBound": String(variant.most),
+        }
+      : {}),
     // Disconnected components are packed towards the viewport's shape.
     ...(variant.aspect ? { "elk.aspectRatio": String(variant.aspect) } : {}),
   }
+}
+
+/**
+ * Who stands behind the channels they both speak and hear on when a team is
+ * drawn on both sides of them: about half of it. The members of a frame stay
+ * together, and so do those of the smallest channels; most lines that have a
+ * direction lead to them. Empty for a small team and when all are in one frame.
+ */
+export function beyondChannels(projection, least = 12) {
+  const talks = projection.edges.filter((e) => e.kind === "channel" && e.mode === "both")
+  const size = new Map()
+  for (const e of talks) size.set(e.target, (size.get(e.target) || 0) + 1)
+  const room = new Map()
+  for (const e of talks) {
+    const held = room.get(e.source)
+    if (!held || size.get(e.target) < size.get(held)) room.set(e.source, e.target)
+  }
+  const frames = new Set(projection.groups.filter((g) => !g.collapsed).map((g) => g.id))
+  const blocks = new Map()
+  for (const node of projection.nodes) {
+    if (!room.has(node.id)) continue
+    const key = frames.has(node.parent) ? node.parent : room.get(node.id)
+    if (!blocks.has(key)) blocks.set(key, [])
+    blocks.get(key).push(node.id)
+  }
+  const beyond = new Set()
+  if (blocks.size < 2 || room.size < least) return beyond
+  const rest = [...blocks.values()].sort((a, b) => b.length - a.length)
+  let [before, behind] = [0, 0]
+  for (const ids of rest) {
+    if (before <= behind) before += ids.length
+    else {
+      behind += ids.length
+      for (const id of ids) beyond.add(id)
+    }
+  }
+  let ahead = 0
+  for (const e of projection.edges) {
+    if (e.mode === "both" || !room.has(e.source) || !room.has(e.target)) continue
+    ahead += Number(beyond.has(e.target)) - Number(beyond.has(e.source))
+  }
+  return ahead < 0 ? new Set([...room.keys()].filter((id) => !beyond.has(id))) : beyond
 }
 
 /** Build the ELK input graph for a layered candidate (exported for tests). */
@@ -111,9 +160,11 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
       e.kind !== "direct" &&
       (e.kind !== "lineage" || variant.withLineage),
   )
+  const endpoints = (e) =>
+    e.mode === "both" && variant.beyond?.has(e.source) ? [e.target, e.source] : flowEndpoints(e)
   // ELK rejects a FIRST node with an incoming edge and a LAST node with an outgoing one.
-  const hasIn = new Set(laid.map((e) => flowEndpoints(e)[1]))
-  const hasOut = new Set(laid.map((e) => flowEndpoints(e)[0]))
+  const hasIn = new Set(laid.map((e) => endpoints(e)[1]))
+  const hasOut = new Set(laid.map((e) => endpoints(e)[0]))
   const leaf = (node) => {
     const size = sizeOf(node)
     const out = { id: node.id, width: size.width, height: size.height }
@@ -154,7 +205,7 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
 
   const edges = []
   for (const e of laid) {
-    const [source, target] = flowEndpoints(e)
+    const [source, target] = endpoints(e)
     const edge = { id: e.id, sources: [source], targets: [target] }
     // Labelled edges reserve room for their label so it never overlaps a node or another label.
     if (e.layoutLabel)

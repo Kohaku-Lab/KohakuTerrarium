@@ -425,6 +425,8 @@ export default {
   "settings.mcp.args": "参数（以空格分隔）",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "新增服务器",
+  "settings.mcp.nameTaken": "已有同名的服务器；保存会替换它。",
+  "settings.mcp.replace": "替换",
   "settings.mcp.added": "已新增 MCP 服务器“{name}”",
   "settings.mcp.addFailed": "新增 MCP 服务器失败",
   "settings.mcp.removed": "已移除 MCP 服务器“{name}”",
@@ -1362,6 +1364,8 @@ export default {
   "graph.section.members": "成员",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures} 个生物 · ${busy} 个工作中 · ${channels} 个频道 · ${wires} 条接线`,
+  "graph.asks.count": "{n} 个等你决定",
+  "graph.asks.next": "打开下一个等你决定的生物的对话",
   "graph.summary.sample": "示例数据",
   "graph.summary.sampleData": "示例",
   "graph.summary.keys": "拖动端口以连接 · Del 移除 · Enter 对话 · F 适配 · / 搜索",

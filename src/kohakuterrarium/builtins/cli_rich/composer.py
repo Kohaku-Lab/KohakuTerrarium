@@ -473,6 +473,18 @@ class Composer:
             if self._picker_text:
                 self._picker_text(data)
 
+        # With an empty box a digit answers the question above it; else it is text.
+        for digit in "123456789":
+
+            @kb.add(digit, filter=Condition(lambda: not self.text_area.text))
+            def _digit(event, digit=digit):
+                if not _picker(digit):
+                    captured = self._picker_captures_input
+                    if captured and captured():
+                        _overlay_char(event)
+                    else:
+                        event.current_buffer.insert_text(digit)
+
         @kb.add("c-r")
         def _ctrl_r(event):
             # Search works through prompt_toolkit's buffer state without a toolbar.

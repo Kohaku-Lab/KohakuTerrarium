@@ -32,6 +32,12 @@ export default {
       "{name} leaves the session and its key stops working. Its own program keeps running.",
     "guests.readsLater": "reads messages when it looks",
     "guests.placeholder": "Message {name}",
+    "guests.joined": "{name} has joined.",
+    "guests.talk": "Talk to it",
+    "guests.stop": "Ask it to stop",
+    "guests.stopText": "Stop what you are doing now and wait for my next message.",
+    "guests.elsewhere":
+      "It runs in its own program: from here you can ask it to stop, there you can stop it at once.",
   },
   "zh-TW": {
     "guests.title": "邀請 agent",
@@ -62,6 +68,11 @@ export default {
     "guests.confirmBody": "{name} 會離開這個工作階段，它的金鑰會失效。它自己的程式會繼續執行。",
     "guests.readsLater": "它看的時候才會讀到訊息",
     "guests.placeholder": "傳訊息給 {name}",
+    "guests.joined": "{name} 已經加入。",
+    "guests.talk": "和它說話",
+    "guests.stop": "請它停下",
+    "guests.stopText": "停下你現在做的事，等我的下一則訊息。",
+    "guests.elsewhere": "它在自己的程式裡執行：在這裡可以請它停下，要立刻停就到那個程式裡停。",
   },
   "zh-CN": {
     "guests.title": "邀请 Agent",
@@ -92,6 +103,11 @@ export default {
     "guests.confirmBody": "{name} 会离开这个会话，它的密钥会失效。它自己的程序会继续运行。",
     "guests.readsLater": "它看的时候才会读到消息",
     "guests.placeholder": "给 {name} 发消息",
+    "guests.joined": "{name} 已经加入。",
+    "guests.talk": "和它说话",
+    "guests.stop": "请它停下",
+    "guests.stopText": "停下你现在做的事，等我的下一条消息。",
+    "guests.elsewhere": "它在自己的程序里运行：在这里可以请它停下，要立刻停就到那个程序里停。",
   },
   ja: {
     "guests.title": "エージェントを招待",
@@ -126,6 +142,12 @@ export default {
       "{name} はセッションから退出し、キーは無効になります。自身のプログラムは動き続けます。",
     "guests.readsLater": "確認したときにメッセージを読みます",
     "guests.placeholder": "{name} へのメッセージ",
+    "guests.joined": "{name} が参加しました。",
+    "guests.talk": "話しかける",
+    "guests.stop": "止まるように頼む",
+    "guests.stopText": "今の作業を止めて、次のメッセージを待ってください。",
+    "guests.elsewhere":
+      "自分のプログラムで動いています。ここからは停止を頼めます。すぐ止めるにはそのプログラムで止めてください。",
   },
   ko: {
     "guests.title": "에이전트 초대",
@@ -159,6 +181,12 @@ export default {
       "{name}이(가) 세션을 떠나고 키가 더 이상 작동하지 않습니다. 자체 프로그램은 계속 실행됩니다.",
     "guests.readsLater": "확인할 때 메시지를 읽습니다",
     "guests.placeholder": "{name}에게 메시지 보내기",
+    "guests.joined": "{name}이(가) 참여했습니다.",
+    "guests.talk": "대화하기",
+    "guests.stop": "멈추라고 하기",
+    "guests.stopText": "지금 하던 일을 멈추고 내 다음 메시지를 기다려 주세요.",
+    "guests.elsewhere":
+      "자체 프로그램에서 실행 중입니다. 여기서는 멈추라고 부탁할 수 있고, 바로 멈추려면 그 프로그램에서 멈추세요.",
   },
   de: {
     "guests.title": "Agenten einladen",
@@ -193,5 +221,11 @@ export default {
       "{name} verlässt die Sitzung und sein Schlüssel gilt nicht mehr. Sein eigenes Programm läuft weiter.",
     "guests.readsLater": "liest Nachrichten, wenn er nachsieht",
     "guests.placeholder": "Nachricht an {name}",
+    "guests.joined": "{name} ist da.",
+    "guests.talk": "Mit ihm sprechen",
+    "guests.stop": "Zum Anhalten auffordern",
+    "guests.stopText": "Halte jetzt an und warte auf meine nächste Nachricht.",
+    "guests.elsewhere":
+      "Es läuft in seinem eigenen Programm: Hier kannst du es bitten anzuhalten, dort hältst du es sofort an.",
   },
 }

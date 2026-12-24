@@ -40,6 +40,7 @@ export const OPEN_MIN = Object.freeze({ width: 320, height: 300 })
 export const AUTO_COLLAPSE_CREATURES = 24
 const PREFS_KEY = "kt.graph.prefs.v1"
 const POSITIONS_KEY = "kt.graph.positions.v1"
+const SCOPES_KEY = "kt.graph.scopes.v1"
 
 const _factories = new Map()
 
@@ -66,16 +67,16 @@ export function useGraphViewStore(key = "default") {
   if (!_factories.has(key))
     _factories.set(
       key,
-      defineStore(`graphView:${key}`, () => setupView()),
+      defineStore(`graphView:${key}`, () => setupView(key)),
     )
   return _factories.get(key)()
 }
 
-function setupView() {
+function setupView(key) {
   const live = useGraphLiveStore()
   const saved = { ...defaultPrefs(), ...(getHybridPrefSync(PREFS_KEY, null, { json: true }) || {}) }
 
-  const sessionId = ref(null)
+  const sessionId = ref(readLocalJsonPref(SCOPES_KEY, {})?.[key] || null)
   const lockedSession = ref(false)
   const view = ref(VIEW_MODES.includes(saved.view) ? saved.view : "network")
   const edgeStyle = ref(EDGE_STYLES.includes(saved.edgeStyle) ? saved.edgeStyle : "orthogonal")
@@ -147,15 +148,21 @@ function setupView() {
   })
 
   // Large scopes open as an overview: every group starts collapsed, the user expands one.
+  // While a scope is open only the group of a session that joins it starts collapsed.
+  let known = new Set()
   watch(
-    () => [effectiveSessionId.value, sample.value, groupBy.value, model.value.sessions.length],
-    () => {
+    [effectiveSessionId, sample, groupBy, () => model.value.sessions.length],
+    ([id, data, by, count], [idBefore, dataBefore, byBefore, countBefore] = []) => {
       const scoped = projectGraph(model.value, {
         sessionId: effectiveSessionId.value,
         groupBy: groupBy.value,
       })
       const big = scoped.stats.creatures > AUTO_COLLAPSE_CREATURES && scoped.groups.length > 1
-      collapsed.value = big ? new Set(scoped.groups.map((g) => g.id)) : new Set()
+      const ids = scoped.groups.map((g) => g.id)
+      const stays = countBefore > 0 && id === idBefore && data === dataBefore && by === byBefore
+      const closing = big ? ids.filter((g) => !stays || (!id && !known.has(g))) : []
+      collapsed.value = new Set(stays ? [...collapsed.value, ...closing] : closing)
+      known = new Set(ids)
     },
     { immediate: true },
   )
@@ -234,6 +241,9 @@ function setupView() {
     sessionId.value = id || null
     lockedSession.value = lock
     selection.value = null
+    if (lock) return
+    const { [key]: _before, ...others } = readLocalJsonPref(SCOPES_KEY, {}) || {}
+    writeLocalJsonPref(SCOPES_KEY, id ? { ...others, [key]: id } : others)
   }
 
   /** Select by id; `item` carries a view-built edge (e.g. a Flow handoff) the model does not index. */

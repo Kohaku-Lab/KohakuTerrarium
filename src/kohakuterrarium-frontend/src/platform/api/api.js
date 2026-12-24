@@ -1813,10 +1813,6 @@ export const registryAPI = {
     const { data } = await api.get("/registry")
     return data
   },
-  async listRemote() {
-    const { data } = await api.get("/registry/remote")
-    return data
-  },
   async install(url, name) {
     const { data } = await api.post("/registry/install", { url, name }, DEPENDENCY_INSTALL)
     return data

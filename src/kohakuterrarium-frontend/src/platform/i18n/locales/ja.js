@@ -338,6 +338,8 @@ export default {
   "settings.mcp.args": "引数（スペース区切り）",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "サーバーを追加",
+  "settings.mcp.nameTaken": "同じ名前のサーバーが既にあります。保存すると置き換えられます。",
+  "settings.mcp.replace": "置き換える",
   "settings.mcp.added": "MCP サーバー「{name}」を追加しました",
   "settings.mcp.addFailed": "MCP サーバーの追加に失敗しました",
   "settings.mcp.removed": "MCP サーバー「{name}」を削除しました",
@@ -741,6 +743,8 @@ export default {
   "graph.section.members": "メンバー",
   "graph.summary.counts":
     "クリーチャー {creatures} · 作業中 {busy} · チャンネル {channels} · 配線 {wires}",
+  "graph.asks.count": "あなたの返事待ち {n}",
+  "graph.asks.next": "返事を待っている次のクリーチャーのチャットを開く",
   "graph.summary.sample": "サンプルデータ",
   "graph.summary.sampleData": "サンプル",
   "graph.summary.keys":

@@ -350,6 +350,9 @@ export default {
   "settings.mcp.args": "Argumente (durch Leerzeichen getrennt)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "Server hinzufügen",
+  "settings.mcp.nameTaken":
+    "Es gibt bereits einen Server mit diesem Namen; beim Speichern wird er ersetzt.",
+  "settings.mcp.replace": "Ersetzen",
   "settings.mcp.added": 'MCP-Server "{name}" hinzugefügt',
   "settings.mcp.addFailed": "Hinzufügen des MCP-Servers fehlgeschlagen",
   "settings.mcp.removed": 'MCP-Server "{name}" entfernt',
@@ -1538,6 +1541,8 @@ export default {
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+  "graph.asks.count": ({ n }) => (n === 1 ? "1 wartet auf dich" : `${n} warten auf dich`),
+  "graph.asks.next": "Chat der nächsten Kreatur öffnen, die auf dich wartet",
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":

@@ -23,7 +23,6 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
-from kohakuterrarium.bootstrap.subagents import unavailable_builtin, unused_settings
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -165,13 +164,7 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=agent.config_notes
-        + [
-            note
-            for item in cfg.subagents
-            for note in (unavailable_builtin(item), *unused_settings(item))
-            if note
-        ],
+        warnings=agent.config_notes,
     )
 
 

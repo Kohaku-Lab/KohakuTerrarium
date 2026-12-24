@@ -325,7 +325,7 @@ class TestSymbionts:
             assert (await user("remove", "Ruby")).endswith("Ruby is out.\n")
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
             assert stand_in.returncode == 1
-            assert b"Ask the user for a new invitation" in out
+            assert b"you need a new invitation" in out
             assert (await user("list")).endswith("Nobody was invited.\n")
             (row,) = (await page("GET"))["symbionts"]
             assert row["left"] and not row["here"]

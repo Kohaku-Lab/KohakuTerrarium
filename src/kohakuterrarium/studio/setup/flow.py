@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 new_attempt = deferred("kohakuterrarium.studio.setup.connect.attempt:Attempt")
+way_back = deferred("kohakuterrarium.studio.setup.tutorial.kept:way_back")
 
 
 class SetupFlow:
@@ -100,6 +101,10 @@ class SetupFlow:
     def chosen_start(self) -> str:
         """How this first run begins when the user has said so already, or empty."""
         return state.load().start if self.fresh() else ""
+
+    def way_back(self, lang: str) -> str:
+        """One line that leads back to the demo; empty without one, or with a model."""
+        return "" if self.answers() else way_back(lang)
 
     def choose_approvals(self, choice: str) -> None:
         """Whether creatures ask before they change something, in the whole KT.

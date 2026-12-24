@@ -50,6 +50,7 @@ def stage(platform: str, root: Path, python_archive: Path | None = None) -> Path
             pin, platform, Path(scratch)
         )
         stage_runtime.extract_python(archive, root / "python")
+    stage_runtime.add_cpp_runtime(pin, platform, root / "python")
     python = stage_runtime.interpreter_path(root / "python", platform)
     stage_runtime.stage_bootstrap(
         stage_runtime.PACKAGE, root / "bootstrap", python=python

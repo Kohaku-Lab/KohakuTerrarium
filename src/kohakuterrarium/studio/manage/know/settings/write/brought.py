@@ -30,6 +30,7 @@ from kohakuterrarium.studio.manage.know.settings.write.kinds import (
     carries_more,
     only,
 )
+from kohakuterrarium.utils.secrets import hide_logins
 
 ABSENT = "not there"
 # What an MCP server is asked with may hold a key, so it is never told.
@@ -156,7 +157,7 @@ def _add_source(given: Any) -> Changed | None:
 def _remove_source(given: Any) -> Changed:
     source = _source(str(given or ""))
     if source is None:
-        raise NotFoundError(f"No library is called {given!r}")
+        raise NotFoundError(f"No library is called {hide_logins(str(given))!r}")
     marketplace.remove_source(source.url)
     if _source(source.url) is not None:
         raise InvalidRequestError(

@@ -3,6 +3,7 @@
     <header class="shrink-0 flex items-center gap-2 pl-3 pr-1.5" :style="{ height: `${TILE.head}px` }">
       <CreatureMark v-if="session.outage" state="outage" />
       <span v-else-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
+      <CreatureMark v-else-if="session.counts.asks" state="waiting" />
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
       <span class="flex-1 min-w-0 truncate kt-text-caption text-warm-500" :title="name" data-test="lab-tile-name">{{ name }}</span>
       <span v-if="startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>

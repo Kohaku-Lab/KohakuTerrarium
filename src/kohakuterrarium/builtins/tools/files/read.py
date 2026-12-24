@@ -18,6 +18,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
+from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -183,10 +184,13 @@ class ReadTool(BaseTool):
         """Extract PDF text and render the selected pages as images."""
         try:
             import pymupdf
-        except ImportError:
+        except ModuleNotFoundError:
             return ToolResult(
                 error="PDF reading requires pymupdf. Install with: pip install pymupdf"
             )
+        except ImportError as error:
+            why = missing_cpp_runtime() or str(error)
+            return ToolResult(error=f"PDF reading does not work here. {why}")
 
         try:
             doc = pymupdf.open(file_path)

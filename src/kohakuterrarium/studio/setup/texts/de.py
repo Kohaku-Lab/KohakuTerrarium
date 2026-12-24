@@ -181,6 +181,7 @@ TEXTS: dict[str, str] = {
     "default.approvals.free": "Arbeitet, ohne zu fragen",
     # Tutorial
     "view.demo.title": "Demo ohne Modell ausprobieren",
+    "view.demo.back": "Deine Demo ist gespeichert. Weiter damit: {command}",
     "view.demo.detail": "Fünf kurze Lektionen in einem Übungsordner. Die Antworten wurden vorher geschrieben; Werkzeuge, Dateien und Fragen sind echt.",
     "view.tutorial.title": "KT in fünf kurzen Lektionen kennenlernen",
     "view.tutorial.detail": "In einem Übungsordner, in dem nichts schiefgehen kann. Du kannst jederzeit aufhören.",

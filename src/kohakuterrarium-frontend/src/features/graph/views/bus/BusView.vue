@@ -15,17 +15,18 @@
             <span class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("graph.bus.creatures") }}</span>
           </div>
           <div v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-col" :class="opened[col.id] ? 'is-open' : ''" :style="{ width: `${widths[i]}px` }">
-            <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id">
+            <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : asksUser(col.creature) ? 'kt-bus-colcard--asks' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id">
               <div class="kt-graph-head" role="button" tabindex="0" @click="toggle($event, 'creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
                 <div class="flex items-center gap-1 min-w-0">
-                  <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(shownStatus(col.creature)).dot" :title="statusText(col.creature)" />
-                  <span class="kt-text-caption font-semibold truncate" :title="col.creature.name">{{ col.creature.name }}</span>
+                  <StatusSign :creature="col.creature" />
+                  <span class="kt-bus-colname kt-text-caption font-semibold min-w-0 line-clamp-2" :title="col.creature.name">{{ col.creature.name }}</span>
                   <span v-if="col.creature.privileged" class="i-carbon-security kt-text-micro text-iolite shrink-0" :title="t('graph.node.privileged')" />
                   <GuestMark v-if="col.creature.guest" class="kt-text-micro" />
                   <span class="flex-1" />
                   <button class="kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 </div>
                 <div v-if="col.creature.status === 'away'" class="kt-text-micro text-warm-500 truncate" :title="statusText(col.creature)">{{ statusText(col.creature) }}</div>
+                <div v-else-if="asksUser(col.creature)" class="kt-text-micro truncate" :class="statusStyle('asks').text">{{ statusText(col.creature) }}</div>
                 <FullBadge v-else-if="col.creature.full" :creature="col.creature" />
                 <div v-else class="kt-text-micro text-warm-500 truncate font-mono">{{ nameOfModel(col.creature.model) || col.creature.configName }}</div>
               </div>
@@ -88,7 +89,8 @@ import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import PlaceCard from "@/features/graph/canvas/opened/PlaceCard.vue"
 import { usePlaceCard } from "@/features/graph/canvas/opened/usePlaceCard"
-import { groupIcon, groupTitle, shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import StatusSign from "@/features/graph/canvas/nodes/StatusSign.vue"
+import { asksUser, groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useGraphLiveStore } from "@/features/graph/store/live"
@@ -106,9 +108,9 @@ const props = defineProps({
 const emit = defineEmits(["request-delete", "menu"])
 
 const HEAD = 224
-const COL = 112
+const COL = 128
 const COL_PAD = 8
-const HEADS = 88
+const HEADS = 92
 const EDGE = 12
 
 const { t } = useI18n()
