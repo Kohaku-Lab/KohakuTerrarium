@@ -99,7 +99,13 @@ class SessionReadView:
             raise ValueError(f"unsupported session table: {table}")
         self._check_open()
         if table not in self._handles:
-            self._handles[table] = open_read_table(self._source, table, snapshot=True)
+            try:
+                opened = open_read_table(self._source, table, snapshot=True)
+            except Exception as exc:
+                if self._source.exists():
+                    raise
+                raise FileNotFoundError(f"Session is gone: {self._source}") from exc
+            self._handles[table] = opened
             if table in _LENIENT and self._handles[table] is not None:
                 self._handles[table] = LenientTable(self._handles[table])
             if table == "events" and self._handles[table] is not None:

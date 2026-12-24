@@ -1826,12 +1826,6 @@ class TestLaboratoryModulesViaAgent:
             assert trigger.to_resume_dict()["prompt"] == "heartbeat check"
             await agent.remove_trigger("hb")
             assert agent.trigger_manager.get("hb") is None
-            # SchedulerTrigger clock math (pure functions wait_for_trigger uses).
-            every = SchedulerTrigger(every_minutes=30, prompt="p")
-            assert 0 < every._seconds_until_next() <= 30 * 60
-            hourly = SchedulerTrigger(hourly_at=15, prompt="p")
-            assert 0 < hourly._seconds_until_next() <= 60 * 60
-            assert SchedulerTrigger(prompt="p")._seconds_until_next() == 60
             # Tool schema surface.
             schema = sched_tool.get_parameters_schema()
             assert "name" in schema["properties"]

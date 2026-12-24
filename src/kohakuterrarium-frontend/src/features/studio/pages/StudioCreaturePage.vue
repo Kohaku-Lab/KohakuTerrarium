@@ -182,7 +182,8 @@ const runConfig = ref("")
 /** Run starts a session from what is on disk, so unsaved edits are saved first. */
 async function onRun() {
   if (creature.dirty && !(await save())) return
-  const listed = ws.creatures.find((c) => c.name === creature.name)
+  const name = creature.name || displayName.value
+  const listed = ws.creatures.find((c) => c.name === name)
   runConfig.value = listed?.ref || creature.saved?.path || ""
 }
 

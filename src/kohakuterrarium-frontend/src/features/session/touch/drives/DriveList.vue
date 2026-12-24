@@ -25,6 +25,7 @@ import { computed, onMounted, ref } from "vue"
 
 import DrivesAway from "@/features/session/drives/DrivesAway.vue"
 import { machinesAway } from "@/features/session/model/widgets/machinesAway"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { assigneeName, driveTroubles, statusLook } from "@/features/session/touch/drives/driveModel"
@@ -47,11 +48,11 @@ const kinds = ref(null)
 onMounted(async () => (kinds.value = await creatableKinds(ctx.instance.value?.home_node)))
 
 function line(record) {
-  const who = assigneeName(record, ctx.instance.value?.creatures)
+  const who = assigneeName(record, names.value)
   return [status(record.status), who || t("touch.drive.nobody"), record.kind].filter(Boolean).join(" · ")
 }
 
-const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
+const names = computed(() => creatureNames(ctx.instance.value))
 const changed = (record) => change(record, names.value, now.value)
 
 const troubles = (record) =>

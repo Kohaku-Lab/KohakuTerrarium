@@ -5,6 +5,7 @@ policy of the call refuses an address.
 """
 
 import asyncio
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,6 +25,9 @@ TIMEOUT_S = 30.0
 USER_AGENT = "Mozilla/5.0 (compatible; KohakuTerrarium/1.0)"
 READER = "https://r.jina.ai/"
 READER_MIN_CHARS = 50
+# Above the text of a page the reader says when the site answered with an error page.
+_READER_HEAD = 2000
+_READER_REFUSED = re.compile(r"^Warning: Target URL returned error ([45]\d\d)", re.M)
 HTML_TYPES = ("", "text/html", "application/xhtml+xml")
 TEXT_TYPES = ("application/json", "application/xml", "application/yaml")
 TEXT_ENDINGS = ("+json", "+xml", "+yaml")
@@ -84,6 +88,8 @@ async def by_reader(url: str) -> str:
         raise NotReadError(str(exc)) from None
     if len(response.text.strip()) < READER_MIN_CHARS:
         raise NotReadError("the reader service gave no text")
+    if refused := _READER_REFUSED.search(response.text[:_READER_HEAD]):
+        raise NotReadError(f"the reader service got HTTP {refused[1]}")
     return response.text
 
 

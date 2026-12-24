@@ -32,7 +32,7 @@
         <LabCap :title="t('lab.running')" :count="sessions.length">
           <button type="button" :class="LINK" data-test="lab-graph" @click="tabs.openTab({ kind: 'graph', id: 'graph', label: t('touch.lab.graph') })"><span class="i-carbon-network-3" />{{ t("touch.lab.graph") }}</button>
         </LabCap>
-        <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(items, s.id)" :finished="waiting.finished.value[s.id] || 0" :current="columns === 2 && tabs.activeId === `attach:${s.id}`" @open="actions.openChat(s)" @more="moreId = s.id" />
+        <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(open, s.id)" :finished="waiting.finished.value[s.id] || 0" :current="columns === 2 && tabs.activeId === `attach:${s.id}`" @open="actions.openChat(s)" @more="moreId = s.id" />
       </template>
       <div v-else-if="!bench.loading.value" class="py-6 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
 
@@ -94,7 +94,7 @@ import { asksOf } from "@/features/shell/waiting/asks"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
-import { whenLabel } from "@/features/history/list/historyRows"
+import { machineText, whenLabel } from "@/features/history/list/historyRows"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
@@ -176,11 +176,11 @@ const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group
 /** Every saved session, or those of one project. */
 const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-sessions", project })
 
-/** Under a saved session: its title, where it stands or comes from, and when it was last active. */
+/** Under a saved session: its title, its machine when that is another one, where it stands or comes from, and when it was last active. */
 function savedLine(r) {
   const state = r.status === "away" ? t("lab.history.status.away") : ""
   const origin = r.keptFrom ? t("machine.copy.chip", { machine: r.keptFrom }) : ""
-  return [recentTitle(r), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
+  return [recentTitle(r), machineText(r, t), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
 }
 
 /** A long call is read here; anything else is answered where it was asked. */

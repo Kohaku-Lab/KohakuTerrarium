@@ -1,7 +1,7 @@
 """Host allow-list for instant apps: presets, parsing and validation.
 
 The hosts only widen where an app may load scripts, styles, fonts and
-images from; the frame's ``connect-src`` stays ``'none'`` whatever is listed.
+images from; it requests data only from hosts that the user allows above it.
 """
 
 import re

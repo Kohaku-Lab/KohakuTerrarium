@@ -18,6 +18,7 @@ from tests.unit.core.agent.turn.test_inbound import message_from
 
 class _View:
     def __init__(self):
+        self.jobs = {}
         self.reset()
 
     def reset(self, on_screen=True):

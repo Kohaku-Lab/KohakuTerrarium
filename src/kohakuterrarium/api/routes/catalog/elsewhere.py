@@ -40,11 +40,30 @@ async def ask_catalog(
 
 async def install_there(
     service: Any, node: str, source: str, name: str | None, editable: bool = False
-) -> str:
-    """Install a package on ``node``; its name there."""
+) -> dict[str, Any]:
+    """Install a package on ``node``; the answer for the page, with its name there."""
     body = {"source": source, "name": name, "editable": editable}
     answer = await ask_catalog(service, node, "install", body, INSTALL_SECONDS)
-    return str(answer.get("installed") or "")
+    return package_answer(str(answer.get("installed") or ""), answer)
 
 
-__all__ = ["HOST_NODE", "INSTALL_SECONDS", "ask_catalog", "install_there"]
+def package_answer(name: str, told: dict[str, Any]) -> dict[str, Any]:
+    """What the page gets for the package ``name``, of what a machine ``told`` about it.
+
+    ``complete`` is false while Python libraries are missing.
+    """
+    return {
+        "status": "installed",
+        "name": name,
+        "complete": told.get("complete", True),
+        "notes": told.get("notes") or [],
+    }
+
+
+__all__ = [
+    "HOST_NODE",
+    "INSTALL_SECONDS",
+    "ask_catalog",
+    "install_there",
+    "package_answer",
+]

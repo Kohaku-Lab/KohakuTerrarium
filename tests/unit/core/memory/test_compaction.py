@@ -77,9 +77,8 @@ def test_kept_notes_stand_behind_those_of_the_session():
     }
     agent.kept_notes = SimpleNamespace(place_name=KEPT, current=lambda: kept)
     noted = with_notes(agent, "S", [[1, 1]], WINDOW)
-    assert (
-        "summarized)\none\n\n## build (kept since 2001-09-09, last changed by b)"
-        in (noted.text)
+    assert "summarized)\none\n\n## build (kept, last changed 2001-09-09 by b)" in (
+        noted.text
     )
     assert [c.name for c in noted.whole] == ["plan", "build"]
     assert [c.name for c in noted.named] == ["long"]

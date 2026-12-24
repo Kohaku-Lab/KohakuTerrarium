@@ -6,13 +6,13 @@
     (drag a tab to an edge, or the keyboard shortcuts below) are simply
     live the whole time, no flag.
   -->
-  <div class="flex-1 flex flex-col overflow-hidden">
+  <main class="flex-1 flex flex-col overflow-hidden">
     <SplitTreeNode v-if="tabs.tabTree" :node="tabs.tabTree" :path="[]" :on-set-ratio="setRatio">
       <template #leaf="{ id }">
         <TabGroup :key="id" :group-id="id" />
       </template>
     </SplitTreeNode>
-  </div>
+  </main>
 </template>
 
 <script setup>

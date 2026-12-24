@@ -23,7 +23,7 @@ vi.mock("@/platform/ws/serverChanges/feed", () => ({
   },
 }))
 
-import LogFilesGroup from "@/features/settings/software/LogFilesGroup.vue"
+import LogFilesGroup from "@/features/settings/storage/LogFilesGroup.vue"
 
 const tell = async (kind, what = "changed") => {
   for (const one of [...watched]) if (one.kind === kind) one.watcher[what]()

@@ -70,6 +70,8 @@ class QuestionDesk:
         self._said: dict[str, list[dict[str, str]]] = {}
         self._tasks: set[asyncio.Task] = set()
         self._any_open = False
+        # Those it stood still for when its server went; it does nothing else since.
+        self._stood_at: set[str] = set()
         # Whether the session held no open question when it was attached.
         self._began_clear = False
         # What a list of all sessions shows of the open ones, as last looked at.
@@ -183,9 +185,28 @@ class QuestionDesk:
         self._noted = noted
 
     def _waits(self, version: str) -> bool:
-        """Whether a call stands still until it is answered."""
+        """Whether the creature stands still until it is answered."""
         reply = self._widgets.pending_replies.get(version)
-        return reply is not None and not reply.done()
+        return version in self._stood_at or (reply is not None and not reply.done())
+
+    def stood_still_since(self, turn_began: float) -> None:
+        """Know the questions that the turn cut off by a restart stood still for."""
+        self._stood_at = {
+            one.id
+            for one in self.own()
+            if one.spec.get("wait") and self._time_of(one) >= turn_began
+        }
+        self.look()
+
+    def goes_on(self) -> None:
+        """A turn began: its creature stands still no more for what is open."""
+        if not self._stood_at:
+            return
+        left = {one.id for one in self.open()} & self._stood_at
+        self._stood_at = set()
+        for version in left:
+            self._keep(self._widgets.stop_waiting(version))
+        self.look()
 
     def find(self, any_id: str) -> OpenQuestion | None:
         """An open question by its id or that of its newest version."""
@@ -225,7 +246,7 @@ class QuestionDesk:
         self.note_answer(question, reply)
         message = answer_message(question.id, question.spec, answer, reply.user or "")
         bare_no = answer.kind == NO and not (answer.text or answer.remarks)
-        if bare_no and not self.outside:
+        if bare_no and not self.outside and question.id not in self._stood_at:
             self._agent.add_slip(
                 message,
                 source=SOURCE,

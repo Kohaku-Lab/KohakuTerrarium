@@ -26,7 +26,6 @@ from kohakuterrarium.computer.places.protocol import (
     SETTING_UP,
     AtWork,
     Desk,
-    Guarded,
     Place,
     Region,
     Screen,
@@ -231,10 +230,7 @@ class ComputerSession:
         async with self._opening:
             if self._screen is None:
                 raise ScreenLostError("the computer was shut down")
-            screen = await self.place.open(self.desk)
-            if isinstance(screen, Guarded):
-                screen.guarded = False
-            return screen
+            return await self.place.open(self.desk)
 
     @property
     def running(self) -> bool:

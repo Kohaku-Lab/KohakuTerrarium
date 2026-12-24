@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.words import in_all_languages
-from kohakuterrarium.packages.install import changes_on_update
+from kohakuterrarium.packages.installed.record import changes_on_update
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot

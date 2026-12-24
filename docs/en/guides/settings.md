@@ -16,7 +16,7 @@ a guide of its own, listed at the end.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Do the tutorial again, try the demo | Settings → **Setup and tutorial** → **Learn KT** | `/setup` | |
+| Do the tutorial again, try the demo | Settings → **Learn KT** | `/setup` | |
 | Light or dark theme, language | Settings → **Appearance** → **Look** | `ctrl+k` → **Look** | |
 | Desktop or phone layout on this device | Settings → **Appearance** → **Look** → **Layout on this device** | | |
 | Zoom and reading size | Settings → **Appearance** → **Display** | | |
@@ -24,13 +24,13 @@ a guide of its own, listed at the end.
 | The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | | |
 | Whether creatures hear which file is open | Settings → **Appearance** → **Files beside the chat** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Look** | |
-| How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |
-| How long KT keeps its log files | Settings → **Software** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
-| See the folders KT uses | Settings → **Software** → **Paths** | | `kt config path` |
-| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Storage** | | |
-| See and delete releases and libraries KT itself no longer uses | Settings → **Storage** | | |
-| Edit a settings file by hand | Settings → **Storage** | | `kt config edit <name>` |
-| See what is open to others or runs without asking | Settings → **Check** | | |
+| How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | | |
+| How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
+| See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
+| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | | |
+| See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |
+| Edit a settings file by hand | Settings → **Files** | | `kt config edit <name>` |
+| See what is open to others or runs without asking | Settings → **Security check** | | |
 
 ## What belongs to a device, and what to KT
 

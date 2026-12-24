@@ -846,6 +846,25 @@ describe("useTranscriptViewport loading earlier messages", () => {
     expect(s.viewport.windowMessages.value.length).toBeGreaterThan(opened)
   })
 
+  it("mounts nothing for a key that moves the caret of a field among the messages", async () => {
+    const s = start({ loaded: 150, pages: 3 })
+    let now = 0
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 60))
+    await s.idle()
+    s.scrollTo(100)
+    await s.idle()
+    const opened = s.viewport.windowMessages.value.length
+    const press = async (target) => {
+      s.el.scrollTop = 0
+      s.viewport.handlers.onKeydown({ key: "ArrowUp", target })
+      await s.idle()
+    }
+    await press(document.createElement("textarea"))
+    expect(s.viewport.windowMessages.value).toHaveLength(opened)
+    await press(document.createElement("div"))
+    expect(s.viewport.windowMessages.value.length).toBeGreaterThan(opened)
+  })
+
   it("loads a running turn from its start while its text keeps changing the history", async () => {
     const s = start({ loaded: 40, perPage: 1, pages: 9, turnPages: 7, processing: true })
     await s.idle()

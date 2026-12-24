@@ -107,7 +107,8 @@ describe("AppFrame", () => {
   })
 
   it("shows sent messages and script errors from its own frame only", async () => {
-    const h = host()
+    const pageErrors = { failed: vi.fn(), told: () => false }
+    const h = { ...host(), pageErrors }
     const w = mount(AppFrame, {
       props: { widget: widget({ html: "<p>x</p>" }), host: h },
       attachTo: document.body,
@@ -138,6 +139,15 @@ describe("AppFrame", () => {
     expect(h.send).toHaveBeenCalledWith("done", {}, "app")
     expect(w.find('[data-test="app-frame-error"]').text()).toContain("x is undefined")
     expect(w.text()).not.toContain("spoofed")
+
+    // A failed request is for the creature; the page itself says that data is missing.
+    const params = { message: "status 404", quiet: true }
+    const data = { jsonrpc: "2.0", method: "kt/error", params }
+    window.dispatchEvent(new MessageEvent("message", { source, data }))
+    await flushPromises()
+    const heard = pageErrors.failed.mock.calls.map(([{ message }]) => message)
+    expect(heard).toEqual(["x is undefined", "status 404"])
+    expect(w.text()).not.toContain("status 404")
     w.unmount()
   })
 
@@ -171,7 +181,7 @@ describe("AppFrame", () => {
     await w.get(`[data-test="${button}"]`).trigger("click")
     await flushPromises()
     expect(settingsAPI.updateUIPrefs).toHaveBeenCalledWith({ "kt.page.hosts": kept })
-    expect(srcdoc()).toContain("https://tiles.example")
+    expect(srcdoc()).toMatch(/connect-src[^;]* https:\/\/tiles\.example wss:/)
     expect(srcdoc()).not.toContain("https://data.example")
     expect(w.find('[data-test="app-frame-error"]').exists()).toBe(false)
     w.unmount()

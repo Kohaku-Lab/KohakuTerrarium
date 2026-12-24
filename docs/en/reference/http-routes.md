@@ -96,6 +96,7 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output` | What a job has written from byte `after` on (without it: its last lines). | `?after` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory` | The notes; while its machine is away, those this server has of it. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory` |  | `{name*, text, base, where}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/memory/take-over` | Go on with the kept notes of a project whose folder was renamed or moved. | `{folder*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/edit` |  | `{content*, turn_index, user_position, branch_view, request_id, target, on_busy}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/rewind` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/model` |  | `{model*}` |
@@ -121,6 +122,9 @@ server shows the types.
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/regenerate` |  | `{turn_index, branch_view, request_id, target, on_busy}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` | Its entries by name; while its machine is away, the notes this server has. |  |
 | `PATCH /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` |  | `{updates*}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/shell-lines` | Start a line; the `machine` and the `folder` it runs in. | `{id*, line*}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | End the line and what it started. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | What the line wrote from character `after` on; waits some seconds for news. | `?after` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/start` | Start a creature; on a machine that is away only take back a stop that waits. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/stop` | Stop a creature; `waiting` names it when its machine is away: it stops then. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/subagents/conversation` | Return a live or persisted sub-agent conversation. | `?job_id, name, run` |
@@ -241,6 +245,7 @@ server shows the types.
 | `GET /api/gems/{gem_id}/chat/symbols/picture` |  | `?key*` |
 | `GET /api/gems/{gem_id}/diary` |  | `?limit, before` |
 | `POST /api/gems/{gem_id}/open` | The session to talk to it in, loaded if needed. |  |
+| `POST /api/gems/{gem_id}/questions/{question}` | The answer of the user to one version of a question it put. | `{action*, values}` |
 | `POST /api/gems/{gem_id}/rest` |  | `{until, end}` |
 | `GET /api/gems/{gem_id}/results` |  | `?limit` |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` |  |  |
@@ -331,6 +336,7 @@ server shows the types.
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
 | `POST /api/catalog/manifest/sync` |  | `{kind*, name*}` |
 | `POST /api/catalog/marketplace/install` | Resolve and install a package spec, blocking until completion. | `{spec*, name, editable, on_node}` |
+| `POST /api/catalog/marketplace/install-file` | Install the package in a zip file, which is the body of the request, on this machine or `on_node`. | `?filename*, on_node` |
 | `GET /api/catalog/marketplace/packages` | List packages using first-source-wins deduplication. |  |
 | `GET /api/catalog/marketplace/packages/{name}` | Detail view for a single package (resolves to newest non-yanked version). |  |
 | `POST /api/catalog/marketplace/refresh` | Refetch every source and replace the on-disk cache. |  |
@@ -355,8 +361,8 @@ server shows the types.
 | `GET /api/catalog/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
 | `GET /api/catalog/packages` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/catalog/packages/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
-| `POST /api/catalog/packages/install` | Install a package from a git URL. | `{url*, name}` |
-| `POST /api/catalog/packages/uninstall` | Uninstall a package by name, from this machine or `on_node`. | `{name*, on_node}` |
+| `POST /api/catalog/packages/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `POST /api/catalog/packages/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/catalog/packages/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/catalog/packages/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/catalog/packages/{name}/files` |  |  |
@@ -388,7 +394,7 @@ server shows the types.
 |---|---|---|
 | `GET /api/studio/meta/health` | Liveness probe. |  |
 | `GET /api/studio/meta/version` | Component versions, whether workers may connect, and how many machines there are. |  |
-| `GET /api/studio/packages` | Return a summary of every kt package installed on this or another machine. | `?on_node, with_missing` |
+| `GET /api/studio/packages` | Return a summary of every kt package installed on this or another machine, with whether it `updates` and the Python libraries it `lacks`. | `?on_node, with_missing` |
 | `GET /api/studio/packages/{name}` | Return package metadata and extension counts for one Studio card. |  |
 | `GET /api/studio/packages/{name}/creatures` | List config-backed creatures exported by an installed package. |  |
 | `GET /api/studio/packages/{name}/io` | Input / output modules declared in the package's `kohaku.yaml`. |  |
@@ -688,8 +694,8 @@ server shows the types.
 | `GET /api/persistence/viewer/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/registry/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
-| `POST /api/registry/install` | Install a package from a git URL. | `{url*, name}` |
-| `POST /api/registry/uninstall` | Uninstall a package by name, from this machine or `on_node`. | `{name*, on_node}` |
+| `POST /api/registry/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `POST /api/registry/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/registry/{name}/files` |  |  |

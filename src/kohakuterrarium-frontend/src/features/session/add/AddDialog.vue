@@ -1,6 +1,6 @@
 <template>
   <div class="fixed inset-0 z-[2000] flex items-center justify-center bg-black/40 kt-safe [--kt-safe-pad:1rem] max-sm:[--kt-safe-pad:0px]" data-test="add-dialog" @pointerdown.self="close">
-    <section class="kt-tap kt-v2-float kt-v2-edge w-[min(900px,100%)] h-[min(680px,100%)] max-sm:h-full rounded-2xl max-sm:rounded-none border shadow-2xl grid grid-cols-[210px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)] overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('add.title')">
+    <section ref="panelEl" class="kt-tap kt-v2-float kt-v2-edge w-[min(900px,100%)] h-[min(680px,100%)] max-sm:h-full rounded-2xl max-sm:rounded-none border shadow-2xl grid grid-cols-[210px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)] overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('add.title')">
       <nav ref="kindsEl" class="kt-v2-panel kt-v2-edge border-r max-sm:border-r-0 max-sm:border-b flex flex-col max-sm:flex-row max-sm:overflow-x-auto scrollbar-none gap-1 p-3 max-sm:p-2" @wheel="wheelAlong">
         <h2 class="px-2 pb-2 kt-text-body font-semibold text-warm-800 dark:text-warm-100 max-sm:hidden">{{ t("add.title") }}</h2>
         <button v-for="k in ADD_KINDS" :key="k.id" type="button" class="text-left px-2.5 py-2 max-sm:min-h-11 max-sm:shrink-0 rounded-lg flex items-start max-sm:items-center gap-2.5 disabled:cursor-not-allowed" :class="form.kind === k.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :disabled="busy || !!resume" :data-test="`add-kind-${k.id}`" @click="setKind(k.id)">
@@ -99,9 +99,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref } from "vue"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
+import { useLayer } from "@/design/layer/useLayer"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import { machineName } from "@/features/cluster/machineName"
 import InvitePanel from "@/features/guests/InvitePanel.vue"
@@ -110,7 +111,6 @@ import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import LocalPathField from "@/features/session/add/LocalPathField.vue"
 import WiringPart from "@/features/session/add/WiringPart.vue"
 import { ADD_KINDS, NEW, buildAddPlan, emptyAddForm, joinedChannels, suggestName, toldSteps, validateAddForm } from "@/features/session/model/add/addPlan"
-import { popupOpen } from "@/design/openPopup"
 import { lastWorkdir, rememberWorkdir } from "@/features/shell/newSession/lastWorkdir"
 import { configAPI } from "@/platform/api/api"
 import { errorText, runAddPlan } from "@/features/session/model/add/runAddPlan"
@@ -137,8 +137,7 @@ const props = defineProps({
 
 const INPUT = "kt-v2-edge kt-v2-panel px-3 rounded-lg border text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite"
 const BUTTON = "kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5 disabled:cursor-not-allowed"
-const YAML_SAMPLE = 'system_prompt: "You review diffs and report risks."\ncontroller:\n  llm: codex/gpt-5.6-sol\ntools:\n  - read\n  - grep'
-const MAX_IMPORT_BYTES = 512 * 1024
+const YAML_SAMPLE = 'system_prompt: "You review diffs and report risks."\ncontroller:\n  llm: codex/gpt-6.2-sol\ntools:\n  - read\n  - grep'
 
 const ctx = useSessionV2()
 const t = useV2T()
@@ -213,10 +212,6 @@ async function importFile(event) {
   event.target.value = ""
   if (!file) return
   importError.value = ""
-  if (file.size > MAX_IMPORT_BYTES) {
-    importError.value = t("add.importTooLarge")
-    return
-  }
   try {
     form.configYaml = await file.text()
     importedFrom.value = file.name
@@ -296,16 +291,11 @@ function close() {
 }
 useBackClose(close)
 
-function onKeydown(e) {
-  if (e.key !== "Escape") return
-  if (popupOpen()) return
-  e.stopPropagation()
-  close()
-}
+const panelEl = ref(null)
+useLayer(panelEl, { close })
+
 const kindsEl = ref(null)
 onMounted(() => {
-  window.addEventListener("keydown", onKeydown, true)
   kindsEl.value.querySelector(`[data-test="add-kind-${form.kind}"]`)?.scrollIntoView?.({ inline: "center", block: "nearest" })
 })
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
 </script>

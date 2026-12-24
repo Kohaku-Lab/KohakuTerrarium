@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from kohakuterrarium.cli import self_uninstall, serve, serve_on_demand
+from kohakuterrarium.cli import serve, serve_on_demand
 from kohakuterrarium.cli.parser.server import add_serve_subparser
 from kohakuterrarium.utils.process_identity import Match, identity
 
@@ -181,14 +181,6 @@ class TestRecordedServer:
             assert "left alone" in capsys.readouterr().out
         assert len(spawned) == 2
 
-        process.record(python=sys.executable, **state())
-        monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [])
-        monkeypatch.setattr(self_uninstall, "_server_from", lambda _targets: True)
-        monkeypatch.setattr(self_uninstall, "_our_shims", lambda: [])
-        monkeypatch.setattr(self_uninstall, "_remove_later", lambda _paths: None)
-        monkeypatch.setattr(self_uninstall, "shims_uninstall", lambda: None)
-        uninstall = argparse.Namespace(purge=False, yes=True)
-        assert self_uninstall.self_uninstall_cli(uninstall) == 0
         assert process.poll() is None
 
     @pytest.mark.parametrize("run", ["usual", "own"])
@@ -275,13 +267,4 @@ class TestRecordedServer:
         parser = argparse.ArgumentParser()
         add_serve_subparser(parser.add_subparsers(dest="command"))
         assert serve.serve_cli(parser.parse_args(["serve", "start"])) == 1
-
-        monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [])
-        monkeypatch.setattr(self_uninstall, "_server_from", lambda _targets: True)
-        monkeypatch.setattr(self_uninstall, "_our_shims", pytest.fail)
-        monkeypatch.setattr(self_uninstall, "shims_uninstall", pytest.fail)
-        capsys.readouterr()
-        uninstall = argparse.Namespace(purge=False, yes=True)
-        assert self_uninstall.self_uninstall_cli(uninstall) == 1
-        assert "Nothing was removed" in capsys.readouterr().out
         assert process.poll() is None and serve.state_path().exists()

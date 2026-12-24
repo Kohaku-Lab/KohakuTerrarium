@@ -121,8 +121,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Sein Modell (Standard: dein Standardmodell)",
     ),
     "Creature it is made from": (
-        "用哪個生物做成",
-        "用哪个生物做成",
+        "用哪隻生物做成",
+        "用哪只生物做成",
         "もとになるクリーチャー",
         "바탕이 되는 크리처",
         "Kreatur, aus der es entsteht",
@@ -220,8 +220,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Jetzt neu verbinden",
     ),
     "Remove a bot and its token": (
-        "移除一個機器人和它的 token",
-        "移除一个机器人和它的 token",
+        "移除一個機器人和它的權杖",
+        "移除一个机器人和它的令牌",
         "ボットとそのトークンを削除",
         "봇과 토큰 제거",
         "Einen Bot und sein Token entfernen",

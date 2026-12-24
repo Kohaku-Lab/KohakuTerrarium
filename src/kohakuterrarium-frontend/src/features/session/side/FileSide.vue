@@ -14,6 +14,7 @@
       <button v-if="text && machine && !isCompact" class="kt-file-btn" :title="t('side.file.workspace')" data-test="file-workspace" @click="openInWorkspace"><span class="i-carbon-edit" /></button>
       <button class="kt-file-btn" :title="t('side.file.reload')" data-test="file-reload" @click="load"><span class="i-carbon-renew" :class="{ 'animate-spin': loading }" /></button>
     </div>
+    <p v-if="isElsewhere && !error" class="shrink-0 px-3 py-1 border-b kt-v2-line kt-text-caption text-warm-500" data-test="file-elsewhere">{{ t("side.file.elsewhere") }}</p>
     <div class="flex-1 min-h-0">
       <div v-if="error" class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert" data-test="file-error">
         <span class="i-carbon-document-unknown text-2xl text-warm-400" />
@@ -62,7 +63,7 @@ import { baseName } from "@/features/session/model/workspace/languageOf"
 import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
-import { fullPath as wholePath } from "@/features/session/model/files/paths"
+import { fullPath as wholePath, pathBelow } from "@/features/session/model/files/paths"
 import { useDensity } from "@/platform/device/useDensity"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks"
@@ -148,6 +149,14 @@ const BLOB_TYPES = { pdf: "application/pdf" }
 // Where the file lies, and what of it the user marked.
 const about = useAskAbout(ctx)
 const own = computed(() => creaturePlace(ctx, props.payload.scope?.creature || ""))
+/** Whether the file lies outside the folder in which the creature that named it works. */
+const isElsewhere = computed(() => {
+  const { pwd } = own.value
+  if (!pwd || props.payload.machine || isArtifact.value) return false
+  const path = shownPath.value
+  const whole = wholePath(pwd, path)
+  return path.startsWith("~") || pathBelow(pwd, whole) === whole
+})
 const mark = shallowRef(null)
 const fileAt = (lines) => ({
   path: wholePath(own.value.pwd, fullPath.value),

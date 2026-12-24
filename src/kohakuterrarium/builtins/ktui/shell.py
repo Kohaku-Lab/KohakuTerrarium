@@ -36,6 +36,7 @@ from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
 from kohakuterrarium.builtins.ktui.guests import Guests
 from kohakuterrarium.builtins.ktui.interactions import Interactions
+from kohakuterrarium.builtins.ktui.kept import Kept
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT
 from kohakuterrarium.builtins.ktui.models.book import ModelBook
@@ -54,7 +55,6 @@ from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
-from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
 from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
@@ -131,6 +131,7 @@ class KtuiShell(ShellInput):
         self.tool_widgets = ToolWidgets(self.app)
         self.board = Board(self)
         self.chrome = Chrome(self)
+        self.kept = Kept(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -143,6 +144,10 @@ class KtuiShell(ShellInput):
         self.splits = Splits(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
+        # this session, when it goes on in the KT server after this
+        self.next_in_server: str | None = None
+        # said once the screen is there
+        self.opening_note = ""
         # the session of the same server to attach to after this one, the creature to show
         # and what stands in the input box there
         self.next_attach: tuple[str, str, str] | None = None
@@ -200,8 +205,7 @@ class KtuiShell(ShellInput):
             cid,
             creature.name,
             self.refresh,
-            collapse_tools=self.config.verbosity != "high",
-            batch_size=0 if self.config.verbosity == "high" else BATCH_SIZE,
+            **self.config.calls,
             ui=self._ui_context(creature),
             focused=cid == self.focus_id,
             row=self.chrome.live,
@@ -396,6 +400,8 @@ class KtuiShell(ShellInput):
             if typed:
                 self.composer.update(value=typed)
             self.mounted.set()
+            if self.opening_note:
+                self.app.notify(self.opening_note, "error", ttl=10)
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
             if saved is not None:
@@ -559,13 +565,15 @@ class KtuiShell(ShellInput):
         if page in self.chrome.pages.all:
             self.chrome.pages.key(page, key)
             return
-        if name not in ("escape", "palette"):
+        if name not in ("escape", "palette", "leave"):
             self.palette.close()
         match name:
             case "palette":
                 self.palette.toggle(focus)
             case "escape":
                 self.keys.escape()
+            case "leave" if self.keys.state().empty:
+                self.exit()
             case "jobs":
                 running = any(e.view.jobs for e in self.entries.values())
                 self.spawn(self.board.open("jobs" if running else None))

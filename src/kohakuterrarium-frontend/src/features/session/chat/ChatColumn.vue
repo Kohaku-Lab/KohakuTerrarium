@@ -39,6 +39,7 @@
 <script setup>
 import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, toRef, useSlots, watch } from "vue"
 
+import { creatureNames } from "@/features/session/model/creatureNames"
 import RoomEmpty from "@/features/room/RoomEmpty.vue"
 import RoomComposer from "@/features/room/composer/RoomComposer.vue"
 import RoomActions from "@/features/room/message/RoomActions.vue"
@@ -58,7 +59,7 @@ import { helpersOf } from "@/features/looks/helpers/animals"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import { startsTurn } from "@/features/chat/message/answers"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import RoomScreens from "@/features/room/RoomScreens.vue"
 import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
@@ -73,7 +74,7 @@ import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
-import { popupOpen } from "@/design/openPopup"
+import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
@@ -82,6 +83,7 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
+import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
@@ -98,6 +100,8 @@ import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { useDensity } from "@/platform/device/useDensity"
+import { scopeOfStoreId } from "@/platform/scope/useScope"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -244,6 +248,16 @@ const processingLabel = computed(() => {
   return it("chat.processing")
 })
 
+useSpokenChat({
+  scope: () => scopeOfStoreId(chat.$id) || "default",
+  tabKey: () => tabKey.value,
+  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  rows: () => viewport.messages.value || [],
+  working: () => streaming.value,
+  isChannel: () => Boolean(room.channel.value),
+  t: it,
+})
+
 // What is being written for the canvas can be watched there.
 const pearlHost = usePearlHost()
 const watchDraft = computed(() => {
@@ -304,6 +318,10 @@ async function loadHistoryDetail(key) {
 }
 
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(
+  CREATURE_NAMES_KEY,
+  computed(() => creatureNames(ctx.instance.value)),
+)
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
@@ -388,7 +406,10 @@ useDesktopFileDrop(columnEl, {
 })
 
 function onGlobalKeydown(e) {
-  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
+  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) {
+    e.preventDefault()
+    chat.interrupt(tabKey.value)
+  }
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.

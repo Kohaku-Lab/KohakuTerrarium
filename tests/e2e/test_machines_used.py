@@ -3,7 +3,8 @@
 Both ends are real ``kt`` processes with homes of their own; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``). Nothing of the other computer is known here: its folders are
 looked at there, a package is installed there and one of its creatures starts there. What
-only this computer has is offered for it too, and a start brings it there. The creature
+only this computer has is offered for it too, and a start brings it there, also one
+by an agent that manages KT. The creature
 comes into a session of this computer by a channel, and is known to the others by its
 name; while its computer is off the session stays one in the list. The worker ends with a creature in the middle of an answer and is started again:
 the session is there again with what was answered so far, never missing in between, and
@@ -11,8 +12,11 @@ the rest waits for the person.
 """
 
 import json
+import re
+import shutil
 import signal
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -23,6 +27,7 @@ from tests.e2e.test_multinode_comes_back import (
     Chat,
     _two_machines,
 )
+from tests.helpers.outside_agent import Machine, kt_link
 from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until_sync
 
@@ -56,6 +61,7 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
     # Each has a project of its own.
     _config(desk.home / "kt" / "project" / "creatures" / "tern", "tern")
     host.run("install", _package(host.home / "woods", "woodland", "owl"))
+    agent = Machine(tmp_path / "agent")
     with _two_machines(host, desk) as both:
         server = both.server
         wait_until_sync(both.connected, what="the desk", timeout=90)
@@ -80,6 +86,32 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
             True,
             {"", "woodland"},
         )
+
+        # The next version comes as a zip file of this computer, and a change made there
+        # stays.
+        prompt = desk.home / "kt" / "packages" / "shorebirds" / "creatures" / "bay"
+        with (prompt / "config.yaml").open("a", encoding="utf-8") as config:
+            config.write("description: Mine\n")
+        manifest = desk.home / "birds" / "kohaku.yaml"
+        newer = manifest.read_text("utf-8").replace("1.0.0", "2.0.0")
+        manifest.write_text(newer, encoding="utf-8")
+        packed = shutil.make_archive(str(host.home / "birds"), "zip", source)
+        answer = server.http.post(
+            "/api/catalog/marketplace/install-file",
+            params={"filename": "birds.zip", "on_node": "desk"},
+            content=Path(packed).read_bytes(),
+        )
+        answer.raise_for_status()
+        assert answer.json()["name"] == "shorebirds"
+        assert "creatures/bay/config.yaml" in answer.json()["notes"][0]["text"]
+        assert "description: Mine" in (prompt / "config.yaml").read_text("utf-8")
+        [bird] = [
+            one
+            for one in server.get("/api/studio/packages", on_node="desk")
+            if one["name"] == "shorebirds"
+        ]
+        assert (bird["version"], bird["updates"], bird["lacks"]) == ("2.0.0", False, [])
+
         offered = server.get("/api/configs/creatures", on_node="desk")
         own = {one["name"]: one for one in offered if not one.get("from_here")}
         assert set(own) == {"bay", "tern"}
@@ -100,6 +132,24 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
                 f"/api/sessions/active/{began['session_id']}"
             ).raise_for_status()
         assert packages("desk") >= {"shorebirds", "woodland"}
+
+        # A start by an agent that manages KT brings what is missing in the same way.
+        host.run("install", _package(host.home / "fields", "meadow", "lark"))
+        invited = server.post("/api/symbionts/invitations", {"at": server.url})
+        [join] = re.findall(r"kt-link (join .*)", invited["text"])
+        kt_link(agent, *join.split(), "--name", "Ada")
+        task = ("with=@meadow/creatures/lark", "task=look around", "title=Looking")
+        said = kt_link(agent, "call", "kt_start", "machine=desk", *task)
+        assert "on desk. meadow was installed there" in said, said
+        assert "meadow" in packages("desk")
+        looking = said.split()[0]
+
+        def answered() -> bool:
+            page = f"/api/sessions/{looking}/creatures/Looking/history"
+            return "Hello." in json.dumps(server.get(page)["events"])
+
+        wait_until_sync(answered, what="the answer of the lark")
+        server.http.delete(f"/api/sessions/active/{looking}").raise_for_status()
 
         # Into a session of this computer.
         body = {"config_path": kiln, "pwd": str(host.work)}
@@ -139,7 +189,8 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
         assert "from bay]" in heard()
 
         gone = {"name": "shorebirds", "on_node": "desk"}
-        server.post("/api/registry/uninstall", gone)
+        [kept] = server.post("/api/registry/uninstall", gone)["notes"]
+        assert str(desk.home / "kt" / "package-changes") in kept["text"]
         assert "shorebirds" not in packages("desk")
 
         # Without its machine the team is still the one session it was.

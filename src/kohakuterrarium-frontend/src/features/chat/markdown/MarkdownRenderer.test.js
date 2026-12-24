@@ -1,6 +1,8 @@
 import { mount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { closeImageLightbox } from "@/platform/links/imageLightbox"
+
 import MarkdownRenderer from "./MarkdownRenderer.vue"
 
 describe("MarkdownRenderer streaming", () => {
@@ -247,3 +249,20 @@ describe("MarkdownRenderer streaming", () => {
     expect(anchor.attributes("rel")).toBeUndefined()
   })
 })
+
+it.each(["Enter", " "])(
+  "opens a picture of the text by the key %j, one in a link not",
+  async (key) => {
+    const wrapper = mount(MarkdownRenderer, {
+      attachTo: document.body,
+      props: { content: "![Tea](/tea.png)\n\n[![Logo](/logo.png)](/x)" },
+    })
+    await vi.waitFor(() => expect(wrapper.findAll("img[tabindex]")).toHaveLength(1))
+    const picture = wrapper.get("img[tabindex]")
+    expect(picture.attributes("alt")).toBe("Tea")
+    await picture.trigger("keydown", { key })
+    expect(document.querySelector("[data-kt-image-lightbox] img").alt).toBe("tea.png")
+    closeImageLightbox()
+    wrapper.unmount()
+  },
+)

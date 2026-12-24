@@ -340,7 +340,8 @@ class TestApiIntegration:
         #    while a drive that does not answer holds up nobody else. ──
         resp = client.get("/api/files/browse")
         assert resp.status_code == 200
-        assert creature_dir.anchor in {r["path"] for r in resp.json()["roots"]}
+        home, *drives = [r["path"] for r in resp.json()["roots"]]
+        assert home == str(Path.home()) and creature_dir.anchor in drives
         with (
             ThreadPoolExecutor(max_workers=1) as other_client,
             FakeDrives("CD", stuck="X") as drives,
@@ -350,12 +351,13 @@ class TestApiIntegration:
             )
             wait_until_sync(lambda: "X" in drives.looks, what="a look at X:")
             resp = client.get("/api/files/browse")
-            assert [r["path"][0] for r in resp.json()["roots"]] == ["C", "D", "X"]
+            _home, *found = [r["path"][0] for r in resp.json()["roots"]]
+            assert found == ["C", "D", "X"]
             folder = client.get(
                 "/api/files/browse", params={"path": str(creature_dir.parent)}
             ).json()
             assert creature_dir.name in {d["name"] for d in folder["directories"]}
-            assert [r["path"][0] for r in folder["roots"]] == ["C", "D", "X"]
+            assert [r["path"][0] for r in folder["roots"][1:]] == ["C", "D", "X"]
             assert client.get("/api/studio/meta/health").json() == {"ok": True}
             assert drives.still_stuck and not stuck.done()
             drives.release()
@@ -1650,8 +1652,8 @@ class TestApiIntegration:
         session = client.get(f"/api/sessions/active/{session_id}").json()
         assert Path(session["pwd"]) == creature_dir.resolve()
 
-        # Files named in chat: read inside the working directory, refused
-        # outside it, and never run as a page of this origin.
+        # Files named in chat: read from the working directory or by their whole
+        # path, and never run as a page of this origin.
         (creature_dir / "notes").mkdir()
         (creature_dir / "notes/a b.html").write_text("<script>1</script>", "utf-8")
         (creature_dir / "notes/logo.svg").write_text("<svg/>", "utf-8")
@@ -1674,9 +1676,9 @@ class TestApiIntegration:
         assert resp.headers["content-type"].startswith("image/svg+xml")
         assert "sandbox" in resp.headers["content-security-policy"]
         for route in ("read", "raw"):
+            for elsewhere in ("../outside.txt", str(tmp_path / "outside.txt")):
+                assert "OUTSIDE" in read_scoped(elsewhere, route).text
             for bad, status, code in (
-                ("../outside.txt", 403, "outside"),
-                (str(tmp_path / "outside.txt"), 403, "outside"),
                 ("//evil.example/share/x", 403, "outside"),
                 ("file:///etc/passwd", 400, "invalid"),
                 ("notes/none.md", 404, "missing"),
