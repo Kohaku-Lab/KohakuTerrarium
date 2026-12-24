@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Literal
 from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
+from kohakuterrarium.cli.notes import packages_watched, tell_config_notes
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume_progress import progress_line
 from kohakuterrarium.cli.session_file import (
@@ -268,7 +269,9 @@ async def _run(
             break
         except _images.MissingResumeImagesError as exc:
             confirmation = ask_about(exc.detail, missing_images)
-    async with Leaving() as leaving, engine:
+    lines = _reads_lines(io_mode)
+    shown = io_mode != "ktui" and not lines
+    async with Leaving() as leaving, packages_watched(shown), engine:
         mark_startup("engine_entered", surface=surface)
         graph_id = next(iter(engine._topology.graphs.keys()), None)
         if graph_id is None:
@@ -283,7 +286,9 @@ async def _run(
         # it, so neither launcher's stdin-swap fires; both drive input
         # via ``inject_input``. ``plain`` has no distinct engine surface
         # — alias it to the rich inline CLI.
-        if _reads_lines(io_mode):
+        if io_mode != "ktui":
+            tell_config_notes(engine.list_creatures())
+        if lines:
             piped_run = PipedRun(engine, engine.get_creature(focus))
             await piped_run.hand_over()
             return await piped_run.wait()

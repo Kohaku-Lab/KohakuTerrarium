@@ -29,6 +29,7 @@ from kohakuterrarium.cli.piped_input import (
     read_lines,
     stdin_is_piped,
 )
+from kohakuterrarium.cli.notes import packages_watched, tell_config_notes, warn
 from kohakuterrarium.cli.recipe_terminal import (
     let_person_talk,
     person_at_terminal,
@@ -44,7 +45,6 @@ from kohakuterrarium.llm.profiles.resolve import check_picked_model, choose_logi
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
-from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
@@ -212,11 +212,6 @@ def _print_error(error: object) -> None:
     print(say("Error: {error}", error=reason(error)), file=sys.stderr)
 
 
-def _warn(text: str) -> None:
-    prompt_line.leave()
-    print(say("Warning: {text}", text=text), file=sys.stderr)
-
-
 def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
     """Why ``--task`` cannot run with these arguments, or ``""``."""
     if not task.strip():
@@ -377,6 +372,7 @@ async def _run(
     async with (
         RunEnd(notes) as run_end,
         Leaving() as leaving,
+        packages_watched(task is None and io_mode != "ktui"),
         Terrarium(pwd=pwd, **drive_kwargs) as engine,
     ):
         mark_startup("engine_entered", surface=surface)
@@ -486,8 +482,7 @@ async def _run(
         if store is not None:
             run_end.ready(engine, graph_id)
         if io_mode != "ktui":
-            for note in notes_of_team(engine.list_creatures()):
-                _warn(reason(note))
+            tell_config_notes(engine.list_creatures())
             prompt_line.again()
         if only_errors and (
             task is not None
@@ -611,7 +606,7 @@ async def _apply_cli_topology(
             logger.warning(
                 "kt run --add failed", config=cfg_path, error=str(exc), exc_info=True
             )
-            _warn(say("--add {name}: {error}", name=cfg_path, error=reason(exc)))
+            warn(say("--add {name}: {error}", name=cfg_path, error=reason(exc)))
     for ch_name in extra_channels:
         try:
             await engine.add_channel(graph_id, ch_name)
@@ -622,7 +617,7 @@ async def _apply_cli_topology(
                 error=str(exc),
                 exc_info=True,
             )
-            _warn(say("--channel {name}: {error}", name=ch_name, error=reason(exc)))
+            warn(say("--channel {name}: {error}", name=ch_name, error=reason(exc)))
             continue
         graph = engine.get_graph(graph_id)
         for cid in graph.creature_ids:

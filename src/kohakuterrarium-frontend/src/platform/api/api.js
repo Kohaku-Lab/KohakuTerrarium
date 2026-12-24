@@ -1959,6 +1959,11 @@ export const registryAPI = {
     )
     return data
   },
+  /** The packages that an update of all brings forward, `{name, version}` each. */
+  async newer() {
+    const { data } = await api.get("/registry/newer")
+    return data
+  },
   /** Install a package of this KT on the machine `onNode`, as it is here. */
   async bring(name, onNode) {
     const body = { name, on_node: onNode }

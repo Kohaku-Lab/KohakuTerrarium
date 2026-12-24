@@ -100,6 +100,7 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.start_errors import reasons_told
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.files import same_session, session_key
@@ -351,10 +352,10 @@ async def resume_session(
         )
     path, session_dir, key = await when_open(lambda: _locate(folders, session_name))
     intent = _resume_intent(body)
-    try:
-        flight = resume_coordinator.start(
-            key,
-            lambda: when_open(
+
+    async def resumed():
+        with reasons_told():
+            return await when_open(
                 lambda: _resume_session(
                     session_name,
                     request,
@@ -365,7 +366,12 @@ async def resume_session(
                     work,
                     present,
                 )
-            ),
+            )
+
+    try:
+        flight = resume_coordinator.start(
+            key,
+            resumed,
             intent=intent,
             in_turn=True,
         )

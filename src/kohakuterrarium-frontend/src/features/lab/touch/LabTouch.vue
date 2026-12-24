@@ -19,6 +19,7 @@
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
+      <div class="px-4 py-3 empty:hidden"><NewerPackagesLine /></div>
       <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
@@ -82,6 +83,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
 import SitePopover from "@/features/cluster/SitePopover.vue"
+import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"

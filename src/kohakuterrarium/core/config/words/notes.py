@@ -85,12 +85,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{place}`은(는) 서버를 추가하지 않습니다",
         "`{place}` fügt keinen Server hinzu",
     ),
-    "Skipping unavailable builtin sub-agent '{name}'. The remaining configuration will still load. Update kt-biome or remove this entry; use explore/critic for bounded inspection and graph creatures for substantial delegated work.": (
-        "沒有「{name}」這個內建子代理，已略過，其餘設定照常載入。請更新 kt-biome 或移除這一項；小範圍的查看用 explore 或 critic，較大的工作交給圖上的生物。",
-        "没有“{name}”这个内置子代理，已跳过，其余配置照常加载。请更新 kt-biome 或移除这一项；小范围的查看用 explore 或 critic，较大的工作交给图上的生物。",
-        "組み込みのサブエージェント「{name}」はないため飛ばしました。ほかの設定は読み込まれます。kt-biome を更新するか、この項目を消してください。小さな調べものには explore や critic を、大きな仕事にはグラフのクリーチャーを使います。",
-        "내장 하위 에이전트 '{name}'이(가) 없어 건너뛰었습니다. 나머지 설정은 그대로 불러옵니다. kt-biome을 업데이트하거나 이 항목을 지우세요. 작은 조사에는 explore나 critic을, 큰 일에는 그래프의 크리처를 쓰세요.",
-        "Den eingebauten Sub-Agenten '{name}' gibt es nicht, er wird übersprungen; der Rest wird geladen. Aktualisiere kt-biome oder entferne den Eintrag; für kleine Prüfungen gibt es explore und critic, für größere Arbeit Kreaturen im Graphen.",
+    "Skipping unavailable builtin sub-agent '{name}'. The remaining configuration will still load. Remove this entry; use explore/critic for bounded inspection and graph creatures for substantial delegated work.": (
+        "沒有「{name}」這個內建子代理，已略過，其餘設定照常載入。請移除這一項；小範圍的查看用 explore 或 critic，較大的工作交給圖上的生物。",
+        "没有“{name}”这个内置子代理，已跳过，其余配置照常加载。请移除这一项；小范围的查看用 explore 或 critic，较大的工作交给图上的生物。",
+        "組み込みのサブエージェント「{name}」はないため飛ばしました。ほかの設定は読み込まれます。この項目を消してください。小さな調べものには explore や critic を、大きな仕事にはグラフのクリーチャーを使います。",
+        "내장 하위 에이전트 '{name}'이(가) 없어 건너뛰었습니다. 나머지 설정은 그대로 불러옵니다. 이 항목을 지우세요. 작은 조사에는 explore나 critic을, 큰 일에는 그래프의 크리처를 쓰세요.",
+        "Den eingebauten Sub-Agenten '{name}' gibt es nicht, er wird übersprungen; der Rest wird geladen. Entferne den Eintrag; für kleine Prüfungen gibt es explore und critic, für größere Arbeit Kreaturen im Graphen.",
+    ),
+    "Skipping unavailable builtin sub-agent '{name}' of the package {package} {installed}. The remaining configuration will still load. Use explore/critic for bounded inspection and graph creatures for substantial delegated work.": (
+        "套件 {package} {installed} 用到內建子代理「{name}」，現在沒有它了，已略過，其餘設定照常載入。小範圍的查看用 explore 或 critic，較大的工作交給圖上的生物。",
+        "包 {package} {installed} 用到内置子代理“{name}”，现在没有它了，已跳过，其余配置照常加载。小范围的查看用 explore 或 critic，较大的工作交给图上的生物。",
+        "パッケージ {package} {installed} が使う組み込みのサブエージェント「{name}」はもうないため飛ばしました。ほかの設定は読み込まれます。小さな調べものには explore や critic を、大きな仕事にはグラフのクリーチャーを使います。",
+        "패키지 {package} {installed}이(가) 쓰는 내장 하위 에이전트 '{name}'은(는) 이제 없어 건너뛰었습니다. 나머지 설정은 그대로 불러옵니다. 작은 조사에는 explore나 critic을, 큰 일에는 그래프의 크리처를 쓰세요.",
+        "Das Paket {package} {installed} nutzt den eingebauten Sub-Agenten '{name}', den es nicht mehr gibt; er wird übersprungen, der Rest wird geladen. Für kleine Prüfungen gibt es explore und critic, für größere Arbeit Kreaturen im Graphen.",
     ),
     "Sub-agent '{name}' sets interactive, which has no effect: it runs as a normal sub-agent. Remove interactive and context_mode from its config.": (
         "子代理「{name}」設了 interactive，但沒有作用：它就是一般的子代理。請從設定移除 interactive 和 context_mode。",
