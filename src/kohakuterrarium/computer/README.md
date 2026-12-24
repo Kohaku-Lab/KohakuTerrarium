@@ -206,6 +206,20 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   a window or outside the console of the script, as with `Start-Process`
   with the launcher of the Python it runs in (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
   are still pressed are let go, also those the script pressed.
+- A `run` has ten minutes when no `timeout` is given (`SCRIPT_S` in `steps/run.py`); the
+  hands have no time of their own. A script on Linux or Windows that waits for nothing but
+  a program with a window goes on beside the list after some seconds.
+- `open` on Linux (`linux/hand/opening.py`) finds a file, an address, a program on the
+  path or one the menu names, starts it apart from the hand and waits for a window with a
+  title. A program that ends with an error is a failed step, with what it said.
+- After a list the hand waits until the picture is still, 1.5 s at most; not after a last
+  step that has just watched the screen (`WATCHES`).
+- A creature gets a whole picture, and then only what differs from the last whole one: a
+  sentence, or the part, as long as that is less than a sixth of the screen
+  (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a
+  `computer_look` without a region start with a whole picture; a sub-agent and an agent
+  outside always get whole ones. Every picture is sent again with each later request, so
+  one has 200 KB at most.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
 - A click on a text is resolved to a point in `steps/reading.py`, so a screen gets

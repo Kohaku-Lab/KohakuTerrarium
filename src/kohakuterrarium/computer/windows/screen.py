@@ -86,8 +86,8 @@ class WindowsScreen:
     async def words(self, region: Region | None = None) -> list[Words]:
         return words_of((await self._hand.ask("words", region=region))["words"])
 
-    async def exists(self, path: str) -> bool:
-        return (await self._hand.ask("exists", path=path))["exists"]
+    async def exists(self, path: str, text: str = "") -> bool:
+        return (await self._hand.ask("exists", path=path, text=text))["exists"]
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         if step["do"] == "open" and self._browser.opens is not None:

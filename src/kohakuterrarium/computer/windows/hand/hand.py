@@ -11,6 +11,7 @@ from typing import Any
 
 from PIL import Image, ImageChops
 
+from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.windows.hand.api import Box
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
@@ -38,7 +39,6 @@ from kohakuterrarium.computer.windows.hand.user import UserWatch
 
 BACKGROUND = (38, 36, 34)
 PNG_LEVEL = 1
-SCRIPT_S = 60.0
 CLEAR_WITHIN_S, SCROLLED_WITHIN_S, ASK_EVERY_S = 1.5, 0.4, 0.1
 OPENED_WITHIN_S = 8.0
 # The pointer moved further than this between press and release: a drag.
@@ -165,7 +165,8 @@ class Hand:
             case "show":
                 return {"found": self._show(request["title"])}
             case "exists":
-                return {"exists": (self._folder / request["path"]).exists()}
+                path = self._folder / request["path"]
+                return {"exists": is_there(path, request.get("text", ""))}
             case "opening":
                 self._opening = self._arrivals.begin(of=os.getppid())
                 self._known = {window.id for window in self._desk.windows()}
@@ -257,7 +258,7 @@ class Hand:
                         self._script,
                         step.get("language", "bash"),
                         step["code"],
-                        step.get("timeout", SCRIPT_S),
+                        step["timeout"],
                         self._folder,
                         self._stop,
                     )
