@@ -1,9 +1,6 @@
 <template>
   <div class="kt-v2 flex flex-col gap-2" data-test="library-modules">
-    <div v-if="kinds.length > 1" class="flex flex-wrap gap-1">
-      <button type="button" class="chip" :class="!kind ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" data-test="module-kind-all" @click="kind = ''">{{ t("library.allKinds") }}</button>
-      <button v-for="k in kinds" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :data-test="`module-kind-${k}`" @click="kind = kind === k ? '' : k">{{ kindLabel(k) }}</button>
-    </div>
+    <Segments v-if="kinds.length > 1" v-model="kind" :options="[{ id: '', label: t('library.allKinds') }, ...kinds.map((k) => ({ id: k, label: kindLabel(k) }))]" test-id="module-kind" />
 
     <div v-if="loading && !modules.length" class="py-8 text-center kt-text-caption text-warm-500">{{ t("common.loading") }}</div>
     <div v-else-if="error" class="rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral" role="alert">{{ error }}</div>
@@ -35,6 +32,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import { extensionsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 

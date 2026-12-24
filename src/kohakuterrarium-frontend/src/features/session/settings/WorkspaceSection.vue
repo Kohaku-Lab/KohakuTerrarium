@@ -16,7 +16,9 @@
       <SettingsRow v-if="recent.length" :title="t('set.workspace.recent')">
         <template #detail>
           <div class="mt-1.5 flex flex-wrap gap-1.5">
-            <button v-for="p in recent" :key="p" class="px-2 py-0.5 rounded-full border kt-v2-edge font-mono kt-text-body text-warm-600 dark:text-warm-300 hover:border-iolite/50 hover:text-iolite max-w-full truncate" :title="p" @click="draft = p">{{ p }}</button>
+            <button v-for="p in recent" :key="p" type="button" class="kt-choice font-mono max-w-full" :title="p" @click="draft = p">
+              <span class="truncate">{{ p }}</span>
+            </button>
           </div>
         </template>
       </SettingsRow>

@@ -18,7 +18,7 @@
           <button v-if="isCompact" type="button" :class="AGAIN" :disabled="busy" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </div>
         <div class="flex flex-wrap items-center gap-1">
-          <button v-for="k in ['', ...KINDS]" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :aria-pressed="kind === k" :data-test="`pearl-kind-${k || 'all'}`" @click="kind = k">{{ t(`pearl.kind.${k || "all"}`) }}</button>
+          <Segments v-model="kind" :options="['', ...KINDS].map((k) => ({ id: k, label: t(`pearl.kind.${k || 'all'}`) }))" test-id="pearl-kind" />
           <el-select v-if="byProject && !isCompact" v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="!w-44 ml-auto" :aria-label="t('lab.history.project')" data-test="pearls-project">
             <el-option value="" :label="t('lab.history.allProjects')" />
             <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="nameOf(p.id)" />
@@ -77,6 +77,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import Segments from "@/design/choice/Segments.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
