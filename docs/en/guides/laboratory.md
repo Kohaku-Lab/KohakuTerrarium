@@ -67,9 +67,10 @@ address may be:
 - the `ws://` or `wss://` address of your proxy or tunnel: only the command names it.
 
 **Add a machine** → **Copy command** gives one line for the terminal of the other
-computer, with address and pass code in it. KT must be installed there. The machine is
-named after that computer; **Name and start…** sets another name, or makes a command
-that also [starts it when you log in](#start-a-worker-when-you-log-in).
+computer, with address and pass code in it. KT must be installed there; **Name and start…** shows the
+line that installs it. The machine is named after that computer; the same window sets
+another name, takes another account, or makes a command that also
+[starts it when you log in](#start-a-worker-when-you-log-in).
 
 - **Switching it off** disconnects the machines. Their creatures go on there, and the
   page says beforehand how many there are. The machines show as away until you switch
@@ -169,7 +170,7 @@ every **Run on** list.
 
 A worker refused on its first attempt stops with the reason. One that
 has been connected keeps trying after every loss, also while the host
-refuses it: after a changed token it logs the refusal, and joins again
+refuses it, at most ten seconds apart: after a changed token it logs the refusal, and joins again
 as soon as its token is accepted. To give it another token, restart it.
 
 The host and its workers may run different KohakuTerrarium versions. Only the
@@ -273,9 +274,10 @@ The host lends a login while it starts a creature, applies a recipe,
 resumes a session or switches a model on that worker: the logins of the models
 named there, those of sub-agents and of compaction included. If the host cannot
 read the config of a creature, because it lies on the worker, it lends the logins
-the worker asks for, at most eight. The login of the model for compaction serves
-every creature: a worker that has started one gets it, also when the model is
-chosen later.
+the worker asks for, at most eight. The logins of the default model
+and of the model for compaction serve every creature: a worker that has started one
+gets them, also when the model is chosen later. A creature without a model of its own
+uses the default model of the worker, and that of the host if the worker has none.
 
 A worker gets a login it was lent again at any time, so a sub-agent with a model
 of its own can start hours later. A key you remove or change on the host is
@@ -298,7 +300,8 @@ host start a child on another worker, but not on the host itself.
 In **New session**, **Run on** shows
 the host and the connected workers. The host is selected at first. If the
 selected worker disconnects, choose a site again before
-starting. Pick a worker, choose the creature, click **Start**.
+starting. Pick a worker, choose the creature, click **Start**. **Browse…** shows the
+folders of that worker, from its home folder on.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
 `./agents` on that worker). Switching workers clears the previous choice.
@@ -320,10 +323,15 @@ Without `on_node`, or with `_host`, the creature runs on the host.
 `config_path` can also be a package reference such as
 `@kt-biome/creatures/general`. The selected worker resolves it using its own
 installed packages; the host does not need the same package or directory layout.
-Install the package on that worker with `kt install @kt-biome`, using the same
-`KT_CONFIG_DIR` as the worker's `--home-dir` when a custom home is configured.
+Install the package from the Library: its machine list chooses where packages are shown,
+installed, updated and removed. On the worker itself it is `kt install @kt-biome`, with
+the same `KT_CONFIG_DIR` as the worker's `--home-dir` when a custom home is configured.
 Starting a creature does not install missing packages automatically. Ordinary
 filesystem paths must still be absolute paths on the worker.
+
+**Add creature** in a running session has **Run on** too. A creature on another machine
+than the session starts there in the folder you choose and joins the session by a channel,
+one of the session or a new one, `team`.
 
 ### From the HTTP API
 
@@ -617,11 +625,10 @@ again by itself. Until then the host remembers what it runs:
   sender is told when the receiver was removed or no longer listens. `group_status` shows a creature how many of its messages
   wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
-  worker is back they are running again. If its process was killed while the host
-  ran on, they are `cut off`, and you resume the ones you want. If the host was
-  down too, as after a power cut, they come back by themselves like those of the
-  host: a creature that was in the middle of a turn goes on, and one you had
-  stopped stays stopped. `kt serve start --no-resume` turns both off.
+  worker is back they are running again, also when its process was started again
+  meanwhile. A creature whose turn was cut off then waits for **Continue**. If the
+  host was down too, as after a power cut, such a creature goes on by itself like
+  those of the host. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
 - A session that does not come back says why: on the first page, in History, and for a
   creature of a team also on the graph and in its chat (`did not come back`). After a
   failure that may pass, such as a lost connection or a file that is still open, it is

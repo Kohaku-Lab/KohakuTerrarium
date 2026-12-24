@@ -292,7 +292,8 @@ LLM 密钥、配置文件和 MCP 服务器是**共享的**（管理员只需要�
 
 **账户的 worker。** 在接受 worker 的主机上（设置 → **机器**，或 ``kt serve start --mode lab-host``），
 每个 worker 属于一个账户，只有该账户能看到它、它的生物和它的会话。由 worker 出示的
-令牌决定：主令牌（``--lab-token``）属于第一个启用的管理员。管理员用
+令牌决定：主令牌（``--lab-token``）属于第一个启用的管理员。管理员在设置 → **机器** 的
+**名称与启动…** 里为其他账户复制命令，或用
 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 为其他账户创建令牌，它保存在
 ``users/<user_id>/worker-token``。新令牌不会断开已连接的 worker。
 ``GET /api/lab/status`` 和 ``/api/lab/clients/…`` 也接受 ``?account=<user_id>``，管理员可以查看、
