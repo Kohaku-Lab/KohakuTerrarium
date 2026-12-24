@@ -1140,6 +1140,7 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答问题或审批。回答是 `ui_reply_ack`，`status` 为 `accepted`、`superseded`（已在别处回答）或 `unknown`（已经没有人在等这个回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 与 `inline_ui_state`：客户端能画哪些
   [小工具](../guides/chat-widgets.md)，以及里面发生的事。
+- `{"type": "ping"}`：回答是 `{"type": "pong"}`。手机断网一阵子之后，留着的连接可能已经传不了任何东西，这样就能发现。
 
 连接会在你已经接上生物之后才打开：这时再读取历史，两者之间就不会漏掉任何东西。如果某台机器三秒没有回应，连接会先打开，之后才送来
 `{"type": "attached"}`：收到时再读一次历史。

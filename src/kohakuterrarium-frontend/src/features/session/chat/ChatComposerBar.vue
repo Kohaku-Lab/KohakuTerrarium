@@ -1,21 +1,26 @@
 <template>
   <div class="kt-tap relative flex flex-col gap-1.5">
+    <AnswersOut :chat="chat" :tab="tabKey || ''" />
     <div v-if="queue.length" class="flex flex-col gap-1.5">
       <template v-for="qm in visibleQueue" :key="qm.id">
         <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
-        <div v-else class="flex items-center gap-2 [@media(pointer:coarse)]:gap-7 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
+        <div v-else class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
           <span class="i-carbon-time text-amber/60 kt-text-body shrink-0" />
           <QueueEdit v-if="editingId === qm.eventId" :message="qm" :save-file="attachmentSaver(chat, tabKey)" @save="(parts) => saveEdit(qm, parts)" @cancel="editingId = null" />
           <template v-else>
             <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
             <span v-else-if="qm.waitsFor" class="text-warm-500 kt-text-caption shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
+            <span v-else-if="qm.awaitsLink" class="text-warm-500 kt-text-caption shrink-0" :title="it('chat.awaitsLinkHint')" data-test="queue-awaits-link">{{ it("chat.awaitsLink") }}</span>
             <span v-else-if="qm.unsent" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="it('chat.unsentHint')" data-test="queue-unsent">{{ it("chat.unsent") }}</span>
             <span v-else class="text-warm-500 kt-text-caption shrink-0">{{ it("chat.queued") }}</span>
-            <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
-            <button v-else-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
-            <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="editingId = qm.eventId" />
-            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="it(qm.waitsFor || qm.unsent ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            <!-- For a finger each of the buttons is as large as the room around it. -->
+            <span class="shrink-0 flex items-center gap-2 [@media(pointer:coarse)]:gap-7 [@media(pointer:coarse)]:pl-3">
+              <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
+              <button v-else-if="reachable(qm) && !qm.awaitsLink" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
+              <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="editingId = qm.eventId" />
+              <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="it(qm.waitsFor || qm.unsent || qm.awaitsLink ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            </span>
           </template>
         </div>
       </template>
@@ -61,7 +66,7 @@
 
 <script setup>
 import { ElMessage } from "element-plus"
-import { computed, defineAsyncComponent, nextTick, ref, useId } from "vue"
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, useId, watch } from "vue"
 
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -73,6 +78,7 @@ import { guestsAPI } from "@/features/guests/guestsApi"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import AnswersOut from "@/features/questions/AnswersOut.vue"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
 import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
@@ -148,6 +154,11 @@ const pick = useMentionPick({
 })
 const queueExpanded = ref(false)
 const editingId = ref(null)
+watch(editingId, (now, before) => {
+  if (before) props.chat.holdUnsent(before, false)
+  if (now) props.chat.holdUnsent(now, true)
+})
+onBeforeUnmount(() => editingId.value && props.chat.holdUnsent(editingId.value, false))
 
 const queue = computed(() => waitingRows(props.chat.queuedMessagesByTab[props.tabKey], props.chat.waitingByTab?.[props.tabKey]))
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))

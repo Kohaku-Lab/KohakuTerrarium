@@ -1,8 +1,9 @@
 <template>
   <button v-if="ending && !unfolded" type="button" class="kt-question-line kt-v2-line" :title="t('chat.widget.expand')" data-test="question-line" @click="unfolded = true">
     <span class="shrink-0" :class="mark" />
-    <span class="min-w-0 truncate">{{ spec.title }}</span>
+    <span class="min-w-0 max-w-1/2 truncate">{{ spec.title }}</span>
     <span class="min-w-0 flex-1 truncate text-warm-800 dark:text-warm-100" data-test="question-end">→ {{ ending }}</span>
+    <span v-if="resolution.waits" class="shrink-0 kt-text-caption text-warm-500" data-test="question-unsent">{{ t("chat.awaitsLink") }}</span>
     <span class="i-carbon-chevron-down shrink-0" />
   </button>
   <article v-else class="kt-question kt-v2-card" :class="{ 'is-waiting': !ending && spec.wait !== false, 'is-over': ending }" :data-test="`question-${widget.id}`">
@@ -47,13 +48,13 @@ const ending = computed(() => endOf(spec.value, resolution.value, t))
 const shown = computed(() => allShown(spec.value))
 const canOpen = computed(() => shown.value.some((item) => item.kind === "file"))
 const mark = computed(() => {
-  const { repliedActionId, ended } = resolution.value
+  const { repliedActionId, ended, waits } = resolution.value
   if (!ending.value) return spec.value.wait === false ? "i-carbon-document-view text-iolite dark:text-iolite-light" : "i-carbon-help text-amber"
-  if (!repliedActionId || ended === "replaced") return "i-carbon-time"
+  if (!repliedActionId || ended === "replaced" || waits) return "i-carbon-time"
   return repliedActionId === "no" ? "i-carbon-close text-warm-500" : "i-carbon-checkmark text-sage"
 })
 const state = computed(() => {
-  if (ending.value) return t("interaction.answered")
+  if (ending.value) return t(resolution.value.waits ? "chat.awaitsLink" : "interaction.answered")
   if (away.value) return t("interaction.whenBack", { machine: away.value })
   if (page?.reading) return t("question.reading")
   return t(spec.value.wait === false ? "question.goesOn" : "question.waits")

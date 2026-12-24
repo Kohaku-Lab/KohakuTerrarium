@@ -1376,6 +1376,8 @@ From the client:
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
   and what happens in them.
+- `{"type": "ping"}`: answered with `{"type": "pong"}`. A phone that lost its network
+  for a while keeps a connection that carries nothing any more; this finds out.
 
 The connection opens once you are attached: read the history then, and nothing is
 missing between the two. When a machine does not answer for three seconds, the connection

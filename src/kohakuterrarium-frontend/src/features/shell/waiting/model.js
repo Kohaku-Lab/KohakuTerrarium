@@ -46,11 +46,18 @@ export const openCount = (items) =>
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
  * What a creature asks whose machine is away can be answered only later, and is left out.
  * An item without its `message` has what the server says of it as `asked`.
- * A row read before `settledAt(waiterKey)` is out of date for that creature.
+ * A row read before `settledAt(waiterKey)` is out of date for that creature; one that is
+ * `answered(waiterKey)` has an answer of this page on its way.
  * Questions whose creature goes on come last, also those of sessions that do not run:
  * such an item has its `row`.
  */
-export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
+export function waitingItems({
+  targets,
+  rows,
+  chatOf,
+  settledAt = () => 0,
+  answered = () => false,
+}) {
   const items = []
   const later = []
   const askedBy = (sessionId, who) =>
@@ -105,7 +112,10 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       })
     }
   }
-  return [...items.filter((item) => !isPatient(item)), ...items.filter(isPatient)]
+  const open = items.filter(
+    ({ message, sessionId, who }) => message || !answered(waiterKey(sessionId, who)),
+  )
+  return [...open.filter((item) => !isPatient(item)), ...open.filter(isPatient)]
 }
 
 /** `items` by session, each `{id, items}`, in the order of its first item. */

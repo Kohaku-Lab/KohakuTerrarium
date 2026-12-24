@@ -62,6 +62,18 @@ for a login too: they use a key file in the config folder that only you can read
 
 A code is valid for 5 minutes and for one device. After five wrong codes it is void.
 
+### On the home screen
+
+Add KT to the home screen of the phone or tablet, and it opens without the bars of the browser:
+
+- **iPhone, iPad**: in Safari tap **Share**, then **Add to Home Screen**. KT on the home screen is
+  a device of its own, so it asks for a code once when you open it. Press **Show a code** at the
+  computer and type the eight characters. Notifications of KT need this way too.
+- **Android**: in the menu of Chrome tap **Add to Home screen**. It uses the pairing of Chrome.
+
+Do this with a [fixed address](#the-ways-in) or in the home network. A temporary address is another
+one after each opening, and the icon would lead nowhere.
+
 ## The ways in
 
 | Way | Address | Encrypted |

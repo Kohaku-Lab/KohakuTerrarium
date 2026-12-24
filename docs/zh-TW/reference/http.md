@@ -1143,6 +1143,7 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`，`status` 為 `accepted`、`superseded`（已在別處回答）或 `unknown`（已經沒有人在等這個回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 與 `inline_ui_state`：用戶端能畫哪些
   [小工具](../guides/chat-widgets.md)，以及裡面發生的事。
+- `{"type": "ping"}`：回答是 `{"type": "pong"}`。手機斷線一陣子之後，留著的連線可能已經傳不了任何東西，這樣就能發現。
 
 連線會在你已經接上生物之後才打開：這時再讀取歷史，兩者之間就不會漏掉任何東西。如果某台機器三秒沒有回應，連線會先打開，之後才送來
 `{"type": "attached"}`：收到時再讀一次歷史。

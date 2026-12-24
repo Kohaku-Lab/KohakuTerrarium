@@ -107,6 +107,8 @@ export default {
     "remote.pair.qr": "QR code for the device",
     "remote.pair.scan": "Scan the code with the camera of your phone.",
     "remote.pair.compare": "The phone shows a number. Compare it here and allow the phone.",
+    "remote.pair.type":
+      "Or enter this code there, as KT on the home screen of an iPhone or iPad asks for it:",
     "remote.pair.link": "Or open this link on the device:",
     "remote.pair.left": "Valid for {time}, for one device.",
     "remote.pair.voided": "The code was tried too often with wrong values and is no longer valid.",
@@ -252,6 +254,7 @@ export default {
     "remote.pair.qr": "給裝置掃描的 QR code",
     "remote.pair.scan": "用手機的相機掃描 QR code。",
     "remote.pair.compare": "手機會顯示一組數字，在這裡核對後允許手機。",
+    "remote.pair.type": "或在裝置上輸入這個代碼；iPhone 或 iPad 主畫面上的 KT 會問它：",
     "remote.pair.link": "或在裝置上開啟這個連結：",
     "remote.pair.left": "還有 {time} 有效，只能用於一台裝置。",
     "remote.pair.voided": "輸入錯誤太多次，這個 QR code 已經失效。",
@@ -394,6 +397,7 @@ export default {
     "remote.pair.qr": "给设备扫描的二维码",
     "remote.pair.scan": "用手机的相机扫描二维码。",
     "remote.pair.compare": "手机会显示一组数字，在这里核对后允许手机。",
+    "remote.pair.type": "或在设备上输入这个代码；iPhone 或 iPad 主屏幕上的 KT 会问它：",
     "remote.pair.link": "或在设备上打开这个链接：",
     "remote.pair.left": "还有 {time} 有效，只能用于一台设备。",
     "remote.pair.voided": "输入错误太多次，这个二维码已经失效。",
@@ -551,6 +555,8 @@ export default {
     "remote.pair.scan": "スマートフォンのカメラで QR コードを読み取ります。",
     "remote.pair.compare":
       "スマートフォンに番号が表示されます。ここで同じ番号か確かめて許可します。",
+    "remote.pair.type":
+      "または端末でこのコードを入力します。iPhone や iPad のホーム画面の KT が尋ねます:",
     "remote.pair.link": "または端末でこのリンクを開きます:",
     "remote.pair.left": "残り {time}、1 台だけに使えます。",
     "remote.pair.voided": "間違ったコードが何度も試されたため、このコードは無効になりました。",
@@ -707,6 +713,8 @@ export default {
     "remote.pair.qr": "기기로 스캔할 QR 코드",
     "remote.pair.scan": "휴대폰 카메라로 QR 코드를 스캔하세요.",
     "remote.pair.compare": "휴대폰에 숫자가 나타납니다. 여기서 비교한 뒤 허용하세요.",
+    "remote.pair.type":
+      "또는 기기에서 이 코드를 입력하세요. iPhone이나 iPad 홈 화면의 KT가 묻습니다:",
     "remote.pair.link": "또는 기기에서 이 링크를 여세요:",
     "remote.pair.left": "{time} 동안 기기 한 대에만 유효합니다.",
     "remote.pair.voided": "잘못된 코드가 너무 많이 시도되어 이 코드는 더 이상 유효하지 않습니다.",
@@ -870,6 +878,8 @@ export default {
     "remote.pair.scan": "Scanne den Code mit der Kamera deines Handys.",
     "remote.pair.compare":
       "Das Handy zeigt eine Zahl. Vergleiche sie hier und erlaube dann das Handy.",
+    "remote.pair.type":
+      "Oder gib dort diesen Code ein; KT auf dem Startbildschirm eines iPhones oder iPads fragt danach:",
     "remote.pair.link": "Oder öffne diesen Link auf dem Gerät:",
     "remote.pair.left": "Noch {time} gültig, für ein Gerät.",
     "remote.pair.voided":

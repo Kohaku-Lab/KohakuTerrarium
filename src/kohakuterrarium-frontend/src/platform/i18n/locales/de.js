@@ -978,6 +978,14 @@ export default {
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
   "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
+  "chat.answerEnded": "Nicht gesendet: Die Frage ist beendet",
+  "chat.answerEndedHint":
+    "Deine Antwort wurde nicht gesendet: Die Frage endete, während KT nicht erreichbar war.",
+  "question.takeBack": "Antwort zurücknehmen",
+  "remote.silentUnsent": "Noch zu senden: {n}.",
+  "chat.awaitsLink": "wird gesendet, sobald verbunden",
+  "chat.awaitsLinkHint":
+    "KT antwortet gerade nicht. Sobald es antwortet, geht dies von selbst hinaus.",
   "chat.unsent": "nicht gesendet",
   "chat.unsentHint":
     "Diese Nachricht hat die Kreatur nicht erreicht. Sende sie oder nimm sie zurück.",

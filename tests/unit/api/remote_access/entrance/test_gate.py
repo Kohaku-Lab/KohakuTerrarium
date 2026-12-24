@@ -104,6 +104,11 @@ class TestPairing:
             "state": "gone"
         }
 
+    def test_a_code_is_typed_as_people_type(self, client, entrance):
+        code = entrance.desk.new_code()
+        typed = f" {code[:4].lower()}-{code[4:].lower()} "
+        assert "ticket" in client.post("/pair/start", json={"code": typed}).json()
+
     def test_only_a_short_json_body_of_the_own_page_counts(self, client, entrance):
         code = entrance.desk.new_code()
         as_form = client.post(

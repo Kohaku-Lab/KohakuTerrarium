@@ -329,6 +329,7 @@ def _print_wrapped(sentence: str, **values: str) -> None:
 def _print_code(code: dict[str, Any]) -> None:
     print_qr(code["link"])
     print(say("\nScan it with the phone, or open there: {url}", url=code["link"]))
+    print(say("Or enter this code there: {code}", code=code["text"]))
     print(say("The code is valid for 5 minutes and for one device."))
 
 

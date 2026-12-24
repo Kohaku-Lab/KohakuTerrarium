@@ -561,11 +561,12 @@ describe("a session while its machine is away", () => {
     expect(queue()).toEqual([])
   })
 
-  it("still refuses to send when only the connection is gone", async () => {
+  it("keeps a message here, not at the machine, when only the connection is gone", async () => {
     connect()
     last().onopen()
     last().onclose({ code: 1006, reason: "" })
-    await expect(chat.send("hello", { tab: "alice" })).rejects.toThrow("not connected")
+    await chat.send("hello", { tab: "alice" })
+    expect(queue()).toMatchObject([{ content: "hello", awaitsLink: true }])
     expect(terrariumAPI.sendInput).not.toHaveBeenCalled()
   })
 })

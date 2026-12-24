@@ -11,6 +11,10 @@
             <li>{{ t("remote.pair.scan") }}</li>
             <li>{{ t(remote.self.at_computer ? "remote.pair.compare" : "remote.pair.compareThere") }}</li>
           </ol>
+          <div>
+            <p class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("remote.pair.type") }}</p>
+            <p class="mt-1 font-mono text-3xl tracking-widest select-all text-warm-800 dark:text-warm-100" data-code>{{ code.text }}</p>
+          </div>
           <div class="kt-text-caption text-warm-500">
             <p>{{ t("remote.pair.link") }}</p>
             <p class="mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-link>{{ code.link }}</p>

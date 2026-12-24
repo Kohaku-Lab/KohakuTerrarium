@@ -13,6 +13,7 @@ import { runtimeGraphAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { serverSilent } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 /** Engine events after which the snapshot is re-read. */
@@ -199,6 +200,9 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     connect()
     refresh()
   }
+
+  // A socket that outlived a silence of the server may be dead without telling.
+  watch(serverSilent, (silent) => silent || ws?.close())
 
   // The login that a refused socket waited for is there.
   watch(

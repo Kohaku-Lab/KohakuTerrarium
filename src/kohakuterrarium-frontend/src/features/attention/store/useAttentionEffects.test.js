@@ -287,8 +287,8 @@ describe("useAttentionEffects", () => {
     vi.stubGlobal("Notification", Notification)
     const pages = new EventTarget()
     const asked = []
-    const worker = { state: "activated", postMessage: (message) => asked.push(message) }
-    Object.assign(pages, { startMessages() {}, register: async () => ({ active: worker }) })
+    const worker = { showNotification: async (title, more) => asked.push({ title, ...more }) }
+    Object.assign(pages, { register: async () => {}, ready: Promise.resolve(worker) })
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: pages })
     const wrapper = mountEffects()
     const [ada, ben] = [vi.fn(), vi.fn()]
@@ -296,7 +296,9 @@ describe("useAttentionEffects", () => {
     edgeState.listener({ kind: "told", title: "Ben", body: "Two.", open: ben })
     await vi.waitFor(() => expect(asked).toHaveLength(2))
     expect(asked[1]).toMatchObject({ title: "Ben", body: "Two." })
-    pages.dispatchEvent(new MessageEvent("message", { data: { notice: asked[1].notice } }))
+    pages.dispatchEvent(
+      new MessageEvent("message", { data: { type: "kt-notice", ...asked[1].data } }),
+    )
     expect([ada.mock.calls.length, ben.mock.calls.length]).toEqual([0, 1])
     wrapper.unmount()
     delete navigator.serviceWorker
