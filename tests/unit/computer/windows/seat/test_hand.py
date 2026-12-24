@@ -195,24 +195,6 @@ def test_text_that_had_no_effect_is_told(seat):
     assert hand.do(do="type", text="abc def", ms=0)["note"] is None
     note = hand.do(do="type", text="a琥珀\n", ms=0)["note"]["text"]
     assert "'琥珀'" in note and "clipboard" in note
-    # the last key is drawn when the first character without one is on its way
-    waiting = []
-
-    def draws_late(what):
-        waiting.append(what)
-
-    grabs = []
-
-    def late(box):
-        grabs.append(box)
-        if waiting and len(grabs) > 2:
-            takes_only_keys(waiting.pop(0))
-        return program.crop((0, 0, *box[2:]))
-
-    devices.arrives, before = draws_late, hand._eyes._grab
-    hand._eyes._grab = late
-    assert "'琥珀'" in hand.do(do="type", text="a琥珀", ms=0)["note"]["text"]
-    hand._eyes._grab = before
     # nothing listens: a caret that blinks is not text
     devices.arrives = lambda what: program.paste("black", (0, 0, 2, 20))
     note = hand.do(do="type", text="abc", ms=0)["note"]["text"]
@@ -243,3 +225,22 @@ def test_text_goes_without_keys_where_they_would_mean_something_else(seat):
     typed = [said for said in devices.said if said in ("a", "s")]
     assert typed == ["a", "s"]
     assert not [said for said in devices.said if said[0] == "key"]
+
+
+def test_keys_that_are_drawn_late_do_not_pass_for_the_text_after_them(seat):
+    hand, _, devices, _ = seat
+    program = Image.new("RGB", (600, 500), "white")
+    waiting, looks = [], []
+
+    def drawn_at_every_second_look(box):
+        looks.append(box)
+        if waiting and len(looks) % 2 == 0:
+            x = 10 * len(looks)
+            waiting.pop(0)
+            program.paste("black", (x, 0, x + 6, 9))
+        return program.crop((0, 0, *box[2:]))
+
+    hand._eyes = Eyes(devices, None, drawn_at_every_second_look)
+    devices.arrives = lambda what: isinstance(what, tuple) and waiting.append(what)
+    note = hand.do(do="type", text="ab琥珀", ms=0)["note"]
+    assert note is not None and "'琥珀'" in note["text"]
