@@ -72,7 +72,7 @@
             <KButton size="sm" variant="ghost" @click="formatExtraBody">{{ t("settings.models.format") }}</KButton>
           </template>
           <div class="p-4 flex flex-col gap-1">
-            <el-input v-model="form.extra_body" type="textarea" :autosize="{ minRows: 4, maxRows: 16 }" placeholder='{"reasoning":{"enabled":true,"effort":"high"}}' class="font-mono" data-field="extra_body" />
+            <el-input :aria-label="'extra_body'" v-model="form.extra_body" type="textarea" :autosize="{ minRows: 4, maxRows: 16 }" placeholder='{"reasoning":{"enabled":true,"effort":"high"}}' class="font-mono" data-field="extra_body" />
             <p v-if="extraBodyError" class="kt-text-caption text-coral font-mono">{{ extraBodyError }}</p>
           </div>
         </SettingsGroup>

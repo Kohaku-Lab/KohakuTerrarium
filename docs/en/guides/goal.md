@@ -30,7 +30,7 @@ and APIs in the [programmatic guide](programmatic-drive.md).
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Allow Drives with a goal on this KT, or not | Settings → **Creature runtime** → **Kinds of Drives** → `goal` | | `kt config drive set registration:goal off` |
+| Allow Drives with a goal on this KT, or not | Settings → **Behaviour** → **Advanced** → **Drives** → `goal` | | `kt config drive set registration:goal off` |
 | Take `/goal` from a creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
 | Start a Drive | `/goal <objective>` in the chat, or **Drives** → **New Drive** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
 | Pause, change or end it | **Drives** | Work | `kt drive` |

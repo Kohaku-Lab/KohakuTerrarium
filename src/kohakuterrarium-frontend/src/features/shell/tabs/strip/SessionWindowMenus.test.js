@@ -93,6 +93,7 @@ describe("rail context menu", () => {
 
   function mountRow(stubTeleport = false) {
     return mount(RailItem, {
+      attachTo: document.body,
       props: { instance: { ...instance, is_live: true, runtime_id: "graph-1" } },
       global: { stubs: { ...stubs, teleport: stubTeleport } },
     })

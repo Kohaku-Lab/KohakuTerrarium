@@ -3,13 +3,13 @@
     <div v-if="server" class="space-y-3 kt-text-body">
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.name") }}</label>
-        <el-input :model-value="server.name" size="small" disabled />
+        <el-input :aria-label="t('settings.mcp.name')" :model-value="server.name" size="small" disabled />
         <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.nameImmutable") }}</p>
       </div>
 
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.transport") }}</label>
-        <el-select v-model="form.transport" size="small" class="w-full">
+        <el-select :aria-label="t('settings.mcp.transport')" v-model="form.transport" size="small" class="w-full">
           <el-option v-for="option in transportOptions" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
         </el-select>
         <p class="kt-text-caption text-warm-400 mt-1" data-test="mcp-transport-hint">{{ t(transportOption(form.transport).hintKey) }}</p>
@@ -18,16 +18,16 @@
       <template v-if="form.transport === 'stdio'">
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.command") }}</label>
-          <el-input v-model="form.command" size="small" placeholder="npx" />
+          <el-input :aria-label="t('settings.mcp.command')" v-model="form.command" size="small" placeholder="npx" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.args") }}</label>
-          <el-input v-model="form.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
+          <el-input :aria-label="t('settings.mcp.args')" v-model="form.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
           <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.argsHint") }}</p>
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.env") }}</label>
-          <el-input v-model="form.envStr" size="small" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" placeholder="KEY=value" />
+          <el-input :aria-label="t('settings.mcp.env')" v-model="form.envStr" size="small" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" placeholder="KEY=value" />
           <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.envHint") }}</p>
         </div>
       </template>
@@ -35,18 +35,18 @@
       <template v-else>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.url") }}</label>
-          <el-input v-model="form.url" size="small" placeholder="https://mcp.example.com/mcp" data-test="mcp-url" />
+          <el-input :aria-label="t('settings.mcp.url')" v-model="form.url" size="small" placeholder="https://mcp.example.com/mcp" data-test="mcp-url" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.headers") }}</label>
-          <el-input v-model="form.headersStr" size="small" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" placeholder="Authorization: Bearer ..." />
+          <el-input :aria-label="t('settings.mcp.headers')" v-model="form.headersStr" size="small" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" placeholder="Authorization: Bearer ..." />
           <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.headersHint") }}</p>
         </div>
       </template>
 
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.connectTimeout") }}</label>
-        <el-input-number v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
+        <el-input-number :aria-label="t('settings.mcp.connectTimeout')" v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
       </div>
 
       <!-- Test connection block -->

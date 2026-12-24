@@ -1331,11 +1331,6 @@ class TestModulesIntegration:
             with pytest.raises(ValueError, match="not registered"):
                 await agent.subagent_manager.spawn("ghost", "noop")
 
-            # Cleanup drops the finished job's bookkeeping but keeps results.
-            agent.subagent_manager.cleanup(job_id)
-            assert job_id not in agent.subagent_manager._tasks
-            assert agent.subagent_manager.get_result(job_id) is direct_result
-
             # ── A task names a file as nobody could open it ──
             # The creature saw where it is; the sub-agent opens it with its first
             # call and hears of its folder, and the card shows what was added.

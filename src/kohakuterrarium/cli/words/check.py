@@ -267,12 +267,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "열려 있는 것: 없음",
         "Was offen ist: nichts",
     ),
-    "The KohakuTerrarium at port {port} did not say what it leaves open: look in its Settings, under Check.": (
-        "連接埠 {port} 上的 KohakuTerrarium 沒有說它開放了什麼：請看它的設定裡的「檢查」。",
-        "端口 {port} 上的 KohakuTerrarium 没有说它开放了什么：请看它的设置里的“检查”。",
-        "ポート {port} の KohakuTerrarium は、何が開いているかを答えませんでした。設定の「チェック」をご覧ください。",
-        "포트 {port}의 KohakuTerrarium이 무엇이 열려 있는지 답하지 않았습니다. 그 설정의 '점검'을 보세요.",
-        "Das KohakuTerrarium an Port {port} hat nicht gesagt, was bei ihm offen ist: sieh in seinen Einstellungen unter „Prüfen“ nach.",
+    "The KohakuTerrarium at port {port} did not say what it leaves open: look in its Settings, under Security check.": (
+        "連接埠 {port} 上的 KohakuTerrarium 沒有說它開放了什麼：請看它的設定裡的「安全檢查」。",
+        "端口 {port} 上的 KohakuTerrarium 没有说它开放了什么：请看它的设置里的“安全检查”。",
+        "ポート {port} の KohakuTerrarium は、何が開いているかを答えませんでした。設定の「セキュリティチェック」をご覧ください。",
+        "포트 {port}의 KohakuTerrarium이 무엇이 열려 있는지 답하지 않았습니다. 그 설정의 '보안 점검'을 보세요.",
+        "Das KohakuTerrarium an Port {port} hat nicht gesagt, was bei ihm offen ist: sieh in seinen Einstellungen unter „Sicherheitscheck“ nach.",
     ),
     "No answer from the machine {name}.": (
         "機器 {name} 沒有回應。",

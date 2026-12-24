@@ -45,7 +45,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "reach.page_refused": (
         "Refused: requests of the website {page} ({count})",
         "It is the website that was refused last since KohakuTerrarium started. If it is "
-        "yours, allow it with a code under Use from outside.",
+        "yours, allow it with a code under Phone and remote.",
     ),
     "settings.unread": (
         "Settings with a value that KohakuTerrarium does not know",
