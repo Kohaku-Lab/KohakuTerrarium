@@ -159,8 +159,12 @@ def read_manifest(version_root: Path) -> dict:
 
 
 def runs_here(version_root: Path) -> bool:
-    """Whether a release was built for this Python, or does not say for which."""
-    return read_manifest(version_root).get("py_abi") in (None, current_py_abi_tag())
+    """Whether a release is there and for this Python, or does not say for which."""
+    abi = read_manifest(version_root).get("py_abi")
+    return site_packages_dir(version_root).is_dir() and abi in (
+        None,
+        current_py_abi_tag(),
+    )
 
 
 def runnable_versions() -> list[ActivePointer]:
