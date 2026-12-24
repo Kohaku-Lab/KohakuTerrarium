@@ -23,8 +23,14 @@ const isAnswer = (kept) => !!kept?.tab && typeof kept.answer?.repliedActionId ==
 
 /** What names the answers of a question, without the things it shows. */
 function specOf({ payload = {} }) {
-  const { tool, always, subagent, options = [] } = payload
-  return { tool, always, subagent, options: options.map(({ id, label }) => ({ id, label })) }
+  const { tool, always, subagent, question_id, options = [] } = payload
+  return {
+    tool,
+    always,
+    subagent,
+    question_id,
+    options: options.map(({ id, label }) => ({ id, label })),
+  }
 }
 
 function showAnswer(message, { repliedActionId, repliedValues }, { given, waits }) {
@@ -136,7 +142,7 @@ export const answerActions = {
     const lang = useLocaleStore().current || "en"
     useNotificationsStore().push({
       level: "warn",
-      title: translate(lang, "chat.answerEndedHint"),
+      title: translate(lang, "chat.answerEnded"),
       body: entry.answer.about,
       timeoutMs: 8000,
     })

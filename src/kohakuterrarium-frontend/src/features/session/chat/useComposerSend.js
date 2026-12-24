@@ -73,13 +73,19 @@ export function useComposerSend({
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
   const ownerKey = () => chat.creatureIdsByTab?.[tabKey.value] || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
-  // What was typed while the session was still loading goes on in the conversation that opens.
+  // What was typed while the session was still loading goes on in the conversation that opens,
+  // and is sent there when Send was pressed already.
+  let sendOnceOpen = false
   function restoreDraft([key, session], [before, sessionBefore] = []) {
     const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
     const saved = (key && readLocalPref(key)) || ""
     inputText.value = saved && early ? `${saved}\n${early}` : saved || early
     if (early) persistDraft()
     nextTick(() => composerEl.value?.resize?.())
+    if (!key || !sendOnceOpen) return
+    sendOnceOpen = false
+    // An older draft that comes back is looked at first.
+    if (early && !saved) void nextTick(send)
   }
   function persistDraft() {
     const key = draftKey()
@@ -284,6 +290,10 @@ export function useComposerSend({
     }
     try {
       const sendTab = tabKey.value
+      if (!sendTab && !chat._instanceId) {
+        sendOnceOpen = true
+        return
+      }
       if (!sendTab) {
         ElMessage.error(v2t("composer.noTab"))
         return

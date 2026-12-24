@@ -80,11 +80,16 @@ def test_a_question_answered_in_the_lift(tmp_path, browser):
             has_touch=True,
             is_mobile=True,
         )
-        page = context.new_page()
-        page.clock.install()
-        page.add_init_script(ANDROID)
         errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def open_page():
+            new = context.new_page()
+            new.clock.install()
+            new.add_init_script(ANDROID)
+            new.on("pageerror", lambda error: errors.append(str(error)))
+            return new
+
+        page = open_page()
 
         def part(name: str):
             return page.locator(f'[data-test="{name}"]:visible').first
@@ -161,11 +166,15 @@ def test_a_question_answered_in_the_lift(tmp_path, browser):
             part("server-silent-unsent").wait_for(timeout=SHOWN)
 
         def open_again() -> None:
-            page.goto("about:blank")
+            nonlocal page
+            page.close()
             lift.come_back()
+            page = open_page()
+            page.set_viewport_size(computer)
             page.goto(f"{lift.url}/?open=session/{session}")
 
-        page.set_viewport_size({"width": 1280, "height": 800})
+        computer = {"width": 1280, "height": 800}
+        page.set_viewport_size(computer)
         say("Paint the fence")
         answer_in_the_lift("Blue")
         assert part("question-unsent").count() == 1

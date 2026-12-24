@@ -1,6 +1,6 @@
 <template>
   <div v-for="answer in answers" :key="answer.id" class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" data-test="answer-out">
-    <span class="i-carbon-time text-amber/60 shrink-0" />
+    <span class="text-amber/60 shrink-0" :class="answer.ended ? 'i-carbon-warning-alt' : 'i-carbon-time'" />
     <span class="flex-1 min-w-0 truncate text-warm-600 dark:text-warm-400"
       ><b v-if="answer.said" class="font-medium text-warm-800 dark:text-warm-100">{{ answer.said }}</b
       >{{ answer.said && answer.about ? ` · ${answer.about}` : answer.about }}</span
@@ -15,7 +15,7 @@
 import { computed } from "vue"
 
 import { answerLine } from "@/features/chat/widgets/legacy/legacyShared"
-import { endOf } from "@/features/questions/model"
+import { endOf, isAsked } from "@/features/questions/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -39,7 +39,7 @@ const answers = computed(() =>
     id,
     about,
     ended,
-    said: answerLine({ spec, resolution }, t) || endOf(spec, resolution, t),
+    said: isAsked({ payload: spec }) ? endOf(spec, resolution, t) : answerLine({ spec, resolution }, t),
   })),
 )
 </script>

@@ -1,7 +1,7 @@
 <template>
   <button v-if="ending && !unfolded" type="button" class="kt-question-line kt-v2-line" :title="t('chat.widget.expand')" data-test="question-line" @click="unfolded = true">
     <span class="shrink-0" :class="mark" />
-    <span class="min-w-0 truncate">{{ spec.title }}</span>
+    <span class="min-w-0 max-w-1/2 truncate">{{ spec.title }}</span>
     <span class="min-w-0 flex-1 truncate text-warm-800 dark:text-warm-100" data-test="question-end">→ {{ ending }}</span>
     <span v-if="resolution.waits" class="shrink-0 kt-text-caption text-warm-500" data-test="question-unsent">{{ t("chat.awaitsLink") }}</span>
     <span class="i-carbon-chevron-down shrink-0" />
