@@ -22,10 +22,10 @@ from kohakuterrarium.session.history.assistant import (
     replay_assistant_event,
 )
 from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-exported
+    GrowingSelection,
     InvalidBranchViewError,
     _coerce_branch_view,
     _coerce_path,
-    _path_matches,
     index_parent_paths,
     recorded_branch_path,
     resolve_branch_view_strict,
@@ -62,12 +62,11 @@ def resolve_selected_branches(
             bucket.append((path, bi))
 
     selected: dict[int, int] = {}
+    selection = GrowingSelection(selected)
     override = dict(branch_view or {})
     for ti in sorted(branches_by_turn.keys()):
         candidates = [
-            (path, bi)
-            for path, bi in branches_by_turn[ti]
-            if _path_matches(path, selected)
+            (path, bi) for path, bi in branches_by_turn[ti] if selection.allows(path)
         ]
         if not candidates:
             continue

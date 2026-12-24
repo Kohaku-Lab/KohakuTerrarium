@@ -1379,10 +1379,22 @@ class TestStudioIntegration:
 
             # A session the user stopped comes back running when resumed; a
             # creature stopped on its own inside it stays stopped.
-            steps = []
-            with progress_sink(lambda *step: steps.append(step[0])):
-                back = await studio.persistence.resume(gone_path)
-            assert steps == ["opening", "loading"]
+            # Two who resume it get the one session, and both hear how far it is.
+            async def resumed_by(steps):
+                with progress_sink(lambda *step: steps.append(step)):
+                    return await studio.persistence.resume(gone_path)
+
+            heard = ([], [])
+            back, same = await asyncio.gather(*map(resumed_by, heard))
+            assert back.session_id == same.session_id
+            for steps in heard:
+                assert list(dict.fromkeys(step[0] for step in steps)) == [
+                    "opening",
+                    "loading",
+                ]
+                counts = [done for _, done, _ in steps if done is not None]
+                assert counts == sorted(set(counts))
+                assert len(counts) > 1 and counts[-1] == steps[-1][2]
             back_cid = back.creatures[0]["creature_id"]
             assert studio.engine.get_creature(back_cid).is_running is True
             await studio.service.stop_creature(back_cid)

@@ -1,6 +1,7 @@
 """Branch paths and strict branch-view resolution over recorded session events."""
 
 from itertools import chain
+from operator import is_
 from typing import Any, Iterable
 
 
@@ -14,6 +15,18 @@ def _plain_pairs(raw: Any) -> tuple[tuple[int, int], ...] | None:
     ):
         return tuple(map(tuple, raw))
     return None
+
+
+def _extend_path(raw: Any, known: Any, path: tuple) -> tuple | None:
+    """``raw`` as pairs when it goes on from the very pairs of ``known``, else None.
+
+    ``path`` is what ``known`` stands for.
+    """
+    start = len(known)
+    if type(raw) is not list or len(raw) <= start or not all(map(is_, known, raw)):
+        return None
+    added = _plain_pairs(raw[start:])
+    return None if added is None else path + added
 
 
 def _coerce_path(raw: Any) -> tuple[tuple[int, int], ...]:
@@ -51,6 +64,8 @@ def index_parent_paths(
     shared: dict[tuple, tuple] = {}
     coerced: dict[int, tuple] = {}
     legacy: dict[int, tuple] = {}
+    # The explicit path normalized last, as recorded and as pairs.
+    known: tuple[list, tuple] | None = None
     latest_cached_turn: int | None = None
     canonical = True
     for evt in events_list:
@@ -65,9 +80,15 @@ def index_parent_paths(
         raw = evt.get("parent_branch_path")
         # Readers hand equal paths out as one list, so each is normalized once.
         explicit = coerced.get(id(raw)) if raw else ()
+        if explicit is None and known is not None:
+            explicit = _extend_path(raw, *known)
+            if explicit is not None:
+                coerced[id(raw)] = explicit
+                known = (raw, explicit)
         if explicit is None:
             explicit = _plain_pairs(raw)
             plain = explicit is not None
+            known = (raw, explicit) if plain else None
             if explicit is None:
                 explicit = _coerce_path(raw)
                 plain = all(type(t) is int and type(b) is int for t, b in explicit)
@@ -109,19 +130,33 @@ def index_parent_paths(
     return paths
 
 
-def _path_matches(
-    parent_path: tuple[tuple[int, int], ...],
-    selected: dict[int, int],
-) -> bool:
-    """Return whether a parent path is compatible with selected branches.
+class GrowingSelection:
+    """Compares parent paths with branches that are selected turn by turn.
 
-    Path turns absent from ``selected`` remain unconstrained until resolution
-    reaches them.
+    A turn in ``selected`` keeps its branch; one that is absent does not
+    constrain a path yet.
     """
-    for t, b in parent_path:
-        if t in selected and selected[t] != b:
-            return False
-    return True
+
+    def __init__(self, selected: dict[int, int]) -> None:
+        self._selected = selected
+        # A path that agrees and whose every turn is selected.
+        self._agreed: tuple[tuple[int, int], ...] = ()
+
+    def allows(self, parent_path: tuple[tuple[int, int], ...]) -> bool:
+        """Whether ``parent_path`` is compatible with what is selected so far."""
+        selected = self._selected
+        start = len(self._agreed)
+        if parent_path[:start] != self._agreed:
+            start = 0
+        settled = True
+        for t, b in parent_path[start:]:
+            if t not in selected:
+                settled = False
+            elif selected[t] != b:
+                return False
+        if settled:
+            self._agreed = parent_path
+        return True
 
 
 class InvalidBranchViewError(ValueError):
@@ -247,6 +282,7 @@ def resolve_branch_view_strict(
                 pending.append(parent_pair)
 
     selected = dict(constraints)
+    selection = GrowingSelection(selected)
     for turn_index in sorted(candidates):
         required = selected.get(turn_index)
         if (turn_index, required) in userless:
@@ -254,8 +290,7 @@ def resolve_branch_view_strict(
         compatible = [
             branch_id
             for path, branch_id in candidates[turn_index]
-            if _path_matches(path, selected)
-            and (required is None or branch_id == required)
+            if selection.allows(path) and (required is None or branch_id == required)
         ]
         if required is not None and not compatible:
             raise InvalidBranchViewError(

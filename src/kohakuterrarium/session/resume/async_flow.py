@@ -36,6 +36,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
     open_owned_store,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import reporter
 
 logger = get_logger(__name__)
 
@@ -150,6 +151,7 @@ async def resume_agent_async(
             store,
             missing_images,
             confirmation=image_repair_confirmation,
+            progress=reporter(),
         )
         return await _resume_agent_from_open_store_async(
             store,

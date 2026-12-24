@@ -50,6 +50,7 @@ from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperation
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import progress_sink
 
 logger = get_logger(__name__)
 
@@ -627,8 +628,12 @@ async def _resume_job(
     local: Path,
     body: dict[str, Any],
 ) -> dict[str, Any]:
+    def report(phase: str, done: int | None, total: int | None) -> None:
+        progress(phase=phase, done=done, total=total)
+
     try:
-        return await adapter._answered("resume", adapter._adopt(local, body))
+        with progress_sink(report):
+            return await adapter._answered("resume", adapter._adopt(local, body))
     finally:
         adapter._resuming.pop(body.get("resume_token"), None)
 

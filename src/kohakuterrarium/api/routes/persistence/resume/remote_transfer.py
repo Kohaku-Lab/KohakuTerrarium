@@ -18,7 +18,8 @@ from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
-from kohakuterrarium.terrarium.service.node.calls import NodeLink, finish_job
+from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
+from kohakuterrarium.terrarium.service.node.jobs import job_result
 
 # After this the worker gets no more logins for a resume that still runs.
 LONGEST_RESUME_SECONDS = 3600.0
@@ -47,7 +48,7 @@ async def _resume_on_worker(
         if not isinstance(answer, dict) or "job" not in answer:
             return answer
         link = NodeLink(host, on_node)
-        return await finish_job(link, link.named(answer["job"]))
+        return job_result(await hear_job(link, link.named(answer["job"])))
     finally:
         building.close()
 

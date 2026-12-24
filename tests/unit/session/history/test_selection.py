@@ -34,7 +34,7 @@ def _baseline(events, *, branch_view=None, parent_paths=None):
         if path:
             bound = min(turn, max(t for t, _ in path) + 1)
             prefix = {t: selected[t] for t in turns[: bisect.bisect_left(turns, bound)]}
-            if not history._path_matches(path, prefix):
+            if any(prefix.get(t, b) != b for t, b in path):
                 continue
         live.add(event_id)
     return live
@@ -66,13 +66,13 @@ def test_repeated_path_full_check_budget(monkeypatch, size, compatible):
     paths = history.index_parent_paths(events)
     expected = _baseline(events, parent_paths=paths)
     checks = 0
-    original = history._path_matches
+    original = history.GrowingSelection.allows
 
-    def counted(candidate, selected):
+    def counted(self, candidate):
         nonlocal checks
         if candidate == path:
             checks += 1
-        return original(candidate, selected)
+        return original(self, candidate)
 
     original_direct = history_selection.SelectionCompatibility._path_conflict
 
@@ -82,7 +82,7 @@ def test_repeated_path_full_check_budget(monkeypatch, size, compatible):
             checks += 1
         return original_direct(self, candidate)
 
-    monkeypatch.setattr(history, "_path_matches", counted)
+    monkeypatch.setattr(history.GrowingSelection, "allows", counted)
     monkeypatch.setattr(
         history_selection.SelectionCompatibility, "_path_conflict", counted_direct
     )
