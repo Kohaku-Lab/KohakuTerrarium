@@ -29,11 +29,11 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 delete_pearl_of = deferred(
-    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_of"
+    "kohakuterrarium.studio.sessions.pearls.deletion:delete_pearl_of"
 )
 
 delete_pearl_there = deferred(
-    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_there"
+    "kohakuterrarium.studio.sessions.pearls.deletion:delete_pearl_there"
 )
 
 logger = get_logger(__name__)
