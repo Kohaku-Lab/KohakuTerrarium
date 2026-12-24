@@ -50,6 +50,7 @@ import { besideEditor } from "@/platform/hosts/besideEditor"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { markDirectOpen } from "@/features/settings/store/settingsNav"
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
+import { provideLookByName } from "@/features/looks/figure/lookByName"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
@@ -307,6 +308,8 @@ export function createSessionV2({
 
 export function provideSessionV2(ctx) {
   provide(KEY, ctx)
+  const creatures = () => ctx.instance.value?.creatures || []
+  provideLookByName((name) => creatures().find((one) => one.name === name)?.look || "")
   return ctx
 }
 
