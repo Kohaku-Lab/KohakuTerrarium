@@ -10,7 +10,7 @@ from kohakuterrarium.core.channel import plain_text, short_id
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
+from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.point.point import look_at_page
@@ -20,6 +20,7 @@ from kohakuterrarium.studio.manage.targets import (
     running,
     saved_file,
     session_name,
+    session_path,
     split_address,
 )
 from kohakuterrarium.studio.persistence.projects import session_scope
@@ -35,7 +36,7 @@ EXCHANGE = 1500
 
 
 async def look(
-    service: Any, reach: Reach, caller: Caller, args: dict[str, Any]
+    service: Any, reach: Reach, caller: Caller, book: Book, args: dict[str, Any]
 ) -> Outcome:
     """List or read what the arguments name."""
     at = str(args.get("at") or "").strip()
@@ -65,7 +66,7 @@ async def look(
         count = max(1, min(int(args.get("last") or 10), 20))
         return Outcome(await _channel(service, reach, session, rest[1:], count))
     if session_id is not None:
-        return Outcome(_session(service, session_id, rest, last))
+        return Outcome(_session(service, book, session_id, rest, last))
     path = await saved_file(reach, session)
     if path is not None:
         return Outcome(await asyncio.to_thread(_file, path, rest, last))
@@ -147,7 +148,7 @@ def _approval(question: Question, session: str) -> str:
     return f"{who} waits for approval of {question.tool}{about}"
 
 
-def _session(service: Any, session_id: str, rest: str, last: int) -> str:
+def _session(service: Any, book: Book, session_id: str, rest: str, last: int) -> str:
     creatures = members(service, session_id)
     graph = as_engine(service).get_graph(session_id)
     channels = ", ".join(f"#{name}" for name in sorted(graph.channels))
@@ -162,6 +163,7 @@ def _session(service: Any, session_id: str, rest: str, last: int) -> str:
     for creature in wanted:
         lines.append(f"\n{creature.name}: {creature_state(creature)}")
         lines += _exchange_lines(live_exchanges(creature, last))
+    book.saw(session_path(service, session_id), [c.name for c in wanted])
     return "\n".join(lines)
 
 

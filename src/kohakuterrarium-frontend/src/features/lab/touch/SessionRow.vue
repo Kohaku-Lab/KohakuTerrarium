@@ -49,7 +49,7 @@ const props = defineProps({
 const emit = defineEmits(["open", "more"])
 
 const { t } = useI18n()
-const name = computed(() => props.row?.title || props.digest?.title || props.row?.config_name || props.session.name)
+const name = computed(() => props.session.name)
 const waits = computed(() => props.asks.map((ask) => ask.who))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))

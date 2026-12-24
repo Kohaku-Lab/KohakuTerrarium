@@ -150,7 +150,9 @@ class ToolRuntime(ToolCatalog):
         self._handles = {}
         self._running = False
         self._closed = False
-        self._calls: set[asyncio.Task] = set()
+        self._calls: dict[asyncio.Task, str] = {}
+        # Who asked for each job that is not over.
+        self._callers: dict[str, str] = {}
         self._close_task: asyncio.Task[None] | None = None
         self._delegation_closed = False
         self.delegation = DelegationRuntime(
@@ -231,18 +233,31 @@ class ToolRuntime(ToolCatalog):
             raise errors[0]
 
     async def call(
-        self, name: str, args: dict[str, Any]
+        self, name: str, args: dict[str, Any], *, caller: str = ""
     ) -> JobResult | PromotionResult:
+        """Run a tool; ``caller`` says who asked, where several clients are told apart."""
         if not self._running:
             raise RuntimeError("Tool runtime is not running")
         task = asyncio.current_task()
-        self._calls.add(task)
+        self._calls[task] = caller
         try:
-            return await self._call(name, args)
+            return await self._call(name, args, caller)
         finally:
-            self._calls.discard(task)
+            self._calls.pop(task, None)
 
-    async def _call(self, name, args):
+    async def end_caller(self, caller: str) -> None:
+        """End the calls and the jobs of one caller, and wait until they are over."""
+        calls = [task for task, by in self._calls.items() if by == caller]
+        for task in calls:
+            task.cancel()
+        await asyncio.gather(*calls, return_exceptions=True)
+        jobs = [job_id for job_id, by in self._callers.items() if by == caller]
+        tasks = [self._handles[job_id].task for job_id in jobs]
+        for job_id in jobs:
+            await self.executor.cancel(job_id)
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _call(self, name, args, caller):
         if name not in self.registry.list_tools():
             raise ValueError(f"Unknown tool: {name}")
         event = ToolCallEvent(name=name, args=dict(args))
@@ -258,11 +273,15 @@ class ToolRuntime(ToolCatalog):
         run_background = event.args.pop("run_in_background", False)
         job_id, task, direct = await start_tool_task(self.executor, event)
         handle = tool_background_handle(task, job_id, direct, run_background)
-        self._handles[job_id] = handle
-        task.add_done_callback(lambda _: self._handles.pop(job_id, None))
+        self._handles[job_id], self._callers[job_id] = handle, caller
+        task.add_done_callback(lambda _: self._over(job_id))
         # No Controller completion delivery: all exported tools are DIRECT, and
         # promotion reuses that same job. Clients explicitly query retained results.
         return await handle.wait()
+
+    def _over(self, job_id: str) -> None:
+        self._handles.pop(job_id, None)
+        self._callers.pop(job_id, None)
 
     def job(self, job_id: str) -> dict[str, Any]:
         status = self.executor.get_status(job_id)

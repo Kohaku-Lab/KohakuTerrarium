@@ -15,7 +15,7 @@
         </label>
       </div>
 
-      <button type="button" :class="[ROW, isGoal ? '' : 'mt-3', 'text-warm-600 dark:text-warm-400']" :aria-expanded="more" data-test="drive-more" @click="more = !more"><span class="i-carbon-chevron-right w-5 shrink-0 transition-transform" :class="{ 'rotate-90': more }" />{{ t("touch.drive.more") }}</button>
+      <button type="button" :class="[ROW, isGoal ? '' : 'mt-3', '!text-warm-600 dark:!text-warm-400']" :aria-expanded="more" data-test="drive-more" @click="more = !more"><span class="i-carbon-chevron-right w-5 shrink-0 transition-transform" :class="{ 'rotate-90': more }" />{{ t("touch.drive.more") }}</button>
       <template v-if="more && isGoal">
         <label :class="LABEL" :for="`${uid}-criteria`">{{ words.t("edit.criteria") }}</label>
         <textarea :id="`${uid}-criteria`" v-model="form.criteria" rows="2" :class="FIELD" data-test="drive-criteria" />
@@ -27,7 +27,7 @@
       </template>
       <template v-else-if="more">
         <label :class="LABEL" :for="`${uid}-spec`">{{ words.t("edit.spec") }}</label>
-        <textarea :id="`${uid}-spec`" v-model="form.spec" rows="5" autocapitalize="off" autocorrect="off" spellcheck="false" :class="[FIELD, 'font-mono']" data-test="drive-spec" />
+        <textarea :id="`${uid}-spec`" v-model="form.spec" rows="5" autocapitalize="off" autocorrect="off" spellcheck="false" :class="[FIELD, '!font-mono']" data-test="drive-spec" />
         <p v-if="badSpec" class="px-4 pt-1 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ words.t("edit.invalidJson", { label: words.t("section.spec") }) }}</p>
       </template>
 

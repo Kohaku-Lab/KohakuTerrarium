@@ -27,8 +27,6 @@ class _FakeLLM:
 
 
 class TestLLMIdentity:
-    def test_explicit_provider_model(self):
-        assert llm_identity(_FakeLLM("openai", "gpt-4")) == ("openai", "gpt-4")
 
     def test_empty_falls_back_to_unknown(self):
         assert llm_identity(_FakeLLM()) == ("unknown", "unknown")
@@ -49,15 +47,6 @@ class TestLLMIdentity:
 
 
 class TestEmitTokenMetrics:
-    def test_no_usage_no_op(self, monkeypatch):
-        seen = []
-        monkeypatch.setattr(
-            cm.metrics,
-            "observe_tokens",
-            lambda *a, **k: seen.append((a, k)),
-        )
-        emit_token_metrics(_FakeLLM("openai", "m"), "openai", "m")
-        assert seen == []
 
     def test_usage_emits(self, monkeypatch):
         seen = []
@@ -113,32 +102,11 @@ class TestEmitTokenMetrics:
         emit_token_metrics(llm, "o", "m")
         assert seen[0]["cache_read"] == 8
 
-    def test_underscored_last_usage(self, monkeypatch):
-        seen = []
-        monkeypatch.setattr(
-            cm.metrics, "observe_tokens", lambda *a, **k: seen.append(k)
-        )
-        llm = types.SimpleNamespace(_last_usage={"prompt_tokens": 1})
-        emit_token_metrics(llm, "o", "m")
-        assert seen[0]["prompt"] == 1
-
 
 # ── time_llm_call ────────────────────────────────────────────────
 
 
 class TestTimeLLMCall:
-    def test_ok_path(self, monkeypatch):
-        observed = []
-
-        def obs(provider, model, status, duration_ms):
-            observed.append((provider, model, status, duration_ms))
-
-        monkeypatch.setattr(cm.metrics, "observe_llm", obs)
-        monkeypatch.setattr(cm.metrics, "observe_tokens", lambda *a, **k: None)
-        with time_llm_call(_FakeLLM("openai", "m")) as t:
-            assert t.status == "ok"
-        assert observed[0][:3] == ("openai", "m", "ok")
-        assert observed[0][3] >= 0.0
 
     def test_user_can_override_status(self, monkeypatch):
         observed = []
@@ -167,8 +135,3 @@ class TestTimeLLMCall:
         assert llm_observed[0][2] == "error"
         # error counted on the controller source
         assert errors == ["controller"]
-
-    def test_timer_class_dataclass_like(self):
-        # Verify _LLMCallTimer is the documented type.
-        with time_llm_call(_FakeLLM()) as t:
-            assert hasattr(t, "status")

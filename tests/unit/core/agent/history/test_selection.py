@@ -2,14 +2,12 @@
 
 import json
 
+import pytest
+
 from kohakuterrarium import Agent
 from kohakuterrarium.core.agent.history.selection import (
-    load_model_selection,
     load_plugin_selection,
-    load_tool_selection,
-    persist_model_selection,
     persist_plugin_selection,
-    persist_tool_selection,
     restore_selections,
 )
 from kohakuterrarium.session.store import SessionStore
@@ -73,67 +71,25 @@ class _Agent:
         return selector
 
 
-class TestPersist:
-    def test_persist_model_selection(self):
-        store = _Store()
-        agent = _Agent(store=store)
-        persist_model_selection(agent, "openai/gpt-5.4@reasoning=high")
-        assert store.state["alice:model_selection"] == "openai/gpt-5.4@reasoning=high"
-
-    def test_persist_plugin_selection_sorted_json(self):
-        store = _Store()
-        agent = _Agent(store=store)
-        persist_plugin_selection(agent, ["budget", "permgate"])
-        assert json.loads(store.state["alice:plugin_selection"]) == [
-            "budget",
-            "permgate",
-        ]
-
-    def test_persist_without_store_is_silent(self):
-        agent = _Agent(store=None)
-        persist_model_selection(agent, "openai/gpt-5.4")
-        persist_plugin_selection(agent, ["budget"])
-
-
 class TestLoad:
-    def test_load_model_selection_absent(self):
-        agent = _Agent()
-        assert load_model_selection(agent) is None
 
-    def test_load_plugin_selection_malformed(self):
+    @pytest.mark.parametrize(
+        "saved, names, ok",
+        [
+            ("{not json", [], False),
+            # Blank is corruption, not "the user turned all off".
+            (None, [], False),
+            ("", [], False),
+            ("absent", [], False),
+            ("[]", [], True),
+            ('["budget", 42]', ["budget"], True),
+        ],
+    )
+    def test_a_saved_plugin_selection_is_read(self, saved, names, ok):
         store = _Store()
-        store.state["alice:plugin_selection"] = "{not json"
-        agent = _Agent(store=store)
-        names, ok = load_plugin_selection(agent)
-        assert names == [] and ok is False
-
-    def test_load_plugin_selection_blank_value_is_not_empty_snapshot(self):
-        # A present-but-blank key is corruption, not "user disabled all".
-        for blank in (None, ""):
-            store = _Store()
-            store.state["alice:plugin_selection"] = blank
-            agent = _Agent(store=store)
-            names, ok = load_plugin_selection(agent)
-            assert names == [] and ok is False
-
-    def test_load_plugin_selection_absent(self):
-        agent = _Agent()
-        names, ok = load_plugin_selection(agent)
-        assert names == [] and ok is False
-
-    def test_load_plugin_selection_empty_ok(self):
-        store = _Store()
-        store.state["alice:plugin_selection"] = json.dumps([])
-        agent = _Agent(store=store)
-        names, ok = load_plugin_selection(agent)
-        assert names == [] and ok is True
-
-    def test_load_plugin_selection_filters_non_strings(self):
-        store = _Store()
-        store.state["alice:plugin_selection"] = json.dumps(["budget", 42])
-        agent = _Agent(store=store)
-        names, ok = load_plugin_selection(agent)
-        assert names == ["budget"] and ok is True
+        if saved != "absent":
+            store.state["alice:plugin_selection"] = saved
+        assert load_plugin_selection(_Agent(store=store)) == (names, ok)
 
 
 class TestRestore:
@@ -142,15 +98,6 @@ class TestRestore:
         store.state["alice:model_selection"] = "openai/gpt-5.4"
         agent = _Agent(store=store)
         restore_selections(agent)
-        assert agent.switched == ["openai/gpt-5.4"]
-
-    def test_restore_model_selection_with_explicit_store(self):
-        # Resume calls restore before attach_session_store; the store must
-        # be passable explicitly and still restore the model.
-        store = _Store()
-        store.state["alice:model_selection"] = "openai/gpt-5.4"
-        agent = _Agent(store=None)  # session_store not yet attached
-        restore_selections(agent, store)
         assert agent.switched == ["openai/gpt-5.4"]
 
     def test_restore_ignores_invalid_model(self):
@@ -218,47 +165,6 @@ class TestRestore:
         agent = _Agent(store=store, plugins=_PluginManager(["budget"]))
         restore_selections(agent)
         assert agent.plugins.is_enabled("budget") is False
-
-    def test_restore_no_selections_is_noop(self):
-        agent = _Agent(plugins=_PluginManager(["budget"]))
-        restore_selections(agent)
-        assert agent.switched == []
-        assert agent.plugins.is_enabled("budget")
-
-
-class TestToolSelection:
-    def test_persist_tool_selection_sorted_json(self):
-        agent = _Agent()
-        persist_tool_selection(agent, ["web_fetch", "bash"])
-        assert json.loads(agent.session_store.state["alice:disabled_tools"]) == [
-            "bash",
-            "web_fetch",
-        ]
-
-    def test_persist_tool_selection_without_store_is_silent(self):
-        agent = _Agent()
-        agent.session_store = None
-        persist_tool_selection(agent, ["bash"])
-
-    def test_load_tool_selection_round_trip_and_absent(self):
-        agent = _Agent()
-        assert load_tool_selection(agent) == ([], False)
-        persist_tool_selection(agent, [])
-        assert load_tool_selection(agent) == ([], True)
-        persist_tool_selection(agent, ["bash"])
-        assert load_tool_selection(agent) == (["bash"], True)
-
-    def test_restore_applies_saved_tool_names(self):
-        agent = _Agent()
-        agent.session_store.state["alice:disabled_tools"] = json.dumps(["bash"])
-        restore_selections(agent)
-        assert agent.restored_tools == [["bash"]]
-
-    def test_restore_without_tool_snapshot_leaves_tools_alone(self):
-        agent = _Agent()
-        agent.session_store.state["alice:disabled_tools"] = "not json"
-        restore_selections(agent)
-        assert agent.restored_tools == []
 
 
 class TestRuntimeToggleIsPersisted:

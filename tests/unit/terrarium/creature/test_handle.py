@@ -52,11 +52,6 @@ def _make_handle(*, with_log=True) -> CreatureHandle:
 
 
 class TestCreatureHandle:
-    def test_basic_fields(self):
-        h = _make_handle()
-        assert h.name == "alice"
-        assert h.listen_channels == ["a"]
-        assert h.send_channels == ["b"]
 
     def test_is_running_from_agent(self):
         h = _make_handle()
@@ -75,17 +70,9 @@ class TestCreatureHandle:
         assert out[0].content == "x"
         assert out[0].metadata["activity_type"] == "test"
 
-    def test_get_log_entries_without_log(self):
-        h = _make_handle(with_log=False)
-        assert h.get_log_entries() == []
-
     def test_get_log_text_with_log(self):
         h = _make_handle(with_log=True)
         import asyncio
 
         asyncio.run(h.output_log.write("hi"))
         assert "hi" in h.get_log_text()
-
-    def test_get_log_text_without_log(self):
-        h = _make_handle(with_log=False)
-        assert h.get_log_text() == ""

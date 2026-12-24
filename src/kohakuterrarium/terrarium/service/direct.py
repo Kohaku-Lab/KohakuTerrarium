@@ -38,13 +38,15 @@ def send_direct(
     sender: str,
     kind: str,
     reply: ReplyCapture | None = None,
+    ways: list[dict[str, Any]] | None = None,
 ) -> None:
     """Put ``message`` on the queue of ``creature`` as words of ``sender``.
 
     ``kind`` is stored with the message and names the way it came; ``reply``
-    collects the written answer.
+    collects the written answer, and ``ways`` says how it came (:mod:`core.ways`).
     """
-    deliver_direct(SimpleNamespace(name=sender), creature, message, kind, reply=reply)
+    source = SimpleNamespace(name=sender)
+    deliver_direct(source, creature, message, kind, reply=reply, ways=ways)
 
 
 def question_of(creature: Any) -> Question | None:

@@ -85,6 +85,9 @@ class Wire:
         self._port = host._server.local_addr[1]
         self._through = asyncio.Event()
         self._through.set()
+        # Unset while what is sent waits.
+        self.moving = asyncio.Event()
+        self.moving.set()
         self._mute = False
         # Bytes that pass at once, and the seconds between.
         self.pace = (65536, 0.0)
@@ -126,6 +129,7 @@ class Wire:
     async def _carry(self, line, source, target) -> None:
         while data := await source.read(self.pace[0]):
             await asyncio.sleep(self.pace[1])
+            await self.moving.wait()
             self.carried += len(data)
             if self._carries(line, target):
                 target.write(data)

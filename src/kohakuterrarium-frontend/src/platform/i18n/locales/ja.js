@@ -760,6 +760,7 @@ export default {
   "graph.toolbar.channelHubs": "チャンネルを表示",
   "graph.toolbar.channelInline": "チャンネルを線に",
   "graph.toolbar.search": "クリーチャーかチャンネルを検索",
+  "graph.toolbar.searchShort": "検索",
   "graph.toolbar.focusHint": "選択したものとその周り以外を薄くします",
   "graph.toolbar.focus": "注目",
   "graph.toolbar.sampleHint": "生成したサンプルデータでグラフを試します",

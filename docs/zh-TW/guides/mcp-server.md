@@ -23,6 +23,7 @@ MCP 伺服器讓外部 MCP 用戶端使用本機上已註冊工作區中的 KT �
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
+| 為目前的目錄開啟臨時網址 | | | `kt mcp-serve start`、`start --temporary` |
 | 首次設定、更換入口 | | | `kt mcp-serve setup` |
 | 啟動、停止、查看狀態 | | | `kt mcp-serve start`、`stop`、`restart`、`status` |
 | 取得連線 URL、更換其中的密鑰 | | | `kt mcp-serve url`、`rotate` |
@@ -30,9 +31,41 @@ MCP 伺服器讓外部 MCP 用戶端使用本機上已註冊工作區中的 KT �
 
 ## 連接 ChatGPT
 
-網頁版 ChatGPT 透過一個公開的 HTTPS 網址連到這台電腦。以下以 ngrok 為例，它的免費方案就給每個帳號一個固定網址；要用其他入口，見 [準備條件與連線模式](#準備條件與連線模式)。
+網頁版 ChatGPT 透過一個公開的 HTTPS 網址連到這台電腦。先用臨時網址試試：不需要帳號，也不需要設定。日常使用請改用[固定網址](#日常使用固定網址)，或不需要公開網址的 [OpenAI 自己的通道](#不需要公開網址openai-自己的通道)。其他入口見 [準備條件與連線模式](#準備條件與連線模式)。
 
-**在這台電腦上**
+### 先試試：臨時網址
+
+到要讓 ChatGPT 工作的目錄：
+
+```powershell
+cd ./my-project
+kt mcp-serve start
+```
+
+它會在 Cloudflare 開啟一個臨時網址，把這個目錄註冊為工作區，等到網址真的有回應，再顯示要貼上的完整 URL。第一次執行時，KT 會先詢問能不能從 GitHub 下載 Cloudflare 的程式 `cloudflared`，並檢查它的指紋；沒有終端機可以回答時，用 `--download` 表示同意。已經安裝的 `cloudflared` 會直接使用。
+
+URL 的形式為 `https://four-random-words-here.trycloudflare.com/mcp/<密鑰>`。**每次啟動的網址和密鑰都是新的**，執行 `kt mcp-serve restart` 之後，以及 `cloudflared` 必須自行重新啟動時也一樣。這時要在 ChatGPT 中換上新的 URL；`kt mcp-serve url` 會顯示目前的 URL。Cloudflare 不保證這種網址一直可用。
+
+這些都不會儲存。已經設定了其他入口時，也可以另外開啟臨時網址，原本的設定不變：
+
+```powershell
+kt mcp-serve start --temporary
+```
+
+### 在 ChatGPT 中
+
+1. 開啟 [Plugins](https://chatgpt.com/plugins)，按加號按鈕，再選 **Add custom MCP server**。
+2. 輸入名稱。在 **Connection** 下方的 **Server URL** 貼上命令列顯示的完整 URL。驗證方式選 **No authentication**：密鑰已經在 URL 裡。
+3. 閱讀警告，按 **I understand and want to continue**，再按 **Create as a plugin**，然後安裝這個外掛。
+4. 在對話的輸入框輸入 `@`，選擇這個外掛，然後提出要求，例如：「呼叫 `workspaces`，再顯示 `my-project` 的 `tree`。」
+
+OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https://developers.openai.com/api/docs/guides/custom-mcp-server)為準。在公司的 ChatGPT 工作區中，能不能加入伺服器由管理員決定。
+
+持有這個 URL 的任何人都能在這台電腦上讀寫檔案和執行命令，註冊的目錄以外也可以，所以要像密碼一樣保管。ChatGPT 預設會在使用可能造成變更的工具之前先詢問。電腦開著而且伺服器在執行時才能連線：電腦重新開機後，再執行一次 `kt mcp-serve start`；使用固定網址時 URL 不變。如果你已經用同一個 ngrok 網址[在外面使用](use-from-outside.md) KT，兩者只能開一個。
+
+### 日常使用：固定網址
+
+以下使用 ngrok，它的免費方案就給每個帳號一個固定網址。如果你在 Cloudflare 有自己的網域，見 [Cloudflare 本機管理的通道](#cloudflare-本機管理的通道)。
 
 1. [安裝 ngrok](https://ngrok.com/download)、註冊帳號，並把[你的 authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) 存到這台電腦：
 
@@ -60,28 +93,52 @@ MCP 伺服器讓外部 MCP 用戶端使用本機上已註冊工作區中的 KT �
 
    `start` 顯示 `public=True` 就表示已就緒，否則請見 [疑難排解](#疑難排解)。URL 的形式為 `https://your-name.ngrok-free.dev/mcp/<密鑰>`。
 
-**在 ChatGPT 中**
+接著照 [在 ChatGPT 中](#在-chatgpt-中) 的步驟加入。
 
-5. 開啟 [Plugins](https://chatgpt.com/plugins)，按加號按鈕，再選 **Add custom MCP server**。
-6. 輸入名稱。在 **Connection** 下方的 **Server URL** 貼上第 4 步的完整 URL。驗證方式選 **No authentication**：密鑰已經在 URL 裡。
-7. 閱讀警告，按 **I understand and want to continue**，再按 **Create as a plugin**，然後安裝這個外掛。
-8. 在對話的輸入框輸入 `@`，選擇這個外掛，然後提出要求，例如：「呼叫 `workspaces`，再顯示 `myproject` 的 `tree`。」
+### 不需要公開網址：OpenAI 自己的通道
 
-OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https://developers.openai.com/api/docs/guides/custom-mcp-server)為準。在公司的 ChatGPT 工作區中，能不能加入伺服器由管理員決定。
+OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) 讓 ChatGPT 連到這台電腦，不需要公開網址，也不需要 ngrok。它的程式 `tunnel-client` 在這台電腦上執行，向 OpenAI 取回請求。
 
-持有這個 URL 的任何人都能在這台電腦上讀寫檔案和執行命令，註冊的目錄以外也可以，所以要像密碼一樣保管。ChatGPT 預設會在使用可能造成變更的工具之前先詢問。電腦開著而且伺服器在執行時才能連線：電腦重新開機後，再執行一次 `kt mcp-serve start`，URL 不變。如果你已經用同一個 ngrok 網址[在外面使用](use-from-outside.md) KT，兩者只能開一個。
+> **還沒有用真正的 OpenAI 帳號試過。** 這個模式是用 OpenAI 的程式搭配模擬的服務試的。
+
+開始之前，OpenAI 那邊需要先具備以下全部：
+
+- 一個可以使用通道的 OpenAI Platform 組織（個人帳號有自己的組織）：建立通道需要 **Read** 與 **Manage** 權限，執行通道需要 **Read** 與 **Use** 權限。
+- 一個在 [Tunnels](https://platform.openai.com/settings/organization/tunnels) 建立的通道，並關聯到你使用的 ChatGPT 工作區。記下它的 ID，形式為 `tunnel_…`。
+- 一把具有通道 **Read** 與 **Use** 權限的 [API 金鑰](https://platform.openai.com/settings/organization/api-keys)。
+- 在 ChatGPT 中加入自己的 MCP 伺服器的權限。
+
+然後：
+
+1. 下載適合你系統的 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 並解壓縮。KT 不會下載它。
+2. 用文字編輯器把 API 金鑰單獨存成一個檔案，例如 `openai.key`。KT 只儲存這個檔案的路徑。
+3. 設定這個模式、註冊要讓 ChatGPT 工作的目錄，然後啟動：
+
+   ```powershell
+   kt mcp-serve setup --non-interactive --mode openai --openai-tunnel-id tunnel_0123456789abcdef0123456789abcdef --openai-key-file ./openai.key --tunnel-client-bin ./tunnel-client
+   cd ./my-project
+   kt mcp-serve workspace add myproject .
+   kt mcp-serve start
+   ```
+
+   `tunnel-client` 同時連到這個伺服器和 OpenAI 時，`start` 就表示已就緒；否則會說明原因，例如 OpenAI 拒絕了金鑰。
+4. 在 ChatGPT 中照 [在 ChatGPT 中](#在-chatgpt-中) 的步驟做，只有一點不同：在 **Connection** 下選擇 **Tunnel**，再選你的通道，或貼上它的 ID。沒有要貼的 URL；`kt mcp-serve url` 會再次顯示這個 ID。
+
+在通道所關聯的組織與工作區中，凡是可以使用這個通道的人都能使用這些工具，所以只關聯你自己的。OpenAI 會在 120 秒後結束一個請求，大小上限為 10 MiB：較長的命令請在背景執行，見 [背景執行、查詢與等待](#背景執行查詢與等待)。
 
 ## 首次連線設定
 
 ### 準備條件與連線模式
 
-安裝包含 `kt mcp-serve` 的 KT 版本，並準備一個穩定的公開 HTTPS 入口。三種連線模式擇一使用：
+安裝包含 `kt mcp-serve` 的 KT 版本，再從下列連線模式中擇一使用。除了 `cloudflare-quick` 與 `openai`，都需要你準備一個穩定的公開 HTTPS 入口：
 
 | 模式 | 你需要準備 | KT 負責的部分 |
 | --- | --- | --- |
+| `cloudflare-quick` | 不需要準備，適合先試試。[臨時網址](#先試試臨時網址)，每次啟動都是新的 | 詢問後取得 `cloudflared`，並啟動、監督與回收它 |
 | `ngrok` | 已安裝並完成驗證設定的 ngrok、帳號與固定 HTTPS 網域 | 啟動、監督與回收 ngrok 通道程序 |
-| `cloudflare` | 已安裝的 cloudflared、一個本機管理的通道（locally managed tunnel）、它的 UUID 與憑證檔，以及指向該通道的固定主機名稱 | 產生專用的本機 ingress 設定，並監督 cloudflared |
+| `cloudflare-fixed`，也可寫成 `cloudflare` | 已安裝的 cloudflared、一個本機管理的通道（locally managed tunnel）、它的 UUID 與憑證檔，以及指向該通道的固定主機名稱 | 產生專用的本機 ingress 設定，並監督 cloudflared |
 | `external` | 自行維護的穩定 HTTPS 入口，並將請求轉送至本機回送連接埠 | 只管理本機 MCP 服務，不啟動或停止外部通道 |
+| `openai` | OpenAI 的 `tunnel-client`，以及在 OpenAI 建立的通道與金鑰；只供 ChatGPT 與其他 OpenAI 產品使用。見 [OpenAI 自己的通道](#不需要公開網址openai-自己的通道) | 啟動、監督與回收 `tunnel-client` |
 
 本機連接埠預設為 8765。使用 `external` 時，將入口轉送至 `http://127.0.0.1:8765`；選擇其他連接埠時相應調整。即使主機本身可公開存取，也需要 HTTPS 反向代理：KT 只監聽回送位址，不自行終止 TLS。入口部署可參考 [反向代理部署](deployment-reverse-proxy.md)。
 
@@ -100,10 +157,10 @@ kt mcp-serve restart
 
 ### Cloudflare 本機管理的通道
 
-安裝 `cloudflared`，依 [Cloudflare 的說明](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/) 登入並建立本機管理的通道。為固定主機名稱建立 DNS 路由，並記下通道 UUID 與產生的憑證檔。KT 不會建立通道或 DNS 紀錄，也不管理遠端設定的通道或 Quick Tunnel。
+安裝 `cloudflared`，依 [Cloudflare 的說明](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/) 登入並建立本機管理的通道。為固定主機名稱建立 DNS 路由，並記下通道 UUID 與產生的憑證檔。KT 不會建立通道或 DNS 紀錄，也不管理遠端設定的通道。Quick Tunnel 是 `cloudflare-quick` 模式。
 
 ```powershell
-kt mcp-serve setup --non-interactive --mode cloudflare --origin https://mcp.example.com --port 9876 --cloudflare-tunnel-id 01234567-89ab-cdef-0123-456789abcdef --cloudflare-credentials C:/path/to/credentials.json
+kt mcp-serve setup --non-interactive --mode cloudflare-fixed --origin https://mcp.example.com --port 9876 --cloudflare-tunnel-id 01234567-89ab-cdef-0123-456789abcdef --cloudflare-credentials C:/path/to/credentials.json
 kt mcp-serve start
 ```
 
@@ -120,13 +177,13 @@ kt mcp-serve start
 kt mcp-serve url
 ```
 
-`setup` 開啟互動式設定精靈，依序選擇連線模式、公開 origin、本機連接埠、選用的 MCP 工具設定檔，以及所選通道的執行檔與它的設定檔或憑證。首次只使用預設工具時，可以不指定工具設定檔。儲存前會顯示變更摘要並要求確認；在精靈中取消或輸入結束（EOF）不會改動原設定。
+`setup` 開啟互動式設定精靈，依序選擇入口（依各自需要什麼列出）、公開 origin（臨時網址與 OpenAI 的通道不需要）、本機連接埠、選用的 MCP 工具設定檔，以及所選通道的執行檔與它的設定檔或憑證。首次只使用預設工具時，可以不指定工具設定檔。儲存前會顯示變更摘要並要求確認；在精靈中取消或輸入結束（EOF）不會改動原設定。
 
 **`setup` 只儲存端點設定。** 它不會註冊工作區、啟動服務、安裝通道軟體、註冊帳號、建立通道或 DNS 路由、分配網域或測試公開連通性。儲存前會檢查本機相依項目；各項檢查的時機見 [命令參數與非互動使用](#命令參數與非互動使用)。
 
 `workspace add` 以 `myproject` 為名稱註冊一個已存在的目錄，用戶端之後用這個名稱作為 `workspace_id`。可以註冊多個工作區；詳細規則見 [註冊與管理工作區](#註冊與管理工作區)。`start` 會自動註冊執行時所在的目錄，所以在專案目錄裡可以省略這條命令。沒有註冊任何工作區時，端點也能啟動，但用戶端除了 `workspaces` 以外沒有可操作的目錄。
 
-`start` 使用已儲存的設定啟動服務，並等待公開就緒檢查。結束碼 0 表示已透過公開端點完成具驗證的初始化，並確認連到目前實例；非零結束碼不一定表示本機程序未啟動，見 [區分本機就緒與公開就緒](#區分本機就緒與公開就緒)。
+`start` 使用已儲存的設定啟動服務，沒有儲存設定時則使用臨時網址，並等待公開就緒檢查。結束碼 0 表示已透過公開端點完成具驗證的初始化，並確認連到目前實例；非零結束碼不一定表示本機程序未啟動，見 [區分本機就緒與公開就緒](#區分本機就緒與公開就緒)。
 
 ### 新增至用戶端
 
@@ -158,7 +215,7 @@ kt mcp-serve stop
 
 重複或同時執行 `start` 會重用現有實例，不會重複啟動，也不會自動套用[待生效設定](#目前設定與待生效設定)。`stop` 會取消所有工作區中的所屬任務、關閉本機監聽並回收所管理的通道程序，保留端點設定與工作區註冊，不刪除雲端資源。再次啟動會重用這些設定，但會建立新的執行實例；任務與工作階段的生命週期見 [呼叫工具與管理任務](#呼叫工具與管理任務)。
 
-`restart` 先檢查已儲存的本機設定，再在同一把生命週期鎖下停止並啟動。它會取消執行中的任務與工作階段、造成停機，啟動失敗時也不會回復。端點已經停止時，它會直接啟動。`--wait`、就緒與結束碼的行為與 `start` 相同；它以執行該命令的 Python 環境啟動，不會更新已安裝的軟體，也不會重新啟動外部通道。
+`restart` 先檢查已儲存的本機設定，再在同一把生命週期鎖下停止並啟動。它會取消執行中的任務與工作階段、造成停機，啟動失敗時也不會回復。端點已經停止時，它會直接啟動。以臨時網址執行的實例重新啟動後仍是臨時網址，但網址是新的。`--wait`、就緒與結束碼的行為與 `start` 相同；它以執行該命令的 Python 環境啟動，不會更新已安裝的軟體，也不會重新啟動外部通道。
 
 監督程序不是開機服務。當機或重新啟動電腦後，需要重新執行 `start`。
 
@@ -176,7 +233,7 @@ kt mcp-serve status --home-dir ./another-kt-home
 
 ### 區分本機就緒與公開就緒
 
-`start` 預設最多等待 30 秒，可透過 `--wait` 指定 1–120 秒的等待時間。例如：
+`start` 預設最多等待 30 秒；使用臨時網址時最多 120 秒，因為新的名稱要過幾秒才查得到。可透過 `--wait` 指定 1–120 秒的等待時間。例如：
 
 ```powershell
 kt mcp-serve start --wait 60
@@ -190,9 +247,12 @@ kt mcp-serve status --json
 | 欄位 | 取值與含義 |
 | --- | --- |
 | `state` | `starting` 啟動中；`ready` 本機已監聽，且最近一次公開檢查通過；`offline` 本機已執行，但公開檢查未通過或通道未執行；`degraded` 服務在執行，但本機管理通道異常，見 `management`；`failed` 啟動或執行出錯，原因見 `error`；`stopped` 未執行；`unresponsive` 程序仍持有實例鎖，但執行狀態超過 30 秒未更新或無法讀取 |
-| `local_ready` / `public_ready` | 本機監聽是否就緒 / 最近一次公開檢查是否通過 |
-| `tunnel_state` | 託管的 `ngrok` 或 `cloudflare` 模式下為 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定為 `external` |
+| `local_ready` / `public_ready` | 本機監聽是否就緒 / 最近一次公開檢查是否通過。在 `openai` 模式下，後者表示 `tunnel-client` 是否連到這個伺服器並得到 OpenAI 的回應 |
+| `tunnel_state` | 在 `external` 以外的託管模式下為 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定為 `external` |
 | `public_checked_at` | 最近一次公開檢查的 Unix 時間戳記（秒）。檢查通過後約每 10 秒複查一次，未通過時約每 2 秒重試 |
+| `public_origin` | 目前的公開網址；臨時網址尚未取得時，以及在 `openai` 模式下，為 `null` |
+| `address_changed` | 只在使用臨時網址時出現：啟動之後網址是否換過 |
+| `from_setup` | 執行中的實例是否使用已儲存的設定啟動；另外開啟的臨時網址為 `false` |
 | `management` | 本機管理通道的狀態，用於執行中的 `workspace` 命令；`state` 為 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
 | `error` | 最近一次錯誤訊息，不含密鑰 |
 | `home_dir` / `record_path` | 所屬設定環境 / 端點紀錄 `connection.json` 的完整路徑 |
@@ -469,7 +529,7 @@ kt mcp-serve stop
 kt mcp-serve start
 ```
 
-修改 origin 不會輪替密鑰（輪替密鑰使用 `rotate`，見 [密鑰外洩或端點紀錄損毀](#密鑰外洩或端點紀錄損毀)），但重新啟動後需要更新用戶端中的連線 URL。切換模式會清除前一個模式的通道專用設定；傳入另一個模式的設定會被拒絕。
+修改 origin 不會輪替密鑰（輪替密鑰使用 `rotate`，見 [密鑰外洩或端點紀錄損毀](#密鑰外洩或端點紀錄損毀)），但重新啟動後需要更新用戶端中的連線 URL。切換模式會清除前一個模式的通道專用設定；傳入另一個模式的設定會被拒絕。`openai` 模式不保留 origin，所以從它切換到其他模式時要重新指定 `--origin`。沒有這些模式的 KT 版本讀不了已儲存的 `openai` 或 `cloudflare-quick` 設定；降版之前先切換到其他模式。
 
 ### 目前設定與待生效設定
 
@@ -477,7 +537,7 @@ kt mcp-serve start
 
 啟動時，端點設定與工具設定的內容會一起寫入綁定執行識別碼的私密 `active.json` 快照。目前實例及其所有通道重試、以及之後才載入的工作區執行環境，都使用這份快照，不會在執行途中採用待生效設定。修改工具設定檔後，`tools_revision` 的差異會出現在 `pending_changes` 中；重新啟動後才生效。
 
-**快照不包含委派目標定義、ngrok 設定檔與 Cloudflare 憑證檔的內容。** 委派目標定義在委派實例建立時讀取，修改後影響新建立的實例；通道的設定檔或憑證檔變更後，可能影響下一次通道重試。狀態比較不偵測這些檔案的內容。
+**快照不包含委派目標定義、ngrok 設定檔、Cloudflare 憑證檔與 OpenAI 金鑰檔的內容。** 委派目標定義在委派實例建立時讀取，修改後影響新建立的實例；通道的設定檔或憑證檔變更後，可能影響下一次通道重試。狀態比較不偵測這些檔案的內容。
 
 ### 並行修改
 
@@ -572,9 +632,9 @@ kt mcp-serve url
 
 | 命令 | 主要參數 |
 | --- | --- |
-| `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
-| `start` / `restart` | `--wait`，僅控制啟動等待，不接受上述設定參數 |
-| `url` | `--configured`，取得下一次啟動使用的 URL |
+| `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
+| `start` / `restart` | `--wait`，僅控制啟動等待；`--download`，不詢問就下載臨時網址需要的 `cloudflared`；`start` 還有 `--temporary`。不接受上述設定參數 |
+| `url` | `--configured`，取得下一次啟動使用的 URL。`openai` 模式下改為顯示要選擇的通道 |
 | `rotate` | 無專用參數；僅在服務停止時替換密鑰，保留其他設定 |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` 支援 `--force` |
 | `migrate` | `--workspace PATH`、`--name NAME`（皆為必填）、`--legacy-state-dir PATH` |
@@ -600,15 +660,15 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 使用 `--json` 時，出錯的命令會輸出 `{"error": "..."}`。
 
-儲存前會檢查 origin 與本機相依項目：解析工具設定、確認能找到所選的託管通道執行檔、確認明確指定的 ngrok 設定檔可讀取，以及確認 Cloudflare 憑證與通道 UUID 相符。ngrok 設定檔的內容由 ngrok 在啟動時驗證，本機連接埠是否被占用也在啟動時檢查。
+儲存前會檢查 origin 與本機相依項目：解析工具設定、確認能找到所選的託管通道執行檔、確認明確指定的 ngrok 設定檔可讀取，確認 Cloudflare 憑證與通道 UUID 相符，以及確認 OpenAI 金鑰檔以純文字存放一把金鑰。ngrok 設定檔的內容由 ngrok 在啟動時驗證，本機連接埠是否被占用也在啟動時檢查。
 
 ### 程序與通道復原機制
 
 背景監督程序為每個設定環境持有作業系統檔案鎖，單憑舊 PID 不會認定程序歸屬。停止請求與 `workspace` 管理命令都透過私密本機檔案攜帶目前執行識別碼，不透過遠端管理介面傳送；舊的請求不能作用於新一輪實例。管理命令的結果會在本機確認，未確認的命令不會被自動重放。
 
-公開連線故障不會觸發隨機網域回退，也不會建立新的工具實例。託管通道結束後會以 1–30 秒的有界退避重試；仍在執行的通道自行處理網路重連。監督程序會定期檢查公開端點的實例身分，不下載任務內容。
+公開連線故障不會觸發隨機網域回退，也不會建立新的工具實例。只有臨時網址會在它的 `cloudflared` 結束時換成另一個；任務與工作階段不受影響。託管通道結束後會以 1–30 秒的有界退避重試；仍在執行的通道自行處理網路重連。監督程序會定期檢查公開端點的實例身分，不下載任務內容。
 
-ngrok 子程序不繼承 HTTP 代理環境變數；cloudflared 保留它們，但不繼承會衝突的通道 token 或憑證環境變數。系統代理不會更改。歸屬管線讓通道守護程序能在監督程序意外結束時回收自己的子程序。
+ngrok 子程序不繼承 HTTP 代理環境變數；cloudflared 保留它們，但不繼承會衝突的通道 token 或憑證環境變數；`tunnel-client` 保留連往 OpenAI 的代理，但不從環境繼承金鑰、目標或監聽位址。系統代理不會更改。歸屬管線讓通道守護程序能在監督程序意外結束時回收自己的子程序。
 
 Windows 上短暫占用檔案的讀取者可能延遲狀態檔案的原子更新。這類診斷寫入失敗不會停止工具執行；執行狀態超過 30 秒未更新時會顯示為 `unresponsive`，而仍被持有的歸屬鎖會阻止重複啟動。
 
@@ -623,7 +683,7 @@ Windows 上短暫占用檔案的讀取者可能延遲狀態檔案的原子更新
 - **註冊工作區模式**：傳入不含 `workspace` 的全域工具設定（`GlobalToolsConfig`）與 `registry=WorkspaceRegistry(...)`，可選 `base_dir`。行為與 `kt mcp-serve` 相同，提供 `workspaces` 工具，其他工具需要 `workspace_id`。
 - **固定工作區模式**：傳入綁定 `workspace` 的 `MCPToolsConfig`，不傳 `registry` 與 `base_dir`。只服務這一個目錄，不提供 `workspaces` 工具，工具也不接受 `workspace_id`。
 
-執行其 lifespan，並**關閉宿主存取日誌**。所有請求（包括探索）都需要精確的密鑰路徑。SDK 看到的是已遮蔽的路徑，並檢查允許的 Host/Origin。不要掛載未受保護的副本，也不要同時公開 Studio 管理 API。
+執行其 lifespan，並**關閉宿主存取日誌**。所有請求（包括探索）都需要精確的密鑰路徑，或是路徑 `/mcp` 加上標頭 `KT-MCP-Secret` 中的密鑰。SDK 看到的是已遮蔽的路徑，並檢查允許的 Host/Origin。不要掛載未受保護的副本，也不要同時公開 Studio 管理 API。
 
 ## 參閱
 

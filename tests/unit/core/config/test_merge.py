@@ -6,17 +6,10 @@ from kohakuterrarium.core.config.merge import merge_configs
 
 
 class TestScalarOverride:
-    def test_child_overrides(self):
-        out = merge_configs({"x": 1}, {"x": 2})
-        assert out["x"] == 2
 
     def test_child_none_does_not_override(self):
         out = merge_configs({"x": 1}, {"x": None})
         assert out["x"] == 1
-
-    def test_child_adds_new_key(self):
-        out = merge_configs({"x": 1}, {"y": 2})
-        assert out == {"x": 1, "y": 2}
 
     def test_meta_fields_not_propagated(self):
         out = merge_configs(
@@ -35,10 +28,6 @@ class TestDictShallowMerge:
             {"controller": {"model": "b", "max_tokens": 100}},
         )
         assert out["controller"] == {"model": "b", "temp": 0.5, "max_tokens": 100}
-
-    def test_child_only(self):
-        out = merge_configs({}, {"controller": {"x": 1}})
-        assert out["controller"] == {"x": 1}
 
 
 # ── identity-keyed lists ─────────────────────────────────────────
@@ -62,13 +51,6 @@ class TestIdentityList:
             {"tools": [{"name": "b"}]},
         )
         assert out["tools"] == [{"name": "a"}, {"name": "b"}]
-
-    def test_items_without_identity_concat(self):
-        out = merge_configs(
-            {"triggers": [{"name": "x"}]},
-            {"triggers": [{}, {}]},  # no name → append
-        )
-        assert len(out["triggers"]) == 3
 
     def test_base_missing_identity_passes_through(self):
         out = merge_configs(

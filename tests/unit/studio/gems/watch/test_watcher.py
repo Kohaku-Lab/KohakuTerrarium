@@ -41,6 +41,18 @@ def _news(life):
     return text[text.index("What happened") : text.index("Your list")]
 
 
+async def test_without_a_pause_no_end_is_missed(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    path = str(life.engine._session_stores[creature.graph_id].path)
+    ruby.watcher.follow(path, always=True)
+    life.host.change("ruby", {"settings": {"collect_seconds": 0}})
+    await life.settled()
+    start = life.clock.now() + 1
+    await creature.agent.run("hello")
+    (wake,) = await _wakes_after(life, start)
+    assert wake["reasons"] == ["a session has finished: Mine"]
+
+
 async def test_a_session_that_makes_much_news_is_told_together(life, ruby):
     creature = await life.creature("helper", "Busy")
     path = str(life.engine._session_stores[creature.graph_id].path)
@@ -88,7 +100,7 @@ async def test_what_the_user_interrupts_is_no_reason(life, ruby, monkeypatch, sl
 
 def _slowly(write):
     def slow(*args, **kwargs):
-        time.sleep(0.2)
+        time.sleep(0.05)
         return write(*args, **kwargs)
 
     return slow

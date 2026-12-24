@@ -36,8 +36,8 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_run_classes,
     read_waiting_inputs,
 )
-from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink
 from kohakuterrarium.terrarium import TerrariumService

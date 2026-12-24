@@ -741,6 +741,7 @@ export default {
   "graph.toolbar.channelHubs": "채널 노드",
   "graph.toolbar.channelInline": "채널을 선으로",
   "graph.toolbar.search": "크리처나 채널 검색",
+  "graph.toolbar.searchShort": "검색",
   "graph.toolbar.focusHint": "선택한 것과 그 주변 외에는 흐리게 표시합니다",
   "graph.toolbar.focus": "집중",
   "graph.toolbar.sampleHint": "생성한 예시 데이터로 그래프를 미리 봅니다",

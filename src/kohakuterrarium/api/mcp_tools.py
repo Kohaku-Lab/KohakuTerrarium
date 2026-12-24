@@ -4,15 +4,15 @@ import copy
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import Any, Protocol
 
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
-from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, ImageContent, TextContent, Tool, ToolAnnotations
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.routing import Route
+from starlette.types import Scope
 
 from kohakuterrarium.api.auth.mcp_secret import MCPSecretPath
 from kohakuterrarium.api.mcp_delegation import call_delegation, delegation_tools
@@ -20,6 +20,8 @@ from kohakuterrarium.core.jobs.backgroundify import PromotionResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig
+from kohakuterrarium.mcp_server.origins import transport_security
+from kohakuterrarium.mcp_server.records import CALLER_SCOPE_KEY
 from kohakuterrarium.mcp_server.runtime import (
     JobOperationResult,
     ToolCatalog,
@@ -115,6 +117,18 @@ def _job_reply(result: JobOperationResult) -> CallToolResult:
     return _reply(result.data, is_error=result.outcome != "ok")
 
 
+class MoreTools(Protocol):
+    """Tools that only some callers have, by the ASGI scope of their request."""
+
+    async def list(self, scope: Scope) -> list[Tool]:
+        """What this caller has besides the workspace tools."""
+
+    async def call(
+        self, scope: Scope, name: str, arguments: dict[str, Any]
+    ) -> CallToolResult | None:
+        """Run one of them; None for a name that is not this caller's."""
+
+
 class _HTTPTransport:
     def __init__(self, manager):
         self.manager = manager
@@ -133,11 +147,12 @@ def create_app(
     llm_factory=None,
     registry: WorkspaceRegistry | None = None,
     base_dir: Path | None = None,
+    more: MoreTools | None = None,
 ) -> Starlette:
     """Serve registered workspaces or one explicitly bound workspace.
 
     Registered mode takes GlobalToolsConfig and a registry. Fixed mode takes
-    MCPToolsConfig without a registry or base_dir.
+    MCPToolsConfig without a registry or base_dir. ``more`` adds tools by caller.
 
     The hosting server MUST disable access logs, since those run outside ASGI.
     Bind to loopback and publish via the configured HTTPS tunnel.
@@ -153,29 +168,7 @@ def create_app(
         raise ValueError("With a registry, use GlobalToolsConfig without a workspace")
     if not 1 <= port <= 65535:
         raise ValueError("Invalid listen port")
-    hosts = [f"127.0.0.1:{port}", f"localhost:{port}"]
-    origins = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
-    if public_origin:
-        parsed = urlsplit(public_origin)
-        if (
-            parsed.scheme != "https"
-            or not parsed.hostname
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.path
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise ValueError(
-                "Public origin must be an HTTPS origin without path or credentials"
-            )
-        if parsed.port in (None, 443):
-            host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
-            hosts.extend([host, f"{host}:443"])
-            origins.extend([f"https://{host}", f"https://{host}:443"])
-        else:
-            hosts.append(parsed.netloc.lower())
-            origins.append(public_origin)
+    security = transport_security(port, public_origin)
     # Validate before constructing the runtime or loading configured modules.
     MCPSecretPath(None, secret=secret)
     pool = (
@@ -236,9 +229,11 @@ def create_app(
                     annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
                 )
             )
+        if more is not None:
+            tools += await more.list(server.request_context.request.scope)
         return tools
 
-    async def dispatch(runtime, name, arguments):
+    async def dispatch(runtime, name, arguments, caller=""):
         args = arguments or {}
         if config.delegation and (name == "delegate" or name.startswith("delegation_")):
             try:
@@ -253,7 +248,7 @@ def create_app(
                     timeout=args.get("timeout", 10),
                 )
             )
-        result = await runtime.call(name, args)
+        result = await runtime.call(name, args, caller=caller)
         if isinstance(result, PromotionResult):
             return _reply(
                 {
@@ -275,16 +270,22 @@ def create_app(
     @server.call_tool()
     async def call_tool(name, arguments):
         args = dict(arguments or {})
+        scope = server.request_context.request.scope
+        caller = scope.get(CALLER_SCOPE_KEY, "")
+        if more is not None:
+            answer = await more.call(scope, name, args)
+            if answer is not None:
+                return answer
         if pool is None:
-            return await dispatch(owner, name, args)
+            return await dispatch(owner, name, args, caller)
         if name == "workspaces":
             return _reply({"instance_id": pool.instance_id, "workspaces": pool.list()})
         workspace_id = args.pop("workspace_id", None)
         if not isinstance(workspace_id, str) or not workspace_id:
             return _reply({"error": "workspace_id is required; call workspaces first"})
         try:
-            async with pool.use(workspace_id) as runtime:
-                result = await dispatch(runtime, name, args)
+            async with pool.use(workspace_id, caller) as runtime:
+                result = await dispatch(runtime, name, args, caller)
                 if result.structuredContent is not None:
                     result.structuredContent.update(
                         workspace_id=workspace_id,
@@ -315,9 +316,7 @@ def create_app(
         server,
         json_response=json_response,
         stateless=True,
-        security_settings=TransportSecuritySettings(
-            allowed_hosts=hosts, allowed_origins=origins
-        ),
+        security_settings=security,
     )
 
     @asynccontextmanager
@@ -334,4 +333,5 @@ def create_app(
     )
     app.state.mcp_instance_id = owner.instance_id
     app.state.workspace_pool = pool
+    app.state.mcp_security = security
     return app

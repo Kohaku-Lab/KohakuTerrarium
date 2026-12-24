@@ -55,3 +55,21 @@ export function offMiddle(lines, boxes) {
     }
   return out
 }
+
+/** For every stretch between two bends how far the nearest node beside it is, either end of its line included. */
+export function roomOfStretches(lines, boxes) {
+  const out = []
+  for (const { points } of lines.values())
+    for (let i = 1; i < points.length - 2; i++) {
+      const [a, b] = [points[i], points[i + 1]]
+      const beside = (box) => {
+        const [p, q] = [
+          { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
+          { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) },
+        ]
+        return Math.max(box.x - q.x, p.x - box.x - box.width, box.y - q.y, p.y - box.y - box.height)
+      }
+      out.push(Math.min(...[...boxes.values()].map(beside)))
+    }
+  return out
+}

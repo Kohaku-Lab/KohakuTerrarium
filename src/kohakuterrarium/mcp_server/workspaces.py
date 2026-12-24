@@ -32,6 +32,7 @@ class WorkspacePool:
         self._errors = {}
         self._draining = set()
         self._closed = False
+        self._gone: set[str] = set()
 
     async def __aenter__(self):
         self.registry.read()
@@ -88,11 +89,14 @@ class WorkspacePool:
         ]
 
     @asynccontextmanager
-    async def use(self, name: str):
+    async def use(self, name: str, caller: str = ""):
+        """The runtime of a folder for one call; ``caller`` says whose call it is."""
         task = asyncio.current_task()
         self._requests.add(task)
         try:
             async with self._use(name) as runtime:
+                if caller in self._gone:
+                    raise ValueError("This client was removed")
                 yield runtime
         finally:
             self._requests.discard(task)
@@ -142,6 +146,13 @@ class WorkspacePool:
             yield runtime
         finally:
             self._calls[key].discard(task)
+
+    async def end_caller(self, caller: str) -> None:
+        """End what a client runs in any folder, for one that never comes back."""
+        self._gone.add(caller)
+        await asyncio.gather(
+            *(runtime.end_caller(caller) for runtime in self._runtimes.values())
+        )
 
     async def remove(self, name: str, *, force: bool = False):
         entry = self._entry(name)

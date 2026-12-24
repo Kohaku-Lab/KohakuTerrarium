@@ -1387,6 +1387,7 @@ export default {
   "graph.toolbar.channelHubs": "頻道樞紐",
   "graph.toolbar.channelInline": "頻道內嵌",
   "graph.toolbar.search": "尋找生物或頻道",
+  "graph.toolbar.searchShort": "尋找",
   "graph.toolbar.focusHint": "淡化選取範圍鄰近以外的一切",
   "graph.toolbar.focus": "聚焦",
   "graph.toolbar.sampleHint": "以產生的範例資料預覽圖",

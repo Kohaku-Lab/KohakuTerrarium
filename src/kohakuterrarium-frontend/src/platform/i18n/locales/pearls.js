@@ -543,7 +543,7 @@ export default {
     "pearl.change.restored": "Version {n} zurückgeholt",
     "pearl.change.restoredOld": "Frühere Version zurückgeholt",
     "pearl.list.title": "Perlen",
-    "pearl.list.search": "Nach Name, Projekt oder Kreatur suchen…",
+    "pearl.list.search": "Name, Projekt oder Kreatur…",
     "pearl.list.by": "von {name}",
     "pearl.list.opening": "Sitzung wird geöffnet…",
     "pearl.list.gone": "Die Sitzung, in der es entstand, gibt es nicht mehr.",

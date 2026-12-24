@@ -9,6 +9,12 @@ import pytest
 from kohakuterrarium.serving.desktop import chrome as desktop_chrome
 
 
+class _Event(list):
+    def __iadd__(self, handler):
+        self.append(handler)
+        return self
+
+
 def test_non_windows_does_not_load_winforms_or_touch_window(monkeypatch):
     monkeypatch.setattr(desktop_chrome.sys, "platform", "linux")
     desktop_chrome.configure_desktop_chrome(object())
@@ -62,34 +68,21 @@ def test_old_document_bridge_calls_cannot_overwrite_new_document(monkeypatch):
     assert len(queue) == 2
 
 
-def test_registers_before_show_without_loading_native_dependencies(monkeypatch):
+def test_the_page_can_only_name_a_theme_of_its_own_document(monkeypatch):
     monkeypatch.setattr(desktop_chrome.sys, "platform", "win32")
-    calls = []
-    monkeypatch.setattr(
-        desktop_chrome, "_enable_per_monitor_dpi", lambda: calls.append("dpi")
-    )
-
-    class Event:
-        def __iadd__(self, callback):
-            calls.append(callback.__name__)
-            return self
-
-    exposed = []
-    window = SimpleNamespace(
-        events=SimpleNamespace(
-            before_show=Event(), before_load=Event(), loaded=Event()
-        ),
-        expose=lambda *functions: exposed.extend(functions),
-    )
+    monkeypatch.setattr(desktop_chrome, "_enable_per_monitor_dpi", lambda: True)
+    page, applied = [], []
+    names = ("before_show", "before_load", "loaded")
+    events = SimpleNamespace(**{name: _Event() for name in names})
+    window = SimpleNamespace(events=events, expose=page.append)
     desktop_chrome.configure_desktop_chrome(window)
-    assert calls == ["dpi", "before_show", "before_load", "loaded"]
-    assert exposed[0](True, 0) is False
-    applied = []
+    (set_theme,) = page
+    assert set_theme(True, 0) is False
     window._desktop_titlebar = SimpleNamespace(
         set_dark=lambda dark, is_current: applied.append(dark) or is_current()
     )
-    assert exposed[0]("false", 0) is False
-    assert exposed[0](False, "0") is False
-    assert exposed[0](False, 0) is True
+    given = [("false", 0), (False, "0"), (False, 1), (False, 0)]
+    assert [set_theme(*one) for one in given] == [False, False, False, True]
     assert applied == [False]
+    # Loaded only once the window is shown, on Windows alone.
     assert "kohakuterrarium.serving.desktop.titlebar" not in sys.modules

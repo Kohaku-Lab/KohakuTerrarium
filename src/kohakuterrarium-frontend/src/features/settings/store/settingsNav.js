@@ -24,6 +24,9 @@ function remembered() {
 
 export const activeSection = ref(remembered())
 
+/** The card somebody was led to last, for a section that has to show the part it is in. */
+export const askedAnchor = ref("")
+
 let directOpen = false
 
 /** Whether the section was opened on purpose from elsewhere (read once; a narrow screen then skips the list). */
@@ -101,5 +104,6 @@ export function openSettingsSection(id, { anchor = "" } = {}) {
   tabs.activateTab("settings")
   markDirectOpen()
   selectSection(id)
+  askedAnchor.value = anchor
   if (anchor) revealAnchor(anchor)
 }

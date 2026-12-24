@@ -42,11 +42,11 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_run_classes,
     read_waiting_inputs,
 )
-from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.resume.workspace import (
     preflight_session_workspaces,

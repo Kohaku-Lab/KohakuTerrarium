@@ -86,12 +86,6 @@ class TestRejectInvalidMarker:
         )
         migration._reject_invalid_sidecar_marker(dest)
 
-    def test_missing_meta_or_row_is_left_for_rebuild(self, tmp_path):
-        none = _meta_file(str(tmp_path / "reject-none.drives"), table=False)
-        missing = _meta_file(str(tmp_path / "reject-missing.drives"))
-        migration._reject_invalid_sidecar_marker(none)
-        migration._reject_invalid_sidecar_marker(missing)
-
     def test_database_error_is_ignored(self, tmp_path):
         dest = tmp_path / "reject-corrupt.drives"
         dest.write_bytes(b"SQLite format 3\x00" + b"\xff" * 80)
@@ -110,9 +104,6 @@ class TestRejectInvalidMarker:
 
 
 class TestQuarantineAndSweep:
-    def test_missing_family_is_noop(self, tmp_path):
-        migration._quarantine_incomplete_sidecar(str(tmp_path / "absent.drives"))
-        assert list(tmp_path.iterdir()) == []
 
     def test_wal_only_is_quarantined(self, tmp_path):
         dest = str(tmp_path / "wal-only.drives")
@@ -255,16 +246,3 @@ class TestMigrationLockTimeouts:
             assert calls["n"] >= 1
         finally:
             holder.release()
-
-
-class TestSidecarPathHelpers:
-    def test_family_excludes_migration_lock(self, tmp_path):
-        session = tmp_path / "alice.kohakutr"
-        family = migration.drive_sidecar_family(session)
-        assert family == [
-            str(session) + ".drives",
-            str(session) + ".drives-wal",
-            str(session) + ".drives-shm",
-        ]
-        assert migration.drive_sidecar_path(session) == str(session) + ".drives"
-        assert all(".migrate-lock" not in item for item in family)

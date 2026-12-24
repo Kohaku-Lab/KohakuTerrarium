@@ -423,7 +423,7 @@ describe("LabPage on a desktop", () => {
       summary: "",
       exchanges: [{ turn: 3, user: "Rerun it", reply: "Green now." }],
     })
-    live.snapshot = { graphs: [resting] }
+    live.snapshot = { graphs: [{ ...resting, name: "Nightly" }] }
     await flushPromises()
     expect(reads()).toHaveLength(2)
     expect(summary()).toBe("lab.session.noSummary")

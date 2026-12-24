@@ -9,6 +9,7 @@ from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
 from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
 from kohakuterrarium.computer.windows.hand.user import UserWatch
@@ -71,9 +72,11 @@ class Hand:
         driver: Driver,
         script: Script,
         stop: threading.Event,
+        arrivals: Arrivals,
         read: Read | None = None,
     ) -> None:
         self._desk = desk
+        self._arrivals = arrivals
         self._user = user
         self._driver = driver
         self._script = script
@@ -158,14 +161,18 @@ class Hand:
                 await self._act("type", "type_text", window, **values)
             case "run":
                 self._fresh.clear()
-                return await asyncio.to_thread(
-                    self._script,
-                    step.get("language", "bash"),
-                    step["code"],
-                    step.get("timeout", SCRIPT_S),
-                    self._folder,
-                    self._stop,
-                )
+                came = self._arrivals.begin(step["code"])
+                try:
+                    return await asyncio.to_thread(
+                        self._script,
+                        step.get("language", "bash"),
+                        step["code"],
+                        step.get("timeout", SCRIPT_S),
+                        self._folder,
+                        self._stop,
+                    )
+                finally:
+                    self._arrivals.end(came)
             case other:
                 raise HandError(f"this place has no step {other!r}")
         return None
@@ -249,7 +256,11 @@ class Hand:
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
         self._fresh.clear()
-        said = await self._driver.act(tool, window.process, window.id, **values)
+        main = self._desk.main_of(window)
+        self._desk.documents.before(main)
+        with self._desk.acting_on(main):
+            said = await self._driver.act(tool, window.process, window.id, **values)
+        self._desk.documents.after(main)
         if said.ok:
             return
         if said.refused:

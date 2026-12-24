@@ -51,9 +51,9 @@ export function flowEndpoints(edge) {
   return edge.layoutReverse ? [along[1], along[0]] : along
 }
 
-/** Rendered size of an edge label chip (10px mono text plus padding). */
+/** Rendered size of an edge label chip (11px mono text plus padding). */
 export function labelSize(text) {
-  return { width: Math.ceil(text.length * 6.2 + 14), height: 18 }
+  return { width: Math.ceil(text.length * 6.8 + 14), height: 18 }
 }
 
 export function sizeOf(node) {
