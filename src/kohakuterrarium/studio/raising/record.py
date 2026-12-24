@@ -24,6 +24,8 @@ class Raised:
     keeper: str = ""
     # The state of its files that the trial was last loaded with.
     taken: str = ""
+    # The turn of the trial up to which the keeper knows what was said.
+    heard: int = 0
     # The folder the trial works in.
     works_in: str = ""
     # The state of its files when the user last asked the keeper for something, and
