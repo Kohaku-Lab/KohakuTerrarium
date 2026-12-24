@@ -5,7 +5,7 @@ import { defineComponent, h, ref } from "vue"
 
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
-import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goStudio, useStudioRoute } from "@/features/shell/rail/useOpenStudio"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
 
