@@ -174,7 +174,7 @@ export default {
   "about.copy": "複製診斷資訊",
   "about.copied": "診斷資訊已複製到剪貼簿",
   "about.copyFailed": "無法複製到剪貼簿。你可以選取面板上的內容，再按 Ctrl-C。",
-  "about.viewLogs": "查看記錄檔",
+  "about.viewLogs": "查看日誌",
 
   "serverLogs.title": "伺服器日誌",
   "serverLogs.follow": "跟隨",

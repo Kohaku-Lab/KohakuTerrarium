@@ -20,7 +20,7 @@ export default {
     "files.where": "東西放在哪裡",
     "files.where.sessions": "工作階段",
     "files.where.packages": "套件",
-    "files.where.logs": "記錄檔",
+    "files.where.logs": "日誌檔案",
     "files.where.home": "設定和其他所有東西",
     "files.settings": "設定檔",
     "files.copyFailed": "無法複製，請選取文字後手動複製。",

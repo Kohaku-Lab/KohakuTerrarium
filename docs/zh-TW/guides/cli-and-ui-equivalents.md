@@ -35,7 +35,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |
 | `kt config spawn show/set` | 設定 → **行為** → 生物能生成多少生物 | ✅ |
 | `kt config node show/set` | 設定 → **行為** → **進階** → 生物在哪裡執行 | ✅ |
-| `kt config logs show/set` | 設定 → **檔案** → 記錄檔 | ✅ |
+| `kt config logs show/set` | 設定 → **檔案** → 日誌檔案 | ✅ |
 | `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
 | `kt config show / path` | 設定 → **檔案** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 檔案 → 列 **編輯** | ✅ |
@@ -87,7 +87,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
 | `kt --version --verbose` | 設定 → **版本與更新** → 詳細資訊 | ✅ |
-| `kt serve logs --follow --lines` | 設定 → 版本與更新 → **查看記錄檔** | ✅ |
+| `kt serve logs --follow --lines` | 設定 → 版本與更新 → **查看日誌** | ✅ |
 | `kt serve status` | 設定 → 版本與更新 → 詳細資訊 | ✅ |
 | `kt serve start/stop/restart` | app **本身就是** daemon；隱式執行 | ✅ |
 | `kt doctor` | 設定 → **安全檢查** 列出對外開放和不問就執行的事；模型與資料夾的檢查只在 CLI | ⚠️ |
