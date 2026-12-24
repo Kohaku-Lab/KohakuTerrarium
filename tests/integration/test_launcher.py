@@ -320,11 +320,13 @@ class TestLauncherJourney:
         # one-line install; the version before it stays, older ones go.
         python = _package(tmp_path / "app", manager="brew", package="kt", version=None)
         monkeypatch.setattr(sys, "executable", str(python))
+        packed = tmp_path / "app" / "bundled-release"
+        packed.mkdir()
         for version in ("0.7.0", "0.8.0", "0.9.0"):
-            for old in bundled.iterdir():
+            for old in packed.iterdir():
                 old.unlink()
             name = f"kohakuterrarium-{version}-linux-x64-py3.13.tar.gz"
-            _build_release_tarball(bundled / name, version=version)
+            _build_release_tarball(packed / name, version=version)
             assert _boot.prepare([]).version == version
         kept = {tree.name for tree in _paths.package_releases_dir().iterdir()}
         assert kept == {"0.8.0", "0.9.0"}

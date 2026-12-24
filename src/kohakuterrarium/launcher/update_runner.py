@@ -78,9 +78,9 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
         get_logger().debug("progress callback raised: %s", e)
 
 
-def _pick_bundled_tarball() -> Path | None:
-    """Return the newest-version release archive in the bundled-release dir."""
-    root = bundled_release_dir()
+def _pick_bundled_tarball(root: Path | None = None) -> Path | None:
+    """Return the newest-version release archive in ``root``, or in the shell's folder."""
+    root = root or bundled_release_dir()
     if root is None:
         return None
     candidates = [
@@ -312,7 +312,7 @@ def package_release(
     """
     if package.in_place:
         return package.release
-    tarball = _pick_bundled_tarball()
+    tarball = _pick_bundled_tarball(package.packed)
     if tarball is None:
         raise TreeOpError(f"the package {package.package} brings no release")
     final = package_releases_dir() / _bundled_version_from_filename(tarball)

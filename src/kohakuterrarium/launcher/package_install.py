@@ -22,9 +22,9 @@ CASKROOMS = (Path("/opt/homebrew/Caskroom"), Path("/usr/local/Caskroom"))
 
 # where the lists of package sources lie, for the managers that need ours
 SOURCE_FILES = {
-    "apt": (Path("/etc/apt/sources.list.d/kohakuterrarium.sources"),),
-    "dnf": (Path("/etc/yum.repos.d/kohakuterrarium.repo"),),
-    "zypper": (Path("/etc/zypp/repos.d/kohakuterrarium.repo"),),
+    "apt": (Path("/etc/apt/sources.list.d"), "kohakuterrarium*.sources"),
+    "dnf": (Path("/etc/yum.repos.d"), "kohakuterrarium*.repo"),
+    "zypper": (Path("/etc/zypp/repos.d"), "kohakuterrarium*.repo"),
 }
 
 UPDATE = {
@@ -64,6 +64,11 @@ class PackageInstall:
         return self.root / "release"
 
     @property
+    def packed(self) -> Path:
+        """The folder of the archive a package brings instead."""
+        return self.root / "bundled-release"
+
+    @property
     def in_place(self) -> bool:
         """Whether KT runs from the package's own files."""
         return site_packages_dir(self.release).is_dir()
@@ -71,8 +76,10 @@ class PackageInstall:
     @property
     def has_source(self) -> bool:
         """Whether the package manager knows where newer versions come from."""
-        files = SOURCE_FILES.get(self.manager)
-        return files is None or any(path.is_file() for path in files)
+        if self.manager not in SOURCE_FILES:
+            return True
+        folder, names = SOURCE_FILES[self.manager]
+        return any(folder.glob(names))
 
     def update_command(self) -> str:
         return UPDATE[self.manager].format(package=self.package)
