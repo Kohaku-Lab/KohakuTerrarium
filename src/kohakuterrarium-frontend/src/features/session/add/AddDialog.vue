@@ -138,7 +138,6 @@ const props = defineProps({
 const INPUT = "kt-v2-edge kt-v2-panel px-3 rounded-lg border text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite"
 const BUTTON = "kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5 disabled:cursor-not-allowed"
 const YAML_SAMPLE = 'system_prompt: "You review diffs and report risks."\ncontroller:\n  llm: codex/gpt-5.6-sol\ntools:\n  - read\n  - grep'
-const MAX_IMPORT_BYTES = 512 * 1024
 
 const ctx = useSessionV2()
 const t = useV2T()
@@ -213,10 +212,6 @@ async function importFile(event) {
   event.target.value = ""
   if (!file) return
   importError.value = ""
-  if (file.size > MAX_IMPORT_BYTES) {
-    importError.value = t("add.importTooLarge")
-    return
-  }
   try {
     form.configYaml = await file.text()
     importedFrom.value = file.name
