@@ -68,8 +68,6 @@ const here = ref("")
 const parent = ref(null)
 const folders = ref([])
 const loading = ref(false)
-/** The other machine did not list its folders: the path is typed. */
-const typing = ref(false)
 const error = ref("")
 let request = null
 
@@ -89,13 +87,15 @@ async function browse(path) {
   const mine = (request = new AbortController())
   loading.value = true
   error.value = ""
+  const written = typed.value
   try {
     const data = await filesAPI.browseDirectories(path || null, { signal: mine.signal, node: props.node })
     if (mine.signal.aborted) return true
     here.value = data.current?.path || ""
     parent.value = data.parent || null
     folders.value = (here.value ? data.directories : data.roots) || []
-    typed.value = here.value
+    // What is typed meanwhile stays.
+    if (typed.value === written) typed.value = here.value
     return true
   } catch (err) {
     if (mine.signal.aborted) return true
@@ -107,11 +107,7 @@ async function browse(path) {
 }
 
 onMounted(async () => {
-  if (props.initial && (await browse(props.initial))) return
-  if (!(await browse(null)) && props.node !== "_host") {
-    typing.value = true
-    typed.value = props.initial
-  }
+  if (!props.initial || !(await browse(props.initial))) await browse(null)
 })
 onBeforeUnmount(() => request?.abort())
 </script>
