@@ -300,9 +300,9 @@ triggers:
     class: WebhookTrigger
 ```
 
-Built-in types: `timer`, `context`, `channel`, `custom`, `package`. For a
-clock-aligned scheduler, opt into the `add_schedule` setup tool instead
-(see [Tools and sub-agents](#tools-and-sub-agents)). Module docs:
+Built-in types: `timer`, `schedule` (by the clock, for example
+`daily_at: "09:00"`), `context`, `channel`, `custom`, `package`. A creature that shall
+set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
 
 ## Startup trigger

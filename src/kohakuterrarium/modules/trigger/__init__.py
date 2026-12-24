@@ -7,6 +7,7 @@ _EXPORTS = {
     "TriggerModule": "kohakuterrarium.modules.trigger.base",
     "ChannelTrigger": "kohakuterrarium.modules.trigger.channel",
     "ContextUpdateTrigger": "kohakuterrarium.modules.trigger.context",
+    "SchedulerTrigger": "kohakuterrarium.modules.trigger.scheduler",
     "TimerTrigger": "kohakuterrarium.modules.trigger.timer",
 }
 

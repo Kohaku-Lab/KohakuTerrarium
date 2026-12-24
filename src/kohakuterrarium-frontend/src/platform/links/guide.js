@@ -3,7 +3,7 @@
 const DOCS = "https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs"
 const PARTS = ["guides", "concepts", "reference", "tutorials"]
 const TRANSLATED = ["zh-CN", "zh-TW"]
-const ENGLISH_ONLY = ["guides/from-2-to-3", "reference/module-layout-2.2"]
+const ENGLISH_ONLY = ["reference/module-layout-2.2"]
 
 /** The language the documentation is shown in for a language of the app. */
 export const guideLanguage = (locale) => (TRANSLATED.includes(locale) ? locale : "en")

@@ -7,6 +7,7 @@ the session, its report and ``kt usage`` say is held against that bill.
 import argparse
 import asyncio
 import re
+from dataclasses import fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,15 +18,21 @@ from fastapi import FastAPI, Request
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.store.records.questions import stopped_drives_in
 from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
+from kohakuterrarium.studio.sessions.drives.drives import create_record
+from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.studio.sessions.summary import tracking
-from kohakuterrarium.studio.usage.spent import spent
+from kohakuterrarium.studio.usage.spent import spent, used_since
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
+from kohakuterrarium.terrarium.drive.standing import Stop, stop_text
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -147,6 +154,16 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
     what = dict(found.by(lambda _, used: used.what))
     assert what.keys() == {"", "explore", "compaction", "session_summary"}
 
+    # Of what came since a moment, each session has its part and the sum is the same.
+    folders = [(sessions, None)]
+    since = used_since(folders, now - timedelta(hours=1), now, 366)
+    assert since["tokens"] == bill.tokens == since["sessions"][0]["tokens"]
+    assert since["cost_usd"] == found.total().cost["cost_usd"]
+    later = used_since(folders, now + timedelta(seconds=1), now, 366)
+    assert later["tokens"] == 0 and later["sessions"] == []
+    stranger = used_since([(sessions, "bob")], now - timedelta(hours=1), now, 366)
+    assert stranger["sessions"] == []
+
     async def asked(days: str) -> int:
         return await asyncio.to_thread(usage_cli, argparse.Namespace(days=days))
 
@@ -186,6 +203,7 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
         monkeypatch.setenv("EMBED_KEY", "k")
         search = {
             "provider": "api",
+            "api_key": "written-in-the-config",
             "api_key_env": "EMBED_KEY",
             "base_url": url,
             "dimensions": 2,
@@ -221,6 +239,11 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
             assert first >= 2000 and first % 1000 == 0
             assert await by_meaning(engine) == first + 1000
         assert await by_meaning(None) == first + 2000
+        await asyncio.to_thread(build_index, path, provider="api", force=True)
+        assert _by_purpose(sessions)["embedding"].tokens_in >= first + 4000
+
+    index = b"".join(one.read_bytes() for one in (sessions / ".kt-search").iterdir())
+    assert index and b"written-in-the-config" not in index
 
     drawn = _by_purpose(sessions)["image_gen"]
     assert drawn.tokens == 0
@@ -281,6 +304,102 @@ def _silent(bill: Bill, last: str) -> ScriptEntry:
     entry = bill.entry_of(last)
     entry.response = ""
     return entry
+
+
+async def test_a_goal_that_stopped_says_so_until_the_user_decides(
+    bill, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    bill.answers = {"watch": "I looked.\n\n**Nothing new** in the `log` today."}
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        ann = await engine.add_creature(_creature(tmp_path, "ann"))
+        path = Path(ann.agent.session_store.path)
+        spec = build_goal_spec(
+            "watch the log",
+            autonomy="continue_when_ready",
+            completion_policy="user_confirm",
+            budgets={"max_turns": 1},
+        )
+        made = await create_record(
+            service,
+            graph_id=ann.graph_id,
+            actor=USER,
+            body={
+                "kind": "goal",
+                "title": "Watch the log",
+                "scope_type": "graph",
+                "spec": spec,
+                "assignee_creature_id": ann.creature_id,
+            },
+            is_privileged=True,
+            operator=True,
+        )
+        goal, who = made["drive_id"], {"actor": USER, "is_privileged": True}
+
+        async def told(reason: str | None, used: int | None = None) -> dict:
+            """What the lists of sessions say of it, once that is so."""
+
+            def is_so() -> bool:
+                found = [(row["reason"], row["used"]) for row in ann.stopped_drives]
+                return found == ([(reason, used)] if reason else [])
+
+            await wait_until(is_so, timeout=20)
+            return ann.stopped_drives[0] if ann.stopped_drives else {}
+
+        stopped = await told("turns", 1)
+        assert (stopped["limit"], stopped["drive_id"]) == (1, goal)
+        assert stopped["last"] == "Nothing new in the log today."
+        view = await service.get_drive(goal, **who)
+        assert view.stopped == stopped_of(stopped)
+        assert stop_text(view.stopped) == "stopped: 1 of 1 runs used"
+
+        # More of a used-up budget is needed, then as many turns follow.
+        with pytest.raises(KTError):
+            await go_on_record(service, goal, **who)
+        await go_on_record(service, goal, more=2, **who)
+        stopped = await told("turns", 3)
+        assert stopped["limit"] == 3
+        assert len(bill.calls) == 3
+
+        # After a restart the saved session still says it.
+        def saved() -> list[dict]:
+            return stopped_drives_in(read_session_meta(path))
+
+        await wait_until(lambda: saved() and saved()[0]["used"] == 3, timeout=20)
+        assert saved()[0]["creature"] == "ann"
+
+        # What the user blocked is no news to them; what the creature blocked is.
+        async def blocked_by(actor: ActorRef) -> None:
+            seen = await service.get_drive(goal, **who)
+            await service.transition_drive(
+                goal,
+                DriveStatus.BLOCKED,
+                status_reason="no access",
+                expected_revision=seen.record.revision,
+                actor=actor,
+                is_privileged=True,
+            )
+
+        await go_on_record(service, goal, more=9, **who)
+        await blocked_by(ActorRef("creature", ann.creature_id))
+        assert (await told("blocked"))["text"] == "no access"
+        await go_on_record(service, goal, **who)
+        await told(None)
+        await blocked_by(USER)
+        seen = await service.get_drive(goal, **who)
+        assert seen.stopped["reason"] == "blocked" and not seen.stopped["asks"]
+
+        # The user says it is done, although nobody proposed it.
+        await finish_record(service, goal, **who)
+        done = await service.get_drive(goal, **who)
+        assert done.record.status is DriveStatus.COMPLETED and done.stopped is None
+        await wait_until(lambda: not saved(), timeout=20)
+
+
+def stopped_of(row: dict) -> dict:
+    """The stop in a row of a list, as the view of the Drive has it."""
+    return {k: v for k, v in row.items() if k in {f.name for f in fields(Stop)}}
 
 
 async def test_a_goal_without_work_waits_and_the_user_ends_it(bill, tmp_path):
@@ -345,6 +464,7 @@ async def test_a_goal_without_work_waits_and_the_user_ends_it(bill, tmp_path):
             seen, before = await view(), await turns()
             assert seen.pending_proposal_id
             assert seen.record.status is DriveStatus.ACTIVE
+            assert seen.stopped["reason"] == "proposed" and seen.goes_on_at is None
             await asyncio.sleep(0.2)
             assert await turns() == before
             return seen

@@ -1,5 +1,14 @@
 import { actionMenuItems } from "@/ext/kinds/actions"
 
+/** What can be kept of a running session: its one creature, or its team; null while it does not run. */
+export function leavingItem(instance, t) {
+  const { creatures = [], is_live: live } = instance
+  if (!live || !creatures.length) return null
+  return creatures.length > 1
+    ? { id: "save-team", label: t("shell.leave.team") }
+    : { id: "make-creature", label: t("shell.leave.creature") }
+}
+
 /**
  * Rows of a rail item's context menu, as the native menu draws them: the built-in commands, then
  * the `rail-item` actions extensions contribute.
@@ -21,6 +30,8 @@ export function railMenuItems({ instance, chatOpen, inspectorOpen, canPopOut, t 
     { id: "detach", label: t("shell.rail.detachAll"), enabled: chatOpen || inspectorOpen },
     { id: "end", label: t("shell.rail.endConversation") },
   )
+  const leaving = leavingItem(instance, t)
+  if (leaving) items.splice(-3, 0, { separator: true }, leaving)
   const extensions = actionMenuItems("rail-item", {
     id: instance.id ?? "",
     name: instance.config_name || "",

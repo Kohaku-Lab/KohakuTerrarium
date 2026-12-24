@@ -166,6 +166,8 @@ class CreatureInfo:
     place: dict[str, Any] | None = field(default=None, compare=False)
     # The places it works at with mouse and keyboard, and its browser.
     screens: tuple[str, ...] = field(default=(), compare=False)
+    # Its Drives that stopped and need the user.
+    stopped_drives: tuple[dict[str, Any], ...] = field(default=(), compare=False)
     # In the answer to a start: it has the defaults that came with the request.
     prepared: bool = field(default=False, compare=False)
 
@@ -251,6 +253,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         pwd=_folder(agent),
         place=Place.of(creature).to_dict() if hasattr(creature, "spawn") else None,
         screens=tuple(screens_of(agent)),
+        stopped_drives=tuple(getattr(creature, "stopped_drives", None) or ()),
     )
 
 

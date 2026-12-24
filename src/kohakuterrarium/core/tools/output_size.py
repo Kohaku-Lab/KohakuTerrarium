@@ -7,9 +7,11 @@ Chinese, numbers and symbols have more of them in the same bytes than English ha
 from math import ceil
 
 from kohakuterrarium.core.conversation.text_size import closer_tokens
-from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, DefaultMaxOutput
-
-_MOST_TOKENS = 25_000
+from kohakuterrarium.modules.tool.base import (
+    DEFAULT_MAX_OUTPUT,
+    OUTPUT_TOKENS,
+    DefaultMaxOutput,
+)
 
 
 def output_size(text: str, limit: int) -> int:
@@ -17,7 +19,7 @@ def output_size(text: str, limit: int) -> int:
     size = len(text) if text.isascii() else len(text.encode("utf-8", "replace"))
     if not isinstance(limit, DefaultMaxOutput):
         return size
-    return max(size, ceil(closer_tokens(text) * DEFAULT_MAX_OUTPUT / _MOST_TOKENS))
+    return max(size, ceil(closer_tokens(text) * DEFAULT_MAX_OUTPUT / OUTPUT_TOKENS))
 
 
 def beginning(text: str, room: int, limit: int) -> str:

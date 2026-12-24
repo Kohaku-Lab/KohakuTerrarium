@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { listActive, getActive, focusSession, openSessionScope } = vi.hoisted(() => ({
@@ -24,6 +25,7 @@ function mountHud(mode) {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   listActive.mockReset()
   getActive.mockReset()
   focusSession.mockReset()
@@ -53,6 +55,30 @@ describe("HudOverlay", () => {
     expect(rows[0].text()).toContain("2.5K")
     expect(rows[0].findAll("[data-hud-creature]")).toHaveLength(1)
     wrapper.unmount()
+  })
+
+  it("follows the sessions it shows, and lets go of one that ended", async () => {
+    vi.useFakeTimers()
+    const wrapper = mountHud("window")
+    await flushPromises()
+    getActive.mockImplementation(async (id) => ({
+      session_id: id,
+      name: id,
+      creatures: [{ name: "root", running: true, token_usage: { total: 7000 } }],
+    }))
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(wrapper.text()).toContain("7K")
+    listActive.mockResolvedValue([{ session_id: "busy", running: true }])
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(wrapper.findAll("[data-hud-session]")).toHaveLength(1)
+    getActive.mockClear()
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(getActive.mock.calls.map(([id]) => id)).not.toContain("idle")
+    wrapper.unmount()
+    listActive.mockClear()
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(listActive).not.toHaveBeenCalled()
+    vi.useRealTimers()
   })
 
   it("asks the shell to show the session from a desktop window, and opens the tab itself in the app", async () => {

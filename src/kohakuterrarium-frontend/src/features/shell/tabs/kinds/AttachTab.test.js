@@ -34,7 +34,12 @@ vi.mock("@/features/chat/store/chat", () => ({
   }),
 }))
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
-  useTabsStore: () => ({ tabGroups: {}, focusedGroup: null, detach: vi.fn() }),
+  useTabsStore: () => ({
+    tabGroups: {},
+    focusedGroup: null,
+    detach: vi.fn(),
+    closeDeleted: () => true,
+  }),
 }))
 vi.mock("@/features/cluster/away/MachineNotice.vue", () => ({
   __esModule: true,

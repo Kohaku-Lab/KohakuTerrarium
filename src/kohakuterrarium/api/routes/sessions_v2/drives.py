@@ -10,7 +10,7 @@ propagate to the application-level HTTP mapper.
 from typing import Any
 
 from fastapi import Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.sessions.drives import drives as _drives
+from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
 from kohakuterrarium.studio.sessions.drives.kept import (
     kept_drives,
     parts_of,
@@ -135,6 +136,10 @@ class TransitionDriveBody(BaseModel):
 class WakeDriveBody(BaseModel):
     expected_revision: int | None = None
     idempotency_key: str | None = None
+
+
+class GoOnDriveBody(BaseModel):
+    more: int | None = Field(default=None, ge=1)
 
 
 class ProgressDriveBody(BaseModel):
@@ -442,6 +447,45 @@ async def wake_drive(
         actor=actor,
         expected_revision=body.expected_revision,
         is_privileged=is_privileged,
+        graph_id=session_id,
+    )
+
+
+@router.post("/{session_id}/drives/{drive_id}/go-on")
+async def let_drive_go_on(
+    session_id: str,
+    drive_id: str,
+    body: GoOnDriveBody,
+    service: TerrariumService = Depends(get_service),
+    principal: tuple[ActorRef, bool, bool] = Depends(drive_principal),
+):
+    """Give a Drive that stopped its next turn, with ``more`` of a used-up budget."""
+    actor, is_privileged, _ = principal
+    return await go_on_record(
+        service,
+        drive_id,
+        actor=actor,
+        more=body.more,
+        is_privileged=is_privileged,
+        graph_id=session_id,
+    )
+
+
+@router.post("/{session_id}/drives/{drive_id}/finish")
+async def finish_drive(
+    session_id: str,
+    drive_id: str,
+    service: TerrariumService = Depends(get_service),
+    principal: tuple[ActorRef, bool, bool] = Depends(drive_principal),
+):
+    """End a Drive as done, also one that waits for this approval."""
+    actor, is_privileged, operator = principal
+    return await finish_record(
+        service,
+        drive_id,
+        actor=actor,
+        is_privileged=is_privileged,
+        operator=operator,
         graph_id=session_id,
     )
 
