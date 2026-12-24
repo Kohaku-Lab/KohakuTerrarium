@@ -35,7 +35,7 @@ tags:
 
 | 你看到的 | 为什么停了 | 怎么办 |
 |---|---|---|
-| 它回答完了 | 这一轮结束了；没有工作时生物不会自己继续 | 再写给它，或给它一个一直做下去的 [goal](goal.md) |
+| 它回答完了 | 这一轮结束了；没有工作时生物不会自己继续 | 再写给它，或给它一个一直做下去的 [驱力](goal.md) |
 | 有按钮的问题 | 它[改东西前先询问](asking-before-changes.md)，或有事要问你 | 回答它 |
 | “…再试一次”和时间 | 模型的服务没有回应 | [不必做什么，它会自己接着做](models-and-keys.md#模型没有回答时) |
 | 红色的错误 | 模型拒绝了：密钥不对、额度用完、没有这个模型 | 修好或换一个模型，再发一次消息 |
@@ -150,7 +150,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 
 `<name>` 由 KT 生成，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表内容：要找会话就用标题。`kt run` 与 `kt resume` 结束时会打印这个名称。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
 
-什么都没发生的 `kt run` 不会留下会话文件。只要有过一个回合、频道里有消息、有目标或其他 drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
+什么都没发生的 `kt run` 不会留下会话文件。只要有过一个回合、频道里有消息、有 Drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
 
 已发送但还没进入任何回合的消息，在恢复会话后会标示为**未发送**，停在输入框上方。网页与 ktui 可以在那里发送或收回它；`--mode cli` 与 `--mode tui` 会在开始时用一行说明：`/unsent` 列出这些消息，`/unsent send` 发送，`/unsent drop` 丢弃。
 
@@ -393,7 +393,7 @@ kt resume --last
 
 ```bash
 # Backup
-cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)
+cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its Drives (.drives)
 cp -r ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.artifacts ~/backups/   # if present
 
 # Resume from a moved location

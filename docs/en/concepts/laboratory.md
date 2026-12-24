@@ -326,7 +326,7 @@ At the moment the worker attaches the store, it also installs a
    the mirror. A value over 8 MiB, or one that is no plain data, stays
    on the worker, and its log says so.
    The Drives beside the session file go the same way, row by row
-   (types `drives` and `drives_piece`). So the goals can be read while
+   (types `drives` and `drives_piece`). So the Drives can be read while
    the machine is away, and they are there wherever the session is
    resumed. The mirror wakes nobody for them: only the machine that
    runs the session does.

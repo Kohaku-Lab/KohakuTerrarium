@@ -117,7 +117,7 @@ export default {
     "touch.drive.do.restart": "Start again",
     "touch.drive.do.cancel": "Cancel this drive",
     "touch.drive.none": "No drives in this session.",
-    "touch.drive.new": "New drive",
+    "touch.drive.new": "New Drive",
     "touch.drive.about": "A drive is something a creature keeps working on until it is reached.",
     "touch.drive.off": "Drives are switched off here. You can switch them on in Settings → Drives.",
     "touch.drive.goesOn": "Goes on by itself",
