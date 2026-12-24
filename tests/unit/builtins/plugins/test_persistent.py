@@ -1,21 +1,22 @@
-"""Unit tests for the ``persistent`` plugin package (state, hint, tool, command, plugin)."""
+"""When persistent mode wakes a creature, and when it must stay quiet.
+
+Switching it on, waking, an interruption and a restart are a journey in
+``tests/integration/test_modules.py``; here are the cases beside that road.
+"""
 
 import asyncio
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.plugins.persistent.command import PersistentCommand
 from kohakuterrarium.builtins.plugins.persistent.hint import (
     INSTRUCTIONS,
     duration,
     runtime_hint,
     status_text,
-    wake_message,
 )
 from kohakuterrarium.builtins.plugins.persistent.plugin import (
     PIN_KEY,
-    STATE_KEY,
     WAKE_CONTEXT_KEY,
     PersistentPlugin,
 )
@@ -113,452 +114,255 @@ async def _turn(plugin, event, *, tools: int = 0, interrupted: bool = False) -> 
     await plugin.on_turn_end(event, interrupted)
 
 
-class TestState:
-    def test_round_trip_keeps_every_field(self):
-        state = PersistentState(
-            on=True,
-            since=T0,
-            paused=True,
-            last_turn_end=T0 + 5,
-            check_kind=FALLBACK,
-            check_due=T0 + 9,
-            wakes=[Wake("w1", T0 + 60, "check build", T0)],
-        )
-        assert PersistentState.from_dict(state.to_dict()) == state
+@pytest.fixture
+async def at_work():
+    """An agent with the mode on, its clock and the plugin."""
+    agent, clock = _Agent(), _Clock()
+    plugin = await _loaded(agent, clock)
+    plugin.set_mode(True)
+    yield agent, clock, plugin
+    await plugin.on_unload()
 
-    @pytest.mark.parametrize(
-        "stored", [None, "on", [], {"wakes": [{"due": 1}]}, {"since": "soon"}]
+
+@pytest.mark.parametrize(
+    "stored", [None, "on", [], {"wakes": [{"due": 1}]}, {"since": "soon"}]
+)
+def test_a_state_nobody_can_read_is_off(stored):
+    assert PersistentState.from_dict(stored) == PersistentState()
+
+
+@pytest.mark.parametrize(
+    "seconds,text",
+    [(-3, "0s"), (45, "45s"), (720, "12m"), (7500, "2h 05m"), (273600, "3d 04h")],
+)
+def test_duration(seconds, text):
+    assert duration(seconds) == text
+
+
+def test_what_the_agent_and_the_user_read():
+    wakes = [Wake("b", T0 + 600, "later", T0), Wake("a", T0 - 60, "late", T0)]
+    state = PersistentState(
+        on=True, since=T0 - 7500, last_turn_end=T0 - 720, wakes=wakes
     )
-    def test_unreadable_data_yields_the_default(self, stored):
-        assert PersistentState.from_dict(stored) == PersistentState()
+    job = SimpleNamespace(job_id="job_1", type_name="bash", duration=2460)
+    lines = runtime_hint(state, [job], T0).splitlines()
+    assert lines[1:4] == [
+        "In persistent mode for: 2h 05m",
+        "Since your last turn ended: 12m",
+        "Pending wakes:",
+    ]
+    assert lines[4].endswith('(1m overdue): "late"')
+    assert lines[5].endswith('(in 10m): "later"')
+    assert lines[7] == "- job_1 (bash): running for 41m"
 
-    def test_next_due_is_the_earliest_of_wakes_and_check(self):
-        state = PersistentState(wakes=[Wake("a", 50, "", 0), Wake("b", 20, "", 0)])
-        assert state.next_due() == 20
-        state.check_kind, state.check_due = CONFIRM, 5
-        assert state.next_due() == 5
-        state.clear_check()
-        assert state.next_due() == 20
-        assert PersistentState().next_due() is None
-
-
-class TestHint:
-    @pytest.mark.parametrize(
-        "seconds,text",
-        [(-3, "0s"), (45, "45s"), (720, "12m"), (7500, "2h 05m"), (273600, "3d 04h")],
-    )
-    def test_duration(self, seconds, text):
-        assert duration(seconds) == text
-
-    def test_runtime_hint_lists_time_wakes_and_jobs(self):
-        state = PersistentState(
-            on=True,
-            since=T0 - 7500,
-            last_turn_end=T0 - 720,
-            wakes=[Wake("b", T0 + 600, "later", T0), Wake("a", T0 - 60, "late", T0)],
-        )
-        job = SimpleNamespace(job_id="job_1", type_name="bash", duration=2460)
-        lines = runtime_hint(state, [job], T0).splitlines()
-        assert lines[0].startswith("Now: ")
-        assert lines[1] == "In persistent mode for: 2h 05m"
-        assert lines[2] == "Since your last turn ended: 12m"
-        assert lines[3] == "Pending wakes:"
-        assert lines[4].endswith('(1m overdue): "late"')
-        assert lines[5].endswith('(in 10m): "later"')
-        assert lines[6:] == [
-            "Running background jobs:",
-            "- job_1 (bash): running for 41m",
-        ]
-        empty = runtime_hint(PersistentState(on=True, since=T0), [], T0)
-        assert "Pending wakes: none" in empty
-        assert "Running background jobs: none" in empty
-
-    def test_wake_message_names_what_woke_the_agent(self):
-        state = PersistentState(on=True, since=T0)
-        due = [Wake("a", T0 - 180, "check build", T0 - 900)]
-        woke = wake_message(WAKE, due, state, [], T0, 1800)
-        assert "a wake you scheduled is due" in woke
-        assert '(3m overdue): "check build"' in woke
-        assert "say so in one line and stop" in wake_message(
-            CONFIRM, [], state, [], T0, 1800
-        )
-        fallback = wake_message(FALLBACK, [], state, [], T0, 1800)
-        assert fallback.startswith("Persistent mode: 30m passed with no wake")
-        for text in (woke, fallback):
-            assert "\n\nNow: " in text
-
-    def test_status_text_covers_each_state(self):
-        assert status_text(PersistentState(), T0) == "Persistent mode is off."
-        state = PersistentState(on=True, since=T0 - 60)
-        assert "is on (for 1m)" in status_text(state, T0)
-        assert "Nothing is scheduled." in status_text(state, T0)
-        state.check_kind, state.check_due = FALLBACK, T0 + 600
-        assert "Next check in 10m." in status_text(state, T0)
-        state.check_kind = CONFIRM
-        assert "whether the task is finished" in status_text(state, T0)
-        state.wakes = [Wake("a", T0 + 60, "x", T0)]
-        state.paused = True
-        text = status_text(state, T0)
-        assert "Paused until your next message" in text and "1 wake pending" in text
+    assert status_text(PersistentState(), T0) == "Persistent mode is off."
+    state = PersistentState(on=True, since=T0 - 60)
+    for change, said in [
+        ({}, "is on (for 1m)"),
+        ({"check_kind": FALLBACK, "check_due": T0 + 600}, "Next check in 10m."),
+        ({"check_kind": CONFIRM}, "whether the task is finished"),
+        ({"wakes": wakes[:1]}, "1 wake pending"),
+        ({"paused": True}, "Paused until your next message"),
+    ]:
+        vars(state).update(change)
+        assert said in status_text(state, T0)
 
 
-class TestSwitch:
-    async def test_off_by_default_costs_no_prompt_and_hides_the_tool(self):
-        agent = _Agent()
-        plugin = await _loaded(agent, _Clock())
-        context = PluginContext(_host_agent=agent)
-        assert plugin.get_prompt_content(context) is None
-        visibility = plugin.get_tool_visibility(context)
-        assert visibility.hidden_tools == frozenset({TOOL_NAME})
-        assert visibility.allowed_tools is None
-        assert visibility.allowed_subagents is None
-        assert plugin._scheduler is None
-        assert [tool.tool_name for tool in plugin.contribute_tools()] == [TOOL_NAME]
-        # Turns while off schedule nothing.
-        await _turn(plugin, create_user_input_event("hi"))
-        await _quiet(agent)
-        assert plugin.state == PersistentState()
-        # A mode never switched on leaves nothing in the session.
-        assert agent.session_store.state == {}
+async def test_the_switch_is_kept_in_the_session():
+    agent, clock = _Agent(), _Clock()
+    plugin = await _loaded(agent, clock)
+    await _turn(plugin, create_user_input_event("hi"))
+    await _quiet(agent)
+    assert agent.session_store.state == {}, "never used, nothing kept"
 
-    async def test_on_adds_instructions_and_tool_and_survives_reload(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        assert "is on" in plugin.set_mode(True)
-        context = PluginContext(_host_agent=agent)
-        assert plugin.get_prompt_content(context) == INSTRUCTIONS
-        assert plugin.get_tool_visibility(context) is None
-        assert agent.refreshed == 1
-        # Switching to the state it is already in changes nothing.
-        clock.now += 100
-        plugin.set_mode(True)
-        assert plugin.state.since == T0 and agent.refreshed == 1
+    command = plugin.contribute_user_commands()["persistent"]
+    context = UserCommandContext(agent=agent)
+    assert "is on" in (await command.execute(" ON ", context)).output
+    clock.now += 100
+    assert "is on" in (await command.execute("on", context)).output
+    assert plugin.state.since == T0, "it was on already"
+    assert "Usage" in (await command.execute("maybe", context)).error
 
-        # A reload that finds the mode on puts it back in the prompt.
-        reloaded = await _loaded(agent, clock)
-        assert reloaded.state.on is True and reloaded.state.since == T0
-        assert agent.refreshed == 2 and reloaded._scheduler is not None
-
-        reloaded.schedule_wake(60, "x")
-        assert reloaded.set_mode(False) == "Persistent mode is off."
-        assert reloaded.state == PersistentState()
-        assert (await _loaded(agent, clock)).state.on is False
-
-    async def test_command_switches_and_reports(self):
-        agent = _Agent()
-        plugin = await _loaded(agent, _Clock())
-        command = plugin.contribute_user_commands()["persistent"]
-        assert isinstance(command, PersistentCommand)
-        context = UserCommandContext(agent=agent)
-        assert (await command.execute("", context)).output == "Persistent mode is off."
-        assert "is on" in (await command.execute(" ON ", context)).output
-        assert plugin.state.on is True
-        assert "is on" in (await command.execute("status", context)).output
-        assert (await command.execute("off", context)).output.endswith("is off.")
-        assert plugin.state.on is False
-        assert "Usage" in (await command.execute("maybe", context)).error
+    reloaded = await _loaded(agent, clock)
+    assert reloaded.state.on and reloaded.state.since == T0
+    assert (await command.execute("off", context)).output.endswith("is off.")
+    assert not (await _loaded(agent, clock)).state.on
 
 
-class TestWakeTool:
-    async def test_schedules_and_validates(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        (tool,) = plugin.contribute_tools()
-
-        refused = await tool.execute({"seconds": 60, "note": "x"})
-        assert "Persistent mode is off" in refused.error
-
-        plugin.set_mode(True)
-        for args, error in [
-            ({"seconds": "soon", "note": "x"}, "must be a number"),
-            ({"seconds": 0, "note": "x"}, "greater than 0"),
-            ({"note": "x"}, "must be a number"),
-            ({"seconds": 5, "note": "  "}, "note is required"),
-        ]:
-            assert error in (await tool.execute(args)).error
-        assert plugin.state.wakes == []
-
-        first = await tool.execute({"seconds": 600, "note": "check build"})
-        assert "(in 10m). 1 wake(s) pending" in first.output
-        second = await tool.execute({"seconds": "30", "note": "poll"})
-        assert "2 wake(s) pending" in second.output
-        assert [(w.due, w.note) for w in plugin.state.wakes] == [
-            (T0 + 600, "check build"),
-            (T0 + 30, "poll"),
-        ]
-        stored = agent.session_store.state
-        assert len(next(iter(stored.values()))["wakes"]) == 2
+async def test_the_tool_schedules_what_it_can_read():
+    agent, clock = _Agent(), _Clock()
+    plugin = await _loaded(agent, clock)
+    (tool,) = plugin.contribute_tools()
+    refused = await tool.execute({"seconds": 60, "note": "x"})
+    assert "Persistent mode is off" in refused.error
+    plugin.set_mode(True)
+    for args, error in [
+        ({"seconds": "soon", "note": "x"}, "must be a number"),
+        ({"seconds": 0, "note": "x"}, "greater than 0"),
+        ({"note": "x"}, "must be a number"),
+        ({"seconds": 5, "note": "  "}, "note is required"),
+    ]:
+        assert error in (await tool.execute(args)).error
+    assert plugin.state.wakes == []
+    await tool.execute({"seconds": 600, "note": "check build"})
+    second = await tool.execute({"seconds": "30", "note": "poll"})
+    assert "2 wake(s) pending" in second.output
+    # A session that is opened again has both.
+    kept = (await _loaded(agent, clock)).state
+    assert [(w.due - T0, w.note) for w in kept.wakes] == [
+        (600, "check build"),
+        (30, "poll"),
+    ]
+    assert kept.next_due() == T0 + 30
 
 
-class TestScheduling:
-    async def test_wake_fires_when_due_with_the_runtime_hint(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        turn = create_user_input_event("build it")
-        await plugin.on_event(turn)
-        plugin.schedule_wake(600, "check build")
-        plugin.schedule_wake(3600, "check deploy")
-        await plugin.on_turn_end(turn, False)
-        await _quiet(agent)
+async def test_a_due_wake_is_given_and_the_others_stay(at_work):
+    agent, clock, plugin = at_work
+    turn = create_user_input_event("build it")
+    await plugin.on_event(turn)
+    plugin.schedule_wake(600, "check build")
+    plugin.schedule_wake(3600, "check deploy")
+    await plugin.on_turn_end(turn, False)
+    await _quiet(agent)
+    clock.now += 660
+    # A running turn takes a wake too.
+    agent._processing_lock.held = True
+    plugin.schedule_wake(7200, "third")
+    event = await _next_wake(agent)
+    assert (event.type, event.context[WAKE_CONTEXT_KEY]) == (EventType.TIMER, WAKE)
+    assert '(1m overdue): "check build"' in event.content
+    assert "Since your last turn ended: 11m" in event.content
+    assert [w.note for w in plugin.state.wakes] == ["check deploy", "third"]
+    assert event.notice.detail == "[persistent] wake"
 
-        clock.now += 660
-        plugin.schedule_wake(7200, "nudge the scheduler")
-        event = await _next_wake(agent)
-        assert event.type == EventType.TIMER
-        assert event.context[WAKE_CONTEXT_KEY] == WAKE
-        assert '(1m overdue): "check build"' in event.content
-        assert "Since your last turn ended: 11m" in event.content
-        assert '"check deploy"' in event.content
-        assert [w.note for w in plugin.state.wakes] == [
-            "check deploy",
-            "nudge the scheduler",
-        ]
-        assert event.notice.activity == "trigger_fired"
-        assert event.notice.detail == "[persistent] wake"
-        assert event.notice.metadata["trigger_id"] == "persistent"
 
-    async def test_a_due_wake_is_queued_for_the_running_turn(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        plugin.schedule_wake(10, "x")
-        agent._processing_lock.held = True
-        clock.now += 20
-        plugin.schedule_wake(900, "y")
-        assert '"x"' in (await _next_wake(agent)).content
-        assert [wake.note for wake in plugin.state.wakes] == ["y"]
+async def test_who_worked_is_asked_and_who_only_answered_is_left_alone(at_work):
+    agent, _clock, plugin = at_work
+    # Asked when idle, not while a turn runs.
+    agent._processing_lock.held = True
+    await _turn(plugin, create_user_input_event("do the task"), tools=2)
+    await _quiet(agent)
+    agent._processing_lock.held = False
+    confirm = await _next_wake(agent)
+    assert confirm.context[WAKE_CONTEXT_KEY] == CONFIRM
+    await _turn(plugin, confirm, tools=1)
+    again = await _next_wake(agent)
+    await _turn(plugin, again)
+    await _quiet(agent)
+    assert plugin.state.on and plugin.state.check_kind == ""
+    # The work of a sub-agent is work.
+    await plugin.on_event(again)
+    await plugin.pre_subagent_run("dig", name="explore")
+    await plugin.on_turn_end(again, False)
+    assert (await _next_wake(agent)).context[WAKE_CONTEXT_KEY] == CONFIRM
 
-    async def test_a_check_waits_for_an_idle_agent(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        agent._processing_lock.held = True
-        await _turn(plugin, create_user_input_event("do the task"), tools=1)
-        await _quiet(agent)
-        agent._processing_lock.held = False
-        assert (await _next_wake(agent)).context[WAKE_CONTEXT_KEY] == CONFIRM
 
-    async def test_a_stopped_agent_is_not_woken(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        agent._running = False
-        plugin.schedule_wake(1, "x")
-        clock.now += 5
-        plugin.schedule_wake(900, "y")
-        await _quiet(agent)
-        agent._running = True
-        await _next_wake(agent)
+async def test_work_in_the_background_is_looked_at_after_a_while(at_work):
+    agent, clock, plugin = at_work
+    job = SimpleNamespace(job_id="job_9", type_name="bash", duration=5)
+    agent.executor.running = [job]
+    await _turn(plugin, create_user_input_event("run the long build"), tools=1)
+    await _quiet(agent)
+    clock.now += 1801
+    plugin._changed.set()
+    fallback = await _next_wake(agent)
+    assert fallback.context[WAKE_CONTEXT_KEY] == FALLBACK
+    assert "30m passed with no wake scheduled" in fallback.content
+    assert "- job_9 (bash): running for 5s" in fallback.content
+    await _turn(plugin, fallback)
+    assert plugin.state.check_due == clock.now + 1800
+    # A turn that starts for any reason takes the place of the look.
+    await plugin.on_event(TriggerEvent(type="tool_complete", content="done"))
+    assert plugin.state.check_kind == ""
 
-    async def test_quiet_turn_end_asks_once_then_settles(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        await _turn(plugin, create_user_input_event("do the task"), tools=2)
-        confirm = await _next_wake(agent)
-        assert confirm.context[WAKE_CONTEXT_KEY] == CONFIRM
-        assert "say so in one line and stop" in confirm.content
 
-        # The agent keeps working in the confirmation turn: it is asked again.
-        await _turn(plugin, confirm, tools=1)
-        again = await _next_wake(agent)
-        assert again.context[WAKE_CONTEXT_KEY] == CONFIRM
-
-        # It answers without doing anything: nothing more is scheduled.
-        await _turn(plugin, again)
-        await _quiet(agent)
-        assert plugin.state.check_kind == "" and plugin.state.on is True
-
-        # A sub-agent dispatch counts as work too.
-        await plugin.on_event(again)
-        await plugin.pre_subagent_run("dig", name="explore")
-        await plugin.on_turn_end(again, False)
-        assert (await _next_wake(agent)).context[WAKE_CONTEXT_KEY] == CONFIRM
-
-    async def test_a_scheduled_wake_replaces_the_confirmation(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        turn = create_user_input_event("do the task")
-        await plugin.on_event(turn)
-        plugin.schedule_wake(600, "check")
-        await plugin.on_turn_end(turn, False)
-        await _quiet(agent)
-        assert plugin.state.check_kind == ""
-
-    async def test_background_work_gets_the_fixed_fallback_wake(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        agent.executor.running = [
-            SimpleNamespace(job_id="job_9", type_name="bash", duration=5)
-        ]
-        turn = create_user_input_event("run the long build")
-        await _turn(plugin, turn, tools=1)
-        assert (plugin.state.check_kind, plugin.state.check_due) == (
-            FALLBACK,
-            T0 + 1800,
-        )
-        await _quiet(agent)
-
-        clock.now += 1801
-        plugin._changed.set()
-        fallback = await _next_wake(agent)
-        assert fallback.context[WAKE_CONTEXT_KEY] == FALLBACK
-        assert "30m passed with no wake scheduled" in fallback.content
-        assert "- job_9 (bash): running for 5s" in fallback.content
-
-        # Still running after the check: the next fallback is a full interval on.
-        await _turn(plugin, fallback)
-        assert plugin.state.check_due == clock.now + 1800
-        # A turn that starts for any reason withdraws the pending fallback.
-        await plugin.on_event(TriggerEvent(type="tool_complete", content="done"))
-        assert plugin.state.check_kind == ""
-
-    async def test_interrupt_pauses_until_the_users_next_turn(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        turn = create_user_input_event("do the task")
-        await plugin.on_event(turn)
-        plugin.schedule_wake(60, "check")
-        await plugin.on_turn_end(turn, True)
-        assert plugin.state.paused is True
-        clock.now += 120
-        plugin._changed.set()
-        await _quiet(agent)
-        assert "Paused until your next message" in plugin.status()
-
-        # A turn the user did not start leaves it paused.
-        await _turn(plugin, TriggerEvent(type="tool_complete", content="done"))
-        assert plugin.state.paused is True
-        await _quiet(agent)
-
-        back = create_user_input_event("carry on")
-        await plugin.on_event(back)
-        assert plugin.state.paused is False
-        await plugin.on_turn_end(back, False)
-        assert '(1m overdue): "check"' in (await _next_wake(agent)).content
-
-    async def test_a_turn_a_plugin_stopped_pauses_too(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        plugin.set_mode(True)
-        turn = create_user_input_event("do the task")
+@pytest.mark.parametrize("stopped", ["in a turn", "by a plugin", "while idle"])
+async def test_a_stop_holds_every_wake_until_the_user_writes(at_work, stopped):
+    agent, clock, plugin = at_work
+    turn = create_user_input_event("do the task")
+    await plugin.on_event(turn)
+    plugin.schedule_wake(60, "check")
+    if stopped == "by a plugin":
         turn.context["turn_stopped"] = "the same call was refused 10 times"
-        await _turn(plugin, turn, tools=1)
-        assert plugin.state.paused is True
-        await _quiet(agent)
-
-    async def test_interrupt_while_idle_pauses_pending_wakes(self):
-        agent, clock = _Agent(), _Clock()
-        plugin = await _loaded(agent, clock)
-        await plugin.on_interrupt()
-        assert plugin.state.paused is False
-        plugin.set_mode(True)
-        plugin.schedule_wake(60, "check")
-        # While a turn runs, its own end decides: the callback may arrive late.
+    if stopped == "while idle":
+        # During a turn the end of the turn decides.
         agent._processing_lock.held = True
         await plugin.on_interrupt()
-        assert plugin.state.paused is False
+        assert not plugin.state.paused
         agent._processing_lock.held = False
+    await plugin.on_turn_end(turn, stopped == "in a turn")
+    if stopped == "while idle":
         await plugin.on_interrupt()
-        assert plugin.state.paused is True
-        clock.now += 120
-        plugin._changed.set()
-        await _quiet(agent)
+    clock.now += 120
+    plugin._changed.set()
+    # A turn the user did not start leaves it paused.
+    await _turn(plugin, TriggerEvent(type="tool_complete", content="done"))
+    await _quiet(agent)
+    assert plugin.state.paused
+    back = create_user_input_event("carry on")
+    await _turn(plugin, back)
+    assert '(1m overdue): "check"' in (await _next_wake(agent)).content
 
-    async def test_overdue_wake_fires_after_reload_and_stop_cancels(self):
-        agent, clock = _Agent(), _Clock()
-        first = await _loaded(agent, clock)
-        first.set_mode(True)
-        first.schedule_wake(600, "check build")
-        await first.on_agent_stop()
-        clock.now += 4200
-        await _quiet(agent)
 
-        resumed = await _loaded(agent, clock)
-        await resumed.on_agent_start()
-        event = await _next_wake(agent)
-        assert '(1h 00m overdue): "check build"' in event.content
-        assert resumed.state.wakes == []
-        await resumed.on_unload()
-        resumed.on_disable()
-        assert resumed._scheduler is None
+async def test_an_agent_that_does_not_run_is_woken_when_it_does(at_work):
+    agent, clock, plugin = at_work
+    agent._running = False
+    plugin.schedule_wake(600, "check build")
+    clock.now += 4200
+    plugin._changed.set()
+    await _quiet(agent)
+    await plugin.on_agent_stop()
+    agent._running = True
+    await _quiet(agent)
+    await plugin.on_agent_start()
+    assert '(1h 00m overdue): "check build"' in (await _next_wake(agent)).content
 
-    async def test_compaction_pins_the_status_and_off_unpins_it(self, monkeypatch):
-        agent, clock = _Agent(), _Clock()
-        pins: dict[str, tuple] = {}
-        monkeypatch.setattr(
-            PluginContext,
-            "pin_message",
-            lambda self, key, role, content: pins.__setitem__(key, (role, content)),
-        )
-        monkeypatch.setattr(
-            PluginContext, "unpin_message", lambda self, key: pins.pop(key, None)
-        )
-        plugin = await _loaded(agent, clock)
-        await plugin.on_compact_end("summary", 10)
-        assert pins == {}
-        plugin.set_mode(True)
-        plugin.schedule_wake(600, "check build")
-        clock.now += 60
-        await plugin.on_compact_end("summary", 10)
-        role, content = pins[PIN_KEY]
-        assert role == "user"
-        assert content.startswith("Persistent mode status when the context was")
-        assert '(in 9m): "check build"' in content
-        plugin.set_mode(False)
-        assert pins == {}
 
-    async def test_a_store_attached_later_is_adopted_in_either_direction(self):
-        agent, clock = _Agent(), _Clock()
-        saved = agent.session_store
-        on_elsewhere = await _loaded(agent, clock)
-        on_elsewhere.set_mode(True)
-        on_elsewhere.schedule_wake(600, "check build")
-        await on_elsewhere.on_unload()
+async def test_a_compaction_keeps_the_schedule_in_sight(at_work, monkeypatch):
+    _agent, clock, plugin = at_work
+    pins: dict[str, str] = {}
+    monkeypatch.setattr(
+        PluginContext, "pin_message", lambda _s, key, _r, text: pins.update({key: text})
+    )
+    monkeypatch.setattr(PluginContext, "unpin_message", lambda _s, key: pins.pop(key))
+    plugin.schedule_wake(600, "check build")
+    clock.now += 60
+    await plugin.on_compact_end("summary", 10)
+    assert '(in 9m): "check build"' in pins[PIN_KEY]
+    plugin.set_mode(False)
+    await plugin.on_compact_end("summary", 10)
+    assert pins == {}
 
-        # Loaded before any store exists: off, then the store shows up holding
-        # an on state, and the next look adopts it and refreshes the prompt.
-        agent.session_store = None
-        plugin = await _loaded(agent, clock)
-        assert plugin.state.on is False and plugin._scheduler is None
-        agent.session_store = saved
-        refreshed = agent.refreshed
-        assert plugin.get_prompt_content(PluginContext()) == INSTRUCTIONS
-        assert agent.refreshed == refreshed
-        assert [w.note for w in plugin.state.wakes] == ["check build"]
-        assert plugin._scheduler is not None
-        clock.now += 660
-        plugin._changed.set()
-        assert "check build" in (await _next_wake(agent)).content
-        await plugin.on_unload()
 
-        # The other direction: the mode is switched on with no store, and an
-        # empty store attached afterwards receives it.
-        agent.session_store = None
-        fresh = await _loaded(agent, clock)
-        fresh.set_mode(True)
-        empty = SimpleNamespace(state={})
-        agent.session_store = empty
-        assert "is on" in fresh.status()
-        assert next(iter(empty.state.values()))["on"] is True
-        await fresh.on_unload()
+async def test_a_session_that_comes_later_is_taken_up_in_either_direction(at_work):
+    agent, clock, plugin = at_work
+    plugin.schedule_wake(600, "check build")
+    await plugin.on_unload()
+    saved, agent.session_store = agent.session_store, None
 
-    def test_switching_on_outside_a_loop_starts_no_scheduler(self):
-        plugin = PersistentPlugin(clock=_Clock())
-        assert "is on" in plugin.set_mode(True)
-        assert plugin._scheduler is None
+    # It holds a mode that is on.
+    late = await _loaded(agent, clock)
+    assert not late.state.on
+    agent.session_store = saved
+    assert late.get_prompt_content(PluginContext()) == INSTRUCTIONS
+    clock.now += 660
+    late._changed.set()
+    assert "check build" in (await _next_wake(agent)).content
+    await late.on_unload()
 
-    async def test_unbound_plugin_keeps_state_in_memory(self):
-        plugin = PersistentPlugin(clock=_Clock())
-        assert plugin.set_mode(True).startswith("Persistent mode is on")
-        assert plugin._busy() is True
-        assert plugin._running_jobs() == []
-        assert plugin.get_tool_visibility(PluginContext()) is None
-        plugin.set_mode(False)
-        assert plugin._scheduler is None
-        assert plugin.get_tool_visibility(PluginContext()).hidden_tools == {TOOL_NAME}
-        assert STATE_KEY == "state"
+    # It is empty and the mode is on already.
+    agent.session_store = None
+    first = await _loaded(agent, clock)
+    first.set_mode(True)
+    agent.session_store = SimpleNamespace(state={})
+    assert "is on" in first.status()
+    assert (await _loaded(agent, clock)).state.on
+    await first.on_unload()
+
+
+def test_it_can_be_switched_on_before_anything_runs():
+    plugin = PersistentPlugin(clock=_Clock())
+    assert plugin.set_mode(True).startswith("Persistent mode is on")
+    assert plugin.get_tool_visibility(PluginContext()) is None
+    plugin.set_mode(False)
+    assert plugin.get_tool_visibility(PluginContext()).hidden_tools == {TOOL_NAME}

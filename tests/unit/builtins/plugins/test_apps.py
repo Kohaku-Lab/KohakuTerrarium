@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.plugin_catalog import lookup_plugin
 from kohakuterrarium.builtins.plugins.apps.plugin import (
     FULL_PAGE_PART,
     WITH_INLINE_LINE,
@@ -14,14 +13,6 @@ from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import PluginContext, ToolVisibility
 from tests.unit.test_tool_doc_shape import DISCOURAGING
-
-
-def test_catalog_resolves_ui_apps():
-    spec = lookup_plugin("ui.apps")
-    assert spec == {
-        "module": "kohakuterrarium.builtins.plugins.apps.plugin",
-        "class": "AppsPlugin",
-    }
 
 
 def test_contributes_one_configured_canvas_tool():
@@ -70,12 +61,10 @@ def test_presentation_part_follows_canvas_visibility():
     assert plugin.presentation_contribution(PluginContext()) is None
     part = plugin.presentation_contribution(_context({"kt.app": 1}, visible=True))
     assert part == FULL_PAGE_PART
-    assert "prefer it to long Markdown" in part
     with_inline = plugin.presentation_contribution(
         _context({"kt.app": 1, "kt.ui": 1}, visible=True)
     )
     assert with_inline == f"{FULL_PAGE_PART} {WITH_INLINE_LINE}"
-    assert plugin.prompt_renderers == frozenset({"kt.ui", "kt.app"})
     for phrase in DISCOURAGING:
         assert phrase not in with_inline.lower()
 

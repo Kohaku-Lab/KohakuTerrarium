@@ -1,6 +1,9 @@
-"""Sandbox file policy: glob roots and declared tool path arguments."""
+"""What a sandbox refuses: files, hosts and ports, by a tool call and when asked.
 
-import re
+A call goes through a real plugin manager, so a hook that fails counts as an
+allowed call and never as a refusal.
+"""
+
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,17 +17,16 @@ from kohakuterrarium.builtins.tools.files.edit import EditTool
 from kohakuterrarium.builtins.tools.files.glob import GlobTool
 from kohakuterrarium.builtins.tools.files.grep import GrepTool
 from kohakuterrarium.builtins.tools.files.multi_edit import MultiEditTool
-from kohakuterrarium.builtins.tools.notebook.edit import NotebookEditTool
-from kohakuterrarium.builtins.tools.notebook.read import NotebookReadTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.tree import TreeTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
+from kohakuterrarium.builtins.tools.notebook.edit import NotebookEditTool
+from kohakuterrarium.builtins.tools.notebook.read import NotebookReadTool
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
-from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.agent.workspace import WorkspaceController
+from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import (
-    BasePlugin,
     PluginBlockError,
     PluginContext,
     PluginLockedError,
@@ -34,1304 +36,571 @@ from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
 from kohakuterrarium.modules.tool.function import tool as kt_tool
 
-
-@pytest.fixture
-def paths(tmp_path):
-    work = tmp_path / "workspace"
-    outside = tmp_path / "outside"
-    work.mkdir()
-    outside.mkdir()
-    (work / "inside.txt").write_text("inside")
-    (outside / "outside.txt").write_text("outside")
-    return work, outside, ToolContext("test", None, work)
-
-
-@pytest.mark.parametrize("uri", [False, True])
-async def test_external_path_blocked(paths, uri):
-    work, outside, context = paths
-    path = outside.as_uri() if uri else str(outside)
-    with pytest.raises(PluginBlockError, match="outside working directory"):
-        await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-            {"path": path, "pattern": "*.txt"}, tool_name="glob", context=context
-        )
-
-
-@pytest.mark.parametrize(
-    "args", [{"pattern": "*.txt"}, {"path": ".", "pattern": "*.txt"}]
-)
-async def test_default_path_obeys_read_deny(paths, args):
-    _, _, context = paths
-    with pytest.raises(PluginBlockError, match="fs_read=deny"):
-        await SandboxPlugin(fs_read="deny").pre_tool_execute(
-            args, tool_name="glob", context=context
-        )
-
-
-@pytest.mark.parametrize("path_form", ["relative", "absolute", "uri", "literal"])
-async def test_allowed_search_uses_actual_base(paths, path_form):
-    work, _, context = paths
-    directory = work / ("literal[1]%TEMP%" if path_form == "literal" else "nested")
-    directory.mkdir()
-    (directory / "found.txt").write_text("found")
-    path = (
-        directory.name
-        if path_form in ("relative", "literal")
-        else (directory.as_uri() if path_form == "uri" else str(directory))
-    )
-    args = {"path": path, "pattern": "*.txt", "gitignore": False}
-    await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-        args, tool_name="glob", context=context
-    )
-    result = await GlobTool().execute(args, context=context)
-    assert result.error is None
-    assert "found.txt" in result.output
-
-
-async def test_prefix_is_relative_to_explicit_base(paths):
-    work, _, context = paths
-    nested = work / "nested"
-    nested.mkdir()
-    args = {"path": str(nested), "pattern": "../*.txt", "gitignore": False}
-    await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-        args, tool_name="glob", context=context
-    )
-    assert "inside.txt" in (await GlobTool().execute(args, context=context)).output
-
-
-@pytest.mark.parametrize(
-    "pattern",
-    [
-        "../outside/*.txt",
-        "*/../../*.txt",
-        "**/../*.txt",
-        "/tmp/*.txt",
-        "C:/outside/*.txt",
-        "C:*.txt",
-        "\\\\server/share/*.txt",
-    ],
-)
-async def test_escaping_patterns_blocked(paths, pattern):
-    _, _, context = paths
-    with pytest.raises(PluginBlockError):
-        await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-            {"pattern": pattern}, tool_name="glob", context=context
-        )
-
-
-async def test_deny_list_uses_literal_path(paths):
-    work, _, context = paths
-    directory = work / "denied[1]"
-    directory.mkdir()
-    plugin = SandboxPlugin(fs_read="broad", fs_deny=[str(directory)])
-    with pytest.raises(PluginBlockError, match="path is denied"):
-        await plugin.pre_tool_execute(
-            {"path": directory.as_uri(), "pattern": "*.txt"},
-            tool_name="glob",
-            context=context,
-        )
-
-
-@pytest.mark.parametrize("backend", ["audit", "off"])
-async def test_non_enforcing_modes_remain_non_blocking(paths, backend):
-    _, outside, context = paths
-    await SandboxPlugin(fs_read="workspace", backend=backend).pre_tool_execute(
-        {"path": str(outside), "pattern": "**/../*.txt"},
-        tool_name="glob",
-        context=context,
-    )
-
-
-async def test_base_symlink_target_is_checked(paths):
-    work, outside, context = paths
-    link = work / "link"
-    try:
-        link.symlink_to(outside, target_is_directory=True)
-    except OSError:
-        pytest.skip("Directory symlinks unavailable on this host")
-    with pytest.raises(PluginBlockError, match="outside working directory"):
-        await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-            {"path": str(link), "pattern": "*.txt"}, tool_name="glob", context=context
-        )
-
-
-class _UploadTool(BaseTool):
-    """Package-style tool that reads ``media`` and writes ``save_to``."""
-
-    path_arguments = {"media": "read", "save_to": "write"}
-
-    @property
-    def tool_name(self):
-        return "pkg_upload"
-
-    @property
-    def description(self):
-        return "upload"
-
-    async def _execute(self, args, **kwargs):
-        return ToolResult(output="sent")
-
-
-class _UndeclaredTool(_UploadTool):
-    path_arguments = {}
-
-    @property
-    def tool_name(self):
-        return "pkg_plain"
-
-
-class TestDeclaredPathArguments:
-    """Declared ``path_arguments`` are checked for any tool, not only built-ins."""
-
-    async def test_denied_config_dir_is_blocked(self, paths):
-        _, _, context = paths
-        target = Path("~/.kohakuterrarium/credentials.json").expanduser()
-        with pytest.raises(PluginBlockError, match="path is denied"):
-            await SandboxPlugin(fs_read="broad").pre_tool_execute(
-                {"media": str(target)},
-                tool_name="pkg_upload",
-                tool=_UploadTool(),
-                context=context,
-            )
-
-    async def test_parent_traversal_leaves_the_workspace(self, paths):
-        _, _, context = paths
-        with pytest.raises(PluginBlockError, match="outside working directory"):
-            await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-                {"media": "../outside/outside.txt"},
-                tool_name="pkg_upload",
-                tool=_UploadTool(),
-                context=context,
-            )
-
-    async def test_list_values_are_each_checked(self, paths):
-        _, outside, context = paths
-        with pytest.raises(PluginBlockError, match="outside working directory"):
-            await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-                {"media": ["inside.txt", str(outside / "outside.txt")]},
-                tool_name="pkg_upload",
-                tool=_UploadTool(),
-                context=context,
-            )
-
-    async def test_write_argument_uses_the_write_axis(self, paths):
-        _, _, context = paths
-        with pytest.raises(PluginBlockError, match="fs_write=deny"):
-            await SandboxPlugin(fs_write="deny").pre_tool_execute(
-                {"save_to": "out.bin"},
-                tool_name="pkg_upload",
-                tool=_UploadTool(),
-                context=context,
-            )
-
-    async def test_relative_deny_entry_resolves_against_the_working_dir(
-        self, paths, monkeypatch, tmp_path
-    ):
-        work, _, context = paths
-        (work / "private").mkdir()
-        (work / "private" / "x.png").write_bytes(b"x")
-        elsewhere = tmp_path / "elsewhere"
-        elsewhere.mkdir()
-        monkeypatch.chdir(elsewhere)
-        with pytest.raises(PluginBlockError, match="path is denied"):
-            await SandboxPlugin(
-                fs_read="workspace", fs_deny=["private"]
-            ).pre_tool_execute(
-                {"media": "private/x.png"},
-                tool_name="pkg_upload",
-                tool=_UploadTool(),
-                context=context,
-            )
-
-    async def test_allowed_path_passes(self, paths):
-        _, _, context = paths
-        result = await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-            {"media": "inside.txt"},
-            tool_name="pkg_upload",
-            tool=_UploadTool(),
-            context=context,
-        )
-        assert result is None
-
-    async def test_tool_without_declarations_is_unaffected(self, paths):
-        _, outside, context = paths
-        result = await SandboxPlugin(fs_read="deny").pre_tool_execute(
-            {"media": str(outside / "outside.txt")},
-            tool_name="pkg_plain",
-            tool=_UndeclaredTool(),
-            context=context,
-        )
-        assert result is None
-
-    async def test_registry_lookup_when_no_tool_is_passed(self, paths):
-        _, outside, context = paths
-        plugin = SandboxPlugin(fs_read="workspace")
-        registry = Registry()
-        registry.register_tool(_UploadTool())
-        await plugin.on_load(
-            PluginContext(
-                agent_name="a",
-                working_dir=context.working_dir,
-                _host_agent=SimpleNamespace(registry=registry),
-            )
-        )
-        with pytest.raises(PluginBlockError, match="outside working directory"):
-            await plugin.pre_tool_execute(
-                {"media": str(outside / "outside.txt")},
-                tool_name="pkg_upload",
-                context=context,
-            )
-
-
-@pytest.mark.parametrize(
-    "tool_cls",
-    [
-        ReadTool,
-        WriteTool,
-        EditTool,
-        MultiEditTool,
-        GrepTool,
-        TreeTool,
-        NotebookReadTool,
-        NotebookEditTool,
-    ],
-)
-def test_builtin_file_tools_declare_their_path_argument(tool_cls):
-    assert "path" in tool_cls.path_arguments
-
-
-class TestFileToolWritesMatchTheKernelProfile:
-    """``fs_write=workspace`` admits the same roots for file tools as for commands."""
-
-    async def _write(self, sandbox, target, context):
-        return await sandbox.pre_tool_execute(
-            {"path": str(target), "content": "x"},
-            tool_name="write",
-            tool=WriteTool(),
-            context=context,
-        )
-
-    async def test_write_outside_every_allowed_root_is_blocked(
-        self, paths, monkeypatch
-    ):
-        _, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [])
-        with pytest.raises(PluginBlockError, match="outside working directory"):
-            await self._write(
-                SandboxPlugin(fs_write_allow=[]), outside / "new.txt", context
-            )
-
-    async def test_write_under_a_temp_root_is_allowed(self, paths, monkeypatch):
-        _, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [str(outside)])
-        assert (
-            await self._write(
-                SandboxPlugin(fs_write_allow=[]), outside / "n.txt", context
-            )
-            is None
-        )
-
-    async def test_explicit_allow_is_an_exception_to_the_deny_list(
-        self, paths, monkeypatch
-    ):
-        _, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [])
-        sockets = outside / "sockets"
-        sandbox = SandboxPlugin(fs_deny=[str(outside)], fs_write_allow=[str(sockets)])
-        assert await self._write(sandbox, sockets / "mux", context) is None
-        with pytest.raises(PluginBlockError, match="path is denied"):
-            await self._write(sandbox, outside / "outside.txt", context)
-
-    async def test_deny_list_overrides_the_cache_roots(self, paths, monkeypatch):
-        _, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [])
-        monkeypatch.setattr(roots, "CACHE_ROOTS", (str(outside),))
-        sandbox = SandboxPlugin(fs_deny=[str(outside / "secret")])
-        assert await self._write(sandbox, outside / "pip" / "wheel", context) is None
-        with pytest.raises(PluginBlockError, match="path is denied"):
-            await self._write(sandbox, outside / "secret" / "token", context)
-
-    async def test_reads_do_not_gain_the_temp_roots(self, paths, monkeypatch):
-        _, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [str(outside)])
-        with pytest.raises(PluginBlockError, match="outside working directory"):
-            await SandboxPlugin(fs_read="workspace").pre_tool_execute(
-                {"path": str(outside / "outside.txt")},
-                tool_name="read",
-                tool=ReadTool(),
-                context=context,
-            )
-
-
-class _UrlTool(_UploadTool):
-    path_arguments = {}
-    url_arguments = ("target",)
-
-    @property
-    def tool_name(self):
-        return "pkg_url"
-
-
-class _HostTool(_UploadTool):
-    path_arguments = {}
-    network_hosts = ("api.example.com",)
-
-    @property
-    def tool_name(self):
-        return "pkg_host"
-
-
-class _ElsewhereTool(_UploadTool):
-    path_arguments = {}
-    network_access = True
-
-    @property
-    def tool_name(self):
-        return "pkg_elsewhere"
-
-
-class _NetworkPlugin(BasePlugin):
-    name = "pkg_net"
-
-    def contribute_tools(self):
-        return [_UrlTool()]
-
-
-def _gate(sandbox, tool, args, context):
-    return sandbox.pre_tool_execute(
-        args, tool_name=tool.tool_name, tool=tool, context=context
-    )
-
-
-def _record_warnings(monkeypatch):
-    seen: list[str] = []
-    monkeypatch.setattr(
-        plugin_mod.logger, "warning", lambda msg, *a, **k: seen.append(msg)
-    )
-    return seen
-
-
-class TestDeclaredNetworkUse:
-    """``url_arguments`` / ``network_hosts`` / ``network_access`` gate any tool."""
-
-    @pytest.mark.parametrize(
-        ("tool", "args", "requested"),
-        [
-            (_UrlTool(), {"target": "https://ok.test/a"}, "https://ok.test/a"),
-            (_HostTool(), {}, "https://api.example.com/"),
-            (_ElsewhereTool(), {}, "pkg_elsewhere"),
-        ],
-    )
-    async def test_network_deny_blocks_each_declaration(
-        self, paths, tool, args, requested
-    ):
-        _, _, context = paths
-        with pytest.raises(PluginBlockError) as err:
-            await _gate(SandboxPlugin(network="deny"), tool, args, context)
-        assert str(err.value) == (
-            f"SandboxViolation[network]: {tool.tool_name}: network access denied "
-            f"({requested})"
-        )
-
-    @pytest.mark.parametrize(
-        ("tool", "args", "host"),
-        [
-            (_UrlTool(), {"target": "https://evil.test/a"}, "evil.test"),
-            (_UrlTool(), {"target": ["https://ok.test", "evil.test/x"]}, "evil.test"),
-            (_HostTool(), {}, "api.example.com"),
-        ],
-    )
-    async def test_allowlist_miss_is_blocked(self, paths, tool, args, host):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network="allow", network_allowlist=["ok.test"])
-        with pytest.raises(PluginBlockError, match=f"host '{host}' not allowlisted"):
-            await _gate(sandbox, tool, args, context)
-
-    @pytest.mark.parametrize(
-        ("tool", "args"),
-        [
-            (_UrlTool(), {"target": "https://OK.test/a"}),
-            (_UrlTool(), {"target": ["ok.test/1", "https://api.example.com/2"]}),
-            (_HostTool(), {}),
-            (_ElsewhereTool(), {}),
-        ],
-    )
-    async def test_allowlist_hit_passes(self, paths, tool, args):
-        _, _, context = paths
-        sandbox = SandboxPlugin(
-            network="allow", network_allowlist=["ok.test", "api.example.com"]
-        )
-        assert await _gate(sandbox, tool, args, context) is None
-
-    @pytest.mark.parametrize(
-        ("tool", "args"),
-        [
-            (_UrlTool(), {"target": "https://evil.test/a"}),
-            (_HostTool(), {}),
-            (_ElsewhereTool(), {}),
-        ],
-    )
-    async def test_audit_mode_logs_and_allows(self, paths, monkeypatch, tool, args):
-        _, _, context = paths
-        seen = _record_warnings(monkeypatch)
-        sandbox = SandboxPlugin(backend="audit", network="deny")
-        assert await _gate(sandbox, tool, args, context) is None
-        assert any("network access denied" in line for line in seen)
-
-    async def test_dynamic_access_is_left_to_the_network_policy_service(self, paths):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network_allowlist=["ok.test"])
-        assert await _gate(sandbox, _ElsewhereTool(), {}, context) is None
-        policy = sandbox.runtime_services(context)["network_policy"]
-        assert policy.check("evil.test", 443) == "host 'evil.test' not allowlisted"
-        assert policy.check("ok.test", 443) is None
-
-    async def test_truthy_network_access_fails_closed(self, paths):
-        _, _, context = paths
-        tool = _ElsewhereTool()
-        tool.network_access = 1
-        with pytest.raises(PluginBlockError, match="network access denied"):
-            await _gate(SandboxPlugin(network="deny"), tool, {}, context)
-
-    async def test_bare_string_declarations_are_one_name(self, paths):
-        _, _, context = paths
-        tool = _UrlTool()
-        tool.url_arguments = "target"
-        tool.network_hosts = "api.example.com"
-        sandbox = SandboxPlugin(network_allowlist=["api.example.com"])
-        assert (
-            await _gate(sandbox, tool, {"target": "api.example.com"}, context) is None
-        )
-        with pytest.raises(PluginBlockError, match="host 'evil.test'"):
-            await _gate(sandbox, tool, {"target": "evil.test"}, context)
-
-    async def test_empty_url_argument_is_not_checked(self, paths):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network="deny")
-        assert await _gate(sandbox, _UrlTool(), {"target": ""}, context) is None
-
-    async def test_tool_without_declarations_is_not_gated(self, paths):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network="deny", network_allowlist=["ok.test"])
-        result = await _gate(
-            sandbox, _UndeclaredTool(), {"target": "https://evil.test"}, context
-        )
-        assert result is None
-
-    async def test_function_tool_declarations_are_gated(self, paths):
-        _, _, context = paths
-
-        @kt_tool(url_arguments=["url"])
-        def fetch_page(url: str) -> str:
-            return url
-
-        with pytest.raises(PluginBlockError, match="fetch_page: network access"):
-            await _gate(
-                SandboxPlugin(network="deny"), fetch_page, {"url": "x.test"}, context
-            )
-
-    async def test_plugin_contributed_tool_is_gated_through_the_registry(self, paths):
-        _, _, context = paths
-        registry = Registry()
-        for contributed in _NetworkPlugin().contribute_tools():
-            registry.register_tool(contributed)
-        sandbox = SandboxPlugin(network="allow", network_allowlist=["ok.test"])
-        await sandbox.on_load(
-            PluginContext(
-                agent_name="a",
-                working_dir=context.working_dir,
-                _host_agent=SimpleNamespace(registry=registry),
-            )
-        )
-        with pytest.raises(PluginBlockError, match="host 'evil.test'"):
-            await sandbox.pre_tool_execute(
-                {"target": "https://evil.test"}, tool_name="pkg_url", context=context
-            )
-
-
-class _TwoUrlTool(_UrlTool):
-    url_arguments = ("first", "second")
-
-
-def _managed(sandbox, tool):
-    """``tool.execute`` behind a real plugin manager holding ``sandbox``."""
-    manager = PluginManager()
-    manager.register(sandbox)
-    return manager.wrap_method(
-        "pre_tool_execute",
-        "post_tool_execute",
-        tool.execute,
-        input_kwarg="args",
-        extra_kwargs={"tool_name": tool.tool_name, "tool": tool},
-    )
-
-
-class TestUnparseableNetworkDeclarations:
-    """A declared URL or host the parser rejects is a denial, not a hook failure."""
-
-    @pytest.mark.parametrize(
-        ("tool", "args", "requested"),
-        [
-            (_UrlTool(), {"target": "http://[::1"}, "http://[::1"),
-            (_UrlTool(), {"target": "https://[not-an-ip]/"}, "https://[not-an-ip]/"),
-            (
-                _UrlTool(),
-                {"target": ["https://ok.test/", "https://]/"]},
-                "https://]/",
-            ),
-            (_UrlTool(), {"target": [["x"]]}, "https://['x']"),
-            (
-                _TwoUrlTool(),
-                {"first": "https://ok.test/", "second": "http://[::1"},
-                "http://[::1",
-            ),
-        ],
-    )
-    async def test_allowlist_denies_the_call_through_the_manager(
-        self, paths, tool, args, requested
-    ):
-        _, _, context = paths
-        execute = _managed(SandboxPlugin(network_allowlist=["ok.test"]), tool)
-        with pytest.raises(PluginBlockError) as err:
-            await execute(args, context=context)
-        assert str(err.value) == (
-            f"SandboxViolation[network]: {tool.tool_name}: unparseable URL "
-            f"({requested})"
-        )
-
-    async def test_malformed_declared_host_is_denied(self, paths):
-        _, _, context = paths
-        tool = _HostTool()
-        tool.network_hosts = ("[::1",)
-        execute = _managed(SandboxPlugin(network_allowlist=["ok.test"]), tool)
-        with pytest.raises(PluginBlockError, match="unparseable URL"):
-            await execute({}, context=context)
-
-    async def test_unrestricted_network_runs_the_call_without_a_hook_failure(
-        self, paths, monkeypatch
-    ):
-        _, _, context = paths
-        seen: list[str] = []
-        monkeypatch.setattr(
-            manager_mod.logger, "warning", lambda msg, *a, **k: seen.append(msg)
-        )
-        execute = _managed(SandboxPlugin(), _UrlTool())
-        result = await execute({"target": "http://[::1"}, context=context)
-        assert result.output == "sent"
-        assert seen == [], "no pre-hook failure was logged"
-
-    async def test_audit_mode_logs_and_allows(self, paths, monkeypatch):
-        _, _, context = paths
-        seen = _record_warnings(monkeypatch)
-        sandbox = SandboxPlugin(backend="audit", network_allowlist=["ok.test"])
-        result = await _managed(sandbox, _UrlTool())(
-            {"target": "http://[::1"}, context=context
-        )
-        assert result.output == "sent"
-        assert seen == [
-            "SandboxViolation[network]: pkg_url: unparseable URL (http://[::1)"
-        ]
-
-
-def _recording_fetch(monkeypatch) -> list[str]:
-    """Replace ``web_fetch``'s backend chain with one recording each fetched URL."""
-    fetched: list[str] = []
-
-    async def record(self, url):
-        fetched.append(url)
-        return ToolResult(output="page", exit_code=0)
-
-    monkeypatch.setattr(WebFetchTool, "_fetch_auto", record)
-    return fetched
-
-
-class TestUrlArgumentsAreReadAsTheToolReadsThem:
-    """The host the sandbox judges is the host the URL-taking tool connects to."""
-
-    @pytest.mark.parametrize(
-        ("url", "host"),
-        [
-            ("HTTPS://ok.test/", "ok.test"),
-            ("Http://ok.test:8443/x", "ok.test"),
-            ("ok.test/a", "ok.test"),
-            ("https://OK.TEST/", "ok.test"),
-            ("https://[::1]/", "::1"),
-            ("https://[::1]:8080/", "::1"),
-            ("[::1]:8080/x", "::1"),
-        ],
-    )
-    async def test_web_fetch_connects_to_the_host_the_sandbox_judged(
-        self, paths, monkeypatch, url, host
-    ):
-        _, _, context = paths
-        fetched = _recording_fetch(monkeypatch)
-        allowed = _managed(SandboxPlugin(network_allowlist=[host]), WebFetchTool())
-        assert (await allowed({"url": url}, context=context)).output == "page"
-        assert [httpx.URL(u).host for u in fetched] == [host]
-        refused = _managed(
-            SandboxPlugin(network_allowlist=["other.test"]), WebFetchTool()
-        )
-        with pytest.raises(PluginBlockError, match=f"host '{re.escape(host)}' not"):
-            await refused({"url": url}, context=context)
-        assert len(fetched) == 1
-
-    @pytest.mark.parametrize(
-        "url",
-        [
-            "HTTPS://ok.test/",
-            "  https://ok.test/  ",
-            "\x00https://ok.test/\n",
-            " ok.test/a\t",
-            "https://o\tk.test/",
-        ],
-    )
-    async def test_scheme_case_and_surrounding_whitespace_reach_the_host(
-        self, paths, url
-    ):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network_allowlist=["ok.test"])
-        assert await _gate(sandbox, _UrlTool(), {"target": url}, context) is None
-
-    @pytest.mark.parametrize(
-        "url", ["HTTPS://evil.test/", " Https://evil.test/", "\tevil.test/x"]
-    )
-    async def test_normalised_miss_names_the_real_host(self, paths, url):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network_allowlist=["ok.test"])
-        with pytest.raises(PluginBlockError, match="host 'evil.test' not allowlisted"):
-            await _gate(sandbox, _UrlTool(), {"target": url}, context)
-
-    @pytest.mark.parametrize(
-        "url", ["https://evil.test\\@ok.test/", "evil.test\\@ok.test/x"]
-    )
-    async def test_backslash_in_the_authority_is_unparseable(self, paths, url):
-        _, _, context = paths
-        execute = _managed(SandboxPlugin(network_allowlist=["ok.test"]), _UrlTool())
-        with pytest.raises(PluginBlockError, match="unparseable URL"):
-            await execute({"target": url}, context=context)
-
-    async def test_backslash_after_the_authority_is_judged_by_host(self, paths):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network_allowlist=["ok.test"])
-        args = {"target": "https://ok.test/a\\b?q=c\\d"}
-        assert await _gate(sandbox, _UrlTool(), args, context) is None
-
-    @pytest.mark.parametrize(
-        ("url", "allowed"),
-        [
-            ("https://user@ok.test/", True),
-            ("https://ok.test@evil.test/", False),
-            ("https://ok.test:443@evil.test/", False),
-            ("https://ok.test./", False),
-            ("https://münchen.de/", True),
-            ("https://MÜNCHEN.de/", True),
-            ("https://xn--mnchen-3ya.de/", False),
-        ],
-    )
-    async def test_userinfo_trailing_dot_and_idn_hosts(self, paths, url, allowed):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network_allowlist=["ok.test", "münchen.de"])
-        call = _gate(sandbox, _UrlTool(), {"target": url}, context)
-        if allowed:
-            assert await call is None
-        else:
-            with pytest.raises(PluginBlockError, match="not allowlisted"):
-                await call
-
-    async def test_without_an_allowlist_the_url_is_not_validated(self, paths):
-        _, _, context = paths
-        sandbox = SandboxPlugin()
-        for url in ("https://evil.test\\@ok.test/", "HTTPS://[::1", "  "):
-            assert await _gate(sandbox, _UrlTool(), {"target": url}, context) is None
-
-
-class TestWebToolsKeepTheirDecisions:
-    """``web_fetch`` and ``web_search`` produce the exact pre-declaration messages."""
-
-    def test_web_tools_declare_their_network_use(self):
-        assert WebFetchTool.url_arguments == ("url",)
-        assert WebSearchTool().network_hosts == ("duckduckgo.com",)
-        assert WebFetchTool.network_access is False
-        assert WebSearchTool.network_access is False
-
-    @pytest.mark.parametrize(
-        ("tool", "args", "options", "message"),
-        [
-            (
-                WebFetchTool(),
-                {"url": "https://example.com/page"},
-                {"network": "deny"},
-                "SandboxViolation[network]: web_fetch: network access denied "
-                "(https://example.com/page)",
-            ),
-            (
-                WebFetchTool(),
-                {"url": "evil.test/x"},
-                {"network_allowlist": ["example.com"]},
-                "SandboxViolation[network]: web_fetch: host 'evil.test' not "
-                "allowlisted (https://evil.test/x)",
-            ),
-            (
-                WebSearchTool(),
-                {"query": "q"},
-                {"network": "deny"},
-                "SandboxViolation[network]: web_search: network access denied "
-                "(https://duckduckgo.com/)",
-            ),
-            (
-                WebSearchTool(),
-                {"query": "q"},
-                {"network_allowlist": ["example.com"]},
-                "SandboxViolation[network]: web_search: host 'duckduckgo.com' not "
-                "allowlisted (https://duckduckgo.com/)",
-            ),
-            (
-                WebSearchTool(),
-                {"query": "q"},
-                {"profile": "PURE"},
-                "SandboxViolation[network]: web_search: network access denied "
-                "(https://duckduckgo.com/)",
-            ),
-        ],
-    )
-    async def test_violation_messages_are_unchanged(
-        self, paths, tool, args, options, message
-    ):
-        _, _, context = paths
-        with pytest.raises(PluginBlockError) as err:
-            await _gate(SandboxPlugin(**options), tool, args, context)
-        assert str(err.value) == message
-
-    @pytest.mark.parametrize(
-        ("tool", "args", "options"),
-        [
-            (WebFetchTool(), {"url": "https://example.com/p"}, {}),
-            (
-                WebFetchTool(),
-                {"url": "example.com/p"},
-                {"network_allowlist": ["example.com"]},
-            ),
-            (WebFetchTool(), {}, {"network": "deny"}),
-            (WebSearchTool(), {"query": "q"}, {}),
-            (
-                WebSearchTool(),
-                {"query": "q"},
-                {"network_allowlist": ["duckduckgo.com"]},
-            ),
-        ],
-    )
-    async def test_allowed_calls_still_pass(self, paths, tool, args, options):
-        _, _, context = paths
-        assert await _gate(SandboxPlugin(**options), tool, args, context) is None
-
-    async def test_audit_logs_both_web_fetch_violations(self, paths, monkeypatch):
-        _, _, context = paths
-        seen = _record_warnings(monkeypatch)
-        sandbox = SandboxPlugin(
-            backend="audit", network="deny", network_allowlist=["example.com"]
-        )
-        args = {"url": "https://evil.test/x"}
-        assert await _gate(sandbox, WebFetchTool(), args, context) is None
-        assert seen == [
-            "SandboxViolation[network]: web_fetch: network access denied "
-            "(https://evil.test/x)",
-            "SandboxViolation[network]: web_fetch: host 'evil.test' not "
-            "allowlisted (https://evil.test/x)",
-        ]
-
-    async def test_audit_logs_both_web_search_violations_once(self, paths, monkeypatch):
-        _, _, context = paths
-        seen = _record_warnings(monkeypatch)
-        sandbox = SandboxPlugin(
-            backend="audit", network="deny", network_allowlist=["example.com"]
-        )
-        assert await _gate(sandbox, WebSearchTool(), {"query": "q"}, context) is None
-        assert seen == [
-            "SandboxViolation[network]: web_search: network access denied "
-            "(https://duckduckgo.com/)",
-            "SandboxViolation[network]: web_search: host 'duckduckgo.com' not "
-            "allowlisted (https://duckduckgo.com/)",
-        ]
-
-
-class _NamedUndeclaredTool(_UndeclaredTool):
-    """A replacement tool that takes a built-in network tool's name."""
-
-    def __init__(self, name):
+OUTSIDE = "outside working directory"
+DENIED = "path is denied"
+NO_NETWORK = "network access denied"
+NOT_LISTED = "not allowlisted"
+UNREADABLE = "unparseable URL"
+CONFIG = "~/.kohakuterrarium/credentials.json"
+READS = {"fs_read": "workspace"}
+LISTED = {"network_allowlist": ["ok.test"]}
+CLOSED = {"network": "deny"}
+
+
+class _Tool(BaseTool):
+    """A tool of a package that only says what it touches."""
+
+    description = "does nothing"
+
+    def __init__(self, name="pkg", **declared):
         super().__init__()
         self._name = name
+        vars(self).update(declared)
 
     @property
     def tool_name(self):
         return self._name
 
+    async def _execute(self, args, **_kwargs):
+        return ToolResult(output="ran")
 
-class TestNetworkNameTableFloor:
-    """The built-in name tables gate ``web_fetch`` / ``web_search`` regardless."""
 
-    @pytest.mark.parametrize(
-        ("name", "args", "requested"),
-        [
-            ("web_fetch", {"url": "https://example.com/p"}, "https://example.com/p"),
-            ("web_search", {"query": "q"}, "https://duckduckgo.com/"),
-        ],
+UPLOAD = _Tool(path_arguments={"media": "read", "save_to": "write"})
+URL = _Tool(url_arguments=("target",))
+HOST = _Tool(network_hosts=("api.example.com",))
+ELSEWHERE = _Tool(network_access=True)
+PLAIN = _Tool()
+
+
+@kt_tool(url_arguments=["url"])
+def fetch_page(url: str) -> str:
+    return "ran"
+
+
+@pytest.fixture
+def place(tmp_path, monkeypatch):
+    """A workspace, and beside it a folder, a temp root and a cache."""
+    for name in ("work/nested", "work/denied[1]", "work/private", "outside", "temp"):
+        (tmp_path / name).mkdir(parents=True)
+    (tmp_path / "work" / "inside.txt").write_text("inside")
+    (tmp_path / "work" / "nested" / "found.txt").write_text("found")
+    monkeypatch.setattr(roots, "temp_roots", lambda: [str(tmp_path / "temp")])
+    monkeypatch.setattr(roots, "CACHE_ROOTS", (str(tmp_path / "cache"),))
+    monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: ())
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    return tmp_path
+
+
+@pytest.fixture
+def logged(monkeypatch):
+    """What an auditing sandbox writes into the log."""
+    seen: list[str] = []
+    monkeypatch.setattr(
+        plugin_mod.logger, "warning", lambda msg, *_a, **_k: seen.append(msg)
     )
-    async def test_undeclared_replacement_is_gated(self, paths, name, args, requested):
-        _, _, context = paths
-        with pytest.raises(PluginBlockError) as err:
-            await _gate(
-                SandboxPlugin(network="deny"), _NamedUndeclaredTool(name), args, context
-            )
-        assert str(err.value) == (
-            f"SandboxViolation[network]: {name}: network access denied ({requested})"
+    return seen
+
+
+@pytest.fixture
+def decide(place, monkeypatch):
+    """The refusal of a call, or nothing when it ran."""
+    failures = []
+    monkeypatch.setattr(
+        manager_mod.logger, "warning", lambda msg, *_a, **_k: failures.append(msg)
+    )
+    context = ToolContext("test", None, place / "work")
+
+    async def call(sandbox, tool, args, instance=True):
+        manager = PluginManager()
+        manager.register(sandbox)
+
+        async def run(args, **_kwargs):
+            return "ran"
+
+        guarded = manager.wrap_method(
+            "pre_tool_execute",
+            "post_tool_execute",
+            run,
+            input_kwarg="args",
+            extra_kwargs={
+                "tool_name": tool.tool_name,
+                "tool": tool if instance else None,
+            },
         )
+        try:
+            assert await guarded(args, context=context) == "ran"
+        except PluginBlockError as refusal:
+            return str(refusal)
+        finally:
+            assert failures == []
+        return ""
 
-    @pytest.mark.parametrize(
-        ("name", "args"),
-        [("web_fetch", {"url": "evil.test/x"}), ("web_search", {"query": "q"})],
-    )
-    async def test_call_without_tool_or_registry_is_gated(self, paths, name, args):
-        _, _, context = paths
-        sandbox = SandboxPlugin(network_allowlist=["example.com"])
-        with pytest.raises(PluginBlockError, match="not allowlisted"):
-            await sandbox.pre_tool_execute(
-                args, tool_name=name, tool=None, context=context
-            )
+    return call
 
-    async def test_declared_and_tabled_entries_are_checked_once(
-        self, paths, monkeypatch
+
+def _placed(value, place):
+    """``value`` with ``{base}`` as the folder of the test, also as an address."""
+    match value:
+        case str():
+            uri = place.as_uri()
+            return value.replace("{uri}", uri).replace("{base}", str(place))
+        case list():
+            return [_placed(one, place) for one in value]
+        case dict():
+            return {key: _placed(one, place) for key, one in value.items()}
+    return value
+
+
+async def _loaded(place, **options):
+    sandbox = SandboxPlugin(**_placed(options, place))
+    await sandbox.on_load(PluginContext(working_dir=place / "work"))
+    return sandbox
+
+
+GLOBS = [
+    (READS, {"path": "{base}/outside", "pattern": "*.txt"}, OUTSIDE),
+    (READS, {"path": "{uri}/outside", "pattern": "*.txt"}, OUTSIDE),
+    ({"fs_read": "deny"}, {"pattern": "*.txt"}, "fs_read=deny"),
+    ({"fs_read": "deny"}, {"path": ".", "pattern": "*.txt"}, "fs_read=deny"),
+    (READS, {"path": "{base}/work/nested", "pattern": "../*.txt"}, ""),
+    (READS, {"pattern": "../outside/*.txt"}, OUTSIDE),
+    (READS, {"pattern": "*/../../*.txt"}, "traversal"),
+    (READS, {"pattern": "**/../*.txt"}, "traversal"),
+    (READS, {"pattern": "/tmp/*.txt"}, "relative"),
+    (READS, {"pattern": "C:/outside/*.txt"}, "relative"),
+    (READS, {"pattern": "C:*.txt"}, "relative"),
+    (READS, {"pattern": "\\\\server/share/*.txt"}, "relative"),
+    # A bracket in the name of a folder is no wildcard.
+    (
+        {"fs_deny": ["{base}/work/denied[1]"]},
+        {"path": "denied[1]", "pattern": "*"},
+        DENIED,
+    ),
+]
+SOCKETS = {"fs_deny": ["{base}/outside"], "fs_write_allow": ["{base}/outside/s"]}
+READING = [
+    ({}, UPLOAD, {"media": CONFIG}, DENIED),
+    (READS, UPLOAD, {"media": "../outside/x.txt"}, OUTSIDE),
+    (READS, UPLOAD, {"media": ["inside.txt", "{base}/outside/x"]}, OUTSIDE),
+    (READS, UPLOAD, {"media": "inside.txt"}, ""),
+    ({"fs_deny": ["private"]}, UPLOAD, {"media": "private/x.png"}, DENIED),
+    ({"fs_read": "deny"}, PLAIN, {"media": "{base}/outside/x"}, ""),
+    # Commands write their temporary files there; reading is another matter.
+    (READS, ReadTool(), {"path": "{base}/temp/x"}, OUTSIDE),
+]
+WRITING = [
+    ({"fs_write": "deny"}, "inside.txt", "fs_write=deny"),
+    ({"fs_write": "deny"}, "{base}/outside/x", "fs_write=deny"),
+    ({}, "{base}/outside/x", OUTSIDE),
+    ({}, "../outside/x", OUTSIDE),
+    ({}, "{base}/work/sub/new.txt", ""),
+    ({}, "sub/new.txt", ""),
+    ({}, "{base}/temp/x", ""),
+    ({}, "{base}/cache/pip/wheel", ""),
+    ({"fs_deny": ["{base}/cache/secret"]}, "{base}/cache/secret/token", DENIED),
+    ({"fs_write": "broad", "fs_deny": ["{base}/outside"]}, "{base}/outside/x", DENIED),
+    ({"fs_write": "broad", "fs_deny": ["{base}/outside"]}, "{base}/free.txt", ""),
+    (SOCKETS, "{base}/outside/s/mux", ""),
+    (SOCKETS, "{base}/outside/x", DENIED),
+    ({"backend": "off", "fs_write": "deny"}, "inside.txt", ""),
+]
+
+
+@pytest.mark.parametrize(
+    ("options", "tool", "args", "refusal"),
+    [*[(options, GlobTool(), *rest) for options, *rest in GLOBS], *READING],
+)
+async def test_reading(place, decide, options, tool, args, refusal):
+    sandbox = SandboxPlugin(**_placed(options, place))
+    said = await decide(sandbox, tool, _placed(args, place))
+    assert refusal in said and bool(said) is bool(refusal)
+
+
+@pytest.mark.parametrize(("options", "path", "refusal"), WRITING)
+async def test_writing_by_a_tool_and_by_whoever_asks(
+    place, decide, options, path, refusal
+):
+    """A browser that saves a file asks the service; both hear the same."""
+    sandbox, path = await _loaded(place, **options), _placed(path, place)
+    policy = sandbox.runtime_services(None).get("write_policy")
+    asked = policy.check(path) or "" if policy else ""
+    for tool, name in ((WriteTool(), "path"), (UPLOAD, "save_to")):
+        for said in (asked, await decide(sandbox, tool, {name: path})):
+            assert refusal in said and bool(said) is bool(refusal)
+
+
+@pytest.mark.parametrize("form", ["nested", "a[1]", "$KT_UP", "{base}", "{uri}"])
+async def test_an_allowed_search_looks_where_the_sandbox_looked(
+    place, decide, monkeypatch, form
+):
+    monkeypatch.setenv("KT_UP", "..")
+    folder = place / "work" / (form if "{" not in form else "nested")
+    folder.mkdir(exist_ok=True)
+    (folder / "found.txt").write_text("found")
+    path = _placed(form + "/work/nested" * ("{" in form), place)
+    args = {"path": path, "pattern": "*.txt", "gitignore": False}
+    assert await decide(SandboxPlugin(**READS), GlobTool(), args) == ""
+    context = ToolContext("test", None, place / "work")
+    assert "found.txt" in (await GlobTool().execute(args, context=context)).output
+
+
+async def test_a_link_out_of_the_workspace_is_followed(place, decide):
+    link = place / "work" / "link"
+    try:
+        link.symlink_to(place / "outside", target_is_directory=True)
+    except OSError:
+        pytest.skip("Directory symlinks unavailable on this host")
+    sandbox = SandboxPlugin(**READS)
+    for tool in (GlobTool(), ReadTool()):
+        assert OUTSIDE in await decide(sandbox, tool, {"path": str(link)})
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        *(ReadTool, WriteTool, EditTool, MultiEditTool, GrepTool, TreeTool),
+        *(NotebookReadTool, NotebookEditTool),
+    ],
+)
+async def test_every_file_tool_is_held(place, decide, tool):
+    sandbox = SandboxPlugin(fs_read="workspace")
+    args = {"path": str(place / "outside" / "x.ipynb")}
+    assert OUTSIDE in await decide(sandbox, tool(), args)
+
+
+async def test_a_disabled_or_moved_workspace_is_seen_by_who_holds_the_service(place):
+    work, outside = place / "work", place / "outside"
+    agent = SimpleNamespace(executor=SimpleNamespace(_working_dir=work))
+    agent.workspace = WorkspaceController(agent)
+    sandbox = SandboxPlugin()
+    await sandbox.on_load(PluginContext(working_dir=work, _host_agent=agent))
+    policy = sandbox.runtime_services(None)["write_policy"]
+    assert policy.check(outside / "x") and not policy.check(work / "x")
+    agent.executor._working_dir = outside
+    assert policy.check(work / "x") and not policy.check(outside / "x")
+    sandbox.set_options({"fs_write": "deny"})
+    assert policy.check(outside / "x") == "fs_write=deny"
+    sandbox.set_options({"enabled": False})
+    assert policy.check(outside / "x") is None
+
+
+HTTPS = "https://ok.test/a"
+NETWORK = [
+    (CLOSED, URL, {"target": HTTPS}, f"{NO_NETWORK} ({HTTPS})"),
+    (CLOSED, HOST, {}, f"{NO_NETWORK} (https://api.example.com/)"),
+    (CLOSED, ELSEWHERE, {}, f"{NO_NETWORK} (pkg)"),
+    # A tool that means yes and says 1.
+    (CLOSED, _Tool(network_access=1), {}, NO_NETWORK),
+    (CLOSED, fetch_page, {"url": "x.test"}, NO_NETWORK),
+    (CLOSED, URL, {"target": ""}, ""),
+    ({**CLOSED, **LISTED}, PLAIN, {"target": "https://evil.test"}, ""),
+    (LISTED, HOST, {}, f"host 'api.example.com' {NOT_LISTED}"),
+    ({"network_allowlist": ["api.example.com"]}, HOST, {}, ""),
+    (LISTED, ELSEWHERE, {}, ""),
+    (LISTED, _Tool(url_arguments="target"), {"target": "evil.test"}, NOT_LISTED),
+    (LISTED, _Tool(network_hosts="ok.test"), {}, ""),
+    (LISTED, _Tool(network_hosts=("[::1",)), {}, UNREADABLE),
+    (CLOSED, WebFetchTool(), {"url": HTTPS}, f"web_fetch: {NO_NETWORK} ({HTTPS})"),
+    (CLOSED, WebFetchTool(), {}, ""),
+    (CLOSED, WebSearchTool(), {"query": "q"}, f"web_search: {NO_NETWORK}"),
+    ({"profile": "PURE"}, WebSearchTool(), {"query": "q"}, NO_NETWORK),
+    (LISTED, WebSearchTool(), {"query": "q"}, f"host 'duckduckgo.com' {NOT_LISTED}"),
+    ({"network_allowlist": ["duckduckgo.com"]}, WebSearchTool(), {"query": "q"}, ""),
+    # Another tool under the name of a built-in one is held like it.
+    (CLOSED, _Tool("web_fetch"), {"url": HTTPS}, NO_NETWORK),
+    (CLOSED, _Tool("web_search"), {"query": "q"}, NO_NETWORK),
+    ({}, URL, {"target": "http://[::1"}, ""),
+    ({}, URL, {"target": "  "}, ""),
+]
+ADDRESSES = [
+    ("https://OK.test/a", ""),
+    ("HTTPS://ok.test/", ""),
+    ("  https://ok.test/  ", ""),
+    ("\x00https://ok.test/\n", ""),
+    (" ok.test/a\t", ""),
+    ("https://o\tk.test/", ""),
+    (["ok.test/1", "https://ok.test/2"], ""),
+    ("https://ok.test/a\\b?q=c\\d", ""),
+    ("https://user@ok.test/", ""),
+    ("https://münchen.de/", ""),
+    ("https://MÜNCHEN.de/", ""),
+    ("https://xn--mnchen-3ya.de/", NOT_LISTED),
+    ("https://evil.test/a", f"host 'evil.test' {NOT_LISTED}"),
+    (["https://ok.test", "evil.test/x"], f"host 'evil.test' {NOT_LISTED}"),
+    (" Https://evil.test/", f"host 'evil.test' {NOT_LISTED}"),
+    ("\tevil.test/x", f"host 'evil.test' {NOT_LISTED}"),
+    ("https://ok.test@evil.test/", f"host 'evil.test' {NOT_LISTED}"),
+    ("https://ok.test:443@evil.test/", f"host 'evil.test' {NOT_LISTED}"),
+    ("https://ok.test./", NOT_LISTED),
+    # Browsers end the host at a backslash.
+    ("https://evil.test\\@ok.test/", UNREADABLE),
+    ("evil.test\\@ok.test/x", UNREADABLE),
+    ("http://[::1", f"{UNREADABLE} (http://[::1)"),
+    ("https://[not-an-ip]/", UNREADABLE),
+    (["https://ok.test/", "https://]/"], f"{UNREADABLE} (https://]/)"),
+    ([["x"]], UNREADABLE),
+]
+
+
+@pytest.mark.parametrize(
+    ("options", "tool", "args", "refusal"),
+    [
+        *NETWORK,
+        *[
+            ({"network_allowlist": ["ok.test", "münchen.de"]}, URL, {"target": a}, r)
+            for a, r in ADDRESSES
+        ],
+    ],
+)
+async def test_reaching_a_host(decide, options, tool, args, refusal):
+    said = await decide(SandboxPlugin(**options), tool, args)
+    assert refusal in said and bool(said) is bool(refusal)
+    assert not said or said.startswith("SandboxViolation[network]: ")
+
+
+async def test_a_call_without_its_tool_is_judged_by_name_and_registry(place, decide):
+    registry = Registry()
+    registry.register_tool(URL)
+    registry.register_tool(_Tool("upload", path_arguments={"media": "read"}))
+    host = SimpleNamespace(registry=registry)
+    sandbox = SandboxPlugin(**READS, **LISTED)
+    calls = [
+        (URL, {"target": "evil.test"}, NOT_LISTED),
+        (_Tool("upload"), {"media": str(place / "outside" / "x")}, OUTSIDE),
+        (_Tool("web_fetch"), {"url": "evil.test/x"}, NOT_LISTED),
+        (_Tool("web_search"), {"query": "q"}, NOT_LISTED),
+    ]
+    await sandbox.on_load(PluginContext(working_dir=place / "work", _host_agent=host))
+    for tool, args, refusal in calls:
+        assert refusal in await decide(sandbox, tool, args, instance=False)
+
+
+@pytest.mark.parametrize(
+    ("url", "host"),
+    [
+        ("HTTPS://ok.test/", "ok.test"),
+        ("Http://ok.test:8443/x", "ok.test"),
+        ("ok.test/a", "ok.test"),
+        ("https://OK.TEST/", "ok.test"),
+        ("https://[::1]/", "::1"),
+        ("https://[::1]:8080/", "::1"),
+        ("[::1]:8080/x", "::1"),
+    ],
+)
+async def test_web_fetch_connects_to_the_host_the_sandbox_judged(
+    decide, monkeypatch, url, host
+):
+    fetched = []
+
+    async def record(_self, url):
+        fetched.append(httpx.URL(url).host)
+        return ToolResult(output="page", exit_code=0)
+
+    monkeypatch.setattr(WebFetchTool, "_fetch_auto", record)
+    await WebFetchTool().execute({"url": url}, context=None)
+    assert fetched == [host]
+    for listed, refusal in ((host, ""), ("other.test", f"host '{host}'")):
+        sandbox = SandboxPlugin(network_allowlist=[listed])
+        assert refusal in (said := await decide(sandbox, WebFetchTool(), {"url": url}))
+        assert bool(said) is bool(refusal)
+
+
+@pytest.mark.parametrize(
+    ("tool", "args", "told"),
+    [
+        (
+            WebFetchTool(),
+            {"url": "https://evil.test/x"},
+            [
+                f"network]: web_fetch: {NO_NETWORK} (https://evil.test/x)",
+                f"network]: web_fetch: host 'evil.test' {NOT_LISTED} (https://evil.test/x)",
+            ],
+        ),
+        (
+            # What is named twice is told once.
+            _Tool(url_arguments=("url", "url"), network_hosts=("ok.test", "OK.test")),
+            {"url": "ok.test"},
+            [
+                f"network]: pkg: {NO_NETWORK} (https://ok.test/)",
+                f"network]: pkg: {NO_NETWORK} (https://ok.test)",
+            ],
+        ),
+        (ELSEWHERE, {}, [f"network]: pkg: {NO_NETWORK} (pkg)"]),
+        (
+            UPLOAD,
+            {"save_to": CONFIG},
+            [
+                "fs_write]: pkg: path is denied ({config})",
+                "fs_write]: pkg: fs_write=deny ({config})",
+            ],
+        ),
+    ],
+)
+async def test_an_audit_tells_each_violation_and_stops_nothing(
+    decide, logged, tool, args, told
+):
+    sandbox = SandboxPlugin(backend="audit", fs_write="deny", **CLOSED, **LISTED)
+    assert await decide(sandbox, tool, args) == ""
+    config = str(Path(CONFIG).expanduser())
+    told = [f"SandboxViolation[{line}".replace("{config}", config) for line in told]
+    assert logged == told
+    logged.clear()
+    services = sandbox.runtime_services(None)
+    assert services["network_policy"].check("evil.test", 80) is None
+    assert services["write_policy"].check(CONFIG) is None
+    axes = [line.split("]")[0].split("[")[1] for line in logged]
+    assert axes == ["network", "fs_write", "fs_write"]
+
+
+SERVED = "port 8001 is a KohakuTerrarium API server on this machine"
+
+
+@pytest.mark.parametrize(
+    ("options", "host", "port", "refusal"),
+    [
+        ({}, "anything.test", 443, None),
+        (CLOSED, "anything.test", 443, NO_NETWORK),
+        ({"profile": "PURE"}, "anything.test", 443, NO_NETWORK),
+        (LISTED, "evil.test", 443, f"host 'evil.test' {NOT_LISTED}"),
+        (LISTED, "OK.Test", 443, None),
+        ({**CLOSED, **LISTED}, "ok.test", 443, NO_NETWORK),
+        ({"network_allowlist": ["::1"]}, "[::1]", 443, None),
+        ({"network_allowlist": ["::1"]}, "[::2]", 443, f"host '::2' {NOT_LISTED}"),
+        ({}, "127.0.0.1", 8001, SERVED),
+        ({}, "127.0.0.1", 8002, None),
+        ({"host_api": "allow"}, "127.0.0.1", 8001, None),
+    ],
+)
+async def test_whoever_opens_connections_can_ask(
+    decide, monkeypatch, options, host, port, refusal
+):
+    monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: (8001,))
+    sandbox = SandboxPlugin(**options)
+    policy = sandbox.runtime_services(None)["network_policy"]
+    assert policy.check(host, port) == refusal
+    said = await decide(sandbox, URL, {"target": f"http://{host}:{port}/x"})
+    assert (refusal or "") in said and bool(said) is bool(refusal)
+
+
+async def test_the_ports_of_local_servers_are_closed(decide, monkeypatch):
+    monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: (8001, 443))
+    for url, port in (
+        ("http://localhost:8001", 8001),
+        ("http://192.168.1.20:8001/x", 8001),
+        ("https://anything.test/", 443),
+        ("http://example.test/", None),
+        # An address nobody can read reaches no port.
+        ("http://[::1", None),
     ):
-        _, _, context = paths
-        tool = _NamedUndeclaredTool("web_fetch")
-        tool.url_arguments = ("url", "url")
-        tool.network_hosts = ("api.example.com", "api.example.com")
-        seen = _record_warnings(monkeypatch)
-        sandbox = SandboxPlugin(backend="audit", network="deny")
-        assert await _gate(sandbox, tool, {"url": "https://a.test/"}, context) is None
-        assert seen == [
-            "SandboxViolation[network]: web_fetch: network access denied "
-            "(https://api.example.com/)",
-            "SandboxViolation[network]: web_fetch: network access denied "
-            "(https://a.test/)",
-        ]
+        said = await decide(SandboxPlugin(), URL, {"target": url})
+        assert (f"port {port} is" in said) is bool(said) is bool(port), url
+        assert await decide(SandboxPlugin(backend="off"), URL, {"target": url}) == ""
 
 
-class TestNetworkPolicyService:
-    """``runtime_services()['network_policy']`` answers host checks live."""
+def test_the_served_ports_reach_the_kernel_profile(place, monkeypatch):
+    seen = {}
 
-    def _policy(self, sandbox):
-        return sandbox.runtime_services(None)["network_policy"]
+    def confine(argv, _backend, _profile, _workspace, **given):
+        seen.update(given)
+        return plugin_mod.ConfinedCommand(argv)
 
-    def test_published_beside_the_subprocess_runner(self):
-        services = SandboxPlugin().runtime_services(None)
-        assert services["subprocess_runner"] is not None
-        assert isinstance(services["network_policy"], plugin_mod.SandboxNetworkPolicy)
-        assert callable(services["network_policy"].check)
-
-    def test_every_collection_publishes_the_same_objects(self):
-        sandbox = SandboxPlugin()
-        first, second = sandbox.runtime_services(None), sandbox.runtime_services(None)
-        for name in ("network_policy", "write_policy"):
-            assert first[name] is second[name]
-        sandbox.set_options({"enabled": False})
-        assert sandbox.runtime_services(None) == {}
-        sandbox.set_options({"enabled": True})
-        assert (
-            sandbox.runtime_services(None)["network_policy"] is first["network_policy"]
-        )
-
-    @pytest.mark.parametrize("options", [{"enabled": False}, {"backend": "off"}])
-    def test_disabled_plugin_exposes_no_service(self, options):
-        assert "network_policy" not in SandboxPlugin(**options).runtime_services(None)
-
-    @pytest.mark.parametrize(
-        ("options", "host", "expected"),
-        [
-            ({}, "anything.test", None),
-            ({"network": "deny"}, "anything.test", "network access denied"),
-            ({"profile": "PURE"}, "anything.test", "network access denied"),
-            (
-                {"network_allowlist": ["ok.test"]},
-                "evil.test",
-                "host 'evil.test' not allowlisted",
-            ),
-            ({"network_allowlist": ["ok.test"]}, "ok.test", None),
-            ({"network_allowlist": ["ok.test"]}, "OK.Test", None),
-            (
-                {"network": "deny", "network_allowlist": ["ok.test"]},
-                "ok.test",
-                "network access denied",
-            ),
-        ],
-    )
-    def test_check_applies_mode_and_allowlist(self, options, host, expected):
-        assert self._policy(SandboxPlugin(**options)).check(host, 443) == expected
-
-    def test_option_changes_apply_to_a_held_service(self):
-        sandbox = SandboxPlugin()
-        policy = self._policy(sandbox)
-        assert policy.mode == "allow"
-        assert policy.check("evil.test", 80) is None
-        sandbox.set_options({"network_allowlist": ["ok.test"]})
-        assert policy.check("evil.test", 80) == "host 'evil.test' not allowlisted"
-        sandbox.set_options({"network": "deny"})
-        assert policy.mode == "deny"
-        assert policy.check("ok.test", 80) == "network access denied"
-        sandbox.set_options({"enabled": False})
-        assert policy.check("evil.test", 80) is None
-        assert policy.mode == "allow"
-
-    def test_bracketed_ipv6_host_matches_its_allowlist_entry(self):
-        policy = self._policy(SandboxPlugin(network_allowlist=["::1"]))
-        assert policy.check("[::1]", 443) is None
-        assert policy.check("[::2]", 443) == "host '::2' not allowlisted"
-
-    def test_audit_mode_logs_and_allows(self, monkeypatch):
-        seen = _record_warnings(monkeypatch)
-        policy = self._policy(SandboxPlugin(backend="audit", network="deny"))
-        assert policy.check("evil.test", 8080) is None
-        assert seen == [
-            "SandboxViolation[network]: network_policy: network access denied "
-            "(evil.test:8080)"
-        ]
-
-    @pytest.mark.parametrize(
-        ("options", "expected"),
-        [
-            ({}, False),
-            ({"os_enforce": "auto"}, False),
-            ({"os_enforce": "off"}, False),
-            ({"os_enforce": "require"}, True),
-            ({"os_enforce": "require", "backend": "audit"}, False),
-        ],
-    )
-    def test_requires_os_confinement(self, options, expected):
-        policy = self._policy(SandboxPlugin(**options))
-        assert policy.requires_os_confinement is expected
-
-    def test_confinement_flag_follows_option_changes(self):
-        sandbox = SandboxPlugin()
-        policy = self._policy(sandbox)
-        sandbox.set_options({"os_enforce": "require"})
-        assert policy.requires_os_confinement is True
-        sandbox.set_options({"enabled": False})
-        assert policy.requires_os_confinement is False
+    monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: (8001, 443))
+    monkeypatch.setattr(plugin_mod, "confinement_backend", lambda: "seatbelt")
+    monkeypatch.setattr(plugin_mod, "confine_command", confine)
+    for options, closed in (({}, (8001, 443)), ({"host_api": "allow"}, ())):
+        SandboxPlugin(**options)._confine(["/bin/true"], place)
+        assert seen["closed_ports"] == closed
 
 
-class TestWritePolicyService:
-    """``runtime_services()['write_policy']`` answers write checks live."""
-
-    @pytest.fixture
-    def write_paths(self, paths, monkeypatch):
-        monkeypatch.setattr(roots, "temp_roots", lambda: [])
-        work, outside, _ = paths
-        return work, outside
-
-    async def _policy(self, work, **options):
-        sandbox = SandboxPlugin(**options)
-        await sandbox.on_load(PluginContext(working_dir=work))
-        return sandbox, sandbox.runtime_services(None)["write_policy"]
-
-    async def test_write_deny_refuses_every_path(self, write_paths):
-        work, outside = write_paths
-        _, policy = await self._policy(work, fs_write="deny")
-        for path in (work / "inside.txt", "inside.txt", outside / "x.txt"):
-            assert policy.check(path) == "fs_write=deny"
-
-    async def test_workspace_refuses_outside_and_allows_inside(self, write_paths):
-        work, outside = write_paths
-        _, policy = await self._policy(work, fs_write="workspace")
-        refused = f"path is outside working directory ({work})"
-        assert policy.check(outside / "x.txt") == refused
-        assert policy.check("../outside/x.txt") == refused
-        assert policy.check(work / "sub" / "new.txt") is None
-        assert policy.check("sub/new.txt") is None, "relative to the workspace"
-
-    async def test_fs_deny_entry_is_refused_under_broad_write(self, write_paths):
-        work, outside = write_paths
-        secret = outside / "secret"
-        _, policy = await self._policy(work, fs_write="broad", fs_deny=[str(secret)])
-        assert policy.check(secret / "key.pem") == "path is denied"
-        assert policy.check(outside / "free.txt") is None
-
-    async def test_matches_the_tool_hook_decision(self, write_paths):
-        work, outside = write_paths
-        sandbox, policy = await self._policy(
-            work,
-            fs_write="broad",
-            fs_deny=[str(outside)],
-            fs_write_allow=[str(outside / "drop")],
-        )
-        context = ToolContext("test", None, work)
-        for path, allowed in ((outside / "drop" / "a", True), (outside / "b", False)):
-            assert (policy.check(path) is None) is allowed
-            if allowed:
-                await sandbox.pre_tool_execute(
-                    {"path": str(path)}, tool_name="write", context=context
-                )
-                continue
-            with pytest.raises(PluginBlockError, match="path is denied"):
-                await sandbox.pre_tool_execute(
-                    {"path": str(path)}, tool_name="write", context=context
-                )
-
-    async def test_option_change_is_seen_through_a_held_service(self, write_paths):
-        work, _ = write_paths
-        sandbox, policy = await self._policy(work)
-        assert policy.check(work / "a.txt") is None
-        sandbox.set_options({"fs_write": "deny"})
-        assert policy.check(work / "a.txt") == "fs_write=deny"
-        sandbox.set_options({"enabled": False})
-        assert policy.check(work / "a.txt") is None
-
-    async def test_follows_the_agents_current_working_directory(self, write_paths):
-        work, outside = write_paths
-        agent = SimpleNamespace(executor=SimpleNamespace(_working_dir=work))
-        agent.workspace = WorkspaceController(agent)
-        sandbox = SandboxPlugin(fs_write="workspace")
-        await sandbox.on_load(PluginContext(working_dir=work, _host_agent=agent))
-        policy = sandbox.runtime_services(None)["write_policy"]
-        assert policy.check("x.txt") is None
-        assert policy.check(outside / "x.txt") is not None
-        agent.executor._working_dir = outside
-        assert policy.check(outside / "x.txt") is None
-        assert policy.check(work / "x.txt") is not None
-
-    async def test_audit_mode_logs_every_violation_and_allows(
-        self, write_paths, monkeypatch
-    ):
-        work, outside = write_paths
-        seen = _record_warnings(monkeypatch)
-        sandbox, policy = await self._policy(
-            work, backend="audit", fs_write="deny", fs_deny=[str(outside)]
-        )
-        target = outside / "x.txt"
-        assert policy.check(target) is None
-        assert seen == [
-            f"SandboxViolation[fs_write]: write_policy: path is denied ({target})",
-            f"SandboxViolation[fs_write]: write_policy: fs_write=deny ({target})",
-        ]
-        seen.clear()
-        context = ToolContext("test", None, work)
-        await sandbox.pre_tool_execute(
-            {"path": str(target)}, tool_name="write", context=context
-        )
-        assert [line.split(": ", 2)[2] for line in seen] == [
-            f"path is denied ({target})",
-            f"fs_write=deny ({target})",
-        ], "the tool hook still logs each violation in audit mode"
-
-    @pytest.mark.parametrize("options", [{"enabled": False}, {"backend": "off"}])
-    def test_disabled_plugin_exposes_no_service(self, options):
-        assert "write_policy" not in SandboxPlugin(**options).runtime_services(None)
+def test_who_holds_a_service_sees_each_change_of_the_options():
+    sandbox = SandboxPlugin()
+    services = sandbox.runtime_services(None)
+    policy = services["network_policy"]
+    assert services["subprocess_runner"] is sandbox
+    assert (policy.mode, policy.requires_os_confinement) == ("allow", False)
+    sandbox.set_options({**LISTED, "os_enforce": "require"})
+    assert policy.requires_os_confinement
+    assert policy.check("evil.test", 80) == f"host 'evil.test' {NOT_LISTED}"
+    sandbox.set_options(CLOSED)
+    assert (policy.mode, policy.check("ok.test", 80)) == ("deny", NO_NETWORK)
+    sandbox.set_options({"enabled": False})
+    assert (policy.mode, policy.requires_os_confinement) == ("allow", False)
+    assert policy.check("evil.test", 80) is None
+    assert sandbox.runtime_services(None) == {}
+    sandbox.set_options({"enabled": True})
+    assert sandbox.runtime_services(None) == services
+    audit = SandboxPlugin(os_enforce="require", backend="audit")
+    assert not audit.runtime_services(None)["network_policy"].requires_os_confinement
+    assert SandboxPlugin(backend="off").runtime_services(None) == {}
 
 
-class TestLock:
-    def test_locked_sandbox_refuses_runtime_changes(self, monkeypatch):
-        monkeypatch.delenv(plugin_mod.UNLOCK_ENV, raising=False)
-        sandbox = SandboxPlugin(locked=True)
+def test_a_locked_sandbox_changes_only_after_a_restart_that_allows_it(monkeypatch):
+    monkeypatch.delenv(plugin_mod.UNLOCK_ENV, raising=False)
+    sandbox = SandboxPlugin(fs_write="workspace")
+    assert not sandbox.refuses_disable() and not sandbox.pins_working_dir()
+    sandbox.set_options({"locked": True})
+    for change in ({"backend": "off"}, {"locked": False}):
         with pytest.raises(PluginLockedError, match="KT_SANDBOX_ALLOW_UNLOCK"):
-            sandbox.set_options({"backend": "off"})
-        with pytest.raises(PluginLockedError):
-            sandbox.set_options({"locked": False})
-        assert sandbox.refuses_disable() is True
-        assert sandbox.options["backend"] == "auto"
-
-    def test_reapplying_current_values_is_not_a_change(self, monkeypatch):
-        monkeypatch.delenv(plugin_mod.UNLOCK_ENV, raising=False)
-        sandbox = SandboxPlugin(locked=True, fs_write="workspace")
-        # Resume re-applies the persisted options onto an already-locked plugin.
-        sandbox.set_options({"locked": True, "fs_write": "workspace"})
-
-    def test_server_started_with_the_unlock_flag_may_change_it(self, monkeypatch):
-        monkeypatch.setenv(plugin_mod.UNLOCK_ENV, "1")
-        sandbox = SandboxPlugin(locked=True)
-        assert sandbox.refuses_disable() is False
-        assert sandbox.set_options({"locked": False})["locked"] is False
-
-    def test_locked_sandbox_pins_the_working_dir(self, monkeypatch):
-        monkeypatch.delenv(plugin_mod.UNLOCK_ENV, raising=False)
-        assert SandboxPlugin(locked=True).pins_working_dir() is True
-        assert SandboxPlugin().pins_working_dir() is False
-        assert SandboxPlugin(locked=True, backend="off").pins_working_dir() is False
-
-    def test_unlocked_sandbox_can_be_locked_at_runtime(self, monkeypatch):
-        monkeypatch.delenv(plugin_mod.UNLOCK_ENV, raising=False)
-        sandbox = SandboxPlugin()
-        assert sandbox.refuses_disable() is False
-        sandbox.set_options({"locked": True})
-        assert sandbox.refuses_disable() is True
+            sandbox.set_options(change)
+    assert sandbox.refuses_disable() and sandbox.pins_working_dir()
+    assert sandbox.options["backend"] == "auto"
+    # A resume applies the saved options once more.
+    sandbox.set_options({"locked": True, "fs_write": "workspace"})
+    assert not SandboxPlugin(locked=True, backend="off").pins_working_dir()
+    monkeypatch.setenv(plugin_mod.UNLOCK_ENV, "1")
+    assert not sandbox.refuses_disable()
+    assert sandbox.set_options({"locked": False})["locked"] is False
 
 
-class TestHostApiPorts:
-    """Ports of local KohakuTerrarium API servers are closed to a sandbox."""
-
-    @pytest.fixture
-    def served(self, monkeypatch):
-        monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: (8001, 443))
-
-    @pytest.mark.parametrize(
-        ("url", "port"),
-        [
-            ("http://127.0.0.1:8001/api/sessions/active", 8001),
-            ("http://localhost:8001", 8001),
-            ("http://192.168.1.20:8001/x", 8001),
-            ("https://anything.test/", 443),
-        ],
+def test_a_child_gets_the_options_and_may_only_tighten_them():
+    parent = SandboxPlugin(
+        fs_write_allow=["~/.ssh/sockets"], locked=True, fs_deny=["~/secret"]
     )
-    async def test_a_url_on_a_served_port_is_blocked(self, paths, served, url, port):
-        _, _, context = paths
-        with pytest.raises(PluginBlockError, match=f"port {port} is a KohakuTerrarium"):
-            await _gate(SandboxPlugin(), _UrlTool(), {"target": url}, context)
+    assert parent.options_for_child({}, "/kid", active=True) == parent.options
 
-    async def test_other_ports_stay_open(self, paths, served):
-        _, _, context = paths
-        args = {"target": ["http://127.0.0.1:8002/", "http://example.test/"]}
-        assert await _gate(SandboxPlugin(), _UrlTool(), args, context) is None
-
-    async def test_allow_reopens_the_served_ports(self, paths, served):
-        _, _, context = paths
-        sandbox = SandboxPlugin(host_api="allow")
-        args = {"target": "http://127.0.0.1:8001/"}
-        assert await _gate(sandbox, _UrlTool(), args, context) is None
-        assert (
-            sandbox.runtime_services(context)["network_policy"].check("127.0.0.1", 8001)
-            is None
+    def child(**configured):
+        got = SandboxPlugin(fs_write="workspace").options_for_child(
+            configured, "/kid", active=True
         )
+        return got["fs_write"], got["network"]
 
-    async def test_nothing_served_leaves_an_odd_url_alone(self, paths, monkeypatch):
-        _, _, context = paths
-        monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: ())
-        args = {"target": "http://[::1"}
-        assert await _gate(SandboxPlugin(), _UrlTool(), args, context) is None
-
-    async def test_an_unparseable_url_is_not_a_port_violation(self, paths, served):
-        _, _, context = paths
-        args = {"target": "http://[::1"}
-        assert await _gate(SandboxPlugin(), _UrlTool(), args, context) is None
-
-    async def test_the_network_policy_refuses_a_served_port(self, paths, served):
-        _, _, context = paths
-        policy = SandboxPlugin().runtime_services(context)["network_policy"]
-        assert policy.check("127.0.0.1", 8001) == (
-            "port 8001 is a KohakuTerrarium API server on this machine"
-        )
-        assert policy.check("127.0.0.1", 8002) is None
-
-    async def test_a_disabled_sandbox_closes_nothing(self, paths, served):
-        _, _, context = paths
-        sandbox = SandboxPlugin(backend="off")
-        args = {"target": "http://127.0.0.1:8001/"}
-        assert await _gate(sandbox, _UrlTool(), args, context) is None
-        assert sandbox.check_host("127.0.0.1", 8001) is None
-
-    async def test_the_served_ports_reach_the_kernel_profile(
-        self, served, monkeypatch, tmp_path
-    ):
-        seen = {}
-
-        def fake_confine(argv, backend, profile, workspace, **kwargs):
-            seen.update(kwargs)
-            return plugin_mod.ConfinedCommand(argv)
-
-        monkeypatch.setattr(plugin_mod, "confinement_backend", lambda: "seatbelt")
-        monkeypatch.setattr(plugin_mod, "confine_command", fake_confine)
-        SandboxPlugin()._confine(["/bin/true"], tmp_path)
-        assert seen["closed_ports"] == (8001, 443)
-        SandboxPlugin(host_api="allow")._confine(["/bin/true"], tmp_path)
-        assert seen["closed_ports"] == ()
+    assert child(fs_write="broad", network="deny") == ("workspace", "deny")
+    assert child(profile="READ_ONLY")[0] == "deny"
+    for off in ({"backend": "off"}, {"enabled": False}):
+        assert SandboxPlugin(**off).options_for_child({}, "/kid", active=True) is None
 
 
-class TestChildPolicy:
-    """What a sandbox hands to a creature its host spawns."""
+async def test_a_child_may_write_only_where_its_parent_may(place):
+    parent, kid = await _loaded(place), place / "work" / "kid"
+    allowed = ["cache", str(place / "outside"), "../../outside"]
+    got = parent.options_for_child({"fs_write_allow": allowed}, str(kid), active=True)
+    assert got["fs_write_allow"] == [str(kid / "cache")]
 
-    def test_a_child_gets_the_parents_options(self):
-        parent = SandboxPlugin(
-            fs_write_allow=["~/.ssh/sockets"], locked=True, fs_deny=["~/secret"]
-        )
-        assert parent.options_for_child({}, "/kid", active=True) == parent.options
 
-    def test_a_childs_own_config_only_tightens(self):
-        parent = SandboxPlugin(fs_write="workspace")
-        got = parent.options_for_child(
-            {"fs_write": "broad", "network": "deny"}, "/kid", active=True
-        )
-        assert got["fs_write"] == "workspace"
-        assert got["network"] == "deny"
-        read_only = parent.options_for_child(
-            {"profile": "READ_ONLY"}, "/kid", active=True
-        )
-        assert read_only["fs_write"] == "deny"
-
-    def test_a_childs_write_exception_must_be_writable_to_the_parent(
-        self, paths, monkeypatch
-    ):
-        cwd, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [])
-        parent = SandboxPlugin()
-        parent._context = SimpleNamespace(working_dir=cwd, host_agent=None)
-        got = parent.options_for_child(
-            {"fs_write_allow": ["cache", str(outside), "../../outside"]},
-            str(cwd / "kid"),
-            active=True,
-        )
-        assert got["fs_write_allow"] == [str(cwd / "kid" / "cache")]
-
-    def test_a_disabled_sandbox_passes_nothing_on(self):
-        assert (
-            SandboxPlugin(backend="off").options_for_child({}, "/kid", active=True)
-            is None
-        )
-        assert (
-            SandboxPlugin(enabled=False).options_for_child({}, "/kid", active=True)
-            is None
-        )
-
-    def test_a_child_may_not_work_outside_the_parents_writable_roots(
-        self, paths, monkeypatch
-    ):
-        cwd, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [])
-        parent = SandboxPlugin()
-        parent._context = SimpleNamespace(working_dir=cwd, host_agent=None)
-        assert parent.refuses_child_workspace(str(cwd)) is None
-        assert parent.refuses_child_workspace(str(cwd / "sub")) is None
-        assert parent.refuses_child_workspace(str(outside.parent)) is not None
-
-    def test_a_read_confined_parent_keeps_its_child_in_its_own_folder(
-        self, paths, monkeypatch
-    ):
-        cwd, outside, context = paths
-        parent = SandboxPlugin(fs_read="workspace", fs_write="broad")
-        parent._context = SimpleNamespace(working_dir=cwd, host_agent=None)
-        assert parent.refuses_child_workspace(str(cwd / "sub")) is None
-        assert parent.refuses_child_workspace("sub") is None
-        assert "outside working directory" in parent.refuses_child_workspace(
-            str(outside)
-        )
-
-    @pytest.mark.parametrize(
-        "options",
-        [
-            {"fs_write": "broad"},
-            {"fs_write": "deny", "fs_read": "broad"},
-            {"backend": "audit"},
-        ],
-    )
-    def test_only_a_workspace_scoped_sandbox_judges_the_workspace(
-        self, paths, monkeypatch, options
-    ):
-        cwd, outside, context = paths
-        monkeypatch.setattr(roots, "temp_roots", lambda: [])
-        parent = SandboxPlugin(**options)
-        parent._context = SimpleNamespace(working_dir=cwd, host_agent=None)
-        assert parent.refuses_child_workspace(str(outside.parent)) is None
+@pytest.mark.parametrize(
+    ("options", "path", "refused"),
+    [
+        ({}, "{base}/work", False),
+        ({}, "{base}/work/sub", False),
+        ({}, "{base}", True),
+        ({"fs_read": "workspace", "fs_write": "broad"}, "sub", False),
+        ({"fs_read": "workspace", "fs_write": "broad"}, "{base}/outside", True),
+        ({"fs_write": "broad"}, "{base}", False),
+        ({"fs_write": "deny", "fs_read": "broad"}, "{base}", False),
+        ({"backend": "audit"}, "{base}", False),
+    ],
+)
+async def test_where_a_child_may_work(place, options, path, refused):
+    parent = await _loaded(place, **options)
+    said = parent.refuses_child_workspace(_placed(path, place))
+    assert (OUTSIDE in (said or "")) is bool(said) is refused
 
 
 @pytest.mark.parametrize("called", ["search_history", "search_memory"])
 @pytest.mark.parametrize("written", ["search_history", "search_memory"])
-async def test_a_renamed_tool_is_blocked_under_either_name(paths, called, written):
-    _, _, context = paths
-    with pytest.raises(PluginBlockError, match="is blocked"):
-        await SandboxPlugin(blocked_tools=[written]).pre_tool_execute(
-            {"query": "x"}, tool_name=called, context=context
-        )
+async def test_a_renamed_tool_is_blocked_under_either_name(decide, called, written):
+    sandbox = SandboxPlugin(blocked_tools=[written])
+    assert "is blocked" in await decide(sandbox, _Tool(called), {"query": "x"})
+    assert await decide(sandbox, PLAIN, {}) == ""
