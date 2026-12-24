@@ -49,6 +49,7 @@ from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
+from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
@@ -56,9 +57,11 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_row,
     active_session_rows,
 )
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.machines import take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -66,6 +69,10 @@ from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.session_index.exchange import (
+    latest_exchange,
+    primary_agent,
+)
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions, learn_sessions
@@ -644,6 +651,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(saved_sessions.router, prefix="/sessions")
     app.include_router(persistence_history.router, prefix="/sessions")
+    app.include_router(persistence_viewer.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
     app.include_router(waiting.router, prefix="/active")
@@ -705,6 +713,9 @@ def _mirrored(cluster, ids):
         mirror.store_for(sid).event_ends() == stores[sid].event_ends()
         for sid in ids.values()
     )
+
+
+EXCHANGE_KEYS = ("turn_count", "last_user", "last_reply")
 
 
 async def _never_sent(self, wire_type, body):
@@ -1464,7 +1475,7 @@ class TestWorkerSessionResume:
         )
         await say("w2", "second")
 
-        # Back again it stops, and what it did alone is a session of its own.
+        # Back again it stops, and what it did alone is a branch where the session runs.
         service.add_remote("w1")
         await service.list_creatures()
         await wait_until(lambda: not workers["w1"][1].list_graphs(), timeout=10)
@@ -1472,36 +1483,28 @@ class TestWorkerSessionResume:
         assert workers["w2"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w2"
         assert cluster_groups(service) == {}
-        [copy] = [
-            path
-            for path in cluster.sessions.rglob("*.kohakutr")
-            if path.stem not in (graph_id, stays.session_id)
+
+        def notes(store):
+            return [e for e in store.get_events("alpha") if e["type"] == "file_note"]
+
+        await wait_until(lambda: notes(gone_on), timeout=20)
+        [note] = notes(gone_on)
+        assert (note["machine"], note["here"], note["there"]) == ("w1", 1, 2)
+        [away] = [
+            e
+            for e in gone_on.get_events("alpha")
+            if (e["type"], e.get("branch_id")) == ("user_input", note["there"])
         ]
+        assert away["content"] == "said to the old one"
+        history = taken.conversation_history
+        said = [m["content"] for m in history if m["role"] == "user"]
+        assert said == ["first", "typed meanwhile", "second"]
+        await wait_until(lambda: notes(mirror.store_for(graph_id)), timeout=10)
+        only = {graph_id, stays.session_id}
         await wait_until(
-            lambda: told(mirror.store_for(copy.stem))
-            == ["first", "said to the old one"],
+            lambda: {p.stem for p in cluster.sessions.rglob("*.kohakutr")} == only,
             timeout=10,
         )
-        assert told(mirror.store_for(graph_id)) == [
-            "first",
-            "typed meanwhile",
-            "second",
-        ]
-        kept = mirror.store_for(copy.stem).load_meta()
-        assert kept["name"] == "Meeting notes (w1)"
-        assert kept["lineage"]["fork"]["kept_from"] == "w1"
-
-        # That session can be resumed like any other.
-        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-            resumed = await http.post(
-                f"/sessions/{copy.stem}/resume", json={"on_node": "w3"}
-            )
-        assert resumed.status_code == 200, resumed.text
-        [creature] = resumed.json()["session"]["creatures"]
-        assert creature["creature_id"] != alpha
-        live = workers["w3"][1].get_creature(creature["creature_id"])
-        assert told(live.agent.session_store) == ["first", "said to the old one"]
-        assert service._home[alpha] == "w2"
 
         # Back on its first worker it runs on, whoever lists the creatures meanwhile.
         await lifecycle.stop_session(service, graph_id)
@@ -1846,6 +1849,78 @@ class TestWorkerSessionResume:
         assert await resume(first, "w2") == {"coder_3", "tester_3"}
         assert await told(first, "w2") == "coder_3"
 
+    async def test_copies_made_without_channel_messages_are_filled(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
+    ):
+        """A worker of an older KT sent none; the next one brings what is missing."""
+        async with _worker_cluster(
+            tmp_path, monkeypatch, "w1", autosession=False
+        ) as cluster:
+            service = cluster.service
+            http = httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=cluster.app), base_url="http://kt"
+            )
+
+            async def start(name):
+                handle = await lifecycle.start_creature(
+                    service, config=AgentConfig(name=name), on_node="w1"
+                )
+                await service.add_channel(handle.session_id, "team")
+                return handle.session_id
+
+            async def resume(session_id):
+                url = f"/sessions/{session_id}/resume"
+                answer = await http.post(url, json={"on_node": "w1"})
+                assert answer.status_code == 200, answer.text
+
+            async def talk(session_id, *texts, channel="team"):
+                rooms = cluster.workers["w1"][1]._environments[session_id]
+                for text in texts:
+                    message = ChannelMessage(sender="user", content=text)
+                    await rooms.shared_channels.get(channel).send(message)
+
+            async def heard(session_id, channel="team"):
+                url = f"/sessions/{session_id}/history/ch:{channel}"
+                return [
+                    one["content"] for one in (await http.get(url)).json()["messages"]
+                ]
+
+            async def takes_none(self):
+                return None
+
+            async def new_worker():
+                await cluster.stop_worker("w1")
+                await cluster.start_worker("w1")
+                await wait_until(lambda: [*(tmp_path / "w1").glob(".kt-channels-*")])
+
+            with monkeypatch.context() as older:
+                older.setattr(SessionEventTee, "_ask_channels", takes_none)
+                twice, renamed = await start("twice"), await start("renamed")
+                await talk(twice, "one", "two")
+                await lifecycle.stop_session(service, twice)
+                # A resume continues in the copy, so that the worker has two files.
+                await resume(twice)
+                await talk(twice, "three")
+                await talk(renamed, "before")
+                await cluster.workers["w1"][1].rename_channel(renamed, "team", "plans")
+                await talk(renamed, "after", channel="plans")
+                await lifecycle.stop_session(service, twice)
+                await lifecycle.stop_session(service, renamed)
+            assert await heard(twice) == [] and await heard(renamed, "plans") == []
+
+            [done] = (tmp_path / "w1").glob(".kt-channels-*")
+            done.unlink()
+            await new_worker()
+            assert await heard(twice) == ["one", "two", "three"]
+            assert await heard(renamed, "plans") == ["before", "after"]
+
+            # They go on from there, and the next worker brings nothing twice.
+            await resume(twice)
+            await talk(twice, "four")
+            await lifecycle.stop_session(service, twice)
+            await new_worker()
+            assert await heard(twice) == ["one", "two", "three", "four"]
+
     @pytest.mark.parametrize("autosession", [False, True])
     async def test_a_session_changed_on_a_worker_comes_back_whole(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch, autosession
@@ -1873,6 +1948,41 @@ class TestWorkerSessionResume:
             for creature in creatures:
                 assert (await creature.run(text, timeout=5)).ok
 
+        async def tell(creature, channel, *texts):
+            """Say something in a channel of the creature's session."""
+            room = engine._environments[creature.graph_id].shared_channels.get(channel)
+            for text in texts:
+                await room.send(ChannelMessage(sender=creature.name, content=text))
+
+        async def saved_page(session_id, target):
+            answer = await http.get(f"/sessions/{session_id}/history/{target}")
+            assert answer.status_code == 200, answer.text
+            return answer.json()["messages"]
+
+        async def in_history(session_id):
+            """How the list and the overview tell of a session that does not run."""
+            rows = (await http.get("/sessions?refresh=true")).json()["sessions"]
+            [row] = [one for one in rows if one["name"] == session_id]
+            answer = (await http.get(f"/sessions/{session_id}/exchanges")).json()
+            whole = (await http.get(f"/sessions/{session_id}/summary")).json()
+            assert answer["turn_count"] == row["turn_count"], (answer, row)
+            assert whole["totals"]["turns"] >= row["turn_count"]
+            last = answer["exchanges"][-1]
+            assert (last["user"], last["reply"]) == (
+                row["last_user"],
+                row["last_reply"],
+            )
+            return row["turn_count"], row["last_user"], row["last_reply"]
+
+        def as_its_worker_has_it(creature):
+            store = creature.agent.session_store
+            messages = store.load_conversation(primary_agent(store.load_meta()))
+            return tuple(latest_exchange(messages)[key] for key in EXCHANGE_KEYS)
+
+        def channels(store):
+            ends = store.channel_ends().items()
+            return {name: store.channel_rows(name, 0, end) for name, end in ends}
+
         def told(store):
             names = store.event_namespaces()
             return {
@@ -1895,6 +2005,8 @@ class TestWorkerSessionResume:
                         for at, pair in enumerate(zip(here[name], there[name])):
                             if pair[0] != pair[1]:
                                 return f"event {at} of {name}: {pair}"
+                    if channels(store) != channels(copy):
+                        return f"channels: {channels(store)}, {channels(copy)}"
                     manifest = json.loads(json.dumps(store.meta[MANIFEST_KEY]))
                     if copy.meta.get(MANIFEST_KEY) != manifest:
                         return f"manifest: {manifest}, {copy.meta.get(MANIFEST_KEY)}"
@@ -1942,6 +2054,7 @@ class TestWorkerSessionResume:
         [bravo] = [c for c in engine.list_creatures() if c.name == "bravo"]
         await engine.connect(alpha, bravo, channel="team")
         await say("one", alpha, bravo)
+        await tell(alpha, "team", "hello team", "and more")
         await mirrored(first)
         assert await shown() == {first: ("alpha", {"alpha", "bravo"})}
         await lifecycle.stop_session(service, first)
@@ -1984,10 +2097,13 @@ class TestWorkerSessionResume:
         await engine.connect(charlie, alpha, channel="more")
         assert charlie.graph_id == alpha.graph_id != bravo.graph_id
         await say("five", charlie, alpha)
+        await tell(alpha, "more", "for charlie")
+        await engine.rename_channel(alpha.graph_id, "more", "plans")
+        await tell(alpha, "plans", "renamed")
         merged, apart = alpha.graph_id, bravo.graph_id
         await mirrored(merged, apart)
         [absorbed] = former - {merged}
-        assert await where(charlie) == (merged, {"more"})
+        assert await where(charlie) == (merged, {"plans"})
         now = await shown()
         assert {sid: names for sid, (_name, names) in now.items()} == {
             merged: {"alpha", "charlie"},
@@ -2008,8 +2124,18 @@ class TestWorkerSessionResume:
         assert answer.json()["already_running"] is True
 
         # The whole worker goes away; only the controller's files are left.
+        ended = {one.graph_id: as_its_worker_has_it(one) for one in (alpha, bravo)}
+        assert ended[apart][1:] == ("three", "ok")
         await unload_session_graph(engine, merged)
         await unload_session_graph(engine, apart)
+        assert {sid: await in_history(sid) for sid in ended} == ended
+        # What is written into a copy here does not make it empty in the list.
+        await http.put(f"/sessions/{apart}/title", json={"title": "Harbour"})
+        assert await in_history(apart) == ended[apart]
+        heard = [one["content"] for one in await saved_page(merged, "ch:plans")]
+        assert heard == ["for charlie", "renamed"]
+        heard = [one["content"] for one in await saved_page(merged, "ch:team")]
+        assert heard == ["hello team", "and more"]
         # The absorbed session leads to the one it is part of now.
         back = await resume(absorbed, merged)
         assert {name: turns for name, (_c, turns) in back.items()} == {
@@ -2063,6 +2189,14 @@ class TestWorkerSessionResume:
         store = SessionStore.open_readonly(saved)
         assert _users(store.get_events("own")) == ["at home", "before", "after"]
         store.close(update_status=False)
+        # It was at home, went on elsewhere and is at home again, where nobody said more.
+        await lifecycle.stop_session(service, session_id)
+        assert await in_history(session_id) == (3, "after", "ok")
+        service.mirror.release(session_id)
+        store = SessionStore(str(saved))
+        take_from_worker(store.meta, store.event_ends())
+        store.close(update_status=False)
+        assert await in_history(session_id) == (3, "after", "ok")
 
 
 async def _refuse_adoption(*_args, **_kwargs):

@@ -8,6 +8,10 @@ SQLite file can fail on POSIX.
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import (
+    encode_branch_view,
+    load_persisted_branch_view,
+)
 from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundError
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.records import history_page
@@ -154,7 +158,13 @@ def history_page_from_store(
         history_id=history_id,
         live_job_ids=tuple(sorted(live_job_ids or ())),
         is_processing=is_processing,
-        envelope={"target": target, "session_name": session_name},
+        envelope={
+            "target": target,
+            "session_name": session_name,
+            "branch_view": encode_branch_view(
+                load_persisted_branch_view(store, target)
+            ),
+        },
         shared_paths=shared_paths,
         **({"around": around} if around and target.startswith("ch:") else {}),
     )

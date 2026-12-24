@@ -7,8 +7,8 @@
   <!-- Context cleared banner -->
   <ConversationMessage v-else-if="message.role === 'clear'" :message="message" />
 
-  <!-- What is missing in the session's file, and where the rest lies -->
-  <ConversationMessage v-else-if="message.role === 'file_note'" :message="message" />
+  <!-- What happened to the session's file, or to the session on another machine -->
+  <ConversationMessage v-else-if="message.role === 'file_note'" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" />
 
   <ConversationMessage v-else-if="message.role === 'compact'" :message="message" :render-text="renderSharedText" />
 

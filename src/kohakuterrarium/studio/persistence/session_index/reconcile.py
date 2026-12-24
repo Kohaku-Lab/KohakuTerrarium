@@ -20,6 +20,8 @@ from typing import Any
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.store import SessionStore
@@ -160,6 +162,23 @@ def _first_user_input_preview(store: SessionStore, meta: dict | None = None) -> 
     return ""
 
 
+def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
+    """The conversations a listing shows of a session that ran on another machine.
+
+    Empty when the file cannot be read as a store.
+    """
+    names = {*(meta.get("agents") or [""])[:1], primary_agent(meta)} - {""}
+    try:
+        store = SessionStore.open_readonly(path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Copy not replayed", path=str(path), error=str(exc))
+        return {}
+    try:
+        return {name: said_with(store, name) for name in names}
+    finally:
+        store.close(update_status=False)
+
+
 def _has_vector_index(store: SessionStore) -> bool:
     """Probe vector-index existence from the dimensions state row.
 
@@ -197,6 +216,9 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             meta = reader.load_meta()
             agent = (meta.get("agents") or [""])[0]
             conversation = cache(partial(reader.get, "conversation"))
+            if workers_of(meta):
+                replayed = _replayed_conversations(path, meta)
+                conversation = replayed.get if replayed else conversation
             preview = _snapshot_user_preview(conversation(agent)) if agent else ""
             if agent and preview is None:
                 preview = ""

@@ -55,6 +55,17 @@ def ends_left_by(meta: Mapping[str, Any], node: str) -> dict[str, int] | None:
     return (meta.get(_ENDS) or {}).get(node)
 
 
+def recorded_by_workers(meta: Mapping[str, Any], agent: str) -> int | None:
+    """How many events ``agent`` had when a worker last had the session.
+
+    None while one has it, 0 when that is not known.
+    """
+    if is_of_worker(meta):
+        return None
+    ends = (meta.get(_ENDS) or {}).values()
+    return max((known.get(agent, 0) for known in ends if known), default=0)
+
+
 def workers_of(meta: Mapping[str, Any]) -> list[str]:
     """The workers that have a copy of a session, the one that continues it first."""
     found = [meta.get(_NOW), *(meta.get(_BEFORE) or ())]
@@ -71,6 +82,7 @@ __all__ = [
     "ends_left_by",
     "given_to",
     "is_of_worker",
+    "recorded_by_workers",
     "take_from_worker",
     "workers_of",
 ]

@@ -1,6 +1,34 @@
 """What a session says of its own file: what is missing in it, and where more lies."""
 
 WORDS = {
+    "{machine} went on by itself from {since} to {until}: {n} message.": (
+        "{machine} 離線時自己繼續了對話（{since} 到 {until}）：{n} 則訊息。",
+        "{machine} 离线时自己继续了对话（{since} 到 {until}）：{n} 条消息。",
+        "{machine} は離れている間も続けていました（{since}～{until}）：メッセージ {n} 件。",
+        "{machine}이(가) 떨어져 있는 동안 혼자 이어 갔습니다({since}~{until}): 메시지 {n}개.",
+        "{machine} hat von {since} bis {until} allein weitergemacht: {n} Nachricht.",
+    ),
+    "{machine} went on by itself from {since} to {until}: {n} messages.": (
+        "{machine} 離線時自己繼續了對話（{since} 到 {until}）：{n} 則訊息。",
+        "{machine} 离线时自己继续了对话（{since} 到 {until}）：{n} 条消息。",
+        "{machine} は離れている間も続けていました（{since}～{until}）：メッセージ {n} 件。",
+        "{machine}이(가) 떨어져 있는 동안 혼자 이어 갔습니다({since}~{until}): 메시지 {n}개.",
+        "{machine} hat von {since} bis {until} allein weitergemacht: {n} Nachrichten.",
+    ),
+    "Shown with {command}.": (
+        "輸入 {command} 即可顯示。",
+        "输入 {command} 即可显示。",
+        "{command} で表示します。",
+        "{command}(으)로 볼 수 있습니다.",
+        "Zu sehen mit {command}.",
+    ),
+    "Back with {command}.": (
+        "輸入 {command} 即可返回。",
+        "输入 {command} 即可返回。",
+        "{command} で戻ります。",
+        "{command}(으)로 돌아갑니다.",
+        "Zurück mit {command}.",
+    ),
     "An older version of KT went on in the old file of this session. That part is now the session “{session}”.": (
         "舊版 KT 在這個工作階段的舊檔案裡繼續了對話。那一段現在是工作階段「{session}」。",
         "旧版 KT 在这个会话的旧文件里继续了对话。那一段现在是会话“{session}”。",

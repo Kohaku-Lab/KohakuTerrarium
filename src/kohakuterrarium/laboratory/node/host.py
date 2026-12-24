@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
@@ -36,6 +36,14 @@ TELL_SECONDS = 5.0
 
 # What to do when a worker joins, given the service and the name of the worker.
 OnJoin = Callable[[MultiNodeTerrariumService, str], Awaitable[None]]
+
+
+class PartsProtocol(Protocol):
+    """Makes branches of what machines recorded of sessions that others have now."""
+
+    async def begin(self) -> None: ...
+
+    def close(self) -> None: ...
 
 
 class HostNode:
@@ -92,6 +100,8 @@ class HostNode:
             notes = TeamNotesLink(engine, self.laboratory)
             self._senders = (channels, wires, group)
             self._adapters += (channels, group, notes)
+        # What brings in the parts of sessions that machines recorded alone.
+        self.parts: PartsProtocol | None = None
         self._on_join = on_join
         self._membership: asyncio.Task | None = None
         self._stopped = False
@@ -154,6 +164,8 @@ class HostNode:
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
             self._read_waiting()
+            if self.parts is not None:
+                await self.parts.begin()
         return self.laboratory
 
     def _read_waiting(self) -> None:
@@ -182,6 +194,8 @@ class HostNode:
         if self._membership is not None:
             self._membership.cancel()
             await asyncio.gather(self._membership, return_exceptions=True)
+        if self.parts is not None:
+            self.parts.close()
         for close in (self.mirror.close, *(one.detach for one in self._adapters)):
             _try_to(close)
         for stop in (self.service.shutdown, self._stop_creatures, self.laboratory.stop):

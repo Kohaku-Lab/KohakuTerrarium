@@ -4,9 +4,10 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
+from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
@@ -26,7 +27,7 @@ def _snapshot_entry(store: SessionStore) -> SessionIndexEntry:
     """Capture store-owned data before passing it to the index writer."""
     meta = store.load_meta()
     # The preview and the exchange usually come from the same conversation.
-    conversation = cache(store.load_conversation)
+    conversation = cache(partial(said_with, store))
     return SessionIndexEntry.from_meta(
         path=Path(store._path),
         meta=meta,

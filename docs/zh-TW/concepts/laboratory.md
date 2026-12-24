@@ -280,6 +280,8 @@ worker 在掛上 store 的當下，也會安裝一個
    type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
    成員和頻道在 resume 時也會回來。
+5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
+   同。送出前先詢問鏡像已有什麼。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進
 自己的 session 目錄下的**鏡像 store**
@@ -311,7 +313,17 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
 - session 結束時，Tee 仍會把等待中的內容送完。worker 關閉時最多為
   此等三秒，剩下的在下次啟動時送出：worker session 資料夾裡的
   `mirrored-<worker>.json` 列出要檢查的 session，主機會回答鏡像裡
-  已有什麼。已被刪除、或已在別處繼續的鏡像不會被更動。
+  已有什麼。已被刪除的鏡像不會被更動。
+- 當初沒有頻道訊息的鏡像會補上一次：能送出它們的 worker 啟動時，會
+  查看自己的 session 資料夾和歷次 resume 留下的檔案，完成後寫下
+  `.kt-channels-<worker>`。
+- 完整的對話只保存在 worker 的檔案裡。歷史清單和概覽從事件重播出它。
+- 如果那時 session 已經屬於另一台機器，主機會改為給出一個「部分」
+  的 id。worker 把自己的整個檔案用這個 id 送到 `mirror/parts/`，
+  它不出現在任何清單裡。主機把最後一筆共同紀錄之後的列作為分支
+  附加到 session（在它執行的地方，或直接寫進檔案），然後刪除這個
+  部分。擁有 session 的機器不在線時，主機會一直等待，重新啟動後
+  也是如此。
 - 合併吸收了一個 session 時，它的鏡像會被關閉，resume 時會轉到合
   併後 session 的鏡像，與單機相同。
 - 刪除 session 時，主機會刪除它的鏡像，並讓 worker 刪除自己的檔

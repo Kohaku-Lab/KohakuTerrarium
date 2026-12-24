@@ -6,6 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import (
+    encode_branch_view,
+    load_persisted_branch_view,
+)
 from kohakuterrarium.session.history.records import history_detail, history_page
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
@@ -25,16 +29,22 @@ class KeptCopy:
 
     async def page(self, **kwargs: Any) -> dict[str, Any]:
         """One page of its history, as the creature itself would answer."""
-        envelope = {"creature_id": self.creature_id, "session_id": self.graph_id}
-        return await self._read(
-            lambda store: history_page(
+
+        def read(store: SessionStore) -> dict[str, Any]:
+            view = load_persisted_branch_view(store, self.record_key)
+            return history_page(
                 store,
                 self.record_key,
                 session_id=self.graph_id,
-                envelope=envelope,
+                envelope={
+                    "creature_id": self.creature_id,
+                    "session_id": self.graph_id,
+                    "branch_view": encode_branch_view(view),
+                },
                 **kwargs,
             )
-        )
+
+        return await self._read(read)
 
     async def detail(self, **kwargs: Any) -> dict[str, Any]:
         """One record in full."""

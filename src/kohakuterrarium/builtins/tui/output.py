@@ -528,9 +528,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                     target=t,
                 )
             case "file_note":
-                self._tui.add_system_notice(
-                    name_detail, command="Session file", target=t
-                )
+                self._tui.add_system_notice(name_detail, command="Session", target=t)
             case "processing_error":
                 error_type = metadata.get("error_type", "Error")
                 error_msg = metadata.get("error", rest)

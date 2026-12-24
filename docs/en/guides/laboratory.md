@@ -575,11 +575,27 @@ the rights your account has when it goes out, and it is gone when you delete the
 KohakuTerrarium, what had not arrived when it hung is lost.
 
 You need not wait for it: resume its session on another connected worker.
-The session belongs to that worker from then on. When the first one comes
-back, it stops its copy and says so in its log. If that copy did anything after the host's mirror
-ends, all of it is kept as a separate saved session, with the title of the session
-and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
-are never merged.
+The session belongs to that worker, or to the host, from then on. When the first one
+comes back, it stops its copy and says so in its log. What it did alone becomes a branch
+of the same conversation, also when its process was ended meanwhile, and also when the
+session is stopped by then:
+
+- When the conversation went on elsewhere, that branch stays the shown one. A line at the
+  place where the two parted says what happened (`bay went on by itself from 14:02 to
+  14:40: 6 messages.`) and leads to the other branch and back: **Show them** and **Back**
+  in the browser, the `/branch` command it names in a terminal.
+- When nothing was said since, the conversation simply goes on with what the worker did,
+  with the same line before it.
+- Every absence gets its own line and branch, each creature its own. A worker that has a
+  part of a team brings back the conversations of its creatures only.
+- Pictures and pearls come along. The files the creature changed stay in the folder on
+  that worker, and a note at the end of the branch tells the creature so. Its drives,
+  its memory and the conversations of its sub-agents stay in the file on that worker.
+
+If the session was joined with another or divided meanwhile, there is no one conversation
+to add a branch to. Then it becomes a saved session with the name of the worker
+(`Meeting notes (worker-1)`), as it does from a worker with an older KohakuTerrarium. For
+a session that you deleted, nothing is kept.
 
 A restart of the host changes little. It keeps in its session folder which sessions
 ran on which machine and when each machine was last there, so a worker that is away
@@ -588,7 +604,7 @@ a host that ended without warning, that time is up to five minutes early. Each w
 that connects is asked which sessions it runs and which channels they share with other
 machines. A session of the host itself joins its team again when it is resumed. The
 saved session still says which worker it belongs to, so of two running copies the
-other one stops, and is always kept as a separate session.
+other one stops, and what it did alone becomes a branch in the same way.
 
 ## Common workflows
 

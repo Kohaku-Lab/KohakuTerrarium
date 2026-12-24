@@ -24,6 +24,7 @@ from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
 from kohakuterrarium.studio.sessions.live.after_start import at_work
 from kohakuterrarium.studio.sessions.deleting import refuse_deleted
+from kohakuterrarium.studio.sessions.parts import PartKeeper
 from kohakuterrarium.studio.sessions.registry import get_session_meta
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
 from kohakuterrarium.terrarium import Terrarium
@@ -92,6 +93,7 @@ def make_node(
     machines.expect()
     node.service.saved_teams = SavedTeams(node.service, machines)
     know_folders(node.service, folders)
+    node.parts = PartKeeper(node.service, node.mirror)
     node.service.group.learn = partial(learn_sessions, node.service)
     node.service.group.stop_session = partial(stop_returned, node.service)
     # The metadata is found through the service, which the Terrarium cannot import.

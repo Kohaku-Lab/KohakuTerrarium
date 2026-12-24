@@ -152,10 +152,14 @@ const PAGES = [
   [ConversationMessage, { message: { role: "clear", messagesCleared: 3 } }],
   ...[
     { kind: "went_on", session: "a", file: "/a" },
+    { kind: "away", machine: "@@", since: 1, until: 9000, messages: 2, turn: 1, here: 1, there: 2 },
     { kind: "damaged" },
     { kind: "damaged", from_old: true },
     { kind: "unreadable", entries: 2, others: 1, conversation: true },
-  ].map((note) => [ConversationMessage, { message: { role: "file_note", note } }]),
+  ].map((note) => [
+    ConversationMessage,
+    { message: { role: "file_note", note }, selectBranch: () => {} },
+  ]),
   [ConversationMessage, { message: { role: "compact", round: 2, messagesCompacted: 4 } }],
   [ConversationMessage, { message: { role: "compact", status: "running" } }],
   [ConversationMessage, { message: { role: "compact", status: "skipped" } }],

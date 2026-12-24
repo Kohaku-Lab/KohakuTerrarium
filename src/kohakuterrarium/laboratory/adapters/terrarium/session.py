@@ -292,7 +292,8 @@ class TerrariumSessionAdapter:
 
         ``known`` counts the events that worker started with. What this copy has
         beyond them becomes a saved session of its own, kept from ``label``. ``title``
-        is what the user calls the session.
+        is what the user calls the session. A host that asks with ``as_part`` gets it as
+        a part of the session instead, once it answers what it wants of an ended one.
         """
         graph_id = str(body.get("graph_id") or "")
         store = self._engine._session_stores.get(graph_id)
@@ -302,7 +303,7 @@ class TerrariumSessionAdapter:
             body.get("resumed_on") or "another one",
         )
         await self._op_unload({"graph_id": graph_id})
-        if store is None or self._session_attacher is None:
+        if store is None or self._session_attacher is None or body.get("as_part"):
             return {"ok": True, "saved_as": None}
         known = body.get("known")
         if known is not None and not await asyncio.to_thread(

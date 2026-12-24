@@ -264,7 +264,7 @@ def _build_turn_widgets(
             )
 
         elif step_type == "file_note":
-            widgets.append(SystemNotice(file_note_text(data), command="Session file"))
+            widgets.append(SystemNotice(file_note_text(data), command="Session"))
 
         elif step_type == "processing_error":
             text = f"{data.get('error_type') or 'Error'}: {data.get('error', '')}"

@@ -25,6 +25,8 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `attach/`           | `agent` (methods bound onto `Agent`), `service` (host-scoped attach/detach), `compat` (legacy re-exports)                      |
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
+| `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
+| `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks                         |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `errors.py`         | Session-level exceptions                                                                                                     |

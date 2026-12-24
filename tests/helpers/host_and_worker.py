@@ -99,6 +99,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
             client = one.client = await join(one.door, "w1", over=wire)
             engine = one.engine = Terrarium()
             attacher = _serve_as_worker(engine, client, "w1", there, older=older)
+            attacher.catch_up()
             worker[:] = engine, client, attacher
             await is_back()
 

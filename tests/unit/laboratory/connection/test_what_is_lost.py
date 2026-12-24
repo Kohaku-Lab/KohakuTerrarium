@@ -39,9 +39,12 @@ async def test_the_copy_gets_what_was_under_way_when_the_connection_died(tmp_pat
 
         def say(text):
             store.append_event("alice", "text", {"content": text})
+            store.save_channel_message("team", {"content": text, "message_id": text})
 
         def said(where):
-            return [event["content"] for event in where.get_events("alice")]
+            told = [event["content"] for event in where.get_events("alice")]
+            heard = [one["content"] for one in where.get_channel_messages("team")]
+            return told if told == heard else (told, heard)
 
         try:
             engine._session_stores["s1"] = store

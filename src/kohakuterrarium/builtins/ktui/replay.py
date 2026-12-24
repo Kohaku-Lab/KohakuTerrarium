@@ -26,6 +26,7 @@ from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
+from kohakuterrarium.session.file_note import notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     dedupe_adjacent_duplicate_events,
@@ -71,6 +72,7 @@ def replay(
         for e in events
         if not (isinstance(e.get("event_id"), int) and e["event_id"] not in live)
     ]
+    events = notes_at_their_turn(events, branch_view)
     # a long history starts with its last turns; the older ones load on demand
     starts = [i for i, e in enumerate(events) if (e.get("type") or "") in USER_KINDS]
     if last_turns is not None and len(starts) > last_turns:
