@@ -5,16 +5,23 @@ import shutil
 import time
 import unicodedata
 from collections.abc import Sequence
+from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.looks.made.draft import DRAFT, Drafts
-from kohakuterrarium.looks.made.limits import NAME_CHARS, PARTS
+from kohakuterrarium.looks.made.limits import DRAFT, NAME_CHARS, PARTS
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.logging import get_logger
 
+if TYPE_CHECKING:
+    from kohakuterrarium.looks.made.draft import Drafts
+
 logger = get_logger(__name__)
+
+# Only who makes a look needs it.
+open_drafts = deferred("kohakuterrarium.looks.made.draft:Drafts")
 
 # KT's own looks have no such beginning, so none of them ever takes the id of one here.
 MADE = "own-"
@@ -34,7 +41,11 @@ class MadeLooks:
 
     def __init__(self, folders: Sequence[Path]) -> None:
         self._folders = list(folders)
-        self.drafts = Drafts(self._folders[0] / "drafts")
+
+    @cached_property
+    def drafts(self) -> "Drafts":
+        """The looks that are being made."""
+        return open_drafts(self._folders[0] / "drafts")
 
     def all(self) -> list[dict[str, Any]]:
         """Every look as the page needs it, the oldest first."""

@@ -21,6 +21,8 @@ FRAMES = 300
 # Of all frames of one picture together.
 PIXELS = 400_000_000
 NAME_CHARS = 40
+# How the id of a look in the making begins.
+DRAFT = "draft-"
 
 
 def shown() -> dict[str, int]:
@@ -35,6 +37,7 @@ def shown() -> dict[str, int]:
 
 
 __all__ = [
+    "DRAFT",
     "FILE_NAMES",
     "FRAMES",
     "NAME_CHARS",

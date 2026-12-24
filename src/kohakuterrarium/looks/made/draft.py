@@ -4,27 +4,30 @@ All of it requires blocking. A draft is a folder of its own. The pictures lie in
 small frames, never as the files that came in.
 """
 
-import io
-import math
 import secrets
 import shutil
 import threading
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
-
-from PIL import Image
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.looks.made.build import build
-from kohakuterrarium.looks.made.clip import Clip, read_clip
 from kohakuterrarium.looks.made.faults import LookFault
-from kohakuterrarium.looks.made.limits import NEEDED, PARTS
+from kohakuterrarium.looks.made.limits import DRAFT, NEEDED, PARTS
 from kohakuterrarium.looks.made.package import read_package
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import read_json, write_atomic, write_json
 
-DRAFT = "draft-"
+if TYPE_CHECKING:
+    from kohakuterrarium.looks.made.clip import Clip
+
+# They bring the picture library, which a server does not need to start.
+build = deferred("kohakuterrarium.looks.made.build:build")
+read_clip = deferred("kohakuterrarium.looks.made.clip:read_clip")
+save_frames = deferred("kohakuterrarium.looks.made.clip:save_frames")
+load_frames = deferred("kohakuterrarium.looks.made.clip:load_frames")
+
 FACTS = "draft.json"
 KEPT_S = 24 * 3600
 NAME_SHOWN = 80
@@ -102,13 +105,13 @@ class Drafts:
             except LookFault as fault:
                 about["fault"] = fault.shown()
                 continue
-            about["clip"] = _save(path / f"{part}.frames", clip)
+            about["clip"] = save_frames(path / f"{part}.frames", clip)
             about["notes"] = _notes(part, clip)
         good = {part: one for part, one in facts["parts"].items() if "clip" in one}
         facts["look"] = None
         if "still" in good:
             clips = {
-                part: _load(path / f"{part}.frames", one["clip"])
+                part: load_frames(path / f"{part}.frames", one["clip"])
                 for part, one in good.items()
             }
             pictures, look = build(clips)
@@ -146,40 +149,10 @@ def shown(draft: str, facts: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _notes(part: str, clip: Clip) -> list[str]:
+def _notes(part: str, clip: "Clip") -> list[str]:
     """What may surprise in a picture that is taken all the same."""
     stands_still = part not in ("still", "face") and len(clip.frames) == 1
     return ["opaque"] * clip.is_opaque + ["stands_still"] * stands_still
 
 
-def _save(path: Path, clip: Clip) -> dict[str, Any]:
-    wide, high = clip.frames[0].size
-    count = len(clip.frames)
-    columns = math.ceil(math.sqrt(count))
-    sheet = Image.new("RGBA", (columns * wide, -(-count // columns) * high))
-    for at, frame in enumerate(clip.frames):
-        sheet.paste(frame, (at % columns * wide, at // columns * high))
-    out = io.BytesIO()
-    sheet.save(out, "PNG", compress_level=1)
-    write_atomic(path, out.getvalue())
-    return {
-        "frame": [wide, high],
-        "columns": columns,
-        "ms": clip.ms,
-        "size": clip.size,
-        "box": clip.box,
-    }
-
-
-def _load(path: Path, said: Mapping[str, Any]) -> Clip:
-    wide, high = said["frame"]
-    with Image.open(path, formats=("PNG",)) as image:
-        sheet = image.convert("RGBA")
-    frames = []
-    for at in range(len(said["ms"])):
-        left, top = at % said["columns"] * wide, at // said["columns"] * high
-        frames.append(sheet.crop((left, top, left + wide, top + high)))
-    return Clip(frames, said["ms"], tuple(said["size"]), tuple(said["box"]))
-
-
-__all__ = ["DRAFT", "Drafts"]
+__all__ = ["Drafts"]

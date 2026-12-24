@@ -2,12 +2,16 @@
 
 import io
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 from PIL import Image, ImageChops, UnidentifiedImageError
 
 from kohakuterrarium.looks.made.faults import LookFault
 from kohakuterrarium.looks.made.limits import FRAMES, PICTURE_BYTES, PIXELS, SIDE
+from kohakuterrarium.utils.file.atomic import write_atomic
 
 FORMATS = ("PNG", "WEBP", "GIF")
 # The longest side of a frame that is kept.
@@ -107,4 +111,36 @@ def _stays(said: float) -> int:
     return USUAL_MS if ms < LEAST_MS else min(ms, LONGEST_MS)
 
 
-__all__ = ["Box", "Clip", "read_clip"]
+def save_frames(path: Path, clip: Clip) -> dict[str, Any]:
+    """Write the frames as one picture; the answer is what ``load_frames`` needs."""
+    wide, high = clip.frames[0].size
+    count = len(clip.frames)
+    columns = math.ceil(math.sqrt(count))
+    sheet = Image.new("RGBA", (columns * wide, -(-count // columns) * high))
+    for at, frame in enumerate(clip.frames):
+        sheet.paste(frame, (at % columns * wide, at // columns * high))
+    out = io.BytesIO()
+    sheet.save(out, "PNG", compress_level=1)
+    write_atomic(path, out.getvalue())
+    return {
+        "frame": [wide, high],
+        "columns": columns,
+        "ms": clip.ms,
+        "size": clip.size,
+        "box": clip.box,
+    }
+
+
+def load_frames(path: Path, said: Mapping[str, Any]) -> Clip:
+    """The clip that ``save_frames`` wrote to ``path``."""
+    wide, high = said["frame"]
+    with Image.open(path, formats=("PNG",)) as image:
+        sheet = image.convert("RGBA")
+    frames = []
+    for at in range(len(said["ms"])):
+        left, top = at % said["columns"] * wide, at // said["columns"] * high
+        frames.append(sheet.crop((left, top, left + wide, top + high)))
+    return Clip(frames, said["ms"], tuple(said["size"]), tuple(said["box"]))
+
+
+__all__ = ["Box", "Clip", "load_frames", "read_clip", "save_frames"]
