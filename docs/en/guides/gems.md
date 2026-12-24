@@ -278,7 +278,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 |---|---|---|
 | `rhythm` | `day` | See above. |
 | `slots` | those of the rhythm | Usual times, such as `09:00,21:00`. |
-| `timezone` | this computer's | IANA name. |
+| `timezone` | of the browser that made it | IANA name; empty: this computer's. |
 | `steady_minutes` | 60 | Pause between two wakes of `steady`. |
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |

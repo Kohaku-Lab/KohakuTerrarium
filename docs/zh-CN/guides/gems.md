@@ -219,7 +219,7 @@ kt gems connect Ruby --app telegram
 |---|---|---|
 | `rhythm` | `day` | 见上。 |
 | `slots` | 节奏的时间 | 平常的时间，例如 `09:00,21:00`。 |
-| `timezone` | 这台电脑的 | IANA 名称。 |
+| `timezone` | 创建它的浏览器的 | IANA 名称；留空：这台电脑的。 |
 | `steady_minutes` | 60 | `steady` 两次醒来的间隔。 |
 | `own_ideas` | `branch` | `in_place`：自己想到的修改可以直接进项目。 |
 | `worker` | 通用生物 | 开启会话而没有指定生物时使用。 |

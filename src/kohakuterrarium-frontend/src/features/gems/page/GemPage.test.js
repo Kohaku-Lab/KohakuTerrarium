@@ -293,6 +293,25 @@ it("saves quiet hours and notices with the settings", async () => {
   })
 })
 
+it("offers the time of this device to a Gems with another clock", async () => {
+  const offset = -new Date().getTimezoneOffset()
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+  gems.get.mockResolvedValue({ ...gemRow(), utc_offset: offset })
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  expect(part("gem-other-clock").exists()).toBe(false)
+  wrapper.unmount()
+
+  gems.get.mockResolvedValue({ ...gemRow(), utc_offset: offset - 60 })
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  await part("gem-use-clock").trigger("click")
+  await part("gem-save").trigger("click")
+  expect(gems.change.mock.calls[0][1].settings.timezone).toBe(here)
+})
+
 it("begins at the chat apps once when the setup asked for one", async () => {
   gems.chat.mockResolvedValue({
     apps: [{ name: "discord", title: "Discord", steps: ["Open it."] }],
