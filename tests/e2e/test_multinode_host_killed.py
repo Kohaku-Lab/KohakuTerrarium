@@ -504,10 +504,11 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                 assert heard.count("Here is the rest.") == 1
                 assert str(heard).count("Tell me all") == 1
                 assert str(heard).count("And then?") == 1
+                for one in (solo, still):
+                    wait_until_sync(
+                        lambda: team_of(server, one), what="its session", timeout=60
+                    )
                 assert team_of(server, solo)["solo"]["home_node"] == "desk"
-                wait_until_sync(
-                    lambda: team_of(server, still), what="still", timeout=60
-                )
                 assert team_of(server, still)["still"]["running"] is False
                 assert not team_of(server, over)
                 assert server.get("/api/lab/status")["away"] == []
