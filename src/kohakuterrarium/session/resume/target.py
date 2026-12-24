@@ -152,8 +152,6 @@ def resolve_resume_path(
                 raise FileNotFoundError(f"Session is missing: {current}")
             raise SessionNotResumableError(f"Resume successor is missing: {current}")
         with _readable(current), SessionReadView(current) as view:
-            if not view.has_rows("meta"):
-                raise SessionNotResumableError(f"There is no session in {current.name}")
             meta = {
                 key: view.get("meta", key)
                 for key in (
