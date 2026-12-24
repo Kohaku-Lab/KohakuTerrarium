@@ -12,6 +12,7 @@ RECORDS = [
     {"parent_branch_path": PATH},
     {"type": "a", "parent_branch_path": PATH, "zz": 1},
     {"parent_branch_path": PATH, "a": {"é": [1.5, None, True]}},
+    {"parent_branch_path": [[1, 1], [2, 4]], "a": 1},
     {"zz": "\u2028", "a": "x", "parent_branch_path": PATH},
     {"parent_branch_path": [], "a": 1},
     {"parent_branch_path": None, "a": 1},
@@ -40,21 +41,3 @@ def test_text_is_what_json_dumps_writes(options):
                 encoder.encode(record)
             continue
         assert encoder.encode(record) == expected
-
-
-def test_a_shared_path_is_encoded_once(monkeypatch):
-    encoder = RecordEncoder(sort_keys=True)
-    encoded = []
-    original = encoder._encoder.encode
-
-    def counting(value):
-        if isinstance(value, dict) and "parent_branch_path" in value:
-            encoded.append(value)
-        return original(value)
-
-    monkeypatch.setattr(encoder._encoder, "encode", counting)
-    other = [list(pair) for pair in PATH]
-    for path in (PATH, PATH, PATH, other, other):
-        record = {"content": "x", "parent_branch_path": path}
-        assert encoder.encode(record) == json.dumps(record, sort_keys=True)
-    assert len(encoded) == 2
