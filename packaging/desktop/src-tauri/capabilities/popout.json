@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "popout",
-  "description": "Native calls a session window may make: the page's theme sync and external links.",
+  "description": "Native calls a session window may make: the page's theme sync, external links and pictures.",
   "windows": ["popout-*"],
   "remote": {
     "urls": ["http://127.0.0.1:*"]
@@ -12,6 +12,8 @@
     "allow-get-desktop-capabilities",
     "allow-desktop-window-focused",
     "allow-open-external",
+    "allow-save-picture",
+    "allow-open-picture-window",
     "allow-set-desktop-theme",
     "allow-set-window-chrome",
     "allow-start-file-drag",

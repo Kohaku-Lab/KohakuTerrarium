@@ -25,6 +25,7 @@ mod overlay_store;
 mod overlay_viewport;
 #[cfg(windows)]
 mod page_drop;
+mod pictures;
 mod popout;
 #[cfg(windows)]
 mod popout_chip;
@@ -83,7 +84,9 @@ pub fn run() {
                             & !tauri_plugin_window_state::StateFlags::VISIBLE,
                     )
                     .with_filter(|label| {
-                        !overlay::is_overlay_label(label) && label != popout::CHIP_LABEL
+                        !overlay::is_overlay_label(label)
+                            && !pictures::is_picture_label(label)
+                            && label != popout::CHIP_LABEL
                     })
                     .build(),
             );
@@ -118,6 +121,13 @@ pub fn run() {
         .manage(overlay_store::OverlayGeometry::default())
         .manage(tray::TrayState::default())
         .manage(popout::PopoutRegistry::default())
+        .manage(pictures::Pictures::default())
+        .register_uri_scheme_protocol(pictures::SCHEME, |context, request| {
+            pictures::answer(
+                &context.app_handle().state::<pictures::Pictures>(),
+                request.uri().path(),
+            )
+        })
         .manage(os::keep_awake::KeepAwakeState::default())
         .invoke_handler(tauri::generate_handler![
             development::source_page_ready,
@@ -181,6 +191,8 @@ pub fn run() {
             dialogs::pick_folder,
             dialogs::pick_files,
             dialogs::save_file,
+            pictures::save_picture,
+            pictures::open_picture_window,
             settings::get_shell_settings,
             settings::patch_shell_settings,
         ])
@@ -191,6 +203,12 @@ pub fn run() {
             },
         )
         .on_window_event(|window, event| {
+            if pictures::is_picture_label(window.label()) {
+                if matches!(event, tauri::WindowEvent::Destroyed) {
+                    pictures::forget(window.app_handle(), window.label());
+                }
+                return;
+            }
             if overlay::is_overlay_label(window.label())
                 && matches!(event, tauri::WindowEvent::Destroyed)
             {
