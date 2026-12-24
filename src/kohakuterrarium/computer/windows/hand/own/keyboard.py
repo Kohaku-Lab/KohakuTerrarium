@@ -27,8 +27,10 @@ _KEY_S, _CHOSEN_S, _AT_ONCE = 0.04, 0.6, 50
 # The number both sides of a held key share, by that of the side.
 _BOTH_SIDES = {0xA0: 0x10, 0xA2: 0x11, 0xA5: 0x12}
 # What a program takes from its queue for one character: down, the character and up,
-# each of which it may look at once before.
-_LOOKS = 6
+# each of which it may look at once before. Then it still has to do the last one.
+_LOOKS, _DONE_S = 6, 0.02
+# So long a busy program may leave everything without an answer.
+_BUSY_S = 10.0
 
 
 class Keyboard:
@@ -144,9 +146,14 @@ class Keyboard:
 
         It answers between two of the things that wait for it.
         """
-        for _ in range(characters * _LOOKS):
-            if not self._took_it(part):
-                break
+        until, left = time.monotonic() + _BUSY_S, characters * _LOOKS
+        while left and time.monotonic() < until:
+            if self._took_it(part):
+                left -= 1
+                until = time.monotonic() + _BUSY_S
+        if characters:
+            time.sleep(_DONE_S)
+            self._took_it(part)
         return 0
 
     def _tap(self, part: int, number: int, with_alt: bool = False) -> None:
