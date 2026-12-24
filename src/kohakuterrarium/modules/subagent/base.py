@@ -209,6 +209,8 @@ class SubAgent:
         changed = apply_context_repair(self.conversation, repair)
         if changed and repair.kind == "strip_media" and self.on_note is not None:
             note = picture_note(self.llm, changed, repair.reason)
+            if self._audience == "user":
+                note["side"] = True
             self.on_note({**note, "subagent": self.config.name})
 
     @staticmethod

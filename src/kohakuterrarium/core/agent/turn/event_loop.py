@@ -8,6 +8,7 @@ processing lock allows shutdown to join an in-flight turn.
 import asyncio
 from typing import Any
 
+from kohakuterrarium.core.agent.missing_folder import tell_folder_gone
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
@@ -428,6 +429,7 @@ class AgentEventLoopMixin:
                     )
                     if self._session_output is not None:
                         self._session_output.not_saved(exc)
+            await tell_folder_gone(self)
 
         if (
             primary.type == "user_input"

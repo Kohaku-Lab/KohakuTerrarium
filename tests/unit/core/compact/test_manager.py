@@ -829,6 +829,13 @@ class TestStaleUsageGuard:
         mgr._last_compact_time = _t.time() - mgr.config.cooldown_seconds - 1
         assert mgr.should_compact(prompt_tokens=999_999) is False
 
+    def test_a_clock_that_was_set_back_does_not_hold_compaction_off(self):
+        import time as _t
+
+        mgr = CompactManager(CompactConfig(max_tokens=1000, cooldown_seconds=30.0))
+        mgr._last_compact_time = _t.time() + 86_400
+        assert mgr.should_compact(prompt_tokens=999_999) is True
+
     def test_post_splice_genuinely_large_conversation_fires(self):
         import time as _t
 
