@@ -1,6 +1,7 @@
 /** Agents outside KT that manage the whole KT (Symbionts): invite, see, write to, end. */
 
 import api from "@/platform/api/api"
+import { OUTLIVES_PAGE } from "@/platform/api/outlivesPage"
 
 const one = (id, path = "") => `/symbionts/${encodeURIComponent(id)}${path}`
 
@@ -19,7 +20,7 @@ export const symbiontsAPI = {
   },
   /** Delete the record of one that has left. */
   async forget(id) {
-    return (await api.delete(one(id, "/record"))).data
+    return (await api.delete(one(id, "/record"), OUTLIVES_PAGE)).data
   },
   /** `{entries, more}`, newest first; `before` is the `seq` to go on from. */
   async timeline(id, { before, limit = 50 } = {}) {

@@ -11,10 +11,10 @@ tags:
 
 **問題：** 你想讓兩隻生物彼此合作（一隻 writer 產出內容，另一隻 reviewer 負責評論），而且你想看見訊息如何在它們之間流動。
 
-**完成狀態：** 你會有一份包含兩隻生物與兩個頻道的生態瓶設定，並在 TUI 下執行，清楚看見訊息如何從一方傳到另一方。
+**完成狀態：** 你會有一份包含兩隻生物與兩個頻道的生態瓶設定，並在終端機介面裡執行，清楚看見訊息如何從一方傳到另一方。
 
 **前置需求：**[第一隻生物](first-creature.md)。你應該已安裝好
-`kt-biome`，並且能用 `kt run` 執行單一生物。
+`kt-biome`，並且能用 `kt ui` 啟動單一生物。
 
 生態瓶是**執行期引擎**：它擁有頻道圖、生物生命週期、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。完整契約請參見
 [生態瓶概念](../concepts/multi-agent/terrarium.md)。
@@ -80,22 +80,22 @@ terrarium:
 ## 步驟 3：執行它
 
 ```bash
-kt run terrariums/writer-team.yaml --mode tui
+kt ui terrariums/writer-team.yaml
 ```
 
-TUI 會為每隻生物開一個分頁，也會為每個頻道開一個 `#channel` 分頁。在生物的分頁輸入 `/channels`，會印出它 listen 與可送往的頻道，可以快速確認接線符合預期。
+ktui 裡每隻生物、每個頻道各是一個對話，用 `alt+↑` 與 `alt+↓` 切換。在生物的對話輸入 `/channels`，會印出它收聽與可送往的頻道，可以快速確認接線符合預期。
 
 ## 步驟 4：給團隊一個任務
 
-打開 `#tasks` 分頁，輸入需求：
+切換到 `tasks` 頻道，或用 `ctrl+k` 找到它，輸入需求：
 
 ```text
 write a one-paragraph product description for a smart kettle
 ```
 
-在頻道分頁輸入的內容，會以 `human` 的身分送到該頻道。writer 會被喚醒、產出草稿，並送到 `review`。reviewer 會被喚醒、進行審查，然後送到 `feedback`。接著 writer 會再次被喚醒並修訂。
+在頻道裡輸入的內容，會以 `human` 的身分送到該頻道。writer 會被喚醒、產出草稿，並送到 `review`。reviewer 會被喚醒、進行審查，然後送到 `feedback`。接著 writer 會再次被喚醒並修訂。
 
-你可以在頻道分頁中觀察原始訊息流，也可以在生物分頁中看見每一隻生物各自的推理。
+頻道裡看得到原始訊息流，生物的對話裡看得到每一隻各自的推理。
 
 ## 步驟 5：用輸出接線讓交接更可靠
 
@@ -144,7 +144,7 @@ terrarium:
 - Reviewer 仍然使用頻道，因為「approve 還是 revise」是輸出接線無法表達的條件分支。
 - 沒有人監聽 `approved`，來回就在這裡結束。如果把核可送到 `feedback`，writer 會再被喚醒，它的下一輪又會送到 reviewer，永遠停不下來。
 
-重新執行，再到 `#tasks` 給一次任務：writer 不必記得呼叫 `send_channel`，草稿也會到達 reviewer，完成的文字會出現在 `#approved` 分頁。
+重新執行，再到 `tasks` 給一次任務：writer 不必記得呼叫 `send_channel`，草稿也會到達 reviewer，完成的文字會出現在 `approved` 頻道。
 
 ## 步驟 6：為互動式使用加入 root（可選）
 
@@ -160,9 +160,9 @@ terrarium:
     # 步驟 5 的 writer 與 reviewer
 ```
 
-在生態瓶 yaml 旁邊建立 `prompts/root.md`，它只需要承載委派風格即可；框架會自動產生拓樸感知區塊，列出團隊中的生物與頻道，並強制注入[群組工具](../concepts/glossary.md#group-tools--群組工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等），讓 root 可以從圖內管理團隊。
+在生態瓶 yaml 旁邊建立 `prompts/root.md`，它只需要承載委派風格即可；框架會自動產生拓樸感知區塊，列出團隊中的生物與頻道。每隻生物都有管理自己團隊的[群組工具](../concepts/glossary.md#group-tools--群組工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特權節點，能用在整張圖上。
 
-TUI 會把 root 掛在主分頁上；你和 root 對話，root 再和團隊對話。更多內容請見 [特權節點概念](../concepts/multi-agent/privileged-node.md)。
+ktui 一打開就是 root；你和 root 對話，root 再和團隊對話。更多內容請見 [特權節點概念](../concepts/multi-agent/privileged-node.md)。
 
 ## 你學到了什麼
 

@@ -107,3 +107,37 @@ it("sends something beside the draft, which stays", async () => {
   expect(send.mock.calls[0]).toEqual([[{ type: "text", text: "Fix this." }, part], { tab: "root" }])
   expect(text.value).toBe("half a thought")
 })
+
+it("sends what was pressed, whatever the user does while it is made ready", async () => {
+  chat._ws = { readyState: WebSocket.OPEN, close() {} }
+  await open("one", "root")
+  const said = vi.spyOn(chat, "send").mockResolvedValue()
+  let ready
+  vi.spyOn(chat, "prepareSlashSend").mockReturnValue(new Promise((done) => (ready = done)))
+  text.value = "look at this"
+  const sending = composer.send()
+  text.value = "look at this and then"
+  await open("one", "helper")
+  text.value = "for helper"
+  ready(null)
+  await sending
+  await nextTick()
+  expect(said).toHaveBeenCalledTimes(1)
+  expect(said.mock.calls[0][0]).toEqual([{ type: "text", text: "look at this" }])
+  expect(said.mock.calls[0][1]).toMatchObject({ tab: "root" })
+  expect(text.value).toBe("for helper")
+  await open("one", "root")
+  expect(text.value).toBe("and then")
+})
+
+it("adds a message that was taken back to the draft of its own conversation", async () => {
+  await open("one", "root")
+  text.value = "draft"
+  composer.takeBack("root", "second")
+  composer.takeBack("root", [{ type: "text", text: "third" }])
+  expect(text.value).toBe("draft\nsecond\nthird")
+  composer.takeBack("helper", "late")
+  expect(text.value).toBe("draft\nsecond\nthird")
+  await open("one", "helper")
+  expect(text.value).toBe("late")
+})

@@ -41,6 +41,8 @@ Legend:
 | `kt config logs show/set` | Settings → **Software** → Log files | ✅ |
 | `kt config show / path` | Settings → **Storage** → file table | ✅ |
 | `kt config edit <name>` | Settings → Storage → **Edit** on a file row | ✅ |
+| `kt setup` | Settings → **Setup and tutorial** | ✅ |
+| `kt config drive` | Settings → Creature runtime → **Kinds of Drives** | ✅ |
 
 ## Sessions
 
@@ -50,6 +52,11 @@ Legend:
 | `kt resume <session>` | History → row → **Resume** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | Session viewer → **Find** tab | ✅ |
 | `kt embedding <session> --provider --model --dimensions` | History → row menu → **Build embeddings** (or Find tab empty-state banner) | ✅ |
+| `kt history search/index` | The same as `kt search` and `kt embedding` | ✅ |
+| `kt history rebuild` | None: nothing may have the session open | 🔧 |
+| `kt drive ...` | **Drives** of an open session; History → **View** → **Drives** for a saved one | ✅ |
+| `kt link invite/list/remove` | **+** in the list of agents → **Outside agent**, see [Symbionts](symbionts.md) | ✅ |
+| `kt gems ...` | The **Gems** row of the sidebar, see [Gems](gems.md) | ✅ |
 
 ## Packages
 
@@ -64,6 +71,9 @@ Legend:
 | `kt extension list` | Library → **Modules** | ✅ |
 | `kt extension info <name>` | Library → Modules → the module | ✅ |
 | `kt mcp list --agent <path>` | Settings → MCP Servers → row **Edit** → the creatures that use it | ✅ |
+| `kt marketplace search/info/refresh` | Library → **Browse** | ✅ |
+| `kt marketplace list/add/remove/reset` | Library → **Marketplace sources** | ✅ |
+| `kt mcp logout <name>` | None | 🔧 |
 
 ## Update / self-update
 
@@ -72,6 +82,7 @@ Legend:
 | `kt self-update` | Settings → **Software** | ✅ |
 | `kt self-update --channel/--feed-url/--pin` | Settings → Software → release source | ✅ |
 | `kt self-update --check-only / --dry-run` | Settings → Software → **Check for updates** | ⚠️ (no dry-run UI; rare enough to keep CLI-only) |
+| `kt self-uninstall` | None: for an install by the one-line command | 🔧 |
 
 ## About / diagnostics
 
@@ -81,6 +92,11 @@ Legend:
 | `kt serve logs --follow --lines` | Settings → Software → **View server log** | ✅ |
 | `kt serve status` | Settings → Software → details | ✅ |
 | `kt serve start/stop/restart` | The app **is** the daemon; runs implicitly | ✅ |
+| `kt doctor` | Settings → **Check** shows what is open to others or runs without asking; the test of models and folders is CLI-only | ⚠️ |
+| `kt serve at-login` | Settings → **Startup** | ✅ |
+| `kt serve tunnel` | Settings → **Use from outside** | ✅ |
+| `kt mcp-serve` | Settings → Use from outside → **Agents** | ✅ |
+| `kt shims` | Settings → Desktop → **Terminal command** | ✅ |
 
 ## Lab / multi-node
 
@@ -97,6 +113,9 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
+| `kt admin users/invitations` | **Admin** → **Users**, **Invitations** | ✅ |
+| `kt admin set-host-token/set-admin-token` | Admin → **Security** | ✅ |
+| `kt admin migrate` | None: KT must not run meanwhile | 🔧 |
 | `kt service install/uninstall/status/edit` | Settings → **Machines**, the switch of a worker | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
 
 ## See also

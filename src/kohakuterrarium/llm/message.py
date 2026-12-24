@@ -8,6 +8,10 @@ from typing import Any, Literal
 
 Role = Literal["system", "user", "assistant", "tool"]
 
+# Field of a request's user message: schemas of tools the model may call from there on.
+# Only a provider whose ``takes_added_tools()`` is true gets such a request.
+ADDED_TOOLS_KEY = "_kt_added_tools"
+
 
 def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
     """Serialize typed fields together with persisted content-part extensions."""

@@ -28,7 +28,7 @@ from kohakuterrarium.computer.errors import (
 from kohakuterrarium.computer.places.protocol import Screen
 from kohakuterrarium.computer.session.control import USER
 from kohakuterrarium.computer.session.session import ComputerSession
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.steps.check import checked_steps
 from kohakuterrarium.utils.logging import get_logger
 

@@ -17,7 +17,9 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { downloadUrl } from "@/platform/links/imageLightbox"
 import { loadPart } from "@/platform/pageVersion/lazyView"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const PAGE = 30
 /** The most the server gives in one reply; an `endless` list under project headings reads this much. */
@@ -125,6 +127,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   }
 
   useComingBack(rows, () => fetchSessions(false, true))
+  useServerChanged(["returns"], () => fetchSessions(false, true))
   // An endless list is read again by its own page whenever a session starts or ends.
   watch(
     () => [...conversations.liveBySavedName.keys()].sort().join("\n"),
@@ -235,6 +238,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
+    if (command === "download") return downloadUrl(sessionAPI.fileUrl(row.key), "")
     if (command === "rename") {
       return relabel(renameSession(t, row.key, row.labelFrom === "title" ? row.label : ""))
     }

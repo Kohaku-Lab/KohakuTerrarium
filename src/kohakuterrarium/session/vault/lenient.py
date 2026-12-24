@@ -34,6 +34,11 @@ def is_damage(error: BaseException) -> bool:
     )
 
 
+def is_file_damage(error: BaseException) -> bool:
+    """Whether a read failed because the file as a whole is damaged, not one row."""
+    return is_damage(error) and any(sign in str(error) for sign in _BROKEN_FILE)
+
+
 def is_busy(error: BaseException) -> bool:
     """Whether something failed because another program uses the file."""
     return isinstance(error, _errors.DatabaseBusy)

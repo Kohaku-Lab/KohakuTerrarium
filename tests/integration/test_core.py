@@ -1628,9 +1628,9 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 2
             hint = agent.skill_path_scanner.format_hint([agent.skills.get("inspect")])
             assert [
-                [m["content"] for m in call if m.get("content") == hint]
+                [m["role"] for m in call if hint in str(m.get("content"))]
                 for call in agent.llm.call_log
-            ] == [[hint], [hint]]
+            ] == [["user"], ["user"]]
 
             # --- Turn 2 + 3: background tool promote + completion -------
             # A BACKGROUND tool is promoted immediately, so turn 2 is a
@@ -1647,7 +1647,7 @@ class TestCoreIntegration:
             assert "background acknowledged" in _assistant_text(agent)
             assert agent.executor._event_queue.qsize() == 0
             assert all(
-                sum(m.get("content") == hint for m in call) == 1
+                sum(hint in str(m.get("content")) for m in call) == 1
                 for call in agent.llm.call_log[:4]
             )
             agent.skills.disable("inspect")

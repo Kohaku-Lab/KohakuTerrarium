@@ -15,7 +15,7 @@ import {
 const t = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key)
 
 describe("history rows", () => {
-  it("labels by name, then summary, then recipe, never by the storage name's id", () => {
+  it("labels by name, then summary, then what was said first, then recipe, never by the storage name's id", () => {
     const base = {
       name: "pair_3d736342ab",
       terrarium_name: "pair",
@@ -38,14 +38,15 @@ describe("history rows", () => {
     })
     const bare = historyRow(base)
     expect(bare).toMatchObject({
-      label: "pair",
-      labelFrom: "recipe",
+      label: "older prompt",
+      labelFrom: "first",
+      recipe: "pair",
       line: "latest prompt",
     })
     const shown = Object.entries(bare).filter(([k]) => k !== "key")
     expect(shown.some(([, v]) => String(v).includes("3d736342"))).toBe(false)
     expect(historyRow({ name: "solo" })).toMatchObject({ label: "solo", line: "" })
-    expect(historyRow({ name: "x", preview: "p" }).line).toBe("p")
+    expect(historyRow({ name: "x", preview: "p" })).toMatchObject({ label: "p", line: "" })
     const cut = historyRow({
       name: "x",
       summary: "Refactor the session index…",
@@ -77,6 +78,20 @@ describe("history rows", () => {
     ).toMatchObject({ turns: 4, lastReply: "ok", status: "crashed" })
   })
 
+  it("says of each part of a team why it did not come back", () => {
+    const why = { error: "in use", again_at: 1700000000, path: "/s/b" }
+    const parts = [
+      { name: "a", node_id: "_host", agents: ["ada"] },
+      { name: "b", node_id: "desk", agents: ["bob", "cy"], return_failed: why },
+    ]
+    const told = { error: "in use", againAt: 1700000000000, path: "/s/b" }
+    expect(historyRow({ name: "a", parts }).notBack).toEqual([{ ...told, who: "bob, cy · desk" }])
+    expect(historyRow({ name: "b", node_id: "desk", return_failed: why }).notBack).toEqual([
+      { ...told, who: "" },
+    ])
+    expect(historyRow({ name: "a" }).notBack).toEqual([])
+  })
+
   it("keeps the session's shape: config, members, folder, forks", () => {
     const row = historyRow({
       name: "team_ab12",
@@ -91,7 +106,8 @@ describe("history rows", () => {
     })
     expect(row).toMatchObject({
       key: "team_ab12",
-      label: "My team",
+      label: "fix the bug",
+      recipe: "My team",
       config: "swe_team",
       agents: 3,
       pwdName: "project",

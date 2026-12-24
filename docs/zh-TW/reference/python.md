@@ -123,6 +123,8 @@ except kt.errors.KTError as e:
   - `io`：`"config"` (依宣告啟動 I/O)、`"none"` (停用輸入)、
     `"headless"` (停用輸入且靜音預設輸出；批次任務的預設)。
     明確指定的 `input_module` / `output_module` 優先於 `io`。
+  - `pwd`：生物工作的資料夾；沒有給就用程序目前的資料夾。資料夾不存在時
+    生物照樣啟動，`MissingFolderWarning` 會說出是哪個資料夾。
   - `tools` / `plugins` / `subagents`：在系統提示詞聚合之前註冊的
     實例 (`kt.tool` adapter、`BasePlugin` 物件、`SubAgentConfig`)。
   - `outputs`：額外的具名輸出 `{name: OutputModule}`；
@@ -145,14 +147,15 @@ except kt.errors.KTError as e:
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 會把 `/` 開頭的文字當成斜線指令。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 
-執行期擴充 (每一項都會即時更新系統提示詞)：
+執行期擴充 (模型從下一次請求起知道每一項)：
 
 - `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；對 `tool_name` 冪等（重新加入會取代工具及其來源）。`origin` 是 `ToolOrigin`，預設為 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：為此 agent 關閉或開啟工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存）；回傳狀態是否改變。未註冊的名稱會拋出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 與 `agent.disabled_tools` 讀取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之後加入，也會觸發外掛的 `on_load`。
 - `agent.add_subagent(config)`：註冊一個 `SubAgentConfig`；模型從下一回合起即可呼叫。同名設定會被取代。
 - `agent.remove_subagent(name) -> bool`：移除一個子代理；執行中的任務會繼續完成。回傳該子代理先前是否已註冊。
-- `agent.refresh_system_prompt()`：手動重算聚合後的提示詞。
+- `agent.refresh_system_prompt()`：依現在成立的內容組合提示詞。提示詞已隨請求送出過時，模型在最新一則訊息旁邊讀到差異，提示詞本身在下一次壓縮時改變。
+- `agent.get_system_prompt() -> str`：現在成立的提示詞。`agent.prompt_changes() -> list[str]` 列出已送出的提示詞還沒有的部分。
 
 其他執行期控制：
 
@@ -241,6 +244,8 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   - `activities: list[Activity]`：該輪次的所有非文字事件。
   - `usage: dict | None`：provider 有回報時的 token 用量。
   - `duration_s: float`
+  - `error_details: dict`：失敗時除了 `error` 之外知道的事。`refusal` 是模型的服務拒絕了什麼：
+    `kind`（`key`、`credit`、`model`、`context` 等）與它的原話 `said`。
 - `TextChunk`：`text: str`；一段串流出來的 assistant 文字。
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文字事件 (`tool_start`、`tool_done`、`tool_error`、

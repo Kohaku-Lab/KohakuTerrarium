@@ -5,7 +5,7 @@
         <KButton size="sm" data-variation-add><span class="i-carbon-add" />{{ t("settings.models.variations.addKnob") }}<span class="i-carbon-chevron-down" /></KButton>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item v-for="template in VARIATION_TEMPLATES" :key="template.id" :command="template.id">{{ t(`settings.models.variations.tpl.${template.id}`) }}</el-dropdown-item>
+            <el-dropdown-item v-for="template in templates" :key="template.id" :command="template.id">{{ t(`settings.models.variations.tpl.${template.id}`) }}</el-dropdown-item>
             <el-dropdown-item command="blank" divided>{{ t("settings.models.variations.blank") }}</el-dropdown-item>
           </el-dropdown-menu>
         </template>
@@ -32,8 +32,10 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /** Edits a preset's variation knobs and previews what a choice of options sends. */
 const groups = defineModel("groups", { type: Array, required: true })
-defineProps({
+const props = defineProps({
   base: { type: Object, required: true },
+  /** Whether a request carries a field of the model. */
+  sends: { type: Function, default: () => true },
   provider: { type: String, default: "" },
   name: { type: String, default: "" },
   readonly: { type: Boolean, default: false },
@@ -41,6 +43,7 @@ defineProps({
 
 const { t } = useI18n()
 const issues = computed(() => validateGroups(groups.value))
+const templates = computed(() => VARIATION_TEMPLATES.filter((template) => !template.field || props.sends(template.field)))
 
 function addKnob(id) {
   if (id === "blank") {

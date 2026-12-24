@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.utils.config_dir import config_path
@@ -89,7 +90,7 @@ def save_api_key(provider: str, key: str) -> None:
             secret_store.put(provider, key)
         else:
             secret_store.drop(provider)
-        file_keys = _load_file_keys()
+        file_keys = _file_keys_to_change()
         if provider in file_keys:
             del file_keys[provider]
             _write_file_keys(file_keys)
@@ -97,7 +98,7 @@ def save_api_key(provider: str, key: str) -> None:
             "API key saved", provider=provider, store=secret_store.MODE_KEYCHAIN
         )
         return
-    keys = _load_file_keys()
+    keys = _file_keys_to_change()
     keys[provider] = key
     _write_file_keys(keys)
     logger.info("API key saved", provider=provider)
@@ -112,7 +113,7 @@ def switch_secret_store(mode: str) -> int:
     if mode == secret_store.MODE_KEYCHAIN:
         if not secret_store.keychain_available():
             raise secret_store.SecretStoreError("no system keychain is available")
-        file_keys = _load_file_keys()
+        file_keys = _file_keys_to_change()
         moving = {name: key for name, key in file_keys.items() if key}
         for name, key in moving.items():
             secret_store.put(name, key)
@@ -126,7 +127,7 @@ def switch_secret_store(mode: str) -> int:
     if mode != secret_store.MODE_FILE:
         raise secret_store.SecretStoreError(f"unknown secret store {mode!r}")
     stored = secret_store.all_keys() if secret_store.keychain_available() else {}
-    _write_file_keys({**_load_file_keys(), **stored})
+    _write_file_keys({**_file_keys_to_change(), **stored})
     secret_store.set_configured_mode(mode)
     for name in stored:
         secret_store.drop(name)
@@ -254,14 +255,29 @@ def _write_file_keys(keys: dict[str, str]) -> None:
 
 
 def _load_file_keys() -> dict[str, str]:
-    """Load API keys from file."""
+    """Load API keys from file; none when it cannot be read."""
+    try:
+        return _file_keys_to_change()
+    except ConfigError as e:
+        logger.warning("Failed to load API keys file", error=str(e), exc_info=True)
+        return {}
+
+
+def _file_keys_to_change() -> dict[str, str]:
+    """The keys in the file, for who writes them back.
+
+    Raises ``ConfigError`` when it cannot be read, so that it is not written over.
+    """
     path = _keys_path()
     try:
         restrict_to_owner(path)
         data = _keys_file.read(path)
-        return data if isinstance(data, dict) else {}
     except FileNotFoundError:
         return {}
-    except Exception as e:
-        logger.warning("Failed to load API keys file", error=str(e), exc_info=True)
-        return {}
+    except (OSError, yaml.YAMLError, ValueError) as exc:
+        raise ConfigError(
+            f"Cannot read {path.name}. Check the YAML and file permissions."
+        ) from exc
+    if data is not None and not isinstance(data, dict):
+        raise ConfigError(f"Cannot read {path.name}: it is not a list of keys by name.")
+    return data or {}

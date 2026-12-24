@@ -151,8 +151,8 @@ agent = await kt.Agent.build(
 )
 ```
 
-建構之後也可以擴充一個活著的 agent，每次呼叫都會更新
-系統提示詞，控制器真的看得到變化：
+建構之後也可以擴充一個活著的 agent，模型從下一次請求起
+就知道每一項改變：
 
 ```python
 agent.add_tool(other_tool)

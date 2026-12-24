@@ -648,7 +648,7 @@ export const useTabsStore = defineStore("tabs", {
 
     // ─── live-attach lifecycle ────────────────────────────────
 
-    /** The chat asked for in the session `target`, `{conversation}`; asked for no longer. */
+    /** The chat asked for in the session `target`, `{conversation, then}`; asked for no longer. */
     takeWantedChat(target) {
       const wanted = this.wantedChats[target]
       delete this.wantedChats[target]
@@ -721,12 +721,12 @@ export const useTabsStore = defineStore("tabs", {
      * Open a surface tab for a running target. `chat` leads to the chat itself, whatever
      * page of the session its tab shows, and to the conversation `meta.initialTab`.
      */
-    async openSurface(target, surface, meta = {}) {
+    async openSurface(target, surface, { then = null, ...meta } = {}) {
       if (surface === "chat") {
         const id = `attach:${target}`
         this.openTab({ kind: "attach", id, target, ...meta })
         if (meta.initialTab) this.byId[id].initialTab = meta.initialTab
-        this.wantedChats[target] = { conversation: meta.initialTab || "" }
+        this.wantedChats[target] = { conversation: meta.initialTab || "", then }
       } else if (surface === "inspector") {
         this.openTab({ kind: "inspector", id: `inspect:${target}`, target, ...meta })
       }

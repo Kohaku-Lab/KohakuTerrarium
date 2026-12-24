@@ -75,6 +75,9 @@ function errInfo(err) {
   }
 }
 
+// The newest load of each store; an answer to an older one is dropped.
+const loads = new WeakMap()
+
 export const useDriveSettingsStore = defineStore("driveSettings", {
   state: () => ({
     node: "_host",
@@ -163,6 +166,9 @@ export const useDriveSettingsStore = defineStore("driveSettings", {
 
   actions: {
     async load(node = this.node) {
+      const request = {}
+      loads.set(this, request)
+      const isCurrent = () => loads.get(this) === request
       this.node = node
       this.loading = true
       this.error = null
@@ -180,6 +186,7 @@ export const useDriveSettingsStore = defineStore("driveSettings", {
           driveSettingsAPI.getConfig(node),
           driveSettingsAPI.runtimeStatus(node),
         ])
+        if (!isCurrent()) return
         if (statusRes.status === "fulfilled") {
           const s = statusRes.value
           this.parseError = s.parse_error || null
@@ -219,7 +226,7 @@ export const useDriveSettingsStore = defineStore("driveSettings", {
         this.loaded = null
         this.draft = null
       } finally {
-        this.loading = false
+        if (isCurrent()) this.loading = false
       }
     },
 
@@ -295,20 +302,25 @@ export const useDriveSettingsStore = defineStore("driveSettings", {
           detail: "Settings changed on disk — reload or adopt before saving.",
         }
       }
+      const { node } = this
+      const submitted = clone(this.draft)
+      const load = loads.get(this)
+      const isHere = () => this.node === node && loads.get(this) === load
       this.saving = true
       this.validationError = null
       this.conflict = null
       // A new save invalidates any prior apply outcome (saved != applied).
       this.applyResult = null
       try {
-        const res = await driveSettingsAPI.save(this.draft, {
+        const res = await driveSettingsAPI.save(submitted, {
           expectedRevision: this.savedRevision,
           expectedExists: this.savedRevision != null,
-          node: this.node,
+          node,
         })
+        if (!isHere()) return { ok: true, revision: res.revision, durability: res.durability }
         this.savedRevision = res.revision ?? this.savedRevision
         this.saveDurability = res.durability ?? null
-        this.loaded = clone(this.draft)
+        this.loaded = submitted
         // Refresh registration load metadata without rebasing this draft's CAS
         // revision onto content it never loaded.
         await this.refreshStatus({ updateRevision: false })
@@ -319,6 +331,7 @@ export const useDriveSettingsStore = defineStore("driveSettings", {
         }
       } catch (err) {
         const { status, detail } = errInfo(err)
+        if (!isHere()) return { ok: false, status, detail }
         if (status === 409) {
           // Latch the conflict: the expected revision stays pinned to what the
           // draft was loaded against, so a later save cannot silently pass CAS

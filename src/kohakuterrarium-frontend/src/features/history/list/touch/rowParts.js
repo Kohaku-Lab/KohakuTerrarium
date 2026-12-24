@@ -97,7 +97,7 @@ export function standingOf(row) {
   if (row.status === "crashed" || row.status === "shutdown") {
     return {
       id: row.status,
-      text: "history.interrupted",
+      text: row.notBack?.length ? "machine.notBack" : "history.interrupted",
       dot: "bg-amber",
       words: "text-amber-shadow dark:text-amber-light",
     }

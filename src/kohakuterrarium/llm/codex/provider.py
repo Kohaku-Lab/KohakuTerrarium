@@ -25,6 +25,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
+from kohakuterrarium.llm.cache_lifetime import openai_lifetime
 from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
 from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
 from kohakuterrarium.llm.codex.effort import wire_effort
@@ -45,6 +46,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
 from kohakuterrarium.llm.profiles.login_consent import unread_hint
+from kohakuterrarium.llm.responses.models import model_caches_only_input
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
@@ -466,7 +468,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         if not self._client:
             self._rebuild_client()
 
-        instructions, input_messages = extract_instructions(messages)
+        system_text, input_messages = extract_instructions(messages)
+        instr_text = system_text or "You are a helpful assistant."
+        instructions = {"instructions": instr_text}
+        # The subscription's own server always gets the prompt as instructions.
+        if self._api_key and model_caches_only_input(self.model):
+            instructions, input_messages = {}, messages
 
         requested = await asyncio.to_thread(global_image_count)
         image_limit = min(requested, self._request_image_limit or requested)
@@ -508,7 +515,6 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             extra_params["service_tier"] = self.service_tier
         wire_extra = self._wire_extra_body()
 
-        instr_text = instructions or "You are a helpful assistant."
         # Stable routing improves prompt-cache reuse; the prompt hash is the fallback.
         cache_key = (
             self.prompt_cache_key
@@ -525,7 +531,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             if session is not None:
                 base_event: dict[str, Any] = {
                     "model": self.model,
-                    "instructions": instr_text,
+                    **instructions,
                     "store": False,
                     "prompt_cache_key": cache_key,
                     **extra_params,
@@ -579,7 +585,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         try:
             stream = await client.responses.create(
                 model=self.model,
-                instructions=instr_text,
+                **instructions,
                 # Keep parallel calls together with their matching outputs.
                 input=fix_tool_call_pairing(api_input),
                 store=False,
@@ -658,6 +664,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         if isinstance(override, dict):
             reasoning.update(override)
         return reasoning
+
+    def cache_lifetime(self) -> float:
+        return openai_lifetime(self.model, self.extra_body)
 
     def _wire_extra_body(self) -> dict[str, Any]:
         """Return extra_body wire fields (framework knobs and reasoning removed)."""

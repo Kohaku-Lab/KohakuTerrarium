@@ -23,23 +23,27 @@ from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.machines import workers_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.repair.check import is_damaged
+from kohakuterrarium.session.repair.damage import (
+    damage_of,
+    is_empty_file,
+    known_damage,
+    shows_damage,
+)
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
     _max_mtime_with_wal,
 )
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     EMPTY_EXCHANGE,
-    flatten_text,
-    is_user_prompt,
     latest_exchange,
     messages_of,
     primary_agent,
     primary_run,
-    prompt_text,
 )
+from kohakuterrarium.studio.persistence.session_index.first_said import first_said
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
@@ -89,25 +93,6 @@ class ReconcileReport:
     went_on: list[Path] = field(default_factory=list)
 
 
-_extract_text_preview = flatten_text
-
-
-def _snapshot_user_preview(snapshot) -> str | None:
-    """Latest user prompt; None means a legacy or unreadable snapshot.
-
-    An empty valid snapshot must not resurrect deleted inputs from events.
-    """
-    messages = messages_of(snapshot)
-    if messages is None:
-        return None
-    for message in reversed(messages):
-        if is_user_prompt(message):
-            preview = prompt_text(message.get("content"))
-            if preview:
-                return preview
-    return ""
-
-
 def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dict:
     """The primary conversation's latest exchange; empty when unreadable."""
     agent = primary_agent(meta)
@@ -120,63 +105,27 @@ def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dic
         return dict(EMPTY_EXCHANGE)
 
 
-def _listing_preview(
-    store: SessionStore, meta: dict, get_conversation: Callable[[str], Any]
-) -> str:
-    agent = (meta.get("agents") or [""])[0]
-    if agent:
-        try:
-            preview = _snapshot_user_preview(get_conversation(agent))
-            if preview is not None:
-                return preview
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Conversation preview unavailable", error=str(exc))
-    return _first_user_input_preview(store, meta)
-
-
-def _first_user_input_preview(store: SessionStore, meta: dict | None = None) -> str:
-    """Read only through the primary agent's first nonempty user input.
-
-    Resume normalization repairs tool events but never changes user inputs.
-    Reading the ordered physical records avoids replaying every tool payload
-    just to produce a listing preview. Re-reading the prefix also observes
-    edits and forks without introducing a second, invalidatable cache.
-    """
-    try:
-        if meta is None:
-            meta = store.load_meta()
-        agent = (meta.get("agents") or [""])[0]
-        if not agent:
-            return ""
-        store.events.flush_cache()
-        rows = read_prefix(store.events, f"{agent}:e", what="preview event")
-        for _, evt in rows:
-            if isinstance(evt, dict) and evt.get("type") == "user_input":
-                preview = _extract_text_preview(evt.get("content"))
-                if preview:
-                    return preview
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(
-            "preview read failed; using empty", error=str(exc), exc_info=True
-        )
-    return ""
-
-
 def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
     """The conversations a listing shows of a session that ran on another machine.
 
     Empty when the file cannot be read as a store.
     """
-    names = {*(meta.get("agents") or [""])[:1], primary_agent(meta)} - {""}
+    name = primary_agent(meta)
+    if not name:
+        return {}
     try:
         store = SessionStore.open_readonly(path)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Copy not replayed", path=str(path), error=str(exc))
         return {}
     try:
-        return {name: said_with(store, name) for name in names}
+        return {name: said_with(store, name)}
     finally:
         store.close(update_status=False)
+
+
+def _events_of(reader: SessionReadView, agent: str) -> Iterator[Any]:
+    return (event for _, event in reader.items("events", prefix=f"{agent}:e"))
 
 
 def _has_vector_index(store: SessionStore) -> bool:
@@ -197,7 +146,8 @@ def _has_vector_index(store: SessionStore) -> bool:
 def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
     """Build an index entry from a session file, or return ``None`` on failure.
 
-    Failures are retried by later reconciliation. The fingerprint is captured
+    A damaged file has an entry that says so. Other failures are retried by later
+    reconciliation. The fingerprint is captured
     before opening so writes committed after the read snapshot invalidate
     the entry on the next pass. The source connection is strictly read-only;
     it cannot update counters, schema, status, or checkpoint the writer's WAL.
@@ -212,21 +162,20 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 "pre-open stat failed", path=str(path), error=str(exc), exc_info=True
             )
             return None
+        damaged = partial(
+            _damaged_entry, path, file_mtime=pre_mtime, file_size=pre_size
+        )
+        if known_damage(path) or is_empty_file(path):
+            return damaged()
         with SessionReadView(path) as reader:
             meta = reader.load_meta()
-            agent = (meta.get("agents") or [""])[0]
+            if not meta and is_damaged(path):
+                return damaged()
             conversation = cache(partial(reader.get, "conversation"))
             if workers_of(meta):
                 replayed = _replayed_conversations(path, meta)
                 conversation = replayed.get if replayed else conversation
-            preview = _snapshot_user_preview(conversation(agent)) if agent else ""
-            if agent and preview is None:
-                preview = ""
-                for _, event in reader.items("events", prefix=f"{agent}:e"):
-                    if isinstance(event, dict) and event.get("type") == "user_input":
-                        preview = _extract_text_preview(event.get("content"))
-                        if preview:
-                            break
+            preview = first_said(meta, conversation, partial(_events_of, reader))
             dimensions = reader.get("state", "vec_dimensions")
             return SessionIndexEntry.from_meta(
                 path=path,
@@ -242,6 +191,8 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
         logger.debug("session still opening; retry later", path=str(path))
         return None
     except Exception as exc:  # noqa: BLE001
+        if shows_damage(exc):
+            return damaged()
         logger.warning(
             "read_entry_from_disk failed",
             path=str(path),
@@ -249,6 +200,21 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             exc_info=True,
         )
         return None
+
+
+def _damaged_entry(
+    path: Path, *, file_mtime: float, file_size: int
+) -> SessionIndexEntry | None:
+    """The entry of a damaged file; None when it is in use by somebody just now."""
+    try:
+        damage = damage_of(path)
+    except Exception as exc:  # noqa: BLE001 - the next pass looks again
+        logger.warning("Damage not judged", path=str(path), error=str(exc))
+        return None
+    logger.warning("Session file is damaged", path=str(path), damage=damage)
+    return SessionIndexEntry.of_damaged(
+        path, damage, file_mtime=file_mtime, file_size=file_size
+    )
 
 
 def reconcile(
@@ -312,6 +278,12 @@ def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
         if mark_of(old.stat, wal) != marks[old.path.name]:
             return True
     return False
+
+
+def _damage_met_since(index: SessionIndex, path: Path) -> bool:
+    """Whether somebody met damage in a file that its entry does not tell of."""
+    found = known_damage(path)
+    return bool(found) and (index.get(path.name) or {}).get("damage") != found
 
 
 def _entries_of(
@@ -392,7 +364,7 @@ def _reconcile(
                 exc_info=True,
             )
             continue
-        if not current:
+        if not current or _damage_met_since(index, path):
             to_read.append(path)
 
     # Read order is irrelevant because the sidecar is unordered and listings
@@ -403,6 +375,7 @@ def _reconcile(
     with closing(_entries_of(to_read, workers)) as entries:
         for done, entry in enumerate(entries, 1):
             if entry is not None:
+                entry = entry.with_known(index.get(entry.filename))
                 index._upsert_if_unchanged(entry, revision)
             if on_read is not None:
                 on_read(done, len(to_read))

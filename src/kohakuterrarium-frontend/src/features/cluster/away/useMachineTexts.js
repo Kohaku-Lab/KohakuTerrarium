@@ -33,13 +33,15 @@ export function useMachineTexts() {
   }
 
   /** Of a creature that cannot be asked: "away since 14:02 · stops once it is back". */
-  function absentLine({ awaySince = null, held = "", silent = false }) {
+  function absentLine({ awaySince = null, held = "", silent = false, notBack = null }) {
+    if (notBack) return t("machine.notBack")
     const line = silent ? t("machine.status.silent") : awayShort({ since: awaySince })
     return LATER[held] ? `${line} · ${t(LATER[held])}` : line
   }
 
   /** Why a creature of the graph cannot be changed now, "" when it can. */
   function changeWaits(creature) {
+    if (creature?.notBack) return t("machine.changeBack")
     return creature?.status === "away" ? t("machine.changeThen", { machine: creature.hostId }) : ""
   }
 

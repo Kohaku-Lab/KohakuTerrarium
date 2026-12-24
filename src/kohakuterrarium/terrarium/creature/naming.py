@@ -5,11 +5,12 @@ when the creature joins the engine and keys everything saved or registered for
 it: events, snapshots, state, plugin state, sub-agent runs, channel triggers.
 """
 
-import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.terrarium.creature.ids import next_free
+from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.session.store.events.discovery import is_agent
+from kohakuterrarium.terrarium.creature.ids import is_minted_key, next_free
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -72,11 +73,7 @@ def saved_first_name(item: Any) -> str:
     """
     if item.created_name:
         return item.created_name
-    ids = (item.creature_id, *item.former_ids)
-    minted = any(
-        item.name == own or re.fullmatch(re.escape(own) + r"_\d+", item.name)
-        for own in ids
-    )
+    minted = is_minted_key(item.name, item.creature_id, item.former_ids)
     return item.display_name if minted and item.display_name else item.name
 
 
@@ -157,12 +154,13 @@ def rename_creature(engine: "Terrarium", creature: Any, name: str) -> None:
 
 
 def claim_record_key(engine: "Terrarium", creature: Any, graph_id: str) -> None:
-    """Give a joining creature its own key when its name is another's record key."""
+    """Give a joining creature its own key when its name is or was another's record key."""
     members = graph_members(engine, graph_id)
     pin_wiring(members, creature.name)
     together = engine._merging_graphs
     graphs = together if graph_id in together else (graph_id,)
-    used = {key for gid in graphs for key in _used_keys(engine, gid)}
+    guest = is_guest(creature)
+    used = {key for gid in graphs for key in _used_keys(engine, gid, guest=guest)}
     if record_key(creature) in used:
         set_record_key(creature, next_free(creature.creature_id, used))
 
@@ -173,7 +171,16 @@ def joined_keys(engine: "Terrarium", graph_id: str) -> set[str]:
     return set(store.joined.hidden_names()) if store is not None else set()
 
 
-def _used_keys(engine: "Terrarium", graph_id: str) -> set[str]:
-    """Record keys a creature joining the graph cannot have."""
+def _used_keys(engine: "Terrarium", graph_id: str, *, guest: bool = False) -> set[str]:
+    """Record keys a creature joining the graph cannot have.
+
+    Those of removed creatures too: what the session keeps of them stays theirs. A guest
+    goes on with its own.
+    """
     members = graph_members(engine, graph_id)
-    return {record_key(member) for member in members} | joined_keys(engine, graph_id)
+    used = {record_key(member) for member in members} | joined_keys(engine, graph_id)
+    store = engine._session_stores.get(graph_id)
+    if store is None or guest or getattr(store, "_closed", False):
+        return used
+    recorded = {name for name in store.event_ends() if is_agent(name)}
+    return used | set(store.meta.get("agents") or ()) | recorded

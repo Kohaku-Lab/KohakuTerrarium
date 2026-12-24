@@ -368,6 +368,7 @@ function onKeydown(e) {
       }
       break
     case "Escape":
+      if (props.view.selection) e.preventDefault()
       props.view.select(null)
       break
     case "f":

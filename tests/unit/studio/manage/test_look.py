@@ -4,10 +4,19 @@ import asyncio
 import re
 from datetime import datetime, timedelta
 
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
+
+
+class _Refuses(ScriptedLLM):
+    """A model whose service takes no request."""
+
+    async def chat(self, messages, **options):
+        raise ValueError("No credit")
+        yield
 
 
 async def test_running_sessions_and_their_exchanges(desk):
@@ -28,9 +37,17 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     creature = await desk.life.creature("helper", "Old work")
     await creature.agent.run("hello")
     session_id = desk.life.file_of(creature)
+    page = new_version(
+        "map", "page", "A map", "pearls/map.html", media_type="text/html"
+    )
+    name = creature.agent.config.name
+    creature.agent.session_store.append_event(name, "pearl_version", page)
+    made = 'Made 1 in all, listed on [Pearls](/?open=pearls): "A map" (page)'
+    assert made in (await desk("kt_look", at=session_id)).text
     await desk("kt_change", action="stop", at=session_id)
     text = (await desk("kt_look", at=session_id)).text
     assert "(saved, not running)" in text and "> hello\nAll done." in text
+    assert made in text
     assert desk.life.engine._session_stores == {}
     assert session_id in (await desk("kt_look", at="recent")).text
     assert session_id in (await desk("kt_look", search="hello")).text
@@ -76,6 +93,16 @@ async def test_a_creature_whose_model_does_not_answer_says_so(desk):
     creature.agent.outage.try_now()
     await asyncio.wait_for(turn, 10)
     assert "Long work completed" in (await desk("kt_look")).text
+
+
+async def test_a_creature_that_stopped_says_why(desk):
+    creature = await desk.life.creature("helper", "Long work")
+    creature.agent.llm = creature.agent.controller.llm = _Refuses()
+    await creature.agent.run("hello", raise_on_error=False)
+    assert "failed: No credit" in (await desk("kt_look")).text
+    creature.agent.llm = creature.agent.controller.llm = ScriptedLLM(["Done."])
+    await creature.agent.run("again")
+    assert "No credit" not in (await desk("kt_look")).text
 
 
 async def test_the_other_words(desk):

@@ -154,6 +154,7 @@ async def delete_session(
     gone = {normalize_session_stem(path) for path in done.files}
     record_of(service).deleted_channels.forget(gone)
     record_of(service).removed_creatures.forget(gone)
+    record_of(service).returns.settle_graphs(gone)
     record_of(service).heirs.settle(gone)
     if done.files and own:
         done = replace(done, desks_left=await delete_desks_of(own))

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
+from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.logging import get_logger
 
@@ -200,6 +201,7 @@ class ToolOptions:
         refresh = getattr(tool, "refresh_runtime_options", None)
         if callable(refresh):
             refresh(self.get(tool_name))
+        prompt_is_stale(self._agent)
 
     def _state_key(self) -> str:
         return f"{self._agent.config.name}:{TOOL_OPTIONS_STATE_SUFFIX}"

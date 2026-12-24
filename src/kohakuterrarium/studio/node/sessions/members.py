@@ -7,6 +7,7 @@ from typing import Any
 import kohakuterrarium.studio.sessions.naming as _naming
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_handle
+from kohakuterrarium.studio.node.sessions.names import file_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
 from kohakuterrarium.studio.sessions.registry import meta_for, session_pwd
@@ -67,7 +68,8 @@ def rename_creature(
     """Rename a creature and return its status.
 
     A session it is alone in follows while that is called like it, but not one with a
-    name of its own. With ``in_team`` it has teammates on other machines.
+    name of its own; one without a name stays without. With ``in_team`` it has teammates
+    on other machines.
     """
     name = (name or "").strip()
     if not name:
@@ -90,7 +92,9 @@ def rename_creature(
     if alone and alike:
         if meta is not None:
             meta["name"] = name
-        _naming.persist_session_name(service, session_id, name)
+        saved = file_meta(service, session_id)
+        if saved is None or saved.get("name"):
+            _naming.persist_session_name(service, session_id, name)
     return creature.get_status()
 
 

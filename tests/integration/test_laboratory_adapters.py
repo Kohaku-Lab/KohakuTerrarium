@@ -35,6 +35,7 @@ from contextlib import asynccontextmanager, nullcontext
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -50,6 +51,7 @@ from kohakuterrarium.api import node as host_nodes
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
+from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence.resume import remote_transfer
@@ -65,7 +67,7 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
 )
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.errors import ConflictError, SessionLockedError, error_text
+from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines import take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
@@ -74,6 +76,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.targets import Targets
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
@@ -125,6 +129,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.multi_node import returns
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
@@ -653,6 +658,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
 
     await start_host()
     cluster.restart_host = restart_host
+    cluster.start_host, cluster.stop_host = start_host, stop_host
     app = cluster.app = FastAPI()
     app.state.lab_mode = "lab-host"
     app.dependency_overrides[get_service] = lambda: cluster.service
@@ -661,6 +667,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(persistence_resume.router, prefix="/sessions")
     app.include_router(open_sessions.router, prefix="/sessions")
+    app.include_router(restore_state.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(saved_sessions.router, prefix="/sessions")
     app.include_router(persistence_history.router, prefix="/sessions")
@@ -866,8 +873,10 @@ class TestWorkerSessionResume:
             )
             assert "runs on this machine already" in again["error"]["message"]
             shutil.rmtree(copy.parent)
-            with pytest.raises(ConflictError, match="runs on w1 now"):
-                await resume_session(LocalTerrariumService(here), saved)
+            # An agent beside the engine of this computer finds it where it runs.
+            reach = Reach(session_dir=cluster.sessions)
+            found = await Targets(LocalTerrariumService(here), reach).resolve(graph_id)
+            assert (found.view.word, found.member.machine) == (graph_id, "w1")
             await say("three")
             await is_one()
 
@@ -1158,6 +1167,11 @@ class TestWorkerSessionResume:
                 told.append(text)
                 graph_id = moved.json()["session"]["session_id"]
                 assert await say("w1", graph_id, text) == told
+                opened = (await http.get("/sessions/open")).json()
+                [live] = [row for row in opened if row["is_live"]]
+                # Nobody named it: the lists call it by what was said first.
+                assert live["title"] == ""
+                assert (live["summary"] or live["preview"]) == "at home"
                 await lifecycle.stop_session(service, graph_id)
                 assert saved()[sid][0] == told
                 async with await Terrarium.resume(
@@ -1281,6 +1295,11 @@ class TestWorkerSessionResume:
             saved = cluster.node.mirror.path_of(ids["terminal"])
             async with await Terrarium.resume(saved, pwd=str(tmp_path)) as terminal:
                 [creature] = terminal.list_creatures()
+                shown = creature.agent.session_store.get_events(record_key(creature))
+                notes = [e for e in shown if e["type"] == "file_note"]
+                assert [(e["kind"], e["machine"]) for e in notes] == [
+                    ("goes_on_here", "w1")
+                ]
                 assert (await creature.run("on the host", timeout=5)).ok
                 before = await ends()
                 assert before["left"] == "away"
@@ -1518,9 +1537,9 @@ class TestWorkerSessionResume:
         async with _worker_cluster(
             tmp_path, monkeypatch, "w1", autosession=False
         ) as cluster:
-            await self._come_back(cluster, monkeypatch)
+            await self._come_back(cluster, monkeypatch, tmp_path)
 
-    async def _come_back(self, cluster, monkeypatch):
+    async def _come_back(self, cluster, monkeypatch, tmp_path):
         started = await lifecycle.start_creature(
             cluster.service, config=AgentConfig(name="alpha"), on_node="w1"
         )
@@ -1552,24 +1571,24 @@ class TestWorkerSessionResume:
             await cluster.stop_worker("w1")
             await cluster.restart_host()
 
-        # Every resume sends the file: the first one is held there.
+        # Every resume sends the file: one of them, the first if not said, is held there.
         send, sent = remote_transfer.stream_write_path, []
         held, go_on = asyncio.Event(), asyncio.Event()
 
         async def send_when_told(*args, **kwargs):
             sent.append(args)
-            if len(sent) == 1:
+            if len(sent) == go_on.at:
                 held.set()
                 await go_on.wait()
-                if go_on.fails:
-                    raise ConnectionError("the machine is gone")
+            if len(sent) <= go_on.fails:
+                raise ConnectionError("the machine is gone")
             return await send(*args, **kwargs)
 
-        def hold(*, fails=False):
+        def hold(*, fails=0, at=1):
             sent.clear()
             held.clear()
             go_on.clear()
-            go_on.fails = fails
+            go_on.fails, go_on.at = fails, at
 
         monkeypatch.setattr(remote_transfer, "stream_write_path", send_when_told)
         transport = httpx.ASGITransport(app=cluster.app)
@@ -1634,7 +1653,7 @@ class TestWorkerSessionResume:
 
             # A return that fails leaves the session to who asked for it meanwhile.
             await both_down()
-            hold(fails=True)
+            hold(fails=1)
             await cluster.start_worker("w1")
             await asyncio.wait_for(held.wait(), 10)
             page = ask(on_node="w1")
@@ -1642,6 +1661,116 @@ class TestWorkerSessionResume:
             go_on.set()
             await all_have_it(page)
             await say("four")
+
+            async def failed():
+                rows = (await http.get("/sessions/restore-state")).json()["rows"]
+                return rows[0] if rows else None
+
+            async def tried_out():
+                """Wait until it failed and nothing tries it any more."""
+                while (why := await failed()) is None or why["again_at"]:
+                    await asyncio.sleep(0.01)
+
+            # The line to the machine breaks once: it comes back a little later.
+            monkeypatch.setattr(returns, "WAITS", (0.05, 0.05))
+            await both_down()
+            hold(fails=1)
+            go_on.set()
+            await cluster.start_worker("w1")
+            await wait_until(lambda: engine().list_graphs(), timeout=5)
+            await all_have_it(ask())
+            assert len(sent) == 2 and await failed() is None
+            await say("five")
+
+            # It breaks each time: that ends, and the reason waits for the user.
+            await both_down()
+            hold(fails=4)
+            go_on.set()
+            await cluster.start_worker("w1")
+            await wait_until(lambda: len(sent) == 3, timeout=5)
+            await asyncio.wait_for(tried_out(), 5)
+            await asyncio.sleep(0.2)
+            assert len(sent) == 3 and engine().list_graphs() == []
+            why = await failed()
+            assert (why["node_id"], why["names"]) == ("w1", ["alpha"])
+            retry = "/sessions/restore-state/retry"
+            answer = (await http.post(retry, json={"path": why["path"]})).json()
+            assert answer["status"] == "failed" and "gone" in answer["error"]
+            answer = (await http.post(retry, json={"path": why["path"]})).json()
+            assert answer["status"] == "restored" and await failed() is None
+            await all_have_it(ask())
+            await say("six")
+
+            # Dismissed it is not tried any more, also by the next host, and still there.
+            await both_down()
+            hold(fails=3)
+            go_on.set()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(tried_out(), 5)
+            gone = {"path": (await failed())["path"]}
+            await http.post("/sessions/restore-state/dismiss", json=gone)
+            assert await failed() is None
+            await both_down()
+            await cluster.start_worker("w1")
+            await host_nodes.take_in(cluster.service, "w1")
+            assert len(sent) == 3 and engine().list_graphs() == []
+            await all_have_it(ask(on_node="w1"))
+            await say("seven")
+
+            # Dismissed while it is tried again, that ends and nothing more is said.
+            await both_down()
+            hold(fails=1, at=2)
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(held.wait(), 10)
+            gone = {"path": (await failed())["path"]}
+            await http.post("/sessions/restore-state/dismiss", json=gone)
+            go_on.set()
+            await asyncio.sleep(0.2)
+            await host_nodes.take_in(cluster.service, "w1")
+            assert len(sent) == 2 and engine().list_graphs() == []
+            assert await failed() is None
+            await all_have_it(ask(on_node="w1"))
+            await say("eight")
+
+            # Named while it comes back, it has that name; its creature has its own.
+            [alpha] = [one["creature_id"] for one in started.creatures]
+            of_creature = f"/active/agents/{alpha}/rename"
+            for method, url, body in (
+                ("PUT", f"/sessions/{graph_id}/title", {"title": "Harbour"}),
+                ("POST", of_creature, {"name": "pilot"}),
+            ):
+                await both_down()
+                hold()
+                await cluster.start_worker("w1")
+                await asyncio.wait_for(held.wait(), 10)
+                naming = asyncio.create_task(http.request(method, url, json=body))
+                await asyncio.sleep(0.2)
+                go_on.set()
+                named = await naming
+                assert named.status_code == 200, named.text
+                await all_have_it(ask())
+                [row] = (await http.get("/sessions/open")).json()
+                assert row["config_name"] == "Harbour"
+            assert [one.name for one in engine().list_creatures()] == ["pilot"]
+            assert (await http.post(of_creature, json={"name": "alpha"})).is_success
+
+            # A copy that nobody can read holds up neither the host nor its machine.
+            await both_down()
+            await cluster.stop_host()
+            whole = saved().read_bytes()
+            saved().write_bytes(b"broken" * 1000)
+            await cluster.start_host()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(tried_out(), 5)
+            assert "not a database" in (await failed())["failed"]
+            await cluster.stop_worker("w1")
+            await cluster.stop_host()
+            saved().write_bytes(whole)
+            await cluster.start_host()
+            await cluster.start_worker("w1")
+            await wait_until(lambda: engine().list_graphs(), timeout=5)
+            await all_have_it(ask())
+            await say("nine")
 
             # Stopped while it comes back, it is stopped.
             await both_down()
@@ -1657,7 +1786,7 @@ class TestWorkerSessionResume:
             await host_nodes.take_in(cluster.service, "w1")
             assert engine().list_graphs() == []
             await all_have_it(ask(on_node="w1"))
-            await say("five")
+            await say("ten")
 
             # Ended while it comes back, it does not run on.
             await both_down()
@@ -1675,6 +1804,36 @@ class TestWorkerSessionResume:
             await host_nodes.take_in(cluster.service, "w1")
             assert engine().list_graphs() == []
             assert (await http.get("/sessions/open")).json() == []
+
+            # A deletion that fails leaves a session that says why it is not back.
+            await all_have_it(ask(on_node="w1"))
+            await both_down()
+            hold()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(held.wait(), 10)
+            with monkeypatch.context() as broken:
+                in_use = AsyncMock(side_effect=PermissionError("in use"))
+                broken.setattr(saved_sessions, "delete_team", in_use)
+                deleted = await http.delete(f"/sessions/{graph_id}")
+            assert deleted.status_code == 409, deleted.text
+            await asyncio.wait_for(tried_out(), 5)
+            answer = await http.post(retry, json={"path": (await failed())["path"]})
+            assert answer.json()["status"] == "restored"
+
+            # Deleted while it is being sent, it is gone, here and there, for good.
+            await all_have_it(ask())
+            await both_down()
+            hold()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(held.wait(), 10)
+            page = ask(on_node="w1")
+            deleted = await asyncio.wait_for(http.delete(f"/sessions/{graph_id}"), 10)
+            assert deleted.status_code == 200, deleted.text
+            go_on.set()
+            assert (await page).status_code in (404, 409)
+            await host_nodes.take_in(cluster.service, "w1")
+            assert engine().list_graphs() == [] and await failed() is None
+            assert not list(tmp_path.rglob(f"{graph_id}*.kohakutr"))
 
             # One of this computer that an older KT saved: the first converts the file.
             here = await lifecycle.start_creature(

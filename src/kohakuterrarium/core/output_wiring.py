@@ -160,6 +160,7 @@ class OutputWiringResolver(Protocol):
     """Dispatch turn-end events without propagating delivery failures.
 
     ``note`` tells the receiver that the turn did not finish; empty when it did.
+    ``failed`` names the creatures that failed on the way to this event.
     """
 
     async def emit(
@@ -171,6 +172,7 @@ class OutputWiringResolver(Protocol):
         turn_index: int,
         entries: list[OutputWiringEntry],
         note: str = "",
+        failed: list[str] | None = None,
     ) -> None: ...
 
 
@@ -189,6 +191,7 @@ class NoopOutputWiringResolver:
         turn_index: int,
         entries: list[OutputWiringEntry],
         note: str = "",
+        failed: list[str] | None = None,
     ) -> None:
         if source in self._logged_sources:
             return

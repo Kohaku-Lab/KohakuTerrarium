@@ -17,7 +17,7 @@
     <!-- Type chips -->
     <div class="flex items-center gap-1 flex-wrap">
       <span class="text-warm-400 mr-1">{{ t("sessionViewer.trace.filters.types") }}:</span>
-      <button v-for="t2 in TYPE_CHIPS" :key="t2.id" class="px-1.5 py-0.5 rounded kt-text-caption border" :class="isTypeActive(t2.id) ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleType(t2.id)">{{ t(`sessionViewer.type.${t2.id}`) }}</button>
+      <button v-for="t2 in TYPE_CHIPS" :key="t2.id" type="button" class="kt-choice" :aria-pressed="isTypeActive(t2.id)" @click="toggleType(t2.id)">{{ t(`sessionViewer.type.${t2.id}`) }}</button>
     </div>
 
     <!-- Search -->

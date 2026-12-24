@@ -326,6 +326,8 @@ class AgentLifecycleMixin:
 
         self._running = False
         self._shutdown_event.set()
+        if (idle_watch := getattr(self, "_idle_watch", None)) is not None:
+            idle_watch.cancel()
 
         # Wake the single event consumer so it observes ``_running`` False
         # and exits instead of parking forever on the inbox / resume gate.

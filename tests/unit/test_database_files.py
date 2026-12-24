@@ -51,6 +51,7 @@ PLAIN = {
     "session/search/index.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
     "session/store/fork.py": "pictures and other artifacts",
+    "studio/persistence/raw_file.py": "writes into the archive that is sent",
     "studio/sessions/parts.py": "pictures and other artifacts",
     "studio/sessions/pearls/reading.py": "files of a pearl",
     "terrarium/drive/split_intent.py": "a JSON file",

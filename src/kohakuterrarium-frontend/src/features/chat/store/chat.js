@@ -1,5 +1,5 @@
 import { ElMessage } from "element-plus"
-import { getCurrentInstance, markRaw, toRaw, watch } from "vue"
+import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
@@ -7,7 +7,9 @@ import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
+import { releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
+import { queueChangeActions } from "./queueChanges"
 import { secondTabActions } from "./secondTab"
 import { shownTabActions } from "./shownTabs"
 import { unansweredActions } from "./unanswered"
@@ -42,6 +44,13 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import {
+  channelMessageId,
+  forgetUnsure,
+  idFor,
+  placeIn,
+  sendUnder,
+} from "@/features/chat/store/sentAgain"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -109,6 +118,7 @@ function _triggerMessage(data, id, timestamp) {
     triggerContent: extractTextPreview(data.content, Infinity),
     triggerName: data.trigger_id || "",
     triggerUiName: data.ui_name || "",
+    triggerKind: data.event_type || "",
     why,
     channel,
     sender,
@@ -224,16 +234,6 @@ function _accumulateAttentionStreamText(accumulated, chunk) {
  * summaries to "" instead of surfacing a stale earlier turn.
  */
 const SENT_INPUT_IDS_MAX = 128
-
-// Resolvers of in-flight queued-message cancels, keyed by the message's event id.
-const _pendingCancelResolvers = new Map()
-
-function _settlePendingCancel(eventId, cancelled) {
-  const resolve = _pendingCancelResolvers.get(eventId)
-  if (!resolve) return
-  _pendingCancelResolvers.delete(eventId)
-  resolve(cancelled)
-}
 
 function _attentionEdgeSummary(data, streamedText) {
   const legacyWidget = data.type === "widget" && legacyKindOf(data.payload?.renderer)
@@ -1207,8 +1207,11 @@ export function _replayEvents(messages, events, branchView = null, tab = "") {
 /** What an error row keeps of a turn that a plugin stopped. */
 /** How a turn ended early: it was stopped, or its model's service answers again only later. */
 function _stopFields(event) {
-  if (event.returns_at) return { returnsAt: event.returns_at }
-  if (!event.stopped) return {}
+  const told = {
+    ...(event.returns_at ? { returnsAt: event.returns_at } : {}),
+    ...(event.refusal ? { refusal: event.refusal } : {}),
+  }
+  if (!event.stopped || told.returnsAt) return told
   return { stopped: true, ...(event.stop_parts ? { stopParts: event.stop_parts } : {}) }
 }
 
@@ -2493,6 +2496,8 @@ const _chatStoreOptions = {
     unreadCounts: {},
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
+    /** @type {Object<string, object[]>} What is attached to the draft of each conversation */
+    composerFilesByTab: shallowReactive({}),
     /** @type {?{tab: string, message?: string, answerTo?: string}} A chat being opened, at a message or at its answer to one */
     landing: null,
     attentionByTab: {},
@@ -2558,6 +2563,8 @@ const _chatStoreOptions = {
      * @type {Object<string, {history_edit?: boolean} | null>}
      */
     capabilitiesByTab: {},
+    creatureIdsByTab: {},
+    _socketTab: null,
     /** Real creature name behind the ``root`` tab alias (recipe
      *  terrariums), so source-keyed WS events also refresh the
      *  ``root`` entry. @type {string | null} */
@@ -2867,6 +2874,7 @@ const _chatStoreOptions = {
     ...widgetStateActions,
     ...chatNameActions,
     ...secondTabActions,
+    ...queueChangeActions,
     ...shownTabActions,
     ...awayActions,
     ...unansweredActions,
@@ -2927,22 +2935,15 @@ const _chatStoreOptions = {
       const willReInit = !this._ws || this._instanceId !== instance.id || typeChanged || hostChanged
       const preservedActiveTab = willReInit && !hostChanged ? this.activeTab : null
       if (this._instanceId === instance.id && this._ws && !typeChanged && !hostChanged) {
-        // Already inited; just switch the active tab if a hint was
-        // passed (used by the graph editor's "open chat" on inner
-        // creatures so the right sub-tab pops up without a reload).
+        syncRoster(this, instance)
         if (initialTab && initialTab !== this.activeTab) {
           this.openTab(initialTab)
         }
-        this._adoptCreatureUsage(instance)
-        this._noteAway(instance)
-        // Same instance, WS already up. Nothing to do — the live WS
-        // is already streaming any new events into ``messagesByTab``,
-        // so re-fetching ``/history`` here would be wasted work and
-        // (worse) would cause AttachTab's 5 s ``loadInstance`` poll
-        // to rebuild the message list every five seconds, tearing
-        // down + re-mounting every panel watching it.
+        // Same instance, WS already up: live WS frames stream new events, so
+        // only tabs that just changed owner reload history inside syncRoster.
         return
       }
+      if (this._instanceId !== instance.id || hostChanged) releaseRoster(this)
       if (this._instanceId !== instance.id) this._forgetSentInputs()
       this._cleanup()
       this.awaitsFirstConnection = true
@@ -3016,28 +3017,7 @@ const _chatStoreOptions = {
       // name so source-keyed WS events refresh both.
       this.modelByTab = {}
       this.capabilitiesByTab = {}
-      this._rootSourceName = null
-      for (const c of instance.creatures || []) {
-        if (!c?.name) continue
-        const info = {
-          model: c.model || "",
-          llmName: c.llm_name || c.model || "",
-          configName: c.config_name || "",
-          configRef: c.config_ref || "",
-          maxContext: c.max_context || 0,
-          contextWindow: c.context_window || null,
-          compactThreshold: c.compact_threshold || 0,
-          contextLimit: c.context_limit || 0,
-        }
-        this.modelByTab[c.name] = info
-        this.capabilitiesByTab[c.name] = c.capabilities || null
-        if (c.is_root && instance.has_root) {
-          this._rootSourceName = c.name
-          this.modelByTab["root"] = { ...info }
-          this.capabilitiesByTab["root"] = c.capabilities || null
-        }
-      }
-      this._adoptCreatureUsage(instance)
+      syncRoster(this, instance, true)
       this.takeKeptMessages()
 
       // Reset status store too. Actions run detached from any Vue
@@ -3300,23 +3280,33 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
+      const place = placeIn(this, tab)
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
-        noteDelivery(
-          await terrariumAPI.sendToChannel(
+        const said = [contentParts, replyTo]
+        const id = idFor(place, said, channelMessageId)
+        const post = () =>
+          terrariumAPI.sendToChannel(
             this._instanceGraphId,
             tab.slice(3),
             contentParts,
             "human",
-            ...(replyTo ? [replyTo] : []),
-          ),
-        )
+            replyTo || null,
+            id,
+          )
+        noteDelivery(await sendUnder(id, place, said, post))
         return
       }
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
       // as the pending id; the ``input_queued`` ack confirms the slot.
-      const eventId = `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const mint = () => `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const eventId = idFor(place, contentParts, mint)
+      if (this._isShown(tab, eventId)) {
+        // Sent again after a missing answer, and there already.
+        forgetUnsure(place)
+        return
+      }
       const msg = { ...inputRow(contentParts, eventId, now), _inputEchoPending: true }
       const target = tab
       const payload = { type: "input", target, content: contentParts, event_id: eventId }
@@ -3328,7 +3318,12 @@ const _chatStoreOptions = {
       payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)
+      if ((!connected && !held) || away) {
+        const post = () => this._sendWithoutChat(tab, msg, payload)
+        return sendUnder(eventId, place, contentParts, post)
+      }
+      // From here on `_unanswered` sends it again.
+      forgetUnsure(place)
 
       if (this.processingByTab[tab]) {
         // Don't put in main chat — hold in this tab's queue, shown
@@ -3351,6 +3346,15 @@ const _chatStoreOptions = {
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
     },
+
+    /** Whether the conversation or its queue has the message `eventId`. */
+    _isShown(tab, eventId) {
+      const rows = [...(this.queuedMessagesByTab[tab] || []), ...(this.messagesByTab[tab] || [])]
+      return rows.some((row) => row.eventId === eventId)
+    },
+
+    /** What a row holds of a message with this content. */
+    _contentFields: (content) => normalizeMessageContent(content),
 
     /** The queue row of a message that waits and that this page did not send. */
     _waitingRow(tab, waiting) {
@@ -3379,7 +3383,13 @@ const _chatStoreOptions = {
     },
 
     async ensureVisibleHistory(tab) {
-      if (!tab || !this.tabs.includes(tab) || !this._instanceGraphId || !this._instanceId)
+      if (
+        !tab ||
+        this.tabsLeft.includes(tab) ||
+        !this.tabs.includes(tab) ||
+        !this._instanceGraphId ||
+        !this._instanceId
+      )
         return false
       if (this.wsStatus !== "open" || !this._historyLoaded) return false
       const controller = _historyPageMap(this).get(tab)
@@ -3433,7 +3443,11 @@ const _chatStoreOptions = {
       // Bind the WS to whichever tab was added first — the backend
       // routes per-message ``target`` so any sub-tab can drive its
       // own creature over this connection.
-      const target = this.tabs[0] || "root"
+      const target =
+        this.tabs.find((tab) => !tab.startsWith("ch:") && !this.tabsLeft.includes(tab)) ||
+        Object.keys(this.creatureIdsByTab).find((tab) => !this.tabsLeft.includes(tab)) ||
+        "root"
+      this._socketTab = target
       this._openWs({
         generation,
         path: `/ws/sessions/${terrariumId}/creatures/${target}/chat`,
@@ -3448,12 +3462,12 @@ const _chatStoreOptions = {
           const loads = []
           const seen = new Set()
           const enqueue = (tab) => {
-            if (!tab || seen.has(tab)) return
+            if (!tab || seen.has(tab) || this.tabsLeft.includes(tab)) return
             seen.add(tab)
             loads.push(this._loadHistory(tab, generation))
           }
           if (this.activeTab) enqueue(this.activeTab)
-          if (this.tabs[0]) enqueue(this.tabs[0])
+          enqueue(target)
           for (const tab of this.tabs) {
             if (allTabs || tab.startsWith("ch:")) enqueue(tab)
           }
@@ -3615,6 +3629,7 @@ const _chatStoreOptions = {
         }
         this._wsBuffer = []
       }
+      this._askQueueAgain()
       this._sendUnanswered()
       void this._reviewWaiting()
     },
@@ -4327,101 +4342,6 @@ const _chatStoreOptions = {
         target.repliedValues = values || null
       }
       return true
-    },
-
-    /**
-     * Edit a still-queued mid-turn message by id (UXI-08a). Optimistically
-     * updates the banner's shown content — the backend edits its buffer,
-     * and the drain's ``user_input_injected`` (carrying the edited content)
-     * pops this exact entry. An ``input_edit_ack{already_sent}`` means the
-     * edit lost the race and clears the (now-stale) banner entry. A string
-     * changes the text and leaves the attachments.
-     */
-    editQueuedMessage(tab, eventId, newContent) {
-      const queue = this.queuedMessagesByTab[tab] || []
-      const msg = queue.find((m) => m.eventId === eventId)
-      if (!msg) return
-      const empty = typeof newContent === "string" ? !newContent.trim() : !newContent?.length
-      if (empty) return
-      const kept = Array.isArray(msg.rawContent)
-        ? msg.rawContent.filter((part) => part.type !== "text")
-        : []
-      const contentParts =
-        typeof newContent === "string" ? [{ type: "text", text: newContent }, ...kept] : newContent
-      const normalized = normalizeMessageContent(contentParts)
-      Object.assign(msg, normalized)
-      if (this._changeKept(eventId, contentParts)) return
-      if (this._ws?.readyState === WebSocket.OPEN) {
-        this._ws.send(
-          JSON.stringify({
-            type: "input_edit",
-            target: tab,
-            event_id: eventId,
-            content: contentParts,
-          }),
-        )
-      }
-    },
-
-    /** Send a message that a restart left unsent. */
-    sendUnsentMessage(tab, eventId) {
-      if (this._ws?.readyState !== WebSocket.OPEN || this._sendKept(eventId)) return
-      this._ws.send(JSON.stringify({ type: "input_send", target: tab, event_id: eventId }))
-    },
-
-    /**
-     * Cancel a still-queued mid-turn message by id (UXI-08a). Marks the
-     * entry cancelling and lets the ``input_cancel_ack`` remove it; with no
-     * live socket the entry is dropped locally. Resolves true when the message
-     * was cancelled before it was sent, false when no queued message has that
-     * id, the backend reports it already went out, or a locally dropped entry
-     * had already been accepted by the backend.
-     */
-    cancelQueuedMessage(tab, eventId) {
-      const queue = this.queuedMessagesByTab[tab] || []
-      const idx = queue.findIndex((m) => m.eventId === eventId)
-      if (idx === -1) return Promise.resolve(false)
-      if (queue[idx].waitsFor) return this._takeWaitingBack(tab, eventId)
-      if (this._dropKept(eventId)) {
-        queue.splice(idx, 1)
-        return Promise.resolve(true)
-      }
-      if (this._ws?.readyState === WebSocket.OPEN) {
-        queue[idx].cancelling = true
-        this._ws.send(JSON.stringify({ type: "input_cancel", target: tab, event_id: eventId }))
-        return new Promise((resolve) => {
-          _pendingCancelResolvers.set(eventId, resolve)
-        })
-      }
-      const backendQueued = !!queue[idx].backendQueued
-      queue.splice(idx, 1)
-      return Promise.resolve(!backendQueued)
-    },
-
-    /**
-     * Handle the queued-input acks. ``queued`` confirms the backend
-     * buffered the slot (client id adopted). ``edit``/``cancel`` acks
-     * carry ``status``: ``edited`` keeps the (optimistically edited)
-     * entry for the drain to pop; ``cancelled`` / ``already_sent`` drop
-     * the banner entry — cancelled won't run, already_sent is promoted
-     * into chat by the drain's ``user_input_injected``.
-     */
-    _handlePendingAck(source, data, kind) {
-      if (kind === "cancel") _settlePendingCancel(data.event_id, data.status === "cancelled")
-      const queue = this.queuedMessagesByTab[source || ""]
-      if (!queue) return
-      const idx = queue.findIndex((m) => m.eventId === data.event_id)
-      if (idx === -1) return
-      if (kind === "queued") {
-        queue[idx].backendQueued = true
-        delete queue[idx].waitsFor
-        return
-      }
-      // Edit committed — keep the (optimistically edited) entry for the
-      // drain's user_input_injected to promote. Every other outcome
-      // (cancelled, or already_sent for edit/cancel) drops the slot.
-      if (kind === "edit" && data.status === "edited") return
-      queue.splice(idx, 1)
     },
 
     /** Take over the backend's list of events that wait for ``source``. */
@@ -7286,6 +7206,7 @@ const _chatStoreOptions = {
      * new live instance afterwards.
      */
     unbindFromInstance() {
+      releaseRoster(this)
       this._forgetSentInputs()
       this._cleanup()
       this._instanceGeneration++
@@ -7294,6 +7215,7 @@ const _chatStoreOptions = {
       this._instanceRuntimeScope = null
       this._instanceGraphId = null
       this._instanceType = null
+      this._socketTab = null
       this.tabs = []
       this.messagesByTab = {}
       this.inlineUiStateByTab = {}
@@ -7873,6 +7795,7 @@ function _factoryFor(scope) {
       registerScopeDisposer(scope, (pinia) => {
         try {
           removeAttentionScope(scope)
+          releaseRoster(useFn(pinia), pinia)
           useFn(pinia)._forgetSentInputs()
           useFn(pinia)._cleanup?.()
           disposeScopeStore(useFn(pinia), pinia)

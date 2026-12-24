@@ -120,6 +120,15 @@ def _prompt_indexes(messages: list) -> list[int]:
     ]
 
 
+def first_prompt(messages: list | None, limit: int = 200) -> str:
+    """The first prompt with words that these messages still have."""
+    for message in messages or []:
+        if is_user_prompt(message):
+            if text := prompt_text(message.get("content"), limit):
+                return text
+    return ""
+
+
 def _turn_of(message: dict, before: int) -> int:
     """The turn a prompt began, or the one after ``before`` when it does not say."""
     metadata = message.get("metadata")

@@ -20,6 +20,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     exclusive_to,
+    model_fields,
     package_backend,
     package_backends,
     provider_title,
@@ -106,6 +107,7 @@ def list_backends() -> list[dict[str, Any]]:
                 "parallel": backend.parallel,
                 "outage": outage_policy(name).to_dict(),
                 "model_discovery": supports_discovery(backend),
+                "model_fields": list(model_fields(backend.backend_type)),
                 "built_in": source == "builtin",
                 "source": source,
                 "package": descriptor.package if descriptor else "",
@@ -127,7 +129,7 @@ def save_backend_record(
     name: str,
     backend_type: str,
     base_url: str = "",
-    api_key_env: str = "",
+    api_key_env: str | None = None,
     provider_name: str = "",
     provider_native_tools: list[str] | None = None,
     *,
@@ -136,17 +138,22 @@ def save_backend_record(
 ) -> LLMBackend:
     """Save a backend, retaining an omitted dialect only for OpenAI.
 
-    An omitted ``parallel`` keeps what is saved.
+    An omitted ``parallel`` keeps what is saved, and so does an omitted
+    ``api_key_env`` as long as the backend type stays.
     """
     if not name or not backend_type:
         raise ValueError("Name and backend type are required")
     if backend_type not in BUILTIN_BACKEND_TYPES and not package_backend(backend_type):
         raise ValueError(f"Unsupported backend type: {backend_type}")
+    if api_key_env is None:
+        saved = get_backend(name)
+        same = saved is not None and saved.backend_type == backend_type
+        api_key_env = saved.api_key_env if same else ""
     backend = LLMBackend(
         name=name,
         backend_type=backend_type,
         base_url=base_url or "",
-        api_key_env=api_key_env or "",
+        api_key_env=api_key_env,
         provider_name=provider_name or "",
         provider_native_tools=list(provider_native_tools or []),
         api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,

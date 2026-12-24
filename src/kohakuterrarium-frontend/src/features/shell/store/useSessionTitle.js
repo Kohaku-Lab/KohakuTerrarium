@@ -5,7 +5,7 @@ import { sessionLabel } from "@/features/shell/store/sessionLabels"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
 
 /**
- * What a session is called: `label` is its own title or summary, `name` what to show, which
+ * What a session is called: `label` is the name the lists give it, `name` what to show, which
  * is an id only when no list, nor `given` (names the caller knows), has a name.
  */
 export function useSessionTitle({ target = () => null, savedName = () => null, given = () => [] }) {

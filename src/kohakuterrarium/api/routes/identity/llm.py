@@ -55,7 +55,9 @@ class BackendRequest(BaseModel):
     name: str
     backend_type: str = "openai"
     base_url: str = ""
-    api_key_env: str = ""
+    api_key_env: str | None = Field(
+        default=None, description="Variable with the key; null keeps what is saved."
+    )
     provider_name: str = ""
     provider_native_tools: list[str] = Field(default_factory=list)
     api_dialect: str | None = None

@@ -309,6 +309,22 @@ describe("a session while its machine is away", () => {
     expect(texts().at(-1)).toBe("Go on with this")
   })
 
+  it("shows a message once that was sent again after its answer was lost", async () => {
+    await leave()
+    const take = terrariumAPI.sendInput.getMockImplementation()
+    terrariumAPI.sendInput.mockImplementationOnce(async (...args) => {
+      await take(...args)
+      throw Object.assign(new Error("timeout"), { code: "ECONNABORTED" })
+    })
+    await expect(chat.send("Go on", { tab: "alice" })).rejects.toThrow("timeout")
+    await chat.send("Go on", { tab: "alice" })
+    const ids = terrariumAPI.sendInput.mock.calls.map(([, , input]) => input.event_id)
+    expect(new Set(ids).size).toBe(1)
+    expect(queue().map((row) => row.eventId)).toEqual([ids[0]])
+    await chat.send("Go on", { tab: "alice" })
+    expect(queue()).toHaveLength(2)
+  })
+
   it("keeps what is typed for one creature that is away while the session goes on", async () => {
     chat.sessionInfo = { ...chat.sessionInfo, homeNode: "_host" }
     const session = (status) => ({ creatures: [{ name: "alice", status, home_node: "desk" }] })
@@ -327,6 +343,13 @@ describe("a session while its machine is away", () => {
     await chat.send("Later", { tab: "alice" })
     expect(last().send).not.toHaveBeenCalled()
     expect(queue()).toMatchObject([{ waitsFor: "desk" }])
+
+    // The machine is there again, but the creature did not come back on it.
+    const missed = { name: "alice", status: "away", home_node: "desk", notBack: { error: "no" } }
+    chat._noteAway({ creatures: [missed] })
+    await flush()
+    expect(chat.machineAwayAt("alice")).toBe("alice")
+    expect(queue()).toMatchObject([{ waitsFor: "alice" }])
 
     // It is back and has the message, which its history shows.
     const [sent] = queue()

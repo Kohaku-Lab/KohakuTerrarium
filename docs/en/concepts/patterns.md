@@ -112,7 +112,7 @@ solution.
 **Shape.** A `pre_llm_call` plugin runs a tiny retrieval agent. The
 retrieval agent searches the session store (or an external vector
 DB) for events relevant to the current context, summarises hits, and
-prepends them as system messages. The outer creature's prompt
+adds them behind the newest message. The outer creature's prompt
 quietly gets richer without any tool call.
 
 **Why it works.** The creature never has to decide "should I retrieve

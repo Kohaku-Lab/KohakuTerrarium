@@ -26,6 +26,7 @@ from kohakuterrarium.studio.attach.held_inputs import (
 )
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
@@ -54,7 +55,7 @@ class TypedInput(BaseModel):
 async def _find(
     service: TerrariumService, session_id: str, called: str
 ) -> tuple[str, str]:
-    """The id of a creature and its machine, which may be away."""
+    """The id of a creature and its machine, which may be away or miss its session."""
     info = await find_session_creature(service, session_id, called)
     several = isinstance(service, MultiNodeTerrariumService)
     if info is not None:
@@ -63,6 +64,9 @@ async def _find(
     one = unheard_creature(service, called, session_id) if several else None
     if one is not None:
         return one.creature_id, one.node
+    if several and (missed := missed_creature(service, called, session_id)):
+        (node, _graph_id), found_id = missed
+        return found_id, node
     # A server that was started again learns of a session when its machine is back.
     found = addressee(service, session_id, called)
     if found is None and several:

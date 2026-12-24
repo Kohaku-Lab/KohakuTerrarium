@@ -30,8 +30,8 @@ tags:
 |---|---|---|---|
 | 在这个 KT 允不允许目标 | 设置 → **生物运行** → **驱力种类** → `goal` | | `kt config drive set registration:goal off` |
 | 拿掉一只生物的 `/goal` | 会话的 **设置** → **工具与插件** → **插件** → `goal` | `/plugin` → `goal` | 生物设置的 `plugins:` |
-| 设置目标 | 在聊天里输入 `/goal <objective>`，或 **驱力** → **新建目标** | `/goal <objective>`，或在 Work 页（`alt+3`）按 `n` | |
-| 暂停、修改或结束 | **驱力** | Work | `kt drive` |
+| 设置目标 | 在聊天里输入 `/goal <objective>`，或 **驱力** → **新建目标** | `/goal <objective>`，或在工作页（`alt+3`）按 `n` | |
+| 暂停、修改或结束 | **驱力** | 工作 | `kt drive` |
 
 ## 两个独立开关
 

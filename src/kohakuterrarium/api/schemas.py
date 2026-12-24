@@ -110,11 +110,16 @@ ContentPartPayload = TextPartPayload | ImagePartPayload | FilePartPayload
 
 
 class ChannelSend(BaseModel):
-    """Request body for sending a message to a channel."""
+    """Request body for sending a message to a channel.
+
+    ``message_id`` is the id the message shall have; sent again with the same one,
+    it counts once.
+    """
 
     content: str | list[ContentPartPayload]
     sender: str = "human"
     reply_to: str | None = None
+    message_id: str = ""
 
 
 class ChannelAdd(BaseModel):

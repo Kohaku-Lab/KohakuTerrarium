@@ -22,7 +22,7 @@ class InputConfig:
     type: str = "cli"  # builtin type or "custom"/"package"
     module: str | None = None  # Custom file path or package module reference.
     class_name: str | None = None  # Class instantiated from ``module``.
-    prompt: str = "> "
+    prompt: str | None = None
     options: dict[str, Any] = field(default_factory=dict)
 
 
@@ -135,6 +135,8 @@ class AgentConfig:
     llm_profile: str = (
         ""  # Profile name or selector; empty = use inline settings or default
     )
+    # The user picked ``llm_profile``, so its options win over the fields below.
+    llm_is_picked: bool = False
 
     # LLM settings (inline, backward compat; overridden by llm_profile if set)
     model: str = ""  # empty = resolve via profile system
@@ -144,9 +146,10 @@ class AgentConfig:
     auth_mode: str = ""  # empty = resolve via profile; "codex-oauth" for ChatGPT sub
     api_key_env: str = ""  # empty = resolve via profile
     base_url: str = ""  # empty = resolve via profile
-    temperature: float = 0.7
+    temperature: float | None = None  # None = that of the model
     max_tokens: int | None = None  # None = let the API decide
-    reasoning_effort: str = "medium"  # none/minimal/low/medium/high/xhigh
+    # none/minimal/low/medium/high/xhigh; None = that of the model
+    reasoning_effort: str | None = None
     service_tier: str | None = None  # None/priority/flex
     extra_body: dict[str, Any] = field(
         default_factory=dict

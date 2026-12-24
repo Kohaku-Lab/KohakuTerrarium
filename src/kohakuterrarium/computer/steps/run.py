@@ -167,6 +167,9 @@ class StepRun:
                 await self._screen.perform(await self._at_text(step))
             case "run":
                 self._note_script(await self._doer.perform(step) or {}, where)
+            case "open":
+                said = await self._doer.perform(step) or {}
+                self.report.notes.append(f"{where} open: {said.get('text', '')}")
             case _:
                 await self._doer.perform(step)
 
@@ -225,8 +228,8 @@ class StepRun:
     async def _look_for_windows(
         self, step: dict[str, Any], where: str, following: dict[str, Any] | None
     ) -> None:
-        if not KINDS[step["do"]].acts or "steps" in step:
-            # what a wait or check was about is no surprise any more
+        if not KINDS[step["do"]].acts or "steps" in step or step["do"] == "open":
+            # what a wait or check was about, or was opened, is no surprise any more
             self._known.update(await self._windows())
             return
         await asyncio.sleep(WINDOW_MOMENT_S)

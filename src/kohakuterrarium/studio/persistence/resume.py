@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
 
-from kohakuterrarium.errors import ConflictError, SessionNotFoundError
+from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.last_run import leave_open_turns
 from kohakuterrarium.session.machines import is_of_worker, take_from_worker
@@ -38,6 +38,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink
@@ -134,7 +135,7 @@ async def resume_on_node(
     """The part of :func:`resume_session` for the engine, as a job.
 
     A file is resumed once at a time; who comes second hears how far the first is
-    and gets its session. One that runs on another machine now is refused.
+    and gets its session.
     """
     file = Path(request["path"])
     resumes = _resuming.setdefault(session_key(file), FileResumes())
@@ -148,19 +149,7 @@ async def resume_on_node(
             running = running_here(service, file)
             if running is not None and running[0] in meta_for(service):
                 return session_handle(as_engine(service), running[0]).to_dict()
-            if request.get("from_worker"):
-                await _refuse_running(as_engine(service), file)
             return await once_open(lambda: _resume(service, **request))
-
-
-async def _refuse_running(engine: Any, file: Path) -> None:
-    """Raise when a connected machine runs the session: two copies would part."""
-    link = getattr(engine, "_group_link", None)
-    name = normalize_session_stem(file)
-    if link is not None and (machine := await link.runs_on(name)):
-        raise ConflictError(
-            f"Session {name} runs on {machine} now. Stop it there first"
-        )
 
 
 async def _resume(
@@ -218,9 +207,10 @@ async def _resume(
             await store.run(note_unanswered, store, **cut)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
+    members = [{"name": creature.name} for creature in graph_members(engine, sid)]
     meta_for(service)[sid] = {
         "kind": kind,
-        "name": name_in_meta(meta, sid),
+        "name": name_in_meta(meta, sid, creatures=members),
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", os.getcwd()),
         "created_at": _now_iso(),

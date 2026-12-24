@@ -1,0 +1,49 @@
+"""How long a provider may still have the beginning of the last request in its cache.
+
+The tables hold seconds: the longest time the provider's documentation promises for
+the setting that KT sends, which is its default where the user chose none.
+"""
+
+from typing import Any
+
+from kohakuterrarium.llm.responses.models import gpt_version
+
+MINUTE = 60.0
+HOUR = 60 * MINUTE
+
+# The provider keeps a cache and names no time, or nothing is known of it.
+UNSTATED = 24 * HOUR
+
+# Claude, by ``prompt_cache_ttl``.
+ANTHROPIC = {"5m": 5 * MINUTE, "1h": HOUR}
+ANTHROPIC_DEFAULT = "5m"
+
+# GPT-5.6 and later, by ``prompt_cache_options.ttl``.
+OPENAI = {"30m": 30 * MINUTE, "12h": 12 * HOUR}
+OPENAI_DEFAULT = "30m"
+OPENAI_SINCE = (5, 6)
+
+# Earlier GPT models, by ``prompt_cache_retention``.
+OPENAI_EARLIER = {"24h": 24 * HOUR, "in_memory": HOUR}
+OPENAI_EARLIER_DEFAULT = "24h"
+
+
+def anthropic_lifetime(extra: dict[str, Any]) -> float:
+    """The time for a Claude model, 0 when the user turned caching off."""
+    if extra.get("disable_prompt_caching"):
+        return 0.0
+    chosen = str(extra.get("prompt_cache_ttl"))
+    return ANTHROPIC.get(chosen, ANTHROPIC[ANTHROPIC_DEFAULT])
+
+
+def openai_lifetime(model: str | None, extra: dict[str, Any]) -> float:
+    """The time for ``model`` at OpenAI or a service that passes it on."""
+    version = gpt_version(model)
+    if version is None:
+        return UNSTATED
+    if version < OPENAI_SINCE:
+        chosen = str(extra.get("prompt_cache_retention"))
+        return OPENAI_EARLIER.get(chosen, OPENAI_EARLIER[OPENAI_EARLIER_DEFAULT])
+    options = extra.get("prompt_cache_options")
+    chosen = str(options.get("ttl")) if isinstance(options, dict) else ""
+    return OPENAI.get(chosen, OPENAI[OPENAI_DEFAULT])

@@ -16,7 +16,7 @@ from kohakuterrarium.computer.linux.hand import keys
 from kohakuterrarium.computer.linux.hand.eyes import Eyes
 from kohakuterrarium.computer.linux.hand.hands import HandError, Hands
 from kohakuterrarium.computer.linux.hand.scripts import run_script
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05

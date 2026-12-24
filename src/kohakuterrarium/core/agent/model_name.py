@@ -26,7 +26,7 @@ def find_model_name(request: dict[str, Any]) -> str:
 
 
 def _look_up(request: dict[str, Any]) -> str:
-    profile = resolve_controller_llm(request)
+    profile = resolve_controller_llm(request, request.get("picked"))
     return "" if profile is None else profile_to_identifier(profile)
 
 

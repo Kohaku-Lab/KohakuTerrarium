@@ -40,14 +40,34 @@ def describe_args(shown: list[dict[str, Any]]) -> str:
     """
     entries = []
     for arg in shown:
-        name, text = arg["name"].replace("\n", "\\n"), arg["value"]
+        text = arg["value"]
         if "size" in arg:
             text += f"\n[cut: {_kb(MAX_VALUE_BYTES)} of {_kb(arg['size'])} KB shown]"
-        if "\n" in text:
-            entries.append(f"{name}:\n{indent(text, '  ', lambda line: True)}")
-        else:
-            entries.append(f"{name}: {text}")
+        entries.append(_entry(arg["name"], text))
     return "\n".join(entries)
+
+
+def _entry(name: str, text: str) -> str:
+    name = name.replace("\n", "\\n")
+    if "\n" in text:
+        return f"{name}:\n{indent(text, '  ', lambda line: True)}"
+    return f"{name}: {text}"
+
+
+def _takes_lines(value: Any) -> bool:
+    return isinstance(value, (dict, list)) or "\n" in str(value)
+
+
+def _laid_out(value: Any) -> str:
+    """A value within another: each part on lines of its own, set in under its name."""
+    if isinstance(value, dict) and value:
+        return "\n".join(_entry(str(k), _laid_out(v)) for k, v in value.items())
+    if isinstance(value, list) and any(map(_takes_lines, value)):
+        parts = (indent(_laid_out(v), "  ", lambda line: True) for v in value)
+        return "\n".join(f"- {part[2:]}" for part in parts)
+    if isinstance(value, str) and value:
+        return value
+    return json.dumps(value, ensure_ascii=False, default=str)
 
 
 def _kb(size: int) -> int:
@@ -66,35 +86,9 @@ def _cut(text: str) -> tuple[str, int | None]:
 
 
 def _as_text(value: Any) -> str:
-    if not isinstance(value, (dict, list)):
-        return str(value)
-    text = json.dumps(value, ensure_ascii=False, indent=2, default=str)
-    return _nested(value) if "\\" in text else text
-
-
-def _nested(value: Any) -> str:
-    """A value of several parts with its texts as they are, not as JSON writes them."""
-    match value:
-        case dict() | list() if not value:
-            return json.dumps(value)
-        case dict():
-            parts = [
-                (str(key).replace("\n", "\\n") + ":", one) for key, one in value.items()
-            ]
-        case list():
-            parts = [(f"{n}.", one) for n, one in enumerate(value, 1)]
-        case str():
-            return value
-        case _:
-            return json.dumps(value, ensure_ascii=False, default=str)
-    return "\n".join(_part(name, one) for name, one in parts)
-
-
-def _part(name: str, value: Any) -> str:
-    text = _nested(value)
-    if value and ("\n" in text or isinstance(value, (dict, list))):
-        return f"{name}\n{indent(text, '  ', lambda line: True)}"
-    return f"{name} {text}"
+    if isinstance(value, (dict, list)):
+        return _laid_out(value)
+    return str(value)
 
 
 def _visible(text: str) -> str:

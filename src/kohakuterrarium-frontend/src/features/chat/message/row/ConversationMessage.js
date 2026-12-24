@@ -5,6 +5,7 @@ import TextPart from "./ConversationTextPart"
 
 import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
+import { firedName } from "@/features/chat/store/inbound/triggerName"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
 import { skippedReason, writerWords } from "@/features/chat/message/compaction"
 import { fileNoteText, otherBranch } from "@/features/chat/message/fileNote.js"
@@ -403,8 +404,8 @@ export default defineComponent({
               ? message.content
               : goesOnKey(message.triggerName)
                 ? t(goesOnKey(message.triggerName))
-                : message.content
-                  ? t("chat.row.triggeredBy", { name: message.content })
+                : firedName(t, message)
+                  ? t("chat.row.triggeredBy", { name: firedName(t, message) })
                   : t("chat.row.triggered"),
           ),
           renderer

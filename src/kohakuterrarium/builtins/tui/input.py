@@ -23,17 +23,18 @@ class TUIInput(BaseInputModule):
 
     # Textual exclusively owns terminal input/output while this module is active.
     _supports_raw_io = False
+    surface = "tui"
     supports_busy_commands = True
 
     def __init__(
         self,
         session_key: str | None = None,
-        prompt: str = "You: ",
+        prompt: str | None = None,
         **options: Any,
     ):
         super().__init__()
         self._session_key = session_key
-        self._prompt = prompt
+        self._prompt = prompt or "You: "
         self._tui: TUISession | None = None
         self._app_task: asyncio.Task | None = None
         self._exit_requested = False

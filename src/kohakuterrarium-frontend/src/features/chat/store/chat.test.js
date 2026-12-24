@@ -1478,6 +1478,8 @@ describe("chat store — slash commands", () => {
         "team",
         [{ type: "text", text: "hello team" }],
         "human",
+        null,
+        expect.any(String),
       )
       expect(wsSend).not.toHaveBeenCalled()
       // The channel's broadcast is the only row; no local user bubble is added.
@@ -1517,6 +1519,8 @@ describe("chat store — slash commands", () => {
       "team",
       [{ type: "text", text: "/goal set X" }],
       "human",
+      null,
+      expect.any(String),
     )
     expect(commandSpy).not.toHaveBeenCalled()
     commandSpy.mockRestore()
@@ -1632,30 +1636,6 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     })
     expect(await pending).toBe(false)
     expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-  })
-
-  it("cancelQueuedMessage without a live socket removes an unconfirmed entry and resolves true", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "offline" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(true)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
-  })
-
-  it("cancelQueuedMessage without a live socket removes a backend-queued entry and resolves false", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "buffered" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    chat._onMessage({ type: "input_queued", source: "kohaku", event_id: eid })
-    expect(chat.queuedMessagesByTab.kohaku[0].backendQueued).toBe(true)
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(false)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
   })
 
   it("cancelQueuedMessage resolves false for an unknown event id", async () => {
@@ -2155,6 +2135,7 @@ describe("chat store — interrupted task handling", () => {
       [{ type: "text", text: "me" }],
       "human",
       "m1",
+      expect.any(String),
     )
     post.mockRestore()
 

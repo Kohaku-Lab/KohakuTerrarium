@@ -10,6 +10,7 @@ from openai.types.responses import ResponseUsage
 from websockets import serve
 
 from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.message import ADDED_TOOLS_KEY
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.openai.ws import build_ws_request
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
@@ -91,7 +92,7 @@ class FakeClient:
 
 
 def make_provider(**kwargs) -> OpenAIProvider:
-    provider = OpenAIProvider(api_key="sk-test", model="gpt-x", **kwargs)
+    provider = OpenAIProvider(api_key="sk-test", **{"model": "gpt-x", **kwargs})
     provider._client = FakeClient()
     return provider
 
@@ -203,6 +204,50 @@ class TestBuildWsRequest:
 
         assert event["instructions"] == "PRIMARY\n\nSECONDARY\n\nLATE"
         assert [i["role"] for i in items] == ["user"]
+
+    async def test_a_refused_tool_in_a_message_goes_into_the_list(self):
+        """An error event names no status; the turn must still be answered."""
+        provider = make_provider(model="gpt-9.1", websocket_mode=True)
+        connection = provider._client.responses.connection
+        connection.scripts = [
+            [Ev(type="error", error=Ev(code="invalid_value", message="bad item"))],
+            [Ev(type="response.output_text.delta", delta="fine"), completed()],
+        ]
+        clock = {"name": "clock", "description": "d", "parameters": {}}
+        messages = [
+            {"role": "system", "content": "SYS"},
+            {"role": "user", "content": "hi", ADDED_TOOLS_KEY: [clock]},
+        ]
+
+        read = ToolSchema(name="read", description="d")
+        chunks = [c async for c in provider.chat(messages, tools=[read])]
+
+        assert chunks == ["fine"]
+        refused, taken = connection.sent
+        assert "additional_tools" in str(refused["input"])
+        assert "additional_tools" not in str(taken["input"])
+        assert [tool["name"] for tool in taken["tools"]] == ["read", "clock"]
+        assert not provider.takes_added_tools()
+
+    @pytest.mark.parametrize("model", ["gpt-6.2-sol", "gpt-7", "openai/gpt-6.2"])
+    def test_a_model_that_caches_no_instructions_has_them_in_the_input(self, model):
+        """Else the whole system prompt costs the full price with every request."""
+        provider = make_provider(extra_body={"websocket_mode": True}, model=model)
+        messages = [
+            {"role": "system", "content": "PRIMARY"},
+            {"role": "user", "content": "hi"},
+            {"role": "system", "content": [{"type": "text", "text": "LATE"}]},
+            {"role": "system", "content": " "},
+        ]
+
+        event, items = build_ws_request(provider, messages, None, {})
+
+        assert "instructions" not in event
+        assert [(i["role"], i["content"][0]["text"]) for i in items] == [
+            ("developer", "PRIMARY"),
+            ("user", "hi"),
+            ("developer", "LATE"),
+        ]
 
     def test_blank_system_messages_send_no_instructions(self):
         provider = make_provider(extra_body={"websocket_mode": True})

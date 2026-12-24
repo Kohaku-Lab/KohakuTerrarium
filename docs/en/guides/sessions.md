@@ -1,6 +1,6 @@
 ---
 title: Sessions and resume
-summary: How .kohakutr session files work, how to resume a creature, and how to replay conversation history.
+summary: Why a creature stops and what to do then, how .kohakutr session files work, how to resume a creature, and how to replay conversation history.
 tags:
   - guides
   - session
@@ -27,6 +27,22 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
+
+## When a creature stops
+
+The end of its chat says which of these it is:
+
+| What you see | Why | What to do |
+|---|---|---|
+| It finished its answer | The turn is over; a creature works on only while it has a task | Write to it, or give it a [goal](goal.md) to stay at |
+| A question with buttons | It [asks before a change](asking-before-changes.md), or has a question for you | Answer |
+| "Trying again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
+| A red error | The model refused: a wrong key, no credit, a model that is not there | Repair it or choose another model, then send the message again |
+| **Stopped** and a reason | A [limit](cost.md#stop-at-a-limit) was reached, or it repeated one call without getting further | Write to it: say what to do instead, or change the limit |
+| **Continue** above the message box | KT ended while it worked | **Continue**, or write to it |
+| The session is only in **History** | It was ended, or KT was closed | **Resume** |
+
+A Gems or an outside agent that manages KT sees the same reasons when you ask it.
 
 ## The `.kohakutr` file
 
@@ -114,6 +130,15 @@ not a general constant-time resume guarantee or a history-display optimization.
 Old writers do not maintain this new continuation contract; cross-version
 writable workflows are outside the fast-path guarantee. Bulk/raw history edits
 must restore store counters and invalidate derived event indexes before reuse.
+
+### A damaged session file
+
+A session whose file is damaged stays in every list with its name, and says so. When
+something of it can still be read, resuming it recovers that; the damaged file is kept
+beside the new one. When nothing can, it cannot be opened. In **History** either one can
+be downloaded as it is (**Download the file**) and deleted. When its newest changes are
+still in a `-wal` file beside it, the download is a zip archive of both; keep the two
+together. KohakuTerrarium removes no damaged session by itself.
 
 ### Older session formats
 
@@ -291,6 +316,9 @@ kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
 ```
+
+A session that a [worker](laboratory.md) has goes on on that worker, through the KT that runs on
+this computer; the list names its machine. `--here` goes on with it on this computer.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
@@ -729,6 +757,8 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
 
 ## Troubleshooting
 
+- **The chat says that the file was damaged.** Nothing is left to do: KT put the damaged file aside as
+  `<name>.damaged-<n>` and goes on in a new one with everything that could still be read.
 - **Resume reports unavailable historical images.** The app and terminal check
   local `file://` references and session artifact references before opening the
   conversation. Restore the files and retry to keep the images, or confirm

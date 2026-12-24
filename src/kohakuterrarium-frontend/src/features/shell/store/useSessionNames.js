@@ -4,8 +4,8 @@ import { sessionLabel } from "@/features/shell/store/sessionLabels"
 import { firstSessionName } from "@/features/shell/store/sessionName"
 
 /**
- * What each session is called, everywhere it is shown: its own title, else its one-line summary
- * (as in History), else the name its server gives it. `rowOf` finds its row by the id it runs
+ * What each session is called, everywhere it is shown: its own title, else its one-line summary,
+ * else what was said first in it (as in History), else the name its server gives it. `rowOf` finds its row by the id it runs
  * under or its saved name, and `nameOf` its name: one of `given` (names the caller knows) when
  * no list has one, "" when nobody has.
  */

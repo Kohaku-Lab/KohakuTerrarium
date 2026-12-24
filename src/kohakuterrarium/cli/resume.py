@@ -6,7 +6,7 @@ privileged creature in the resumed graph.  ``io_mode`` selects the
 surface: none and ``ktui`` open ktui, ``cli`` / ``plain`` the rich inline CLI,
 ``tui`` the full-screen TUI, which also stands in where ktui is missing. Without
 a terminal, no mode and ``plain`` read the lines of standard input instead (see
-``piped_input``).
+``piped_input``). A session that another machine has goes on there (``resume_there``).
 """
 
 import asyncio
@@ -14,11 +14,20 @@ import os
 import sys
 from typing import TYPE_CHECKING, Literal
 
+from kohakuterrarium.cli.leaving import Leaving
+from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume_progress import progress_line
-from kohakuterrarium.cli.session_file import resolve_session, session_dir, shown_title
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.session_file import (
+    none_fits,
+    resolve_session,
+    row_of,
+    session_dir,
+    shown_title,
+)
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
@@ -48,12 +57,15 @@ read_session_meta = deferred(
 resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
+resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 put_back = deferred("kohakuterrarium.studio.node.attach.input_ops:put_back")
 read_waiting_inputs = deferred(
     "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
 )
 record_key = deferred("kohakuterrarium.terrarium.creature.naming:record_key")
+damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
+is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
 resolve_resume_path = deferred(
     "kohakuterrarium.session.resume.target:resolve_resume_path"
 )
@@ -92,8 +104,12 @@ def resume_cli(
     llm: str | None = None,
     log_stderr: str = "auto",
     missing_images: "MissingImagesPolicy | None" = None,
+    here: bool = False,
 ) -> int:
     """Resume an agent or terrarium session via the engine.
+
+    One that a worker has is resumed on that machine by the running KT; ``here`` goes
+    on with the copy on this computer.
 
     ``io_mode`` selects the resumed surface (see the module); no mode opens
     ktui. ``log_stderr="auto"`` skips stderr mirroring because every surface
@@ -105,23 +121,42 @@ def resume_cli(
 
     if log_stderr == "on":
         enable_stderr_logging(log_level)
-    if io_mode == "ktui" and (reason := ktui_unavailable()):
-        print(reason, file=sys.stderr)
+    if io_mode == "ktui" and (missing := ktui_unavailable()):
+        print(missing, file=sys.stderr)
         return 1
 
-    path = resolve_session(query, last=last)
+    path = resolve_session(query, last=last, elsewhere=True)
     if path is None:
         if query:
-            print(say("No session chosen for: {query}", query=query))
+            none = "No session fits '{query}'. All of them: {command}"
+            left = "No session chosen for: {query}"
+            text = none if none_fits(query) else left
+            print(say(text, query=query, command="kt resume"))
         else:
             empty = "No session chosen. The saved ones are in {folder}"
             print(say(empty, folder=session_dir()))
         return 1
 
+    row = None if here else row_of(path)
+    if row is not None and row.machines:
+        code = resume_there(
+            row,
+            pwd=pwd_override,
+            llm=llm,
+            io_mode=io_mode,
+            missing_images=missing_images,
+            reads_lines=_reads_lines(io_mode),
+        )
+        if code is not None:
+            return code
+        path = row.here
+
     try:
         path = resolve_resume_path(path)
+        if is_empty_file(path):
+            raise damaged_error(path)
     except Exception as exc:
-        print(say("Error: {error}", error=exc))
+        print(say("Error: {error}", error=reason(exc)))
         return 1
     if io_mode is None and not _reads_lines(None):
         io_mode = "tui" if ktui_unavailable() else "ktui"
@@ -136,11 +171,11 @@ def resume_cli(
     except KeyboardInterrupt:
         print(say("\nInterrupted"))
         return 0
+    except NotRepaired as exc:
+        return exc.code
     except Exception as exc:
-        print(say("Error: {error}", error=exc))
+        print(say("Error: {error}", error=reason(exc)))
         return 1
-    if result is None:
-        return 0
     if result == 0 and path.exists():
         title, shown = _title(path), shown_title(path)
         note = resume_note(path, session_dir(), title, shown)
@@ -177,7 +212,7 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
         return pwd_override
     if not saved or os.path.isdir(saved):
         return pwd_override
-    if not sys.stdin.isatty():
+    if not is_terminal(sys.stdin):
         gone = (
             "The folder of this session is gone: {path}. Name another one with --pwd."
         )
@@ -199,7 +234,7 @@ async def _run(
     llm,
     io_mode: str | None,
     missing_images: "MissingImagesPolicy | None" = None,
-) -> int | None:
+) -> int:
     """Resume the engine and run the selected interactive surface."""
     surface = io_mode or "lines"
     mark_startup("engine_create_begin", surface=surface)
@@ -221,31 +256,8 @@ async def _run(
                 )
             break
         except _images.MissingResumeImagesError as exc:
-            report = exc.report
-            print(report.summary(), file=sys.stderr)
-            for issue in report.issues[:5]:
-                image = issue.image
-                turn = f" turn {image.turn_index}" if image.turn_index else ""
-                print(f"  {issue.namespace}{turn}: {image.url!r}", file=sys.stderr)
-            if missing_images is not None or not sys.stdin.isatty():
-                return 1
-            if not report.confirmation or not all(
-                issue.image.repairable for issue in report.issues
-            ):
-                restore = "Put the missing files back before going on."
-                print(say(restore), file=sys.stderr)
-                if _agreed("Look again? [y/N] "):
-                    confirmation = None
-                    continue
-                print(say("Resume cancelled."))
-                return None
-            if not _agreed(
-                "Put a note in place of the missing pictures and go on? [y/N] "
-            ):
-                print(say("Resume cancelled."))
-                return None
-            confirmation = report.confirmation
-    async with engine:
+            confirmation = ask_about(exc.detail, missing_images)
+    async with Leaving() as leaving, engine:
         mark_startup("engine_entered", surface=surface)
         graph_id = next(iter(engine._topology.graphs.keys()), None)
         if graph_id is None:
@@ -270,11 +282,8 @@ async def _run(
             await run_engine_with_rich_cli(engine, focus, store)
         else:
             await run_engine_with_tui(engine, focus, store)
+        leaving.begin()
         return 0
-
-
-def _agreed(question: str) -> bool:
-    return input(say(question)).strip().lower() in {"y", "yes"}
 
 
 def _inputs_left(path) -> dict[str, list[dict]]:

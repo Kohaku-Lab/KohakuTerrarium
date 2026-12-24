@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakutui.ui import Confirm, Picker
 
+from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.gems import show_how
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
@@ -255,7 +256,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     elif result is None:
         view.render("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
-        view.render("error", str(result.error))
+        view.render("error", said_reason(str(result.error)))
     elif result.output and result.consumed:
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)

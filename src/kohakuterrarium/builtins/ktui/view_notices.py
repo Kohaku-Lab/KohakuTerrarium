@@ -7,6 +7,7 @@ view."""
 from typing import Any
 
 from kohakutui.ui import Card, Cell, Markdown, Node, Progress, Status, Text
+from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import (
@@ -26,6 +27,14 @@ TOLD_SECONDS = 12.0
 SAID = {"user_message", "status_on", "text", "tool_start", "subagent_start", "inbound"}
 
 
+def _marked(text: str) -> tuple[str | None, str]:
+    """The mark that a line begins with, for the place of the bullet, and the rest."""
+    mark, _, rest = text.partition(" ")
+    if rest and len(mark) == 1 and not mark.isalnum() and cell_len(mark) == 1:
+        return mark, rest
+    return None, text
+
+
 class NoticeCells:
     app: Any
     doc: Transcript
@@ -41,6 +50,8 @@ class NoticeCells:
 
     def _notice(self, text: str, tone: str = "muted", icon: str | None = None) -> None:
         self._assistant_end()
+        if icon is None:
+            icon, text = _marked(text)
         self._seal(Cell(role="system", icon=icon, children=[Text(text, tone=tone)]))
 
     def _open_question(self, text: str) -> None:
@@ -78,7 +89,7 @@ class NoticeCells:
             title=title,
             tone="accent",
             collapsed=collapsed or None,
-            summary=one_line(body, 70) if collapsed else None,
+            summary=one_line(body, self.room()) if collapsed else None,
             children=[Markdown(source=body)],
         )
         if late:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.errors import MCPConfigError
+from kohakuterrarium.errors import ConfigError, MCPConfigError
 from kohakuterrarium.studio.identity.mcp.servers import (
     TRANSPORT_LABEL,
     delete_server,
@@ -11,6 +11,7 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     load_servers,
     mcp_config_path,
     prompt_server_dict,
+    save_servers,
     upsert_server,
 )
 
@@ -31,6 +32,14 @@ def test_a_server_is_kept_once_under_its_name():
 def test_a_broken_list_is_no_server(text):
     mcp_config_path().write_text(text)
     assert load_servers() == []
+    for change in (
+        lambda: upsert_server({"name": "alpha"}),
+        lambda: delete_server("alpha"),
+        lambda: save_servers([]),
+    ):
+        with pytest.raises(ConfigError, match="mcp_servers.yaml"):
+            change()
+    assert mcp_config_path().read_text() == text, "it is not written over"
 
 
 def _ask(existing=None, **answers):

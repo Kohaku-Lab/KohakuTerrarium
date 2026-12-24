@@ -283,10 +283,12 @@ class TerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
         reply_to: str | None = None,
     ) -> SentToChannel:
         """Send a message into a channel; the answer names the machines without it.
 
+        ``message_id`` is the id it shall have: one that comes again counts once.
         ``reply_to`` is the id of the message it answers.
 
         Routes to the graph's home node so lab-host mode can deliver to
@@ -504,6 +506,7 @@ class TerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]: ...
 
     async def command_inventory(self, creature_id: str) -> dict[str, Any]: ...
@@ -804,6 +807,8 @@ class LocalTerrariumService(
         if ch is None:
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
+        if message_id and any(m.message_id == message_id for m in ch.history):
+            return SentToChannel(message_id)
         msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
         if message_id:
             msg.message_id = message_id
@@ -1100,9 +1105,10 @@ class LocalTerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
         return await _agent_toggle_module(
-            self._agent(creature_id), module_type, module_name
+            self._agent(creature_id), module_type, module_name, enabled
         )
 
     async def wire_creature(

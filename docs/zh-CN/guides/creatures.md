@@ -22,7 +22,7 @@ tags:
 | 做一只新生物 | **Studio** → **新建** → **一个生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
 | 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
 | 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
-| 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的 Settings（`alt+5`）的 **This session** 部分 | |
+| 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的设置（`alt+5`）的 **这个会话** 部分 | |
 
 ## 结构
 
@@ -46,7 +46,7 @@ creatures/my-agent/
 ```yaml
 name: my-agent
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: anthropic/claude-opus-5.6
 system_prompt_file: prompts/system.md
 tools:
   - read
@@ -150,7 +150,7 @@ prompt_context_files:
 {{ today }}
 ```
 
-聚合器会自动附加工具栏表、框架提示、环境信息与 `CLAUDE.md`。请不要自行重复这些内容。
+KT 会自动加上生物需要知道的事：它的工具、运行方式与工作文件夹。请不要自行重复这些内容。KT 不会读取 `AGENTS.md` 或 `CLAUDE.md`；需要时请开启 kt-biome 的 `context_files` 插件。
 
 ## 提示词里放多少工具说明
 
@@ -277,7 +277,7 @@ startup_trigger:
 termination:
   max_turns: 20
   max_duration: 300          # 秒
-  idle_timeout: 60           # 多少秒没有事件
+  idle_timeout: 60           # 只在等待的秒数
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
@@ -328,7 +328,7 @@ session_key: shared_workspace
 | `/<skill-name> [args]` | （无） | 用户直接使用一个已启用的 skill |
 | `/exit` | `/quit`, `/q` | 正常结束 |
 
-自定义用户命令可放在 `builtins/user_commands/`，也可封装在包中发布。撰写方式请见[自定义模块](custom-modules.md)。
+自己的命令来自[包](packages.md)（`kohaku.yaml` 的 `user_commands:`）或[插件](plugins.md)（`contribute_user_commands`）。
 
 `/model` 接受带供应商的名称，例如 `codex/gpt-6-sol` 或 `openai/gpt-5.4`；设置了多个供应商时，这样写最明确。
 
@@ -337,7 +337,7 @@ session_key: shared_workspace
 ```yaml
 input:
   type: cli                  # 或：cli_nonblocking、tui、none、custom、package
-  prompt: "> "
+  prompt: "> "               # 纯文本终端；默认是 creature 的名字
   exit_commands: ["exit", "quit"]
 
 output:

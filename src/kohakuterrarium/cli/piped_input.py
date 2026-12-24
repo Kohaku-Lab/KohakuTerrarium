@@ -8,11 +8,13 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.cli.recipe_terminal import wakes_itself_later
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.modules.tool.base import has_interactive_responder
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
@@ -37,10 +39,7 @@ _WAIT_NOTICE_S = 3600.0
 
 def stdin_is_piped() -> bool:
     """Whether standard input is a pipe, a file or missing instead of a terminal."""
-    try:
-        return sys.stdin is None or not sys.stdin.isatty()
-    except ValueError:
-        return True
+    return not is_terminal(sys.stdin)
 
 
 def read_lines(agent: "Agent") -> None:
@@ -88,22 +87,24 @@ class _Notes(WaitNotes):
     def on_activity(self, activity_type: str, detail: str) -> None:
         if activity_type == "processing_error":
             self.failed = True
-            print(f"Error: {detail}", file=sys.stderr)
+            print(say("Error: {error}", error=reason(detail)), file=sys.stderr)
 
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict[str, Any] | None
     ) -> None:
         super().on_activity_with_metadata(activity_type, detail, metadata)
-        error = str((metadata or {}).get("error", ""))
-        kind, text = said_error("", error)
+        told = metadata or {}
+        error = str(told.get("error", ""))
+        kind, text = said_error("", error, refusal=told.get("refusal"), script=True)
         if activity_type == "processing_error" and kind:
-            detail = f"{kind}. {text}"
+            detail = f"{kind}\n{text}"
         self.on_activity(activity_type, detail)
 
     async def emit(self, event: OutputEvent) -> None:
         if event.interactive and not has_interactive_responder(self._router):
             asked = legacy_fallback(event.type, event.payload)
-            print(f"Nobody is here to answer: {asked}", file=sys.stderr)
+            nobody = "Nobody is here to answer: {question}"
+            print(say(nobody, question=asked), file=sys.stderr)
         await super().emit(event)
 
 
@@ -150,7 +151,8 @@ class PipedRun:
         failed = self._notes[focus.creature_id].failed
         unread = getattr(focus.agent.input, "read_error", "")
         if unread:
-            print(f"Error: cannot read the input: {unread}", file=sys.stderr)
+            why = say("The input cannot be read: {error}", error=unread)
+            print(say("Error: {error}", error=why), file=sys.stderr)
         return int(failed or bool(unread) or focus.status == "error")
 
     async def _work_done(self) -> None:
@@ -166,7 +168,8 @@ class PipedRun:
 
     @staticmethod
     def _tell_wait(jobs: list[str]) -> None:
-        print(f"Waiting for background work: {', '.join(jobs)}", file=sys.stderr)
+        waiting = "Waiting for background work: {jobs}"
+        print(say(waiting, jobs=", ".join(jobs)), file=sys.stderr)
 
     def _woken_later(self) -> bool:
         for member in self._engine.list_creatures():

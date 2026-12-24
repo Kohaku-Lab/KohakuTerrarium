@@ -354,7 +354,7 @@ src/kohakuterrarium/
 │   │                         #   facade. construct, extensions, startup, session, lifecycle,
 │   │                         #   model, workspace, mcp + turn/ (run, drive, interrupt,
 │   │                         #   event_loop, handlers, mid_turn, input, pre_dispatch,
-│   │                         #   budget_recovery), tools/ (dispatch, gate, options, ...),
+│   │                         #   budget_recovery), prompt/ (mixin, change, tools), tools/ (dispatch, gate, ...),
 │   │                         #   history/ (messages, message_history, selection, compact)
 │   ├── turn.py               # TurnResult / TextChunk / Activity / TurnEnded: typed turn events
 │   ├── controller/           # Controller: LLM conversation loop + event queue
@@ -496,6 +496,7 @@ src/kohakuterrarium/
 │
 ├── prompt/                   # Prompt assembly and templating
 │   ├── aggregator.py         # Gated composition of every framework section
+│   ├── sections.py           # Section: one keyed part of a prompt, compose()
 │   ├── framework_hints.py    # Six canonical, overrideable prose blocks
 │   ├── loader.py             # Loads prompt files / inline strings
 │   ├── tool_contributions.py # Tool-supplied prompt guidance fragments
@@ -761,6 +762,17 @@ is worse than a missing one — it teaches the model something false.
    shares its graph with others. A solo creature costs zero bytes for both.
 8. **`## Untrusted content`**, **`## Calling functions`** (text formats only),
    **`## Output format`** (text formats only), **`## Execution model`**.
+
+### A Sent Prompt Stays
+
+Once a request has gone out, its system prompt, pins and tool list stay byte for byte,
+because a change would throw away the provider's cache of the whole conversation.
+`core/agent/prompt/` tells what changed since as one slip beside the newest message, and
+builds the prompt anew after a compaction or a clear, for another model and for
+`update_system_prompt(replace=True)`. So never write
+to the system message: change a section (`set_system_prompt_section`, a plugin or tool
+contribution) and call `refresh_system_prompt()`; what a plugin's `get_prompt_content`
+returns is compared before each request without that. A `pre_llm_call` hook adds at the end.
 
 ### Documentation tiers
 

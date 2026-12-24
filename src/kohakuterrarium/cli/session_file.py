@@ -3,24 +3,30 @@
 import os
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.persistence.listed.rows import Row
+
 FILES = "kohakuterrarium.session.files"
+ROWS_OF = "kohakuterrarium.studio.persistence.listed.rows"
 current_file = deferred("kohakuterrarium.session.resume.target:current_file")
-listed_files = deferred("kohakuterrarium.session.resume.joined:listed_files")
 is_session_file_name = deferred(f"{FILES}:is_session_file_name")
-newest_sessions = deferred(f"{FILES}:newest_sessions")
 normalize_session_stem = deferred(f"{FILES}:normalize_session_stem")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
-
+listed = deferred(f"{ROWS_OF}:listed")
+row_in = deferred(f"{ROWS_OF}:row_in")
+saved_files = deferred(f"{ROWS_OF}:saved_files")
+files_here = deferred(f"{ROWS_OF}:files_here")
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
@@ -34,10 +40,13 @@ def session_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
-def resolve_session(query: str | None, last: bool = False) -> Path | None:
+def resolve_session(
+    query: str | None, last: bool = False, *, elsewhere: bool = False
+) -> Path | None:
     """The session file that ``query`` means; the user picks when it means several.
 
     It is a path, a file name, a title, or a part of either; None lists the recent ones.
+    With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
     if query and (Path(query).is_file() or is_session_file_name(query)):
         file = current_file(query)
@@ -51,7 +60,7 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
     if not session_root.exists():
         return None
 
-    sessions = newest_sessions(session_root)
+    sessions = (saved_files if elsewhere else files_here)(session_root)
 
     if not sessions:
         return None
@@ -60,19 +69,39 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
         return sessions[0]
 
     if not query:
-        shown = list(listed_files(sessions, sessions, 10))
+        shown = listed(sessions, sessions, 10)
         print(say("Recent sessions:"))
         query = _asked(shown, "Number [1-{count}], or a title: ")
         if not query or query.isdigit():
             return _numbered(shown, query)
 
     matches = _meant(query, sessions)
-    if len(matches) > 1:
-        matches = list(listed_files(matches, sessions, 10))
     if len(matches) < 2:
         return next(iter(matches), None)
+    rows = listed(matches, sessions, 10)
+    if len(rows) < 2:
+        return rows[0].path
     print(say("Several sessions fit '{query}':", query=query))
-    return _numbered(matches, _asked(matches, "Number [1-{count}]: "))
+    return _numbered(rows, _asked(rows, "Number [1-{count}]: "))
+
+
+def none_fits(query: str) -> bool:
+    """Whether no saved session is called like ``query``, in its name or its title."""
+    root = session_dir()
+    return not (root.exists() and _meant(query, saved_files(root)))
+
+
+def row_of(file: Path) -> "Row | None":
+    """Where the saved session at ``file`` is; None for a file that is elsewhere."""
+    root = session_dir()
+    return row_in(root, file) if root.exists() else None
+
+
+def called(file: Path) -> str:
+    """What a sentence calls the session at ``file``: its title, short, or its name."""
+    title = shown_title(file)
+    title = title if len(title) <= 60 else title[:59] + "…"
+    return title or normalize_session_stem(file)
 
 
 def shown_title(file: Path) -> str:
@@ -105,31 +134,36 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     return called or [file for file in sessions if wanted in shown[file]]
 
 
-def _asked(files: list[Path], question: str) -> str:
-    """What the user answers below the numbered ``files``; "" without an answer."""
-    for number, file in enumerate(files, 1):
-        print(f"  {number}. {_described(file)}")
+def _asked(rows: "list[Row]", question: str) -> str:
+    """What the user answers below the numbered ``rows``; "" without an answer."""
+    for number, row in enumerate(rows, 1):
+        print(f"  {number}. {_described(row)}")
     print()
     try:
-        return input(say(question, count=len(files))).strip()
+        return input(say(question, count=len(rows))).strip()
     except (EOFError, KeyboardInterrupt):
         return ""
 
 
-def _numbered(files: list[Path], answer: str) -> Path | None:
-    if answer.isdecimal() and 1 <= int(answer) <= len(files):
-        return files[int(answer) - 1]
+def _numbered(rows: "list[Row]", answer: str) -> Path | None:
+    if answer.isdecimal() and 1 <= int(answer) <= len(rows):
+        return rows[int(answer) - 1].path
     return None
 
 
-def _described(file: Path) -> str:
-    """Title, file, time and what the session was started with; reading changes nothing."""
-    meta = _meta(file)
+def _described(row: "Row") -> str:
+    """Title, file, time, what the session was started with, whether it is damaged, and
+    the other machines that have it."""
+    file, meta = row.path, _meta(row.path)
     source = Path(meta.get("config_path") or "").name
     used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
-    title = shown_title(file)
+    title = next(filter(None, map(shown_title, row.parts)), "")
     title = title if len(title) <= 60 else title[:59] + "…"
-    about = (title, normalize_session_stem(file), used, source)
+    damage = getattr(read_entry_from_disk(file), "damage", "")
+    said = say(ROWS[damage]) if damage else ""
+    machine = ", ".join(row.machines)
+    where = say("on {machine}", machine=machine) if machine else ""
+    about = (title, normalize_session_stem(file), used, source, said, where)
     return "  ".join(str(part) for part in about if part)
 
 

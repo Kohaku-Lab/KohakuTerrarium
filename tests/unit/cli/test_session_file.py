@@ -5,7 +5,8 @@ import os
 import pytest
 
 from kohakuterrarium.cli import session_file
-from kohakuterrarium.cli.session_file import resolve_session, session_dir
+from kohakuterrarium.cli.resume_there import resume_there
+from kohakuterrarium.cli.session_file import resolve_session, row_of, session_dir
 from kohakuterrarium.session.store import SessionStore
 
 from tests.helpers.old_sessions import OLD_FORMAT
@@ -99,7 +100,7 @@ def test_a_title_finds_its_session_and_two_of_the_same_are_asked_about(
 def test_a_session_without_a_title_is_found_by_what_the_lists_show(
     saved, tmp_path, monkeypatch, capsys
 ):
-    said = {"a": ["Hello", "Write a shopping list"], "b": ["Book a train"]}
+    said = {"a": ["Write a shopping list", "Thanks"], "b": ["Book a train"]}
     files = {}
     for stem, asked in said.items():
         files[stem] = tmp_path / f"graph_{stem}.kohakutr"
@@ -139,3 +140,44 @@ def test_a_converted_session_is_its_new_file_only(saved, tmp_path, monkeypatch, 
     _answers(monkeypatch, "2")
     assert resolve_session(None) == fork
     assert "2. cat_one-fork" in capsys.readouterr().out
+
+
+def test_sessions_of_workers_are_listed_with_their_machine_where_they_are_wanted(
+    monkeypatch, tmp_path, capsys
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    (tmp_path / "mirror").mkdir()
+    team = [{"sid": "b_far", "on_node": "desk"}, {"sid": "a_near", "on_node": "_host"}]
+    kept = {
+        "a_near": {"cluster_members": team},
+        "mirror/b_far": {"cluster_members": team, "on_node": "desk"},
+        "mirror/c_alone": {"on_node": "bay"},
+        # It was on a worker and goes on here since.
+        "mirror/d_back": {"on_node": "_host", "former_nodes": ["bay"]},
+    }
+    files = {}
+    for age, (name, meta) in enumerate(kept.items()):
+        path = files[name] = tmp_path / f"{name}.kohakutr"
+        store = SessionStore(path)
+        store.init_meta(path.stem, "agent", "@pkg/creatures/tabby", "", ["cat"])
+        for key, value in meta.items():
+            store.meta[key] = value
+        store.close()
+        os.utime(path, (100 + age, 100 + age))
+    _answers(monkeypatch, "2", "2")
+    assert resolve_session(None, elsewhere=True) == files["mirror/c_alone"]
+    back, alone, both = capsys.readouterr().out.splitlines()[1:4]
+    assert "d_back" in back and " on " not in back
+    assert "c_alone" in alone and alone.endswith("on bay")
+    assert "a_near" in both and both.endswith("on desk")
+    assert resolve_session("far", elsewhere=True) == files["mirror/b_far"]
+    # A command that works on the file itself has only what is here.
+    assert resolve_session(None) == files["a_near"]
+    assert resolve_session("alone") is None
+    # With no KT to reach the others, the part of a team that is here goes on alone.
+    monkeypatch.setenv("KT_SERVER_URL", "http://127.0.0.1:1")
+    capsys.readouterr()
+    assert resume_there(row_of(files["mirror/b_far"])) is None
+    assert "only the creatures on this computer" in capsys.readouterr().err
+    assert resume_there(row_of(files["mirror/c_alone"])) == 1
+    assert "kt resume c_alone --here" in capsys.readouterr().out

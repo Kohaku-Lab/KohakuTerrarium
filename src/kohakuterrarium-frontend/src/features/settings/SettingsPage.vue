@@ -364,13 +364,11 @@ function configureDiscovery(name) {
 }
 
 async function loadKeys() {
-  try {
-    const data = await settingsAPI.getKeys(providerNode.value)
-    providerKeys.value = data.providers || []
-    keysPlace.value = data.stored_in ?? KEYS_FILE
-  } catch {
-    providerKeys.value = []
-  }
+  const node = providerNode.value
+  const data = await settingsAPI.getKeys(node).catch(() => ({}))
+  if (node !== providerNode.value) return
+  providerKeys.value = data.providers || []
+  keysPlace.value = data.stored_in ?? KEYS_FILE
 }
 
 function startEditKey(provider) {
@@ -711,6 +709,11 @@ function onOpenDrives() {
   border-radius: 0.75rem;
   outline: 2px solid var(--el-color-primary);
   outline-offset: 6px;
+}
+.settings-page .provider-row[data-place].kt-place-shown {
+  outline-offset: -2px;
+  margin-inline: -0.6rem;
+  padding-inline: 0.6rem;
 }
 </style>
 

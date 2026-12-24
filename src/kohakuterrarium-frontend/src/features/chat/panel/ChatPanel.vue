@@ -1,6 +1,5 @@
 <template>
   <div class="h-full flex flex-col bg-warm-100 dark:bg-[#211F1D]">
-    <SideConversationHost :side="sideConversation" />
     <div role="tablist" class="flex items-end gap-0 px-4 pt-2 shrink-0 min-w-0">
       <div class="flex items-end overflow-x-auto scrollbar-none min-w-0">
         <div v-for="tab in chat.tabs" :key="tab" role="tab" tabindex="0" :aria-selected="viewActiveTab === tab" class="relative flex items-center gap-1.5 px-3.5 py-2 kt-text-body font-medium cursor-pointer select-none rounded-t-lg -mb-px transition-colors shrink-0" :class="[isCompact ? 'min-h-11' : '', viewActiveTab === tab ? 'bg-white dark:bg-warm-900 text-warm-800 dark:text-warm-200 border border-warm-200 dark:border-warm-700 border-b-white dark:border-b-warm-900 z-10' : `${isCompact ? 'text-warm-600 dark:text-warm-400' : 'text-warm-400 dark:text-warm-500'} hover:text-warm-600 dark:hover:text-warm-400 border border-transparent`]" @click="chat.setActiveTab(tab)" @keydown.enter="chat.setActiveTab(tab)" @keydown.space.prevent="chat.setActiveTab(tab)" @dragover.prevent @drop.prevent.stop>
@@ -18,19 +17,11 @@
             <span>{{ tab }}</span>
             <SiteChip v-if="getCreatureHomeNode(tab)" :node-id="getCreatureHomeNode(tab)" />
           </template>
-
-          <button v-if="!readOnly && tab !== 'root' && chat.tabs.length > 1" class="ml-1 w-7 h-7 sm:w-4 sm:h-4 flex items-center justify-center rounded-sm text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :aria-label="t('chat.closeTab', { tab })" @click.stop="closeTab(tab)">
-            <div class="i-carbon-close kt-text-body sm:kt-text-micro" />
-          </button>
         </div>
       </div>
 
-      <div v-if="isCompact && props.instance?.id && !readOnly" class="flex items-center px-2 py-1 -mb-px chat-model-switcher">
-        <ModelSwitcher :instance-id="props.instance.id" />
-      </div>
-
-      <div v-if="activeTokens > 0 || (!isCompact && viewModelDisplay) || (!props.instance?.id && viewModelDisplay) || readOnly" class="flex items-center gap-2 px-2 py-2 -mb-px kt-text-micro text-warm-400 font-mono">
-        <template v-if="(!isCompact || !props.instance?.id || readOnly) && viewModelDisplay">
+      <div class="flex items-center gap-2 px-2 py-2 -mb-px kt-text-micro text-warm-400 font-mono">
+        <template v-if="viewModelDisplay">
           <span class="text-warm-500" :title="viewModelDisplay">{{ nameOfModel(viewModelDisplay) }}</span>
           <span v-if="activeTokens > 0" class="text-warm-300 dark:text-warm-600">|</span>
         </template>
@@ -49,110 +40,35 @@
       <div class="flex-1 border-b border-b-warm-200 dark:border-b-warm-700" />
     </div>
 
-    <div ref="bubbleEl" class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative" :class="{ 'ring-2 ring-iolite/40 ring-inset': dragOver }" @dragenter="onBubbleDragEnter" @dragleave="onBubbleDragLeave" @dragover="onBubbleDragOver" @drop.capture="endFileDrag" @drop="onBubbleDrop">
+    <div class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative">
       <div class="h-0.5 w-full bg-gradient-to-r from-iolite/30 via-taaffeite/20 to-aquamarine/30" />
 
-      <div v-if="dragOver && !readOnly" class="absolute inset-0 z-10 flex items-center justify-center bg-iolite/5 dark:bg-iolite/10 backdrop-blur-sm pointer-events-none">
-        <div class="px-4 py-2 rounded-lg bg-white dark:bg-warm-900 border border-solid border-iolite/40 shadow-lg kt-text-body text-iolite dark:text-iolite-light font-medium"><span class="i-carbon-upload mr-1" /> {{ t("chat.dropToAttach") }}</div>
-      </div>
-
-      <ChatTranscriptSection class="kt-conversation-host" :messages="windowMessages" :message-offset="windowStart" :total-count="viewMessages.length" :previous-message="windowStart > 0 ? viewMessages[windowStart - 1] : null" :empty-title="resolvedEmptyTitle" :empty-subtitle="resolvedEmptySubtitle" :processing="showKohakUwUingIndicator" :processing-label="kohakuwuingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="t('chat.disconnected')" :partial="!!chat.tokenUsage[viewActiveTab]?.partial" :partial-label="historyPartialLabel" :has-newer="!!chat.historyPageByTab[viewActiveTab]?.hasNewer" :newer-label="historyNewerLabel" :reset-required="!!chat.historyPageByTab[viewActiveTab]?.resetRequired" :reset-label="t('common.refresh')" :can-load-earlier="windowStart > 0 || hasOlderHistory" :earlier-count="windowStart" :earlier-label="windowStart ? t('chat.showEarlier', { count: windowStart }) : t('sessionViewer.trace.turn.loadMore')" :render-message="renderTranscriptMessage" @load-earlier="loadEarlierMessages" @reload="reloadHistoryPage" @scroll="onMessagesScroll" @viewport-ready="onTranscriptViewportReady" @wheel="onMessagesWheel" @keydown="onMessagesKeydown" @touchstart="onMessagesTouchStart" @touchmove="onMessagesTouchMove" />
-
-      <div v-if="!readOnly && activeQueue.length" class="px-4 pt-2 flex flex-col gap-1.5">
-        <template v-for="qm in visibleQueued" :key="qm.id">
-          <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
-          <div v-else class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber/5 dark:bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
-            <span class="i-carbon-time text-amber/60 kt-text-body flex-shrink-0" />
-            <template v-if="editingQueueId === qm.eventId">
-              <input v-model="editQueueText" class="flex-1 min-w-0 bg-transparent border border-amber/30 rounded px-2 py-0.5 kt-text-body focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEditQueue(qm)" @keydown.esc="cancelEditQueue" />
-              <button class="kt-text-body text-iolite hover:underline flex-shrink-0" @click="saveEditQueue(qm)">{{ t("common.save") }}</button>
-              <button class="kt-text-body text-warm-400 hover:underline flex-shrink-0" @click="cancelEditQueue">{{ t("common.cancel") }}</button>
-            </template>
-            <template v-else>
-              <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
-              <template v-if="qm.unsent">
-                <span class="text-coral-shadow dark:text-coral-light kt-text-caption flex-shrink-0" :title="t('chat.unsentHint')">{{ t("chat.unsent") }}</span>
-                <button class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body flex-shrink-0" :title="t('chat.unsentSend')" :aria-label="t('chat.unsentSend')" :disabled="qm.cancelling" @click="chat.sendUnsentMessage(viewActiveTab, qm.eventId)" />
-              </template>
-              <span v-else class="text-warm-500 kt-text-caption flex-shrink-0">{{ t("chat.queued") }}</span>
-              <button v-if="!qm.locked" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body flex-shrink-0" :title="t('chat.queueEdit')" :disabled="qm.cancelling" @click="startEditQueue(qm)" />
-              <button class="i-carbon-close text-warm-400 hover:text-coral kt-text-body flex-shrink-0" :title="t('chat.queueCancel')" :disabled="qm.cancelling" @click="chat.cancelQueuedMessage(viewActiveTab, qm.eventId)" />
-            </template>
-          </div>
-        </template>
-        <button v-if="hiddenQueuedCount > 0" class="self-start kt-text-body text-amber-shadow dark:text-amber-light hover:underline" @click="queueExpanded = !queueExpanded">
-          {{ queueExpanded ? t("chat.queueCollapse") : t("chat.queueShowMore", { count: hiddenQueuedCount }) }}
-        </button>
-      </div>
-
-      <div v-if="!readOnly" class="px-4 pb-4 pt-2 border-t border-t-warm-100 dark:border-t-warm-800">
-        <div v-if="showPendingBanner" class="mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber/10 dark:bg-amber/15 border border-amber/30 kt-text-caption">
-          <span class="i-carbon-warning-alt text-amber" />
-          <span class="text-amber-shadow dark:text-amber-light">{{ t("chat.pendingBanner", { count: pendingCount }) }}</span>
-          <button class="ml-auto text-amber hover:underline" @click="scrollToPending">{{ t("chat.pendingShow") }}</button>
-        </div>
-        <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ t(PROJECT_MOVE_HINT) }}</p>
-        <ChatComposer ref="composerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="viewProcessing && !btwDraft" :compact-mode="isCompact" :managed-submit="true" :placeholder="inputPlaceholder" :labels="composerLabels" aria-autocomplete="list" :aria-expanded="slashMenuOpen" aria-controls="slash-command-menu" :aria-activedescendant="slashActiveDescendant" input-role="combobox" :attachment-transform="namePastedFile" @update:attachments="onComposerAttachmentsChanged" @submit="send" @interrupt="chat.interrupt(viewActiveTab)" @compact="triggerCompact" @clear="triggerClear" @error="onAttachmentError" @input="onInputChanged" @keydown="onInputKeydown" @focus="onInputFocus" @blur="onInputBlur" @drag-state="dragOver = $event">
-          <template #suggestions><SlashCommandMenu :open="slashMenuOpen" :loading="slashInventoryLoading" :error="slashInventoryError" :entries="slashMatches" :selected-index="slashSelectedIndex" @choose="chooseSlashEntry" @select-index="slashSelectedIndex = $event" /></template>
-          <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
-          <template #remove-icon><span class="i-carbon-close" /></template>
-          <template #file-icon><span class="i-carbon-add" /></template>
-          <template #image-icon><span class="i-carbon-image" /></template>
-          <template #more-icon><span class="i-carbon-add" /></template>
-          <template #compact-icon><span class="i-carbon-collapse-all" /></template>
-          <template #clear-icon><span class="i-carbon-clean" /></template>
-          <template #stop-icon><span class="i-carbon-stop-filled" /></template>
-          <template #send-icon><span class="i-carbon-send" /></template>
-        </ChatComposer>
-      </div>
+      <ChatTranscriptSection class="kt-conversation-host" :messages="windowMessages" :message-offset="windowStart" :total-count="viewMessages.length" :previous-message="windowStart > 0 ? viewMessages[windowStart - 1] : null" :empty-title="resolvedEmptyTitle" :empty-subtitle="resolvedEmptySubtitle" :partial="!!chat.tokenUsage[viewActiveTab]?.partial" :partial-label="historyPartialLabel" :has-newer="!!chat.historyPageByTab[viewActiveTab]?.hasNewer" :newer-label="historyNewerLabel" :reset-required="!!chat.historyPageByTab[viewActiveTab]?.resetRequired" :reset-label="t('common.refresh')" :can-load-earlier="windowStart > 0 || hasOlderHistory" :earlier-count="windowStart" :earlier-label="windowStart ? t('chat.showEarlier', { count: windowStart }) : t('sessionViewer.trace.turn.loadMore')" :render-message="renderTranscriptMessage" @load-earlier="loadEarlierMessages" @reload="reloadHistoryPage" @scroll="onMessagesScroll" @viewport-ready="onTranscriptViewportReady" @wheel="onMessagesWheel" @keydown="onMessagesKeydown" @touchstart="onMessagesTouchStart" @touchmove="onMessagesTouchMove" />
     </div>
   </div>
 </template>
 
 <script setup>
-import { ElMessage, ElMessageBox } from "element-plus"
-
 import { h, inject, provide } from "vue"
 
-import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
-import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import StatusDot from "@/design/StatusDot.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { ChatComposer, ChatTranscriptSection, WaitingEventRow } from "@kohakuterrarium/chat-ui"
+import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { chatViewState, isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER_EXPAND_MESSAGE_LIMIT, CHAT_RENDER_EXPAND_UNIT_BUDGET, CHAT_RENDER_MESSAGE_LIMIT, CHAT_RENDER_UNIT_BUDGET } from "@/features/chat/transcript/chatRenderWindow"
 import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX, EMPTY_BATCH } from "@/features/chat/transcript/chatHistoryExpand"
 import { createChatScrollScheduler } from "@/features/chat/transcript/chatScrollScheduler"
-import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
-import { recoveryLabel } from "@/features/chat/store/recovery"
-import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
-import ModelSwitcher from "@/features/models/switcher/ModelSwitcher.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
-import { useSlashCommandCompletion } from "@/features/chat/composer/slash/useSlashCommandCompletion"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
-import { _parseSlashCommand, useChatStore } from "@/features/chat/store/chat"
-import { runsAsCommand } from "@/features/chat/store/commandResults"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
-import { appendDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
+import { useChatStore } from "@/features/chat/store/chat"
 import { useI18n } from "@/platform/i18n/i18n"
-import { terrariumAPI, agentAPI } from "@/platform/api/api"
-import { attachmentErrorText, buildMessageParts, namePastedFile } from "@/features/chat/composer/chatAttachments"
-import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
-import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
-import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
-import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waitingEvents"
-import { handleSlashKeydown } from "@kohakuterrarium/chat-ui"
-const QUEUE_VISIBLE = 5
 
+/** A saved conversation to read, with a tab for each creature and channel; the open session's is `ChatColumn`. */
 const props = defineProps({
   instance: { type: Object, required: true },
-  readOnly: { type: Boolean, default: false },
   emptyTitle: { type: String, default: "" },
   emptySubtitle: { type: String, default: "" },
 })
@@ -162,31 +78,10 @@ const chat = injectedChat || useChatStore(props.instance?.id || props.instance?.
 provide("chatStore", chat)
 provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) }), useAwayMedia()))
 const { t } = useI18n()
-const { isCompact, byFinger } = useDensity()
-const inputText = ref("")
-const composerRevision = ref(0)
-const submitInFlight = ref(false)
+const { isCompact } = useDensity()
 const messagesEl = ref(null)
-const composerEl = ref(null)
-const bubbleEl = ref(null)
-useDesktopFileDrop(bubbleEl, {
-  enabled: () => !props.readOnly && !movePending.value,
-  onHover: (value) => (dragOver.value = value),
-  onPaths: (paths) => {
-    inputText.value = appendDroppedPaths(inputText.value, paths)
-    nextTick(() => composerEl.value?.focus?.())
-  },
-})
-const attachments = ref([])
-registerUnsaved("attachments", () => attachments.value.length > 0)
-const queueExpanded = ref(false)
-const dragOver = ref(false)
-let fileDragDepth = 0
-
 const viewActiveTab = computed(() => chat.activeTab)
-const sideConversation = useSideConversation({ chat, tabKey: viewActiveTab })
 const viewInstanceId = computed(() => props.instance?.id || chat._instanceId || null)
-const movePending = computed(() => chat.isWorkspaceMovePending?.(viewInstanceId.value) ?? false)
 const scrollScope = computed(() => ({
   instanceId: viewInstanceId.value,
   tab: viewActiveTab.value,
@@ -194,18 +89,6 @@ const scrollScope = computed(() => ({
 const viewMessages = computed(() => {
   const t = viewActiveTab.value
   return t ? chat.messagesByTab[t] || [] : []
-})
-watch(
-  () => [viewActiveTab.value, props.readOnly, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],
-  () => {
-    if (!props.readOnly) void chat.ensureVisibleHistory(viewActiveTab.value)
-  },
-  { immediate: true },
-)
-const btwDraft = computed(() => !viewActiveTab.value?.startsWith("ch:") && _parseSlashCommand(inputText.value)?.command === "btw")
-const viewProcessing = computed(() => {
-  const t = viewActiveTab.value
-  return t ? !!chat.processingByTab[t] : false
 })
 const viewModelInfo = computed(() => {
   const t = viewActiveTab.value
@@ -219,82 +102,6 @@ const viewModelInfo = computed(() => {
 })
 const nameOfModel = useModelNames()
 const viewModelDisplay = computed(() => viewModelInfo.value.llmName || viewModelInfo.value.model || "")
-
-const { activeDescendant: slashActiveDescendant, choose: chooseSlashEntry, dismiss: dismissSlashMenu, entries: slashMatches, error: slashInventoryError, loading: slashInventoryLoading, move: moveSlashSelection, open: slashMenuOpen, reopen: reopenSlashMenu, selectedIndex: slashSelectedIndex } = useSlashCommandCompletion({ chat, inputText, activeTabKey: viewActiveTab })
-
-function hasDraggedFiles(ev) {
-  return Array.from(ev.dataTransfer?.types || []).includes("Files")
-}
-function onBubbleDragEnter(ev) {
-  if (props.readOnly || !hasDraggedFiles(ev)) return
-  ev.preventDefault()
-  fileDragDepth += 1
-  dragOver.value = true
-}
-function onBubbleDragLeave(ev) {
-  if (hasDraggedFiles(ev)) {
-    fileDragDepth = Math.max(0, fileDragDepth - 1)
-    if (!fileDragDepth) dragOver.value = false
-  }
-}
-function onBubbleDragOver(ev) {
-  const types = Array.from(ev.dataTransfer?.types || [])
-  if (hasDraggedFiles(ev) || types.includes("text/uri-list") || types.includes("text/plain")) {
-    ev.preventDefault()
-  }
-}
-
-const activeQueue = computed(() => {
-  const t = viewActiveTab.value
-  return t ? waitingRows(chat.queuedMessagesByTab[t], chat.waitingByTab[t]) : []
-})
-const visibleQueued = computed(() => {
-  const queue = activeQueue.value
-  if (queueExpanded.value || queue.length <= QUEUE_VISIBLE) return queue
-  return queue.slice(0, QUEUE_VISIBLE)
-})
-const hiddenQueuedCount = computed(() => waitingCount(activeQueue.value.slice(QUEUE_VISIBLE)))
-
-const editingQueueId = ref(null)
-const editQueueText = ref("")
-function startEditQueue(qm) {
-  editingQueueId.value = qm.eventId
-  editQueueText.value = qm.content || ""
-}
-function cancelEditQueue() {
-  editingQueueId.value = null
-  editQueueText.value = ""
-}
-function saveEditQueue(qm) {
-  if (editQueueText.value.trim()) {
-    chat.editQueuedMessage(viewActiveTab.value, qm.eventId, editQueueText.value)
-  }
-  cancelEditQueue()
-}
-
-function draftKey() {
-  const instanceId = props.instance?.id || chat._instanceId || ""
-  const tab = viewActiveTab.value || ""
-  if (!instanceId || !tab || props.readOnly) return ""
-  return `kt.chat.draft.${instanceId}.${tab}`
-}
-
-function restoreDraft() {
-  const key = draftKey()
-  if (!key) {
-    inputText.value = ""
-    return
-  }
-  inputText.value = readLocalPref(key) || ""
-  nextTick(() => composerEl.value?.resize())
-}
-
-function persistDraft() {
-  const key = draftKey()
-  if (!key) return
-  writeLocalPref(key, inputText.value || null)
-}
-
 const activeUsage = computed(() => {
   const tab = viewActiveTab.value
   if (!tab) return { prompt: 0, completion: 0, total: 0 }
@@ -302,18 +109,6 @@ const activeUsage = computed(() => {
 })
 
 const activeTokens = computed(() => activeUsage.value.total)
-const composerLabels = computed(() => ({
-  attachFile: t("chat.attachFile"),
-  attachImage: t("chat.attachImage"),
-  clear: t("chat.clearContext"),
-  compact: t("chat.compactContext"),
-  message: inputPlaceholder.value,
-  moreActions: t("chat.moreActions"),
-  removeAttachment: "Remove {name}",
-  send: t("chat.sendMessage"),
-  stop: t("chat.stopGeneration"),
-}))
-
 const contextPct = computed(() => {
   const threshold = viewModelInfo.value.compactThreshold
   const lastPrompt = activeUsage.value.lastPrompt || 0
@@ -327,34 +122,8 @@ function formatTokens(n) {
   return String(n)
 }
 
-const inputPlaceholder = computed(() => {
-  const tab = viewActiveTab.value
-  if (!tab) return t("chat.selectTab")
-  if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
-  return t("chat.messagePlaceholder")
-})
-
 const resolvedEmptyTitle = computed(() => props.emptyTitle || t("chat.noMessagesYet"))
 const resolvedEmptySubtitle = computed(() => props.emptySubtitle || t("chat.getStarted"))
-
-const pendingCount = computed(() => {
-  const tab = viewActiveTab.value
-  if (!tab) return 0
-  const list = chat.messagesByTab?.[tab] || []
-  return list.filter(isOpenQuestion).length
-})
-
-const showPendingBanner = computed(() => pendingCount.value > 0 && inputText.value.length > 0)
-
-const viewRunningJobCount = computed(() => chat.runningJobCountForTab(viewActiveTab.value))
-const viewModelRecovery = computed(() => chat.modelRecoveryForTab?.(viewActiveTab.value))
-const viewToolArgsProgress = computed(() => chat.toolArgsProgressForTab?.(viewActiveTab.value) || null)
-
-const showKohakUwUingIndicator = computed(() => {
-  if (viewModelRecovery.value) return true
-  if (viewRunningJobCount.value > 0) return true
-  return chat.processing && chat.viewingRunningBranch
-})
 
 function onTranscriptViewportReady(viewport) {
   messagesEl.value = viewport
@@ -396,41 +165,6 @@ function renderTranscriptMessage(message, context) {
   return h("div", { class: "flex flex-col" }, children)
 }
 
-const kohakuwuingLabel = computed(() => {
-  const streaming = chat.processing && chat.viewingRunningBranch
-  const bgCount = viewRunningJobCount.value
-  if (viewModelRecovery.value) return recoveryLabel(viewModelRecovery.value, bgCount, t)
-  const writing = toolArgsProgressLabel(viewToolArgsProgress.value, t)
-  if (writing) return writing
-  if (streaming && bgCount) return t("chat.processingStreamingBg", { n: bgCount })
-  if (streaming) return t("chat.processingStreaming")
-  if (bgCount) return t("chat.processingWaitingBg", { n: bgCount })
-  return t("chat.processing")
-})
-
-async function scrollToPending() {
-  const tab = viewActiveTab.value
-  if (!tab) return
-  const list = chat.messagesByTab?.[tab] || []
-  const target = list.filter(isOpenQuestion).pop()
-  if (!target) return
-  const targetIdx = list.indexOf(target)
-  scrollScheduler.suppress()
-  isNearBottom.value = false
-  if (targetIdx >= 0 && targetIdx < windowStart.value) {
-    enterHistoryAt(targetIdx)
-    await nextTick()
-  }
-  const el = messagesEl.value
-  if (!el) return
-  const node = el.querySelector(`[data-message-id="${target.id}"]`)
-  if (node && typeof node.scrollIntoView === "function") {
-    node.scrollIntoView({ behavior: "smooth", block: "center" })
-  } else {
-    el.scrollTop = el.scrollHeight
-  }
-}
-
 function getCreatureStatus(name) {
   const creature = props.instance.creatures.find((c) => c.name === name)
   return creature?.status || "idle"
@@ -438,44 +172,8 @@ function getCreatureStatus(name) {
 
 function getCreatureHomeNode(name) {
   const creature = props.instance.creatures.find((c) => c.name === name)
-  return creature?.home_node || props.instance?.home_node || (props.readOnly ? "" : "_host")
+  return creature?.home_node || props.instance?.home_node || ""
 }
-
-function closeTab(tab) {
-  if (props.readOnly) return
-  chat.closeTab(tab)
-}
-
-function onInputKeydown(e) {
-  if (movePending.value) return
-  if (props.readOnly) return
-  if (
-    handleSlashKeydown(e, {
-      open: slashMenuOpen.value,
-      entries: slashMatches.value,
-      selectedIndex: slashSelectedIndex.value,
-      move: moveSlashSelection,
-      choose: chooseSlashEntry,
-      dismiss: dismissSlashMenu,
-    })
-  )
-    return
-  if (shouldSendOnEnter(e, { isTouch: byFinger.value })) {
-    e.preventDefault()
-    send()
-  }
-}
-
-function onInputChanged() {
-  composerRevision.value += 1
-  chat.markSlashTarget(viewActiveTab.value, null)
-}
-
-function onInputFocus() {
-  reopenSlashMenu()
-}
-
-function onInputBlur() {}
 
 const isNearBottom = ref(true)
 const forceScrollOnNextMessageUpdate = ref(true)
@@ -509,9 +207,6 @@ const hasOlderHistory = computed(() => {
   const tab = viewActiveTab.value
   return tab ? !!chat.historyPageByTab?.[tab]?.hasOlder : false
 })
-
-// A live turn mutates the projected range, so an older page cannot merge
-// until it finishes; say so instead of spending a request it would discard.
 
 // The single shared viewport/history coordinator. The "show earlier"
 // button (manual) and continuous upward scrolling (automatic) both run
@@ -744,13 +439,6 @@ watch(
 )
 
 watch(
-  () => [scrollScope.value, viewProcessing.value],
-  ([scope, val], previous) => {
-    if (scope === previous?.[0] && val) scheduleScrollToBottom()
-  },
-)
-
-watch(
   scrollScope,
   (scope, previousScope) => {
     readingEpoch += 1
@@ -767,7 +455,6 @@ watch(
       saveScrollPosition(previousScope.instanceId, previousScope.tab)
     }
     restoreHistory(getScrollKey(scope.instanceId, scope.tab))
-    restoreDraft()
     nextTick(() => {
       if (scope !== scrollScope.value) return
       const hadSavedScroll = restoreScrollPosition(scope.instanceId, scope.tab)
@@ -776,14 +463,6 @@ watch(
   },
   { immediate: true },
 )
-
-// The refused older-page fetch resumes on its own once the turn ends, so a
-// reader parked at the top does not have to gesture again.
-watch(viewProcessing, (processing) => {
-  if (processing || !isHistoryMode.value) return
-  const el = messagesEl.value
-  if (el && el.scrollTop <= CHAT_AUTO_EXPAND_TOP_PX) historyExpander.maybeExpandAtTop(el.scrollTop)
-})
 
 watch(
   () => [scrollScope.value, chat._instanceGeneration, chat.historyPageByTab?.[viewActiveTab.value]?.historyId],
@@ -794,297 +473,12 @@ watch(
   { flush: "post" },
 )
 
-watch(inputText, () => {
-  persistDraft()
-})
-
-function onComposerAttachmentsChanged() {
-  composerRevision.value += 1
-}
-
-// Also when the composer or the box of an edited message takes the files.
-function endFileDrag() {
-  fileDragDepth = 0
-  dragOver.value = false
-}
-
-function onBubbleDrop(e) {
-  e.preventDefault()
-  if (!props.readOnly && hasDraggedFiles(e)) {
-    e.stopPropagation()
-    composerEl.value?.addFiles(e.dataTransfer?.files || [], undefined, "drop")
-    return
-  }
-}
-
-const onAttachmentError = (error) => ElMessage.error(attachmentErrorText(error, t))
-
-async function send() {
-  if (submitInFlight.value || props.readOnly || movePending.value || (!inputText.value.trim() && attachments.value.length === 0)) return
-  submitInFlight.value = true
-  let holding = true
-  const release = () => {
-    if (holding) submitInFlight.value = false
-    holding = false
-  }
-  try {
-    const sendTab = viewActiveTab.value
-    if (!sendTab) {
-      ElMessage.error("Select a chat before sending")
-      return
-    }
-    const sendText = inputText.value
-    const sendAttachments = [...attachments.value]
-    const isBtw = !sendTab.startsWith("ch:") && _parseSlashCommand(sendText)?.command === "btw"
-    if (isBtw && sendAttachments.length) {
-      ElMessage.error("/btw accepts text only. Remove attachments first.")
-      return
-    }
-    const sendComposerRevision = composerRevision.value
-    const sendInstanceGeneration = chat._instanceGeneration
-    const sendInstanceId = chat._instanceId
-    const sendGraphId = chat._instanceGraphId
-    const sendPropInstanceId = props.instance?.id
-    const sendPropGraphId = props.instance?.graph_id
-    let ownedSlashTarget = chat._slashTargetByTab?.[sendTab]
-    const contextChanged = () => chat._instanceGeneration !== sendInstanceGeneration || chat._instanceId !== sendInstanceId || chat._instanceGraphId !== sendGraphId || props.instance?.id !== sendPropInstanceId || props.instance?.graph_id !== sendPropGraphId || chat.activeTab !== sendTab || viewActiveTab.value !== sendTab || inputText.value !== sendText || attachments.value.length !== sendAttachments.length || attachments.value.some((attachment, index) => attachment !== sendAttachments[index])
-    const clearOwnedSlashTarget = () => {
-      if (chat._slashTargetByTab?.[sendTab] === ownedSlashTarget) {
-        chat.markSlashTarget(sendTab, null)
-      }
-    }
-    if (slashMenuOpen.value && slashMatches.value.length) {
-      chooseSlashEntry(slashMatches.value[slashSelectedIndex.value] || slashMatches.value[0])
-      return
-    }
-    let slashTarget = null
-    try {
-      slashTarget = await chat.prepareSlashSend(
-        {
-          key: sendTab,
-          creature: sendTab,
-          type: sendTab?.startsWith("ch:") ? "channel" : "creature",
-        },
-        sendText,
-      )
-    } catch (err) {
-      console.warn("Slash inventory lookup failed; using command fallback:", err)
-    }
-    if (contextChanged()) {
-      clearOwnedSlashTarget()
-      return
-    }
-    chat.markSlashTarget(sendTab, slashTarget)
-    ownedSlashTarget = chat._slashTargetByTab?.[sendTab]
-    let parts
-    try {
-      parts = await buildMessageParts(sendText, sendAttachments, { saveFile: attachmentSaver(chat, sendTab) })
-    } catch (err) {
-      clearOwnedSlashTarget()
-      ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
-      return
-    }
-    if (contextChanged()) {
-      clearOwnedSlashTarget()
-      return
-    }
-    const parsedCommand = _parseSlashCommand(parts)
-    const inlineCommand = !isBtw && runsAsCommand(parsedCommand, slashTarget)
-    if (!parsedCommand && slashTarget) clearOwnedSlashTarget()
-    const resultContext = inlineCommand ? chat.registerCommandResultContext(sendTab) : null
-    if (contextChanged()) {
-      if (inlineCommand) chat.releaseCommandResultContext(sendTab, resultContext)
-      clearOwnedSlashTarget()
-      return
-    }
-    const commandTarget = {
-      sessionId: sendGraphId || sendInstanceId,
-      creatureId: sendTab || "root",
-      tabKey: sendTab,
-      commandText: sendText,
-      inline: inlineCommand,
-      resultContext,
-    }
-    const commandContextChanged = () => chat._instanceGeneration !== sendInstanceGeneration || chat._instanceId !== sendInstanceId || chat._instanceGraphId !== sendGraphId || props.instance?.id !== sendPropInstanceId || props.instance?.graph_id !== sendPropGraphId
-    const canUseHttp = sendTab.startsWith("ch:") || inlineCommand || isBtw
-    const stillOwnsComposer = () => composerRevision.value === sendComposerRevision && chat._instanceGeneration === sendInstanceGeneration && chat._instanceId === sendInstanceId && chat._instanceGraphId === sendGraphId && props.instance?.id === sendPropInstanceId && props.instance?.graph_id === sendPropGraphId && chat.activeTab === sendTab && viewActiveTab.value === sendTab && inputText.value === sendText && attachments.value.length === sendAttachments.length && attachments.value.every((attachment, index) => attachment === sendAttachments[index])
-    if (!canUseHttp && chat._ws?.readyState !== WebSocket.OPEN) {
-      if (inlineCommand) chat.releaseCommandResultContext(sendTab, resultContext)
-      clearOwnedSlashTarget()
-      ElMessage.error("Chat is not connected")
-      return
-    }
-    let clearedDraft = false
-    try {
-      if (movePending.value) {
-        if (inlineCommand) chat.releaseCommandResultContext(sendTab, resultContext)
-        clearOwnedSlashTarget()
-        return
-      }
-      const outcomePromise = chat.send(parts)
-      let outcome
-      if (!canUseHttp) outcome = await outcomePromise
-      if (stillOwnsComposer()) {
-        clearedDraft = true
-        inputText.value = ""
-        attachments.value = []
-        persistDraft()
-        nextTick(() => composerEl.value?.resetHeight())
-      }
-      if (!isBtw) {
-        isNearBottom.value = true
-        leaveHistory()
-        scrollScheduler.resume()
-        scheduleScrollToBottom(true)
-      }
-      if (canUseHttp) {
-        // The next message need not wait for a command that runs a turn.
-        release()
-        outcome = await outcomePromise
-      }
-      if (outcome?.handled === "command") {
-        if (commandContextChanged()) {
-          chat.releaseCommandResultContext(commandTarget.tabKey, commandTarget.resultContext)
-        } else {
-          await surfaceCommandResult(outcome.result, commandTarget)
-        }
-      } else if (commandTarget.inline) {
-        chat.releaseCommandResultContext(commandTarget.tabKey, commandTarget.resultContext)
-      }
-    } catch (err) {
-      if (isProjectMovePendingError(err)) {
-        if (inlineCommand) chat.releaseCommandResultContext(sendTab, resultContext)
-        if (!commandContextChanged()) {
-          if (clearedDraft && composerRevision.value === sendComposerRevision && chat.activeTab === sendTab && viewActiveTab.value === sendTab && !inputText.value && !attachments.value.length) {
-            inputText.value = sendText
-            attachments.value = sendAttachments
-            persistDraft()
-            nextTick(() => composerEl.value?.resize?.())
-          }
-          ElMessage.warning(t(PROJECT_MOVE_HINT))
-          void useConversationsStore().fetchAll({ force: true })
-        }
-        return
-      }
-      console.error("Command failed:", err)
-      if (commandContextChanged()) {
-        chat.releaseCommandResultContext(commandTarget.tabKey, commandTarget.resultContext)
-        return
-      }
-      if (commandTarget.inline) {
-        chat.addCommandResult(
-          commandTarget.tabKey,
-          commandTarget.commandText,
-          {
-            error: err?.response?.data?.detail || err?.message || String(err),
-          },
-          commandTarget.resultContext,
-        )
-        if (viewActiveTab.value === commandTarget.tabKey) scheduleScrollToBottom(true)
-      } else {
-        ElMessage.error(`Command failed: ${err?.message || err}`)
-      }
-    }
-  } finally {
-    release()
-  }
-}
-
-async function triggerCompact() {
-  if (props.readOnly) return
-  try {
-    const sid = chat._instanceGraphId || chat._instanceId
-    const tab = viewActiveTab.value || "root"
-    const response = await terrariumAPI.executeCreatureCommand(sid, tab, "compact")
-    await surfaceCommandResult(response)
-  } catch (err) {
-    console.error("Compact failed:", err)
-    ElMessage.error(`Compact failed: ${err?.message || err}`)
-  }
-}
-
-async function surfaceCommandResult(response, target = null) {
-  if (!response) return
-  const asks = response.data?.type === "confirm" && !response.error
-  if (target?.inline && !asks) {
-    chat.addCommandResult(target.tabKey, target.commandText, response, target.resultContext)
-    if (viewActiveTab.value === target.tabKey) scheduleScrollToBottom(true)
-    return
-  }
-  if (response.error) {
-    ElMessage.error(response.error)
-    return
-  }
-  const payload = response.data
-  if (payload?.type === "side_conversation") {
-    sideConversation.open(payload, target)
-    return
-  }
-  if (payload && payload.type === "notify" && payload.message) {
-    const level = payload.level || "info"
-    const fn = ElMessage[level] || ElMessage.info
-    fn(payload.message)
-    return
-  }
-  if (payload && payload.type === "confirm" && payload.message && payload.action) {
-    try {
-      await ElMessageBox.confirm(payload.message, response.output || payload.action, {
-        type: "warning",
-        confirmButtonText: t("common.confirm"),
-        cancelButtonText: t("common.cancel"),
-      })
-    } catch {
-      if (target?.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
-      return
-    }
-    const sid = target?.sessionId || chat._instanceGraphId || chat._instanceId
-    const tab = target?.creatureId || viewActiveTab.value || "root"
-    const confirmed = await terrariumAPI.executeCreatureCommand(sid, tab, payload.action, payload.action_args || "")
-    await surfaceCommandResult(confirmed, { ...target, sessionId: sid, creatureId: tab })
-    return
-  }
-  if (response.output) {
-    ElMessage({ message: response.output, type: "info" })
-  }
-}
-
-async function triggerClear() {
-  if (props.readOnly) return
-  try {
-    await ElMessageBox.confirm(t("chat.clearConfirm"), t("chat.clearContext"), {
-      type: "warning",
-      confirmButtonText: t("common.clear"),
-      cancelButtonText: t("common.cancel"),
-    })
-  } catch {
-    return // user cancelled
-  }
-  try {
-    const sid = chat._instanceGraphId || chat._instanceId
-    const tab = viewActiveTab.value || "root"
-    const response = await terrariumAPI.executeCreatureCommand(sid, tab, "clear", "--force")
-    await surfaceCommandResult(response)
-  } catch (err) {
-    console.error("Clear failed:", err)
-    ElMessage.error(`Clear failed: ${err?.message || err}`)
-  }
-}
-
-function onGlobalKeydown(e) {
-  if (props.readOnly) return
-  if (e.defaultPrevented) return
-  if (e.key === "Escape" && viewProcessing.value) {
-    chat.interrupt(viewActiveTab.value)
-  }
-}
 onMounted(() => {
-  window.addEventListener("keydown", onGlobalKeydown)
   nextTick(() => historyExpander.startInitialFill())
 })
 onUnmounted(() => {
   isPanelDisposed = true
   readingEpoch += 1
-  window.removeEventListener("keydown", onGlobalKeydown)
   scrollScheduler.dispose()
   historyExpander.dispose()
   if (scrollStateFrame !== null) cancelAnimationFrame(scrollStateFrame)

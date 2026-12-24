@@ -3,10 +3,12 @@
 import json as _json
 from typing import Any
 
+from kohakuterrarium.llm.base import added_schemas
 from kohakuterrarium.llm.media.artifacts import (
     resolve_artifact_url as _resolve_artifact_url,
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.responses.tools import added_tools_item
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -18,7 +20,10 @@ def to_responses_input(
     model: str = "",
     replay_reasoning: bool | None = None,
 ) -> list[dict[str, Any]]:
-    """Convert messages with an optional plaintext-reasoning capability override."""
+    """Convert messages with an optional plaintext-reasoning capability override.
+
+    A system message becomes a developer item at its place.
+    """
     if replay_reasoning is None:
         replay_reasoning = model.lower().startswith(("deepseek-", "deepseek/"))
     elif not isinstance(replay_reasoning, bool):
@@ -30,10 +35,15 @@ def to_responses_input(
             # Resolve only input roles without changing the stored messages.
             msg = resolve_message_image_urls([msg])[0]
         content = msg.get("content", "")
-        if role == "user":
+        if role == "system":
+            if item := _developer_item(content):
+                items.append(item)
+        elif role == "user":
             item = _user_item(content)
             if item:
                 items.append(item)
+            if tools := added_schemas(msg):
+                items.append(added_tools_item(tools))
         elif role == "assistant":
             reasoning = msg.get("reasoning_content")
             if replay_reasoning and isinstance(reasoning, str) and reasoning:
@@ -137,6 +147,13 @@ def maybe_capture_stream_rate_limit(
             error=str(exc),
             exc_info=True,
         )
+
+
+def _developer_item(content: Any) -> dict[str, Any] | None:
+    text = _content_text(content)
+    if not text.strip():
+        return None
+    return {"role": "developer", "content": [{"type": "input_text", "text": text}]}
 
 
 def _user_item(content: Any) -> dict[str, Any] | None:

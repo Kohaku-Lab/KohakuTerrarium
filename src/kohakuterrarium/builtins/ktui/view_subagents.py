@@ -41,7 +41,7 @@ class SubagentCells:
             role="tool",
             title=name,
             icon="◆",
-            detail=one_line(task, 70) or None,
+            detail=one_line(task, self.room(name)) or None,
             status="running",
             tone="agent",
             collapsed=self.collapse_tools or None,
@@ -77,7 +77,9 @@ class SubagentCells:
         for i, (child_name, node) in enumerate(children):
             if child_name == tool:
                 status = "error" if activity == "error" else "ok"
-                node.update(status=status, summary=one_line(detail, 60) or None)
+                node.update(
+                    status=status, summary=one_line(detail, self.room("  ")) or None
+                )
                 node.seal()
                 del children[i]
                 return
@@ -96,7 +98,8 @@ class SubagentCells:
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
-        summary = one_line(error, 70) if error else stats
+        room = self.room(name if cell is None else "")
+        summary = one_line(error, room) if error else stats
         if cell is None:
             spec = Cell(
                 role="tool",

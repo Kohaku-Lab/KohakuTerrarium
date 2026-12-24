@@ -917,6 +917,16 @@ class TerrariumRuntimeAdapter:
                     cid, msg.body["module_type"], msg.body["module_name"]
                 )
 
+            case "switch_module":
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
+                return await service.toggle_module(
+                    cid,
+                    msg.body["module_type"],
+                    msg.body["module_name"],
+                    bool(msg.body["enabled"]),
+                )
+
             case "command_inventory":
                 if msg.sender_node != HOST_NODE_ID:
                     return {

@@ -60,11 +60,15 @@ describe("the name of a session tab", () => {
     useConversationsStore().rows = [row]
     expect(name.value).toBe("Sort the mail")
     expect(historyRow({ name: "s", summary: row.summary }).label).toBe(name.value)
+    const said = { preview: "Hello,\n**sort** it" }
+    useConversationsStore().rows = [{ ...row, summary: "", ...said }]
+    expect(name.value).toBe("Hello, sort it")
+    expect(historyRow({ name: "s", ...said }).label).toBe(name.value)
     useConversationsStore().rows = [{ ...row, title: "Post" }]
     expect(name.value).toBe("Post")
     // What woke a Gem is no summary of its session.
     const gem = { kept_by: { kind: "gem", id: "r" }, summary_source: "heuristic" }
-    useConversationsStore().rows = [{ ...row, ...gem }]
+    useConversationsStore().rows = [{ ...row, ...gem, ...said }]
     expect(name.value).toBe("guide")
   })
 

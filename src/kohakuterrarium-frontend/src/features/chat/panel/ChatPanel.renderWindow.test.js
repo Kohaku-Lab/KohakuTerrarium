@@ -37,8 +37,6 @@ describe("ChatPanel long-session performance", () => {
     chat._instanceGraphId = "graph_1"
     if (!chat.activeTab) chat.activeTab = "kohaku"
     if (!chat.tabs.length) chat.tabs = ["kohaku"]
-    chat.commandInventoryByTab = { kohaku: { commands: [], skills: [] } }
-    chat._commandInventoryFetchedAtByTab = { kohaku: Date.now() }
     return mountChatPanel({
       props: {
         instance: {
@@ -54,7 +52,6 @@ describe("ChatPanel long-session performance", () => {
             props: ["message", "prevMessage", "messageIdx", "tabId"],
             template: '<div class="chat-message-stub">{{ message?.id }}</div>',
           },
-          ModelSwitcher: true,
           SiteChip: true,
           StatusDot: true,
         },
@@ -458,8 +455,6 @@ describe("ChatPanel long-session performance", () => {
       role: index % 2 ? "assistant" : "user",
       content: `review ${index}`,
     }))
-    chat.commandInventoryByTab.reviewer = { commands: [], skills: [] }
-    chat._commandInventoryFetchedAtByTab.reviewer = Date.now()
     const wrapper = mountPanel(chat)
     await flushPromises()
 

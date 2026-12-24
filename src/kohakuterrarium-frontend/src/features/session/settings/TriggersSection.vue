@@ -9,7 +9,7 @@
     <div v-if="loading" class="kt-text-body text-warm-400">{{ t("loading") }}</div>
     <div v-else-if="!triggers.length" class="rounded-lg border !border-dashed kt-v2-edge px-4 py-8 text-center kt-text-body text-warm-400">{{ t("set.triggers.empty") }}</div>
     <SettingsGroup v-else data-test="v2-settings-triggers">
-      <SettingsRow v-for="tr in triggers" :key="tr.trigger_id" :title="tr.trigger_type" :hint="`${tr.trigger_id} · ${formatTs(tr.created_at)}`" inline>
+      <SettingsRow v-for="tr in triggers" :key="tr.trigger_id" :title="nameOf(tr)" :hint="[kindOf(tr), formatTs(tr.created_at)].filter(Boolean).join(' · ')" inline>
         <span class="inline-flex items-center gap-1.5 kt-text-caption" :class="tr.running ? 'text-aquamarine' : 'text-warm-400'"><span class="w-1.5 h-1.5 rounded-full" :class="tr.running ? 'bg-aquamarine' : 'bg-warm-400'" />{{ tr.running ? t("set.triggers.running") : t("set.triggers.idle") }}</span>
       </SettingsRow>
     </SettingsGroup>
@@ -19,6 +19,7 @@
 <script setup>
 import { ref } from "vue"
 
+import { triggerKind, triggerName } from "@/features/chat/store/inbound/triggerName"
 import { errorText } from "@/features/session/model/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -28,15 +29,25 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useSectionLoad, useSectionTarget } from "@/features/session/settings/useSectionTarget"
 import { terrariumAPI } from "@/platform/api/api"
+import { useI18n } from "@/platform/i18n/i18n"
 import { dateText } from "@/platform/time/dateText"
 
 /** A creature's active triggers, one row each. */
 const t = useV2T()
+const { t: say } = useI18n()
 const session = useSessionV2()
 const target = useSectionTarget(session)
 const triggers = ref([])
 const loading = ref(false)
 const error = ref("")
+
+const nameOf = (tr) => triggerName(say, tr.trigger_id, tr.trigger_type)
+
+/** What a trigger is, where its name does not say it. */
+function kindOf(tr) {
+  const kind = triggerKind(say, tr.trigger_type)
+  return kind === nameOf(tr) ? "" : kind
+}
 
 function formatTs(ts) {
   if (!ts) return "—"

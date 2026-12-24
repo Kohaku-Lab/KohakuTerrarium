@@ -50,6 +50,8 @@ of a spawned creature and `spawn_limit` only lower it; the user can raise it.
 - The creature's folder and the ones it builds on are sent along.
   A `@pkg/...` config must be installed on that machine. Files outside the folder,
   your working directory included, are not sent.
+- When `pwd` does not exist here, the creature starts and `folder` in the result says so:
+  make the folder before it works there.
 - `pwd` is an absolute path on that machine. Without one it works in the machine's
   own default folder, not in yours.
 - Your model choice and plugin policies go along; the machine uses its own keys.

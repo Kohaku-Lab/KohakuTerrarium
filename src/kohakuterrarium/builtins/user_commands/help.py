@@ -1,5 +1,7 @@
 """List available slash commands and interactive keyboard shortcuts."""
 
+import sys
+
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
@@ -11,7 +13,7 @@ from kohakuterrarium.modules.user_command.base import (
 )
 
 # A key and what it does; a heading has no key, and None is an empty line.
-_TERMINAL_KEYS = (
+_CLI_KEYS = (
     ("", "Keyboard shortcuts:"),
     None,
     ("Enter", "Submit message"),
@@ -35,16 +37,20 @@ _TERMINAL_KEYS = (
     None,
     ("/", "Open slash-command hint bar (try /model, /help, /exit)"),
     ("@file", "(completer) insert a file reference"),
-    None,
+)
+_TUI_KEYS = (
     ("", "TUI shortcuts:"),
     None,
+    ("Enter", "Submit message"),
+    ("Shift+Enter / Ctrl+Enter / Ctrl+J", "Insert newline"),
     ("F2", "Open module manager"),
     ("F3", "Open model picker"),
     ("F4", "Open Drive panel"),
     ("Esc", "Interrupt, or close a modal"),
     ("Ctrl+C", "Quit"),
     ("Ctrl+L", "Clear the screen"),
-    None,
+)
+_CLI_PICKER_KEYS = (
     ("", "Rich CLI model picker (opens on `/model` with no args):"),
     None,
     ("Up / Down", "Move through the models"),
@@ -52,12 +58,26 @@ _TERMINAL_KEYS = (
     ("Tab / Shift+Tab", "Switch which variation group is being cycled"),
     ("Enter", "Apply the selected model + variations"),
     ("Esc", "Cancel"),
-    None,
+)
+_TUI_PICKER_KEYS = (
     ("", "TUI model picker (opens on `/model` with no args or F3):"),
     None,
     ("Ctrl+S", "Apply the selected model + variations"),
     ("Esc", "Cancel"),
 )
+_PLAIN_KEYS = (
+    ("", "Keyboard shortcuts:"),
+    None,
+    ("Enter", "Submit message"),
+    ("Ctrl+C", "Quit"),
+    ("Ctrl+Z Enter" if sys.platform == "win32" else "Ctrl+D", "Quit"),
+)
+EVERY_KEY = (_CLI_KEYS, _TUI_KEYS, _CLI_PICKER_KEYS, _TUI_PICKER_KEYS)
+_KEYS_OF = {
+    "plain": (_PLAIN_KEYS,),
+    "cli": (_CLI_KEYS, _CLI_PICKER_KEYS),
+    "tui": (_TUI_KEYS, _TUI_PICKER_KEYS),
+}
 
 
 @register_user_command("help")
@@ -92,11 +112,13 @@ class HelpCommand(BaseUserCommand):
             )
 
         if context.in_terminal:
-            lines.append("")
-            for row in _TERMINAL_KEYS:
-                key, text = row or ("", "")
-                text = say(text)
-                lines.append(f"  {key:<17}  {text}" if key else text)
+            surface = getattr(context.input_module, "surface", "")
+            for keys in _KEYS_OF.get(surface, EVERY_KEY):
+                lines.append("")
+                for row in keys:
+                    key, text = row or ("", "")
+                    text = say(text)
+                    lines.append(f"  {key:<17}  {text}" if key else text)
 
         return UserCommandResult(
             output="\n".join(lines),

@@ -16,6 +16,7 @@
           <span class="text-warm-500">{{ t("phone.status") }}</span>
           <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ stateText }}</span>
         </div>
+        <ReturnFailed v-if="row.absence.notBack" touch class="kt-v2-line py-2.5 border-b" :failed="row.absence.notBack" @done="ctx.refresh()" />
         <div v-if="row.guest" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b text-warm-500">{{ it("guests.markHint") }}</div>
         <div v-else-if="row.status === 'away'" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
           <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
@@ -58,6 +59,7 @@ import { computed, ref } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

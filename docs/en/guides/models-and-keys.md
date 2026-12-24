@@ -59,8 +59,11 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
 ## When the model does not answer
 
 - **No model set.** Choose a default model, or start with `--llm`.
-- **The provider refuses the key.** Enter it again and send the message again: an open session uses
-  the new key and keeps its conversation.
+- **The provider says no.** The message in the chat says to what, what helps, and the provider's own
+  words, with a button that leads there: a key, a sign-in or an address in Settings, the page of the
+  account when the credit is used up, another model, or compaction when the conversation is too long.
+  Your message is kept. After the repair, **Continue** goes on with it (write anything in a terminal);
+  the creature uses the new key or address at once.
 - **The service is down, overloaded or out of reach.** The creature waits and goes on by itself:
   after 30 seconds, then 1, 2, 5 and every 10 minutes, up to 20 times. A line at the end of the
   chat says when it asks again, with **Try now**, **Change model** and **Stop trying** (`alt+t`,
@@ -69,7 +72,8 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
   **Continue** goes on from there. Whether it waits, how often and how soon is set per provider
   under **When a service does not answer** in Settings → **Providers**, or with
   `kt config provider outage`; for one creature in
-  [its config](../reference/configuration.md#while-a-service-does-not-answer).
+  [its config](../reference/configuration.md#while-a-service-does-not-answer). `kt run --task` and input from a
+  pipe end with the error at once, unless one of these settings is set.
 - **No credit or quota left.** Nothing is tried again, unless the provider says that it returns within 6
   hours. When it names a later time, such as that of a weekly limit, the error says so.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real

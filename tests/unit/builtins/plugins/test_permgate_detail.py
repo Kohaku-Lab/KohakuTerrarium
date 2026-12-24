@@ -26,7 +26,11 @@ def test_a_long_command_is_shown_to_its_last_character():
 
 def test_arguments_are_one_per_line_and_long_ones_are_indented():
     text = detail_of(
-        {"path": "a.py", "content": "one\ntwo\npath: b.py", "options": {"deep": [1]}}
+        {
+            "path": "a.py",
+            "content": "one\ntwo\npath: b.py",
+            "edits": [{"old": "x", "new": "y\npath: c.py"}, {"lines": [1, 2]}],
+        }
     )
     assert text == (
         "path: a.py\n"
@@ -34,26 +38,13 @@ def test_arguments_are_one_per_line_and_long_ones_are_indented():
         "  one\n"
         "  two\n"
         "  path: b.py\n"
-        "options:\n"
-        '  {\n    "deep": [\n      1\n    ]\n  }'
+        "edits:\n"
+        "  - old: x\n"
+        "    new:\n"
+        "      y\n"
+        "      path: c.py\n"
+        "  - lines: [1, 2]"
     )
-
-
-def test_the_edits_of_a_file_are_shown_as_they_are_written_to_it():
-    edits = [{"old": "a\n", "new": "b\\d\n2. x"}, {"old": "path: c", "new": ""}]
-    assert detail_of({"edits": edits}).split("\n") == [
-        "edits:",
-        "  1.",
-        "    old:",
-        "      a",
-        "    ",
-        "    new:",
-        "      b\\d",
-        "      2. x",
-        "  2.",
-        "    old: path: c",
-        "    new: ",
-    ]
 
 
 def test_a_value_or_name_cannot_pass_for_another_argument():

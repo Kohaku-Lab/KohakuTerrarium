@@ -16,6 +16,7 @@ from kohakuterrarium.llm.codex.format import (
     to_responses_input,
 )
 from kohakuterrarium.llm.openai.sanitize import strip_kt_extras, strip_surrogates
+from kohakuterrarium.llm.responses.models import model_caches_only_input
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
@@ -35,8 +36,10 @@ def build_ws_request(
     extra_body: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Build the ``response.create`` base body and the full input item list."""
-    instructions, input_messages = extract_instructions(strip_kt_extras(messages))
     model = kwargs.get("model", provider.config.model)
+    instructions, input_messages = "", strip_kt_extras(messages)
+    if not model_caches_only_input(model):
+        instructions, input_messages = extract_instructions(input_messages)
     merged_extra = (
         extra_body
         if extra_body is not None

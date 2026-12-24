@@ -18,6 +18,7 @@ package, with the family prefix dropped from file names.
 | `base.py`                | `LLMProvider` protocol, `BaseLLMProvider` ABC, `LLMConfig`, `ChatChunk`, `ChatResponse`, `ToolSchema`, `NativeToolCall`   |
 | `message.py`             | Typed message classes (`SystemMessage`, `UserMessage`, `AssistantMessage`, `ToolMessage`) with multimodal content support |
 | `cost.py`                | What tokens cost: one shape for a call, a turn, a sub-agent and a session, with the part a subscription pays and the tokens without a known price |
+| `cache_lifetime.py`      | How long each provider keeps the beginning of a request in its cache, by the setting KT sends: one table |
 | `litellm_provider.py`    | LiteLLM provider (optional dep)                                                                                           |
 | `deferred_provider.py`   | Placeholder provider for the "no model configured yet" state                                                              |
 | `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver) |
@@ -25,7 +26,7 @@ package, with the family prefix dropped from file names.
 | `sign_in/`               | Browser sign-ins of any service: the local address it returns to, the result page and its words; loaded on first use |
 | `codex/`                 | Codex (ChatGPT subscription) provider: OAuth, Responses format, rate limits, image limits, web search; see `codex/README.md` |
 | `grok/`                  | Grok subscription provider: `provider`, `auth`, and the xAI `image_gen`, `video`, `media` clients                         |
-| `responses/`             | Responses-API transport shared by the OpenAI and Codex providers: `ws` (persistent WebSocket, `previous_response_id` continuation), `ws_options`, `ws_recovery`, `reasoning`, `tools` |
+| `responses/`             | Responses-API transport shared by the OpenAI and Codex providers: `ws` (persistent WebSocket, `previous_response_id` continuation), `ws_options`, `ws_recovery`, `reasoning`, `tools`, `models` (what a GPT model takes, by its version) |
 | `stream/`                | `segments` (ordered reasoning/text/tool-call segments), `tool_progress`, `replay`, `closing`                              |
 | `recovery/`              | `errors` (error classes, retry policy, tool-round drop), `context_repair`, `request_budget` (`fit_request`, `RequestCeiling`), `status`, `outage` (which faults pass, how long to wait, turns of those who wait for one service) |
 | `media/`                 | `preparation` (cached image compression), `reference` (local image references), `artifacts` (session/Studio artifact resolution) |

@@ -21,7 +21,7 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
-| 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **整个 KT** | `kt link invite --kt` |
 | 看邀请了谁 | 邀请窗口 → **已邀请** | `/invite` | `kt link list` |
 | 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
 
@@ -97,7 +97,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 它在的时候，侧边栏有它的一行。打开后是一条时间线：你们说的话、它做的事和它收到的消息，下面可以写给它。30
 分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**邀请 Agent**里打开，直到你删除记录；删除后几秒内可以撤销。
 
-只有你愿意让它直接操作那台电脑的 Agent，才这样邀请：它可以通过会话运行任何命令。在 [laboratory](laboratory.md) 的 host 上，它管理的是 host 上的会话，不是各 worker 上的。
+只有你愿意让它直接操作那台电脑的 Agent，才这样邀请：它可以通过会话运行任何命令。在 [laboratory](laboratory.md) 的 host 上，它管理 host 上的会话，也管理在各 worker 上运行的。
 
 ## Agent 怎么用
 

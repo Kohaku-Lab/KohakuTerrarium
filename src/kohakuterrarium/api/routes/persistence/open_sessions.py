@@ -47,6 +47,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
@@ -56,27 +57,27 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-def _called(title: Any, summary: Any, source: Any) -> dict[str, str]:
-    """What the lists call a session: its title, and what it is about."""
-    return {
-        "title": str(title or ""),
-        "summary": str(summary or ""),
-        "summary_source": str(source or ""),
-    }
+def _called(row: dict[str, Any]) -> dict[str, str]:
+    """What the lists call a session by: its title, what it is about, what was said first."""
+    keys = ("title", "summary", "summary_source", "preview")
+    return {key: str(row.get(key) or "") for key in keys}
 
 
 def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
-    """Name the running sessions that did not tell a name by their saved rows."""
+    """Name the running sessions that did not tell a name by their saved rows.
+
+    One on another machine tells the name of its team or creature like one it was given.
+    """
     for row in rows:
         saved = indexed.get(str(row.get("saved_name") or ""))
-        if saved and not (row["title"] or row["summary"]):
-            row.update(
-                _called(
-                    saved.get("title"),
-                    saved.get("summary"),
-                    saved.get("summary_source"),
-                )
-            )
+        if not saved:
+            continue
+        if normalize_node(row["node_id"]) and not saved.get("title"):
+            members = {str(one.get("name") or "") for one in row["creatures"]}
+            if row["title"] in members | {saved.get("terrarium_name")}:
+                row["title"] = ""
+        if not (row["title"] or row["summary"]):
+            row.update(_called(saved))
 
 
 def _live_rows(
@@ -159,7 +160,13 @@ def _live_rows(
                 "conversation_id": conversation_id,
                 "runtime_id": listing.session_id,
                 "saved_name": saved_name,
-                **_called(meta.get("name"), about["text"], about["source"]),
+                **_called(
+                    {
+                        "title": meta.get("name"),
+                        "summary": about["text"],
+                        "summary_source": about["source"],
+                    }
+                ),
                 "config_name": session.name,
                 "type": "terrarium" if is_terrarium else "creature",
                 "status": "running",
@@ -188,14 +195,15 @@ def _dormant_row(
 ) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
-    display_name = name_in_meta({**row, "name": ""}, saved_name)
+    present = [{"name": name} for name in row.get("creatures") or ()]
+    display_name = name_in_meta({**row, "name": ""}, saved_name, creatures=present)
     conversation_id = str(row.get("conversation_id") or "")
     return {
         "id": conversation_id,
         "conversation_id": conversation_id,
         "runtime_id": None,
         "saved_name": saved_name,
-        **_called(row.get("title"), row.get("summary"), row.get("summary_source")),
+        **_called(row),
         "config_name": display_name,
         "type": ("terrarium" if row.get("config_type") == "terrarium" else "creature"),
         "status": str(row.get("status", "") or "paused"),
@@ -374,6 +382,8 @@ async def end_open_conversation(
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
         await asyncio.to_thread(_end_saved_conversation, path, session_dir)
+        parts = {str(part["name"]) for part in row.get("parts") or ()}
+        record_of(service).returns.settle_graphs({saved_name, *parts})
         await run_in_persistence_executor(_look_again, session_dir)
         return ended
 

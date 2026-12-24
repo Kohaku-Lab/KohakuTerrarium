@@ -2,10 +2,12 @@
 
 import argparse
 import sys
+from pathlib import Path
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.stdin_line import decoded, piped_text
 
 run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
@@ -28,9 +30,8 @@ def task_input(args: argparse.Namespace) -> str | None:
     if path is None:
         return args.task
     if path == "-":
-        return sys.stdin.read()
-    with open(path, encoding="utf-8") as handle:
-        return handle.read()
+        return piped_text(sys.stdin.read())
+    return decoded(Path(path).read_bytes())
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -38,7 +39,11 @@ def run_command(args: argparse.Namespace) -> int:
     try:
         task = task_input(args)
     except OSError as exc:
-        print(f"Error: cannot read the task: {exc}", file=sys.stderr)
+        there = "There is nothing at {path}."
+        gone = isinstance(exc, FileNotFoundError)
+        why = say(there, path=args.task_file) if gone else exc.strerror
+        failed = say("The task cannot be read: {error}", error=why)
+        print(say("Error: {error}", error=failed), file=sys.stderr)
         return 2
 
     def start() -> int:
@@ -78,6 +83,7 @@ def resume_command(args: argparse.Namespace) -> int:
             llm=args.llm,
             log_stderr=args.log_stderr,
             missing_images=args.missing_images,
+            here=args.here,
         )
 
     return run_and_follow(

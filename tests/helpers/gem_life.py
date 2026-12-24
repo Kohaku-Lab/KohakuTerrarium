@@ -44,6 +44,12 @@ def call(tool: str, body: str = "", **args: str) -> str:
     return "\n".join([f"[/{tool}]", *lines, *([body] if body else []), f"[{tool}/]"])
 
 
+class NoCredit(RuntimeError):
+    """The account of a model is empty, as a provider's library tells it."""
+
+    status_code = 402
+
+
 class Minds:
     """What all models of the test say; ``gem`` is the queue of the Gem's answers."""
 
@@ -75,7 +81,7 @@ class Minds:
         failing = self.fails > 0
         self.fails -= self.fails > 0
         if self.down or failing:
-            raise RuntimeError("the model refuses")
+            raise NoCredit("the model refuses")
         if self.silent:
             raise ConnectionError("the model is not reachable")
         said = self.gem.pop(0) if self.gem else "Nothing to do."

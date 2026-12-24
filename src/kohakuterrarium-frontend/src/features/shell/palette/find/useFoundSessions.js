@@ -64,6 +64,7 @@ export function useFoundSessions(isOpen, text) {
       label: row.label,
       description: [
         whenLabel(row.lastActive, t),
+        row.damage && t(`history.damage.${row.damage}`),
         row.agents > 1 && row.agentNames.join(", "),
         row.projectName,
         row.line || row.asked,

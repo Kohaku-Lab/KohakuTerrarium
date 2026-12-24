@@ -14,7 +14,7 @@ class NoteBook:
         self.told, self.follows, self.seen = [], {}, []
         self.hears = True
 
-    def work(self, args):
+    def work(self, args, session):
         return Outcome(f"list {sorted(args)}")
 
     def tell(self, text, files):
@@ -29,14 +29,14 @@ class NoteBook:
         self.files = post.files
         return Outcome("posted")
 
-    def follow(self, path, *, always):
-        self.follows[path] = always
+    def follow(self, session, *, always):
+        self.follows[session.path] = always
         return self.hears
 
-    def unfollow(self, path):
-        self.follows.pop(path, None)
+    def unfollow(self, session):
+        self.follows.pop(session.path, None)
 
-    def saw(self, path, creatures):
+    def saw(self, session, creatures):
         self.seen = creatures
 
 

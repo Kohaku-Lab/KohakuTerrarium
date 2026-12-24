@@ -44,6 +44,24 @@ def test_a_sent_message_is_shown_as_a_message(app):
     assert [line.value for line in opened.children] == [args["message"], "It waits."]
 
 
+@pytest.mark.parametrize("columns", [60, 150])
+def test_a_folded_call_says_as_much_as_one_line_has_room_for(columns):
+    size = (columns, 24)
+    app = App(backend="test", size=size, mode="fullscreen").start()
+    try:
+        view = CreatureView(app, "c", "coder", columns=lambda: columns)
+        line = " ".join(f"word{n}" for n in range(40))
+        view.render("tool_start", "j1", "bash", "", False)
+        view.render("tool_end", "j1", "bash", line, "", 0.1, {})
+        app.sync()
+        told = [row for row in app.screen() if "word0" in row]
+        assert len(told) == 1 and told[0].rstrip().endswith("…")
+        assert len(told[0].rstrip()) > columns - 15
+        assert not any("word39" in row for row in app.screen())
+    finally:
+        app.stop()
+
+
 DENIED = refusal.blocked("write", "deny")
 
 

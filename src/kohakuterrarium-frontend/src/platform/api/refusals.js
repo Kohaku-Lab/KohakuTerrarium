@@ -59,6 +59,8 @@ export function readRefusal(error) {
   else if (unansweredFrom(error)) data.detail = unansweredFrom(error).text
   else if (data?.code === "node_stopped")
     data.detail = translate(useLocaleStore().locale, "node.stoppedUntil", { time: data.time })
+  else if (data?.code === "session_damaged")
+    data.detail = translate(useLocaleStore().locale, `history.damage.${data.damage}`)
   else if (code in TEXTS)
     data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: pageOrigin() })
 }
