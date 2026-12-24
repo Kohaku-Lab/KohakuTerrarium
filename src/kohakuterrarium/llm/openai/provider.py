@@ -65,6 +65,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
 )
 from kohakuterrarium.llm.responses.tools import prepare_request_tools
 from kohakuterrarium.llm.stream.closing import closed_after
+from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -512,8 +513,10 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if recovery is not None:
             recovery.record_submission()
         stream = await self._open_client().chat.completions.create(**create_kwargs)
+        first, came = FirstWords(stream), False
         async with closed_after(stream):
             async for chunk in stream:
+                came = True
                 if recovery is not None:
                     await recovery.status(None)
                 if chunk.usage:
@@ -575,6 +578,8 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                     segments.append_text(piece)
                     yield piece
 
+        if not came:
+            first.check()
         self._answer_cut = outcome.cut
         outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
         if pending_calls:
