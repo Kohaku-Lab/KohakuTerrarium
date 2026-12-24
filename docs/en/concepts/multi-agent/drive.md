@@ -349,7 +349,7 @@ objective is a Drive.
   runtime resource.
 - [Programmatic Drive](../../guides/programmatic-drive.md): driving the
   Drive runtime directly from Python.
-- [Goal](../../guides/goal.md): `/goal` as an optional composition over
+- [Drives and /goal](../../guides/goal.md): `/goal` as an optional composition over
   Drive.
 - [Configuration reference](../../reference/configuration.md#drive-settings-drive-settingsyaml):
   the `drive-settings.yaml` schema and the `drive_registrations:`

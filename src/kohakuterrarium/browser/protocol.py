@@ -208,8 +208,8 @@ class PageDriver(Protocol):
 
     async def fill(self, ref: str, text: str, timeout: float) -> None: ...
 
-    async def type_text(self, ref: str, text: str, timeout: float) -> None:
-        """Type ``text`` one key at a time into ``ref``."""
+    async def type_text(self, ref: str | None, text: str, timeout: float) -> None:
+        """Type ``text`` one key at a time into ``ref``, or where the focus is."""
 
     async def press(self, ref: str | None, key: str, timeout: float) -> None: ...
 
@@ -226,7 +226,14 @@ class PageDriver(Protocol):
 
     async def scroll_into_view(self, ref: str, timeout: float) -> None: ...
 
-    async def wheel(self, dx: float, dy: float, timeout: float) -> None: ...
+    async def wheel(
+        self,
+        dx: float,
+        dy: float,
+        timeout: float,
+        at: tuple[float, float] | None = None,
+    ) -> None:
+        """Turn the wheel over a viewport point, the middle when ``at`` is not given."""
 
     async def drag(self, ref: str, to_ref: str, timeout: float) -> None: ...
 
@@ -265,6 +272,14 @@ class PageDriver(Protocol):
         self, ref: str, files: Sequence[str], timeout: float
     ) -> None:
         """Click ``ref`` and answer the file chooser it opens with ``files``."""
+
+    async def drop_files(
+        self,
+        target: str | tuple[float, float],
+        files: Sequence[str],
+        timeout: float,
+    ) -> None:
+        """Drop files on a ref or a viewport point; ``NotFileInputError`` if none are taken."""
 
     async def wait_for_text(self, text: str, *, gone: bool, timeout: float) -> None: ...
 

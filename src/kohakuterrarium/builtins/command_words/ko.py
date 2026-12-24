@@ -90,9 +90,7 @@ WORDS = {
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "크리처의 작업 디렉터리 표시 또는 전환: /workspace [<path>]"
     ),
-    "Manage durable Goal drives (set/show/list/pause/…)": (
-        "지속되는 목표 드라이브 관리(set/show/list/pause/…)"
-    ),
+    "Manage drives with a goal (set/show/list/pause/…)": "목표가 있는 드라이브 관리(set/show/list/pause/…)",
     "Desktops of the creatures: list, reset, delete <id>": (
         "크리처의 데스크톱: list, reset, delete <id>"
     ),
@@ -494,19 +492,11 @@ WORDS = {
     "objective": "목표",
     "autonomy": "자율성",
     "completion": "완료 방식",
-    "Goal": "목표",
-    "Goals": "목표",
-    "Goal created": "목표 생성됨",
-    "Goal paused": "목표 일시 중지됨",
-    "Goal resumed": "목표 재개됨",
-    "Goal cancelled": "목표 취소됨",
-    "Goal completed": "목표 완료됨",
-    "Goal assigned to {name}": "목표를 {name}에게 맡겼습니다",
-    "No live goals in this graph.": "이 그래프에는 진행 중인 목표가 없습니다.",
-    "No active goal for this creature.": "이 크리처에는 진행 중인 목표가 없습니다.",
-    "list shows live goals in the graph; show <id> can display terminal history; actions without an id select an eligible live goal on the focused creature; resume wakes a manual goal for its next turn, and resume <id> starts a cancelled one again": (
-        "list는 그래프의 진행 중인 목표를 보여 주고 show <id>는 끝난 목표도 보여 줍니다. id가 없으면 포커스된 크리처의 해당 목표를 고릅니다. resume은 수동 목표를 다음 턴으로 깨우고 resume <id>는 취소한 목표를 다시 시작합니다"
-    ),
+    "Drive completed": "드라이브 완료됨",
+    "Drive assigned to {name}": "드라이브를 {name}에게 맡겼습니다",
+    "No live drives with a goal in this graph.": "이 그래프에는 목표가 있는 진행 중인 드라이브가 없습니다.",
+    "No live drive with a goal for this creature.": "이 크리처에는 목표가 있는 진행 중인 드라이브가 없습니다.",
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list는 그래프에서 목표가 있는 진행 중인 드라이브를 보여 주고 show <id>는 끝난 것도 보여 줍니다. id가 없으면 포커스된 크리처의 해당 드라이브를 고릅니다. resume은 수동 드라이브를 다음 한 턴 진행하고, resume <id>는 취소한 드라이브를 다시 시작합니다",
     "/goal needs a running terrarium; none is available in this context": (
         "/goal에는 실행 중인 테라리움이 필요하지만 여기에는 없습니다"
     ),
@@ -517,32 +507,16 @@ WORDS = {
         "autonomy=manual: 지금 한 턴 진행합니다. 다음 턴은 /goal resume으로 깨웁니다"
     ),
     "(+{n} more)": "(외 {n}개)",
-    "{n} other live goal stays assigned here: {goals}; pause or cancel it with /goal pause|cancel <id>": (
-        "여기에 진행 중인 다른 목표가 {n}개 있습니다: {goals}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요"
-    ),
-    "{n} other live goals stay assigned here: {goals}; pause or cancel them with /goal pause|cancel <id>": (
-        "여기에 진행 중인 다른 목표가 {n}개 있습니다: {goals}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요"
-    ),
-    "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
-        "드라이브 {name}은(는) 목표가 아닙니다(kind={kind!r}). /drives를 쓰세요"
-    ),
-    "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
-        "목표 {name}에 {action}을(를) 할 수 없습니다. 상태: {status}, 가능한 상태: {allowed}"
-    ),
-    "no goal eligible to {action} (statuses: {allowed}; give an id)": (
-        "{action}할 수 있는 목표가 없습니다(상태: {allowed}, id를 지정하세요)"
-    ),
+    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "여기에 진행 중인 다른 드라이브가 {n}개 있습니다: {drives}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요",
+    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "여기에 진행 중인 다른 드라이브가 {n}개 있습니다: {drives}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요",
+    "drive {name} has no goal (kind={kind!r}); use /drives for it": "드라이브 {name}에는 목표가 없습니다(kind={kind!r}). /drives를 쓰세요",
+    "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "드라이브 {name}에 {action}을(를) 할 수 없습니다. 상태: {status}, 가능한 상태: {allowed}",
+    "no drive eligible to {action} (statuses: {allowed}; give an id)": "{action}할 수 있는 드라이브가 없습니다(상태: {allowed}, id를 지정하세요)",
     "completion rejected: {error}": "완료 거부됨: {error}",
     "invalid goal: {error}": "잘못된 목표: {error}",
-    "no such goal: {name}": "해당 목표 없음: {name}",
-    "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
-        "이 테라리움에서 목표가 켜져 있지 않습니다. 드라이브 설정에서 켜세요"
-    ),
-    "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
-        "목표 수가 한도에 달했습니다: {error}. 먼저 하나를 일시 중지하거나 취소하세요(/goal list, 그다음 /goal pause|cancel <id>)"
-    ),
+    "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "이 테라리움에서 목표가 있는 드라이브가 켜져 있지 않습니다. 드라이브 설정에서 켜세요",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "드라이브 수가 한도에 달했습니다: {error}. 먼저 하나를 일시 중지하거나 취소하세요(/goal list, 그다음 /goal pause|cancel <id>)",
     "conflict: {error}; refresh and retry": "충돌: {error}. 새로 고친 뒤 다시 시도하세요",
-    "goal error: {error}": "목표 오류: {error}",
     "Started by {who}": "{who}이(가) 시작",
     "Resumed by {who}": "{who}이(가) 재개",
     "Started again by {who}": "{who}이(가) 다시 시작",

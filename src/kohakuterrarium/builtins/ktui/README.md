@@ -33,6 +33,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/sections.py` | `Sections`: titled lists of facts |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
+| `frame/ground.py` | What the terminal is asked before the UI takes it: its background, which the theme `auto` follows, and whether it draws lines two columns wide |
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
 | `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), how far a creature's team may grow (`growth`) |
@@ -43,6 +44,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in the session or managing the whole KT: the line that lets one join, who was invited, taking one out |
+| `managers.py` | `Managers`: what agents that manage the whole KT ask the user, read from the server into the same queue as the questions of creatures |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions, those of other machines included (`/resume`, the launcher), `/rename`, `/export` |
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
@@ -106,7 +108,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `replay.py` | Draws them through the view: a resumed session, a redraw, older turns above those shown |
 | `above.py` | The place above the turns shown, where older ones are drawn a little at a time |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
-| `config.py` | `KtuiConfig`: renderer, theme, language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
+| `config.py` | `KtuiConfig`: renderer, theme (`auto` follows the terminal's background), language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
 | `format.py` | Short display strings: tool arguments, results, durations, token counts |
 
 The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium/engine/cli/ktui_remote.py`; `kt-ui` is `cli/entry/ui.py`.

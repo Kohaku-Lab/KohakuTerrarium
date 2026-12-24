@@ -5,7 +5,6 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-WAIT_MAX_S = 10.0
 REPEAT_TIMES = 100
 # Seconds a whole list may take, however well it goes on.
 LONG_LIST_S = 600.0
@@ -28,9 +27,9 @@ FIELDS: dict[str, frozenset[str]] = {
     "check": _TARGET | {"checked"},
     "press": _TARGET | {"key"},
     "hover": _TARGET | {"x", "y"},
-    "scroll": _TARGET | {"dx", "dy"},
+    "scroll": _TARGET | {"x", "y", "dx", "dy"},
     "drag": frozenset({"ref", "x", "y", "to", "to_x", "to_y"}),
-    "upload": _TARGET | {"files"},
+    "upload": _TARGET | {"x", "y", "files"},
     "wait": frozenset({"until", "timeout", "seconds", "text", "text_gone"}),
     "repeat": frozenset({"steps", "times", "until"}),
     "dialog": frozenset({"accept", "text"}),
@@ -165,7 +164,9 @@ class Action:
                 return f"open {_cut(self.url or '', URL_SHOWN)}"
             case "press":
                 return f"press {self.key}" + (f" on {target}" if target else "")
-            case "click" | "hover" if not target:
+            case "type" if not target:
+                return "type at the focus"
+            case "click" | "hover" | "upload" if not target:
                 return f"{self.kind} at ({self.x:g}, {self.y:g})"
             case "drag":
                 start = target or f"({self.x:g}, {self.y:g})"
@@ -180,5 +181,6 @@ class Action:
             case "dialog":
                 return "dialog accept" if self.accept else "dialog dismiss"
             case "scroll" if not target:
-                return f"scroll by ({self.dx:g}, {self.dy:g})"
+                at = "" if self.x is None else f" at ({self.x:g}, {self.y:g})"
+                return f"scroll by ({self.dx:g}, {self.dy:g}){at}"
         return f"{self.kind} {target}" if target else self.kind

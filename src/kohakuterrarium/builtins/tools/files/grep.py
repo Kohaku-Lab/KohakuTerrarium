@@ -1,5 +1,6 @@
 """Regex search over text files with gitignore-aware traversal."""
 
+import asyncio
 import os
 import re
 from pathlib import Path
@@ -15,6 +16,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.encoding import encoding_of, shown
 from kohakuterrarium.utils.file.listing import fold_paths, shown_folder, shown_path
 from kohakuterrarium.utils.file.walk import iter_matching_files
 from kohakuterrarium.utils.logging import get_logger
@@ -24,6 +26,10 @@ aiofiles = deferred_module("aiofiles")
 logger = get_logger(__name__)
 
 _READ_BATCH_SIZE = 64 * 1024
+# Of longer lines only the part around the match is shown.
+_WHOLE_LINE = 500
+_BEFORE = 100
+_AROUND = 400
 
 
 @register_builtin("grep")
@@ -151,16 +157,15 @@ class GrepTool(BaseTool):
                 if not matches:
                     searched += f" below {shown_folder(base, folder)}"
 
-            output = "\n".join(lines)
-
             if hit_cap:
-                output += (
-                    f"\n\n(Showing {len(matches)} matches from "
+                last = (
+                    f"(Showing {len(matches)} matches from "
                     f"{searched}; more may exist. "
-                    "Narrow your pattern or glob to refine.)"
+                    "Narrow your pattern or glob, or set a larger limit.)"
                 )
             else:
-                output += f"\n\n({total_matches} matches in {searched})"
+                last = f"({total_matches} matches in {searched})"
+            output = "\n".join([*lines, "", last] if lines else [last])
 
             logger.debug(
                 "Grep search",
@@ -183,32 +188,49 @@ async def _search_single_file(
     remaining_limit: int,
 ) -> list[dict[str, Any]]:
     """Return line-oriented regex matches from one text file."""
-    matches: list[dict[str, Any]] = []
     if remaining_limit <= 0:
-        return matches
+        return []
     try:
-        display_path = shown_path(path, folder)
-        async with aiofiles.open(path, encoding="utf-8", errors="replace") as f:
-            line_num = 0
-            while lines := await f.readlines(_READ_BATCH_SIZE):
-                for line in lines:
-                    line_num += 1
-                    if not regex.search(line):
-                        continue
-
-                    content = line.rstrip()
-                    if len(content) > 2000:
-                        content = content[:2000] + " ... (truncated)"
-
-                    matches.append(
-                        {
-                            "file": display_path,
-                            "line": line_num,
-                            "content": content,
-                        }
-                    )
-                    if len(matches) >= remaining_limit:
-                        return matches
+        shown_as = shown_path(path, folder)
+        try:
+            lines = await _matching_lines(path, regex, remaining_limit, "utf-8-sig")
+        except UnicodeDecodeError:
+            codec = (await asyncio.to_thread(encoding_of, path)).codec
+            lines = await _matching_lines(path, regex, remaining_limit, codec)
+        return [{"file": shown_as, "line": n, "content": text} for n, text in lines]
     except Exception as e:
         logger.warning("Failed to search file for matches", error=str(e), exc_info=True)
-    return matches
+        return []
+
+
+async def _matching_lines(
+    path: Path, regex: re.Pattern[str], limit: int, codec: str
+) -> list[tuple[int, str]]:
+    """The first lines that match, with their numbers.
+
+    Raises ``UnicodeDecodeError`` when the file turns out to be no UTF-8.
+    """
+    found: list[tuple[int, str]] = []
+    errors = "strict" if codec == "utf-8-sig" else "surrogateescape"
+    async with aiofiles.open(path, encoding=codec, errors=errors) as file:
+        number = 0
+        while lines := await file.readlines(_READ_BATCH_SIZE):
+            if not number and "\0" in lines[0] and errors == "strict":
+                raise UnicodeDecodeError(codec, b"\0", 0, 1, "UTF-16")
+            for line in lines:
+                number += 1
+                if (match := regex.search(line)) is None:
+                    continue
+                found.append((number, _part_with(line.rstrip(), match.start())))
+                if len(found) >= limit:
+                    return found
+    return found
+
+
+def _part_with(line: str, at: int) -> str:
+    """``line``, or of a long one the part around ``at`` and how long it is."""
+    if len(line) <= _WHOLE_LINE:
+        return shown(line)
+    start = max(0, min(at - _BEFORE, len(line) - _AROUND))
+    part = shown(line[start : start + _AROUND])
+    return f"{'... ' if start else ''}{part} ... (line of {len(line)} characters)"

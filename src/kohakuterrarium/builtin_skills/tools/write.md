@@ -25,4 +25,5 @@ Writes `content` to `path`, creating parent directories as needed.
 
 ## Limits
 
-- Text only, written as UTF-8.
+- Text only. A new file is UTF-8 with the line endings given; an existing one keeps
+  its encoding, and its line endings unless the content has `\r\n` of its own.

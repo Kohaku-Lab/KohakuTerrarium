@@ -70,7 +70,7 @@ class TestEdits:
             ("x", "non-empty list"),
             (["x"], "must be an object"),
             ([{"find": ""}], "non-empty 'find'"),
-            ([{"find": "zzz", "replace": ""}], "not found"),
+            ([{"find": "zzz", "replace": ""}], "is not in the"),
             ([{"find": "p", "replace": "q"}], "matches 4 places"),
         ],
     )

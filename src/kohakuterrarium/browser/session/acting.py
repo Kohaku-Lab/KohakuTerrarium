@@ -47,6 +47,7 @@ from kohakuterrarium.browser.session.live import OVERTAKEN, TAKEN_OVER
 from kohakuterrarium.browser.session.navigation import endpoint_of
 from kohakuterrarium.browser.session.types import (
     LOST_CRASH,
+    NO_CONTENT,
     PAGE_TEXT_MAX_CHARS,
     BrowserResult,
     Op,
@@ -57,6 +58,10 @@ from kohakuterrarium.screen.control import USER
 
 if TYPE_CHECKING:
     from kohakuterrarium.browser.session.assembly import BrowserSession
+
+
+# A page of which this share of the lines is new is shown as a new one.
+MOSTLY_NEW = 0.5
 
 
 class ActContext:
@@ -312,7 +317,7 @@ class SessionActMixin:
                 except PageNavigatingError as exc:
                     line = f"Actions not run: {exc}."
                     return self._error_result(tab, op, line, "")
-            if op.overtaken:
+            if known is not None and (op.overtaken or known.doc_id == before.doc_id):
                 before = known
             refusal = OVERTAKEN if op.overtaken else ""
             ctx = ActContext(self, tab, files, seen, refusal)
@@ -463,16 +468,15 @@ class SessionActMixin:
             if isinstance(exc, DriverDisconnectedError):
                 raise
             return f"Could not read tab {active.id} yet; take a snapshot of it."
-        rendered, full = await self._page_view(obs, op)
+        rendered = await self._page_view(obs, op)
         self._remember(active, rendered.fingerprints, obs)
         return fmt.join_sections(
             self._header(active, obs.url),
             self._wrap(
                 fmt.join_sections(
                     self._title_line(active, obs.title),
-                    _now(f"Tab {active.id} now", full),
-                    rendered.text or _empty(full),
-                    fmt.format_truncation(rendered.cut_lines, rendered.cut_refs),
+                    f"Tab {active.id} now:",
+                    rendered.text or NO_CONTENT,
                 ),
                 active,
                 obs.origin,
@@ -489,8 +493,8 @@ class SessionActMixin:
     ) -> str:
         """A line diff, or the navigation line plus the page view after a new document.
 
-        A diff that was cut or shows fewer lines than it removed gives way to
-        the whole page when that fits ``PAGE_TEXT_MAX_CHARS``.
+        A diff that was cut, or that would name many parts that are gone, gives way
+        to the page when that fits ``PAGE_TEXT_MAX_CHARS`` or is mostly new.
         """
         if after is None:
             return ""
@@ -504,16 +508,11 @@ class SessionActMixin:
                     redact(before.title, tab),
                     redact(after.title, tab),
                 ) or (f"Reloaded: {self._line(after.url, fmt.LINE_URL, tab)}")
-            rendered, full = await self._page_view(after, op)
+            rendered = await self._page_view(after, op)
             self._remember(tab, rendered.fingerprints, after)
-            return fmt.join_sections(
-                nav,
-                _now("Page now", full),
-                rendered.text or _empty(full),
-                fmt.format_truncation(rendered.cut_lines, rendered.cut_refs),
-            )
-        diff = await asyncio.to_thread(fmt.diff_snapshots, before.nodes, after.nodes)
-        page = await self._page_instead(after, diff)
+            return fmt.join_sections(nav, "Page now:", rendered.text or NO_CONTENT)
+        diff = await asyncio.to_thread(fmt.diff_snapshots, before.shown, after.shown)
+        page = await self._page_instead(after, diff, op)
         self._remember(tab, (page or diff).fingerprints, after)
         nav = fmt.format_navigation(
             redact(before.url, tab),
@@ -527,27 +526,22 @@ class SessionActMixin:
                 f"Page changes: {diff.added} added, {diff.changed} changed{moved}, "
                 f"{diff.removed} lines removed. Page now:"
             )
-            return fmt.join_sections(nav, summary, page.text or _empty(True))
+            return fmt.join_sections(nav, summary, page.text or NO_CONTENT)
         return fmt.join_sections(nav, diff.text or "No change in the page snapshot.")
 
     async def _page_instead(
-        self, after: Observation, diff: fmt.SnapshotDiff
+        self, after: Observation, diff: fmt.SnapshotDiff, op: Op
     ) -> snap.Rendered | None:
-        """The whole page when ``diff`` hides more than it shows and the page fits."""
-        shown = len(diff.text.splitlines()) - 1
-        if not diff.text or not (diff.truncated or diff.removed > shown):
+        """The page when it says more than ``diff`` or the same in fewer characters."""
+        if not diff.text:
             return None
         limit = min(PAGE_TEXT_MAX_CHARS, self.options.snapshot_max_chars)
-        page = await self._render(after.nodes, max_chars=limit)
-        return None if page.cut_lines else page
-
-
-def _now(lead: str, full: bool) -> str:
-    return f"{lead}:" if full else f"{lead} (interactive elements):"
-
-
-def _empty(full: bool) -> str:
-    return "(no accessible content)" if full else "(no interactive elements)"
+        page = await self._render(after.shown, max_chars=limit)
+        if not page.cut_lines:
+            told = not diff.truncated and diff.gone <= fmt.GONE_SHOWN
+            return None if told and len(diff.text) <= len(page.text) else page
+        mostly_new = diff.truncated and diff.added > page.total_lines * MOSTLY_NEW
+        return await self._page_view(after, op) if mostly_new else None
 
 
 def _fail_done(report: BatchReport, index: int | None, reason: str) -> None:

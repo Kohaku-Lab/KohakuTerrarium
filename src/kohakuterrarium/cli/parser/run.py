@@ -1,7 +1,6 @@
 """Options of ``kt run``, the terminal doors, ``kt resume`` and ``kt attach``."""
 
 import argparse
-import math
 from typing import Any
 
 from kohakuterrarium.cli.parser.base import help_with
@@ -11,9 +10,6 @@ from kohakuterrarium.cli.select.args import (
     add_missing_images_arg,
 )
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
-
-# Seconds ``kt run --task`` waits while only background jobs are running.
-TASK_BACKGROUND_WAIT = math.inf
 
 
 def _wait_seconds(text: str) -> float:
@@ -121,11 +117,12 @@ def add_run(subparsers: Any) -> None:
     run_parser.add_argument(
         "--task-background-wait",
         type=_wait_seconds,
-        default=TASK_BACKGROUND_WAIT,
+        default=None,
         metavar="SECONDS",
         help=(
             "Give up when only background jobs have been running for this "
-            "long (default: no limit; 0 = exit after the first turn)."
+            "long (0 = exit after the first turn, inf = no limit). Default: "
+            "wait for all of them but servers without any work."
         ),
     )
     run_parser.add_argument(

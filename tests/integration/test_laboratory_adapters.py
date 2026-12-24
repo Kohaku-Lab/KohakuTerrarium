@@ -1262,11 +1262,14 @@ class TestWorkerSessionResume:
                 assert resumed.status_code == 200, resumed.text
                 return resumed.json()["session"]["session_id"]
 
+            async def listed():
+                rows = await http.get("/sessions?refresh=true&full_rescan=true")
+                return {row["agents"][0]: row for row in rows.json()["sessions"]}
+
             async def ends():
                 """Why each saved session does not run; None for one that does."""
-                rows = await http.get("/sessions?refresh=true&full_rescan=true")
                 found = {}
-                for row in rows.json()["sessions"]:
+                for row in (await listed()).values():
                     page = await http.get(f"/sessions/{row['name']}/history")
                     assert page.json()["stop_reason"] == row["stop_reason"], row
                     found[row["agents"][0]] = row["stop_reason"]
@@ -1314,9 +1317,10 @@ class TestWorkerSessionResume:
                     what="the end of the last one",
                 )
                 deadline = time.monotonic() + 20
-                while (now := await ends())["left"] == "coming":
+                while (await listed())["left"]["stop_reason"] == "coming":
                     assert time.monotonic() < deadline, "the last one stays away"
                     await asyncio.sleep(0.05)
+                now = await ends()
                 assert now == {**before, "left": None}
                 on = ("own", "here", "moved", "terminal")
                 assert [now[name] for name in on] == [None] * 4
@@ -2229,7 +2233,16 @@ class TestWorkerSessionResume:
             assert json.loads(sent)["held_for"] == "w3"
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
             assert json.loads(sent)["held_for"] == ["w3"]
+
+        def on_disk():
+            shelf = workers["w1"][2].shelf
+            return [
+                len(shelf.line(line).everything())
+                for line in ("direct", "channel", "output")
+            ]
+
         assert (await creature.run("finish a turn", timeout=5)).ok
+        await wait_until(lambda: on_disk() == [2, 2, 1])
         # Its process ends before the host has the last thing it recorded.
         with monkeypatch.context() as unsent:
             unsent.setattr(SessionEventTee, "_send_item", _never_sent)
@@ -2244,13 +2257,6 @@ class TestWorkerSessionResume:
         for name in ("w1", "w3"):
             await cluster.start_worker(name)
         await service.list_creatures()
-
-        def on_disk():
-            shelf = workers["w1"][2].shelf
-            return [
-                len(shelf.line(line).everything())
-                for line in ("direct", "channel", "output")
-            ]
 
         # Neither session runs yet, so nothing is given up.
         await asyncio.sleep(0.5)
@@ -3187,7 +3193,9 @@ class TestTerrariumBroadcastAdapter:
                 assert (gid, "chat") not in adapter._subs
 
                 # An unknown verb is rejected by name.
-                with pytest.raises(ServiceNotAvailableError, match="is too old for this"):
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
                     await call(host, "bogus", where)
             finally:
                 await peer_client.stop()

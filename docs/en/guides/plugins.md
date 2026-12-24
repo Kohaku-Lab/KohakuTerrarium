@@ -376,7 +376,7 @@ plugins do. Full reference:
 | `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
 | `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
 | `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
-| `goal` | plugin | `contribute_user_commands`, `get_prompt_content` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Goal](goal.md). |
+| `goal` | plugin | `contribute_user_commands`, `get_prompt_content` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
 | `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
 | `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
 
