@@ -1,7 +1,7 @@
 /**
  * What the shelf plays of the recorded sessions (`recordings.json`): the same steps in the same
  * order, without the ones a viewer does not need, and with shorter sentences.
- * An event is `[kind, who, what]`; a sentence is in English, Traditional and Simplified Chinese.
+ * An event is `[kind, who, what]`, and for a message also its words; a sentence is in English, Traditional and Simplified Chinese.
  */
 const swe = [
   ['me', ['Exports break on a comma in a name. Fix it?', '名稱裡有逗號，匯出就錯位。修一下？', '名称里有逗号，导出就错位。修一下？']],
@@ -66,23 +66,76 @@ const research = [
   ['off', 'root'],
 ]
 
-const adaptive = [
-  ['me', ['Translate the welcome note into Japanese and German.', '把歡迎詞翻成日文和德文。', '把欢迎词翻成日文和德文。']],
+const living = [
+  ['me', ['Write a care sheet for moss, with the facts checked.', '寫一張青苔的照顧說明，要有人查證。', '写一张青苔的照顾说明，要有人查证。']],
   ['on', 'root'],
-  ['say', 'root', ['Two languages, one worker. I will add one.', '兩種語言，只有一位。再加一位。', '两种语言，只有一位。再加一位。']],
-  ['add', 'german'],
-  ['send', 'root', 'tasks'],
+  ['say', 'root', ['One to write, one to check.', '一隻寫，一隻查。', '一只写，一只查。']],
+  ['add', 'writer'],
+  ['add', 'checker'],
+  ['link', 'writer', 'checker'],
+  ['open', 'root', 'remarks'],
+  ['direct', 'root', 'writer'],
   ['off', 'root'],
-  ['on', 'worker-1'],
-  ['on', 'german'],
-  ['say', 'worker-1', ['Japanese is done.', '日文好了。', '日文好了。']],
-  ['off', 'worker-1'],
-  ['say', 'german', ['German is done.', '德文好了。', '德文好了。']],
-  ['off', 'german'],
+  ['on', 'writer'],
+  ['say', 'writer', ['The sheet is written.', '說明寫好了。', '说明写好了。']],
+  ['off', 'writer'],
+  ['wire', 'writer', 'checker'],
+  ['on', 'checker'],
+  ['send', 'checker', 'remarks', ['Moss has no roots.', '青苔沒有根。', '青苔没有根。']],
+  ['off', 'checker'],
+  ['on', 'writer'],
+  ['wire', 'writer', 'checker'],
+  ['off', 'writer'],
+  ['on', 'checker'],
+  ['direct', 'checker', 'root', ['The facts are right now.', '現在內容都對了。', '现在内容都对了。']],
+  ['off', 'checker'],
   ['on', 'root'],
-  ['gone', 'german'],
-  ['say', 'root', ['Both are in `notes/`. The team is two again.', '兩份都在 `notes/`。團隊回到兩位。', '两份都在 `notes/`。团队回到两位。']],
+  ['gone', 'writer'],
+  ['gone', 'checker'],
+  ['close', 'root', 'remarks'],
+  ['say', 'root', ['It is ready. I let both go.', '寫好了，我讓兩隻都離開了。', '写好了，我让两只都离开了。']],
   ['off', 'root'],
+]
+
+const machine = [
+  ['me', ['The tests pass here. Do they pass on Linux?', '測試在這台都通過。在 Linux 上呢？', '测试在这台都通过。在 Linux 上呢？']],
+  ['on', 'root'],
+  ['say', 'root', ['`linux-box` can tell. I start a tester there.', '`linux-box` 知道。我在那台開一隻 tester。', '`linux-box` 知道。我在那台开一只 tester。']],
+  ['add', 'tester'],
+  ['on', 'tester'],
+  ['off', 'root'],
+  ['direct', 'tester', 'root', ['1 of 2 fails here.', '2 個裡有 1 個失敗。', '2 个里有 1 个失败。']],
+  ['off', 'tester'],
+  ['on', 'root'],
+  ['gone', 'tester'],
+  ['say', 'root', ['Linux tells capital letters apart: there is no `Prices.csv`, only `prices.csv`.', 'Linux 分大小寫：沒有 `Prices.csv`，只有 `prices.csv`。', 'Linux 区分大小写：没有 `Prices.csv`，只有 `prices.csv`。']],
+  ['off', 'root'],
+]
+
+const handed = [
+  ['me', ['Say on the shipping page that it is free over 100.', '在運送頁面寫上：超過 100 免運。', '在配送页面写上：超过 100 免运费。']],
+  ['on', 'writer'],
+  ['say', 'writer', ['The page says it.', '頁面寫上去了。', '页面写上去了。']],
+  ['off', 'writer'],
+  ['wire', 'writer', 'checker'],
+  ['on', 'checker'],
+  ['ask', 'checker', ["Put it on the shop's page?", '放上商店網頁？', '放上商店网页？']],
+  ['off', 'checker'],
+  ['me', ['Exactly 100 is free too.', '剛好 100 也免運。', '刚好 100 也免运费。'], 'checker'],
+  ['on', 'checker'],
+  ['send', 'checker', 'again'],
+  ['off', 'checker'],
+  ['on', 'writer'],
+  ['say', 'writer', ['It starts at 100 now.', '現在從 100 起算。', '现在从 100 起算。']],
+  ['off', 'writer'],
+  ['wire', 'writer', 'checker'],
+  ['on', 'checker'],
+  ['ask', 'checker', ["Put it on the shop's page?", '放上商店網頁？', '放上商店网页？']],
+  ['off', 'checker'],
+  ['me', ['Yes', '是', '是'], 'checker'],
+  ['on', 'checker'],
+  ['say', 'checker', ['The page is online.', '頁面上線了。', '页面上线了。']],
+  ['off', 'checker'],
 ]
 
 const watcher = [
@@ -98,7 +151,7 @@ const watcher = [
   ['off', 'general'],
 ]
 
-const PLAYED = { swe_team: swe, deep_research: research, adaptive_team: adaptive, watcher }
+const PLAYED = { swe_team: swe, deep_research: research, living_graph: living, another_machine: machine, hand_in: handed, watcher }
 const CODES = ['en', 'zh-TW', 'zh-CN']
 
 /** The replay of one recording in one language. */

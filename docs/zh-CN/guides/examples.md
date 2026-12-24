@@ -45,6 +45,9 @@ kt-ui examples/terrariums/<name>
 
 | 生态瓶 | 拓扑 | 生物 |
 |---|---|---|
+| `living_graph` | 会长大，也会缩小 | `root`，和它为工作生出的生物 |
+| `another_machine` | 跨两台电脑 | `root` 在这台，另一只在那台 |
+| `hand_in` | 循环，最后由你同意 | writer、checker |
 | `novel_terrarium` | 带回馈的管线 | brainstorm → planner → writer |
 | `code_review_team` | 带关卡的回圈 | developer、reviewer、tester |
 | `research_assistant` | 星状加协调者 | coordinator + searcher + analyst |

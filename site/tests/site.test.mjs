@@ -130,7 +130,10 @@ test('a package manager shows below its own product and system, folded, and not 
 
 test('every sentence of the story and of the replays stays long enough to read, and nothing else happens meanwhile', async () => {
   const onPage = async (name) => JSON.parse(pick(await read(name), /id="page-data">([\s\S]*?)<\/script>/))
-  const dataOf = async (code) => ({ ...(await onPage(`${code}.html`)), teams: (await onPage(`${code}/examples.html`)).teams })
+  const dataOf = async (code) => {
+    const [front, page] = [await onPage(`${code}.html`), await onPage(`${code}/examples.html`)]
+    return { ...front, teams: page.teams, words: { ...front.words, ...page.words } }
+  }
   const first = JSON.stringify(await dataOf('en'))
   globalThis.document = { getElementById: () => ({ textContent: first }), addEventListener() {} }
   const { pageData, t } = await import('../src/client/data.js')
@@ -179,7 +182,7 @@ test('every sentence of the story and of the replays stays long enough to read, 
 })
 
 test('a replay shows only what was recorded, in the recorded order', () => {
-  const step = ([kind, who, what]) => (['say', 'timer'].includes(kind) ? [kind, who] : [kind, who, what]).join(' ')
+  const step = ([kind, who, what]) => (['say', 'ask', 'timer'].includes(kind) ? [kind, who] : [kind, who, what]).join(' ')
   for (const [key, languages] of Object.entries(recordings)) {
     for (const [code, tape] of Object.entries(languages)) {
       const recorded = tape.map(([, ...event]) => step(event))
@@ -201,10 +204,15 @@ test('the examples can be read and started without a script, and the front page 
       const part = page.slice(page.indexOf(`<section class="example${solo ? ' solo' : ''}" id="${key}"`)).split('</section>')[0]
       assert.ok(part.includes(cmd) && part.includes(`href="${src}"`), key)
       assert.deepEqual([...part.matchAll(/<dt>([^<]+)/g)].map((match) => match[1]).sort(), (solo ? rows : who).map(({ id }) => id).sort(), key)
-      assert.doesNotMatch(part, /base_config|output_wiring|\.yaml/)
-      assert.ok(front.includes(`href="/${code}/examples#${key}"`), key)
+      if (src.includes('/examples/terrariums/')) {
+        const file = await fs.readFile(new URL(`../../examples/terrariums/${key}/terrarium.yaml`, import.meta.url), 'utf8')
+        const shown = pick(part, /<div class="recipe">.*?<code>(.*?)<\/code>/s).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
+        assert.ok(shown.startsWith('terrarium:') && file.endsWith(`\n${shown}\n`), key)
+      } else assert.doesNotMatch(part, /base_config|output_wiring|\.yaml/)
     }
-    assert.equal(page.split('<details class="said">').length - 1, 4)
+    const linked = [...front.matchAll(new RegExp(`href="/${code}/examples#([^"]+)"`, 'g'))].map((match) => match[1])
+    assert.ok(linked.length > 5 && linked.every((key) => key in teams), linked.join())
+    assert.equal(page.split('<details class="said">').length - 1, 6)
     assert.ok(page.includes(`href="/${code}/examples/session"`))
   }
 })

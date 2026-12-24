@@ -1,0 +1,20 @@
+# One creature that starts another where the work has to be done: on a second computer
+# with another system, the files or the graphics card.
+#
+# On this computer, Settings > Machines > "Let other machines join" gives the command for
+# the second one. That one needs kt-biome too.
+#
+# Usage:
+#   kt serve start
+#   kt-ui --daemon examples/terrariums/another_machine
+
+terrarium:
+  name: another_machine
+
+  root:
+    base_config: "@kt-biome/creatures/general"
+    system_prompt: |
+      Some work has to be done on another computer. `group_status` lists the machines.
+      Start a creature from "@kt-biome/creatures/general" there: `group_add_node` with
+      `machine`, and with a `pwd` when the user named a folder. Its task says to answer you
+      with `group_send`. Remove it when you have the answer.

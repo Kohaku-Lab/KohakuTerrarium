@@ -35,6 +35,9 @@ All but `novel_terrarium` need `kt install @kt-biome`.
 
 | Terrarium | Topology | Creatures |
 |-----------|----------|-----------|
+| living_graph | Grows and shrinks | root spawns what a job needs |
+| another_machine | Over two computers | root here, one creature on the other machine |
+| hand_in | Loop, then you | writer, checker, your yes |
 | novel_terrarium | Pipeline with feedback loop | brainstorm → planner → writer |
 | code_review_team | Loop with gate (review → approve/reject) | developer, reviewer, tester |
 | research_assistant | Star with coordinator | coordinator, searcher, analyst |

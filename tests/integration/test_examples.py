@@ -23,10 +23,13 @@ from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.packages.locations import write_link
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
+
+from tests.helpers.waiting import wait_until
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 CREATURES = sorted(path.parent for path in EXAMPLES.rglob("config.yaml"))
@@ -40,7 +43,7 @@ SERVICE = "team_web_service"
 
 # The creatures kt-biome ships; a base_config naming any other one is an error.
 BIOME_CREATURES = ("general", "researcher", "swe")
-BIOME_TOOLS = ("bash", "read", "write", "multi_edit", "glob", "grep", "info")
+BIOME_TOOLS = ("bash", "read", "write", "multi_edit", "glob", "grep", "info", "ask")
 
 
 # In place of kt-biome's team: one creature that takes tasks and reports results.
@@ -73,9 +76,20 @@ class _Model(ScriptedLLM):
             yield answer
 
 
-def _model(*answers) -> _Model:
+class _Member(_Model):
+    """One of a team: its next answer depends on all it got since the last one, results too."""
+
+    @staticmethod
+    def _last_user(messages):
+        new = itertools.takewhile(
+            lambda message: message["role"] != "assistant", reversed(messages)
+        )
+        return "\n".join(str(message.get("content")) for message in new)
+
+
+def _model(*answers, kind: type[_Model] = _Model) -> _Model:
     """Answers in order; a pair is given to the message with its first part in it."""
-    return _Model(
+    return kind(
         [
             (
                 answer
@@ -209,6 +223,80 @@ async def test_a_recipe_has_every_member_and_they_answer(folder):
         assert len(privileged) == (config.root is not None)
         for member in members:
             assert (await member.run("Hi", timeout=30)).text == "Hello."
+
+
+def _call(tool: str, **arguments) -> str:
+    return f"call:{tool} {json.dumps(arguments)}"
+
+
+async def test_a_living_graph_has_a_team_for_the_job_and_none_after_it(monkeypatch):
+    """root spawns two, a wire carries the work, the last one reports to root."""
+    base = "@kt-biome/creatures/general"
+    answers = [
+        ("moss", _call("group_add_node", config_path=base, name="writer")),
+        ('"name": "writer"', _call("group_add_node", config_path=base, name="checker")),
+        (
+            '"name": "checker"',
+            _call("group_wire", action="add", **{"from": "writer", "to": "checker"}),
+        ),
+        ("edge_id", _call("group_send", to="writer", message="Start.")),
+        ("Start.", "Moss drinks with its leaves."),
+        ("with its leaves", _call("group_send", to="root", message="It is right.")),
+        ("It is right.", _call("group_remove_node", creature_id="writer")),
+        ('"removed"', _call("group_remove_node", creature_id="checker")),
+        ('"removed"', "It is ready."),
+        "OK.",
+    ]
+    install_llm_seam(monkeypatch, lambda: _model(*answers, kind=_Member))
+    async with Terrarium() as engine:
+        await engine.apply_recipe(
+            EXAMPLES / "terrariums" / "living_graph", io="headless"
+        )
+        root = engine.get_creature("root")
+        largest = 0
+
+        def alone_again() -> bool:
+            nonlocal largest
+            largest = max(largest, len(engine.list_creatures()))
+            return largest == 3 and len(engine.list_creatures()) == 1
+
+        await root.run("A care sheet for moss, checked.", timeout=30)
+        await wait_until(alone_again)
+
+
+async def test_work_that_is_handed_in_goes_out_after_the_yes(tmp_path, monkeypatch):
+    """The work comes over the wire, a remark goes back on the channel, a yes ends it."""
+    asked = _call("ask", title="Put it online?", then=["echo online > sent.txt"])
+    answers = [
+        ("over 100", "Changed."),
+        ("Changed.", asked),
+        ("Exactly 100", _say("again", "Start at 100.")),
+        ("Start at 100.", "It starts at 100."),
+        ("It starts at 100.", asked),
+        ("without asking", _call("bash", command="echo online > sent.txt")),
+        "OK.",
+    ]
+    install_llm_seam(monkeypatch, lambda: _model(*answers, kind=_Member))
+    async with Terrarium() as engine:
+        await engine.apply_recipe(
+            EXAMPLES / "terrariums" / "hand_in", io="headless", pwd=str(tmp_path)
+        )
+        checker = engine.get_creature("checker")
+        desk = checker.agent.output_router.widgets.questions
+        await engine.get_creature("writer").run("Free shipping over 100.", timeout=30)
+
+        await wait_until(lambda: len(desk.open()) == 1)
+        [first] = desk.open()
+        remarks = [{"place": "shipping.md:3", "text": "Exactly 100 is free too."}]
+        desk.answer(UIReply(first.id, "submit", {"remarks": remarks}))
+        await wait_until(
+            lambda: [one.id for one in desk.open()] not in ([], [first.id])
+        )
+        assert not (tmp_path / "sent.txt").exists()
+
+        [second] = desk.open()
+        desk.answer(UIReply(second.id, "yes", {}))
+        await wait_until((tmp_path / "sent.txt").exists)
 
 
 async def test_the_conversational_creature_talks_until_its_input_ends(

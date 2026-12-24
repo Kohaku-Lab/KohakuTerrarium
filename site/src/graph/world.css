@@ -194,6 +194,22 @@ button.w-name {
   color: var(--kg-ink-amber);
 }
 
+.w-machines .machine {
+  fill: var(--kg-card);
+  stroke: var(--kg-line-strong);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.w-machine {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--kg-muted);
+  font: 500 13px/1.4 var(--kg-font-mono);
+  white-space: nowrap;
+}
+
 .w-group {
   position: absolute;
   top: 0;

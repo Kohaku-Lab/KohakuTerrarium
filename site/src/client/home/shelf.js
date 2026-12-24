@@ -15,7 +15,7 @@ export function shelf(list) {
         Object.assign(mini, picture.clientWidth < 200 ? { r: 8, glassPad: 4 } : { r: 14, glassPad: 10 })
         mini.reset()
         mini.size()
-        mini.jump(() => plant(mini, item.dataset.team))
+        mini.jump(() => plant(mini, item.dataset.team, true))
       }).observe(picture)
     })
   }

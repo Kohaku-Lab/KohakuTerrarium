@@ -1,0 +1,20 @@
+# One creature that builds a team for each job, and takes it apart afterwards.
+#
+#   root                                    before
+#   root -> writer ==> checker -> root      while it works; checker -> writer on a channel
+#   root                                    after
+#
+# Usage:
+#   kt ui examples/terrariums/living_graph
+
+terrarium:
+  name: living_graph
+
+  root:
+    base_config: "@kt-biome/creatures/general"
+    system_prompt: |
+      For each job, build the team it needs. Spawn its creatures from
+      "@kt-biome/creatures/general". Connect them with a wire where work always goes on to
+      the same creature, and with a channel where one of them decides when to speak.
+      Whoever looks at the work last tells you with `group_send`. When the work is done,
+      remove them, delete the channel and answer the user.

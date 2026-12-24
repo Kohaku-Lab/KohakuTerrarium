@@ -42,6 +42,7 @@ export class World {
     host.classList.add('world')
     this.svg = svg('svg', 'w-svg', host)
     this.svg.setAttribute('aria-hidden', 'true')
+    this.gMachines = svg('g', 'w-machines', this.svg)
     this.gGlass = svg('g', 'w-glass', this.svg)
     this.inside = `glass-${(worlds += 1)}`
     const clip = svg('clipPath', '', this.svg)
@@ -61,13 +62,14 @@ export class World {
   }
 
   reset() {
-    for (const g of [this.gGlass, this.gScene, this.gRim, this.gEdges, this.gBeads, this.gBodies]) g.replaceChildren()
+    for (const g of [this.gMachines, this.gGlass, this.gScene, this.gRim, this.gEdges, this.gBeads, this.gBodies]) g.replaceChildren()
     this.html.replaceChildren()
     this.nodes = new Map()
     this.water = this.level === null ? null : svg('path', 'water', this.gScene)
     this.edges = new Map()
     this.beads = []
     this.groups = new Map()
+    this.machines = []
     this.bubble = null
     this.time = 0
     this.still = false
@@ -84,6 +86,7 @@ export class World {
       if (n.kind !== 'creature') this.measure(n)
       this.aim(n)
     }
+    for (const m of this.machines) this.frame(m)
     this.fill()
     this.still = false
   }
@@ -208,6 +211,28 @@ export class World {
     n.x = src ? src.x : n.tx
     n.y = src ? src.y : n.ty
     this.still = false
+  }
+
+  /** A computer around the place `at`, with its name below it. */
+  machine(name, at) {
+    const g = svg('g', 'machine', this.gMachines)
+    const el = this.labels ? div('w-machine', this.html) : null
+    if (el) el.textContent = name
+    const m = { at, el, screen: svg('rect', '', g), foot: svg('path', '', g) }
+    this.machines.push(m)
+    this.frame(m)
+  }
+
+  frame({ at, el, screen, foot }) {
+    const [x, y] = [at[0] * this.w, at[1] * this.h]
+    const { r, glassPad, labels } = this
+    const half = labels ? Math.max(r + glassPad + 26, 84) : r + glassPad + 5
+    const top = y - r - glassPad - (labels ? 16 : 5)
+    const low = y + r + glassPad + (labels ? this.lines + 18 : 5)
+    const stand = labels ? 12 : 4
+    for (const [name, value] of Object.entries({ x: x - half, y: top, width: 2 * half, height: low - top, rx: labels ? 12 : 4 })) screen.setAttribute(name, value.toFixed(1))
+    foot.setAttribute('d', `M${x} ${low}v${stand}M${x - half * 0.36} ${low + stand}h${half * 0.72}`)
+    if (el) el.style.transform = `translate(${x.toFixed(0)}px,${(low + stand + 5).toFixed(0)}px) translate(-50%,0)`
   }
 
   move(id, at) {
@@ -500,8 +525,8 @@ export class World {
     if (g.tag.textContent !== text) g.tag.textContent = text
     const bottom = (p) => Math.max(p.ay, p.by) + p.r
     const low = Math.max(...prims.map(bottom))
-    /** Jars that stand over each other have their notes below their lowest part. */
-    const under = this.w < NARROW && this.groups.size > 1 ? prims.filter((p) => bottom(p) === low) : prims
+    /** Jars that stand over each other, or go from one computer to another, have their notes below their lowest part. */
+    const under = this.w < NARROW && (this.groups.size > 1 || this.machines.length) ? prims.filter((p) => bottom(p) === low) : prims
     const left = Math.min(...under.map((p) => Math.min(p.ax, p.bx) - p.r))
     const right = Math.max(...under.map((p) => Math.max(p.ax, p.bx) + p.r))
     const half = g.tag.offsetWidth / 2 + 8

@@ -45,6 +45,9 @@ kt-ui examples/terrariums/<name>
 
 | Terrarium | Topology | Creatures |
 |---|---|---|
+| `living_graph` | Grows and shrinks | `root`, and what it spawns for a job |
+| `another_machine` | Over two computers | `root` here, one creature on the other machine |
+| `hand_in` | Loop, then your yes | writer, checker |
 | `novel_terrarium` | Pipeline with feedback | brainstorm → planner → writer |
 | `code_review_team` | Loop with gate | developer, reviewer, tester |
 | `research_assistant` | Star with coordinator | coordinator + searcher + analyst |

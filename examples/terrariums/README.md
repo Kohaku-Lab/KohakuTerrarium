@@ -6,6 +6,9 @@ model and need the `kt-biome` package (`kt install @kt-biome`), except
 
 | Recipe | Pattern |
 | --- | --- |
+| `living_graph` | one creature spawns a team for each job, connects it and lets it go |
+| `another_machine` | one creature starts another on a second computer |
+| `hand_in` | writer and checker hand their work to you; it goes out after your yes |
 | `novel_terrarium` | brainstorm → planner → writer, a pipeline over channels; `run.py` starts it from Python |
 | `code_review_team` | developer, reviewer, tester: a loop with a gate |
 | `research_assistant` | a coordinator hands out searches and has the findings analysed |

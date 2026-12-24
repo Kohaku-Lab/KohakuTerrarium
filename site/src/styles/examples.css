@@ -80,6 +80,19 @@
   font-weight: 600;
 }
 
+.recipe {
+  grid-column: 1 / -1;
+}
+
+.recipe .line {
+  align-items: flex-start;
+}
+
+.recipe b {
+  color: var(--kg-ink-amber);
+  font-weight: 600;
+}
+
 /* A creature that works alone: its picture stands beside the words. */
 @media (min-width: 1000px) {
   .example.solo {

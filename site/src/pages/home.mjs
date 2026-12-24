@@ -51,8 +51,11 @@ ${install(t, code)}
 }
 
 /** The examples in short: each leads to its own place on their page. */
+/** The examples that the front page shows; all of them are on their own page. */
+const SHOWN = ['living_graph', 'another_machine', 'hand_in', 'swe_team', 'general', 'qq']
+
 function shelf(t, code) {
-  const items = Object.keys(teams).map((key) => `<li data-team="${key}"><h3><a href="/${code}/examples#${key}">${t(`shelf.${key}`)}</a></h3><p>${t(`shelf.${key}.p`)}</p></li>`)
+  const items = SHOWN.map((key) => `<li data-team="${key}"><h3><a href="/${code}/examples#${key}">${t(`shelf.${key}`)}</a></h3><p>${t(`shelf.${key}.p`)}</p></li>`)
   return `<section class="shelf" id="shelf" aria-labelledby="shelf-h"><h2 id="shelf-h">${t('shelf.h')}</h2><p class="lead">${t('shelf.p')}</p>
 <ul class="teams">${items.join('\n')}</ul><p class="onward"><a class="button main" href="/${code}/examples">${t('shelf.all')}</a></p></section>`
 }
@@ -94,8 +97,8 @@ const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next
 export function home({ code, asset }) {
   const t = wordsFor(code)
   const known = {
-    words: wordList(code, ['state', 'group', 'you', 'scene', 'say', 'toy', 'birth', 'play']),
-    teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows }]) => [key, { who, rows }])),
+    words: wordList(code, ['here', 'state', 'group', 'you', 'scene', 'say', 'toy', 'birth', 'play']),
+    teams: Object.fromEntries(SHOWN.map((key) => [key, { who: teams[key].who, rows: teams[key].rows, machines: teams[key].machines }])),
     looks: looksOf(asset, EVERY),
   }
   const html = `<div class="site front">${hero(t, code, asset)}${shelf(t, code)}${views(t, code, asset)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
