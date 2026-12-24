@@ -925,6 +925,9 @@ class PackageUI:
         return {"bots": await context.node.call("bots")}
 ```
 
+A page of a package says in one line above it when `framework` in `kohaku.yaml` does not
+name the running version of KohakuTerrarium, and how to update. It works all the same.
+
 - A function takes the engine first, then keyword arguments. Arguments and
   answers are JSON data. Only public functions that the module itself defines
   can be called; an unknown name is a `NotFoundError`.
