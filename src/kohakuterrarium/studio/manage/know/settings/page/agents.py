@@ -79,10 +79,11 @@ def _all_modules(here: Here) -> list[str]:
 
 def _computer(here: Here) -> str:
     chosen = computer.load_settings()
+    browser = f"browser {on_off(chosen.browser)}"
     if not chosen.places:
-        return "no place chosen, so no creature has a screen"
+        return f"{browser}; no place chosen, so no creature has a screen"
     return (
-        f"{', '.join(chosen.places)}; new desktops: network {on_off(chosen.network)}, "
+        f"{browser}; {', '.join(chosen.places)}; new desktops: network {on_off(chosen.network)}, "
         f"folder of the project {on_off(chosen.project_folder)}"
     )
 
@@ -90,7 +91,13 @@ def _computer(here: Here) -> str:
 async def _places(here: Here) -> list[str]:
     service = here.service
     found = await service.node_call("computer.settings", {}, node=service.node_id)
-    lines = []
+    browser = await service.node_call("browser.settings", {}, node=service.node_id)
+    program = browser["program"]
+    lines = [
+        f"browser: {on_off(browser['open'])}, {program['status']}, "
+        f"uses {program['uses'] or 'none'}, "
+        f"logins to websites: {'kept' if browser['logins']['used'] else 'none'}"
+    ]
     for place in found["known"]:
         chosen = "chosen" if place["chosen"] else "not chosen"
         detail = f" ({place['detail']})" if place["detail"] else ""
@@ -160,13 +167,23 @@ ENTRIES = (
     setting(
         "computer",
         "computer-places",
-        "Where creatures work with mouse and keyboard at a screen of their own, and "
-        "what a new desktop reaches.",
+        "Whether creatures have a browser, where they work with mouse and keyboard at a "
+        "screen of their own, and what a new desktop reaches.",
         _computer,
         "computer-use",
         more=_places,
-        words=("desktop", "mouse", "docker", "wsl", "computer use"),
-        cards=("computer-new", "computer-desks"),
+        words=(
+            "browser",
+            "chromium",
+            "website",
+            "desktop",
+            "mouse",
+            "docker",
+            "wsl",
+            "second seat",
+            "computer use",
+        ),
+        cards=("computer-browser", "computer-new", "computer-desks"),
         write=system.COMPUTER,
     ),
 )

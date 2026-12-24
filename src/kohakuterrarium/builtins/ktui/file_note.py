@@ -3,13 +3,29 @@
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.session.file_note import ANSWER_AGAIN, away_times, other_branch
+from kohakuterrarium.session.file_note import (
+    ANSWER_AGAIN,
+    CUT_OFF,
+    PICTURE_LEFT_OUT,
+    away_times,
+    other_branch,
+)
 
+_QUIET = (CUT_OFF, PICTURE_LEFT_OUT)
 ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
 
 
+LEFT_OUT = (
+    "{service} refused {n} picture, so the creature goes on without it.",
+    "{service} refused {n} pictures, so the creature goes on without them.",
+)
+LEFT_OUT_BY = (
+    "{service} refused {n} picture, so the sub-agent {agent} goes on without it.",
+    "{service} refused {n} pictures, so the sub-agent {agent} goes on without them.",
+)
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
@@ -37,6 +53,16 @@ def _answering(note: Mapping[str, Any]) -> Iterator[str]:
     yield say("{command} answers again here.", command=ANSWER_AGAIN)
 
 
+def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
+    service, reason = note["service"], note.get("said")
+    if agent := note.get("subagent"):
+        yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
+    else:
+        yield many(note["count"], *LEFT_OUT, service=service)
+    if reason:
+        yield say("{service} said: {said}", service=service, said=reason)
+
+
 def file_note_line(note: Mapping[str, Any]) -> str:
     """What a ``file_note`` says, as the web page says it."""
     match note.get("kind"):
@@ -52,6 +78,16 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [" ".join(_away(note))]
         case "answering":
             said = [" ".join(_answering(note))]
+        case "goes_on_here":
+            said = [
+                say(
+                    "This session was on {machine} and goes on here now. What is still "
+                    "done on {machine} comes in as a branch once it is connected again. "
+                    "To work with it on {machine}, open it in the app or on the page of "
+                    "KT.",
+                    machine=note["machine"],
+                )
+            ]
         case "damaged" if note.get("from_old"):
             said = [
                 say(
@@ -91,6 +127,14 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     error=note.get("error") or "",
                 )
             ]
+        case "picture_left_out":
+            said = [" ".join(_left_out(note))]
+        case "mcp_missing":
+            line = "This creature works without the MCP server “{server}”."
+            said = [
+                say(line, server=note["server"]),
+                said_service_error(note["error"]),
+            ]
         case _:
             parts = [
                 many(note[key], *words)
@@ -106,3 +150,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
     if note.get("file"):
         said.append(say("Untouched file: {file}", file=note["file"]))
     return "\n".join(said)
+
+
+def note_tone(note: Mapping[str, Any]) -> str:
+    """How loud the line of a ``file_note`` is."""
+    return "muted" if note.get("kind") in _QUIET else "attention"

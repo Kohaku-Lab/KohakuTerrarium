@@ -16,6 +16,7 @@ from kohakuterrarium.computer.steps.reading import (
     NotReadError,
     find_text,
 )
+from kohakuterrarium.screen.steps import Steps
 
 WAIT_S = 15.0
 CHECK_S = 2.0
@@ -66,13 +67,20 @@ class StepRun:
     """
 
     def __init__(
-        self, screen: Screen, *, on_new_window: str, gate: Gate, tell: Tell = NOBODY
+        self,
+        screen: Screen,
+        *,
+        on_new_window: str,
+        gate: Gate,
+        tell: Tell = NOBODY,
+        shown: Steps | None = None,
     ) -> None:
         self._screen = screen
         self._doer = Doer(screen, tell, gate)
         self._judge = Judge(screen)
         self._stops_at_windows = on_new_window == STOP
         self._gate = gate
+        self._shown = shown or Steps()
         self._known: dict[str, str] = {}
         self._remembers = False
         self._before_first: Callable[[dict[str, Any]], Awaitable[None]] | None = None
@@ -118,6 +126,8 @@ class StepRun:
             where = f"{path}{index + 1}"
             self.report.stopped_at = where
             self._gate()
+            if "steps" not in step:
+                self._shown.begin(**_told(step))
             if KINDS[step["do"]].acts:
                 await self._ask_first(step)
                 if self._remembers and "steps" not in step:
@@ -167,6 +177,9 @@ class StepRun:
                 await self._screen.perform(await self._at_text(step))
             case "run":
                 self._note_script(await self._doer.perform(step) or {}, where)
+            case "open":
+                said = await self._doer.perform(step) or {}
+                self.report.notes.append(f"{where} open: {said.get('text', '')}")
             case _:
                 await self._doer.perform(step)
 
@@ -225,8 +238,8 @@ class StepRun:
     async def _look_for_windows(
         self, step: dict[str, Any], where: str, following: dict[str, Any] | None
     ) -> None:
-        if not KINDS[step["do"]].acts or "steps" in step:
-            # what a wait or check was about is no surprise any more
+        if not KINDS[step["do"]].acts or "steps" in step or step["do"] == "open":
+            # what a wait or check was about, or was opened, is no surprise any more
             self._known.update(await self._windows())
             return
         await asyncio.sleep(WINDOW_MOMENT_S)
@@ -251,3 +264,18 @@ def _uses(steps: list[dict[str, Any]], condition: str) -> bool:
         if _uses(step.get("steps", []), condition):
             return True
     return False
+
+
+def _told(step: dict[str, Any]) -> dict[str, Any]:
+    """The step for the user who watches; of what is typed only the length."""
+    match step["do"]:
+        case "type":
+            return {"kind": "type", "length": len(step["text"])}
+        case "key":
+            # single characters may be typed text too
+            plain = len(step["keys"]) == 1
+            return {"kind": "key", "target": "" if plain else step["keys"]}
+        case "run":
+            return {"kind": "run", "target": step.get("language", "")}
+        case kind:
+            return {"kind": kind, "target": step.get("text", "")}

@@ -54,9 +54,10 @@ It helps you connect a model and opens your first session.
 
 Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own: `.exe` or `.msi`, `.dmg`, `.AppImage`, `.deb` or `.rpm`.
 
-For your own Python, 3.12 or newer:
+For your own Python, 3.12 or newer, in a virtual environment:
 
 ```bash
+python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
 kt setup                  # connects a model
 kt install @kt-biome      # the creatures used below

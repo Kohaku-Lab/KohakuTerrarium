@@ -15,7 +15,9 @@ from kohakuterrarium.llm.codex.format import (
     fix_tool_call_pairing,
     to_responses_input,
 )
-from kohakuterrarium.llm.openai.sanitize import strip_kt_extras, strip_surrogates
+from kohakuterrarium.llm.openai.sanitize import strip_kt_extras
+from kohakuterrarium.llm.responses.messages import host_takes_phases
+from kohakuterrarium.llm.responses.models import model_caches_only_input
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
@@ -35,8 +37,10 @@ def build_ws_request(
     extra_body: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Build the ``response.create`` base body and the full input item list."""
-    instructions, input_messages = extract_instructions(strip_kt_extras(messages))
     model = kwargs.get("model", provider.config.model)
+    instructions, input_messages = "", strip_kt_extras(messages)
+    if not model_caches_only_input(model):
+        instructions, input_messages = extract_instructions(input_messages)
     merged_extra = (
         extra_body
         if extra_body is not None
@@ -46,6 +50,7 @@ def build_ws_request(
         input_messages,
         model=model,
         replay_reasoning=merged_extra.get("responses_reasoning_replay"),
+        phases=host_takes_phases(provider.base_url),
     )
 
     event: dict[str, Any] = {
@@ -105,6 +110,7 @@ def record_ws_assistant_echo(
         strip_kt_extras([assistant]),
         model=kwargs.get("model", provider.config.model),
         replay_reasoning=kwargs["extra_body"].get("responses_reasoning_replay"),
+        phases=bool(kwargs.get("phases")),
     )
     session.record_assistant_echo(items)
 
@@ -158,9 +164,8 @@ async def stream_ws_turn(
                 await progress.consume(event)
                 etype = getattr(event, "type", "")
                 if etype == "response.output_text.delta":
-                    piece = strip_surrogates(event.delta)
+                    piece = reasoning.consume_output_text(event)
                     output_text.append(piece)
-                    reasoning.consume_output_text(piece)
                     if piece:
                         recovery.delivered = True
                     yield piece
@@ -192,5 +197,9 @@ async def stream_ws_turn(
         session,
         provider,
         "".join(output_text),
-        {"model": model, "extra_body": extra_body},
+        {
+            "model": model,
+            "extra_body": extra_body,
+            "phases": host_takes_phases(provider.base_url),
+        },
     )

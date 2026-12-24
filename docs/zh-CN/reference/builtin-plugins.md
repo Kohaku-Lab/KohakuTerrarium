@@ -58,9 +58,7 @@ plugins:
 | `profile` | enum | `PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL` | `WORKSPACE` | 能力配置文件。 |
 | `fs_read` / `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | 来自 profile | 文件读 / 写范围覆盖。 |
 | `network` | enum | `default` / `deny` / `allow` | 来自 profile | 网络访问覆盖。 |
-| `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | 来自 profile | 子进程能力等级。 |
-| `env` | enum | `default` / `filtered` / `inherit` | 来自 profile | 子进程环境变量处理。 |
-| `tmp` | enum | `default` / `private` / `shared` | 来自 profile | 暂存目录隔离。 |
+| `syscall` | enum | `default` / `pure` / `fs` / `shell` | 来自 profile | 可以运行哪些命令：`pure` = 一律不行，`fs` = `fs_write=deny` 时不行，`shell` = 一律可以。 |
 | `fs_deny` | list[str] | 路径 | `[]` | 在内置列表之外再拒绝的路径（支持环境变量展开）。 |
 | `network_allowlist` | list[str] | 主机名 | `[]` | `network=allow` 时的允许列表。空列表 = 网络允许时全允许。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子进程的核心写入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支持时启用，`require`＝不支持时拒绝启动，`off`＝只做规则检查。 |
@@ -71,13 +69,13 @@ plugins:
 
 ### 各配置文件的内容
 
-| Profile     | fs_read | fs_write   | network | syscall | env      |
-|-------------|---------|------------|---------|---------|----------|
-| `PURE`      | deny    | deny       | deny    | pure    | filtered |
-| `READ_ONLY` | broad   | deny       | deny    | fs      | filtered |
-| `WORKSPACE` | broad   | workspace  | allow   | fs      | filtered |
-| `NETWORK`   | deny    | deny       | allow   | pure    | filtered |
-| `SHELL`     | broad   | workspace  | allow   | shell   | filtered |
+| Profile     | fs_read | fs_write   | network | syscall |
+|-------------|---------|------------|---------|---------|
+| `PURE`      | deny    | deny       | deny    | pure    |
+| `READ_ONLY` | broad   | deny       | deny    | fs      |
+| `WORKSPACE` | broad   | workspace  | allow   | fs      |
+| `NETWORK`   | deny    | deny       | allow   | pure    |
+| `SHELL`     | broad   | workspace  | allow   | shell   |
 
 ### 行为
 
@@ -101,7 +99,7 @@ plugins:
   | `image_gen` | `chatgpt.com`，或 Codex 后端自己的 `base_url` 主机 |
   | `grok_image_gen`、`video_gen` | `api.x.ai`（结果从 xAI 自己的主机下载） |
 
-  `web_fetch` 也会检查每一次重新导向；它的浏览器（`crawl4ai`）在过滤代理之后
+  `web_fetch` 也会检查每一次重新导向；它的浏览器在过滤代理之后
   运行，因此脚本与嵌入文件同样遵守政策。DuckDuckGo 搜索只有在其他搜索引擎的
   主机也列出时才会询问它们。
 - **网络政策服务**：启用时插件也通过 `runtime_services()` 发布
@@ -141,12 +139,12 @@ plugins:
   父 agent 的 sandbox 检查。一般子代理的工具 context 由父 agent 创建，
   所以它的调用带着父 agent 的服务，而它的 hook 只经过它自己的插件；设置
   在子代理本身的 sandbox 会管制这些 hook，但不会把服务发布给它的工具。
-- **子进程闸门**：插件通过 `runtime_services()` 发布 `subprocess_runner` 服务。需要启动子进程的工具（`bash` 等）从 `ToolContext.runtime_services` 取用。交给 `asyncio.create_subprocess_exec` 之前，runner 会拒绝：`syscall=pure` 时的一切启动、`syscall=fs` 且 `fs_write=deny` 时的一切启动，以及 `network=deny` 时含有网址或启动已知网络程序（`curl`、`git`、`pip`、`python`……）的命令。
-- **核心层的写入限制**（macOS 与 Linux）：runner 启动每个命令时，让系统核心限制它与它启动的所有进程，不论它们做什么。调用 `shutil.rmtree(os.environ["HOME"])` 的脚本会得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允许写入工作目录、系统暂存目录、用户缓存（`~/.cache`、`~/Library/Caches`、`~/.npm`）与 `/dev`；`deny` 只允许 `/dev`；`broad` 全部允许。之后 `fs_deny` 的路径变成不可写，它们上层的目录条目也一样，所以无法靠改名上层目录把被拒绝的路径移走。`fs_write_allow` 的条目重新可写，所以 `~/.ssh/sockets`（ssh 连接共享）或 `~/.config/gcloud` 这种小范围的例外，在上层被拒绝时仍然有效。`fs_write=workspace` 时，`write` / `edit` 的检查接受相同的目录。
+- **子进程闸门**：插件通过 `runtime_services()` 发布 `subprocess_runner` 服务。需要启动子进程的工具（`bash` 等）从 `ToolContext.runtime_services` 取用。交给 `asyncio.create_subprocess_exec` 之前，runner 会拒绝：`syscall=pure` 时的一切启动、`syscall=fs` 且 `fs_write=deny` 时的一切启动，以及 `network=deny` 时含有网址或启动已知网络程序（`curl`、`git`、`pip`、`python`……）的命令。命令在生物文件夹以外的地方运行时，工具会传入 `workspace=<生物的文件夹>`：不论命令在哪里运行，可写范围都属于那个文件夹。
+- **核心层的写入限制**（macOS 与 Linux）：runner 启动每个命令时，让系统核心限制它与它启动的所有进程，不论它们做什么。调用 `shutil.rmtree(os.environ["HOME"])` 的脚本会得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允许写入生物的工作目录、系统暂存目录、用户缓存（`~/.cache`、`~/Library/Caches`、`~/.npm`）与 `/dev`；`deny` 只允许 `/dev`；`broad` 全部允许。之后 `fs_deny` 的路径变成不可写，它们上层的目录条目也一样，所以无法靠改名上层目录把被拒绝的路径移走。`fs_write_allow` 的条目重新可写，所以 `~/.ssh/sockets`（ssh 连接共享）或 `~/.config/gcloud` 这种小范围的例外，在上层被拒绝时仍然有效。`fs_write=workspace` 时，`write` / `edit` 的检查接受相同的目录。
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 配置文件运行命令。会在沙箱外运行工作的启动器（`open`、`osascript`、`launchctl` 与 LaunchServices / Apple Events 服务）会被拒绝；连到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）与 iTerm2 控制 socket 的连接也一样，因为它们会运行不受限制的命令。这是一份拒绝列表：其他本机 unix socket 仍连得到，因为默认全部拒绝也会切断 DNS（`mDNSResponder`）与 `ssh-agent`。
   - **Linux** 使用 Landlock（核心 5.13 以上并启用 Landlock，Ubuntu、Debian、Fedora 与 Arch 的现行核心都是；不需要 root 或额外包），由一个在命令之前启动的小程序套用。Landlock 只能授予权限，所以可写目录里的 `fs_deny` 路径，是改为授予它旁边的条目来排除的。因此，被拒绝路径的上层目录里不能直接创建新的东西（`fs_write=broad` 加上默认的拒绝列表时，这包括家目录本身），而且可写目录与 `fs_write_allow` 的路径在命令启动时必须存在。命令带着 `no_new_privs` 运行，所以 `sudo` 等 setuid 程序无法取得权限。`truncate(2)` 从核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目录的改名或链接一律被拒绝。Landlock 不管 metadata，所以对用户拥有的文件仍可运行 `chmod`、`chown` 与修改扩展属性（内容与目录条目仍受保护）。Linux 上不拒绝启动器与控制 socket：命令仍能通过 socket 使用 `systemd-run --user`、Docker 或 tmux。
 
-  核心不限制读取与网络，所以密钥仍读得到。`env` 选项会被记录，但不会删除变量，所以服务器环境里的 API 密钥每个命令都看得到。这项限制针对意外的损害（弄错目标的 `rmtree`、不该有的 `open`）；它不是防止程序刻意逃脱的边界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登录一次。那样启动的工作不受限制；不可信任的程序请用另一个用户或在虚拟机里运行。共享的 `/tmp` 仍可写，所以生物仍可能损坏其他进程放在那里的暂存文件；在工作区里创建的硬链接也能用来写入原文件。代理连得到本机 API，所以请设置 `locked: true`，让它无法关掉沙箱。命令在自己的进程分组里运行，超时或取消会结束整棵进程树。其他平台（Windows）在 `auto` 下不受限制地运行；要改成拒绝，用 `require`。
+  核心不限制读取与网络，所以密钥仍读得到。命令会得到服务器的全部环境变量（包括 API 密钥）与系统的临时目录。这项限制针对意外的损害（弄错目标的 `rmtree`、不该有的 `open`）；它不是防止程序刻意逃脱的边界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登录一次。那样启动的工作不受限制；不可信任的程序请用另一个用户或在虚拟机里运行。共享的 `/tmp` 仍可写，所以生物仍可能损坏其他进程放在那里的暂存文件；在工作区里创建的硬链接也能用来写入原文件。代理连得到本机 API，所以请设置 `locked: true`，让它无法关掉沙箱。命令在自己的进程分组里运行，超时或取消会结束整棵进程树。其他平台（Windows）在 `auto` 下不受限制地运行；要改成拒绝，用 `require`。
 - **`backend=audit`**：违规会通过 agent logger 记录而不抛出。适合
   在新 workload 上做第一轮发现。
 - **热重设**：调用插件的 `refresh_options()` 会重建内部能力结构；
@@ -258,7 +256,7 @@ plugins:
   达到上限；用户拒绝多个不同的请求则不会结束回合。任何成功的调用、每个新回合都会把
   全部计数归零；运行了但失败的调用不会。
 - **结束回合**：达到 `repeat_refusals` 时不再请求模型。用户会看到
-  `Stopped: the same call was refused 10 times (bash)`，`agent.run()` 返回
+  `Stopped: the same call was refused 10 times (bash): ` 和拒绝的原因，`agent.run()` 返回
   `status == "stopped"` 的结果，agent 等待下一个输入。模型会连同该输入一起读到被拒绝的
   结果。子代理会结束该次运行，父 agent 会读到原因。`/persistent` 会暂停到用户的
   下一条消息。
@@ -373,12 +371,13 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 
 `pre_tool_execute` 在设置的 `surface` 上发出可交互的 `confirm` 输出
 事件，然后等待回复。内容写明工具（`tool`）、提问的子代理（`subagent`，生物本身时为空）、运行的文件夹（`cwd`）与每一个
-参数：`detail` 是文字，`args` 是 `{name, value}` 的列表。看不见的字符与控制
+参数：`detail` 是文字，`args` 是 `{name, value}` 的列表；值是对象列表时
+（例如 `multi_edit` 的 `edits`）另有 `items`，每个对象各一份同样的列表。看不见的字符与控制
 字符会写成跳脱序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Allow everything, never ask again」）。
-`allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样。
+`allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样，它们已经在问的也会放行。
 `never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有响应、bus 错误）都会抛 `PluginBlockError`，让 agent
 把它当成普通工具失败处理。
@@ -439,12 +438,12 @@ plugins:
 
 ## `ui.declarative`
 
-行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、标签页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
+行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、标签页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup/`。
 
 ### 行为
 
 - 连着的客户端报告 `kt.ui` 时（发送 `client_hello` 后的网页界面、Rich CLI 与 TUI），插件在 `## Presenting your answer` 加入行内组件的部分：各组件何时使用、写法、常用组件的属性与一个示例。较少用的组件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名称；`info("ui:<name>")` 返回它们的属性与示例。模型不能调用 `info` 时，每个组件都会完整写出。无头的生物不会得到这个部分。
-- 无法转换或验证的块会画成错误框；下一次模型请求带一条注记，写明是哪个块与它的错误，并附上错误提到的每个组件的属性（与一个示例）。
+- 块的读法很宽容，一个错误只影响它所在的部分（见[块可以怎么写](../guides/chat-widgets.md#块可以怎么写)）。有部分没有送达用户，或块没有 `</ui>` 时，下一次模型请求会带一条注记说明，并附上相关组件的属性（与一个示例）。
 - 按钮或表单的 `send` 会把文字作为用户的下一条消息发送。
 
 这个插件没有选项（旧的 `default_surface` 选项会被接受并忽略）。见[聊天小工具指南](../guides/chat-widgets.md#行内-ui)。
@@ -501,7 +500,7 @@ plugins:
 
 | 选项 | 默认 | 说明 |
 | --- | --- | --- |
-| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`。空的就用设置里的。 |
+| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`。空的就用设置里的。 |
 
 slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生物的桌面重新开始，
 `/computer delete <id>` 删除一个。请见[指南](../guides/computer-use.md)。
@@ -512,7 +511,8 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
 `browser_snapshot`、`browser_act`、`browser_screenshot`、`browser_tabs`、
 `browser_eval`；见[内置项目](builtins.md#browser)）。插件提供这些工具、拥有浏览器
 会话（与生物的子代理共享），并在生物停止、插件卸载或在运行时间被停用时关闭它。
-需要 `browser-use` extra 与 `playwright install chromium`。
+所有生物都有这个插件，在**设置 > 电脑和浏览器**开启浏览器后才看得到；见
+[浏览器](../guides/browser.md#开启)。
 实现：`src/kohakuterrarium/builtins/plugins/browser/plugin.py`；运行时在
 `src/kohakuterrarium/browser/`。
 
@@ -520,11 +520,13 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
 
 | Option | 类型 | 默认 | 用途 |
 |--------|------|------|------|
+| `use` | enum | `settings` | `settings`、`on` 或 `off`：这只生物有没有浏览器。 |
+| `fresh` | bool | false | 使用自己的浏览器，每次启动都是空的，没有保留的登录。 |
 | `headless` | bool | true | 不开窗口运行。 |
 | `channel` | str | null | 已安装的浏览器 channel，例如 `chrome` 或 `msedge`。 |
 | `executable_path` | str | null | Chromium 系浏览器的路径。 |
 | `viewport` | `"WxH"` / `[w, h]` | `1280x800` | 页面尺寸（CSS 像素；宽 320–7680，高 200–4320）。 |
-| `profile_dir` | str | null | 持久化配置文件目录；null = 每次启动用完即丢的配置文件。 |
+| `profile_dir` | str | null | 只给这只生物用的 profile 目录；null = 共用、会保留的那一份。 |
 | `allow_hosts` | list[str] | `[]` | 非空时，页面只能连到这些主机。样式：`host`、`*.host`、`host:port`、`[v6]:port`。 |
 | `block_hosts` | list[str] | `[]` | 页面永远不能连到的主机；最先检查。这里的 IP 地址也会挡下解析到它的主机名称。 |
 | `allow_loopback` | bool | true | 允许 loopback 地址（本机开发服务器）。 |

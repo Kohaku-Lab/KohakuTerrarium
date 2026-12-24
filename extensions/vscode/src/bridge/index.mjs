@@ -15,6 +15,8 @@ const channel = createChannel(acquireVsCodeApi())
 const told = JSON.parse(document.getElementById('kt-editor').textContent)
 const onUnknownRoute = (version) => window.dispatchEvent(new CustomEvent('kt:unknown-route', { detail: { version } }))
 
+// VS Code's own look of a view (font, links, pictures, scroll bars); the page has its own.
+document.getElementById('_defaultStyles')?.remove()
 // The page finds its place in the address, which in a webview is one of VS Code.
 history.replaceState(null, '', '/')
 const read = window.fetch.bind(window)

@@ -1,5 +1,5 @@
 {
-  "about": "kt.ui inline markup v1 conformance (plans/chat-widgets/08-inline-ui.md). 'split' cases: message text -> segments; a ui segment carries its source and whether it was closed. 'convert' cases: one block source -> kt.ui spec (compared as JSON; numbers compare by value), or 'error' whose text must contain the given fragment. Python and JS must both pass every case.",
+  "about": "kt.ui inline markup v1. 'split' cases: message text -> segments; a ui segment carries its source and whether it was closed. 'convert' cases: one block source -> kt.ui spec (compared as JSON; numbers compare by value) and, for the backend, 'lost': what the creature is told did not reach the reader. Python and JS must both pass every case.",
   "split": [
     {
       "name": "markdown around one block",
@@ -57,49 +57,118 @@
         {"kind": "ui", "source": "<ui><text>a \"</ui>\" b</text></ui>", "closed": true}
       ]
     },
-    {"name": "</ui> inside an html element does not close the block", "text": "See:\n<ui><html><p>a </ui> b</p></html></ui>\nafter", "segments": [{"kind": "markdown", "text": "See:\n"}, {"kind": "ui", "source": "<ui><html><p>a </ui> b</p></html></ui>", "closed": true}, {"kind": "markdown", "text": "\nafter"}]},
+    {
+      "name": "</ui> inside an html element does not close the block",
+      "text": "See:\n<ui><html><p>a </ui> b</p></html></ui>\nafter",
+      "segments": [
+        {"kind": "markdown", "text": "See:\n"},
+        {"kind": "ui", "source": "<ui><html><p>a </ui> b</p></html></ui>", "closed": true},
+        {"kind": "markdown", "text": "\nafter"}
+      ]
+    },
     {
       "name": "bare components outside <ui> become one implicit block",
       "text": "Pick:\n\n<callout tone=\"info\">Note</callout>\n\n<button send=\"a\">A</button>\n<button send=\"b\">B</button>\ntail",
       "segments": [
-        {
-          "kind": "markdown",
-          "text": "Pick:\n\n"
-        },
-        {
-          "kind": "ui",
-          "source": "<ui>\n<callout tone=\"info\">Note</callout>\n<button send=\"a\">A</button>\n<button send=\"b\">B</button>\n</ui>",
-          "closed": true
-        },
-        {
-          "kind": "markdown",
-          "text": "\ntail"
-        }
+        {"kind": "markdown", "text": "Pick:\n\n"},
+        {"kind": "ui", "source": "<ui>\n<callout tone=\"info\">Note</callout>\n<button send=\"a\">A</button>\n<button send=\"b\">B</button>\n</ui>", "closed": true},
+        {"kind": "markdown", "text": "\ntail"}
       ]
     },
     {
       "name": "a bare component still streaming is an open implicit block",
       "text": "hi\n<callout>Wor",
       "segments": [
-        {
-          "kind": "markdown",
-          "text": "hi\n"
-        },
-        {
-          "kind": "ui",
-          "source": "<ui>\n<callout>Wor",
-          "closed": false
-        }
+        {"kind": "markdown", "text": "hi\n"},
+        {"kind": "ui", "source": "<ui>\n<callout>Wor", "closed": false}
       ]
     },
     {
       "name": "HTML-like tags and inline mentions never open an implicit block",
       "text": "Use `<button>` or\n<table><tr><td>x</td></tr></table>\n<buttonx>",
       "segments": [
-        {
-          "kind": "markdown",
-          "text": "Use `<button>` or\n<table><tr><td>x</td></tr></table>\n<buttonx>"
-        }
+        {"kind": "markdown", "text": "Use `<button>` or\n<table><tr><td>x</td></tr></table>\n<buttonx>"}
+      ]
+    },
+    {
+      "name": "</ui> at a line start ends the block whatever is open",
+      "text": "<ui>\n<html><div>a</div>\n</ui>\n\nafter",
+      "segments": [
+        {"kind": "ui", "source": "<ui>\n<html><div>a</div>\n</ui>", "closed": true},
+        {"kind": "markdown", "text": "\n\nafter"}
+      ]
+    },
+    {
+      "name": "</ui> inside code that is closed belongs to the code",
+      "text": "<ui>\n<code lang=\"xml\">\n<ui>\n<badge>x</badge>\n</ui>\n</code>\n</ui>\nafter",
+      "segments": [
+        {"kind": "ui", "source": "<ui>\n<code lang=\"xml\">\n<ui>\n<badge>x</badge>\n</ui>\n</code>\n</ui>", "closed": true},
+        {"kind": "markdown", "text": "\nafter"}
+      ]
+    },
+    {
+      "name": "a block that is never closed ends after its last component",
+      "text": "<ui>\n<card title=\"x\">\n<text>a</text>\n</card>\n\nSome words.\n\n## Next",
+      "segments": [
+        {"kind": "ui", "source": "<ui>\n<card title=\"x\">\n<text>a</text>\n</card>", "closed": true},
+        {"kind": "markdown", "text": "\n\nSome words.\n\n## Next"}
+      ]
+    },
+    {
+      "name": "one with an open card ends where words begin again",
+      "text": "<ui>\n<card title=\"x\">\n<text>a</text>\n\nSome words.",
+      "segments": [
+        {"kind": "ui", "source": "<ui>\n<card title=\"x\">\n<text>a</text>", "closed": true},
+        {"kind": "markdown", "text": "\n\nSome words."}
+      ]
+    },
+    {
+      "name": "one with open html ends at the next heading",
+      "text": "<ui>\n<html><div>a</div>\n\n## Next\nwords",
+      "segments": [
+        {"kind": "ui", "source": "<ui>\n<html><div>a</div>\n\n", "closed": true},
+        {"kind": "markdown", "text": "## Next\nwords"}
+      ]
+    },
+    {
+      "name": "one before another block",
+      "text": "<ui>\n<text>a</text>\n\nwords\n\n<ui>\n<text>b</text>\n</ui>",
+      "segments": [
+        {"kind": "ui", "source": "<ui>\n<text>a</text>", "closed": true},
+        {"kind": "markdown", "text": "\n\nwords\n\n"},
+        {"kind": "ui", "source": "<ui>\n<text>b</text>\n</ui>", "closed": true}
+      ]
+    },
+    {
+      "name": "a block of words only is the reply",
+      "text": "<ui>\nJust words\n\nmore",
+      "segments": [
+        {"kind": "markdown", "text": "\nJust words\n\nmore"}
+      ]
+    },
+    {
+      "name": "an end without a beginning is left out",
+      "text": "a\n</ui>\nb",
+      "segments": [
+        {"kind": "markdown", "text": "a\n"},
+        {"kind": "markdown", "text": "b"}
+      ]
+    },
+    {
+      "name": "a block that opens after words",
+      "text": "Here: <ui>\n<badge>a</badge>\n</ui>\nb",
+      "segments": [
+        {"kind": "markdown", "text": "Here: "},
+        {"kind": "ui", "source": "<ui>\n<badge>a</badge>\n</ui>", "closed": true},
+        {"kind": "markdown", "text": "\nb"}
+      ]
+    },
+    {
+      "name": "a bare table with columns, and a card",
+      "text": "<table columns={[\"a\"]} rows={[[1]]}/>\n<card title=\"c\">x</card>\nend",
+      "segments": [
+        {"kind": "ui", "source": "<ui>\n<table columns={[\"a\"]} rows={[[1]]}/>\n<card title=\"c\">x</card>\n</ui>", "closed": true},
+        {"kind": "markdown", "text": "\nend"}
       ]
     }
   ],
@@ -107,161 +176,490 @@
     {
       "name": "state, let and two children wrap in a stack",
       "source": "<ui title=\"Split\">\n  <state total={120} people={3}/>\n  <let each={total / people}/>\n  <number label=\"People\" bind=\"people\"/>\n  <stat label=\"Each\">{fmt(each, 2)}</stat>\n</ui>",
-      "spec": {
-        "title": "Split",
-        "state": {"total": 120, "people": 3},
-        "computed": {"each": "total / people"},
-        "root": {"type": "stack", "gap": "md", "children": [
-          {"type": "number", "label": "People", "bind": "people"},
-          {"type": "stat", "label": "Each", "value": "{{ fmt(each, 2) }}"}
-        ]}
-      }
+      "spec": {"title": "Split", "state": {"total": 120, "people": 3}, "computed": {"each": "total / people"}, "root": {"type": "stack", "gap": "md", "children": [{"type": "number", "label": "People", "bind": "people"}, {"type": "stat", "label": "Each", "value": "{{ fmt(each, 2) }}"}]}}
     },
     {
       "name": "one child is the root; constant lists and objects become JSON",
       "source": "<ui><table columns={[\"name\", \"score\"]} rows={[{name: \"a\", score: 1}]}/></ui>",
-      "spec": {
-        "root": {"type": "table", "columns": ["name", "score"], "rows": [{"name": "a", "score": 1}]}
-      }
+      "spec": {"root": {"type": "table", "columns": ["name", "score"], "rows": [{"name": "a", "score": 1}]}}
     },
     {
       "name": "send becomes message and the text child is the label",
       "source": "<ui><state plan=\"pro\"/><radio bind=\"plan\" options={[\"free\", \"pro\"]}/><button send=\"I choose the {plan} plan\">Choose</button></ui>",
-      "spec": {
-        "state": {"plan": "pro"},
-        "root": {"type": "stack", "gap": "md", "children": [
-          {"type": "radio", "bind": "plan", "options": ["free", "pro"]},
-          {"type": "button", "label": "Choose", "message": "I choose the {{ plan }} plan"}
-        ]}
-      }
+      "spec": {"state": {"plan": "pro"}, "root": {"type": "stack", "gap": "md", "children": [{"type": "radio", "bind": "plan", "options": ["free", "pro"]}, {"type": "button", "label": "Choose", "message": "I choose the {{ plan }} plan"}]}}
     },
     {
       "name": "bare attribute is true; doubled braces are literal; expressions interpolate",
       "source": "<ui><state n={2}/><text muted>Value {{x}} is {n * 2}</text></ui>",
-      "spec": {
-        "state": {"n": 2},
-        "root": {"type": "text", "muted": true, "value": "Value {x} is {{ n * 2 }}"}
-      }
+      "spec": {"state": {"n": 2}, "root": {"type": "text", "muted": true, "value": "Value {x} is {{ n * 2 }}"}}
     },
     {
       "name": "an attribute expression with names becomes a template",
       "source": "<ui><state top={10}/><slider label=\"Max\" bind=\"top\" min={0} max={top * 2}/></ui>",
-      "spec": {
-        "state": {"top": 10},
-        "root": {"type": "slider", "label": "Max", "bind": "top", "min": 0, "max": "{{ top * 2 }}"}
-      }
+      "spec": {"state": {"top": 10}, "root": {"type": "slider", "label": "Max", "bind": "top", "min": 0, "max": "{{ top * 2 }}"}}
     },
     {
       "name": "diagram and code keep raw dedented text",
       "source": "<ui>\n<diagram title=\"Flow\">\n  graph LR\n    A{x} --> B\n</diagram>\n<code lang=\"py\">\n  print({1})\n</code>\n</ui>",
-      "spec": {
-        "root": {"type": "stack", "gap": "md", "children": [
-          {"type": "diagram", "title": "Flow", "source": "graph LR\n  A{x} --> B"},
-          {"type": "code", "lang": "py", "value": "print({1})"}
-        ]}
-      }
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "diagram", "title": "Flow", "source": "graph LR\n  A{x} --> B"}, {"type": "code", "lang": "py", "value": "print({1})"}]}}
     },
     {
       "name": "loose text in a container becomes a markdown text node",
       "source": "<ui><card title=\"Note\">Hello **there**</card></ui>",
-      "spec": {
-        "root": {"type": "card", "title": "Note", "children": [
-          {"type": "text", "value": "Hello **there**"}
-        ]}
-      }
+      "spec": {"root": {"type": "card", "title": "Note", "children": [{"type": "text", "value": "Hello **there**"}]}}
     },
     {
       "name": "multi-line text child is dedented",
       "source": "<ui>\n<text>\n  - one\n  - two\n</text>\n</ui>",
-      "spec": {
-        "root": {"type": "text", "value": "- one\n- two"}
-      }
+      "spec": {"root": {"type": "text", "value": "- one\n- two"}}
     },
     {
       "name": "each keeps the items expression source; one child is the child",
       "source": "<ui><state rows={[1, 2]}/><each items={rows} as=\"r\"><badge>#{r}</badge></each></ui>",
-      "spec": {
-        "state": {"rows": [1, 2]},
-        "root": {"type": "each", "items": "rows", "as": "r", "child": {"type": "badge", "value": "#{{ r }}"}}
-      }
+      "spec": {"state": {"rows": [1, 2]}, "root": {"type": "each", "items": "rows", "as": "r", "child": {"type": "badge", "value": "#{{ r }}"}}}
     },
     {
       "name": "each with several children wraps them in a small stack",
       "source": "<ui><state rows={[1]}/><each items={rows}><text>a</text><text>b</text></each></ui>",
-      "spec": {
-        "state": {"rows": [1]},
-        "root": {"type": "each", "items": "rows", "child": {"type": "stack", "gap": "sm", "children": [
-          {"type": "text", "value": "a"},
-          {"type": "text", "value": "b"}
-        ]}}
-      }
+      "spec": {"state": {"rows": [1]}, "root": {"type": "each", "items": "rows", "child": {"type": "stack", "gap": "sm", "children": [{"type": "text", "value": "a"}, {"type": "text", "value": "b"}]}}}
     },
     {
       "name": "tabs of tab",
       "source": "<ui><tabs><tab label=\"A\"><text>x</text></tab><tab label=\"B\"><text>y</text></tab></tabs></ui>",
-      "spec": {
-        "root": {"type": "tabs", "children": [
-          {"type": "tab", "label": "A", "children": [{"type": "text", "value": "x"}]},
-          {"type": "tab", "label": "B", "children": [{"type": "text", "value": "y"}]}
-        ]}
-      }
+      "spec": {"root": {"type": "tabs", "children": [{"type": "tab", "label": "A", "children": [{"type": "text", "value": "x"}]}, {"type": "tab", "label": "B", "children": [{"type": "text", "value": "y"}]}]}}
     },
     {
       "name": "page layout, chart series objects, single-quoted attribute",
       "source": "<ui layout=\"page\" title='Sales'><chart kind=\"bar\" labels={[\"Q1\", \"Q2\"]} series={[{name: \"2026\", data: [3, 5]}]}/></ui>",
-      "spec": {
-        "title": "Sales",
-        "layout": "page",
-        "root": {"type": "chart", "kind": "bar", "labels": ["Q1", "Q2"], "series": [{"name": "2026", "data": [3, 5]}]}
-      }
+      "spec": {"title": "Sales", "layout": "page", "root": {"type": "chart", "kind": "bar", "labels": ["Q1", "Q2"], "series": [{"name": "2026", "data": [3, 5]}]}}
     },
     {
       "name": "an unclosed block is auto-closed",
       "source": "<ui><card title=\"C\"><text>partial",
-      "spec": {
-        "root": {"type": "card", "title": "C", "children": [{"type": "text", "value": "partial"}]}
-      }
+      "spec": {"root": {"type": "card", "title": "C", "children": [{"type": "text", "value": "partial"}]}}
     },
     {
       "name": "an unfinished tag at the end is dropped",
       "source": "<ui><text>a</text><stat label=\"Ea",
-      "spec": {
-        "root": {"type": "text", "value": "a"}
-      }
+      "spec": {"root": {"type": "text", "value": "a"}}
     },
     {
-      "name": "mismatched closing tag",
+      "name": "a component that is not closed ends with the one around it",
       "source": "<ui><card><text>x</card></ui>",
-      "error": "mismatched"
+      "spec": {"root": {"type": "card", "children": [{"type": "text", "value": "x"}]}}
     },
     {
-      "name": "unterminated expression in a closed block",
+      "name": "an expression that is never closed",
       "source": "<ui><stat label=\"A\" value={fmt(1, 2)/></ui>",
-      "error": "unterminated"
+      "spec": {"root": {"type": "stat", "label": "A", "value": "1.00"}}
     },
     {
-      "name": "state values must be constants",
+      "name": "a state computed from another state",
       "source": "<ui><state a={b}/><text>x</text></ui>",
-      "error": "constant"
+      "spec": {"state": {"a": null}, "root": {"type": "text", "value": "x"}},
+      "lost": ["<state a>: a state value is a constant ('b': unknown name b)"]
     },
-    {"name": "callout takes a Markdown text child", "source": "<ui><callout tone=\"warning\" title=\"Heads up\">Back up **first**.</callout></ui>", "spec": {"root": {"type": "callout", "tone": "warning", "title": "Heads up", "value": "Back up **first**."}}},
-    {"name": "quote with a cite", "source": "<ui><quote cite=\"Ada\">Measure twice,\n  cut once.</quote></ui>", "spec": {"root": {"type": "quote", "cite": "Ada", "value": "Measure twice,\n  cut once."}}},
-    {"name": "steps with object items and a current index", "source": "<ui><steps current={1} items={[\"Plan\", {title: \"Build\", detail: \"two days\"}, {title: \"Ship\", status: \"todo\"}]}/></ui>", "spec": {"root": {"type": "steps", "current": 1, "items": ["Plan", {"title": "Build", "detail": "two days"}, {"title": "Ship", "status": "todo"}]}}},
-    {"name": "sortable, filterable table with column formats", "source": "<ui><table sortable filter columns={[\"name\", {key: \"price\", label: \"Price\", format: \"currency\", currency: \"EUR\", digits: 2}, {key: \"share\", format: \"percent\", digits: 1}]} rows={[{name: \"a\", price: 3.5, share: 0.25}]}/></ui>", "spec": {"root": {"type": "table", "sortable": true, "filter": true, "columns": ["name", {"key": "price", "label": "Price", "format": "currency", "currency": "EUR", "digits": 2}, {"key": "share", "format": "percent", "digits": 1}], "rows": [{"name": "a", "price": 3.5, "share": 0.25}]}}},
-    {"name": "tree with nested nodes", "source": "<ui><tree open={false} items={[{label: \"src\", badge: \"dir\", children: [\"main.py\", {label: \"lib\", children: [\"x.py\"]}]}]}/></ui>", "spec": {"root": {"type": "tree", "open": false, "items": [{"label": "src", "badge": "dir", "children": ["main.py", {"label": "lib", "children": ["x.py"]}]}]}}},
-    {"name": "accordion holds children", "source": "<ui><accordion title=\"Details\" open>More **detail** here.<kv fields={[{label: \"a\", value: 1}]}/></accordion></ui>", "spec": {"root": {"type": "accordion", "title": "Details", "open": true, "children": [{"type": "text", "value": "More **detail** here."}, {"type": "kv", "fields": [{"label": "a", "value": 1}]}]}}},
-    {"name": "stat with a trend and a text child", "source": "<ui><state users={1204}/><stat label=\"Users\" trend={[1, 3, 2, 5]}>{fmt(users)}</stat></ui>", "spec": {"state": {"users": 1204}, "root": {"type": "stat", "label": "Users", "trend": [1, 3, 2, 5], "value": "{{ fmt(users) }}"}}},
-    {"name": "gauge chart with a range, timeline and progress", "source": "<ui><chart kind=\"gauge\" min={0} max={100} series={[{name: \"cpu\", data: [42]}]}/><timeline items={[{date: \"2026-01\", title: \"v1\"}, \"v2\"]}/><progress label=\"Upload\" value={30} max={60} style=\"ring\"/></ui>", "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "chart", "kind": "gauge", "min": 0, "max": 100, "series": [{"name": "cpu", "data": [42]}]}, {"type": "timeline", "items": [{"date": "2026-01", "title": "v1"}, "v2"]}, {"type": "progress", "label": "Upload", "value": 30, "max": 60, "style": "ring"}]}}},
-    {"name": "html keeps raw markup, braces and nested html tags", "source": "<ui><html title=\"Card\">\n  <!doctype html><html><body><p class=\"a\">{{x}} {y}</p>\n  <script>if (1 < 2) { go({a: 1}) }</script></body></html>\n</html></ui>", "spec": {"root": {"type": "html", "title": "Card", "source": "<!doctype html><html><body><p class=\"a\">{{x}} {y}</p>\n<script>if (1 < 2) { go({a: 1}) }</script></body></html>"}}},
-    {"name": "math and copy keep raw text with braces", "source": "<ui><math display>\\frac{a}{b} = {c}</math><copy label=\"Install\">pip install {kt}</copy></ui>", "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "math", "display": true, "value": "\\frac{a}{b} = {c}"}, {"type": "copy", "label": "Install", "value": "pip install {kt}"}]}}},
-    {"name": "link href interpolates and the text child is the label", "source": "<ui><state q=\"kt\"/><link href=\"https://pypi.org/search/?q={q}\" style=\"button\">Search {q}</link></ui>", "spec": {"state": {"q": "kt"}, "root": {"type": "link", "href": "https://pypi.org/search/?q={{ q }}", "style": "button", "label": "Search {{ q }}"}}},
-    {"name": "quiz question is the text child", "source": "<ui><quiz options={[\"a\", \"b\"]} answer=\"b\" explain=\"Because\">Which one?</quiz></ui>", "spec": {"root": {"type": "quiz", "options": ["a", "b"], "answer": "b", "explain": "Because", "question": "Which one?"}}},
-    {"name": "rating, icon, timer, gallery and compare", "source": "<ui><state score={3}/><rating label=\"Score\" bind=\"score\" max={5}/><icon name=\"rocket\" label=\"Launch\"/><timer seconds={300} label=\"Break\"/><gallery columns={2} items={[\"/a.png\", {src: \"/b.png\", caption: \"B\"}]}/><compare items={[{title: \"A\", pros: [\"fast\"], cons: [\"big\"], verdict: \"pick\"}]}/></ui>", "spec": {"state": {"score": 3}, "root": {"type": "stack", "gap": "md", "children": [{"type": "rating", "label": "Score", "bind": "score", "max": 5}, {"type": "icon", "name": "rocket", "label": "Launch"}, {"type": "timer", "seconds": 300, "label": "Break"}, {"type": "gallery", "columns": 2, "items": ["/a.png", {"src": "/b.png", "caption": "B"}]}, {"type": "compare", "items": [{"title": "A", "pros": ["fast"], "cons": ["big"], "verdict": "pick"}]}]}}},
-    {"name": "an unclosed html in a streaming block keeps its partial source", "source": "<ui><text>a</text><html><div>half", "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "a"}, {"type": "html", "source": "<div>half"}]}}},
-    {"name": "html without its own close tag in a closed block", "source": "<ui><html><b>x</b></ui>", "error": "never closed"},
-    {"name": "a list component given child tags names its list attribute", "source": "<ui><compare><item title=\"A\"/><item title=\"B\"/></compare></ui>", "error": "<compare> takes no children; set items={[…]} as attributes"},
-    {"name": "every list attribute is named, in table order", "source": "<ui><table><tr><td>1</td></tr></table></ui>", "error": "<table> takes no children; set columns={[…]} and rows={[…]} as attributes"},
-    {"name": "options are an attribute too", "source": "<ui><state x=\"a\"/><select bind=\"x\"><option>a</option></select></ui>", "error": "<select> takes no children; set options={[…]} as attributes"},
-    {"name": "a component with no list prop keeps the short message", "source": "<ui><state a={1}/><number bind=\"a\"><text>x</text></number></ui>", "error": "<number> takes no children"}
+    {
+      "name": "callout takes a Markdown text child",
+      "source": "<ui><callout tone=\"warning\" title=\"Heads up\">Back up **first**.</callout></ui>",
+      "spec": {"root": {"type": "callout", "tone": "warning", "title": "Heads up", "value": "Back up **first**."}}
+    },
+    {
+      "name": "quote with a cite",
+      "source": "<ui><quote cite=\"Ada\">Measure twice,\n  cut once.</quote></ui>",
+      "spec": {"root": {"type": "quote", "cite": "Ada", "value": "Measure twice,\n  cut once."}}
+    },
+    {
+      "name": "steps with object items and a current index",
+      "source": "<ui><steps current={1} items={[\"Plan\", {title: \"Build\", detail: \"two days\"}, {title: \"Ship\", status: \"todo\"}]}/></ui>",
+      "spec": {"root": {"type": "steps", "current": 1, "items": ["Plan", {"title": "Build", "detail": "two days"}, {"title": "Ship", "status": "todo"}]}}
+    },
+    {
+      "name": "sortable, filterable table with column formats",
+      "source": "<ui><table sortable filter columns={[\"name\", {key: \"price\", label: \"Price\", format: \"currency\", currency: \"EUR\", digits: 2}, {key: \"share\", format: \"percent\", digits: 1}]} rows={[{name: \"a\", price: 3.5, share: 0.25}]}/></ui>",
+      "spec": {"root": {"type": "table", "sortable": true, "filter": true, "columns": ["name", {"key": "price", "label": "Price", "format": "currency", "currency": "EUR", "digits": 2}, {"key": "share", "format": "percent", "digits": 1}], "rows": [{"name": "a", "price": 3.5, "share": 0.25}]}}
+    },
+    {
+      "name": "tree with nested nodes",
+      "source": "<ui><tree open={false} items={[{label: \"src\", badge: \"dir\", children: [\"main.py\", {label: \"lib\", children: [\"x.py\"]}]}]}/></ui>",
+      "spec": {"root": {"type": "tree", "open": false, "items": [{"label": "src", "badge": "dir", "children": ["main.py", {"label": "lib", "children": ["x.py"]}]}]}}
+    },
+    {
+      "name": "accordion holds children",
+      "source": "<ui><accordion title=\"Details\" open>More **detail** here.<kv fields={[{label: \"a\", value: 1}]}/></accordion></ui>",
+      "spec": {"root": {"type": "accordion", "title": "Details", "open": true, "children": [{"type": "text", "value": "More **detail** here."}, {"type": "kv", "fields": [{"label": "a", "value": 1}]}]}}
+    },
+    {
+      "name": "stat with a trend and a text child",
+      "source": "<ui><state users={1204}/><stat label=\"Users\" trend={[1, 3, 2, 5]}>{fmt(users)}</stat></ui>",
+      "spec": {"state": {"users": 1204}, "root": {"type": "stat", "label": "Users", "trend": [1, 3, 2, 5], "value": "{{ fmt(users) }}"}}
+    },
+    {
+      "name": "gauge chart with a range, timeline and progress",
+      "source": "<ui><chart kind=\"gauge\" min={0} max={100} series={[{name: \"cpu\", data: [42]}]}/><timeline items={[{date: \"2026-01\", title: \"v1\"}, \"v2\"]}/><progress label=\"Upload\" value={30} max={60} style=\"ring\"/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "chart", "kind": "gauge", "min": 0, "max": 100, "series": [{"name": "cpu", "data": [42]}]}, {"type": "timeline", "items": [{"date": "2026-01", "title": "v1"}, "v2"]}, {"type": "progress", "label": "Upload", "value": 30, "max": 60, "style": "ring"}]}}
+    },
+    {
+      "name": "html keeps raw markup, braces and nested html tags",
+      "source": "<ui><html title=\"Card\">\n  <!doctype html><html><body><p class=\"a\">{{x}} {y}</p>\n  <script>if (1 < 2) { go({a: 1}) }</script></body></html>\n</html></ui>",
+      "spec": {"root": {"type": "html", "title": "Card", "source": "<!doctype html><html><body><p class=\"a\">{{x}} {y}</p>\n<script>if (1 < 2) { go({a: 1}) }</script></body></html>"}}
+    },
+    {
+      "name": "math and copy keep raw text with braces",
+      "source": "<ui><math display>\\frac{a}{b} = {c}</math><copy label=\"Install\">pip install {kt}</copy></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "math", "display": true, "value": "\\frac{a}{b} = {c}"}, {"type": "copy", "label": "Install", "value": "pip install {kt}"}]}}
+    },
+    {
+      "name": "link href interpolates and the text child is the label",
+      "source": "<ui><state q=\"kt\"/><link href=\"https://pypi.org/search/?q={q}\" style=\"button\">Search {q}</link></ui>",
+      "spec": {"state": {"q": "kt"}, "root": {"type": "link", "href": "https://pypi.org/search/?q={{ q }}", "style": "button", "label": "Search {{ q }}"}}
+    },
+    {
+      "name": "quiz question is the text child",
+      "source": "<ui><quiz options={[\"a\", \"b\"]} answer=\"b\" explain=\"Because\">Which one?</quiz></ui>",
+      "spec": {"root": {"type": "quiz", "options": ["a", "b"], "answer": "b", "explain": "Because", "question": "Which one?"}}
+    },
+    {
+      "name": "rating, icon, timer, gallery and compare",
+      "source": "<ui><state score={3}/><rating label=\"Score\" bind=\"score\" max={5}/><icon name=\"rocket\" label=\"Launch\"/><timer seconds={300} label=\"Break\"/><gallery columns={2} items={[\"/a.png\", {src: \"/b.png\", caption: \"B\"}]}/><compare items={[{title: \"A\", pros: [\"fast\"], cons: [\"big\"], verdict: \"pick\"}]}/></ui>",
+      "spec": {"state": {"score": 3}, "root": {"type": "stack", "gap": "md", "children": [{"type": "rating", "label": "Score", "bind": "score", "max": 5}, {"type": "icon", "name": "rocket", "label": "Launch"}, {"type": "timer", "seconds": 300, "label": "Break"}, {"type": "gallery", "columns": 2, "items": ["/a.png", {"src": "/b.png", "caption": "B"}]}, {"type": "compare", "items": [{"title": "A", "pros": ["fast"], "cons": ["big"], "verdict": "pick"}]}]}}
+    },
+    {
+      "name": "an unclosed html in a streaming block keeps its partial source",
+      "source": "<ui><text>a</text><html><div>half",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "a"}, {"type": "html", "source": "<div>half"}]}}
+    },
+    {
+      "name": "html without its own close tag",
+      "source": "<ui><html><b>x</b></ui>",
+      "spec": {"root": {"type": "html", "source": "<b>x</b>"}}
+    },
+    {
+      "name": "compare with child tags",
+      "source": "<ui><compare><item title=\"A\"/><item title=\"B\"/></compare></ui>",
+      "spec": {"root": {"type": "compare", "items": [{"title": "A"}, {"title": "B"}]}}
+    },
+    {
+      "name": "table with child tags",
+      "source": "<ui><table><tr><td>1</td></tr></table></ui>",
+      "spec": {"root": {"type": "table", "rows": [[1]], "columns": [{"key": "column1", "label": " "}]}}
+    },
+    {
+      "name": "select with child tags",
+      "source": "<ui><state x=\"a\"/><select bind=\"x\"><option>a</option></select></ui>",
+      "spec": {"state": {"x": "a"}, "root": {"type": "select", "bind": "x", "options": [{"label": "a", "value": "a"}]}}
+    },
+    {
+      "name": "number with a text child",
+      "source": "<ui><state a={1}/><number bind=\"a\"><text>x</text></number></ui>",
+      "spec": {"state": {"a": 1}, "root": {"type": "number", "bind": "a", "label": "x"}}
+    },
+    {
+      "name": "numbers, yes and no, and lists in quotes",
+      "source": "<ui><grid columns=\"2\" gap=\"small\"><progress value=\"65%\" label=\"Done\"/><text muted=\"false\">a</text><chart kind=\"donut\" labels=\"A, B\" series='[{\"name\": \"x\", \"data\": [\"1,200\", 3]}]' height=\"180px\"/><list items=\"one | two\"/></grid></ui>",
+      "spec": {"root": {"type": "grid", "columns": 2, "gap": "sm", "children": [{"type": "progress", "value": 65, "label": "Done"}, {"type": "text", "muted": false, "value": "a"}, {"type": "chart", "kind": "pie", "labels": ["A", "B"], "series": [{"name": "x", "data": [1200, 3]}], "height": 180}, {"type": "list", "items": ["one", "two"]}]}}
+    },
+    {
+      "name": "an unquoted value",
+      "source": "<ui><state save=500 on=false/><slider bind=save min=0 max=900/><toggle bind=\"on\" label=\"On\"/></ui>",
+      "spec": {"state": {"save": 500, "on": false}, "root": {"type": "stack", "gap": "md", "children": [{"type": "slider", "bind": "save", "min": 0, "max": 900}, {"type": "toggle", "bind": "on", "label": "On"}]}}
+    },
+    {
+      "name": "a choice that an expression makes",
+      "source": "<ui><state n={2}/><callout tone={n > 1 ? \"success\" : \"warning\"}>x</callout></ui>",
+      "spec": {"state": {"n": 2}, "root": {"type": "callout", "tone": "{{ n > 1 ? \"success\" : \"warning\" }}", "value": "x"}}
+    },
+    {
+      "name": "a choice in another word",
+      "source": "<ui><callout tone=\"error\">x</callout><stack direction=\"horizontal\" align=\"flex-start\"><badge tone=\"Green\">y</badge></stack><button style=\"outline\" send=\"go\">Go</button></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "callout", "tone": "danger", "value": "x"}, {"type": "stack", "direction": "row", "align": "start", "children": [{"type": "badge", "tone": "success", "value": "y"}]}, {"type": "button", "style": "secondary", "message": "go", "label": "Go"}]}}
+    },
+    {
+      "name": "class, id, style and handlers are left out",
+      "source": "<ui><card title=\"T\" class=\"p-4\" id=\"c\" style=\"color: red; padding: 4px\" onclick=\"x()\"><text>a</text></card></ui>",
+      "spec": {"root": {"type": "card", "title": "T", "children": [{"type": "text", "value": "a"}]}}
+    },
+    {
+      "name": "other names for props",
+      "source": "<ui><state v={1}/><stat title=\"Users\" value={3} description=\"up\"/><callout heading=\"H\" type=\"tip\">c</callout><code language=\"py\">x = 1</code><table headers={[\"a\"]} data={[[\"1\"]]}/><button onclick=\"x\" prompt=\"hi\" text=\"Say hi\"/></ui>",
+      "spec": {"state": {"v": 1}, "root": {"type": "stack", "gap": "md", "children": [{"type": "stat", "label": "Users", "value": "3", "hint": "up"}, {"type": "callout", "title": "H", "tone": "tip", "value": "c"}, {"type": "code", "lang": "py", "value": "x = 1"}, {"type": "table", "columns": ["a"], "rows": [["1"]]}, {"type": "button", "message": "hi", "label": "Say hi"}]}}
+    },
+    {
+      "name": "a title where the component has none",
+      "source": "<ui><table title=\"Prices\" columns={[\"a\"]} rows={[[1]]}/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "sm", "children": [{"type": "text", "value": "**Prices**", "size": "sm"}, {"type": "table", "columns": ["a"], "rows": [[1]]}]}}
+    },
+    {
+      "name": "words in an unknown prop stay visible",
+      "source": "<ui><progress value={3} max={5} label=\"Tests\" note=\"two are still running\"/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "sm", "children": [{"type": "progress", "value": 3, "max": 5, "label": "Tests"}, {"type": "text", "value": "two are still running", "size": "sm", "muted": true}]}}
+    },
+    {
+      "name": "an unknown prop that says nothing is told",
+      "source": "<ui><stat label=\"A\" value=\"1\" animate=\"fade\"/></ui>",
+      "spec": {"root": {"type": "stat", "label": "A", "value": "1"}},
+      "lost": ["<stat> has no 'animate'"]
+    },
+    {
+      "name": "HTML in place of components",
+      "source": "<ui><h2>Title</h2><p>One <b>two</b><br>three &amp; four</p><ul><li>a</li><li>b</li></ul><hr></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "heading", "value": "Title", "level": 2}, {"type": "text", "value": "One **two**\nthree & four"}, {"type": "list", "items": ["a", "b"]}, {"type": "divider"}]}}
+    },
+    {
+      "name": "a list with more than words in it",
+      "source": "<ui><ol><li>Do <code>x</code></li><li>Then<ul><li>y</li></ul></li></ol></ui>",
+      "spec": {"root": {"type": "text", "value": "1. Do `x`\n2. Then\n   - y"}}
+    },
+    {
+      "name": "steps, events, fields and options as elements",
+      "source": "<ui><state p=\"a\"/><steps><step title=\"A\" status=\"done\">first</step><step>B</step></steps><timeline><item date=\"2024\" title=\"v1\">one</item></timeline><kv><field label=\"k\">v</field><item name=\"k2\" value=\"v2\"/></kv><select bind=\"p\"><option value=\"a\">Alpha</option><option>b</option></select></ui>",
+      "spec": {"state": {"p": "a"}, "root": {"type": "stack", "gap": "md", "children": [{"type": "steps", "items": [{"title": "A", "status": "done", "detail": "first"}, {"title": "B"}]}, {"type": "timeline", "items": [{"date": "2024", "title": "v1", "detail": "one"}]}, {"type": "kv", "fields": [{"label": "k", "value": "v"}, {"label": "k2", "value": "v2"}]}, {"type": "select", "bind": "p", "options": [{"value": "a", "label": "Alpha"}, {"label": "b", "value": "b"}]}]}}
+    },
+    {
+      "name": "compare, tree and chart as elements",
+      "source": "<ui><compare><item title=\"A\" verdict=\"ok\"><pros><li>fast</li><li>small</li></pros><con>old</con></item></compare><tree><node label=\"src\"><node label=\"a.py\"/></node></tree><chart kind=\"line\" labels={[\"x\", \"y\"]}><series name=\"s\" data={[1, 2]}/></chart></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "compare", "items": [{"title": "A", "verdict": "ok", "pros": ["fast", "small"], "cons": ["old"]}]}, {"type": "tree", "items": [{"label": "src", "children": [{"label": "a.py"}]}]}, {"type": "chart", "kind": "line", "labels": ["x", "y"], "series": [{"name": "s", "data": [1, 2]}]}]}}
+    },
+    {
+      "name": "a table as HTML",
+      "source": "<ui><table><thead><tr><th>Name</th><th>Price</th></tr></thead><tbody><tr><td>Tea</td><td>3.5</td></tr></tbody></table></ui>",
+      "spec": {"root": {"type": "table", "columns": ["Name", "Price"], "rows": [["Tea", 3.5]]}}
+    },
+    {
+      "name": "Markdown inside a table and a list",
+      "source": "<ui><table>\n| a | b |\n|---|---|\n| 1 | 2 |\n</table><list>\n- x\n- y\n</list></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "| a | b |\n|---|---|\n| 1 | 2 |"}, {"type": "text", "value": "- x\n- y"}]}}
+    },
+    {
+      "name": "rows without columns, and columns named another way",
+      "source": "<ui><table rows={[{name: \"a\", n: 1}]}/><table columns={[\"Name\", \"Unit price\"]} rows={[{name: \"a\", unit_price: 1}]}/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "table", "rows": [{"name": "a", "n": 1}], "columns": ["name", "n"]}, {"type": "table", "columns": [{"label": "Name", "key": "name"}, {"label": "Unit price", "key": "unit_price"}], "rows": [{"name": "a", "unit_price": 1}]}]}}
+    },
+    {
+      "name": "fields as an object, pairs and lines",
+      "source": "<ui><kv fields={{A: 1, B: \"x\"}}/><kv fields={[[\"A\", 1]]}/><kv>\nA: 1\nB: two\n</kv></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "kv", "fields": [{"label": "A", "value": 1}, {"label": "B", "value": "x"}]}, {"type": "kv", "fields": [{"label": "A", "value": 1}]}, {"type": "kv", "fields": [{"label": "A", "value": "1"}, {"label": "B", "value": "two"}]}]}}
+    },
+    {
+      "name": "a value whose key was forgotten",
+      "source": "<ui><kv fields={[{\"label\": \"Language\", \"TypeScript\"}, {\"label\": \"Tool\", \"value\": \"Vite\"}]}/></ui>",
+      "spec": {"root": {"type": "kv", "fields": [{"label": "Language", "value": "TypeScript"}, {"label": "Tool", "value": "Vite"}]}}
+    },
+    {
+      "name": "a bracket that was forgotten",
+      "source": "<ui><table columns={[\"a\", \"b\"]} rows={[[\"1\", \"2\"], [\"3\", \"4\"]}/></ui>",
+      "spec": {"root": {"type": "table", "columns": ["a", "b"], "rows": [["1", "2"], ["3", "4"]]}}
+    },
+    {
+      "name": "quotes inside words",
+      "source": "<ui><table columns={[\"n\"]} rows={[[\"MacBook 13\\\"\"], [\"the \"best\" one\"]]}/><button send=\"Say \"hi\" to them\">Go</button></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "table", "columns": ["n"], "rows": [["MacBook 13\""], ["the \"best\" one"]]}, {"type": "button", "message": "Say \"hi\" to them", "label": "Go"}]}}
+    },
+    {
+      "name": "keys in any language",
+      "source": "<ui><table columns={[\"項目\"]} rows={[{項目: \"租金\"}]}/></ui>",
+      "spec": {"root": {"type": "table", "columns": ["項目"], "rows": [{"項目": "租金"}]}}
+    },
+    {
+      "name": "several questions in one quiz",
+      "source": "<ui><quiz questions={[{question: \"Q1\", options: [\"a\", \"b\"], answer: 1, explanation: \"why\"}, {question: \"Q2\", options: [\"A. x\", \"B. y\"], answer: \"A\"}]}/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "quiz", "question": "Q1", "options": ["a", "b"], "explain": "why", "answer": "b"}, {"type": "quiz", "question": "Q2", "options": ["A. x", "B. y"], "answer": "A. x"}]}}
+    },
+    {
+      "name": "a quiz with its options as elements",
+      "source": "<ui><quiz question=\"Q\"><option correct>a</option><option>b</option></quiz></ui>",
+      "spec": {"root": {"type": "quiz", "question": "Q", "options": [{"value": "a", "label": "a"}, {"label": "b", "value": "b"}], "answer": "a"}}
+    },
+    {
+      "name": "a quiz without a right answer is shown as text",
+      "source": "<ui><quiz options={[\"a\", \"b\"]} answer=\"c\" explain=\"E\">Q</quiz></ui>",
+      "spec": {"root": {"type": "text", "value": "Q\n\n- a\n- b\n\nE"}},
+      "lost": ["<quiz>: its answer 'c' is none of its options"]
+    },
+    {
+      "name": "chart data as rows, points and an object",
+      "source": "<ui><chart kind=\"bar\" data={[{month: \"Jan\", sales: 3, cost: 2}, {month: \"Feb\", sales: 5, cost: 4}]}/><chart kind=\"pie\" data={[{name: \"A\", value: 3}, {name: \"B\", value: 7}]}/><chart kind=\"line\" series={{a: [1, 2]}} labels={[\"x\", \"y\"]}/><chart kind=\"bar\" labels={[\"x\", \"y\"]} series={[1, 2]}/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "chart", "kind": "bar", "series": [{"name": "sales", "data": [3, 5]}, {"name": "cost", "data": [2, 4]}], "labels": ["Jan", "Feb"]}, {"type": "chart", "kind": "pie", "series": [{"name": "", "data": [3, 7]}], "labels": ["A", "B"]}, {"type": "chart", "kind": "line", "series": [{"name": "a", "data": [1, 2]}], "labels": ["x", "y"]}, {"type": "chart", "kind": "bar", "labels": ["x", "y"], "series": [{"name": "", "data": [1, 2]}]}]}}
+    },
+    {
+      "name": "a kind of chart that does not exist is a table",
+      "source": "<ui><chart kind=\"funnel\" labels={[\"a\", \"b\"]} series={[{name: \"n\", data: [3, 1]}]}/></ui>",
+      "spec": {"root": {"type": "table", "columns": [{"key": "label", "label": " "}, {"key": "s0", "label": "n"}], "rows": [["a", 3], ["b", 1]]}},
+      "lost": ["<chart kind>: 'funnel' is none of bar, stacked, line, area, pie, scatter, radar, heatmap, gauge"]
+    },
+    {
+      "name": "text and unclosed tags",
+      "source": "<ui><card title=\"A\"><text>one<text>two</text><stat label=\"S\" value=\"3\"></card></ui>",
+      "spec": {"root": {"type": "card", "title": "A", "children": [{"type": "text", "value": "one\n\ntwo"}, {"type": "stat", "label": "S", "value": "3"}]}}
+    },
+    {
+      "name": "a card closed by another name, and tags too many",
+      "source": "<ui><card><heading>H</h2><badge>b</badge></card></grid></ui>",
+      "spec": {"root": {"type": "card", "children": [{"type": "heading", "value": "H"}, {"type": "badge", "value": "b"}]}}
+    },
+    {
+      "name": "a tab that is not closed ends at the next",
+      "source": "<ui><tabs><tab label=\"A\"><text>x</text><tab title=\"B\">y</tab></tabs></ui>",
+      "spec": {"root": {"type": "tabs", "children": [{"type": "tab", "label": "A", "children": [{"type": "text", "value": "x"}]}, {"type": "tab", "label": "B", "children": [{"type": "text", "value": "y"}]}]}}
+    },
+    {
+      "name": "tabs and accordions as items",
+      "source": "<ui><tabs items={[{label: \"A\", content: \"x\"}]}/><accordion items={[{title: \"T\", content: \"y\"}]}/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "tabs", "children": [{"type": "tab", "label": "A", "children": [{"type": "text", "value": "x"}]}]}, {"type": "accordion", "title": "T", "children": [{"type": "text", "value": "y"}]}]}}
+    },
+    {
+      "name": "a tab outside of tabs, and words among tabs",
+      "source": "<ui><tab label=\"A\">x</tab><tab label=\"B\">y</tab></ui>",
+      "spec": {"root": {"type": "tabs", "children": [{"type": "tab", "label": "A", "children": [{"type": "text", "value": "x"}]}, {"type": "tab", "label": "B", "children": [{"type": "text", "value": "y"}]}]}}
+    },
+    {
+      "name": "an unknown component shows what is in it",
+      "source": "<ui><hero title=\"Hi\"><text>inside</text></hero><fancy>words</fancy><widget foo=\"bar baz\"/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "**Hi**"}, {"type": "text", "value": "inside"}, {"type": "text", "value": "words"}, {"type": "text", "value": "foo: bar baz"}]}},
+      "lost": ["<widget>: there is no such component"]
+    },
+    {
+      "name": "braces that are no expression",
+      "source": "<ui><state a={1}/><text>$\\frac{a}{b}$ and x^{2}, {a}, {b} and {{ a }}</text><diagram>graph LR\n A{{Hex}} --> B{a}</diagram><code>{{ user.name }}</code></ui>",
+      "spec": {"state": {"a": 1}, "root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "$\\frac{a}{b}$ and x^{2}, {{ a }}, {b} and {{ a }}"}, {"type": "diagram", "source": "graph LR\n A{{ \"{{\" }}Hex}} --> B{a}"}, {"type": "code", "value": "{{ \"{{\" }} user.name }}"}]}},
+      "lost": ["unknown name 'b' in {b}"]
+    },
+    {
+      "name": "HTML for a drawing needs no html component",
+      "source": "<ui><svg viewBox=\"0 0 2 2\"><circle r=\"1\"/></svg></ui>",
+      "spec": {"root": {"type": "html", "source": "<svg viewBox=\"0 0 2 2\"><circle r=\"1\"/></svg>"}}
+    },
+    {
+      "name": "html that is never closed ends with its block",
+      "source": "<ui>\n<html title=\"T\"><div class=\"a\">x</div>\n</ui>",
+      "spec": {"root": {"type": "html", "title": "T", "source": "<div class=\"a\">x</div>"}}
+    },
+    {
+      "name": "state and let anywhere, and by name and value",
+      "source": "<ui><card><state name=\"x\" value={3}/><let y={x + 1}/><let z={y * w}/><text>{y} {z}</text></card></ui>",
+      "spec": {"state": {"x": 3}, "computed": {"y": "x + 1"}, "root": {"type": "card", "children": [{"type": "text", "value": "{{ y }} {z}"}]}},
+      "lost": ["<let z>: unknown name 'w'", "unknown name 'z' in {z}"]
+    },
+    {
+      "name": "a control without a state gets one",
+      "source": "<ui><slider label=\"N\" bind=\"n\" min={1} max={9}/><text>{n}</text><checkbox>Done</checkbox></ui>",
+      "spec": {"state": {"n": 1, "checkbox_1": false}, "root": {"type": "stack", "gap": "md", "children": [{"type": "slider", "label": "N", "bind": "n", "min": 1, "max": 9}, {"type": "text", "value": "{{ n }}"}, {"type": "checkbox", "label": "Done", "bind": "checkbox_1"}]}}
+    },
+    {
+      "name": "a form that is sent by its button",
+      "source": "<ui><form><text_input label=\"Name\" bind=\"name\"/><button type=\"submit\">Send</button></form></ui>",
+      "spec": {"state": {"name": ""}, "root": {"type": "form", "children": [{"type": "text_input", "label": "Name", "bind": "name"}], "submit": "Send", "message": "Name: {{ name }}"}}
+    },
+    {
+      "name": "a click in the way of JavaScript",
+      "source": "<ui><state n={0} open={false}/><button set={n: n + 1}>+</button><button set=\"n = 0; open = !open\">0</button><text visible={open && n === 0}>x</text></ui>",
+      "spec": {"state": {"n": 0, "open": false}, "root": {"type": "stack", "gap": "md", "children": [{"type": "button", "set": {"n": "(n + 1)"}, "label": "+"}, {"type": "button", "set": {"n": "0", "open": "!open"}, "label": "0"}, {"type": "text", "visible": "{{ open && n === 0 }}", "value": "x"}]}}
+    },
+    {
+      "name": "addresses without a scheme, and one that is none",
+      "source": "<ui><link href=\"docs.python.org/3/\">Docs</link><link href=\"mailto:a@b.c\">Mail</link><image src=\"https://x.y/z.png\" alt=\"Z\"/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "link", "href": "https://docs.python.org/3/", "label": "Docs"}, {"type": "text", "value": "Mail (mailto:a@b.c)"}, {"type": "link", "href": "https://x.y/z.png", "label": "Z"}]}},
+      "lost": ["<link>: 'mailto:a@b.c' is no http(s) address", "<image>: a picture is a file; one on the web is only linked"]
+    },
+    {
+      "name": "a card with a tone, an icon and a footer",
+      "source": "<ui><card title=\"T\" tone=\"success\" icon=\"check\" footer=\"now\"><kv columns={2} fields={[{label: \"a\", value: 1}]}/></card></ui>",
+      "spec": {"root": {"type": "card", "title": "T", "tone": "success", "icon": "check", "children": [{"type": "kv", "columns": 2, "fields": [{"label": "a", "value": 1}]}, {"type": "text", "value": "now", "size": "sm", "muted": true}]}}
+    },
+    {
+      "name": "minutes, a duration and an emoji as icon",
+      "source": "<ui><timer minutes={25}/><timer seconds=\"1:30\"/><icon name=\"🚀\" label=\"Go\"/></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "timer", "seconds": 1500}, {"type": "timer", "seconds": 90}, {"type": "text", "value": "🚀 Go"}]}}
+    },
+    {
+      "name": "a chart without data leaves a note",
+      "source": "<ui><chart kind=\"bar\" title=\"Sales\"/><tree/><text>after</text></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "Sales"}, {"type": "left_out", "what": "tree", "why": "it says nothing that can be drawn"}, {"type": "text", "value": "after"}]}},
+      "lost": ["<chart>: it says nothing that can be drawn", "<tree>: it says nothing that can be drawn"]
+    },
+    {
+      "name": "comments and trailing commas",
+      "source": "<ui>{/* note */}<!-- x --><list items={[\"a\", \"b\",]}/></ui>",
+      "spec": {"root": {"type": "list", "items": ["a", "b"]}}
+    },
+    {
+      "name": "a list written out with values of the block",
+      "source": "<ui><state n={2}/><steps items={[{name: \"A\", state: n > 1 ? \"done\" : \"todo\"}, \"B {n}\"]}/></ui>",
+      "spec": {"state": {"n": 2}, "root": {"type": "steps", "items": [{"title": "A", "status": "{{ ((n > 1) ? \"done\" : \"todo\") }}"}, "B {{ n }}"]}}
+    },
+    {
+      "name": "a component among the words of a callout",
+      "source": "<ui><callout title=\"C\">See\n<list items={[\"a\"]}/></callout></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "callout", "title": "C", "value": "See"}, {"type": "list", "items": ["a"]}]}}
+    },
+    {
+      "name": "a chart drawn over a computed range",
+      "source": "<ui><state n={3} rate={7}/><chart kind=\"line\" labels={range(0,n+1)} series={[{name:\"With interest\",data:range(0,n+1).map(i => 100 * pow(1 + rate / 100, i))},{name:\"Without\",data:range(0,n+1).map(i => 100)}]}/></ui>",
+      "spec": {"state": {"n": 3, "rate": 7}, "root": {"type": "chart", "kind": "line", "labels": "{{ range(0, (n + 1)) }}", "series": [{"name": "With interest", "data": "{{ range(0, (n + 1)).map((i) => (100 * pow((1 + (rate / 100)), i))) }}"}, {"name": "Without", "data": "{{ range(0, (n + 1)).map((i) => 100) }}"}]}}
+    },
+    {
+      "name": "rows and items made by map",
+      "source": "<ui><state n={3} rate={7}/><table columns={[\"Year\", \"Sum\"]} rows={range(1,n).map((year) => [year, year * rate])}/><list items={range(0,n).map((i, at) => \"Item \" + at)}/></ui>",
+      "spec": {"state": {"n": 3, "rate": 7}, "root": {"type": "stack", "gap": "md", "children": [{"type": "table", "columns": ["Year", "Sum"], "rows": "{{ range(1, n).map((year) => [year, (year * rate)]) }}"}, {"type": "list", "items": "{{ range(0, n).map((i, at) => (\"Item \" + at)) }}"}]}}
+    },
+    {
+      "name": "points whose values are computed",
+      "source": "<ui><state n={3} rate={7}/><chart kind=\"pie\" data={[{label:\"A\", value: n}, {label:\"B\", value: rate}]}/><chart data={[{label:\"A\", value: n}, {label:\"B\", value: rate}]}/></ui>",
+      "spec": {"state": {"n": 3, "rate": 7}, "root": {"type": "stack", "gap": "md", "children": [{"type": "chart", "kind": "pie", "series": [{"name": "", "data": ["{{ n }}", "{{ rate }}"]}], "labels": ["A", "B"]}, {"type": "chart", "series": [{"name": "", "data": ["{{ n }}", "{{ rate }}"]}], "kind": "bar", "labels": ["A", "B"]}]}}
+    },
+    {
+      "name": "the data of a series as text",
+      "source": "<ui><chart kind=\"line\" labels=\"a, b, c\" series={[{name:\"x\", data:\"1, 2, 3\"}]}/></ui>",
+      "spec": {"root": {"type": "chart", "kind": "line", "labels": ["a", "b", "c"], "series": [{"name": "x", "data": [1, 2, 3]}]}}
+    },
+    {
+      "name": "an icon that does not exist",
+      "source": "<ui><card icon=\"utensils\" title=\"Dinner\">Rice</card><card icon=\"\" title=\"Tea\">Green</card></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "card", "title": "Dinner", "children": [{"type": "text", "value": "Rice"}]}, {"type": "card", "title": "Tea", "children": [{"type": "text", "value": "Green"}]}]}}
+    },
+    {
+      "name": "an unknown kind of chart whose data is computed",
+      "source": "<ui><state n={3} rate={7}/><chart kind=\"funnel\" labels={[\"a\",\"b\",\"c\"]} series={[{name:\"x\", data: range(0,n).map(i => i * rate)}]}/></ui>",
+      "spec": {"state": {"n": 3, "rate": 7}, "root": {"type": "chart", "labels": ["a", "b", "c"], "series": [{"name": "x", "data": "{{ range(0, n).map((i) => (i * rate)) }}"}], "kind": "bar"}},
+      "lost": ["<chart kind>: 'funnel' is none of bar, stacked, line, area, pie, scatter, radar, heatmap, gauge"]
+    },
+    {
+      "name": "a name for the items that is no name",
+      "source": "<ui><each items={[1, 2]} as={[1, 2]}><text>{item}</text></each></ui>",
+      "spec": {"root": {"type": "each", "items": "[1, 2]", "child": {"type": "text", "value": "{item}"}}},
+      "lost": ["unknown name 'item' in {item}"]
+    },
+    {
+      "name": "something that is no list where a list belongs",
+      "source": "<ui><list items={true}/><text>a</text></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "left_out", "what": "list", "why": "it says nothing that can be drawn"}, {"type": "text", "value": "a"}]}},
+      "lost": ["<list items>: needs a list", "<list>: it says nothing that can be drawn"]
+    },
+    {
+      "name": "a button and a hidden part whose attribute says nothing",
+      "source": "<ui><button href label=\"Go\"/><text hidden={nobody}>a</text><list><li value={1/0}>b</li></list></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "Go"}, {"type": "text", "value": "a"}, {"type": "list", "items": ["b"]}]}}
+    },
+    {
+      "name": "entries in one pair of brackets too many",
+      "source": "<ui><table columns={[{key:\"a\",label:\"A\"},[{key:\"b\",label:\"B\"}]]} rows={[{a:1,b:2}]}/></ui>",
+      "spec": {"root": {"type": "table", "columns": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}], "rows": [{"a": 1, "b": 2}]}}
+    },
+    {
+      "name": "bold words that are not closed",
+      "source": "<ui><text>One <b>two\n\nthree</text><callout>a</b> <i>b</callout></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "One **two**\n\nthree"}, {"type": "callout", "value": "a *b*"}]}}
+    },
+    {
+      "name": "a marked option without words of its own",
+      "source": "<ui><quiz question=\"Q\"><option title={1/0} correct>a</option><option>b</option></quiz></ui>",
+      "spec": {"root": {"type": "quiz", "question": "Q", "options": [{"value": "a", "label": "a"}, {"label": "b", "value": "b"}], "answer": "a"}},
+      "lost": ["'1/0': division by zero"]
+    },
+    {
+      "name": "a list that is only a flag",
+      "source": "<ui><tabs items={true}><tab label=\"A\">x</tab></tabs></ui>",
+      "spec": {"root": {"type": "tabs", "children": [{"type": "tab", "label": "A", "children": [{"type": "text", "value": "x"}]}]}}
+    }
   ]
 }

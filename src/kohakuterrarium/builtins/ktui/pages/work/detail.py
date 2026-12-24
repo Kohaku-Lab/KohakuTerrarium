@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
+from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.spent import used
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
@@ -54,8 +55,10 @@ class Question(Detail):
         super().__init__(shell)
         self.pending = pending
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
-        about = pending.about
-        if about:
+        change, about = pending.change(), pending.about
+        if change is not None:
+            self.doc.add(drawn(change))
+        elif about:
             card = pending.event.type == "card"
             self.doc.add(Markdown(source=about) if card else Code(value=about))
         labels = [str(o.get("label") or o.get("id")) for o in pending.options()]

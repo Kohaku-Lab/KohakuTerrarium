@@ -83,10 +83,10 @@ Here is the split:
 </ui>
 ```
 
-- 块从一行开头的 `<ui` 开始（不在代码块里），到对应的 `</ui>` 结束。
+- 块从一行开头的 `<ui` 开始（不在代码块里）。一行开头的 `</ui>` 会结束它，不论里面还有什么没关闭。
 - `<state>` 声明输入组件会改变的值（`bind`）；`<let>` 声明计算出来的值，状态改变时会重新计算。
 - `name="text"` 可以包含 `{expr}`；`name={expr}` 是常量（数字、列表、`{key: value}` 对象）或用状态计算的表达式；只写
-  `name` 表示 true。`{{` 是大括号本身。
+  `name` 表示 true。大括号里如果不是表达式，就照原样显示。
 - 标签之间的文字是内容：`text` 是 Markdown，`stat`、`badge`、`heading` 是它们的值，按钮是它的文字，`code` 与
   `diagram` 是原始文字。
 - 按钮或表单的 `send="…"` 会把那段文字当作用户的下一条消息送出。其他操作（滑块、标签页、开关）都在浏览器里完成，不会
@@ -108,7 +108,10 @@ Here is the split:
 | 动作 | `button`（`set` 改变状态，`send` 送出消息）、`form`（`send` 会带上表单里输入组件的值） |
 | 重复 | `each`（`items` 表达式、`as` 名称，另外提供 `index`） |
 
-每个 `accordion` 是一个可以收合的面板，必须有 `title` 与子组件。`date="2026-12-01"` 会在标题后面加上日期，用读者自己的
+`card` 可以有 `icon`（`icon` 组件的名称）与 `tone`（边缘的颜色）。`kv` 可以把字段排成最多四列（`columns`）。要让用户
+回答的表单，就是一张放了输入组件与 `button send` 的卡片；`<link style="button">` 是长得像按钮的链接。
+
+每个 `accordion` 是一个可以收合的面板，有 `title` 与子组件。`date="2026-12-01"` 会在标题后面加上日期，用读者自己的
 语言与格式显示。多个面板就并排写：
 
 ```
@@ -117,8 +120,6 @@ Here is the split:
   <accordion title="Two"><text>Second</text></accordion>
 </ui>
 ```
-
-`accordion` 不支持 `items` 属性；`{title, content}` 这种项目不能取代它的标题与子组件。
 
 ### 工作目录里的文件
 
@@ -148,15 +149,30 @@ Here is the split:
 ### 表达式
 
 数字、字符串、`true` / `false` / `null`、列表、`{key: value}` 对象；来自状态、`let` 与 `each` 的名称；`.key` 与 `[i]`；
-`+ - * / % **`、比较、`and` / `or` / `not`、`a ? b : c`。函数：`round floor ceil abs min max sum avg len pow sqrt clamp
-fmt pct range join keys values str num`。限制：每个表达式 2 KB、10 000 个计算步骤、`range` 最多 1000 项。两边都通过
+`+ - * / % **`、比较、`and` / `or` / `not`、`a ? b : c`；`list.map(x => …)` 或
+`list.map((x, i) => …)` 计算出一个列表，例如图表的数据。函数：`round floor ceil abs min max sum avg len pow sqrt clamp
+fmt pct range join keys values str num`。限制：每个表达式 64 KB、100 000 个计算步骤、`range` 最多 1000 项。两边都通过
 `tests/fixtures/kt_ui_expressions.json`。
 
-### 块写错时
+### 块可以怎么写
 
-无法转换或验证的块会显示成错误框，附上源码；回答的其他部分不受影响。模型的下一次请求会收到一段简短说明，列出每个
-失败的块与错误，例如 `root.children[0].value: is required`，并附上最多三个相关组件的属性，有的话再加上简短示例。错误
-路径会指出是哪个组件，即使它在很里面，或错误只说缺了某个属性。不正确的属性不会被自动改写；模型得到的是下一次回答的指引。
+即使写法和上面不完全一样，回答仍会照原意画出来：
+
+- **结尾。** 没有 `</ui>` 的块在最后一个组件之后结束，后面的内容又是 Markdown。如果里面还有组件没关闭，就在空行加上
+  Markdown（例如标题）的地方结束。没关闭的组件会自动关闭。
+- **值。** 属性需要数字时，`value="200"` 就是数字；需要开关时，`open="true"` 就是开关。列表与对象可以放在引号里，写成
+  JSON、JavaScript 对象或 `a, b`，也可以有注释与结尾的逗号。
+- **名称。** 常见的同义词可以用（`stat` 的 `title` 当作 `label`，`variant` 当作 `tone`），HTML 标签也可以：`<li>`、
+  `<tr>`、`<option>`、`<p>`、`<h2>` 会变成它们代表的组件。`class`、`style`、`id` 会被忽略。
+- **Markdown** 可以直接写在能包含子组件的组件里。
+
+一个错误只影响它所在的部分。不认识的组件会显示它的子组件或文字；有属性读不懂的组件会略过那个属性照样画出来；画不出来的
+组件会留下一行小字，写出它的名称。只有完全没有东西可画的块，才会显示成折叠的源码。
+
+生物只会得知没有送达用户的部分。它的下一次请求会带一段简短说明，写出第几个块、原因，以及最多三个相关组件的属性，例如
+`- block 2: <pie3>: there is no such component`。自动修正的地方不会提到。
+
+回答还在产生时，块会显示已经收到的部分；后面的内容到达时，已经画好的部分保持不变。
 
 ### 在终端里
 

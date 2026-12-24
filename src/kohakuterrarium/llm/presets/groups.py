@@ -93,8 +93,12 @@ _OR_REASONING_GROUP: dict[str, dict[str, Any]] = {
     "high": {"extra_body.reasoning.effort": "high"},
 }
 
-# Thinking levels from least to most.
+# Thinking levels from least to most, and those that mean no thinking.
 REASONING_ORDER = ("none", "off", "minimal", "low", "medium", "high", "xhigh", "max")
+NOT_THINKING = ("none", "off")
+
+# Groups whose options are thinking levels.
+REASONING_GROUPS = ("reasoning", "thinking")
 
 # Models without a minimal level, where OpenRouter would silently clamp it to low.
 _OR_REASONING_GROUP_NO_MINIMAL: dict[str, dict[str, Any]] = {

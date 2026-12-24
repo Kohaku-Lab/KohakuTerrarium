@@ -97,7 +97,7 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 它在的時候，側邊欄有它的一行。打開後是一條時間線：你們說的話、它做的事和它收到的消息，下面可以寫給它。30
 分鐘沒有動靜，這一行就會消失，它的下一個指令會讓它回來。按**請它離開**就結束；它做過的事仍可從**邀請 agent**裡打開，直到你刪除紀錄；刪除後幾秒內可以復原。
 
-只有你願意讓它直接操作那台電腦的 agent，才這樣邀請：它可以透過工作階段執行任何指令。在 [laboratory](laboratory.md) 的 host 上，它管理的是 host 上的工作階段，不是各 worker 上的。
+只有你願意讓它直接操作那台電腦的 agent，才這樣邀請：它可以透過工作階段執行任何指令。在 [laboratory](laboratory.md) 的 host 上，它管理 host 上的工作階段，也管理在各 worker 上執行的。
 
 ## agent 怎麼用
 
@@ -106,12 +106,13 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 | `kt-link who` | 誰在這裡、有哪些頻道 |
 | `kt-link send NAME "text"` | 寫給一隻生物；也可以寫 `'#channel'` 和 `user` |
 | `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回覆頻道裡的某一則訊息，會帶上引用；編號就在傳送者後面 |
-| `kt-link ask NAME "text"` | 同上，並等它回答 |
+| `kt-link ask NAME "text"` | 同上，並等它回答：100 秒，或 `--for` 指定的秒數 |
 | `kt-link wait` | 有人寫給它時結束，並印出訊息 |
 | `kt-link read --last 20`、`--after 14:30` | 讀說過的話，不在時的也讀得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 聽或不聽某個頻道 |
 | `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群組工具 |
 | `kt-link spawn CONFIG "task"` | 加入一隻自己的生物 |
+| `kt-link status` | 從這台電腦加入的工作階段；有好幾個時，在指令前加上 `--as NAME` 選一個 |
 | `kt-link leave` | 離開 |
 
 管理整個 KT 時，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gems 的相同，另外有這些不同：
@@ -123,8 +124,8 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 | `kt-link read 'SESSION/#channel'` | 讀某個頻道說過的話；每則的編號可以用 `send 'SESSION/#channel' "text" --reply '#1a2b3c'` 回覆 |
 | `kt-link listen SESSION`、`mute SESSION` | 聽或不聽某個工作階段 |
 | `kt-link wait --only SESSION` | 只等那裡的消息 |
-| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 開一個工作階段 |
-| `kt-link allow ID`、`deny ID` | 回覆一個許可請求 |
+| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 開一個工作階段；加上 `--machine NAME` 就開在另一台已加入的機器上 |
+| `kt-link allow SESSION/CREATURE`、`deny SESSION/CREATURE` | 回覆那隻生物正在等的許可 |
 
 `send` 和 `ask` 沒有給文字時會從標準輸入讀。`--json` 輸出給程式用。
 

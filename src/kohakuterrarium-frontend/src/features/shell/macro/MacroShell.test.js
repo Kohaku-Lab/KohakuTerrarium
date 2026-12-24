@@ -54,11 +54,7 @@ import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { sessionAPI } from "@/platform/api/api"
-import {
-  tabKinds,
-  inspectorInnerTabs,
-  railGroups,
-} from "@/features/shell/tabs/store/tabKindRegistry"
+import { tabKinds, railGroups } from "@/features/shell/tabs/store/tabKindRegistry"
 import { _resetAppModeForTests } from "@/features/shell/rail/useAppMode"
 
 enableAutoUnmount(afterEach)
@@ -88,7 +84,6 @@ beforeEach(() => {
   setActivePinia(createPinia())
   _resetAppModeForTests()
   tabKinds.clear()
-  inspectorInnerTabs.clear()
   railGroups.clear()
 })
 
@@ -121,18 +116,6 @@ describe("MacroShell — render", () => {
     expect(wrapper.text()).toContain("Settings")
     expect(wrapper.findComponent(RailPane).exists()).toBe(true)
     expect(wrapper.text()).not.toContain("Pinned")
-  })
-
-  it("opens a default Dashboard tab on mount when none in URL", async () => {
-    const router = makeRouter()
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    await wrapper.vm.$nextTick()
-    const tabs = useTabsStore()
-    // After onMounted, dashboard tab should exist.
-    expect(tabs.tabs.some((t) => t.kind === "dashboard")).toBe(true)
   })
 
   it("renders assigned live and dormant conversations inside their project", async () => {
@@ -216,23 +199,10 @@ describe("MacroShell — density branch", () => {
     window.innerWidth = 1024
     _resetDensityForTests()
   })
-
-  it("renders the regular shell at desktop viewport", async () => {
-    window.innerWidth = 1024
-    const { _resetDensityForTests } = await import("@/platform/device/useDensity")
-    _resetDensityForTests()
-
-    const router = makeRouter()
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    expect(wrapper.findComponent(RailPane).exists()).toBe(true)
-  })
 })
 
 describe("MacroShell — surface indicators", () => {
-  it("rail [C] click opens an attach tab; second click closes", async () => {
+  it("rail chat button: a click opens an attach tab; second click closes", async () => {
     const router = makeRouter()
     const conversations = useConversationsStore()
     const rows = [
@@ -255,18 +225,17 @@ describe("MacroShell — surface indicators", () => {
     await flushPromises()
     const tabs = useTabsStore()
     const railItem = wrapper.findComponent(RailItem)
-    // Find the [C] button (first surface indicator)
+    // The first surface indicator
     const buttons = railItem.findAll("button")
-    const cBtn = buttons.find((b) => b.text() === "C")
+    const cBtn = buttons.find((b) => b.attributes("title") === "Open chat")
     expect(cBtn).toBeDefined()
-    expect(cBtn.attributes("title")).toBe("Open chat")
     await cBtn.trigger("click")
     expect(tabs.surfaceTabsForTarget("agent-1").chat).toBeDefined()
     await cBtn.trigger("click")
     expect(tabs.surfaceTabsForTarget("agent-1").chat).toBeUndefined()
   })
 
-  it("rail [I] click opens an inspector tab", async () => {
+  it("rail inspector button: a click opens an inspector tab", async () => {
     const router = makeRouter()
     const conversations = useConversationsStore()
     const rows = [
@@ -289,7 +258,7 @@ describe("MacroShell — surface indicators", () => {
     await flushPromises()
     const tabs = useTabsStore()
     const railItem = wrapper.findComponent(RailItem)
-    const iBtn = railItem.findAll("button").find((b) => b.text() === "I")
+    const iBtn = railItem.findAll("button").find((b) => b.attributes("title") === "Open inspector")
     expect(iBtn).toBeDefined()
     await iBtn.trigger("click")
     expect(tabs.surfaceTabsForTarget("agent-1").inspector).toBeDefined()

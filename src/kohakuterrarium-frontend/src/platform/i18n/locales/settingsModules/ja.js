@@ -15,6 +15,21 @@ export default {
   "settings.modules.groupByOrigin": "提供元でグループ化",
   "settings.modules.originHint":
     "builtin と表示されたツールはこのマシンで実行されます。別の提供元が同じ名前のツールを置き換えた場合、一覧には有効な方が表示されます。",
+  "settings.modules.standing.browser.shared":
+    "共有のブラウザーを使います。設定でのログインが使えます。",
+  "settings.modules.standing.browser.limited":
+    "ネットワークが制限されているため、自分専用の空のブラウザーを使います。設定でのログインは使えません。",
+  "settings.modules.standing.browser.own":
+    "オプションに従って自分のブラウザーを使います。設定でのログインは使えません。",
+  "settings.modules.standing.browser.apart":
+    "アカウントがこのコンピューターのプログラムを使えないため、自分専用の空のブラウザーを使います。",
+  "settings.modules.standing.browser.closed": "ブラウザーはオンになっていません。",
+  "settings.modules.standing.browser.missing":
+    "ブラウザーはオンですが、まだプログラムがありません。",
+  "settings.modules.standing.computer.closed": "作業できるコンピューターがオンになっていません。",
+  "settings.modules.standing.on":
+    "このクリーチャーは {machine} で動いているので、そのマシンのスイッチが有効です。",
+  "settings.modules.standing.open": "設定を開く",
   "settings.modules.off": "オフ",
   "settings.modules.toggleWarning": "{name} をオフにしました。{warning}",
   "settings.modules.toggleMissing":
@@ -116,11 +131,8 @@ export default {
   "settings.moduleField.network.doc":
     "対応するウェブ・サブプロセス操作のネットワーク権限を上書きします。",
   "settings.moduleField.syscall.label": "サブプロセスの機能",
-  "settings.moduleField.syscall.doc": "サブプロセス操作の機能範囲を指定します。",
-  "settings.moduleField.env.label": "環境変数",
-  "settings.moduleField.env.doc": "サブプロセスへの環境変数の渡し方です。",
-  "settings.moduleField.tmp.label": "一時ディレクトリ",
-  "settings.moduleField.tmp.doc": "サブプロセスの一時ディレクトリの扱いです。",
+  "settings.moduleField.syscall.doc":
+    "クリーチャーが実行できるコマンドです。「ファイルシステム」はファイルの書き込みを拒否しているときは実行できず、「シェル」は常に実行できます。",
   "settings.moduleField.fs_deny.label": "アクセス禁止パス",
   "settings.moduleField.fs_deny.doc": "広いファイル権限があっても、これらのパスは拒否します。",
   "settings.moduleField.network_allowlist.label": "許可するホスト",
@@ -139,10 +151,10 @@ export default {
   "settings.moduleField.blocked_tools.doc": "指定したツール名を実行前にブロックします。",
   "settings.moduleField.turn_budget.label": "ターン数の上限",
   "settings.moduleField.turn_budget.doc":
-    "{soft, hard} を指定します。hard > 0 で有効です。YAML は [soft, hard] も対応しますが、この画面はオブジェクト形式です。",
+    "モデルの呼び出し回数を {soft, hard} で指定します。soft は知らせるだけ、hard に達するとツールを使えなくなります。hard がなければ知らせるだけです。",
   "settings.moduleField.walltime_budget.label": "時間の上限（秒）",
   "settings.moduleField.walltime_budget.doc":
-    "経過時間の上限を {soft, hard} で指定します。空欄で無効にします。",
+    "モデルの呼び出しにかかる秒数を {soft, hard} で指定します。空欄で無効にします。",
   "settings.moduleField.tool_call_budget.label": "ツール呼び出し回数の上限",
   "settings.moduleField.tool_call_budget.doc":
     "ツール呼び出し総数の上限を {soft, hard} で指定します。空欄で無効にします。",
@@ -156,6 +168,9 @@ export default {
   "settings.moduleField.surface.label": "承認の表示先",
   "settings.moduleField.surface.doc": "承認リクエストの表示先です。",
   "settings.moduleField.size.placeholder": "auto または 幅x高さ",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "回答までの時間（秒）",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "提案があなたの回答を待つ時間です。5～600 秒、空欄なら 120 秒です。",
   "settings.moduleInfo.plugin.sandbox.backend.label": "適用モード",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "自動は違反を拒否し、監査は記録のみ行い、オフは適用を無効にします。",
@@ -187,11 +202,6 @@ export default {
   "settings.moduleValue.pure": "純粋な計算",
   "settings.moduleValue.fs": "ファイルシステム",
   "settings.moduleValue.shell": "シェル",
-  "settings.moduleValue.any": "任意",
-  "settings.moduleValue.filtered": "フィルター済み",
-  "settings.moduleValue.inherit": "継承",
-  "settings.moduleValue.private": "専用",
-  "settings.moduleValue.shared": "共有",
   "settings.moduleValue.require": "必須",
   "settings.moduleValue.modal": "ダイアログ",
   "settings.moduleValue.chat": "チャット",

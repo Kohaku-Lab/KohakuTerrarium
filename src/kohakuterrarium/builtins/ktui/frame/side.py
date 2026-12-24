@@ -2,7 +2,6 @@
 its width when nothing does. enter or a click shows the work on the Work page.
 """
 
-import time
 from typing import TYPE_CHECKING
 
 from kohakutui.ui import Node, Pane, Text, Tree
@@ -79,7 +78,7 @@ class Side:
         trace = entry.view.traces.get(job.job_id) if job.kind == "subagent" else None
         kind = "job" if job.kind == "tool" else "trace"
         value = f"{kind}:{cid}:{job.job_id}"
-        about = [clock(time.monotonic() - job.started), entry.view.name]
+        about = [clock(job.so_far()), entry.view.name]
         about.append(job.where)
         inside = [{"label": " · ".join(about), "value": value, "tone": "muted"}]
         inside += [_call(step, value) for step in _last(trace)]

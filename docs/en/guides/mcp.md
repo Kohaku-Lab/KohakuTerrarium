@@ -26,6 +26,9 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 | Give a server to one creature | **Studio** → the creature | | `mcp_servers:` in its config |
 | See which servers a creature has | | | `kt mcp list --agent <path>` |
 
+A creature connects its servers when it starts: one that runs keeps the servers it
+started with until its session is ended and opened again.
+
 ## Two places to declare servers
 
 ### Per-agent
@@ -250,6 +253,9 @@ MCP Tools" prompt section shows each server's instructions under its
 marker); a server that sent none adds nothing.
 
 ## Troubleshooting
+
+A creature starts without a server that cannot be connected, and a line in its chat names the
+server, the reason and what helps.
 
 A failed connect raises one typed error (`kohakuterrarium.errors.MCPConnectionError`,
 `MCPTimeoutError` or `MCPCommandNotFoundError`, all `MCPError`) whose message

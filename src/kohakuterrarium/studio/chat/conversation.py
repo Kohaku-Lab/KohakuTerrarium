@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.markup_lex import split_message
+from kohakuterrarium.builtins.kt_ui.markup import split_message
 from kohakuterrarium.session.store.events.carried import is_carried
 
 # Stands for a block that only KT can draw.

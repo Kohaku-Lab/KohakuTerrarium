@@ -55,7 +55,8 @@ def set_cli(field: str | None, value: str | None) -> int:
     """Set a runtime field or toggle a registration, then save (CAS-checked).
 
     ``field`` is either ``registration:<name>`` (value on/off) or a
-    ``runtime.<name>`` / bare runtime field name (value coerced to bool/int/str).
+    ``runtime.<name>`` / bare runtime field name, ``retry.<name>`` included
+    (value coerced to bool/int/float).
     """
     if not field or value is None:
         print("usage: kt config drive set <field> <value>")
@@ -81,9 +82,9 @@ def set_cli(field: str | None, value: str | None) -> int:
         return 1
     apply = to_run("kt config drive apply", "'")
     print(
-        f"saved (revision {saved.settings.revision}). Run "
-        f"{apply} or "
-        "restart the running server to apply."
+        f"saved (revision {saved.settings.revision}). A running server takes it "
+        "with Apply in Settings or when it starts again; "
+        f"{apply} checks it."
     )
     if saved.durability is ds.SaveDurability.FILE_ONLY:
         print(
@@ -97,8 +98,8 @@ def apply_cli() -> int:
     """Validate that the saved settings resolve; report live-apply expectation.
 
     The CLI owns no running engine, so a successful resolve is reported as
-    ``restart_required`` for any running server; the file takes effect on the
-    next engine start.
+    ``restart_required`` for any running server, also when they switch the runtime
+    off; the file takes effect on the next engine start.
     """
     try:
         spec = ds.resolve_runtime()
@@ -106,7 +107,10 @@ def apply_cli() -> int:
         print(f"rejected: {exc}")
         return 1
     if not spec.config.enabled:
-        print("applied_live: Drive runtime is disabled in settings.")
+        print(
+            "restart_required: the Drive runtime is off in the settings; a running "
+            "server ends it on restart."
+        )
         return 0
     names = sorted(r.name for r in spec.registrations) if spec.registrations else []
     print(
@@ -132,7 +136,20 @@ def _apply_set(data: dict[str, Any], field: str, value: str) -> None:
         return
     key = field.split(".", 1)[1] if field.startswith("runtime.") else field
     runtime = data.setdefault("runtime", {})
-    runtime[key] = _coerce_scalar(value)
+    group, dot, name = key.partition(".")
+    into = runtime.get(group) if dot else runtime
+    name = name if dot else key
+    if not isinstance(into, dict) or isinstance(into.get(name, {}), dict):
+        raise DriveError(f"unknown field {field!r}; known: {_known_fields(runtime)}")
+    into[name] = _coerce_scalar(value)
+
+
+def _known_fields(runtime: dict[str, Any]) -> str:
+    """The names ``set`` takes, those of a group with the group before them."""
+    names: list[str] = []
+    for key, value in runtime.items():
+        names += [f"{key}.{one}" for one in value] if isinstance(value, dict) else [key]
+    return ", ".join([*names, "registration:<name>"])
 
 
 def _coerce_bool(value: str) -> bool:
@@ -146,14 +163,16 @@ def _coerce_bool(value: str) -> bool:
 
 
 def _coerce_scalar(value: str) -> Any:
-    """Coerce a CLI value to a boolean or integer when possible."""
+    """Coerce a CLI value to a boolean or a number when possible."""
     lowered = value.strip().lower()
     if lowered in ("true", "false"):
         return lowered == "true"
-    try:
-        return int(value)
-    except ValueError:
-        return value
+    for number in (int, float):
+        try:
+            return number(value)
+        except ValueError:
+            continue
+    return value
 
 
 def _print_registrations(regs: list[dict[str, Any]]) -> None:

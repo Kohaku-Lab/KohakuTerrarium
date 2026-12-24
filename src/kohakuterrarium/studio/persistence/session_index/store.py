@@ -37,6 +37,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     SCORE,
     fold,
     fold_words,
+    home_part,
     merged_under,
     nodes_of,
     places_of,
@@ -407,6 +408,11 @@ class SessionIndex:
             one for one in self._entry_rows() if str(one.get("filename") or "") in kept
         ]
         return [_strip_internal(row) for row in fold(entries, entries)]
+
+    def home_of(self, name: str) -> dict[str, Any] | None:
+        """The entry whose folder and machine the listed row of session ``name`` has."""
+        entry = home_part(name, self._entry_rows())
+        return None if entry is None else _strip_internal(entry)
 
     def names(self) -> set[str]:
         """The names sessions of this folder are opened by."""

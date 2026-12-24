@@ -722,6 +722,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         line.opens = True
         unsent = page.locator("[data-test=queue-unsent]")
         unsent.wait_for(timeout=SHOWN)
+        # The end of a conversation is drawn first, the rows above it a moment later.
+        shows(WORDS[0])
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, KEPT[0]]
         page.locator("[data-test=queue-send-unsent]").click()
         shows(KEPT[1])
@@ -796,6 +798,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             {"config_path": str(clerk), "pwd": str(kt.work), "watched": True},
         )
         at = f"{made['session_id']}/creatures/{made['creatures'][0]['creature_id']}"
+        title = f"/api/sessions/{made['session_id']}/title"
+        server.http.put(title, json={"title": "The clerk"})
 
         def tell_clerk(text):
             body = {"content": text, "event_id": text}
@@ -934,7 +938,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # A team has a name none of its creatures has: looked at from outside first,
         # its chat still opens with what its creatures said.
         server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
-        page.evaluate("() => localStorage.clear()")
+        page.evaluate("() => { localStorage.clear(); sessionStorage.clear() }")
         page.reload()
         page.locator("[data-test=rail-view-running]").click()
         team = page.locator("[draggable]", has_text="Front desk")

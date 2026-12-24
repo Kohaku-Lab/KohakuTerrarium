@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-y-auto p-4 max-sm:px-0 flex flex-col gap-4">
+  <div class="h-full min-h-0 overflow-y-auto p-4 tight:px-0 flex flex-col gap-4">
     <!-- Header row: aggregate toggle (default ON) + agent picker (when single-mode) -->
     <div class="flex flex-wrap items-center gap-3 kt-text-caption">
       <el-checkbox v-model="aggregateMode">{{ t("sessionViewer.cost.aggregate") }}</el-checkbox>
@@ -18,7 +18,7 @@
 
     <template v-else>
       <!-- Totals (now includes cached) -->
-      <div class="card p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 kt-text-body">
+      <div class="card p-4 grid grid-cols-5 tight:grid-cols-2 gap-3 kt-text-body">
         <Stat :label="t('sessionViewer.overview.turns')" :value="String(turns.length)" />
         <Stat :label="t('common.in')" :value="formatTokens(totalIn)" />
         <Stat :label="t('common.completion')" :value="formatTokens(totalOut)" />
@@ -55,7 +55,7 @@
         <template v-for="t2 in turns" :key="t2.turn_index">
           <button class="cost-row grid items-center gap-2 kt-text-body text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
             <span class="font-mono text-warm-500">#{{ t2.turn_index }}</span>
-            <span class="flex max-sm:flex-wrap items-center gap-2 max-sm:gap-0.5 min-w-0">
+            <span class="flex tight:flex-wrap items-center gap-2 tight:gap-0.5 min-w-0">
               <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light kt-text-micro font-mono">{{ t("sessionViewer.mark.error") }}</span>
               <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light kt-text-micro font-mono">{{ t("sessionViewer.mark.compact") }}</span>
               <span v-if="(t2.breakdown || []).length > 1" class="text-warm-400 kt-text-micro">{{ t("sessionViewer.cost.nAgents", { n: t2.breakdown.length }) }}</span>

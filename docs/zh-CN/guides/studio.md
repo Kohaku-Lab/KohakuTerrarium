@@ -251,7 +251,6 @@ async for ev in studio.engine.subscribe():
 
 ```python
 packages = studio.catalog.packages.list()
-remote = studio.catalog.packages.remote()
 scanned = studio.catalog.packages.scan()
 
 pkg_name = studio.catalog.packages.install(

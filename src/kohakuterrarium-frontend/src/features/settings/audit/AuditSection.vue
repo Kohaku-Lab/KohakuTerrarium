@@ -5,9 +5,9 @@
     </template>
     <p v-if="loaded && !others" class="kt-text-body text-warm-600 dark:text-warm-300" data-test="audit-none-others">{{ t("audit.noneForOthers") }}</p>
     <div v-if="audit.findings.length" class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
-      <article v-for="finding in audit.findings" :key="`${finding.id}@${finding.node}`" class="px-4 py-3 flex max-md:flex-wrap items-start gap-3" :data-finding="finding.id">
+      <article v-for="finding in audit.findings" :key="`${finding.id}@${finding.node}`" class="px-4 py-3 flex tight:flex-wrap items-start gap-3" :data-finding="finding.id">
         <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="DOTS[finding.level] || DOTS.owner" role="img" :aria-label="t(`audit.level.${finding.level}`)" :title="t(`audit.level.${finding.level}`)" />
-        <div class="flex-1 min-w-0 max-md:basis-[calc(100%-1.25rem)]">
+        <div class="flex-1 min-w-0 tight:basis-[calc(100%-1.25rem)]">
           <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">
             {{ say(finding, "title") }}<span v-if="finding.node" class="ml-2 chip-iolite">{{ finding.node }}</span>
           </h3>
@@ -24,7 +24,7 @@
           </ul>
           <button v-if="finding.items.length > shownItems(finding).length" type="button" class="mt-1 kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="audit-more" @click="opened.add(finding.id)">{{ t("audit.more", { n: finding.items.length - FEW }) }}</button>
         </div>
-        <KButton v-if="FIXES[finding.fix]" class="shrink-0 max-md:ml-5" size="sm" :disabled="busy" :data-fix="finding.fix" @click="run(FIXES[finding.fix], finding)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
+        <KButton v-if="FIXES[finding.fix]" class="shrink-0 tight:ml-5" size="sm" :disabled="busy" :data-fix="finding.fix" @click="run(FIXES[finding.fix], finding)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
       </article>
     </div>
     <p v-for="node in audit.silent" :key="node" class="kt-text-caption text-warm-500" data-test="audit-silent">{{ t("audit.silent", { node }) }}</p>

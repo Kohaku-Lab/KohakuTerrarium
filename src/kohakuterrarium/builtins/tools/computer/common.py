@@ -7,6 +7,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import ArgumentError
+from kohakuterrarium.builtins.tools.waiting import tell_waiting
 from kohakuterrarium.computer.access import ComputerAccess, computer_access
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.pictures import enlarged, fitted
@@ -102,24 +103,12 @@ class ComputerTool(BaseTool):
             self._check_names(args)
             session = access.session(str(args.get(PLACE_ARG) or ""))
             tell = Tell(
-                partial(self._tell_waiting, context),
+                partial(tell_waiting, self.tool_name, context),
                 partial(self._tell_window, context),
             )
             return await self.work(session, args, access.sees, tell)
         except (ArgumentError, ComputerError) as exc:
             return ToolResult(error=f"{self.tool_name}: {exc}")
-
-    def _tell_waiting(
-        self, context: ToolContext | None, about: str, window: str
-    ) -> None:
-        """Say in the chat what this call waits for; nothing means that it goes on."""
-        waiting = {
-            "waiting_for": "user" if about else "",
-            "waiting_for_tool": "you" if about else "",
-            "waiting_for_about": about,
-            "waiting_for_window": window,
-        }
-        self._notify(context, "tool_waiting", about or "goes on", waiting)
 
     def _tell_window(self, context: ToolContext | None, window: AtWork) -> None:
         """Say in the chat in which window of the user's desktop this call works."""

@@ -26,11 +26,13 @@ from kohakuterrarium.cli.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.shell_path import remove_from_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
 from kohakuterrarium.cli.shims import shims_uninstall
+from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
     config_home,
     package_releases_dir,
     runtime_dir,
+    terminal_dir,
 )
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart, installed_from
@@ -38,11 +40,17 @@ from kohakuterrarium.utils.user_path import is_on_user_path, remove_from_user_pa
 
 
 def _targets(purge: bool) -> list[Path]:
-    return [config_home()] if purge else [runtime_dir()]
+    """What goes: everything, or the runtime where an installer put one in place."""
+    if purge:
+        return [config_home()]
+    here = is_launcher_install() or terminal_dir().exists()
+    return [runtime_dir()] if here else []
 
 
 def _server_from(targets: list[Path]) -> bool:
-    """Whether the background server runs an interpreter inside ``targets``."""
+    """Whether the background server runs from, or works in, one of ``targets``."""
+    if any(t.resolve() in state_path().resolve().parents for t in targets):
+        return state_path().exists()
     try:
         state = json.loads(state_path().read_text(encoding="utf-8"))
         python = Path(str(state.get("python", ""))).resolve()
@@ -93,13 +101,20 @@ def _ps_quote(path: Path) -> str:
 
 
 def _remove_later(paths: list[Path]) -> None:
-    """Windows: delete ``paths`` once this process and its parent (the launcher) are gone."""
+    """Windows: delete ``paths`` once this process and its parent (the launcher) are gone.
+
+    The folder of the commands goes too when nothing is left in it.
+    """
     pids = ",".join(str(p) for p in {os.getpid(), os.getppid()})
     items = ",".join(_ps_quote(p) for p in paths)
+    commands = build_plan().target_dir
     script = (
         f"Wait-Process -Id {pids} -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; "
         f"foreach ($p in @({items})) "
-        "{ Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }"
+        "{ Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }; "
+        f"foreach ($p in @({_ps_quote(commands)},{_ps_quote(commands.parent)})) "
+        "{ if ((Test-Path -LiteralPath $p) -and -not (Get-ChildItem -LiteralPath $p -Force)) "
+        "{ Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }"
     )
     # no window (a DETACHED_PROCESS PowerShell never starts); out of the terminal's job when
     # allowed, so closing the terminal does not end it
@@ -144,7 +159,7 @@ def _leave_package(package: PackageInstall, args: argparse.Namespace) -> int:
         if not _confirm(f"This removes its kt commands and {what}. Continue? [y/N] "):
             print("Cancelled (pass -y to skip the question).")
             return 1
-    if not _stop_server(owned):
+    if not _stop_server([*owned, *data]):
         return 1
     _leave_login(owned)
     plan = build_plan()
@@ -174,6 +189,7 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
     if package := package_install():
         return _leave_package(package, args)
     targets = [p for p in _targets(args.purge) if p.exists()]
+    whole = is_launcher_install()
     if not args.yes:
         workers = [f"the start at login of {s.title}" for s in _at_login(targets)]
         what = ", ".join([*map(str, targets), *workers]) or "nothing else"
@@ -196,7 +212,15 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
         for path in targets:
             shutil.rmtree(path, ignore_errors=True)
             print(f"removed {path}")
-    print("KohakuTerrarium is uninstalled.")
+    if whole:
+        print("KohakuTerrarium is uninstalled.")
+    else:
+        print(
+            "KohakuTerrarium itself stays: this one was not put here by its installer."
+        )
+        print("Remove it the way you installed it:")
+        print("  pip uninstall kohakuterrarium")
+        print("  pipx uninstall kohakuterrarium")
     if not args.purge:
         print(f"Your config and sessions are kept in {config_home()}.")
     return 0

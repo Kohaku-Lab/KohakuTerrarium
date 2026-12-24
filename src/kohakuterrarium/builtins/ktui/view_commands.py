@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakutui.ui import Cell, Log, Node, Text
 
-from kohakuterrarium.builtins.ktui.format import duration
+from kohakuterrarium.builtins.ktui.format import duration, one_line
 from kohakuterrarium.builtins.ktui.runs import OUTPUT_LINES, PREVIEW_LINES, output_box
 from kohakuterrarium.builtins.ktui.tool_bodies import tool_summary
 from kohakuterrarium.builtins.ktui.view_state import Job
@@ -37,8 +37,9 @@ class CommandCells:
 
     def _command_start(self, job_id: str, line: str) -> None:
         self._assistant_end()
+        said = one_line(line, self.room("!"))
         cell = self.doc.add(
-            Cell(role="tool", title="!", detail=line, status="running", tone="tool")
+            Cell(role="tool", title="!", detail=said, status="running", tone="tool")
         )
         left_out = cell.add(Text(say(LEFT_OUT), tone="faint"))
         left_out.update(hidden=True)
@@ -73,7 +74,7 @@ class CommandCells:
         why = " · ".join(part for part in (stopped, error) if part)
         about = {
             "status": status,
-            "summary": why or tool_summary("!", None, output),
+            "summary": why or tool_summary("!", None, output, limit=self.room()),
             "trailer": duration(job.took()),
         }
         said = Text(why, tone="danger" if status == "error" else "muted")

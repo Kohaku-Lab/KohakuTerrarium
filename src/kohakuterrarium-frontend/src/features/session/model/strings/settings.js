@@ -303,7 +303,7 @@ export default {
     "set.cost.conversation": "Gespräch",
     "set.cost.in": "Eingabe-Tokens",
     "set.cost.out": "Ausgabe-Tokens",
-    "set.cost.cached": "Zwischengespeichert",
+    "set.cost.cached": "Im Cache",
     "set.cost.estimate": "Geschätzte Kosten",
     "set.cost.empty": "Noch keine Tokens verbraucht.",
     "set.cost.note":

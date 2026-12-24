@@ -42,6 +42,7 @@ function buildPage() {
   const run = (...args) => execFileSync(process.execPath, args, { cwd: frontend, stdio: 'inherit' })
   run('node_modules/vite/bin/vite.js', 'build', '--base', './', '--outDir', page, '--emptyOutDir')
   run('scripts/fix-surrogate-escapes.mjs', page)
+  run('scripts/check-startup-assets.mjs', page)
 }
 
 async function main() {

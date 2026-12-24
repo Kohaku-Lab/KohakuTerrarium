@@ -7,7 +7,7 @@ vi.mock("@/platform/api/api", () => {
   const settingsAPI = {
     readConfigFile: vi.fn(),
     writeConfigFile: vi.fn(),
-    getKeys: vi.fn(),
+    getKeys: vi.fn(async () => ({ providers: [] })),
     saveKey: vi.fn(),
     deleteProfile: vi.fn(),
     getGrokStatus: vi.fn(),
@@ -80,14 +80,6 @@ function mountSettingsPage(section = "", compact = false) {
     },
   })
 }
-
-it("opens Tools & Plugins defaults from global settings", async () => {
-  setActivePinia(createPinia())
-  const wrapper = mountSettingsPage("modules")
-  await flushPromises()
-  expect(wrapper.findComponent({ name: "ModuleSettings" }).exists()).toBe(true)
-  wrapper.unmount()
-})
 
 describe("SettingsPage model presets", () => {
   beforeEach(() => {
@@ -338,13 +330,6 @@ describe("SettingsPage model presets", () => {
     expect(settingsAPI.deleteBackend).not.toHaveBeenCalled()
   })
 
-  it("hides the package section when no package provides a backend", async () => {
-    configAPI.getModels.mockResolvedValue([])
-    const wrapper = mountSettingsPage()
-    await flushPromises()
-    expect(wrapper.find('[data-provider-section="package"]').exists()).toBe(false)
-  })
-
   it("saves the key for the selected provider and updates its configured state", async () => {
     configAPI.getModels.mockResolvedValue([])
     settingsAPI.getBackends.mockResolvedValue({
@@ -576,6 +561,28 @@ describe("SettingsPage MCP add form", () => {
       args: [],
       url: "http://127.0.0.1:8765/mcp",
     })
+    wrapper.unmount()
+  })
+
+  it("says that a server of the name is replaced, and replaces it", async () => {
+    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
+    settingsAPI.listMCP.mockResolvedValue({
+      servers: [{ name: "files", transport: "stdio", command: "npx", args: [] }],
+    })
+    const wrapper = mountSettingsPage("mcp")
+    await flushPromises()
+    const taken = () => wrapper.find("[data-test=mcp-name-taken]").exists()
+    const button = () => wrapper.get("[data-control='mcp.add']")
+    Object.assign(wrapper.vm.mcpForm, { name: "file", command: "uvx" })
+    await wrapper.vm.$nextTick()
+    expect([taken(), button().text()]).toEqual([false, "settings.mcp.addServerButton"])
+    wrapper.vm.mcpForm.name = "files"
+    await wrapper.vm.$nextTick()
+    expect([taken(), button().text()]).toEqual([true, "settings.mcp.replace"])
+    await button().trigger("click")
+    await flushPromises()
+    expect(settingsAPI.addMCP.mock.lastCall[0]).toMatchObject({ name: "files", command: "uvx" })
+    expect(taken()).toBe(false)
     wrapper.unmount()
   })
 

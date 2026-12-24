@@ -565,10 +565,14 @@ _STREAM_METADATA_KEYS = (
     "final_state",
     # File-mutating tools may include a preview for immediate canvas rendering.
     "canvas_preview",
+    # What is kept of a screen that a turn worked at.
+    "screen",
     # The lines a tool changed in a file.
     "change",
     # When the model's service answers again, for a turn that it ended.
     "returns_at",
+    # What the model's service said no to, for a turn that it ended.
+    "refusal",
     # Bounded, tool-selected metadata such as generated artifact references.
     "tool_metadata",
     # Ordered assistant reasoning segments from the final LLM turn.

@@ -6,12 +6,14 @@ from kohakuterrarium.computer.linux.docker.place import DockerPlace
 from kohakuterrarium.computer.linux.wsl.place import WslPlace
 from kohakuterrarium.computer.places.protocol import Place
 from kohakuterrarium.computer.windows.place import WindowsPlace
+from kohakuterrarium.computer.windows.seat.place import SeatPlace
 
 _PLACES: dict[str, Place] = {
     place.id: place
     for place in (
-        *(DockerPlace(), WslPlace(), DirectPlace(), AndroidPlace()),
-        WindowsPlace(),
+        # as the page lists them, the usual one first
+        *(WindowsPlace(), DockerPlace(), WslPlace(), DirectPlace()),
+        *(AndroidPlace(), SeatPlace()),
     )
 }
 

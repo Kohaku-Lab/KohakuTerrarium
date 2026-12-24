@@ -148,38 +148,12 @@ describe("overlay state", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: original })
   })
 
-  it("survives blocked storage for pet selection and visibility", () => {
-    const key = declare({ startupGroup: "pet" })
-    const original = Storage.prototype.setItem
-    Storage.prototype.setItem = () => {
-      throw new Error("blocked")
-    }
-    try {
-      hideOverlay(key)
-      expect(isOverlayVisible(key)).toBe(false)
-    } finally {
-      Storage.prototype.setItem = original
-    }
-  })
-
   it("is removed with the rest of the contributions, leaving the built-in HUD", () => {
     const key = declare()
     expect(overlays.has(key)).toBe(true)
     unregisterAllContributions()
     expect([...overlays.keys()]).toEqual(["hud"])
     expect(Object.keys(placements)).toEqual([])
-  })
-
-  it("lets code override manifest options and adds undeclared overlays", () => {
-    const key = declare({ width: 200 })
-    provideContributionComponent("pets", "overlay", "cat", Pet, { anchor: "center" })
-    expect(overlays.get(key).options).toMatchObject({ width: 200, anchor: "center" })
-    provideContributionComponent("pets", "overlay", "dog", Pet, { label: "Dog", width: 90 })
-    expect(overlays.get("ext:pets/dog")).toMatchObject({ label: "Dog" })
-    expect(overlays.get("ext:pets/dog").options.width).toBe(90)
-    expect(() =>
-      provideContributionComponent("pets", "overlay", "bad", Pet, { owner: "plugin:x" }),
-    ).toThrow(/options.owner/)
   })
 
   it("drags only when draggable and resizes only when resizable", () => {

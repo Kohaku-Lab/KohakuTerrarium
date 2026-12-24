@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tool_catalog import list_configurable_tools
 from kohakuterrarium.core.tools.native_validation import validate_native_tool_options
@@ -12,6 +12,9 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.lock import FileLock
+
+if TYPE_CHECKING:
+    from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 
 init_plugins = deferred("kohakuterrarium.bootstrap.plugins:init_plugins")
 
@@ -47,10 +50,10 @@ def load_defaults(*, watched: bool = False) -> dict[str, Any]:
     return {kind: entries for kind, entries in unwatched.items() if entries}
 
 
-def module_catalog() -> list[dict]:
+def module_catalog(plugins: "PluginManager | None" = None) -> list[dict]:
     """List configurable tools and discovered plugins without starting an agent."""
     modules = list_configurable_tools()
-    for plugin in init_plugins([]).list_plugins_with_options():
+    for plugin in (plugins or init_plugins([])).list_plugins_with_options():
         modules.append({"type": "plugin", **plugin})
     return modules
 
@@ -58,13 +61,24 @@ def module_catalog() -> list[dict]:
 def list_defaults() -> list[dict]:
     """Return editor entries with saved defaults merged over built-in values."""
     saved = load_defaults(watched=True)
-    modules = module_catalog()
+    plugins = init_plugins([])
+    modules = module_catalog(plugins)
     for module in modules:
         entry = saved.get(module["type"], {}).get(module["name"], {})
-        module["options"] = {**module["options"], **entry.get("options", {})}
+        options = _in_todays_names(plugins, module, entry.get("options", {}))
+        module["options"] = {**module["options"], **options}
         if module["type"] == "plugin" and "enabled" in entry:
             module["enabled"] = entry["enabled"]
     return modules
+
+
+def _in_todays_names(
+    plugins: "PluginManager", module: dict, options: dict[str, Any]
+) -> dict[str, Any]:
+    """``options`` without what an earlier version saved and this one does not have."""
+    if module["type"] != "plugin":
+        return options
+    return plugins.get_plugin(module["name"]).current_options(options)
 
 
 def patch_defaults(
@@ -79,8 +93,10 @@ def patch_defaults(
 
     ``watched_only`` limits the entry to sessions that a person sees.
     """
+    plugins = init_plugins([])
+    offered = module_catalog(plugins)
     module = next(
-        (m for m in module_catalog() if m["type"] == module_type and m["name"] == name),
+        (m for m in offered if m["type"] == module_type and m["name"] == name),
         None,
     )
     if module is None:
@@ -92,16 +108,18 @@ def patch_defaults(
         "native_tool": validate_native_tool_options,
         "plugin": validate_plugin_options,
     }
+    values = _in_todays_names(plugins, module, values)
     validators[module_type](name, values, module["schema"])
     path = defaults_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(path.with_suffix(".lock")):
         saved = load_defaults(watched=True)
         entry = saved.setdefault(module_type, {}).setdefault(name, {})
-        candidate = {**entry.get("options", {}), **values}
+        before = _in_todays_names(plugins, module, entry.get("options", {}))
+        candidate = {**before, **values}
         cleaned = validators[module_type](name, candidate, module["schema"])
         if module_type == "plugin" and cleaned:
-            init_plugins([]).set_plugin_options(name, cleaned)
+            plugins.set_plugin_options(name, cleaned)
         entry["options"] = cleaned
         if enabled is not None:
             entry["enabled"] = enabled

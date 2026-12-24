@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.llm.responses.ws_recovery import event_field
+from kohakuterrarium.llm.responses.wire import event_field
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 
 

@@ -4,7 +4,7 @@ import { reactive } from "vue"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import CanvasWidgetView from "./CanvasWidgetView.vue"
-import { findWidgetMessage, makeWidgetHost } from "./widgetHost.js"
+import { makeWidgetHost } from "./widgetHost.js"
 import { widgetFromMessage } from "./widgetModel.js"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 
@@ -67,13 +67,6 @@ describe("widget host", () => {
     expect(message.surfaceOverride).toBe("canvas")
     expect(widgetFromMessage(message).surface).toBe("canvas")
     expect(canvas.artifacts.map((a) => [a.type, a.content])).toEqual([["widget", "w_1"]])
-  })
-
-  it("finds a widget message across tabs", () => {
-    const store = chatStore([])
-    store.messagesByTab.other = [appMessage({ eventId: "w_9" })]
-    expect(findWidgetMessage(store, "w_9")).toMatchObject({ tab: "other" })
-    expect(findWidgetMessage(store, "w_9", "agent")).toBeNull()
   })
 })
 

@@ -16,6 +16,7 @@ from kohakuterrarium.cli.program_download import (
 from kohakuterrarium.cli.qr_terminal import print_qr
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts, wrapped
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.host_api import ports as announced_ports
 from kohakuterrarium.utils.config_dir import config_dir, with_home
 from kohakuterrarium.utils.remote_control_key import sign_request
@@ -197,7 +198,7 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         status = server.ask("POST", "/code")
     if status["code"]:
         _print_code(status["code"])
-    if not sys.stdin.isatty():
+    if not is_terminal(sys.stdin):
         return 0
     if not _wait_and_ask(server, lambda now: now["code"]):
         return 1
@@ -230,7 +231,7 @@ def _allow_page(server: _Server, page: str) -> int:
         anywhere = "Or open this link: {url}"
         print(say(here if code["only_here"] else anywhere, url=code["link"]))
     print(say("The code is valid for 5 minutes and for one page."))
-    if not sys.stdin.isatty():
+    if not is_terminal(sys.stdin):
         return 0
     if not _wait_and_ask(server, lambda now: now["pages"]["code"]):
         return 1
@@ -270,7 +271,7 @@ def _set_up(server: _Server, way: str) -> bool:
         if setup["reason"]:
             why = _reason(setup["reason"], setup["detail"])
             print(say("Not done: {reason}.", reason=why))
-        if not sys.stdin.isatty():
+        if not is_terminal(sys.stdin):
             print(say("Not set up: run this in a terminal to answer."))
             return False
         match setup["step"]:

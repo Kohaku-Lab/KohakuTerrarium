@@ -10,8 +10,15 @@ tags:
 
 Every configuration field for creatures, terrariums, LLM profiles,
 MCP servers, and package manifests. File formats: YAML (preferred),
-JSON, TOML; a terrarium recipe is YAML. All files support `${VAR}` / `${VAR:default}` env-var
-interpolation, applied at load time.
+JSON, TOML; a terrarium recipe is YAML.
+
+`${VAR}` and `${VAR:default}` are replaced by environment variables when a
+creature config or a recipe is loaded. A variable that is not set and has no
+default becomes empty text. In an MCP server this holds for `command`, `args`,
+`env`, `url` and `headers`; in `mcp_servers.yaml` a variable that is not set and
+has no default is an error, and that server is not connected. In
+`llm_profiles.yaml` it holds for `base_url`, in `api_keys.yaml` for the keys.
+The other files of settings take their text as it is.
 
 For the model of how creatures and terrariums relate, see
 [concepts/boundaries](../concepts/boundaries.md). For hands-on
@@ -20,15 +27,17 @@ examples, see [guides/configuration](../guides/configuration.md) and
 
 ## Path resolution
 
-Config fields referring to other files or packages resolve in this
-order:
+`base_config` resolves in this order:
 
 1. `@<pkg>/<path-inside-pkg>` → `~/.kohakuterrarium/packages/<pkg>/<path-inside-pkg>`
    (following `<pkg>.link` for editable installs).
-2. `creatures/<name>` or similar project-relative forms → walk up from
-   the current agent folder to the project root.
-3. Otherwise relative to the agent folder (falling back to the
-   base-config folder when inherited).
+2. `creatures/<name>` → the first folder above the agent folder that holds
+   it, at most ten levels up.
+3. Otherwise relative to the agent folder.
+
+Other paths, such as `system_prompt_file` and `module`, are relative to the
+agent folder, and to the folder of the base config when the file is not there.
+Those of `prompt_context_files` are looked for in the agent folder only.
 
 ---
 
@@ -41,7 +50,8 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 
 | Field | Type | Default | Required | Description |
 |---|---|---|---|---|
-| `name` | str | (none) | yes | Creature name. Default session key if `session_key` unset. |
+| `name` | str | the folder's name | no | Creature name. A member of a terrarium needs one. |
+| `description` | str | `""` | no | Shown in the lists of creatures. |
 | `version` | str | `"1.0"` | no | Informational. |
 | `base_config` | str | `null` | no | Parent config to inherit from (`@package/path`, `creatures/<name>`, or relative). |
 | `controller` | dict | `{}` | no | LLM/controller block. See [Controller](#controller-block). |
@@ -55,7 +65,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `include_hints_in_prompt` | bool | `true` | no | Include framework hints (tool-call syntax and `info` / `read_job` / `jobs` / `wait` command examples). |
 | `max_messages` | int | `0` | no | Conversation cap. `0` = unlimited. |
 | `ephemeral` | bool | `false` | no | Clear conversation after each turn (group-chat mode). |
-| `session_key` | str | `null` | no | Override default session key (which is `name`). |
+| `session_key` | str | `null` | no | Creatures built with `Agent.build` that name the same key share their session state (memory notes, channels). `null`: the creature has its own, and so does every creature of `kt run`, the web page and the app. |
 | `input` | dict | `{}` | no | Input module config. See [Input](#input). |
 | `output` | dict | `{}` | no | Output module config. See [Output](#output). |
 | `tools` | list | `[]` | no | Tool entries. See [Tools](#tools). |
@@ -63,21 +73,24 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `fork_enabled` | bool | `true` | no | Register the builtin context `fork` by default. `false` disables it and rejects `/btw`; does not change the `/fork` session-copy command. |
 | `triggers` | list | `[]` | no | Trigger entries. See [Triggers](#triggers). |
 | `compact` | dict | `null` | no | Compaction config. See [Compact](#compact). |
-| `startup_trigger` | dict | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`. |
+| `startup_trigger` | dict \| str | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`, or the text alone. |
 | `termination` | dict | `null` | no | Termination conditions. See [Termination](#termination). |
 | `tool_format` | str \| dict | `"native"` | no | `bracket`, `xml`, `native`, or a custom dict format. `native` requires the configured LLM provider to support structured tool calling. |
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
+| `default_plugins` | list[str] | `[]` | no | Built-in plugins by name, or `auto-compact`, for the creature and all of its sub-agents. |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
+| `prompt_mode` | str | `"concat"` | no | `concat` or `replace` for the inherited prompt. See [Inheritance rules](#inheritance-rules). |
 | `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. `folder` says who shares the kept notes: `project` (default: all sessions in the same project folder), `creature` (all sessions of this creature), or the path of a folder, relative to the creature's. |
-| `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
+| `history` | dict | `{}` | no | Search of the session history: the keys of `history.embedding`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
-| `framework_hint_overrides` | dict[str,str] | `{}` | no | Creature-level override map for built-in framework-hint prose blocks. |
+| `framework_hint_overrides` | dict[str,str] | `{}` | no | Text in place of a built-in block of the system prompt; empty text leaves the block out. Keys: `framework.execution_model`, `framework.call_syntax`, `framework.output_model`, `framework.untrusted_content`, `framework.group_model`, `framework.group_growth`. `framework_hints` is another name of it, read when this one is empty. |
 | `disable_provider_tools` | list[str] | `[]` | no | Leave out tools a creature gets by itself: the provider-native ones of the active backend and the MCP meta-tools. |
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
+| `subagent_models`, `child_models` | dict[str,str] | `{}` | no | Models for sub-agents and for creatures it spawns. See [Per-creature model overrides](#per-creature-model-overrides). |
 | `sanitize_orphan_tool_calls` | bool | `true` | no | Drop orphan tool-call/tool-result fragments before sending history to the provider. |
 | `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
 
@@ -87,21 +100,22 @@ All fields may also be set at the top level for backward compatibility.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). May carry an inline variation selector, e.g. `anthropic/claude-opus-4.7@reasoning=xhigh`. |
+| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). May carry an inline variation selector, e.g. `anthropic/claude-opus-4.7@reasoning=xhigh`. `llm_profile` is another name of it. |
 | `model` | str | `""` | Inline model id if `llm` unset. Also accepts a `name@group=option` selector. |
 | `provider` | str | `""` | Disambiguator when `model` is set and the same model id is bound to multiple backends (e.g. `openai` vs `openrouter`). |
 | `variation_selections` | dict[str,str] | `{}` | Per-group variation overrides, `{group_name: option_name}`. See [Variation selector](#variation-selector). |
 | `variation` | str | `""` | Shorthand for a single-option selection; resolved against the preset's groups. |
-| `auth_mode` | str | `""` | Blank (auto), `codex-oauth`, etc. |
+| `auth_mode` | str | `""` | For an inline `model` that no preset describes: `codex-oauth` signs in with the ChatGPT subscription, `anthropic` uses the native Anthropic client, blank an OpenAI-compatible one. |
 | `api_key_env` | str | `""` | Env var holding the key, for an inline `model` that no preset describes. A profile has its own. |
 | `base_url` | str | `""` | Endpoint URL, for an inline `model` that no preset describes. A profile has its own. |
-| `temperature` | float | `0.7` | Sampling temperature. |
+| `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
+| `retry_policy` | dict | the model's | How a failed request is [tried again](#openai-compatible-retries): `max_retries`, `base_delay`, `max_delay`, `jitter`, `retry_classes`. |
 | `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
-| `reasoning_effort` | str | `"medium"` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
-| `service_tier` | str | `null` | `priority`, `flex`. |
+| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
+| `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
-| `tool_doc_mode`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format` | | | Mirror top-level fields. |
+| `tool_doc_mode`, `background_jobs`, `mcp_tool_listing`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format`, `sanitize_orphan_tool_calls`, `pwd_guard` | | | Mirror top-level fields. |
 
 Canonical model identifiers are `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-5.4@reasoning=high` is stable.
 
@@ -111,7 +125,7 @@ Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`)
 2. Otherwise `controller.llm` (preset name + optional `@group=option` selector).
 3. Otherwise `controller.model`: matched against the built-in and user preset registry by model id. `controller.provider` disambiguates cross-backend collisions; a `name@group=option` selector is also parsed out.
 4. If neither `llm` nor `model` was set, fall back to `default_model` from `llm_profiles.yaml`.
-5. After a profile is resolved, the controller's `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`), and `extra_body` are layered on top. `extra_body` is deep-merged, every other override is a scalar replace.
+5. The more special word wins for `temperature`, `reasoning_effort`, `service_tier`, `max_tokens` (remapped to `max_output`) and `extra_body`: an option the user picked for this creature or session (`--llm`, `/model`, the model picker), then what the controller block writes, then what the config's own selector or the saved default model brings along, then the model's own default. A pick without an option for a value leaves the config's in force; when the model is switched while the creature runs, that holds for `temperature` and `reasoning_effort`, and the other values stay with the model they were written for. `extra_body` is deep-merged, every other value is replaced.
 
 ### Variation selector
 
@@ -149,7 +163,7 @@ Rules:
 - Unknown groups or options raise at resolve time.
 - Variation patches may write to only these roots: `temperature`,
   `reasoning_effort`, `service_tier`, `max_context`, `max_output`,
-  `extra_body`. Anything else is rejected.
+  `extra_body`, `retry_policy`. Anything else is rejected.
 - Cross-group collisions on the same dotted path raise: two selections
   cannot both claim `extra_body.reasoning.effort`.
 
@@ -181,8 +195,9 @@ per-preset catalogue of groups and options.
 ### Provider-specific `extra_body` notes
 
 `extra_body` is deep-merged into the JSON request body, except for framework
-settings described below. Each provider reads reasoning/effort knobs from a
-different path; set the knob the provider actually honours:
+settings described below. `reasoning_effort` in the controller block sets the
+level of any preset below; in `extra_body` each provider reads it from a
+different path:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
@@ -246,6 +261,11 @@ converting full history, including after reconnect or session resume.
 default: replay only for model names starting with `deepseek-` or `deepseek/`
 (case-insensitive). Other value types are rejected by Responses conversion.
 
+One answer may hold several messages, a progress update and then the result. They
+are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azure
+OpenAI each goes back as its own message with its `phase` (`commentary` or
+`final_answer`); other endpoints get the text without it.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions
@@ -253,6 +273,11 @@ reasoning handling, including HTTP fallback. Set it on the target preset;
 when switching to a target that rejects plaintext reasoning, use `false`.
 Programmatic `with_model()` preserves `extra_body`, so update the setting
 when the new model has different capabilities.
+
+OpenAI does not cache the top-level `instructions` of a Responses request from GPT-6.2
+on. For these models KT sends the system prompt as the first `developer` message of the
+input, where it is cached like the rest. With a ChatGPT subscription (`codex` without an
+API key) it stays in `instructions`.
 
 ### Responses WebSocket transport
 
@@ -410,9 +435,11 @@ Dict fields: `{type, module?, class?, options?, ...type-specific keys}`.
 | `type` | str | `"cli"` | `cli`, `cli_nonblocking`, `tui`, `none`, `custom`, `package`. Audio/ASR inputs are custom/package modules. |
 | `module` | str | (none) | For `custom` (e.g. `./custom/input.py`) or `package` (e.g. `pkg.mod`). |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
-| `options` | dict | `{}` | Module-specific options. |
-| `prompt` | str | `"> "` | CLI prompt (plain `cli` input only; ignored by the Rich CLI and TUI). |
+| `name` | str | (none) | For `type: package` without `module`: the input of that name in an installed package. The name also works as the `type` itself. |
+| `options` | dict | `{}` | Module-specific options. They may also stand beside `type`, and win there. |
+| `prompt` | str | the name of the creature and `> ` | CLI prompt (`cli` and `cli_nonblocking`; ignored by the Rich CLI and TUI). |
 | `exit_commands` | list[str] | `[]` | Lines that end the input, beside `/exit`; upper and lower case count the same (`cli` and `cli_nonblocking`; ignored by the Rich CLI and TUI). |
+| `timeout` | float | `0.1` | Seconds between two looks for a new line (`cli_nonblocking`). |
 
 ### Output
 
@@ -424,9 +451,17 @@ channels (e.g. a Discord webhook).
 | `type` | str | `"stdout"` | `stdout`, `stdout_prefixed`, `console_tts`, `dummy_tts`, `tui`, `none`, `custom`, `package`. `none` prints nothing: what the creature asks waits for you in a server (`kt serve`, the app), and `kt run` goes on without an answer. |
 | `module` | str | (none) | For `custom`/`package` output modules. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
-| `options` | dict | `{}` | Module-specific options. |
+| `name` | str | (none) | For `type: package` without `module`: the output of that name in an installed package. The name also works as the `type` itself. |
+| `options` | dict | `{}` | Module-specific options. They may also stand beside `type`, and win there. |
 | `controller_direct` | bool | — | No effect. An older config with `false` loads with a warning; the text goes to the default output. |
 | `named_outputs` | dict[str, OutputConfigItem] | `{}` | Named side outputs. Each item has the same shape as the default. |
+
+Options of the built-in outputs:
+
+- `stdout`: `prefix` (`""`), `suffix` (`"\n"`), `stream_suffix` (`""`),
+  `flush_on_stream` (`true`).
+- `stdout_prefixed`: those of `stdout`, with `prefix` `"Assistant: "`.
+- `console_tts`: `char_delay` (seconds for each character, `0.02`).
 
 ### Tools
 
@@ -441,7 +476,7 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `doc_mode` | str | the creature's `tool_doc_mode` | `brief`, `standard` or `full`, for this tool alone. |
 | `doc` | str | — | No effect. An older config that sets it loads with a warning. Documentation of your own for a tool goes into `prompts/tools/<name>.md` of the creature's folder. |
-| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; remaining keys stay in `config.extra`. |
+| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; `timeout` is 60 seconds and `max_output` 262144 bytes by default; remaining keys stay in `config.extra`. |
 
 Tool types:
 
@@ -481,8 +516,28 @@ tools:
 | `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
 | `output_to`, `output_module` | str | — | No effect. An older config that sets them loads with a warning; the result goes to the parent. |
 | `return_as_context` | bool | `false` | No effect. An older config with `true` loads with a warning; the result always goes to the parent. |
-| Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. |
+| Additional inline fields | varies | varies | The fields of the next table. The loader collects them into `SubAgentConfigItem.options`. |
 | `options` | dict | `{}` | Another place for the inline fields. A field on the entry itself wins. |
+
+Inline fields. The defaults are those of an entry that is not built in; a built-in
+one has its own:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `system_prompt`, `prompt_file` | str | `""` | The role text, or a file with it. |
+| `extra_prompt`, `extra_prompt_file` | str | `""` | Text added after the role text. |
+| `model` | str | the parent's | Model selector. |
+| `max_turns` | int | `0` | Turns it may take. `0`: no limit. |
+| `timeout` | float | `0` | Seconds it may take. `0`: no limit. |
+| `plugins` | list | `[]` | Its [plugins](#plugins). |
+| `default_plugins` | list[str] | `[]` | Built-in plugins by name, or `auto-compact`. |
+| `compact` | dict | none | Its own compaction, see below. |
+| `fork_context` | bool | `false` | Start with the parent's conversation. |
+| `memory_path` | str | none | Folder of its memory files. |
+| `tool_format` | str | the parent's | `bracket`, `xml` or `native`. |
+| `notify_controller_on_background_complete` | bool | `true` | See the note on background completion below. |
+| `budget_inherit` | bool | `true` | Share the parent's `max_iterations`. |
+| `budget_allocation` | int | none | A budget of its own instead. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
 
@@ -496,10 +551,12 @@ On a built-in name, and on an entry with a `module` and `config`, each field giv
 replaces that field of the preset or module; the rest stays. `system_prompt` or
 `prompt_file` replaces the whole role text, `extra_prompt` or `extra_prompt_file` is
 added after it, and a list such as `tools` or `plugins` replaces the whole list. An
-empty field changes nothing; `model:` left empty means the parent's model.
+empty field changes nothing; `model:` left empty means the parent's model. A relative
+prompt file named by the module's own object is looked for in the creature's folder,
+then beside the module and in the folders above it, up to the one with the config.
 
-A field that means nothing is named in a warning when the creature loads, by
-`kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
+A field that means nothing is named in a warning when the creature loads, in a line
+above the chat, by `kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
 and `temperature`, `stateless: false`, `modifying_tools` and `context_mode`, which
 nothing reads.
 
@@ -555,11 +612,17 @@ Sub-agent option fields also include runtime and shared-budget controls:
 - `budget_allocation: N`: child gets a fresh isolated legacy budget of `N` turns.
 - `budget_inherit: false` with no allocation: child runs without the parent's shared legacy budget.
 
+The `compact:` block of a sub-agent takes the fields of [Compact](#compact) with other
+defaults: `threshold` `0.75`, `target` `0.5`, `keep_recent_turns` `4`,
+`cooldown_seconds` `20`, and the context size of its model as `max_tokens`. Without the
+block it does not compact.
+
 ### Triggers
 
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `type` | str | (none) | `timer`, `context`, `channel`, `custom`, `package`. |
+| `name` | str | (none) | What the trigger is called, and its id. A child config replaces an inherited trigger by it. For `type: package` without `module`, the trigger of that name in an installed package. Two triggers of one list need different names. |
 | `module` | str | (none) | For `custom`/`package`. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `prompt` | str | (none) | Default prompt injection when the trigger fires. |
@@ -568,9 +631,13 @@ Sub-agent option fields also include runtime and shared-budget controls:
 An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
 works this way too. `channel`, `custom` and `package` need more than their name.
 
+Without a `name`, KT makes the id from the type and the class: `timer_builtin`, then
+`timer_builtin_2` for the second one. When two entries of a list have the same `name`,
+only the last of them runs; `kt doctor`, a line above the chat and the log say so.
+
 Common per-type options:
 
-- `timer`: `interval` (seconds), `immediate` (bool, default `false`).
+- `timer`: `interval` (seconds, default `60`), `immediate` (bool, default `false`).
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
@@ -583,11 +650,12 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
-| `max_tokens` | int | profile-default | Target token ceiling. |
+| `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
 | `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
+| `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
 
 ### Output wiring
@@ -607,13 +675,16 @@ Entry fields:
 | `with_content` | bool | `true` | If `false`, the event carries an empty `content` (metadata-only ping). |
 | `prompt` | str \| null | `null` | Template for the receiver's prompt override. When unset, a default template is used depending on `with_content`. |
 | `prompt_format` | `simple` \| `jinja` | `"simple"` | `simple` uses `str.format_map`; `jinja` uses the `prompt.template` renderer for conditionals / filters. |
+| `allow_self_trigger` | bool | `false` | Deliver the entry also when its target is the creature itself. |
 
 Available template variables (both formats): `source`, `target`,
 `content`, `turn_index`, `source_event_type`, `with_content`.
 
-When the source's turn was stopped by a plugin or interrupted, a note such
+When the source's turn failed, was stopped by a plugin or interrupted, a note such
 as `[Note: the sender did not finish this turn. It was interrupted.]`
-follows the rendered text, with any template. A finished turn has no note.
+follows the rendered text, with any template. A finished turn has no note. Creatures
+wired in a circle do not keep waking each other: one that fails again because of a
+failure it reported itself tells nobody.
 
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 
@@ -642,15 +713,16 @@ Notes:
 
 ### Termination
 
-Any non-zero threshold is enforced. Keyword match stops the agent
-when the output contains the keyword.
+Any non-zero threshold is enforced, counted since the creature started. When one is
+reached, the creature ends and says which one; starting it again counts from zero.
+Keyword match stops the agent when the output contains the keyword.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `max_turns` | int | `0` | |
-| `max_tokens` | int | `0` | |
+| `max_turns` | int | `0` | How many turns it takes. |
+| `max_tokens` | int | `0` | Input and output tokens of all model calls since the start, with those of sub-agents and compaction. Checked before each model call, so the last one may go past it. |
 | `max_duration` | float | `0` | Seconds, without the time spent waiting for a person's answer. |
-| `idle_timeout` | float | `0` | Seconds with no events. |
+| `idle_timeout` | float | `0` | Seconds in which it only waits: no turn, no background job or sub-agent running, no question open, no service it waits for, not paused. |
 | `keywords` | list[str] | `[]` | Case-sensitive substring match. |
 
 Built-in termination checks run first. Plugins may then contribute additional
@@ -658,9 +730,10 @@ termination voters programmatically; any positive vote stops the run.
 
 ### MCP servers in agent config
 
-Per-agent MCP servers. Connected on agent start. A global catalog at
+MCP servers of this creature. Connected when it starts. The global catalog at
 `~/.kohakuterrarium/mcp_servers.yaml` (managed by `kt config mcp`) uses
-the same schema; agents declare the ones they want per-config.
+the same schema, and every creature gets its servers too. An entry here with the
+same `name` goes before.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
@@ -670,6 +743,8 @@ the same schema; agents declare the ones they want per-config.
 | `args` | list[str] | `[]` | stdio args. |
 | `env` | dict[str,str] | `{}` | stdio env. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
+| `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
+| `connect_timeout` | float | no limit | Seconds that connecting may take. |
 
 ### Plugins
 
@@ -681,6 +756,7 @@ the same schema; agents declare the ones they want per-config.
 | `class` or `class_name` | str | (none) | Class to instantiate. Plugins accept both keys (see `bootstrap/plugins.py`); every other module kind uses `class`. |
 | `description` | str | (none) | Free-form metadata. |
 | `options` | dict | `{}` | Plugin-specific options. |
+| `enabled` | bool | `true` | `false` loads the plugin switched off. |
 
 An entry without `module`, or a bare string, names a built-in plugin or else one of an
 installed package.
@@ -693,26 +769,37 @@ those are Python-level extension points, not YAML fields on the creature.
 ```yaml
 history:
   embedding:
-    provider: model2vec       # or sentence-transformer, api
+    provider: model2vec       # auto, model2vec, sentence-transformer, api or none
     model: "@best"            # preset alias or HuggingFace path
 ```
 
-Provider options:
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `provider` | str | `"auto"` | `model2vec` (no torch), `sentence-transformer` (torch, higher quality), `api` (an OpenAI-compatible embedding endpoint), or `none` (words only). `auto` takes the first of `model2vec` and `sentence-transformer` that is installed, else `none`. |
+| `model` | str | by provider | `@multilingual-best` for `model2vec`, `@base` for `sentence-transformer`, `text-embedding-3-small` for `api`. |
+| `dimensions` | int | the model's | Shorter vectors (`sentence-transformer`, `api`). |
+| `device` | str | `"cpu"` | Where the model runs (`sentence-transformer`). |
+| `base_url` | str | `https://api.openai.com/v1` | Endpoint (`api`). |
+| `api_key_env` | str | `"OPENAI_API_KEY"` | Environment variable with the key (`api`). |
+| `api_key` | str | (none) | The key itself (`api`). |
 
-- `model2vec` (default, no torch dependency).
-- `sentence-transformer` (torch-based, higher quality).
+A session that has vectors already keeps the settings they were made with.
 
 `embedding` under `memory:` is the former place of this block and is read the
 same way; `history:` wins where one config gives both, and a creature's own
 config wins over its base in either place.
 
-Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
-`@multilingual`, `@multilingual-best`, `@science`, `@nomic`, `@gemma`.
+Preset aliases:
+
+- `model2vec`: `@tiny`, `@base`, `@retrieval`, `@best`, `@multilingual`,
+  `@multilingual-best`, `@science`.
+- `sentence-transformer`: `@tiny`, `@small`, `@base`, `@nomic`, `@gemma`,
+  `@multilingual`.
 
 ### Inheritance rules
 
-`base_config` resolves via the path rules above. Merging follows one
-unified rule set for every field:
+`base_config` resolves via the path rules above. A key left empty (`null`)
+keeps the inherited value. Merging follows one unified rule set for every field:
 
 - **Scalars**: child overrides.
 - **Dicts** (`controller`, `input`, `output`, `history`, `compact`, …):
@@ -724,6 +811,8 @@ unified rule set for every field:
 - **Other lists**: child replaces base.
 - **Prompt files**: `system_prompt_file` concatenates along the chain;
   inline `system_prompt` is appended last.
+- **`reasoning_effort`** of the base is left out when the child names a level
+  in its model instead (`llm: <model>@reasoning=max`).
 
 Two directives opt out of defaults:
 
@@ -900,9 +989,9 @@ Terrarium field summary:
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `name` | str | (none) | Terrarium name. |
+| `name` | str | `"terrarium"` | Terrarium name. |
 | `max_creatures` | int | `0` | How many creatures the graph may hold before spawning is refused. `0`: no cap. |
-| `root` | object | `null` | Optional inline agent config promoted to the privileged user-facing node, with the standard `report_to_root` wiring. |
+| `root` | object | `null` | Optional inline agent config promoted to the privileged user-facing node, with the standard `report_to_root` wiring. Takes `output_log` and `output_log_size` like a creature. |
 | `creatures` | list | `[]` | Creatures that run inside the terrarium. |
 | `channels` | dict | `{}` | Shared channel declarations. |
 
@@ -919,6 +1008,12 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_log` | bool | `false` | Keep what the creature says and does lately in memory, for programs that use KT as a library: [`creature.get_log_entries()` and `creature.get_log_text()`](python.md). It is kept where the creature runs, and starts empty after a resume. |
 | `output_log_size` | int | `100` | How many entries the log keeps; the oldest drops out. An entry is a text or an activity, such as a tool call. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
+
+A recipe also runs when it names something its team does not have: a channel in
+`listen` or `can_send` that is neither declared nor the name of a member, or an
+`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
+and for a `name` under `root:`, which is always called `root`.
 
 Channel entry fields:
 
@@ -988,13 +1083,6 @@ runtime:
     initial_backoff_s: 2.0
     max_backoff_s: 300.0          # must be >= initial_backoff_s
     jitter: 0.1                   # within [0, 1]
-  retention:
-    terminal_days: 90
-    acknowledged_delivery_days: 30
-    superseded_delivery_days: 7
-    dead_letter_days: 90
-    progress_max_count: 500
-    progress_max_age_days: 90
 registrations:                    # left out: these two; written: only what it names
   generic:                        # a registration is keyed by its stable name
     enabled: true
@@ -1023,12 +1111,6 @@ is already active.
 | `retry.max_attempts` | int ≥ 1 | `5` | Delivery attempts before dead-letter. |
 | `retry.initial_backoff_s` / `retry.max_backoff_s` | number ≥ 0 | `2.0` / `300.0` | Exponential backoff bounds (`max` ≥ `initial`). |
 | `retry.jitter` | number 0–1 | `0.1` | Backoff jitter fraction. |
-| `retention.terminal_days` | int ≥ 0 | `90` | Days a terminal Drive is kept before it is eligible for retirement. |
-| `retention.acknowledged_delivery_days` | int ≥ 0 | `30` | Retention for acknowledged deliveries. |
-| `retention.superseded_delivery_days` | int ≥ 0 | `7` | Retention for superseded deliveries. |
-| `retention.dead_letter_days` | int ≥ 0 | `90` | Retention for dead letters. |
-| `retention.progress_max_count` | int ≥ 1 | `500` | Max retained progress records per Drive. |
-| `retention.progress_max_age_days` | int ≥ 0 | `90` | Max age of retained progress records. |
 
 ### `registrations`: installed is not enabled
 
@@ -1118,6 +1200,8 @@ comments, order, keys KT does not know and an entry for a built-in provider
 version: 3
 default_model: <preset name>
 
+compact_model: <preset name>   # optional: model for compaction
+
 # Optional exact sub-agent name → default model selector mapping.
 subagent_models:
   explore: openrouter/mimo-v2.6-pro
@@ -1131,12 +1215,17 @@ child_models:
 
 backends:
   <provider-name>:
-    backend_type: openai | anthropic | codex  # transport implementation
+    backend_type: openai | anthropic | codex | grok-subscription  # default openai
     base_url: str
     api_key_env: str
+    api_dialect: str                    # generic | gemini | anthropic | opencode-go
     provider_name: str                  # compatibility identity for native tools
     provider_native_tools: [str, ...]   # auto-injected native tools this backend serves
     subscription: true | false          # set when a flat plan pays for the tokens
+    parallel: true | false              # may it get a request beside the creature's own
+
+outage:                                 # see While a service does not answer
+  <provider-name>: {enabled: bool, tries: int, first_wait: float}
 
 presets:
   <preset-name>:
@@ -1148,6 +1237,13 @@ presets:
     reasoning_effort: str      # none | minimal | low | medium | high | xhigh
     service_tier: str          # priority | flex
     extra_body: dict
+    retry_policy: dict         # optional; see OpenAI-compatible retries
+    api_dialect: str           # optional; the backend's without it
+    provider_native_tools: [str, ...]  # optional; the backend's without it
+    background: true | false   # optional; the small model for work beside a creature
+    context_window: int        # optional; size of the model's window, only shown
+    context_aliases:           # optional; names for @context=<name>
+      <name>: int
     variation_groups:          # optional; see Variation selector
       <group>:
         <option>:
@@ -1187,6 +1283,10 @@ Canonical `backend_type` values are:
   ChatGPT-subscription Codex OAuth flow; set a `base_url` (a custom
   OpenAI-Responses-compatible endpoint) and it uses API-key auth instead —
   no OAuth. `base_url` is the single discriminator.
+- `grok-subscription`: the Grok subscription, with its own sign-in.
+
+A package can add more types
+([custom LLM backends](../guides/packages.md#custom-llm-backends-llm_backends)).
 
 Legacy `codex-oauth` is accepted for back-compat and normalized to `codex`.
 
@@ -1225,11 +1325,13 @@ small model for that work at its provider, and `background: false` rules it out.
 beside the creature's own; without it, that holds for servers on this machine
 or a private network.
 
-Built-in provider names (`codex`, `openai`, `openrouter`, `anthropic`,
-`gemini`, `mimo`, `kimi-code`, `glm-coding`) cannot be deleted; their
-base URLs and `api_key_env` values are fixed via built-in defaults.
-Per-agent overrides via `controller.base_url` / `controller.api_key_env`
-still work.
+The built-in providers (`codex`, `grok-subscription`, `openai`, `openrouter`,
+`anthropic`, `gemini`, `mimo`, `kimi-code`, `glm-coding`, `deepseek`, `qwen`,
+`opencode-go`, `minimax`) cannot be deleted. An entry of the same name under
+`backends:` replaces the built-in one as a whole, so it needs all of its fields,
+`backend_type` too. `controller.base_url` and `controller.api_key_env` of a
+creature do not change a provider: they count for an inline `model` that no
+preset describes.
 
 `subagent_models` supplies user-level defaults without editing packaged creature
 configs. Keys match the final `SubAgentConfig.name` exactly. A matching entry
@@ -1300,8 +1402,20 @@ allow three retries. `max_retries=0`, or `retry_policy={"max_retries": 0}`,
 disables retries. Overflow recovery remains separate: it may compact or drop
 a tool round before sending a smaller request.
 
-These controls describe `OpenAIProvider`; LiteLLM and native Anthropic clients
-have their own retry behavior.
+The native Anthropic client follows the same policy and the same `Retry-After`
+rule. The Codex client follows the policy, with its backoff only. LiteLLM retries
+in its own way.
+
+`retry_policy` stands in the controller block or on a preset. Fields left out keep
+their defaults:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `max_retries` | int | `3` | Tries after the first one. `0`: none. |
+| `base_delay` | float | `1.0` | Seconds before the first retry; each later wait is twice as long. |
+| `max_delay` | float | `30.0` | Longest wait in seconds. |
+| `jitter` | float | `0.25` | Random share added to or taken from each wait. |
+| `retry_classes` | list[str] | `[rate_limit, server, transient]` | Kinds of failure that are tried again. The others are `user_error`, `overflow`, `oversize`, `content` and `unknown`. |
 
 ### While a service does not answer
 
@@ -1418,7 +1532,8 @@ for how to pick a specific variation in a controller config.
 
 ## MCP server catalog (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-Global MCP registry, an alternative to per-agent `mcp_servers:`.
+Global MCP registry. Every creature gets these servers, beside those of its own
+[`mcp_servers:`](#mcp-servers-in-agent-config).
 
 ```yaml
 - name: sqlite
@@ -1429,7 +1544,7 @@ Global MCP registry, an alternative to per-agent `mcp_servers:`.
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: "${MCP_API_KEY}" }
+  headers: { Authorization: "Bearer ${MCP_API_KEY}" }
 ```
 
 Fields:
@@ -1442,6 +1557,8 @@ Fields:
 | `args` | list[str] | `[]` | stdio args. |
 | `env` | dict[str,str] | `{}` | stdio env. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
+| `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
+| `connect_timeout` | float | no limit | Seconds that connecting may take. |
 
 ---
 
@@ -1495,6 +1612,9 @@ framework_hints:
   framework.execution_model: "..."
 llm_presets:
   - name: my_preset
+    provider: openrouter
+    model: vendor/some-model
+    max_context: 200000
 python_dependencies:
   - requests>=2.28.0
 ```
@@ -1504,20 +1624,26 @@ python_dependencies:
 | `name` | str | Package name; installed as `~/.kohakuterrarium/packages/<name>/`. |
 | `version` | str | Semver. |
 | `description` | str | Free-form. |
-| `creatures` | list | `[{name}]`: creature configs under `creatures/<name>/`. |
-| `terrariums` | list | `[{name}]`: terrarium configs under `terrariums/<name>/`. |
+| `framework` | str | The KT version the author tried the package with. |
+| `creatures` | list | `[{name, path?, description?}]`: creature configs, under `creatures/<name>/` unless `path` says otherwise. |
+| `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |
 | `tools` | list | `[{name, module, class}]`: contributed tool classes. |
 | `plugins` | list | `[{name, module, class}]`: contributed plugins. |
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
+| `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
+| `llm_backends` | list | [LLM backends](../guides/packages.md#custom-llm-backends-llm_backends) that add a `backend_type`. |
+| `ui` | dict | Parts of the web page. See [UI extensions](../guides/ui-extensions.md). |
 | `skills` | list | `[{name, path, description?}]`: contributed procedural skill bundles. |
 | `commands` | list | `[{name, module, class, override?}]`: controller `##name##` commands. |
 | `user_commands` | list | `[{name, module, class}]`: human-facing slash commands. |
 | `drive_registrations` | list | `[{name, kind, module, class, description?}]`: deterministic [Drive](../concepts/multi-agent/drive.md) kind/policy registrations. Discovered here but **inert until enabled** in [`drive-settings.yaml`](#drive-settings-drive-settingsyaml); the catalog scan lists them without importing the module. |
 | `prompts` / `templates` | list | `[{name, path}]`: reusable prompt fragments for Jinja `{% include %}`. |
-| `framework_hints` | dict[str,str] | Package-level override map for framework-hint prose blocks. |
-| `llm_presets` | list | `[{name}]`: contributed LLM presets (values live in the package). |
+| `framework_hints` | dict[str,str] | Package-level override map for framework-hint prose blocks. `framework_hint_overrides` is another name of it. |
+| `llm_presets` | list | `[{name, provider, model, ...}]`: contributed LLM presets, with the fields of a preset in [LLM profiles](#llm-profiles-kohakuterrariumllm_profilesyaml). |
 | `python_dependencies` | list[str] | Pip requirement strings. |
+
+An entry may write `class_name` for `class`, except under `chat_apps`.
 
 Install modes:
 

@@ -6,7 +6,12 @@ Provide model switching and canonical LLM identifiers for agents.
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.bootstrap.llm import (
+    create_llm_from_profile_name,
+    picked_model,
+    stated_knobs,
+    stated_of_own_model,
+)
 from kohakuterrarium.core.agent.model_name import find_model_name, known_nameless
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import (
@@ -18,9 +23,10 @@ from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
 from kohakuterrarium.external.access import check_model_selection
-from kohakuterrarium.llm.base import fork_llm
+from kohakuterrarium.llm.base import BaseLLMProvider, fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles.api_keys import keys_stamp
 from kohakuterrarium.llm.profiles.background import (
     BackgroundModel,
     least_reasoning,
@@ -42,6 +48,18 @@ from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _access_of(llm: Any) -> tuple:
+    """Where and in which format a provider asks, and the key it cannot read again."""
+    where = getattr(llm, "base_url", None) or getattr(llm, "_base_url", None)
+    key = None if _reloads_itself(llm) else getattr(llm, "_api_key", None)
+    return type(llm), where, getattr(llm, "api_dialect", None), key
+
+
+def _reloads_itself(llm: Any) -> bool:
+    own = getattr(type(llm), "reload_credentials", None)
+    return own is not None and own is not BaseLLMProvider.reload_credentials
 
 
 class AgentModelMixin:
@@ -68,6 +86,8 @@ class AgentModelMixin:
         self._llm_selector = llm if isinstance(llm, str) else None
         # The caller gave the model itself, not a name of one.
         self._llm_is_given = llm is not None and not isinstance(llm, str)
+        self._retired_llms: list[Any] = []
+        self._keys_seen = keys_stamp()
         # A provider that another creature also uses, which closes it.
         self._shared_llm: Any = None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
@@ -110,9 +130,11 @@ class AgentModelMixin:
             ModelSelectionRestrictedError: A backend flag forbids this selection.
             ExternalBackendBindingError: The profile's backend runs its own creature.
         """
-        profile = resolve_controller_llm({}, llm=profile_name)
-        if profile is None:
+        picked = resolve_controller_llm({}, llm=profile_name)
+        if picked is None:
             raise unresolved_model(profile_name)
+        stated = stated_knobs(self.config)
+        profile = resolve_controller_llm(stated, llm=profile_name)
         check_model_selection(self, profile)
         if host_resources_allowed(self):
             login_consent.choose(profile.provider)
@@ -124,16 +146,16 @@ class AgentModelMixin:
                 "administrator can switch it on in Settings or with "
                 f"{to_run('kt setup', '`')}."
             )
-        new_llm = create_llm_from_profile_name(profile_name)
+        new_llm = create_llm_from_profile_name(profile_name, **stated)
         identifier = profile_to_identifier(profile)
         self._llm_selector = profile_name
         self._adopt_llm(new_llm, identifier)
-        # Persist the canonical identifier (not the raw user input) so a
+        # Persist the canonical name of the pick (not the raw user input) so a
         # resume can restore it — a bare alias the user typed may become
         # ambiguous later, while ``provider/name[@variations]`` round-trips
         # safely. Best-effort: persist_model_selection swallows failures
         # (a detached agent has no store and simply skips).
-        persist_model_selection(self, identifier)
+        persist_model_selection(self, profile_to_identifier(picked))
         self._announce_llm(identifier)
         return identifier
 
@@ -167,6 +189,50 @@ class AgentModelMixin:
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
 
+    def reload_credentials(self) -> bool:
+        """Have the models of this creature read their key again; whether one changed.
+
+        A model that the caller gave keeps the key it came with.
+        """
+        if self._llm_is_given and not hasattr(self.llm, "_profile_max_context"):
+            return False
+        beside = getattr(self.compact_manager, "_llm", None)
+        models = [self.llm] if beside is self.llm else [self.llm, beside]
+        reloads = [getattr(model, "reload_credentials", None) for model in models]
+        return any([bool(reload()) for reload in reloads if reload is not None])
+
+    async def _renew_model_access(self) -> None:
+        """Take over a key that was changed, or an address that was corrected.
+
+        The keys are read again when their files changed; both are looked at when
+        the service refused the last request.
+        """
+        if isinstance(self.llm, DeferredLLMProvider):
+            return
+        refused = self.controller.model_fault is not None
+        stamp = keys_stamp()
+        if stamp == self._keys_seen and not refused:
+            return
+        self._keys_seen = stamp
+        try:
+            self.reload_credentials()
+            if refused or not _reloads_itself(self.llm):
+                await self._rebuild_model_if_changed()
+        except Exception as exc:
+            logger.debug("Model stays as it is", error=str(exc))
+
+    async def _rebuild_model_if_changed(self) -> None:
+        # Only a provider that was made from a profile has such settings.
+        if not hasattr(self.llm, "_profile_max_context"):
+            return
+        name = self.llm_identifier()
+        own = stated_knobs if self._llm_selector else stated_of_own_model
+        new_llm = create_llm_from_profile_name(name, **own(self.config))
+        if _access_of(new_llm) != _access_of(self.llm):
+            self._adopt_llm(new_llm, name)
+        else:
+            await new_llm.close()
+
     def wait_for_model(self, selector: str, reason: str) -> None:
         """Keep ``selector`` as the model although it cannot be used now.
 
@@ -179,12 +245,9 @@ class AgentModelMixin:
     def _adopt_llm(self, new_llm: Any, identifier: str) -> None:
         """Make ``new_llm`` the provider of the agent and everything it runs."""
         self._bind_model_session(new_llm)
-        retired = getattr(self, "_retired_llms", None)
-        if retired is None:
-            retired = self._retired_llms = []
-        retired.append(self.llm)
+        self._retired_llms.append(self.llm)
         if self.compact_manager:
-            retired.append(self.compact_manager._llm)
+            self._retired_llms.append(self.compact_manager._llm)
 
         self._llm_identifier = identifier
         self._llm_is_given = False
@@ -319,12 +382,14 @@ class AgentModelMixin:
         if self._llm_identifier or self._llm_is_given:
             return None
         controller_data: dict[str, Any] = {
-            "llm": self._llm_selector or self.config.llm_profile or None,
+            "picked": self._llm_selector or picked_model(self.config),
+            "llm": self.config.llm_profile,
             "model": self.config.model,
             "provider": self.config.provider,
             "variation_selections": dict(self.config.variation_selections or {}),
+            **stated_knobs(self.config),
         }
-        return {k: v for k, v in controller_data.items() if v}
+        return {k: v for k, v in controller_data.items() if v not in (None, "", {})}
 
     def name_model(self, found: str) -> str:
         """Keep the name that was looked up, else the raw id of the bound model."""

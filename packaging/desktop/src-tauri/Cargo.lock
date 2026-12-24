@@ -2236,10 +2236,13 @@ dependencies = [
 name = "kohakuterrarium-desktop"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "drag",
  "getrandom 0.3.4",
  "glib",
+ "gtk",
  "keepawake",
+ "open",
  "semver",
  "serde",
  "serde_json",

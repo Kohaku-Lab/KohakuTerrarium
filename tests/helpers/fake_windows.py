@@ -60,6 +60,8 @@ class FakeApi:
     files: dict[int, str] = field(default_factory=dict)
     # the part of a window that gets the keys, and the parts that are gone
     parts: dict[int, int] = field(default_factory=dict)
+    # where the page of a program that is a browser underneath lies in its window
+    pages: dict[int, tuple[int, int, int, int]] = field(default_factory=dict)
     gone_parts: set[int] = field(default_factory=set)
     began: dict[int, float] = field(default_factory=dict)
 
@@ -147,6 +149,9 @@ class FakeApi:
 
     def owner(self, window):
         return self.there[window].owner
+
+    def page_box(self, window):
+        return self.pages.get(window)
 
     def is_enabled(self, window):
         return self.there[window].enabled
@@ -248,6 +253,7 @@ class FakeDriver:
     on: dict[str, Callable[[], None]] = field(default_factory=dict)
     # windows that give no picture now
     silent: set[int] = field(default_factory=set)
+    pictures: int = 0
 
     async def act(self, tool, process, window, **values):
         assert self.api.process_of(window) == process
@@ -259,10 +265,43 @@ class FakeDriver:
 
     async def picture(self, process, window):
         assert self.api.process_of(window) == process
+        self.pictures += 1
         if window in self.silent:
             return None
         there = self.api.there[window]
         return Image.new("RGB", there.box[2:], there.colour)
+
+
+@dataclass
+class FakePage:
+    """Notes what it is told; ``fault`` is raised instead."""
+
+    told: list[tuple[Any, ...]] = field(default_factory=list)
+    words: list[tuple[str, float, float, float, float]] = field(default_factory=list)
+    fault: Exception | None = None
+
+    def __getattr__(self, name):
+        async def tell(*values):
+            if self.fault:
+                raise self.fault
+            self.told.append((name, *values))
+
+        return tell
+
+    async def pieces(self):
+        return self.words
+
+
+@dataclass
+class FakeEntrances:
+    """Windows with a page that takes orders."""
+
+    api: FakeApi
+    pages: dict[int, FakePage] = field(default_factory=dict)
+
+    async def page_at(self, window, process, title):
+        box = self.api.page_box(window)
+        return (self.pages[window], box) if window in self.pages and box else None
 
 
 @dataclass
@@ -294,3 +333,33 @@ class FakeScrolling:
                 self.api.there[window].colour = "green"
 
         return [partial(told, way) for way in range(3)]
+
+
+@dataclass
+class FakePrint:
+    """How a window looks, drawn by Windows: those in ``black`` are black inside, and
+    those in ``frozen`` stay as they were."""
+
+    api: FakeApi
+    window: int
+    black: set[int]
+    frozen: set[int]
+    asked: list[int]
+    freed: list[int]
+    last: tuple[Any, ...] | None = None
+
+    def take(self, frame):
+        self.asked.append(self.window)
+        there = self.api.there[self.window]
+        now = there.colour, frame[2:]
+        if now == self.last or (self.last and self.window in self.frozen):
+            return False, None
+        self.last = now
+        image = Image.new("RGB", frame[2:], there.colour)
+        if self.window in self.black:
+            image.paste("black", (0, 40, *frame[2:]))
+        return True, image
+
+    def free(self):
+        self.freed.append(self.window)
+        self.last = None

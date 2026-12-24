@@ -7,6 +7,7 @@
 
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue"
 
+import { isFew, joined } from "@/features/graph/model/layout/place/join"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -16,7 +17,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * @param run        async (input, {aspect}) => {boxes, routes, chosen?, metrics?, tried?};
  *                   a change of `view.viewportAspect` re-runs it and refits
  * @param placement  computed string (optional): while it stays the same, a change of `structure`
- *                   leaves every node where it is
+ *                   leaves every node where it is; so does one in which a few nodes come or go
  * @param sizeOf     (node) => {width, height}
  * @param fitScope   computed string; a change makes the next layout fit the viewport
  */
@@ -34,11 +35,18 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   // The placement the shown positions are for, and whether links changed on it since.
   let placedFor = null
   let kept = false
+  // The nodes of the last arrangement, what it was fitted for, and whether one is under way.
+  let arranged = new Set()
+  let arrangedFor = null
+  let running = false
 
   async function relayout() {
     const mine = ++token
+    running = true
     await arrange(mine)
-    if (mine === token) layoutEnds.value += 1
+    if (mine !== token) return
+    running = false
+    layoutEnds.value += 1
   }
 
   async function arrange(mine) {
@@ -56,6 +64,8 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
       positions.value = result.boxes
       chosen.value = result.chosen || ""
       placedFor = target
+      arranged = new Set(result.boxes.keys())
+      arrangedFor = fitScope.value
       kept = false
       routes.value = result.routes || new Map()
       view.setLayoutInfo(
@@ -75,7 +85,21 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     }
   }
 
+  /** Take a few nodes that came or went into the arrangement as it is; false when it has to be made anew. */
+  function takeIn() {
+    if (!placement || placedFor === null || running || arrangedFor !== fitScope.value) return false
+    const { nodes } = input.value
+    const came = nodes.filter((n) => !arranged.has(n.id)).length
+    if (!isFew(came + arranged.size - (nodes.length - came), arranged.size)) return false
+    const all = joined(input.value, boxes.value)
+    if (!all) return false
+    positions.value = all
+    placedFor = placement.value
+    return true
+  }
+
   function onChange([links], [before] = []) {
+    if (links !== before && placement && placedFor !== placement.value && takeIn()) kept = true
     const stays = placement && placedFor !== null && placedFor === placement.value
     if (!stays) return relayout()
     if (links !== before) kept = true

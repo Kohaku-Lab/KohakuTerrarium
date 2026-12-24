@@ -173,6 +173,10 @@ function reveal() {
     background 0.15s,
     color 0.15s;
 }
+/* On the line of the card's title. */
+.ui-event-wrapper:not(.ui-event-collapsed-wrapper) > :is(.ui-event-minimize, .widget-to-canvas) {
+  top: 0.6875rem;
+}
 .widget-to-canvas {
   position: absolute;
   top: 0.5rem;

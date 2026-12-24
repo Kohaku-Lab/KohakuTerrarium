@@ -7,9 +7,10 @@ import difflib
 from dataclasses import fields
 from typing import Any
 
-from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
+from kohakuterrarium.core.config.files import config_folders
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLoadError
 from kohakuterrarium.errors import ConfigError
@@ -76,6 +77,44 @@ def _with_entry(config: SubAgentConfig, item: Any) -> SubAgentConfig:
     for key, value in given.items():
         setattr(config, key, value)
     return config
+
+
+def _with_found_prompts(
+    config: SubAgentConfig, item: Any, loader: ModuleLoader
+) -> SubAgentConfig:
+    """``config`` with the prompt files that only the folders of its module have."""
+    own = loader.agent_path
+    named = {
+        key: name
+        for key in ("prompt_file", "extra_prompt_file")
+        if (name := getattr(config, key, None)) and not (own and (own / name).is_file())
+    }
+    file = loader.module_file(item.module, item.type) if named else None
+    if file is None:
+        return config
+    config = copy.copy(config)
+    folders = config_folders(file)
+    for key, name in named.items():
+        found = next((f / name for f in folders if (f / name).is_file()), None)
+        if found is not None:
+            setattr(config, key, str(found.resolve()))
+    return config
+
+
+def _note_missing_prompts(config: SubAgentConfig, loader: ModuleLoader | None) -> None:
+    """Note each prompt file of a sub-agent that is not there."""
+    folder = loader.agent_path if loader is not None else None
+    if folder is None:
+        return
+    keys = ["extra_prompt_file"] + ([] if config.system_prompt else ["prompt_file"])
+    for key in keys:
+        file = getattr(config, key)
+        if file and not (folder / file).is_file():
+            config_note(
+                f"Sub-agent {config.name!r} sets `{key}` to {file}, which is not "
+                "there; it runs without that text",
+                subagent_name=config.name,
+            )
 
 
 def unused_settings(item: Any) -> list[str]:
@@ -168,7 +207,7 @@ def create_subagent_config(
     is None otherwise. The bare name of an unknown builtin is None in both.
     """
     for note in unused_settings(item):
-        logger.warning(note, subagent_name=item.name)
+        config_note(note, subagent_name=item.name)
     match item.type:
         case "builtin":
             config = get_builtin_subagent_config(item.name)
@@ -181,7 +220,7 @@ def create_subagent_config(
                         subagent_name=item.name,
                     )
                     return None
-                logger.warning(unavailable_builtin(item), subagent_name=item.name)
+                config_note(unavailable_builtin(item), subagent_name=item.name)
                 return None
 
             return _with_entry(config, item)
@@ -203,6 +242,7 @@ def create_subagent_config(
                         object_name=item.config_name,
                         module_type=item.type,
                     )
+                    config = _with_found_prompts(config, item, loader)
                 except CodeLeftOutError as e:
                     logger.info(
                         "Sub-agent left out", subagent_name=item.name, reason=str(e)
@@ -258,6 +298,7 @@ def init_subagents(
             continue
         sa_config = create_subagent_config(subagent_item, loader, strict=strict)
         if sa_config:
+            _note_missing_prompts(sa_config, loader)
             subagent_manager.register(sa_config)
 
     if subagent_manager.list_subagents():

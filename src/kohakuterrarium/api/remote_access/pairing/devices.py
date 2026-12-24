@@ -56,6 +56,9 @@ class DeviceStore:
         self._load()
         return list(self._devices.values())
 
+    def ids(self) -> list[str]:
+        return [device.id for device in self.all()]
+
     def is_unused(self, device: Device) -> bool:
         """Whether nobody used the device for :data:`UNUSED_DAYS`."""
         return self._clock() - device.used_at >= _UNUSED_SECONDS

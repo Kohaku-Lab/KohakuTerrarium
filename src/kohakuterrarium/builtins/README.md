@@ -26,7 +26,7 @@ Core general-purpose tools:
 | `stop_task`                                    | Cancel a running background tool, sub-agent, or trigger by id                             |
 | `add_timer` / `watch_channel` / `add_schedule` | Setup-able trigger tools (opt-in via `type: trigger`): see `modules/trigger/callable.py` |
 | `search_history`                                | FTS5 + semantic search over the current session's event log                               |
-| `web_fetch`                                    | Fetch and clean a web page (crawl4ai → trafilatura → jina → naive fallback)               |
+| `web_fetch`                                    | Fetch and clean a web page (the page itself → an empty browser → jina)                       |
 | `web_search`                                   | DuckDuckGo web search (optional dep)                                                      |
 
 Graph management tools live in `terrarium/tools/`, not here:

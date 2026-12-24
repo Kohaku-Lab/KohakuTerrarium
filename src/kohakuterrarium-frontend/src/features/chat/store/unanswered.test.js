@@ -227,3 +227,77 @@ describe("a message whose page is closed before the server answers it", () => {
     await vi.waitFor(() => expect(queue()).toMatchObject([{ content: "look", unsent: true }]))
   })
 })
+
+describe("a change of a queued message whose connection is gone", () => {
+  const waits = (...ids) => ({
+    type: "activity",
+    source: "alice",
+    activity_type: "event_queue",
+    waiting: ids.map((id) => ({ id, kind: "user", preview: "hello", editable: true })),
+  })
+  const tell = (message) => last().onmessage({ data: JSON.stringify(message) })
+  const asked = (type) =>
+    last()
+      .send.mock.calls.map(([frame]) => JSON.parse(frame))
+      .filter((frame) => frame.type === type)
+  /** The connection is back and says what waits at the server. */
+  function back(...ids) {
+    last().readyState = 1
+    tell(waits(...ids))
+    last().onopen()
+  }
+  async function queued() {
+    chat.processingByTab = { alice: true }
+    await chat.send("hello")
+    const { eventId } = queue()[0]
+    tell({ type: "input_queued", source: "alice", event_id: eventId })
+    tell(waits(eventId))
+    return eventId
+  }
+  /** What `promise` has come to by the time it is asked, "open" before that. */
+  function ends(promise) {
+    let end = "open"
+    promise.then((value) => (end = value))
+    return async () => {
+      await vi.advanceTimersByTimeAsync(0)
+      return end
+    }
+  }
+
+  it("is asked for once there is a connection, and the row stays until then", async () => {
+    const id = await queued()
+    lose()
+    const outcome = ends(chat.cancelQueuedMessage("alice", id))
+    expect(queue()).toMatchObject([{ content: "hello", cancelling: true }])
+    back(id)
+    expect(asked("input_cancel")).toHaveLength(1)
+    expect(await outcome()).toBe("open")
+    tell({ type: "input_cancel_ack", source: "alice", event_id: id, status: "cancelled" })
+    expect(await outcome()).toBe(true)
+    expect(queue()).toEqual([])
+  })
+
+  it("is told as made when only the answer was lost", async () => {
+    const id = await queued()
+    const outcome = ends(chat.cancelQueuedMessage("alice", id))
+    lose()
+    back()
+    expect(await outcome()).toBe(true)
+    expect(queue()).toEqual([])
+  })
+
+  it.each([
+    ["input_cancel", (id) => chat.cancelQueuedMessage("alice", id)],
+    ["input_edit", (id) => chat.editQueuedMessage("alice", id, "hello again")],
+  ])("is told as too late when the message was said meanwhile: %s", async (type, change) => {
+    const id = await queued()
+    lose()
+    const outcome = ends(change(id))
+    last().readyState = 1
+    const said = { activity_type: "user_input_injected", content: "hello", event_id: id }
+    tell({ type: "activity", source: "alice", ...said })
+    back()
+    expect(asked(type)).toEqual([])
+    expect(await outcome()).toBe(false)
+  })
+})

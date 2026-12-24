@@ -45,6 +45,44 @@ describe("placeOf", () => {
   ])("%s is none", (href) => expect(placeOf(href, BASE)).toBeNull())
 })
 
+describe("an address of KT, kept from today or from an older version", () => {
+  const session = (id) => ({ kind: "attach", id: `attach:${id}`, target: id })
+  const saved = { kind: "session-viewer", id: "session:old work", name: "old work" }
+  it.each([
+    ["/?open=session/graph_a1", session("graph_a1")],
+    ["/?open=session/%E8%B2%93%201", session("貓 1")],
+    ["/?open=history/old%20work", saved],
+    ["/?tabs=attach%3Agraph_a1&active=0", session("graph_a1")],
+    ["/?tabs=dashboard,attach%3Aa,attach%3Ab,settings&active=2", session("b")],
+    ["/?tabs=session%3Aold%20work", saved],
+    ["/instances/a1", session("a1")],
+    ["/mobile/a1", session("a1")],
+    ["/editor/a1", session("a1")],
+    ["/detached/a1--chat", session("a1")],
+    ["/sessions/old%20work", saved],
+    ["/mobile/sessions/old%20work", saved],
+    ["/sessions", { id: "saved-sessions" }],
+    ["/registry", { id: "catalog" }],
+    ["/settings", { id: "settings" }],
+    ["/new", { id: "dashboard" }],
+    ["/mobile", { id: "dashboard" }],
+  ])("%s opens what it named, once", (address, tab) => {
+    window.history.replaceState(null, "", address)
+    openPlace(takePlace())
+    expect(useTabsStore().activeTab).toMatchObject(tab)
+    expect(window.location.pathname + window.location.search).toBe("/")
+    expect(takePlace()).toBeNull()
+  })
+
+  it.each(["/?open=session/..", "/?open=session/a%252Fb", "/?open=session/a/b_c", "/?tabs="])(
+    "%s names none",
+    (address) => {
+      window.history.replaceState(null, "", address)
+      expect(takePlace()).toBeNull()
+    },
+  )
+})
+
 describe("openPlace", () => {
   it("opens a section of the settings and shows its card", async () => {
     document.body.innerHTML = `<div data-place="approvals"></div>`

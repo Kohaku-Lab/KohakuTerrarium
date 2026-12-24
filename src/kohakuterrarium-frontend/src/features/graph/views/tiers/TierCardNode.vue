@@ -4,7 +4,7 @@
       <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
       <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
       <div class="flex items-center gap-1.5 min-w-0">
-        <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />
+        <StatusSign :creature="c" />
         <span data-words class="kt-graph-text-name font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
         <span v-if="c.privileged" data-words class="kt-graph-text-line px-1.5 rounded-full bg-iolite/12 text-iolite shrink-0 flex items-center gap-0.5"><span class="i-carbon-security" />{{ t("graph.tiers.privileged") }}</span>
         <GuestMark v-if="c.guest" data-words class="text-xs" />
@@ -37,7 +37,8 @@ import { Handle, Position } from "@vue-flow/core"
 
 import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import StatusSign from "@/features/graph/canvas/nodes/StatusSign.vue"
+import { ASKS_FRAME, asksUser, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
@@ -62,6 +63,7 @@ const status = computed(() => statusStyle(shownStatus(c.value)))
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40 shadow-md"
   if (props.data.lit) return "border-iolite/60"
+  if (asksUser(c.value)) return `${ASKS_FRAME} shadow-sm`
   if (c.value.privileged) return "border-iolite/40 shadow-sm"
   return "border-warm-200 dark:border-warm-700 shadow-sm"
 })

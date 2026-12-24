@@ -34,7 +34,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { machineOf } from "@/features/history/list/historyRows"
+import { machineText } from "@/features/history/list/historyRows"
 import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
@@ -67,8 +67,7 @@ const standing = computed(() => (props.row.damage ? null : standingOf(props.row)
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {
   const { keptFrom, startedBy, gemId, projectName, pwdName } = props.row
-  const machine = machineOf(props.row)
-  return [props.when, machine && t("lab.rail.projects.onNode", { node: machine }), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
+  return [props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
 })
 
 let held = false

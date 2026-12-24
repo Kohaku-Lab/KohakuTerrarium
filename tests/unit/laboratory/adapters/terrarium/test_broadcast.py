@@ -442,7 +442,7 @@ class TestProxyOps:
         node = _FakeLabNode(request_resp={"ok": True})
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter.proxy_subscribe("proxy", "peer", "g", "c", "mine")
+            await adapter.proxy_subscribe("proxy", "peer", "g", "c", "mine", {"theirs"})
             # The proxy RPC is forwarded to the proxy node as a
             # proxy_subscribe request carrying the peer + graph + channel.
             assert len(node.requests) == 1
@@ -455,6 +455,7 @@ class TestProxyOps:
                 "graph_id": "g",
                 "channel": "c",
                 "target_graph_id": "mine",
+                "others": ["theirs"],
             }
         finally:
             adapter.detach()

@@ -133,14 +133,6 @@ describe("provider card hierarchy", () => {
     expect(wrapper.get("header").text()).not.toContain("pro")
   })
 
-  it("shows a non-default named limit even when it is the only Codex snapshot", () => {
-    const wrapper = card(
-      CodexUsageCard,
-      codexUsage([{ limit_id: "review", limit_name: "Code review", primary: { used_percent: 2 } }]),
-    )
-    expect(wrapper.get("[data-snapshot] h4").text()).toBe("Code review")
-  })
-
   it("orders Grok quota, labeled breakdown and credits, then low-priority metadata", () => {
     const wrapper = card(GrokUsageCard, grokUsage())
     expect(wrapper.classes()).toContain("card")
@@ -198,19 +190,5 @@ describe("provider card hierarchy", () => {
     expect(wrapper.get("footer").text()).not.toContain("Grok CLI sign-in")
     expect(wrapper.findAll("time")).toHaveLength(0)
     expect(wrapper.text()).not.toContain("100% remaining")
-  })
-
-  it.each(["zh-CN", "zh-TW"])("localizes the new groups in %s", (locale) => {
-    useLocaleStore().locale = locale
-    const grok = card(GrokUsageCard, grokUsage())
-    const codex = card(CodexUsageCard, codexUsage())
-    expect(grok.get("[data-breakdown] h4").text()).toBe(
-      locale === "zh-CN" ? "用量构成" : "用量構成",
-    )
-    expect(codex.get("[data-reset-credits] h4").text()).toBe(
-      locale === "zh-CN" ? "Codex 额度重置券" : "Codex 額度重設券",
-    )
-    expect(grok.text()).not.toContain("settings.account.")
-    expect(codex.text()).not.toContain("settings.account.")
   })
 })

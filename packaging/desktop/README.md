@@ -35,6 +35,7 @@ platform validation.
 | `src-tauri/src/dialogs/` | the operating system's file and folder dialogs |
 | `src-tauri/src/settings.rs` | declared shell preferences, read and patched by the page |
 | `src-tauri/src/popout.rs` | session windows and their reopening at the next launch |
+| `src-tauri/src/pictures.rs` | pictures of the page: saving one, and its own window |
 | `src-tauri/src/window.rs` | main window and navigation policy |
 | `src-tauri/src/commands.rs` | native operations the app page may call (mirrors the pywebview shell) |
 | `src-tauri/src/navigation.rs` | which URLs may load in the window |
@@ -42,7 +43,7 @@ platform validation.
 | `src-tauri/capabilities/main.json` | the loopback origin and the commands it may invoke |
 | `shell/index.html` | loading and error page shown before the backend is ready |
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
-| `python-runtime.json` | pinned python-build-standalone release |
+| `python-runtime.json` | pinned python-build-standalone release, and the wheel with the C++ libraries of Microsoft that go beside the Windows interpreter |
 | `macos/` | signing and notarizing of the macOS app, with the entitlements |
 | `../icons/` | every icon and the script that makes them (`../icons/README.md`) |
 
@@ -119,9 +120,15 @@ the launcher.
 Releases carry a `.deb`, an `.rpm` and an `.AppImage` for x64 and arm64 (the arm64 ones are
 built on Arm runners). They need WebKitGTK 4.1, so Ubuntu 22.04, Debian 12, Fedora 36 or later.
 
+The start script of the AppImage points `PYTHONHOME`, `LD_LIBRARY_PATH`, `PATH` and the GTK paths into
+the image. `src/os/image.rs` takes them back for everything the shell starts, and runs Python from a
+copy in `~/.kohakuterrarium/runtime/image`, which `kt` in a terminal and servers use after the app
+ended. An image is not installed, so it registers no menu entry, `kt://` or session files.
+
 The AppImage updates itself like the Windows and macOS builds. The `.deb` that Tauri writes is
 not released: `../linux/build_packages.py` makes the `.deb` and the `.rpm` from it, with the
-release unpacked, and apt or dnf updates them as a whole ([`../linux/README.md`](../linux/README.md)).
+release unpacked and the type of the session files, and apt or dnf updates them as a whole
+([`../linux/README.md`](../linux/README.md)).
 
 Those two carry `installed-by.json` beside `python/`: the launcher then runs the release of the
 package and leaves the versions of the home folder alone (`launcher/package_install.py`). The app

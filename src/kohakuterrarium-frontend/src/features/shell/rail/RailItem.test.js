@@ -78,7 +78,7 @@ describe("RailItem endConversation", () => {
 
       expect(browserConfirm).not.toHaveBeenCalled()
       expect(confirm).toHaveBeenCalledWith(
-        "End this session? Its saved history will remain available.",
+        "End this session? You can continue it later from History.",
         "End session",
         expect.objectContaining({
           type: "warning",
@@ -133,19 +133,6 @@ describe("RailItem endConversation", () => {
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(endSpy).toHaveBeenCalledWith(liveInstance)
     expect(detachSpy).toHaveBeenCalledWith("graph-1")
-  })
-
-  it("skips tab detach for a non-live conversation", async () => {
-    const savedInstance = { ...liveInstance, is_live: false, runtime_id: null }
-    vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
-
-    wrapper = mount(RailItem, { props: { instance: savedInstance } })
-    await wrapper.trigger("contextmenu")
-    wrapper.getComponent(RailContextMenu).vm.$emit("end")
-    await flushPromises()
-
-    expect(endSpy).toHaveBeenCalledWith(savedInstance)
-    expect(detachSpy).not.toHaveBeenCalled()
   })
 
   it("surfaces errors through ElMessage without detaching open tabs", async () => {

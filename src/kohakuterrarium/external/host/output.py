@@ -40,6 +40,8 @@ class HostOutputMixin:
         self._turn_text: list[str] = []
         self._thoughts: list[str] = []
         self._turn_end_reason: str | None = None
+        # What the harness said went wrong in the current turn.
+        self.turn_error = ""
         self._warned_drops: set[str] = set()
 
     @property
@@ -56,6 +58,7 @@ class HostOutputMixin:
         self._turn_text = []
         self._thoughts = []
         self._turn_end_reason = None
+        self.turn_error = ""
 
     def _drop(self, interface: str, sink: str) -> bool:
         """True (and warn once) when ``interface`` is not declared."""
@@ -252,6 +255,7 @@ class HostOutputMixin:
         await self.creature._flush_output()
         self._turn_end_reason = reason
         if error:
+            self.turn_error = error
             self.creature.output_router.notify_activity(
                 "processing_error",
                 f"[ExternalHarnessError] {error}",

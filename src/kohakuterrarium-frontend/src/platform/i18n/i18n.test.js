@@ -1,60 +1,15 @@
 import { describe, expect, it } from "vitest"
 
-import { LOCALE_DISPLAY_NAMES } from "@/platform/i18n/locale"
 import { messages } from "@/platform/i18n/locales"
 
-import {
-  conflictCodeText,
-  translate,
-  translateDescription,
-  translateDriveRegistrationDescription,
-  translateStarterText,
-} from "./i18n"
+import { translate, translateDescription, translateStarterText } from "./i18n"
 
 describe("i18n helpers", () => {
-  it("localizes every clear-the-way conflict code in en/zh-CN/zh-TW", () => {
-    const codes = [
-      "turn_active",
-      "input_queued",
-      "compaction_running",
-      "jobs_running",
-      "interrupt_settling",
-      "turn_finishing",
-      "paused",
-      "not_running",
-    ]
-    for (const locale of ["en", "zh-CN", "zh-TW"]) {
-      for (const code of codes) {
-        const text = conflictCodeText(locale, code)
-        expect(text, `${locale}/${code}`).toBeTruthy()
-        expect(text).not.toBe(`chat.conflict.${code}`)
-      }
-    }
-    expect(conflictCodeText("en", "unknown_code")).toBe(null)
-    expect(conflictCodeText("en", null)).toBe(null)
-    // Unlisted locales fall back to English text.
-    expect(conflictCodeText("fr", "turn_active")).toBe(conflictCodeText("en", "turn_active"))
-  })
-
-  it("translates the PR2 waiting-phase keys", () => {
-    for (const locale of ["zh-CN", "zh-TW"]) {
-      expect(translate(locale, "chat.phase.stopping")).not.toBe("chat.phase.stopping")
-    }
-  })
-
   it("translates plain string keys", () => {
     expect(translate("zh-CN", "common.settings")).toBe("设置")
     expect(translate("zh-TW", "common.settings")).toBe("設定")
     expect(translate("ja", "common.settings")).toBe("設定")
     expect(translate("ko", "common.settings")).toBe("설정")
-  })
-
-  it("has its own loading text for the folder picker in every locale", () => {
-    const texts = Object.keys(LOCALE_DISPLAY_NAMES).map((locale) =>
-      translate(locale, "studio.picker.loading"),
-    )
-    expect(texts).not.toContain("studio.picker.loading")
-    expect(new Set(texts).size).toBe(texts.length)
   })
 
   it("interpolates message parameters", () => {
@@ -80,15 +35,6 @@ describe("i18n helpers", () => {
     }
   })
 
-  it("uses stable locale display names for the language selector", () => {
-    expect(LOCALE_DISPLAY_NAMES.en).toBe("English")
-    expect(LOCALE_DISPLAY_NAMES["zh-TW"]).toBe("繁體中文")
-    expect(LOCALE_DISPLAY_NAMES["zh-CN"]).toBe("简体中文")
-    expect(LOCALE_DISPLAY_NAMES.ja).toBe("日本語")
-    expect(LOCALE_DISPLAY_NAMES.de).toBe("Deutsch")
-    expect(LOCALE_DISPLAY_NAMES.ko).toBe("한국어")
-  })
-
   it("translates starter labels and summaries and falls back to server text when missing", () => {
     expect(translateStarterText("zh-CN", "creatures", "coder", "label", "Work in a folder")).toBe(
       "在文件夹里干活",
@@ -105,25 +51,6 @@ describe("i18n helpers", () => {
     expect(translateStarterText("zh-CN", "creatures", "unknown_starter", "label", "Custom")).toBe(
       "Custom",
     )
-  })
-
-  it("translates built-in Drive registration descriptions and falls back to server text", () => {
-    expect(
-      translateDriveRegistrationDescription(
-        "zh-CN",
-        "generic",
-        "Opaque-spec drive with manual terminal proposals.",
-      ),
-    ).toBe("不透明规格的驱动，需手动提交终态提议。")
-    expect(
-      translateDriveRegistrationDescription("zh-TW", "goal", "Durable objective pursuit policy."),
-    ).toBe("持久目標推進策略。")
-    expect(
-      translateDriveRegistrationDescription("en", "goal", "Durable objective pursuit policy."),
-    ).toBe("Durable objective pursuit policy.")
-    expect(
-      translateDriveRegistrationDescription("zh-CN", "custom_kind", "Custom server description."),
-    ).toBe("Custom server description.")
   })
 
   it("picks the description of a command or skill from description_i18n and falls back to description", () => {

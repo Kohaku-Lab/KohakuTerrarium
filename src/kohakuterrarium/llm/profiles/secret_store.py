@@ -19,6 +19,14 @@ logger = get_logger(__name__)
 MODES = (MODE_FILE, MODE_KEYCHAIN) = SECRET_STORE.choices
 MODE_ENV = SECRET_STORE.name
 SERVICE = "KohakuTerrarium"
+# The module of a store in ``keyring``, and what its system calls it.
+KEYCHAINS = {
+    "keyring.backends.Windows": "Windows Credential Manager",
+    "keyring.backends.macOS": "macOS Keychain",
+    "keyring.backends.SecretService": "Secret Service",
+    "keyring.backends.libsecret": "Secret Service",
+    "keyring.backends.kwallet": "KWallet",
+}
 
 
 class SecretStoreError(RuntimeError):
@@ -31,6 +39,11 @@ def _settings_path() -> Path:
 
 def _index_path() -> Path:
     return config_path() / "keychain-index.json"
+
+
+def record_paths() -> tuple[Path, ...]:
+    """The files that change when a key goes into the keychain or leaves it."""
+    return _settings_path(), _index_path()
 
 
 def _keyring() -> ModuleType | None:
@@ -57,15 +70,25 @@ def backend_name() -> str:
     """Human-readable name of the keychain in use, or an empty string."""
     if not keychain_available():
         return ""
-    return type(_keyring().get_keyring()).__name__
+    backend = type(_keyring().get_keyring())
+    return KEYCHAINS.get(backend.__module__, backend.__name__)
 
 
 _settings_file = ParsedFile(json.loads)
 
 
+def _mode_of_environment() -> str:
+    return SECRET_STORE.read("")
+
+
+def locked_by() -> str:
+    """The environment variable that decides the store; empty when the user chooses."""
+    return MODE_ENV if _mode_of_environment() else ""
+
+
 def configured_mode() -> str:
     """The chosen store: the environment override, else the saved choice, else the file."""
-    chosen = SECRET_STORE.read("")
+    chosen = _mode_of_environment()
     if not chosen:
         try:
             chosen = _settings_file.read(_settings_path()).get("mode", "")

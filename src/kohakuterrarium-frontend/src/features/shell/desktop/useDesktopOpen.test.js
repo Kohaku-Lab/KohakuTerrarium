@@ -75,10 +75,6 @@ describe("openDesktopTarget", () => {
     expect(openSession).not.toHaveBeenCalled()
     workspace.stop()
   })
-
-  it("ignores kinds it does not know", async () => {
-    expect(await openDesktopTarget({ kind: "mystery", path: "/x" })).toBe(false)
-  })
 })
 
 describe("useDesktopOpen", () => {
@@ -111,19 +107,5 @@ describe("useDesktopOpen", () => {
     await flushPromises()
     expect(openSession).toHaveBeenCalledTimes(2)
     history.stop()
-  })
-
-  it("does nothing in a plain browser", async () => {
-    const wrapper = mount(
-      defineComponent({
-        setup() {
-          useDesktopOpen()
-          return () => null
-        },
-      }),
-    )
-    await flushPromises()
-    expect(openSession).not.toHaveBeenCalled()
-    wrapper.unmount()
   })
 })

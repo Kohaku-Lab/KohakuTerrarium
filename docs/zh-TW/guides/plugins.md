@@ -60,9 +60,11 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
+文字可以在生物執行時改變。KT 在每次請求前詢問，模型會在最新訊息旁讀到新的版本；外掛不必通知任何人。每次請求都不同的文字，例如時間，請改用 `context.inject_message_before_llm("user", text)`。
+
 prompt 聚合器依 priority 收集這些貢獻，放進 system prompt 的 `## Plugin contributions` 位置，父代理與子代理都一樣。框架自己的區段（工具清單、工具指引、skills、group 區塊、執行模型）是框架區塊而不是外掛，見 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
-教模型一種回答形式的外掛（行內元件、整頁應用），改為實作 `presentation_contribution(context) -> str | None`。這些內容依 priority 收集進 `## Presenting your answer`，緊接在生物的基礎 prompt 之後；沒有外掛回傳內容時，這個區段不存在。內容取決於連著的用戶端能畫什麼時，把那些 renderer id 列在類別屬性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一個出現或離開時，prompt 會重建，和用 `requires_renderers` 限制的工具一樣。
+教模型一種回答形式的外掛（行內元件、整頁應用），改為實作 `presentation_contribution(context) -> str | None`。這些內容依 priority 收集進 `## Presenting your answer`，緊接在生物的基礎 prompt 之後；沒有外掛回傳內容時，這個區段不存在。內容取決於連著的用戶端能畫什麼時，把那些 renderer id 列在類別屬性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一個出現或離開時，KT 會重新詢問，和用 `requires_renderers` 限制的工具一樣，並在最新訊息旁把差異告訴模型。
 
 工具本身也可以透過 `prompt_contribution()` 貢獻短的 prompt 指引，彙整進 `## Tool guidance` 區段，和外掛無關。
 
@@ -79,7 +81,7 @@ Priority 越低越早執行。用它把外掛放到正確的位置。
 | `on_disable()` | 同步；執行期停用生效後呼叫 | 只是通知，不是拆除屏障：釋放外掛持有的資源；管理器不會等待清理，需自行安排它與之後重新啟用時 `on_load` 的順序，並在 `on_unload` 中等待 |
 | `keeps_awake()` | 同步；回傳 `bool` | [閒置的程序](serving.md#讓生物在自己的程序裡執行)現在結束的話，是否會錯過或失去外掛的什麼。它的 task 與觸發器會自動算進去；執行緒、程式與連線由它說明 |
 | `should_apply(context)` | 回傳 `bool` | 依代理或模型動態決定是否適用 |
-| `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息 |
+| `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息。請加在最後，[不要加在開頭](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | 回傳 `str \| None` | 改寫助理最後的文字 |
 | `pre_tool_dispatch(call, context)` | 回傳改寫後的呼叫，或 raise `PluginBlockError` | 在交給 executor 之前，改寫或否決解析出的工具呼叫 |
 | `pre_tool_execute(args, **kwargs)` | 回傳 `dict \| None`；或 raise `PluginBlockError` | 取代參數或阻擋呼叫 |
@@ -90,6 +92,12 @@ Priority 越低越早執行。用它把外掛放到正確的位置。
 | `contribute_termination_check()` | 回傳 callable 或 `None` | 參與決定這次執行是否該停止 |
 | `get_tool_visibility(context)` | 回傳 `ToolVisibility \| None` | 限制模型看到的工具目錄，包括原生 schema 與 prompt（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隱藏指定的工具） |
 | `contribute_tools()` | 回傳 `list[BaseTool]` | 加入外掛啟用期間存在的工具 |
+| `contribute_user_commands()` | 回傳 `dict[name, UserCommand]` | 加入給使用者的斜線指令 |
+| `runtime_services(context)` | 回傳 `dict[str, Any]` | 透過 `ToolContext` 提供工具可以使用的東西 |
+| `get_prompt_content(context)`、`presentation_contribution(context)` | 回傳 `str \| None` | [Prompt 貢獻](#prompt-貢獻) |
+| `doc_topics(context)`、`doc_topic(topic, context)` | 回傳 `list[str]`；`str \| None` | [文件主題](#文件主題infoprefixtopic) |
+| `on_call_end(call)` | 回傳 `StopTurn \| None` | 每次工具或子代理呼叫之後；`StopTurn(reason)` 結束這一輪 |
+| `on_compact_start(context_length)` | 回傳 `bool \| None` | 壓縮之前；`False` 阻止這一次 |
 
 `pre_tool_execute` / `post_tool_execute` 收到的關鍵字參數包含 `tool_name`、`tool`（工具實例），在主代理中還有 `job_id` 與 `context`。請一律接受 `**kwargs`；之後可能加入新的關鍵字。
 
@@ -98,7 +106,7 @@ Fire-and-forget 回呼（沒有回傳值、也無法修改內容）：
 - `on_agent_start`、`on_agent_stop`
 - `on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`
 - `on_session_attach`
-- `on_compact_start`、`on_compact_end`
+- `on_compact_end`
 
 也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 宣告一個便宜的靜態條件。
 
@@ -167,7 +175,7 @@ class GlossaryPlugin(BasePlugin):
 - 它們存在 session state 中，恢復時與在複製出的工作階段裡各恢復一次；
 - fork 出來的子代理與旁支對話會繼承它們，作為父代理上下文的一部分。
 
-每次請求都會送出固定訊息，所以內容要短；供應商有 prompt 快取時，固定的位置讓快取的前綴保持穩定。
+每次請求都會送出固定訊息，所以內容要短；對話進行中時，已送出請求的固定訊息保持原樣：文字的固定訊息新增、改變或移除時，模型在最新一則訊息旁邊讀到，固定訊息本身在下一次壓縮時才改變。帶圖片的固定訊息有改變時會重新建立 system prompt。
 
 ```python
 class Persona(BasePlugin):
@@ -252,7 +260,7 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：seamless memory（在外掛裡用 agent）
 
-做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們 prepend 到 messages 前面。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：plugin 就是普通 Python，所以裡面用 agent 完全合法。可參考 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
+做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：plugin 就是普通 Python，所以裡面用 agent 完全合法。可參考 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
 
 ## 內建執行期外掛
 
@@ -261,13 +269,18 @@ class TokenAccountant(BasePlugin):
 | 名稱 | 類型 | Hook | 用途 |
 |---|---|---|---|
 | `sandbox` | 外掛 | `pre_tool_execute`、`runtime_services` | 硬性的能力限制：檔案讀寫範圍、網路允許清單、子程序的 syscall 等級。能力設定檔（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加上各軸的覆寫。執行中就能重新設定。 |
-| `budget` | 外掛 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多軸的預算計數與執行（回合、工具呼叫、時間）。各軸寫在 `options` 下。 |
+| `budget` | 外掛 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多軸的預算計數與執行（回合、工具呼叫、時間）。各軸寫在 `options` 下。 |
 | `repeat_guard` | 外掛 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 預設開啟。同一個呼叫被拒絕 10 次後結束這一輪（選項 `repeat_refusals`）。同一個工具呼叫以相同參數、相同錯誤連續失敗 3 次後（選項 `repeat_failures`）阻擋它，直到參數改變或新的一輪開始。 |
 | `persistent` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 預設開啟。`/persistent on` 讓代理做到任務完成為止：模型用 `wake_later` 安排自己何時醒來；背景工作在執行而沒有安排時，由外掛喚醒它。見[參考](../reference/builtin-plugins.md#persistent)。 |
 | `permgate` | 外掛 | `pre_tool_execute`、`on_load` | 工具呼叫由使用者核准：把確認送到輸出匯流排並等待回覆。 |
 | `compact.auto` | 外掛 | `post_llm_call`、`on_load` | LLM 呼叫的 token 用量高時觸發上下文壓縮。 |
-| `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。見[聊天小工具](chat-widgets.md)。 |
-| `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 行內 UI：代理在回答裡寫出表格、圖表、示意圖與控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
+| `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 預設開啟。加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。見[聊天小工具](chat-widgets.md)。 |
+| `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 預設開啟。行內 UI：代理在回答裡寫出表格、圖表、示意圖與控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
+| `ui.view` | 外掛 | `contribute_tools` | 代理提出對網頁某個檢視的修改，由你套用。見[參考](../reference/builtin-plugins.md#uiview)。 |
+| `computer` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 預設開啟；在設定裡開啟一個地方之前什麼都不顯示。給生物工作用的桌面。見[電腦操作](computer-use.md)。 |
+| `browser` | 外掛 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 給生物用的瀏覽器。見[瀏覽器](browser.md)。 |
+| `goal` | 外掛 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越許多輪的任務。KT 會自己加入。見 [Goal](goal.md)。 |
+| `gems` | 外掛 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 讓生物成為 [Gems](gems.md) 的部分。KT 會自己加入。 |
 | `auto-compact` | 外掛包 |（無）| 展開為 `compact.auto`。唯一的內建執行期外掛包。 |
 
 在生物裡使用：
@@ -383,7 +396,7 @@ Slash 指令：
 
 被關閉的工具：
 
-- 從模型看到的目錄中移除：原生工具 schema 以及每個列出工具的提示詞段落。系統提示詞會立即重建。
+- 從模型看到的目錄中移除：原生工具 schema 以及每個列出工具的提示詞段落。對話進行中時，模型在下一次請求得知，已送出的系統提示詞在下一次壓縮時改變。
 - 模型仍然呼叫時會被拒絕。呼叫會回傳下列工具錯誤，工具本身不會執行：
   `Tool 'bash' is turned off for this agent. Use another tool, or turn it on with /module enable bash.`
 - 以名稱保持關閉。被移除後再次註冊的工具（外掛停用後再啟用、以相同名稱呼叫 `add_tool`）仍然是關閉的。

@@ -60,9 +60,11 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
+文字可以在生物运行时改变。KT 在每次请求前询问，模型会在最新消息旁读到新的版本；插件不必通知任何人。每次请求都不同的文字，例如时间，请改用 `context.inject_message_before_llm("user", text)`。
+
 prompt 聚合器依 priority 收集这些贡献，放进 system prompt 的 `## Plugin contributions` 位置，父代理与子代理都一样。框架自己的区段（工具栏表、工具指引、skills、group 块、运行模型）是框架块而不是插件，见 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
-教模型一种回答形式的插件（行内组件、整页应用），改为实现 `presentation_contribution(context) -> str | None`。这些内容依 priority 收集进 `## Presenting your answer`，紧接在生物的基础 prompt 之后；没有插件返回内容时，这个区段不存在。内容取决于连着的客户端能画什么时，把那些 renderer id 列在类属性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一个出现或离开时，prompt 会重建，和用 `requires_renderers` 限制的工具一样。
+教模型一种回答形式的插件（行内组件、整页应用），改为实现 `presentation_contribution(context) -> str | None`。这些内容依 priority 收集进 `## Presenting your answer`，紧接在生物的基础 prompt 之后；没有插件返回内容时，这个区段不存在。内容取决于连着的客户端能画什么时，把那些 renderer id 列在类属性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一个出现或离开时，KT 会重新询问，和用 `requires_renderers` 限制的工具一样，并在最新消息旁把差异告诉模型。
 
 工具本身也可以通过 `prompt_contribution()` 贡献短的 prompt 指引，汇整进 `## Tool guidance` 区段，和插件无关。
 
@@ -79,7 +81,7 @@ Priority 越低越早运行。用它把插件放到正确的位置。
 | `on_disable()` | 同步；运行时停用生效后调用 | 只是通知，不是拆除屏障：释放插件持有的资源；管理器不会等待清理，需自行安排它与之后重新启用时 `on_load` 的顺序，并在 `on_unload` 中等待 |
 | `keeps_awake()` | 同步；返回 `bool` | [闲置的进程](serving.md#让生物在自己的进程里运行)现在结束的话，是否会错过或失去插件的什么。它的 task 与触发器会自动算进去；线程、程序和连接由它说明 |
 | `should_apply(context)` | 返回 `bool` | 依代理或模型动态决定是否适用 |
-| `pre_llm_call(messages, **kwargs)` | 返回 `list[dict] \| None` | 取代送往 LLM 的消息 |
+| `pre_llm_call(messages, **kwargs)` | 返回 `list[dict] \| None` | 取代送往 LLM 的消息。请加在最后，[不要加在开头](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | 返回 `str \| None` | 改写助手最后的文字 |
 | `pre_tool_dispatch(call, context)` | 返回改写后的调用，或 raise `PluginBlockError` | 在交给 executor 之前，改写或否决解析出的工具调用 |
 | `pre_tool_execute(args, **kwargs)` | 返回 `dict \| None`；或 raise `PluginBlockError` | 取代参数或阻挡调用 |
@@ -90,6 +92,12 @@ Priority 越低越早运行。用它把插件放到正确的位置。
 | `contribute_termination_check()` | 返回 callable 或 `None` | 参与决定这次运行是否该停止 |
 | `get_tool_visibility(context)` | 返回 `ToolVisibility \| None` | 限制模型看到的工具目录，包括原生 schema 与 prompt（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隐藏指定的工具） |
 | `contribute_tools()` | 返回 `list[BaseTool]` | 加入插件启用期间存在的工具 |
+| `contribute_user_commands()` | 返回 `dict[name, UserCommand]` | 加入给用户的斜线命令 |
+| `runtime_services(context)` | 返回 `dict[str, Any]` | 通过 `ToolContext` 提供工具可以使用的东西 |
+| `get_prompt_content(context)`、`presentation_contribution(context)` | 返回 `str \| None` | [Prompt 贡献](#prompt-贡献) |
+| `doc_topics(context)`、`doc_topic(topic, context)` | 返回 `list[str]`；`str \| None` | [文档主题](#文档主题infoprefixtopic) |
+| `on_call_end(call)` | 返回 `StopTurn \| None` | 每次工具或子代理调用之后；`StopTurn(reason)` 结束这一轮 |
+| `on_compact_start(context_length)` | 返回 `bool \| None` | 压缩之前；`False` 阻止这一次 |
 
 `pre_tool_execute` / `post_tool_execute` 收到的关键字参数包含 `tool_name`、`tool`（工具实例），在主代理中还有 `job_id` 与 `context`。请一律接受 `**kwargs`；之后可能加入新的关键字。
 
@@ -98,7 +106,7 @@ Fire-and-forget 回调（没有返回值、也无法修改内容）：
 - `on_agent_start`、`on_agent_stop`
 - `on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`
 - `on_session_attach`
-- `on_compact_start`、`on_compact_end`
+- `on_compact_end`
 
 也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 声明一个便宜的静态条件。
 
@@ -167,7 +175,7 @@ class GlossaryPlugin(BasePlugin):
 - 它们存在 session state 中，恢复时与在复制出的会话里各恢复一次；
 - fork 出来的子代理与旁支对话会继承它们，作为父代理上下文的一部分。
 
-每次请求都会发送固定消息，所以内容要短；供应商有 prompt 缓存时，固定的位置让缓存的前缀保持稳定。
+每次请求都会发送固定消息，所以内容要短；对话进行中时，已发送请求的固定消息保持原样：文字的固定消息新增、改变或删除时，模型在最新一条消息旁边读到，固定消息本身在下一次压缩时才改变。带图片的固定消息有改变时会重新构建 system prompt。
 
 ```python
 class Persona(BasePlugin):
@@ -251,7 +259,7 @@ class TokenAccountant(BasePlugin):
 
 ## 示例：seamless memory（在插件里用 agent）
 
-做一个 `pre_llm_call` 插件，先取回相关的历史事件，再把它们 prepend 到 messages 前面。你甚至可以调用一个小型巢状 agent 来判断哪些内容相关；plugin 就是普通 Python，所以里面用 agent 完全合法。可参考 [concepts/python-native/agent-as-python-object 概念](../concepts/python-native/agent-as-python-object.md)。
+做一个 `pre_llm_call` 插件，先取回相关的历史事件，再把它们加在最新消息后面：要让模型留着的用 `self.ctx.add_slip(text)`，只给这次请求的就附加一条 `user` 消息。放在 messages 开头会让供应商对整个对话的缓存失效。你甚至可以调用一个小型巢状 agent 来判断哪些内容相关；plugin 就是普通 Python，所以里面用 agent 完全合法。可参考 [concepts/python-native/agent-as-python-object 概念](../concepts/python-native/agent-as-python-object.md)。
 
 ## 内置运行时插件
 
@@ -260,13 +268,18 @@ class TokenAccountant(BasePlugin):
 | 名称 | 类型 | Hook | 用途 |
 |---|---|---|---|
 | `sandbox` | 插件 | `pre_tool_execute`、`runtime_services` | 硬性的能力限制：文件读写范围、网络允许列表、子进程的 syscall 等级。能力配置文件（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加上各轴的覆盖。运行中就能重新设置。 |
-| `budget` | 插件 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多轴的预算计数与运行（回合、工具调用、时间）。各轴写在 `options` 下。 |
+| `budget` | 插件 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多轴的预算计数与运行（回合、工具调用、时间）。各轴写在 `options` 下。 |
 | `repeat_guard` | 插件 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 默认打开。同一个调用被拒绝 10 次后结束这一轮（选项 `repeat_refusals`）。同一个工具调用以相同参数、相同错误连续失败 3 次后（选项 `repeat_failures`）阻挡它，直到参数改变或新的一轮开始。 |
 | `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认打开。`/persistent on` 让代理做到任务完成为止：模型用 `wake_later` 安排自己何时醒来；后台工作在运行而没有安排时，由插件唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
 | `permgate` | 插件 | `pre_tool_execute`、`on_load` | 工具调用由用户审批：把确认送到输出汇流排并等待回复。 |
 | `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 token 用量高时触发上下文压缩。 |
-| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁边的网页、文档、代码与图片。见[聊天小工具](chat-widgets.md)。 |
-| `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 行内 UI：代理在回答里写出表格、图表、示意图与控件。见[聊天小工具](chat-widgets.md#行内-ui)。 |
+| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 默认打开。加入 `canvas`：聊天旁边的网页、文档、代码与图片。见[聊天小工具](chat-widgets.md)。 |
+| `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 默认打开。行内 UI：代理在回答里写出表格、图表、示意图与控件。见[聊天小工具](chat-widgets.md#行内-ui)。 |
+| `ui.view` | 插件 | `contribute_tools` | 代理提出对网页某个视图的修改，由你应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
+| `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认打开；在设置里打开一个地方之前什么都不显示。给生物工作用的桌面。见[电脑操作](computer-use.md)。 |
+| `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
+| `goal` | 插件 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [Goal](goal.md)。 |
+| `gems` | 插件 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 让生物成为 [Gems](gems.md) 的部分。KT 会自己加入。 |
 | `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 
 在生物里使用：
@@ -382,7 +395,7 @@ Slash 命令：
 
 被关闭的工具：
 
-- 从模型看到的目录中移除：原生工具 schema 以及每个列出工具的提示词段落。系统提示词会立即重建。
+- 从模型看到的目录中移除：原生工具 schema 以及每个列出工具的提示词段落。对话进行中时，模型在下一次请求得知，已发送的系统提示词在下一次压缩时改变。
 - 模型仍然调用时会被拒绝。调用会返回下列工具错误，工具本身不会执行：
   `Tool 'bash' is turned off for this agent. Use another tool, or turn it on with /module enable bash.`
 - 以名称保持关闭。被移除后再次注册的工具（插件停用后再启用、以相同名称调用 `add_tool`）仍然是关闭的。

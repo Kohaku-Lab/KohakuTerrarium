@@ -5,12 +5,13 @@ it shares with graphs on other nodes, so one worker is enough to learn of a link
 the record joins the team when all its members run.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.multi_node.group.returned import settle_told
+from kohakuterrarium.terrarium.multi_node.hearing import hearing, note_hearing
 from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
-from kohakuterrarium.terrarium.multi_node.names import is_here
+from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     Bridge,
@@ -49,19 +50,21 @@ async def learn_bridges(
     """Take in the channels that ``node_id`` says it shares with other nodes."""
     record = record_of(service)
     channels: dict[Link, set[str]] = {}
-    for bridge in _read(node_id, told):
+    bridges = _read(node_id, told)
+    for bridge in bridges:
         ends = (bridge.hearer, bridge.sender)
         if any(record.saved_owner(graph) not in ("", node) for node, graph in ends):
             continue
         channels.setdefault(bridge.link, set()).add(bridge.channel)
-        if bridge.subscription not in service._cross_subs:
-            record.subscriptions.setdefault(bridge.subscription, 1)
+        note_hearing(service, bridge.subscription, bridge.hearer[1])
         if HOST_NODE in (bridge.hearer[0], bridge.sender[0]):
             record.unheard.add(bridge)
+    unheard = _not_heard(service, node_id, bridges)
+    record.unheard |= unheard
     for link, names in channels.items():
         if link not in service._cluster_links:
             record.links[link] = max(record.links.get(link, 0), len(names))
-    if channels:
+    if channels or unheard:
         await hear_again(service)
         await service.list_creatures()
     own = {one.graph_id for one in record.creatures.get(node_id, ())}
@@ -69,12 +72,37 @@ async def learn_bridges(
     await settle_told(service, own | linked)
 
 
+def _not_heard(
+    service: "MultiNodeTerrariumService", node_id: str, told: Collection[Bridge]
+) -> set[Bridge]:
+    """The known channels that a graph may not hear yet, by what ``node_id`` told.
+
+    The machine that sends still knows who heard it before the process of the other
+    one ended; that one tells only what it hears itself.
+    """
+    record, homes = record_of(service), graph_homes(service)
+    known = {
+        Bridge((key[0], graph), (key[1], key[2]), key[3])
+        for held in (record.subscriptions, service._cross_subs)
+        for key, graphs in held.items()
+        for graph in graphs
+        if node_id in key[:2]
+    }
+    return {
+        one
+        for one in known
+        if one.hearer in record.awaited or homes.get(one.hearer[1]) == one.hearer[0]
+        if one.hearer[0] != node_id or one not in told
+    }
+
+
 async def hear_again(service: "MultiNodeTerrariumService") -> None:
     """Pass channels on again between graphs that run again and the others.
 
     What a graph heard, and who heard it, ends with the process it ran in; and one
     that was away knows nothing of a team that changed. Channels and creatures that
-    were removed meanwhile go first.
+    were removed meanwhile go first. The graphs of one machine that hear the same begin
+    together, once those of them are back that are just being brought back.
     """
     await carry_out(service)
     record = record_of(service)
@@ -93,6 +121,13 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
             continue
         if record.awaited & set(ends):
             continue
+        beside = {
+            one.hearer
+            for one in waiting
+            if one.subscription == bridge.subscription and one != bridge
+        }
+        if any(record.is_rejoining(place) for place in beside):
+            continue
         if not set(nodes) <= set(service.connected_nodes()):
             continue
         try:
@@ -102,11 +137,14 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
                 graph_id=bridge.sender[1],
                 channel=bridge.channel,
                 target_graph_id=bridge.hearer[1],
+                others={graph for _node, graph in beside - record.awaited},
             )
         except Exception:
             logger.exception("a channel between nodes is not heard", bridge=str(bridge))
         else:
             waiting.discard(bridge)
+            if hearing(service, bridge.subscription):
+                note_hearing(service, bridge.subscription, bridge.hearer[1])
 
 
 async def end_subscriptions(service: "MultiNodeTerrariumService") -> None:
@@ -116,7 +154,7 @@ async def end_subscriptions(service: "MultiNodeTerrariumService") -> None:
         if not set(key[:2]) <= set(service.connected_nodes()):
             continue
         del record.unended[key]
-        if key not in service._cross_subs and key not in record.subscriptions:
+        if not hearing(service, key):
             await unsubscribe(service, key, target_graph)
 
 

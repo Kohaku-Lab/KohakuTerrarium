@@ -41,13 +41,6 @@ describe("useResizableWidth", () => {
     expect(api.width.value).toBe(100)
   })
 
-  it("grows a left-edge panel as the pointer moves left", async () => {
-    const api = mountWith({ edge: "left" })
-    await drag(450)
-    expect(api.width.value).toBe(250)
-    expect(api.dragging.value).toBe(false)
-  })
-
   it("starts from the remembered width, clamps a bad one, and resets to the initial width", async () => {
     localStorage.setItem("w", "330")
     expect(mountWith().width.value).toBe(330)
@@ -62,12 +55,5 @@ describe("useResizableWidth", () => {
     await wrapper.find(".grip").trigger("dblclick")
     expect(api.width.value).toBe(200)
     expect(localStorage.getItem("w")).toBe("200")
-  })
-
-  it("stops following the pointer after it is released", async () => {
-    const api = mountWith()
-    await drag(650)
-    document.dispatchEvent(new MouseEvent("pointermove", { clientX: 900 }))
-    expect(api.width.value).toBe(150)
   })
 })

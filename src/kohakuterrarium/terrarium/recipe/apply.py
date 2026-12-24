@@ -10,6 +10,7 @@ from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.recipe.notes import note_gaps
 from kohakuterrarium.terrarium.recipe.transaction import (
     RecipeApplyTransaction,
     rollback_shielded,
@@ -229,6 +230,8 @@ async def _add_members(
         name="root",
         config_data=root_data,
         base_dir=config.root.base_dir,
+        output_log=config.root.output_log,
+        output_log_size=config.root.output_log_size,
         place=config.root.place,
     )
     root = _build_recipe_creature(
@@ -300,7 +303,11 @@ async def _wire_members(
             member = engine.get_creature(runtime_ids[creature_config.name])
             member.recipe_root_id = root_creature.creature_id
 
-    _wiring.install_output_wiring_resolver(engine)
+    resolver = _wiring.install_output_wiring_resolver(engine)
+    added = [engine.get_creature(creature_id) for creature_id in runtime_ids.values()]
+    if added:
+        graph = engine.get_graph(added[0].graph_id)
+        note_gaps(config, graph, engine._creatures, added, resolver)
 
 
 def _build_recipe_creature(

@@ -223,7 +223,7 @@ class TestTokenReload:
         )
         monkeypatch.setattr(cp, "refresh_tokens", _refresh)
 
-        with pytest.raises(RuntimeError, match="No refresh token available"):
+        with pytest.raises(LLMNotConfiguredError, match="No refresh token available"):
             await p._ensure_valid_token()
 
     async def test_refresh_success_rebuilds_client(self, monkeypatch):
@@ -555,7 +555,13 @@ class TestSessionIdHeaderGating:
 
 
 async def _http_turn(
-    tools=None, usage=None, *, response_fields=None, messages=None, service_tier=None
+    tools=None,
+    usage=None,
+    *,
+    response_fields=None,
+    messages=None,
+    service_tier=None,
+    model="m",
 ) -> tuple[dict, dict]:
     """Run one Codex HTTP turn through the real SDK; return (request body, usage)."""
     bodies = []
@@ -572,7 +578,7 @@ async def _http_turn(
         )
 
     p = CodexOAuthProvider(
-        model="m", api_key="sk", base_url="https://h/v1", service_tier=service_tier
+        model=model, api_key="sk", base_url="https://h/v1", service_tier=service_tier
     )
     await p.ensure_authenticated()
     p._client = p._client.with_options(
@@ -646,6 +652,17 @@ class TestHttpInstructions:
         )
         assert body["instructions"] == "PRIMARY\n\nSECONDARY\n\nLATE"
         assert [i["role"] for i in body["input"]] == ["user"]
+
+    async def test_a_model_that_caches_no_instructions_has_them_in_the_input(self):
+        """With an API key the prompt would cost the full price every time."""
+        messages = [
+            {"role": "system", "content": "PRIMARY"},
+            {"role": "user", "content": "hi"},
+        ]
+        body, _ = await _http_turn(messages=messages, model="gpt-6.2-sol")
+        assert "instructions" not in body
+        assert [i["role"] for i in body["input"]] == ["developer", "user"]
+        assert "PRIMARY" in str(body["input"][0])
 
 
 class TestHttpTerminalStatus:

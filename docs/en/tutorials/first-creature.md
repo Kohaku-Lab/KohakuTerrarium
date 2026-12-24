@@ -18,7 +18,8 @@ session, forked the creature into your own folder, changed its system
 prompt, added two tools, and run it again.
 
 **Prerequisites:** `kt` on your `PATH` (`uv pip install -e .` from the
-repo, or a released install) and an API-capable machine.
+repo, or a released install) and an API-capable machine. With `pip`, `kt ui` needs the
+extra `ktui`: `pip install "kohakuterrarium[ktui]"`.
 
 A creature is a standalone agent: controller + input + output + tools
 (+ optional triggers, sub-agents, plugins). This tutorial walks the
@@ -77,7 +78,7 @@ kt model default codex/gpt-6-sol
 Goal: see a complete creature work before you change anything.
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt ui @kt-biome/creatures/swe
 ```
 
 Ask it something simple:
@@ -87,7 +88,7 @@ Ask it something simple:
 ```
 
 It should stream the answer, call tools (`glob`, `read`), and show the
-output. Exit with `/exit`, Ctrl+D, or Ctrl+C twice while idle. On exit,
+output. Exit with `/exit`, or Ctrl+C twice while idle. On exit,
 `kt` prints a resume hint that looks like `kt resume <session-name>`;
 sessions auto-save to `~/.kohakuterrarium/sessions/*.kohakutr`.
 
@@ -169,7 +170,7 @@ adds both to the SWE tool set without re-declaring the other entries.
 ## Step 7: Run your creature
 
 ```bash
-kt run creatures/my-swe --mode cli
+kt ui creatures/my-swe
 ```
 
 Ask it for something that needs the new tools:
@@ -185,7 +186,9 @@ session saves automatically.
 ## What you learned
 
 - A creature is a **folder with a config**, not a prompt.
-- `kt install` + `kt login` + `kt run` is the whole OOTB flow.
+- `kt install` + `kt login` + `kt ui` is the whole OOTB flow. `kt run` starts
+  the same creature for scripts: `kt run creatures/my-swe --task "..."` does one
+  task and ends.
 - `kt resume` brings back a full session from disk.
 - `base_config: "@pkg/creatures/<name>"` inherits everything; scalars
   override, `tools:` / `subagents:` extend.

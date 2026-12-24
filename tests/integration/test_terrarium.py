@@ -1046,6 +1046,37 @@ class TestTerrariumIntegration:
         )
         assert "cannot stop yourself" in deny_stop.error
 
+        # 7a. the user stops the lead while a new creature is still starting: it
+        # goes again, and its name is free for the next try.
+        begun = tmp_path / "begun"
+        (tmp_path / "slow.py").write_text(
+            "import asyncio\nfrom pathlib import Path\n"
+            "from kohakuterrarium.modules.plugin.base import BasePlugin\n"
+            "class Slow(BasePlugin):\n    name = 'slow'\n"
+            "    async def on_load(self, context):\n"
+            f"        Path({str(begun)!r}).touch()\n"
+            "        await asyncio.Event().wait()\n",
+            encoding="utf-8",
+        )
+        slow_yaml = tmp_path / "slow.yaml"
+        slow_yaml.write_text(
+            worker_yaml.read_text(encoding="utf-8")
+            + "plugins:\n  - {name: slow, type: custom, module: ./slow.py, class: Slow}\n",
+            encoding="utf-8",
+        )
+        members = set(engine.get_graph(gid).creature_ids)
+        starting = asyncio.create_task(
+            GroupAddNodeTool()._execute(
+                {"config_path": str(slow_yaml), "name": "late", "task": "go"},
+                context=ctx,
+            )
+        )
+        await wait_until(begun.exists, what="the new creature to load its plugin")
+        starting.cancel()
+        await asyncio.wait({starting})
+        assert starting.cancelled()
+        assert set(engine.get_graph(gid).creature_ids) == members
+
         # 7b. the spawned worker leads its own team: its spawns, their
         # channels and nothing else. Its limits come down the line.
         await engine.set_spawn_budget("lead", first=2, ratio=0.5)
@@ -2094,11 +2125,15 @@ class TestTerrariumIntegration:
                 ),
             ],
             channels=[ChannelConfig(name="findings", channel_type="broadcast")],
-            root=RootConfig(config_data=_cfg("root"), base_dir=tmp_path),
+            root=RootConfig(
+                config_data=_cfg("root"), base_dir=tmp_path, output_log=True
+            ),
         )
 
         graph = await engine.apply_recipe(recipe)
         gid = graph.graph_id
+        assert engine.get_creature("root").output_log is not None
+        assert engine.get_creature("scout").output_log is None
 
         # Every creature landed in ONE graph: the two workers + root.
         assert graph.creature_ids == {"scout", "writer", "root"}

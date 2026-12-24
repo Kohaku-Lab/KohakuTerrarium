@@ -14,10 +14,10 @@ something, a reviewer critiques it), and you want to see the messages
 flow between them.
 
 **End state:** a terrarium config with two creatures and two channels,
-running under the TUI, visibly passing messages from one to the other.
+running in the terminal interface, visibly passing messages from one to the other.
 
 **Prerequisites:** [First Creature](first-creature.md). You should have
-`kt-biome` installed and be able to `kt run` a single creature.
+`kt-biome` installed and be able to start a single creature with `kt ui`.
 
 A terrarium is the **runtime engine**: it owns the channel graph,
 creature lifecycles, output wiring, and the topology + session
@@ -93,27 +93,28 @@ that here to keep the tutorial self-contained; prefer
 ## Step 3: Run it
 
 ```bash
-kt run terrariums/writer-team.yaml --mode tui
+kt ui terrariums/writer-team.yaml
 ```
 
-The TUI opens with a tab per creature plus a `#channel` tab per channel.
-`/channels` in a creature's tab prints which channels it listens to and
-can send to: a quick check that the wiring is what you meant.
+ktui opens with a conversation per creature and one per channel; `alt+↑` and
+`alt+↓` step through them. `/channels` in a creature's conversation prints which
+channels it listens to and can send to: a quick check that the wiring is what you
+meant.
 
 ## Step 4: Give the team a task
 
-Open the `#tasks` tab and type the brief:
+Step to the `tasks` channel, or find it with `ctrl+k`, and type the brief:
 
 ```text
 write a one-paragraph product description for a smart kettle
 ```
 
-What you type in a channel tab is sent on that channel as `human`. The
+What you type in a channel is sent on it as `human`. The
 writer wakes up, drafts, and sends to `review`. The reviewer wakes up,
 reviews, sends to `feedback`. The writer wakes up again, revises.
 
-You can watch the channel tabs for raw message flow and the creature
-tabs for each one's reasoning.
+The channels show the raw message flow, the creatures' conversations what each
+one thinks and does.
 
 ## Step 5: Make the handoff reliable with output wiring
 
@@ -173,9 +174,9 @@ What changed:
   on `feedback` would wake the writer, whose next turn goes to the
   reviewer again, and so on without an end.
 
-Re-run it and give the task in `#tasks` again: the drafts reach the
+Re-run it and give the task in `tasks` again: the drafts reach the
 reviewer without the writer having to remember `send_channel`, and the
-finished text stands in the `#approved` tab.
+finished text stands in the `approved` channel.
 
 ## Step 6: Add a root for interactive use (optional)
 
@@ -195,13 +196,12 @@ terrarium:
 
 Create `prompts/root.md` next to the terrarium yaml; it only needs
 to carry delegation style; the framework auto-generates the topology
-awareness section listing the team's creatures and channels, and
-force-injects the [group tools](../concepts/glossary.md#group-tools)
-(`group_add_node`, `group_status`, `group_channel`, `group_wire`, …)
-that let root manage the graph from inside.
+awareness section listing the team's creatures and channels. Every creature
+has the [group tools](../concepts/glossary.md#group-tools)
+(`group_add_node`, `group_status`, `group_channel`, `group_wire`, …) for its own
+team; root is privileged and uses them on the whole graph.
 
-The TUI mounts root on its main tab; you talk to root, root talks to
-the team. See [privileged node concept](../concepts/multi-agent/privileged-node.md)
+ktui opens at root; you talk to root, root talks to the team. See [privileged node concept](../concepts/multi-agent/privileged-node.md)
 for more.
 
 ## What you learned

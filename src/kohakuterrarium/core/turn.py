@@ -32,7 +32,8 @@ class TurnResult:
 
     ``correlation_id`` lets out-of-band callers match settlement to the event that
     initiated the turn. ``rejected`` means the event never ran, and ``stopped``
-    that a plugin ended the turn; ``error`` then says why.
+    that a plugin ended the turn; ``error`` then says why. ``error_details`` is what
+    is known of a failure besides its text, ``refusal`` what a model's service refused.
     """
 
     status: str
@@ -44,6 +45,7 @@ class TurnResult:
     duration_s: float = 0.0
     correlation_id: str | None = None
     interrupted_by_user: bool = False
+    error_details: dict[str, Any] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -72,6 +74,7 @@ class TurnCapture(BaseOutputModule):
         self.chunks: list[str] = []
         self.activities: list[Activity] = []
         self.error: str | None = None
+        self.error_details: dict[str, Any] = {}
         self.stopped = False
         self.ended = False
         self._queue = queue
@@ -108,8 +111,11 @@ class TurnCapture(BaseOutputModule):
 
     def _record(self, activity: Activity) -> None:
         self.activities.append(activity)
-        if activity.kind in _ERROR_KINDS and self.error is None:
+        # A creature that reached one of its limits has given this answer all the same.
+        ended = activity.metadata.get("creature_ended")
+        if activity.kind in _ERROR_KINDS and self.error is None and not ended:
             self.error = activity.detail or activity.kind
+            self.error_details = dict(activity.metadata)
             self.stopped = bool(activity.metadata.get("stopped"))
         if self._queue is not None:
             self._queue.put_nowait(activity)
@@ -136,6 +142,7 @@ class TurnCapture(BaseOutputModule):
             activities=list(self.activities),
             usage=usage,
             duration_s=duration_s,
+            error_details=self.error_details,
         )
 
 
@@ -178,6 +185,7 @@ class FollowUpCapture(TurnCapture):
             status=later.status,
             text=said[-1] if said else "",
             error=failure or later.error,
+            error_details=later.error_details,
             tool_calls=first.tool_calls + later.tool_calls,
             activities=first.activities + later.activities,
             usage=later.usage or first.usage,

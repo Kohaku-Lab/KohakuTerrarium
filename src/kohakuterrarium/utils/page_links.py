@@ -17,7 +17,7 @@ _UNFINISHED = re.compile(
 
 
 def page_address(place: str) -> str:
-    """The address of a place: ``settings/SECTION/CARD``, ``library/installed``."""
+    """The address of a place: ``settings/SECTION/CARD``, ``session/ID``."""
     return ADDRESS + place
 
 

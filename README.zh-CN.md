@@ -54,9 +54,10 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 不想碰终端？[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的窗口：`.exe` 或 `.msi`、`.dmg`、`.AppImage`、`.deb`、`.rpm`。
 
-想放进你自己的 Python，3.12 以上：
+想放进你自己的 Python，3.12 以上，装在虚拟环境里：
 
 ```bash
+python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
 kt setup                  # 接上模型
 kt install @kt-biome      # 下面用到的生物

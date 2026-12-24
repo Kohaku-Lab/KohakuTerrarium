@@ -186,8 +186,8 @@ class TestTeamBlock:
         return team_block(**{**facts, **over})
 
     def test_spawning_is_told_only_to_a_creature_that_may(self):
-        assert "Spawn a creature" in self._block()
-        assert "Spawn a creature" not in self._block(may_spawn=False)
+        assert "one-shot work" in self._block()
+        assert "one-shot work" not in self._block(may_spawn=False)
 
     def test_one_that_may_not_spawn_keeps_the_team_it_has(self):
         assert "are your team" in self._block(may_spawn=False, has_team=True)

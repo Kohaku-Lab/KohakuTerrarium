@@ -34,6 +34,7 @@ from kohakuterrarium.studio.sessions.cluster.members import (
     saved_creatures,
 )
 from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -168,6 +169,11 @@ def know_folders(service: Any, folders: Callable[[], WorkFolders]) -> None:
     _folders[service] = folders
 
 
+def folders_of(service: Any) -> WorkFolders:
+    """The folders that the account of ``service`` may work in now (requires blocking)."""
+    return _folders[service]()
+
+
 async def bring_back(
     service: Any, path: Path, place: Place | None = None, *, again: bool = False
 ) -> None:
@@ -179,7 +185,7 @@ async def bring_back(
     if not _rejoin or service not in _folders:
         return
     try:
-        folders = await asyncio.to_thread(_folders[service])
+        folders = await asyncio.to_thread(folders_of, service)
         with by_itself():
             missed = await _rejoin[0](service, path, folders)
     except Exception as exc:  # noqa: BLE001 - a background step ends here
@@ -249,11 +255,26 @@ async def _bring_one_back(service: Any, place: Place, *, again: bool = False) ->
 async def bring_members_back(service: Any, node: str) -> None:
     """Resume on a machine that is back what the running teams miss of it."""
     record = record_of(service)
-    for place in sorted(one for one in record.awaited if one[0] == node):
-        if place in record.returns.given_up or not _is_missed_by_team(service, place):
-            continue
-        if not await stays_away(service, service.mirror.path_of(place[1]), node):
-            await _bring_one_back(service, place)
+    rejoining = record.returns.rejoining
+    due = sorted(
+        one
+        for one in record.awaited - record.returns.given_up
+        if one[0] == node and _is_missed_by_team(service, one)
+    )
+    rejoining.update(due)
+    try:
+        for place in due:
+            missed = _is_missed_by_team(service, place)
+            if missed and place not in record.returns.given_up:
+                path = service.mirror.path_of(place[1])
+                if not await stays_away(service, path, node):
+                    await _bring_one_back(service, place)
+            rejoining.discard(place)
+    finally:
+        rejoining.difference_update(due)
+    # What the first of them hear waited for the others.
+    if record.unheard:
+        await hear_again(service)
 
 
 async def _comes_by_itself(service: Any, place: Place) -> bool:

@@ -15,6 +15,21 @@ export default {
   "settings.modules.groupByOrigin": "Nach Herkunft gruppieren",
   "settings.modules.originHint":
     "Werkzeuge mit der Markierung builtin laufen auf diesem Rechner. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive.",
+  "settings.modules.standing.browser.shared":
+    "Arbeitet im gemeinsamen Browser, mit den Anmeldungen aus den Einstellungen.",
+  "settings.modules.standing.browser.limited":
+    "Benutzt einen eigenen, leeren Browser, weil ihr Netz eingeschränkt ist. Die Anmeldungen aus den Einstellungen gelten dort nicht.",
+  "settings.modules.standing.browser.own":
+    "Benutzt einen eigenen Browser, so wie es ihre Optionen sagen. Die Anmeldungen aus den Einstellungen gelten dort nicht.",
+  "settings.modules.standing.browser.apart":
+    "Benutzt einen eigenen, leeren Browser, weil ihr Konto die Programme des Computers nicht benutzen darf.",
+  "settings.modules.standing.browser.closed": "Der Browser ist nicht eingeschaltet.",
+  "settings.modules.standing.browser.missing":
+    "Der Browser ist eingeschaltet, aber es gibt noch keinen.",
+  "settings.modules.standing.computer.closed": "Es ist kein Computer zum Arbeiten eingeschaltet.",
+  "settings.modules.standing.on":
+    "Diese Kreatur läuft auf {machine}, es zählt der Schalter für diese Maschine.",
+  "settings.modules.standing.open": "Einstellungen öffnen",
   "settings.modules.off": "aus",
   "settings.modules.toggleWarning": "{name} ist aus. {warning}",
   "settings.modules.toggleMissing":
@@ -123,11 +138,8 @@ export default {
   "settings.moduleField.network.doc":
     "Netzwerkzugriff für unterstützte Web- und Unterprozessoperationen überschreiben.",
   "settings.moduleField.syscall.label": "Unterprozessfähigkeiten",
-  "settings.moduleField.syscall.doc": "Fähigkeitsmarkierung für Unterprozessoperationen.",
-  "settings.moduleField.env.label": "Umgebungsvariablen",
-  "settings.moduleField.env.doc": "Wie Unterprozesse Umgebungsvariablen erhalten.",
-  "settings.moduleField.tmp.label": "Temporäres Verzeichnis",
-  "settings.moduleField.tmp.doc": "Umgang mit temporären Verzeichnissen von Unterprozessen.",
+  "settings.moduleField.syscall.doc":
+    "Welche Befehle die Kreatur ausführen darf. „Dateisystem“ erlaubt sie, außer wenn das Schreiben von Dateien verweigert ist; „Shell“ erlaubt sie immer.",
   "settings.moduleField.fs_deny.label": "Gesperrte Pfade",
   "settings.moduleField.fs_deny.doc": "Diese Pfade auch bei umfassenderem Dateizugriff sperren.",
   "settings.moduleField.network_allowlist.label": "Erlaubte Hosts",
@@ -146,10 +158,10 @@ export default {
   "settings.moduleField.blocked_tools.doc": "Diese Werkzeuge vor der Ausführung blockieren.",
   "settings.moduleField.turn_budget.label": "Rundenbudget",
   "settings.moduleField.turn_budget.doc":
-    "{soft, hard} angeben; hard > 0 aktiviert das Budget. YAML erlaubt auch [soft, hard]; der Editor nutzt ein Objekt.",
+    "Modellaufrufe als {soft, hard}: soft erinnert, hard beendet die Nutzung von Werkzeugen. Ohne hard wird nur erinnert.",
   "settings.moduleField.walltime_budget.label": "Zeitbudget (Sekunden)",
   "settings.moduleField.walltime_budget.doc":
-    "Zeitgrenzen als {soft, hard}; leer lassen zum Deaktivieren.",
+    "Sekunden in Modellaufrufen als {soft, hard}; leer lassen zum Deaktivieren.",
   "settings.moduleField.tool_call_budget.label": "Budget für Werkzeugaufrufe",
   "settings.moduleField.tool_call_budget.doc":
     "Gesamtgrenzen für Werkzeugaufrufe als {soft, hard}; leer lassen zum Deaktivieren.",
@@ -165,6 +177,9 @@ export default {
   "settings.moduleField.surface.label": "Anzeige der Zustimmung",
   "settings.moduleField.surface.doc": "Wo Zustimmungsanfragen erscheinen.",
   "settings.moduleField.size.placeholder": "auto oder BREITExHÖHE",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "Zeit zum Antworten (Sekunden)",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "Wie lange ein Vorschlag auf dich wartet, von 5 bis 600. Leer heißt 120.",
   "settings.moduleInfo.plugin.sandbox.backend.label": "Durchsetzungsmodus",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "Automatisch blockiert Verstöße; Protokollieren zeichnet sie auf; Aus deaktiviert die Durchsetzung.",
@@ -196,11 +211,6 @@ export default {
   "settings.moduleValue.pure": "Reine Berechnung",
   "settings.moduleValue.fs": "Dateisystem",
   "settings.moduleValue.shell": "Shell",
-  "settings.moduleValue.any": "Beliebig",
-  "settings.moduleValue.filtered": "Gefiltert",
-  "settings.moduleValue.inherit": "Übernehmen",
-  "settings.moduleValue.private": "Privat",
-  "settings.moduleValue.shared": "Gemeinsam",
   "settings.moduleValue.require": "Erforderlich",
   "settings.moduleValue.modal": "Dialog",
   "settings.moduleValue.chat": "Chat",

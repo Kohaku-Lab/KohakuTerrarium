@@ -7,7 +7,11 @@ from textual.containers import VerticalScroll
 
 from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_service_error,
+    said_subagent_error,
+)
 from kohakuterrarium.builtins.tui import attention
 from kohakuterrarium.builtins.tui._injection import handle_user_input_injected
 from kohakuterrarium.builtins.tui.kt_ui_output import TUIKtUiMixin
@@ -536,7 +540,10 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 error_type = metadata.get("error_type", "Error")
                 error_msg = metadata.get("error", rest)
                 said = said_error(
-                    error_type, str(error_msg), returns_at=metadata.get("returns_at")
+                    error_type,
+                    str(error_msg),
+                    returns_at=metadata.get("returns_at"),
+                    refusal=metadata.get("refusal"),
                 )
                 self._tui.add_error_block(*said, target=t)
             case "service_outage" if metadata["outage"]:
@@ -594,7 +601,8 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_tool_error(self, name: str, rest: str, job_id: str, t: str) -> None:
-        self._tui.update_tool_block(name, error=rest, tool_id=job_id, target=t)
+        error = said_service_error(rest, name)
+        self._tui.update_tool_block(name, error=error, tool_id=job_id, target=t)
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_subagent_start(
@@ -620,7 +628,8 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_subagent_error(self, name: str, rest: str, job_id: str, t: str) -> None:
-        self._tui.end_subagent_block(error=rest, target=t, agent_id=job_id)
+        error = said_subagent_error(rest)
+        self._tui.end_subagent_block(error=error, target=t, agent_id=job_id)
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_job_cancelled(self, t: str, metadata: dict) -> None:

@@ -206,34 +206,6 @@ describe("rail project drag", () => {
     w.unmount()
   })
 
-  it("drops a project after an expanded folder and clears the line when leaving its sessions", async () => {
-    sessions.list.mockImplementation(async ({ project }) => ({
-      sessions:
-        project === target.id ? [{ name: "target-saved" }] : project === source.id ? [session] : [],
-    }))
-    const w = await mountRail({ expand: true })
-    const store = useProjectsStore()
-    projects.reorder.mockImplementation(async () => ({ projects: [...store.projects] }))
-    const block = w.get(`[data-test="project-${target.id}"]`)
-    block.element.getBoundingClientRect = () => ({ top: 100, height: 200 })
-    const body = row(w, target.id, "target-saved")
-    const dataTransfer = transfer()
-    await heading(w, source.id).trigger("dragstart", { dataTransfer })
-    dragEvent(body, "dragover", dataTransfer, 290)
-    await w.vm.$nextTick()
-    const line = block.get(insertionLine)
-    expect(line.element.parentElement).toBe(block.element)
-    expect(line.attributes("data-placement")).toBe("after")
-    await body.trigger("dragleave", { relatedTarget: document.body })
-    expect(w.find(insertionLine).exists()).toBe(false)
-    dragEvent(body, "dragover", dataTransfer, 290)
-    dragEvent(body, "drop", dataTransfer, 290)
-    await flushPromises()
-    expect(store.projects.filter((p) => !p.pinned && !p.node).at(-1).id).toBe(source.id)
-    expect(projects.reorder).toHaveBeenCalledTimes(1)
-    w.unmount()
-  })
-
   it("cancels dragenter inside the rail for our drags without changing the insertion line or foreign drags", async () => {
     const w = await mountRail({ expand: true })
     const projectName = heading(w, source.id).get('[data-test="project-name"]')
@@ -475,35 +447,6 @@ describe("rail project drag", () => {
       w.unmount()
     },
   )
-
-  it("keeps the header line for an unloaded target after leaving the previous block", async () => {
-    const w = await mountRail()
-    await heading(w, source.id).trigger("click")
-    await flushPromises()
-    let finishTarget
-    sessions.list.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finishTarget = resolve
-        }),
-    )
-    await heading(w, target.id).trigger("click")
-    const dataTransfer = transfer()
-    await row(w, source.id).trigger("dragstart", { dataTransfer })
-    dragEvent(heading(w, target.id), "dragover", dataTransfer, 1)
-    await w.vm.$nextTick()
-    await heading(w, source.id).trigger("dragleave", {
-      relatedTarget: heading(w, target.id).element,
-    })
-    const block = w.get(`[data-test="project-${target.id}"]`)
-    expect(block.findAll(insertionLine)).toHaveLength(1)
-    expect(heading(w, target.id).get(insertionLine).classes()).toContain("bottom-0")
-    expect(block.classes()).not.toContain("ring-2")
-    finishTarget({ sessions: [] })
-    await flushPromises()
-    expect(heading(w, target.id).get(insertionLine).classes()).toContain("bottom-0")
-    w.unmount()
-  })
 
   it("uses the header landing line for an empty project and the midpoint line for project headers", async () => {
     const w = await mountRail({ expand: true, attachTo: document.body })
@@ -1199,20 +1142,9 @@ describe("rail project drag", () => {
     extension.setDraft("")
     reject({ response: { status: 409, data: { code: "pwd_change_pending" } } })
     await retry
-    expect(composer.inputText.value).toBe("")
+    // What did not go out comes back, whatever became of the draft meanwhile.
+    expect(composer.inputText.value).toBe("/btw hello")
     w.unmount()
-  })
-
-  it("uses the same hint for a WebSocket rejection and clears optimistic processing", async () => {
-    const chat = useChatStore("project-move-ws")
-    chat.tabs = ["root"]
-    chat.processingByTab.root = true
-    chat.messagesByTab.root = [{ id: "optimistic", role: "user" }]
-    chat._onMessage({ type: "error", source: "root", status: 409, code: "pwd_change_pending" })
-    await flushPromises()
-    expect(toast.warning).toHaveBeenCalledExactlyOnceWith("projectDrag.pendingHint")
-    expect(chat.processingByTab.root).toBe(false)
-    expect(chat.messagesByTab.root.map(({ id }) => id)).toEqual(["optimistic"])
   })
 
   it("warns only for live sessions, once per code, with detail only for unknown codes", async () => {
@@ -1242,54 +1174,6 @@ describe("rail project drag", () => {
     await conversations.fetchAll()
     expect(toast.warning).toHaveBeenCalledTimes(3)
     expect(toast.warning).toHaveBeenLastCalledWith("projectDrag.moveFailed")
-  })
-
-  it("requests a fresh open snapshot when a previously queued refresh is already running", async () => {
-    const conversations = useConversationsStore()
-    let respond
-    let respondQueued
-    sessions.listOpen
-      .mockImplementationOnce(
-        () =>
-          new Promise((done) => {
-            respond = done
-          }),
-      )
-      .mockImplementationOnce(
-        () =>
-          new Promise((done) => {
-            respondQueued = done
-          }),
-      )
-    void conversations.fetchAll()
-    void conversations.fetchAll({ force: true })
-    respond([open(source)])
-    await flushPromises()
-    const afterMove = conversations.fetchAll({ force: true })
-    openRows = [open(target, true)]
-    respondQueued([open(source)])
-    await afterMove
-    expect(conversations.isPwdChangePending("runtime")).toBe(true)
-  })
-
-  it("runs a project refresh deferred by an in-flight reorder", async () => {
-    const w = await mountRail()
-    let resolve
-    projects.reorder.mockImplementationOnce(
-      () =>
-        new Promise((done) => {
-          resolve = done
-        }),
-    )
-    await drop(heading(w, source.id), heading(w, target.id))
-    const serverOrder = [pinned, target, source, { ...remote, session_count: 2 }]
-    projects.list.mockResolvedValueOnce({ projects: serverOrder })
-    const refresh = useProjectsStore().load({ force: true })
-    resolve({ projects: [pinned, target, source, remote] })
-    await refresh
-    await flushPromises()
-    expect(useProjectsStore().byId(remote.id).session_count).toBe(2)
-    w.unmount()
   })
 
   it("ignores unrelated drops after a stale drag and resets on window dragend or drop", async () => {

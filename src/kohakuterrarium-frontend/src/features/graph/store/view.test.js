@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 vi.mock("@/platform/api/api", () => ({ runtimeGraphAPI: { snapshot: vi.fn() } }))
 vi.mock("@/platform/prefs/uiPrefs", () => ({
@@ -9,10 +10,8 @@ vi.mock("@/platform/prefs/uiPrefs", () => ({
   writeLocalJsonPref: vi.fn(),
 }))
 
-import { DEFAULT_LAYERS } from "@/features/graph/model/data/projection"
-
 import { useGraphLiveStore } from "./live"
-import { quantizeAspect, useGraphViewStore } from "./view"
+import { useGraphViewStore } from "./view"
 
 function creature(id, extra = {}) {
   return {
@@ -112,6 +111,32 @@ describe("graph view store", () => {
     expect(view.collapsed.size).toBe(0)
   })
 
+  it("keeps the groups as they were left while creatures come and go", async () => {
+    const live = useGraphLiveStore()
+    const team = (n) => ({
+      graphs: [
+        {
+          graph_id: "g",
+          creatures: Array.from({ length: n }, (_, i) =>
+            creature(`c${i}`, { home_node: i % 2 ? "w1" : "_host" }),
+          ),
+        },
+      ],
+    })
+    live.snapshot = team(24)
+    const view = useGraphViewStore(`t${key}`)
+    view.setSession("g")
+    await Promise.resolve()
+    expect(view.collapsed.size).toBe(0)
+    const [first] = view.projection.groups
+    view.toggleCollapse(first.id)
+    for (const n of [25, 26, 24]) {
+      live.snapshot = team(n)
+      await Promise.resolve()
+      expect([...view.collapsed]).toEqual([first.id])
+    }
+  })
+
   it("switches to generated sample data without touching the live snapshot", () => {
     const view = useGraphViewStore(`t${key}`)
     view.sample = "small"
@@ -158,11 +183,33 @@ describe("graph view store", () => {
     expect(ids()).toContain("direct:boss:w/")
   })
 
-  it("drops retired layer keys from saved prefs", async () => {
-    const { getHybridPrefSync } = await import("@/platform/prefs/uiPrefs")
-    getHybridPrefSync.mockReturnValueOnce({ layers: { control: true, wires: false, direct: "x" } })
-    const layers = useGraphViewStore(`t${key}-layers`).layers
-    expect(layers).toEqual({ ...DEFAULT_LAYERS, wires: false })
+  it("has the nodes open again that were open, without those that are gone", async () => {
+    const prefs = await import("@/platform/prefs/uiPrefs")
+    const kept = {}
+    prefs.readLocalJsonPref.mockImplementation((name, none) => kept[name] ?? none)
+    prefs.writeLocalJsonPref.mockImplementation((name, value) => (kept[name] = value))
+    const load = () => {
+      setActivePinia(createPinia())
+      const live = useGraphLiveStore()
+      const { opened } = useGraphViewStore(`t${key}`)
+      live.snapshot = snapshot
+      return { live, opened, view: useGraphViewStore(`t${key}`) }
+    }
+    const first = load()
+    first.view.openNode("a", "creature", "details")
+    first.view.openNode("b", "creature")
+    first.view.sizeNode("b", { width: 700, height: 400 })
+    await nextTick()
+    expect(useGraphViewStore(`t${key}-other`).opened).toEqual({})
+
+    const then = load()
+    expect(then.opened).toEqual(first.view.opened)
+    then.live.snapshot = { graphs: [{ graph_id: "g", creatures: [creature("b")] }] }
+    then.view.sizeNode("b", { width: 500, height: 400 })
+    await nextTick()
+    expect(load().opened).toEqual({ b: { width: 500, height: 400, tab: "chat" } })
+    prefs.readLocalJsonPref.mockImplementation(() => ({}))
+    prefs.writeLocalJsonPref.mockImplementation(() => {})
   })
 
   it("lets live drag positions win over stored ones and stores only on remember", () => {
@@ -180,25 +227,6 @@ describe("graph view store", () => {
     expect(view.positionOverrides.a).toMatchObject({ x: 9, y: 9 })
   })
 
-  it("starts with the minimap hidden, and shows it only when a saved pref turned it on", async () => {
-    expect(useGraphViewStore(`t${key}`).minimap).toBe(false)
-    const { getHybridPrefSync } = await import("@/platform/prefs/uiPrefs")
-    getHybridPrefSync.mockReturnValueOnce({ minimap: true })
-    const on = useGraphViewStore(`t${key}-on`)
-    expect(on.minimap).toBe(true)
-    on.setMinimap(false)
-    expect(on.minimap).toBe(false)
-  })
-
-  it("draws Flow's privileged links as chips unless a saved pref says otherwise", async () => {
-    expect(useGraphViewStore(`t${key}`).privilegedLinks).toBe("chips")
-    const { getHybridPrefSync } = await import("@/platform/prefs/uiPrefs")
-    getHybridPrefSync.mockReturnValueOnce({ privilegedLinks: "pair" })
-    expect(useGraphViewStore(`t${key}-saved`).privilegedLinks).toBe("pair")
-    getHybridPrefSync.mockReturnValueOnce({ privilegedLinks: "bogus" })
-    expect(useGraphViewStore(`t${key}-bad`).privilegedLinks).toBe("chips")
-  })
-
   it("records the canvas aspect in steps, so a small resize changes nothing", () => {
     const view = useGraphViewStore(`t${key}`)
     view.setViewportSize(1600, 1000)
@@ -209,15 +237,5 @@ describe("graph view store", () => {
     expect(view.viewportAspect).toBeLessThan(first)
     view.setViewportSize(0, 0)
     expect(view.viewportAspect).toBeLessThan(first)
-  })
-})
-
-describe("aspect quantization", () => {
-  it("snaps to quarter-octave steps and clamps to [1/4, 4]", () => {
-    expect(quantizeAspect(1)).toBe(1)
-    expect(quantizeAspect(2)).toBe(2)
-    expect(quantizeAspect(1.05)).toBe(1)
-    expect(quantizeAspect(100)).toBe(4)
-    expect(quantizeAspect(0.001)).toBe(0.25)
   })
 })

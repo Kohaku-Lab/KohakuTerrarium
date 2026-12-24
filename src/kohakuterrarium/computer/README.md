@@ -8,12 +8,9 @@ chosen places, for every creature. Without a place no creature has the tools.
 | --- | --- |
 | `places/protocol.py` | `Place` (state, set up, open, stop, remove) and `Screen` (picture, windows, words, perform) |
 | `places/known.py` | the places of this version |
-| `places/setup.py` | setting a place up: once at a time, its stage, its last failure |
 | `places/holds.py` | who has a place that exists once for the whole computer |
 | `steps/` | reading, checking and doing a list of steps; conditions |
-| `session/session.py` | one creature at one desk: `look`, `do`, stopping and starting over |
-| `session/control.py` | who has mouse and keyboard, the user or the creature |
-| `session/panel.py` | the user's side: live picture, take-over, input |
+| `session/session.py` | one creature at one desk: `look`, `do`, stopping and starting over; a screen of [`screen/`](../screen/README.md) for the user |
 | `desks.py` | the desks that are kept, whose they are now, and deleting those of a session |
 | `linux/` | the Linux screen; `hand/` runs beside it, `system/` is the recipe of the desktop; the places are `docker/`, `wsl/` and `direct/` |
 | `android/` | virtual phones; `sdk/` gets Google's programs, `phone/` starts, copies and reaches the phones, `hand/` has mouse and keyboard |
@@ -94,7 +91,13 @@ A desk is a virtual phone in Google's emulator, without a window and without sou
   console names a phone in our folder. The emulator uses folders of ours in place of
   `~/.android`; only `~/.emulator_console_auth_token` it always writes in the home folder.
 - **Mouse and keyboard** go through the server of scrcpy (Apache 2.0), which is fetched
-  with a fixed checksum. Pictures come from `screencap`, words from `uiautomator`.
+  with a fixed checksum. Words come from `uiautomator`.
+- **Pictures** for the creature come from `screencap`. The live view has the emulator's
+  own picture stream (`android/live/`), a gRPC call on 127.0.0.1 with a token that the
+  emulator writes down. It sends each change in the size the panel shows, and the next
+  one only when the last was taken. Without it, pictures come from `screencap` too.
+- **Falling asleep.** The screen is off while a phone is saved, and on again when it woke.
+  One that is saved while something moves can wake up frozen for good.
 - **Connections break.** The emulator drops the ADB connection of a running phone now and
   then, mostly in its first seconds. `PhoneScreen` connects again: reading is repeated,
   a step that was under way is reported as cut off and never repeated.
@@ -123,6 +126,14 @@ picture is put together from the windows of the desk alone.
   other programs end with the hand. It runs also when KT itself ends.
 - **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
   them lie behind the user's.
+- **The live view** (`hand/view.py`) has each window drawn by Windows (`PrintWindow`) and
+  compared: 30 times a second while something moves, four times a second when not, never
+  when nobody watches. Windows may draw black or an old picture of a program that the
+  graphics card draws, so the driver, which takes a tenth of a second, is asked for its
+  own: before a window is first shown, after a step, and every five seconds. A window
+  where the two differ is shown as the driver sees it. `view` is answered beside a step.
+  It is used when `WindowsScreen.follows` is set; it is not by default, and the live
+  picture is then the driver's own, asked for again and again, and stands during a step.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to
@@ -132,11 +143,24 @@ picture is put together from the windows of the desk alone.
 - **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
   is only told to work in the background, its telemetry and update check are off, and its
   settings are never saved, as they lie in the home folder.
+- **Opening.** `hand/opening/` finds what an `open` step names as the Start menu would:
+  registered programs, the path, shortcuts, programs of the Store, files and addresses.
+- **The entrance.** A program that is a browser underneath (`has_entrance`) is started
+  with `--remote-debugging-pipe`: a pair of pipes, and no port that other programs could
+  use. `hand/entrance/` sends clicks, keys, text and the wheel to the page of its window;
+  dialogs of Windows and what lies beside the page go through the driver. The words of
+  the page come from the page and take the place of those read from the picture.
+  Such a program ends itself, with everything unsaved, when the other side of its
+  entrance closes. It therefore gets a copy of that side too and goes on without KT.
+  The pipe has room for 16 MB, as a full one would keep it from ending later. One that
+  already runs takes over the new start, without an entrance; Chrome and Edge keep it
+  shut on the user's own profile.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
   be fetched, or there is no onnxruntime for this Python, the place works without words.
-  A hand that already runs has them from its next start.
+  A hand that already runs has them from its next start. Reading also needs Microsoft's
+  Visual C++ runtime (`windows/runtime.py`): KT looks for it and links to the installer.
   `hand/words.py` loads the libraries before the hand listens: on Windows, loading them
   while a thread waits for the input never ends. What the hand has on `PYTHONPATH` is not
   passed on to the programs of the creature.
@@ -181,3 +205,41 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   input, done after five, and ten seconds after the panel is gone.
 - A desktop keeps its files and programs until it is reset. The one of a session
   that is not saved is removed with its creature.
+
+## The second Windows seat
+
+`windows.seat` is a child session of Windows: a second sign-in of the same user, shown by a
+connection of Remote Desktop from this computer to itself. It belongs to the user, not to a
+desk, and outlives sessions and KohakuTerrarium.
+
+- **The holder** (`windows/seat/holder/holder.ps1`) owns that connection in a window beyond
+  every monitor. Windows asks for the password in its own dialog; the script only names the
+  user. It is a process of its own, as each new connection costs a password, and is found
+  again by its number and start time. `sound.txt` tells it whether the seat is heard, and
+  `holder.log` holds what it says. It ends when the connection does.
+- **The hand** (`windows/seat/hand/`) is started by the Explorer of the seat, which
+  `start.ps1` asks through COM, so there is no task and no entry in the registry. It gets
+  only the variables of `windows/environment.py`. It has no job: programs outlive it.
+- **The line** is a named pipe that only this user may open and that the network cannot
+  reach. KohakuTerrarium checks that its server runs in the seat. Each screen has a line and
+  a hand of its own; a second KohakuTerrarium is refused while the first has one. A hand of
+  other code than this KohakuTerrarium's is asked to quit and started anew.
+- **In front.** Windows keeps programs started by a hidden one behind the others. The hand
+  turns that off for its session, in memory.
+- **Graphics cards.** `hand/cards.py` adds up, from the counters of Windows, how long each
+  program with a window drew on each card, and names those on another than the one with the
+  most memory. The creature gets the two ways to choose the card in `screen.note`.
+- **The user's pointer** (`windows/seat/pointer.py`). The seat has a pointer of its own.
+  While a creature works there, KohakuTerrarium looks every 4 ms at the place of the user's
+  pointer and at the time of their last input, on their side, and ends the work when the
+  seat moves it. Input of the user in the panel is not watched. It stops at once at
+  - a move without an input of the user: Windows tells of none in the last 60 ms, beside
+    the time between two looks;
+  - a jump, more than 400 pixels between two looks at most 30 ms apart, or a move that ends
+    within 2.5 pixels of the place used last in the seat, whatever the user does.
+
+  A step of one or two pixels within half a second of the user's own movement, whose input
+  Windows tells later than that, is counted and does not stop. After a stop no step is done
+  until the user presses **Go on**.
+- **Not reached** are the questions of Windows for an administrator, which show on a desktop
+  no program may touch.

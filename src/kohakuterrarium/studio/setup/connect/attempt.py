@@ -14,11 +14,11 @@ from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.endpoint import is_local_endpoint
-from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles import companies as providers, login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
-from kohakuterrarium.studio.setup import approvals, providers, state
+from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.programs import (
@@ -35,7 +35,13 @@ from kohakuterrarium.studio.setup.connect.request import (
     Target,
 )
 from kohakuterrarium.studio.setup.detect.environment import key_variables
-from kohakuterrarium.studio.setup.problems import SetupProblem, action, explain, problem
+from kohakuterrarium.studio.setup.problems import (
+    Problem,
+    SetupProblem,
+    action,
+    explain,
+    problem,
+)
 from kohakuterrarium.studio.setup.texts import message
 from kohakuterrarium.utils.logging import get_logger
 
@@ -181,9 +187,12 @@ class Attempt:
                 try:
                     await check.answer(target, choice)
                 except SetupProblem as failed:
-                    self._offer_models(failed, models or [])
-                    raise
-            self._check("answer", "ok", model=model)
+                    if failed.problem.id != "limit_used":
+                        self._offer_models(failed, models or [])
+                        raise
+                    self._tell_used_up(failed.problem, name)
+                else:
+                    self._check("answer", "ok", model=model)
             choice, room = await check.fitted(target, choice)
         await asyncio.to_thread(_save, target, choice)
         await asyncio.to_thread(state.update, creature="")
@@ -267,6 +276,12 @@ class Attempt:
             show, self._code, same_computer=self._request.same_computer
         )
 
+    def _tell_used_up(self, limit: Problem, provider: str) -> None:
+        """The login works; only the allowance of the account is used up for now."""
+        self._check("answer", "limit", provider=provider)
+        self._say("note", "problem.limit_used.title", **limit.values)
+        self._say("note", f"problem.limit_used.{limit.cause}", **limit.values)
+
     def _offer_models(self, failed: SetupProblem, models: list[Any]) -> None:
         for entry in failed.problem.actions:
             if entry["id"] == "choose_model":
@@ -283,7 +298,7 @@ class Attempt:
         self._emit(
             "check",
             check=name,
-            state="ok" if state == "ok" else "running",
+            state="ok" if state in ("ok", "limit") else "running",
             text=message(key, self._lang, **values),
         )
 

@@ -35,9 +35,9 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.computer.places.setup import SetUp
 from kohakuterrarium.computer.steps.kinds import OF_A_DESKTOP
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.fetching.once import SetUp
 
 WHOLE_MB, PHONE_MB = 6900, 3300
 # Ways to draw, the graphics card first; a computer without one has the second.

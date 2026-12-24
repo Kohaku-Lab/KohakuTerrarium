@@ -21,6 +21,7 @@ _HAPPENED = {
     "failed": "{creature} has failed; kt_look shows how far it came",
     "interrupted": "the user interrupted {creature}",
     "stopped": "the user stopped the session",
+    "gone": "the session ended with KT on its machine; a message resumes it there",
     "message": "{creature} writes to you",
 }
 

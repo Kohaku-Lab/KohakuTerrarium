@@ -159,7 +159,7 @@ plugins:
 ## 步驟 5：執行並確認
 
 ```bash
-kt run creatures/tutorial-creature --mode cli
+kt ui creatures/tutorial-creature
 ```
 
 ### 確認注入器

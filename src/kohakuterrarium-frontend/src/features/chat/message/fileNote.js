@@ -10,7 +10,8 @@ export function otherBranch({ note, currentBranch }) {
   return { away, branch: away ? note.there : note.here }
 }
 
-const isOpenQuestion = (note) => note?.kind === "answering"
+/** Whether the note is about a question that is still open. */
+export const isOpenQuestion = (note) => note?.kind === "answering"
 
 /** Whether the question that the line ``rows[at]`` is about is not the last thing said. */
 export function isSettled(rows, at) {
@@ -36,7 +37,8 @@ function clockTimes(times) {
   })
 }
 
-function awayText(t, note) {
+/** The line about a machine that went on alone. */
+export function awayText(t, note) {
   const [since, until] = clockTimes([note.since, note.until])
   const time = since === until ? since : `${since} – ${until}`
   return t("chat.fileNote.away", { machine: note.machine, time, count: note.messages })
@@ -44,26 +46,3 @@ function awayText(t, note) {
 
 /** Whether a row says that the session could not be saved, which holds only until it is. */
 export const isSavingNote = (row) => row?.role === "file_note" && row.note?.kind === "not_saved"
-
-/** The line of a note about the session: what its file lacks, or what happened elsewhere. */
-export function fileNoteText(t, note) {
-  if (note.kind === "away") return awayText(t, note)
-  if (isOpenQuestion(note)) {
-    const cut = t("chat.fileNote.answering", { machine: note.machine })
-    return note.waits ? `${cut} ${t("chat.fileNote.answerWaits")}` : cut
-  }
-  if (note.kind === "went_on") return t("chat.fileNote.wentOn", { session: note.session || "" })
-  if (note.kind === "damaged") {
-    return t(note.from_old ? "chat.fileNote.damagedWithOld" : "chat.fileNote.damaged")
-  }
-  if (note.kind === "cut_off") return t("node.turnCutOff")
-  if (note.kind === "new_conversation") {
-    return t(note.elsewhere ? "chat.fileNote.newElsewhere" : "chat.fileNote.newConversation")
-  }
-  if (note.kind === "not_saved") return t("chat.fileNote.notSaved", { error: note.error || "" })
-  const parts = []
-  if (note.entries) parts.push(t("chat.fileNote.entries", { count: note.entries }))
-  if (note.others) parts.push(t("chat.fileNote.others", { count: note.others }))
-  if (note.conversation) parts.push(t("chat.fileNote.conversation"))
-  return [t("chat.fileNote.unreadable"), ...parts.map((part) => `· ${part}`)].join("\n")
-}

@@ -15,7 +15,11 @@ from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, fails_turn
-from kohakuterrarium.session.file_note import FILE_NOTE, SAVED_AGAIN
+from kohakuterrarium.session.file_note import (
+    FILE_NOTE,
+    PICTURE_LEFT_OUT,
+    SAVED_AGAIN,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -81,7 +85,9 @@ class SessionActivityMixin:
 
     def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
         if not metadata.get("recorded"):
-            self._record(FILE_NOTE, metadata["note"], in_turn=False)
+            note = metadata["note"]
+            in_turn = note.get("kind") == PICTURE_LEFT_OUT
+            self._record(FILE_NOTE, note, in_turn=in_turn)
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
         """An activity that is only for whoever watches now."""
@@ -469,6 +475,11 @@ class SessionActivityMixin:
                 **(
                     {"returns_at": metadata["returns_at"]}
                     if metadata.get("returns_at")
+                    else {}
+                ),
+                **(
+                    {"refusal": metadata["refusal"]}
+                    if isinstance(metadata.get("refusal"), dict)
                     else {}
                 ),
                 **(

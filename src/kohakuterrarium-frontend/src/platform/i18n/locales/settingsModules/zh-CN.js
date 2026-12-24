@@ -13,6 +13,18 @@ export default {
   "settings.modules.groupByOrigin": "按来源分组",
   "settings.modules.originHint":
     "标为 builtin 的工具在本机运行。若其他来源替换了同名工具，列表显示当前生效的那个。",
+  "settings.modules.standing.browser.shared": "使用共用的浏览器，有设置里的登录。",
+  "settings.modules.standing.browser.limited":
+    "使用自己的空白浏览器，因为它的网络受到限制。设置里的登录在这里不算数。",
+  "settings.modules.standing.browser.own":
+    "按照自己的选项，使用自己的浏览器。设置里的登录在这里不算数。",
+  "settings.modules.standing.browser.apart":
+    "使用自己的空白浏览器，因为它的账号不能使用这台电脑的程序。",
+  "settings.modules.standing.browser.closed": "浏览器没有打开。",
+  "settings.modules.standing.browser.missing": "浏览器已经打开，但这里还没有浏览器程序。",
+  "settings.modules.standing.computer.closed": "没有打开任何可以工作的电脑。",
+  "settings.modules.standing.on": "这只生物在 {machine} 上运行，以那台机器的开关为准。",
+  "settings.modules.standing.open": "打开设置",
   "settings.modules.off": "已关闭",
   "settings.modules.toggleWarning": "{name} 已关闭。{warning}",
   "settings.modules.toggleMissing": "{name} 已不在此生物上，列表已刷新。",
@@ -66,12 +78,12 @@ export default {
   "settings.moduleInfo.plugin.budget": "设置轮次、运行时长和工具调用次数的上限。",
   "settings.moduleInfo.plugin.compact.auto":
     "Token 用量较高时启动后台压缩；关闭后，生物仍在轮次边界检查压缩，子智能体不再自动触发。",
-  "settings.moduleInfo.plugin.goal": "提供可选的 /goal 命令和基于驱动的目标提示。",
+  "settings.moduleInfo.plugin.goal": "提供可选的 /goal 命令和基于驱力的目标提示。",
   "settings.moduleInfo.plugin.ui.apps": "让生物把页面、文档、代码和图片放到聊天旁边的画布上。",
   "settings.moduleInfo.plugin.ui.declarative": "在回复中展示表格、图表、示意图和控件。",
   "settings.moduleInfo.plugin.ui.view": "允许生物提议视图更改，由用户决定是否应用。",
   "settings.moduleInfo.plugin.repeat_guard": "拦截使用相同参数反复以相同方式失败的工具调用。",
-  "settings.moduleInfo.plugin.drive_runtime": "根据已启用的驱动注册项提供运行提示。",
+  "settings.moduleInfo.plugin.drive_runtime": "根据已启用的驱力注册项提供运行提示。",
   "settings.moduleInfo.plugin.permgate": "执行工具前请求确认；默认所有工具均等待确认，且不设超时。",
   "settings.moduleField.model.label": "模型",
   "settings.moduleField.model.doc": "本工具使用的默认模型，不改变聊天模型。",
@@ -100,11 +112,8 @@ export default {
   "settings.moduleField.network.label": "网络访问",
   "settings.moduleField.network.doc": "覆盖受支持的网页和子进程操作的联网权限。",
   "settings.moduleField.syscall.label": "子进程能力",
-  "settings.moduleField.syscall.doc": "子进程操作的能力范围标记。",
-  "settings.moduleField.env.label": "环境变量",
-  "settings.moduleField.env.doc": "子进程使用环境变量的方式。",
-  "settings.moduleField.tmp.label": "临时目录",
-  "settings.moduleField.tmp.doc": "子进程临时目录的处理方式。",
+  "settings.moduleField.syscall.doc":
+    "生物可以运行哪些命令。“文件系统”在拒绝写入文件时不允许运行；“命令行”一律允许。",
   "settings.moduleField.fs_deny.label": "禁止访问的路径",
   "settings.moduleField.fs_deny.doc": "即使允许更广的文件访问，仍禁止访问这些路径。",
   "settings.moduleField.network_allowlist.label": "允许访问的主机",
@@ -121,9 +130,9 @@ export default {
   "settings.moduleField.blocked_tools.doc": "在执行前拦截这些工具名。",
   "settings.moduleField.turn_budget.label": "轮次预算",
   "settings.moduleField.turn_budget.doc":
-    "填写 {soft, hard}，hard > 0 时启用。YAML 也支持 [soft, hard]，此编辑器使用对象格式。",
+    "以 {soft, hard} 设置模型调用次数：soft 只提醒，到 hard 就不能再用工具。没有 hard 时只提醒。",
   "settings.moduleField.walltime_budget.label": "时长预算（秒）",
-  "settings.moduleField.walltime_budget.doc": "以 {soft, hard} 设置运行时长上限；留空禁用。",
+  "settings.moduleField.walltime_budget.doc": "以 {soft, hard} 设置模型调用所花的秒数；留空禁用。",
   "settings.moduleField.tool_call_budget.label": "工具调用预算",
   "settings.moduleField.tool_call_budget.doc":
     "以 {soft, hard} 设置累计工具调用次数上限；留空禁用。",
@@ -136,6 +145,9 @@ export default {
   "settings.moduleField.surface.label": "确认显示位置",
   "settings.moduleField.surface.doc": "确认请求出现的位置。",
   "settings.moduleField.size.placeholder": "auto 或 宽x高",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "回答时间（秒）",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "提议等待你回答的时间，5 到 600 秒。留空为 120 秒。",
   "settings.moduleInfo.plugin.sandbox.backend.label": "执行模式",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "自动：阻止违规操作；审计：仅记录；关闭：完全禁用。",
@@ -167,11 +179,6 @@ export default {
   "settings.moduleValue.pure": "纯计算",
   "settings.moduleValue.fs": "文件系统",
   "settings.moduleValue.shell": "命令行",
-  "settings.moduleValue.any": "任意",
-  "settings.moduleValue.filtered": "过滤后传递",
-  "settings.moduleValue.inherit": "继承",
-  "settings.moduleValue.private": "独立",
-  "settings.moduleValue.shared": "共享",
   "settings.moduleValue.require": "强制",
   "settings.moduleValue.modal": "对话框",
   "settings.moduleValue.chat": "聊天",

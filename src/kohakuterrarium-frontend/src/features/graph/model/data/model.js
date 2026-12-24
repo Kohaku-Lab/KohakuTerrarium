@@ -60,6 +60,9 @@ export function creatureStatus(raw) {
   return "idle"
 }
 
+/** Whether a creature of the model waits for the user. */
+export const asksUser = ({ asks, status }) => !!asks && (status === "busy" || status === "idle")
+
 function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
   return {
     id: raw.creature_id || raw.agent_id,

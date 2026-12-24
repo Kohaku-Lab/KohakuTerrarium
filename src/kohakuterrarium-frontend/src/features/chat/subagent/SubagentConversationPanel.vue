@@ -481,7 +481,8 @@ async function runSideCommand(args) {
 }
 
 async function submitSend() {
-  const content = sendText.value.trim()
+  const typed = sendText.value
+  const content = typed.trim()
   if (!content || sending.value || !props.live || !canReceive.value) return
   const generation = requestGeneration
   sending.value = true
@@ -494,7 +495,7 @@ async function submitSend() {
     if (isSideThread.value) await runSideCommand(`--continue ${props.jobId} ${content}`)
     else await terrariumAPI.sendSubagentMessage(props.sessionId, props.parent, props.name, content, props.jobId)
     if (disposed || generation !== requestGeneration) return
-    sendText.value = ""
+    if (sendText.value.startsWith(typed)) sendText.value = sendText.value.slice(typed.length).trimStart()
     if (isSideThread.value) followupPhase.value = "refreshing"
     await loadConversation()
   } catch (err) {

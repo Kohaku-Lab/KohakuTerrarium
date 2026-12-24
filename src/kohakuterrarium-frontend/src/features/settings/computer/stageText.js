@@ -1,14 +1,21 @@
-/** What a place says while it is being set up, in the language of the page. */
+/** What a place says while it is being set up, or why that failed, in the language of the page. */
 
 const STAGES = [
   [/^step (\d+) of (\d+)$/, "step", ["now", "of"]],
   [/^downloading what reads the words, (\d+) of (\d+) MB$/, "words", ["now", "of"]],
+  [/^downloading what drives the browser, (\d+) of (\d+) MB$/, "driver", ["now", "of"]],
   [/^downloading (.+), (\d+) of (\d+) MB$/, "download", ["name", "now", "of"]],
   [/^unpacking (.+)$/, "unpack", ["name"]],
   [/^starting Android for the first time$/, "android", []],
   [/^getting Debian$/, "debian", []],
   [/^installing WSL$/, "wsl", []],
   [/^installing programs$/, "programs", []],
+  [/^asking an administrator$/, "administrator", []],
+  [/^asking for the password$/, "password", []],
+  [/^the question for the administrator was not agreed to$/, "refused", []],
+  [/^the question for the password was closed, or the password was wrong$/, "notOpened", []],
+  [/^nobody answered the question for the password$/, "noAnswer", []],
+  [/^another program shows the second seat now; close it there first$/, "heldElsewhere", []],
 ]
 
 /** The stage in words; one this page does not know stays as the machine said it. */

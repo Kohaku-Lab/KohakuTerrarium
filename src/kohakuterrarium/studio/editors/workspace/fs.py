@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.packages.install import changes_on_update
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
@@ -44,6 +45,12 @@ from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _unread(why: Exception) -> dict[str, Any]:
+    """What a list says of a config it cannot read, ``said`` in the page's languages."""
+    error = f"parse failed: {why}"
+    return {"error": error, "said": in_all_languages(error)}
 
 
 @dataclass
@@ -157,7 +164,7 @@ class LocalWorkspace:
             try:
                 data = load_creature_file(cfg)
             except Exception as e:
-                data = {"error": f"parse failed: {e}"}
+                data = _unread(e)
             body = (
                 data.get("terrarium")
                 if isinstance(data.get("terrarium"), dict)
@@ -172,7 +179,7 @@ class LocalWorkspace:
                     "description": body.get("description")
                     or listed.get("description", ""),
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
-                    **({"error": data["error"]} if "error" in data else {}),
+                    **{key: data[key] for key in ("error", "said") if key in data},
                 }
             )
         return results
@@ -206,7 +213,7 @@ class LocalWorkspace:
                         "ref": self.ref_for(child, prefix),
                         "description": "",
                         "base_config": None,
-                        "error": f"parse failed: {e}",
+                        **_unread(e),
                     }
                 )
                 continue

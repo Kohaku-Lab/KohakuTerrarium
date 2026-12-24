@@ -21,9 +21,11 @@ from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
+from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
@@ -89,7 +91,7 @@ def _run(cmd: list[str]) -> None:
 
 
 def _stderr_of(error: subprocess.CalledProcessError) -> str:
-    return (error.stderr or b"").decode(errors="replace")
+    return hide_logins((error.stderr or b"").decode(errors="replace"))
 
 
 def _install_without_pip(python: list[str], args: list[str]) -> None:
@@ -367,8 +369,11 @@ def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
                 "Skipping Python dependency install (deps='never')",
                 package=pkg_dir.name,
             )
+            follow(pkg_dir, wanted=False)
         return
 
+    if declared or req_file.exists():
+        follow(pkg_dir, wanted=True)
     redirected = False
     if declared:
         logger.info("Installing Python dependencies", count=len(declared))

@@ -21,14 +21,15 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.reader_package import (
     ReaderPackage,
     runtime_for_here,
 )
-from kohakuterrarium.computer.windows.environment import of_a_shell_undone
+from kohakuterrarium.computer.windows.environment import KEPT, of_a_shell_undone
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
+from kohakuterrarium.computer.windows.runtime import runtime_link, runtime_there
 from kohakuterrarium.computer.windows.screen import WindowsScreen
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
@@ -39,28 +40,24 @@ FINISH_S = 16.0
 SIZE_MB, READER_MB = 170, 90
 STEPS = frozenset(
     {"click", "drag", "scroll", "key", "type", "wait", "check", "repeat", "picture"}
-    | {"menu", "run"}
+    | {"menu", "open", "run"}
 )
 ABOUT = (
-    "the user's own Windows. Your programs are the place to work: a `run` step opens "
-    "them, behind the user's windows. A window the user has open is there when they "
+    "the user's own Windows. Your programs are the place to work: an `open` "
+    "step opens them behind the user's windows, by name such as notepad, or a file or "
+    "address; programs like VS Code take typing only when opened so. A window the user has open is there when they "
     "ask for it: computer_look with `window` and its title lays it on your screen. "
-    "`run` is PowerShell in the project folder and reaches the user's files; open a "
-    "program with Start-Process. Clicks, straight drags, typing and single "
+    "`run` is PowerShell in the project folder and reaches the user's files. "
+    "Clicks, straight drags, typing and single "
     "keys work, and shortcuts that a menu of the program names. A `menu` step with text "
     "such as File > Save chooses from a menu bar that closes when you click it. Where "
     "a shortcut or the wheel does not work, use buttons in the window or a script. A program may open with documents the "
     "user had open in it; work only in your own"
 )
 NO_WORDS = ". Words cannot be read out"
-# Kept from the environment of KohakuTerrarium; the rest may hold keys.
-KEPT = (
-    *("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS"),
-    *("USERPROFILE", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH", "PUBLIC"),
-    *("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUSERSPROFILE", "TEMP", "TMP"),
-    *("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES"),
-    *("COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432", "PSMODULEPATH"),
-    *("COMPUTERNAME", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"),
+NO_RUNTIME = (
+    " or clicked by their text before the user has installed Microsoft's Visual C++ "
+    "runtime from {link} and started the session again; work from the picture until then"
 )
 SILENT = {
     "CUA_DRIVER_RS_TELEMETRY_ENABLED": "false",
@@ -123,15 +120,23 @@ class WindowsPlace:
 
     @property
     def features(self) -> Features:
-        words = self.reader.there
+        about = ABOUT
+        if not self._reads:
+            about += NO_WORDS
+        if self.reader.there and not self._reads:
+            about += NO_RUNTIME.format(link=runtime_link())
         return Features(
             steps=STEPS,
-            words=words,
-            about=ABOUT if words else ABOUT + NO_WORDS,
+            words=self._reads,
+            about=about,
             walled=False,
             keeps=False,
             with_user=True,
         )
+
+    @property
+    def _reads(self) -> bool:
+        return self.reader.there and runtime_there(PYTHON)
 
     async def state(self) -> PlaceState:
         if sys.platform != "win32":
@@ -145,6 +150,8 @@ class WindowsPlace:
             return PlaceState(SETTING_UP, "installing", stage, usable=usable)
         if not self.package.there:
             return PlaceState(CAN_SET_UP, "driver_missing", self._work.fault, SIZE_MB)
+        if self.reader.there and not runtime_there(PYTHON):
+            return PlaceState(READY, "runtime_missing", runtime_link())
         if self.reader.there or runtime_for_here() is None:
             return PlaceState(READY)
         return PlaceState(READY, "words_missing", self._work.fault, READER_MB)

@@ -26,6 +26,8 @@ MCP 是一种 client-server 协定，可通过 stdio 或 HTTP 暴露工具（以
 | 只给一只生物 | **Studio** → 该生物 | | 生物设置的 `mcp_servers:` |
 | 看一只生物有哪些服务器 | | | `kt mcp list --agent <path>` |
 
+生物在启动时连接到它的服务器：正在运行的生物保持启动时的服务器，直到它的会话结束并重新打开。
+
 ## 宣告服务器的两个位置
 
 ### 每个 agent 各自宣告
@@ -220,6 +222,8 @@ Agent 执行时底层就是用这套机制。
 （上限 4000 个字符，超出部分以截断标记表示）；没有送出说明的服务器不增加任何内容。
 
 ## 疑难排解
+
+连不上某个服务器时，生物还是会启动；聊天里有一行说明是哪个服务器、为什么，以及怎么处理。
 
 连线失败时会抛出一个带类型的错误（`kohakuterrarium.errors.MCPConnectionError`、
 `MCPTimeoutError` 或 `MCPCommandNotFoundError`，都属于 `MCPError`），消息里写明服务器名称、

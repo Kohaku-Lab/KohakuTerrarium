@@ -88,6 +88,19 @@ class TerrariumOutputWiringResolver:
             return None
         return handle.agent
 
+    def reaches(self, target: str, source: str, *, elsewhere: bool = True) -> bool:
+        """Whether a wire of ``source`` to ``target`` ends at a creature now.
+
+        With ``elsewhere``, one that may be on another machine counts too.
+        """
+        if target == ROOT_TARGET:
+            found = self._resolve_graph_root_agent(source)
+        else:
+            found = self._resolve_handle(target, source=source)
+        if found is not None or not elsewhere:
+            return found is not None
+        return self._has_cross_node_peer(target, source)
+
     def _has_cross_node_peer(self, target: str, source: str | None) -> bool:
         """Return True iff a cross-node forwarder claims this target.
 
@@ -217,8 +230,11 @@ class TerrariumOutputWiringResolver:
         turn_index: int,
         entries: list[OutputWiringEntry],
         note: str = "",
+        failed: list[str] | None = None,
     ) -> None:
         """Dispatch one event per entry into the resolved target's queue.
+
+        ``failed`` names the creatures whose turns failed on the way to this one.
 
         A local target has the event when this returns; a remote one gets it
         from a task of its own. No turn of a target is awaited.
@@ -260,6 +276,7 @@ class TerrariumOutputWiringResolver:
                                         "source_event_type": source_event_type,
                                         "turn_index": turn_index,
                                         **({"note": note} if note else {}),
+                                        **({"failed": failed} if failed else {}),
                                     },
                                     "prompt_override": prompt_text,
                                 },
@@ -309,6 +326,7 @@ class TerrariumOutputWiringResolver:
                 turn_index=turn_index,
                 prompt_override=prompt_text,
                 note=note,
+                failed=failed,
             )
             event.notice = inbound_notice(
                 source=source,

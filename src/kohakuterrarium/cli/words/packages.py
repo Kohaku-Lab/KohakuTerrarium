@@ -8,6 +8,21 @@ WORDS: dict[str, tuple[str, ...]] = {
         "오류: {error}",
         "Fehler: {error}",
     ),
+    # at the start of a command, after KT came with another Python
+    "Installing the Python libraries of these packages again: {names}": (
+        "正在重新安裝這些套件的 Python 函式庫：{names}",
+        "正在重新安装这些包的 Python 库：{names}",
+        "次のパッケージの Python ライブラリを入れ直しています: {names}",
+        "다음 패키지의 Python 라이브러리를 다시 설치하는 중: {names}",
+        "Die Python-Bibliotheken dieser Pakete werden neu installiert: {names}",
+    ),
+    "The Python libraries of {name} are missing; KT tries again at its next start.": (
+        "{name} 的 Python 函式庫沒裝起來，KT 下次啟動時會再試一次。",
+        "{name} 的 Python 库没有装上，KT 下次启动时会再试一次。",
+        "{name} の Python ライブラリを入れられませんでした。次に KT を起動したときにもう一度試します。",
+        "{name}의 Python 라이브러리를 설치하지 못했습니다. KT를 다음에 시작할 때 다시 시도합니다.",
+        "Die Python-Bibliotheken von {name} fehlen; KT versucht es beim nächsten Start noch einmal.",
+    ),
     # kt install, kt uninstall, kt update, kt edit
     "{name} is installed.": (
         "{name} 已安裝。",

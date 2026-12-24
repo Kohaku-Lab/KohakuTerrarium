@@ -144,6 +144,34 @@ class TestExternalIntegration:
                 )
             )
 
+            # --- a failed turn is told as such over the wire -------------
+            for fails in (("raise", "boom"), ("end", "error", "no quota")):
+                agent.queue([("text", "half of it"), fails])
+                await agent.run("again", raise_on_error=False)
+                await _until(
+                    lambda: any(
+                        "did not finish" in text and fails[-1] in text
+                        for text in (
+                            str(m.get("content"))
+                            for m in alice.agent.conversation_history
+                        )
+                    )
+                )
+
+            # --- a harness whose program is signed out says what to run ---
+            signed_out = RuntimeError("not signed in")
+            signed_out.refusal = {"kind": "sign_in", "command": "fake login"}
+
+            async def fails_to_start(_creature, _inputs):
+                raise signed_out
+
+            agent.queue([fails_to_start])
+            result = await agent.run("again", raise_on_error=False)
+            told = result.error_details["refusal"]
+            assert (told["kind"], told["command"]) == ("sign_in", "fake login")
+            # It never got the message, so there is nothing to go on with.
+            assert told["again"] and not ext.turn_status().get("cut_off")
+
             # --- interrupt ----------------------------------------------
             agent.queue([("wait",), ("text", "late")])
             turn = asyncio.create_task(ext.agent.run("long job"))

@@ -8,17 +8,21 @@ tags:
 
 # 設定
 
-生物、生態瓶、LLM profile、MCP server、套件 manifest 的所有欄位。檔案格式：YAML (建議)、JSON、TOML；生態瓶的配方只用 YAML。所有檔案都支援載入時的 `${VAR}` / `${VAR:default}` 環境變數插值。
+生物、生態瓶、LLM profile、MCP server、套件 manifest 的所有欄位。檔案格式：YAML (建議)、JSON、TOML；生態瓶的配方只用 YAML。
+
+生物的 config 與配方載入時，`${VAR}` 與 `${VAR:default}` 會換成環境變數的值；沒有設定也沒有預設值的變數變成空字串。MCP server 的 `command`、`args`、`env`、`url` 與 `headers` 也是如此；在 `mcp_servers.yaml` 裡，沒有設定也沒有預設值的變數是錯誤，那個 server 不會連線。`llm_profiles.yaml` 只有 `base_url`、`api_keys.yaml` 只有金鑰會這樣處理。其他設定檔的文字照原樣讀取。
 
 生物跟生態瓶怎麼搭的心智模型請看 [concepts/boundaries](../concepts/boundaries.md)。實際操作的例子請看 [guides/configuration](../guides/configuration.md) 與 [guides/creatures](../guides/creatures.md)。
 
 ## 路徑解析
 
-Config 裡指到其他檔案或套件的欄位，解析順序：
+`base_config` 的解析順序：
 
 1. `@<pkg>/<path-inside-pkg>` → `~/.kohakuterrarium/packages/<pkg>/<path-inside-pkg>` (遇到 `<pkg>.link` 會跟著走，給 editable 安裝用)。
-2. `creatures/<name>` 或類似的 project-relative 形式 → 從當前代理資料夾往上走到專案根。
-3. 其他情況相對於代理資料夾 (繼承情境下則 fallback 到 base config 的資料夾)。
+2. `creatures/<name>` → 從代理資料夾往上找，用第一個含有它的資料夾，最多往上十層。
+3. 其他情況相對於代理資料夾。
+
+`system_prompt_file`、`module` 這類其他路徑相對於代理資料夾；那裡沒有這個檔案時，相對於 base config 的資料夾。`prompt_context_files` 的檔案只在代理資料夾裡找。
 
 ---
 
@@ -30,7 +34,8 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 
 | 欄位 | 型別 | 預設 | 必要 | 說明 |
 |---|---|---|---|---|
-| `name` | str |（無）| 是 | 生物名稱。沒設 `session_key` 時就拿來當預設 session key。 |
+| `name` | str | 資料夾的名稱 | 否 | 生物名稱。生態瓶的成員必須有名稱。 |
+| `description` | str | `""` | 否 | 顯示在生物的清單裡。 |
 | `version` | str | `"1.0"` | 否 | 資訊用。 |
 | `base_config` | str | `null` | 否 | 要繼承的 parent config (`@package/path`、`creatures/<name>`、或相對路徑)。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器區塊。見 [Controller](#controller-區塊)。 |
@@ -44,7 +49,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否納入框架提示 (工具呼叫語法、`info` / `read_job` / `jobs` / `wait` 指令範例)。 |
 | `max_messages` | int | `0` | 否 | 對話上限。`0` = 無上限。 |
 | `ephemeral` | bool | `false` | 否 | 每回合後清空對話 (group-chat 模式)。 |
-| `session_key` | str | `null` | 否 | 覆寫預設 session key (原本是 `name`)。 |
+| `session_key` | str | `null` | 否 | 用 `Agent.build` 建立、寫了同一個 key 的生物共用工作階段狀態（memory 筆記、頻道）。`null`：生物用自己的；`kt run`、網頁與應用程式裡的生物一律用自己的。 |
 | `input` | dict | `{}` | 否 | Input 模組設定。見 [Input](#input)。 |
 | `output` | dict | `{}` | 否 | Output 模組設定。見 [Output](#output)。 |
 | `tools` | list | `[]` | 否 | 工具條目。見 [工具](#工具)。 |
@@ -52,23 +57,26 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `fork_enabled` | bool | `true` | 否 | 預設註冊內建的上下文 `fork`。`false` 會停用它並拒絕 `/btw`；不影響複製工作階段的 `/fork` 指令。 |
 | `triggers` | list | `[]` | 否 | 觸發器條目。見 [觸發器](#觸發器)。 |
 | `compact` | dict | `null` | 否 | 壓縮設定。見 [壓縮](#壓縮)。 |
-| `startup_trigger` | dict | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`。 |
+| `startup_trigger` | dict \| str | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`，或只寫文字。 |
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 送出歷史給 provider 前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目錄之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作目錄只是預設位置，不是沙箱；需要真正的能力限制請用 `sandbox` 外掛。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自訂 dict 格式。`native` 需要設定的 LLM provider 支援結構化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每隻代理的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
+| `default_plugins` | list[str] | `[]` | 否 | 內建外掛的名稱，或 `auto-compact`；用於這隻生物與它所有的子代理。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
+| `prompt_mode` | str | `"concat"` | 否 | 對繼承來的 prompt 用 `concat` 或 `replace`。見 [繼承規則](#繼承規則)。 |
 | `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 決定誰共用保留的筆記：`project`（預設，同一個專案資料夾的所有工作階段）、`creature`（這隻生物的所有工作階段），或一個資料夾的路徑（相對於生物的資料夾）。 |
-| `history` | dict | `{}` | 否 | 工作階段歷史的搜尋：`history.embedding.{provider,model}`。見 [歷史搜尋](#歷史搜尋)。 |
+| `history` | dict | `{}` | 否 | 工作階段歷史的搜尋：`history.embedding` 的各個 key。見 [歷史搜尋](#歷史搜尋)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每隻生物的回合輸出自動路由。見 [輸出接線](#輸出接線)。 |
 | `skills` | list[str] | `[]` | 否 | 要打開的套件 skill。套件的 skill 沒列在這裡就是停用；`"*"` 打開找到的所有套件 skill。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | system prompt 裡 skill 索引的位元組上限。 |
-| `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 這隻生物對內建框架提示文字的覆寫。 |
+| `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 取代 system prompt 中內建段落的文字；空字串會拿掉那一段。Key 有 `framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`framework_hints` 是它的另一個名稱，這個欄位是空的時候才讀。 |
 | `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自動得到的工具：目前 backend 的供應商原生工具與 MCP meta-tool。 |
 | `max_iterations` | int \| null | `null` | 否 | 父控制器與繼承它的子代理共用的次數預算。 |
+| `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | 子代理與它生成的生物用的模型。見 [為單一生物覆寫模型設定](#為單一生物覆寫模型設定)。 |
 
 ### Controller 區塊
 
@@ -76,21 +84,22 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 裡的 profile 參照 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可帶上行內的 variation selector，例如 `anthropic/claude-opus-4.7@reasoning=xhigh`。 |
+| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 裡的 profile 參照 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可帶上行內的 variation selector，例如 `anthropic/claude-opus-4.7@reasoning=xhigh`。`llm_profile` 是它的另一個名稱。 |
 | `model` | str | `""` | 沒設 `llm` 時用的行內 model id。也接受 `name@group=option` 形式的 selector。 |
 | `provider` | str | `""` | 當 `model` 同一個 id 綁到多個 backend 時 (例如 `openai` vs `openrouter`) 用來消除歧義。 |
 | `variation_selections` | dict[str,str] | `{}` | 每個 group 的 variation 覆寫：`{group_name: option_name}`。見 [Variation selector](#variation-selector)。 |
 | `variation` | str | `""` | 單一 option 選擇的簡寫；會對 preset 的 group 做解析。 |
-| `auth_mode` | str | `""` | 空 (自動)、`codex-oauth` 等。 |
+| `auth_mode` | str | `""` | 用於沒有任何 preset 描述的 inline `model`：`codex-oauth` 用 ChatGPT 訂閱登入，`anthropic` 用原生 Anthropic 用戶端，留空則用 OpenAI 相容的用戶端。 |
 | `api_key_env` | str | `""` | 裝 key 的環境變數，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
 | `base_url` | str | `""` | Endpoint URL，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
-| `temperature` | float | `0.7` | Sampling temperature。 |
+| `temperature` | float | 模型的值 | Sampling temperature。寫在這裡的值一定算數，`0` 也是。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
+| `retry_policy` | dict | 模型的值 | 失敗的請求怎麼[重試](#openai-相容的重試)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
 | `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
-| `reasoning_effort` | str | `"medium"` | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接讀取；其他 provider 請用 `extra_body` (見 [Provider 專屬 `extra_body` 說明](#provider-專屬-extra_body-說明))。 |
-| `service_tier` | str | `null` | `priority`、`flex`。 |
+| `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等於選擇模型的同名選項（`@reasoning=`），因此對每個有推理檔位的模型都有效。模型沒有的檔位會改用最接近的較低檔位；沒有更低的，就用它最低的。 |
+| `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
-| `tool_doc_mode`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format` | | | 對映頂層同名欄位。 |
+| `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`sanitize_orphan_tool_calls`、`pwd_guard` | | | 對映頂層同名欄位。 |
 
 標準的模型識別字是 `provider/name[@group=option,...]`。執行期儲存並顯示這個完整識別字（用於 `/model`、工作階段資訊事件與介面），所以 `/model openai/gpt-5.4@reasoning=high` 來回之後仍相同。
 
@@ -100,7 +109,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 2. 否則用 `controller.llm` (preset 名稱 + 可選的 `@group=option` selector)。
 3. 否則用 `controller.model`：依 model id 對內建與使用者 preset registry 做比對。`controller.provider` 用來消除跨 backend 的碰撞；`name@group=option` 形式的 selector 也會被拆出來。
 4. 如果 `llm` 跟 `model` 都沒設，fallback 到 `llm_profiles.yaml` 的 `default_model`。
-5. Profile 解析完成後，控制器的 `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 會疊加上去。`extra_body` 是深層合併，其他覆寫是純量取代。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 由較特定的一方決定：先是使用者替這隻生物或這個工作階段選的選項 (`--llm`、`/model`、模型選單)，再來是 controller 區塊寫的值，再來是 config 自己的 selector 或已儲存的預設模型帶來的值，最後是模型自己的預設。選模型時沒選某個值，就照 config 的；生物執行中切換模型時，只有 `temperature` 與 `reasoning_effort` 如此，其他值留給原本的模型。`extra_body` 是深層合併，其他都是取代。
 
 ### Variation selector
 
@@ -131,7 +140,7 @@ controller:
 
 - 裸簡寫 (`@xhigh`) 如果有多個 group 都吻合該 option，會被拒絕，請用 `@group=option` 消除歧義。
 - 未知 group 或 option 在解析時會 raise。
-- Variation patch 只能寫入下列 root：`temperature`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`extra_body`。其他都會被拒絕。
+- Variation patch 只能寫入下列 root：`temperature`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`extra_body`、`retry_policy`。其他都會被拒絕。
 - 同一個 dotted path 上的跨 group 碰撞會 raise：兩個 selection 不能同時宣告 `extra_body.reasoning.effort`。
 
 `context=<size>` 對所有 preset 都能用，不需要 group。它設定 `max_context`，也就是 KT 壓縮歷史所依據的預算；它不會送給 provider。大小可以是整數 token 數，或 `<n>k` / `<n>m` (不分大小寫，`k` = 1,000，`m` = 1,000,000，結果為整數時可以帶小數：`1.5m`)。它可以和其他 group 組合：
@@ -147,7 +156,7 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 
 ### Provider 專屬 `extra_body` 說明
 
-`extra_body` 會被深層合併進 JSON request body，下面說明的框架設定除外。每個 provider 讀 reasoning/effort 旋鈕的路徑不一樣，請設 provider 實際會認的那個旋鈕：
+`extra_body` 會被深層合併進 JSON request body，下面說明的框架設定除外。controller 區塊裡的 `reasoning_effort` 對下面任何 preset 都有效；寫在 `extra_body` 時，每個 provider 讀取的路徑不同：
 
 | Provider | 標準路徑 | 說明 |
 |---|---|---|
@@ -176,7 +185,11 @@ Anthropic-via-OpenRouter (`claude-*-or`) preset 出廠已帶有 `extra_body.cach
 
 Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_mode: true`）接受框架設定 `extra_body.responses_reasoning_replay`。只有在目標接受純文字的 `reasoning_text` 輸入時才設為 `true`，包括以別名提供的相容模型。它在轉換完整歷史時送回存下的 `reasoning_content`，重新連線或恢復工作階段之後也一樣。`false` 停用純文字送回。不寫或 `null` 時，只對名稱以 `deepseek-` 或 `deepseek/` 開頭（不分大小寫）的模型送回。其他型別的值會被拒絕。
 
+一次回答可以有幾則訊息，先是進度，再是結果。它們顯示為同一段文字裡的不同段落。送回 ChatGPT 訂閱、OpenAI 與 Azure OpenAI 時，每則各自成為一則訊息，並帶著自己的 `phase`（`commentary` 或 `final_answer`）；其他端點收到的文字不帶它。
+
 這項設定不會打開模型的思考、不會補回缺少的推理，也不會把推理摘要或加密狀態變成純文字。它在送出請求前移除，不影響 Chat Completions 的推理處理，包括退回 HTTP 時。把它設在目標 preset 上；換到不接受純文字推理的目標時用 `false`。程式中的 `with_model()` 會保留 `extra_body`，所以新模型的能力不同時要更新這項設定。
+
+從 GPT-6.2 起，OpenAI 不快取 Responses 請求頂層的 `instructions`。對這些模型，KT 把 system prompt 當作 input 的第一則 `developer` 訊息送出，它在那裡和其餘內容一樣會被快取。使用 ChatGPT 訂閱（沒有 API key 的 `codex`）時，它仍在 `instructions` 裡。
 
 ### Responses WebSocket 傳輸
 
@@ -261,9 +274,11 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `type` | str | `"cli"` | `cli`、`cli_nonblocking`、`tui`、`none`、`custom`、`package`。音訊/ASR 輸入是 custom/package 模組。 |
 | `module` | str |（無）| 給 `custom` (例如 `./custom/input.py`) 或 `package` (例如 `pkg.mod`) 用。 |
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；loader 會存到 dataclass 屬性 `class_name`。 |
-| `options` | dict | `{}` | 模組專屬選項。 |
-| `prompt` | str | `"> "` | CLI prompt (只對 plain `cli` input 有效；Rich CLI 跟 TUI 會忽略)。 |
+| `name` | str |（無）| 用於沒有 `module` 的 `type: package`：已安裝套件裡這個名稱的輸入。這個名稱也可以直接寫成 `type`。 |
+| `options` | dict | `{}` | 模組專屬選項。也可以直接寫在 `type` 旁邊，寫在那裡的優先。 |
+| `prompt` | str | creature 的名字加上 `> ` | CLI prompt (用於 `cli` 與 `cli_nonblocking`；Rich CLI 跟 TUI 會忽略)。 |
 | `exit_commands` | list[str] | `[]` | 除了 `/exit` 之外，結束輸入的整行文字，不分大小寫（`cli` 與 `cli_nonblocking`；Rich CLI 與 TUI 會忽略）。 |
+| `timeout` | float | `0.1` | 每隔幾秒看一次有沒有新的一行（`cli_nonblocking`）。 |
 
 ### Output
 
@@ -274,9 +289,16 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `type` | str | `"stdout"` | `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`、`none`、`custom`、`package`。`none` 不印出任何東西：生物的提問在伺服器（`kt serve`、應用程式）裡會等你回答，在 `kt run` 則不等回答就繼續。 |
 | `module` | str |（無）| `custom`/`package` 輸出模組用。 |
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；loader 會存到 dataclass 屬性 `class_name`。 |
-| `options` | dict | `{}` | 模組專屬選項。 |
+| `name` | str |（無）| 用於沒有 `module` 的 `type: package`：已安裝套件裡這個名稱的輸出。這個名稱也可以直接寫成 `type`。 |
+| `options` | dict | `{}` | 模組專屬選項。也可以直接寫在 `type` 旁邊，寫在那裡的優先。 |
 | `controller_direct` | bool | — | 沒有作用。舊設定中寫 `false` 仍可載入，會記錄一則警告；文字送到預設輸出。 |
 | `named_outputs` | dict[str, OutputConfigItem] | `{}` | Named 側輸出。每個 item 結構跟預設相同。 |
+
+內建輸出的選項：
+
+- `stdout`：`prefix`（`""`）、`suffix`（`"\n"`）、`stream_suffix`（`""`）、`flush_on_stream`（`true`）。
+- `stdout_prefixed`：與 `stdout` 相同，`prefix` 是 `"Assistant: "`。
+- `console_tts`：`char_delay`（每個字元幾秒，`0.02`）。
 
 ### 工具
 
@@ -290,7 +312,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
 | `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；其餘的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 預設 262144 位元組；其餘的 key 留在 `config.extra`。 |
 
 工具類型：
 
@@ -323,8 +345,27 @@ tools:
 | `interactive` | bool | `false` | 沒有作用。舊設定中寫 `true` 仍可載入，會記錄一則警告，子代理以一般子代理執行。 |
 | `output_to`、`output_module` | str | — | 沒有作用。設定了它們的舊設定仍可載入，會記錄一則警告；結果交給父生物。 |
 | `return_as_context` | bool | `false` | 沒有作用。舊設定中寫 `true` 仍可載入，會記錄一則警告；結果總是交給父生物。 |
-| 其他內聯欄位 | 各異 | 各異 | `system_prompt`、`model`、`timeout`、`max_turns`、`plugins`、`notify_controller_on_background_complete` 等 `SubAgentConfig` 欄位直接寫在條目上，由載入器收進 `SubAgentConfigItem.options`。 |
+| 其他內聯欄位 | 各異 | 各異 | 下一張表的欄位，由載入器收進 `SubAgentConfigItem.options`。 |
 | `options` | dict | `{}` | 內聯欄位的另一個位置。條目上直接寫的欄位優先。 |
+
+內聯欄位。預設值是非內建條目的；內建的子代理有自己的預設值：
+
+| 欄位 | 型別 | 預設 | 說明 |
+|---|---|---|---|
+| `system_prompt`、`prompt_file` | str | `""` | 角色文字，或寫著它的檔案。 |
+| `extra_prompt`、`extra_prompt_file` | str | `""` | 加在角色文字後面的文字。 |
+| `model` | str | 父代理的 | 模型 selector。 |
+| `max_turns` | int | `0` | 最多幾個回合。`0`：不限。 |
+| `timeout` | float | `0` | 最多幾秒。`0`：不限。 |
+| `plugins` | list | `[]` | 它的[外掛](#外掛)。 |
+| `default_plugins` | list[str] | `[]` | 內建外掛的名稱，或 `auto-compact`。 |
+| `compact` | dict | 無 | 它自己的壓縮，見下文。 |
+| `fork_context` | bool | `false` | 從父代理的對話開始。 |
+| `memory_path` | str | 無 | 放它的記憶檔案的資料夾。 |
+| `tool_format` | str | 父代理的 | `bracket`、`xml` 或 `native`。 |
+| `notify_controller_on_background_complete` | bool | `true` | 見下文關於背景工作完成的說明。 |
+| `budget_inherit` | bool | `true` | 共用父代理的 `max_iterations`。 |
+| `budget_allocation` | int | 無 | 改用自己的一份預算。 |
 
 簡寫：裸字串會被視為內建子代理名稱：
 
@@ -334,9 +375,9 @@ subagents:
   - critic
 ```
 
-對內建名稱，以及帶 `module` 與 `config` 的條目，寫出的每個欄位會取代 preset 或模組裡的同一欄位，其餘保持不變。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它後面；`tools`、`plugins` 這類清單會取代整個清單。留空的欄位不改變任何東西；`model:` 留空表示使用父代理的模型。
+對內建名稱，以及帶 `module` 與 `config` 的條目，寫出的每個欄位會取代 preset 或模組裡的同一欄位，其餘保持不變。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它後面；`tools`、`plugins` 這類清單會取代整個清單。留空的欄位不改變任何東西；`model:` 留空表示使用父代理的模型。模組裡的物件自己寫的相對 prompt 檔，先在生物的資料夾找，再到模組旁邊與它上層的資料夾找，直到有 config 的那一層。
 
-沒有意義的欄位會在生物載入時的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
+沒有意義的欄位會在生物載入時的警告、聊天上方的一行提示、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
 
 純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會保留在 `SubAgentConfig.extra`。條目有自己的 prompt、module 或 tools 卻沒有 `type: custom` 時，嚴格模式會拋出 `ConfigError`：
 
@@ -380,11 +421,14 @@ subagents:
 - `budget_allocation: N`：子代理得到一份新的獨立舊式 `N` turn 預算。
 - `budget_inherit: false` 且無 allocation：子代理不使用父級共享舊式預算。
 
+子代理的 `compact:` 用[壓縮](#壓縮)的欄位，但預設值不同：`threshold` `0.75`、`target` `0.5`、`keep_recent_turns` `4`、`cooldown_seconds` `20`，`max_tokens` 是它的模型的上下文大小。沒有這個區塊就不壓縮。
+
 ### 觸發器
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `type` | str |（無）| `timer`、`context`、`channel`、`custom`、`package`。 |
+| `name` | str |（無）| 觸發器的名稱，也是它的 id。子層 config 依它取代繼承來的觸發器。沒有 `module` 的 `type: package` 用已安裝套件裡這個名稱的觸發器。同一份清單裡的名稱不能重複。 |
 | `module` | str |（無）| 給 `custom`/`package` 用。 |
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `prompt` | str |（無）| 觸發器觸發時注入的預設 prompt。 |
@@ -392,9 +436,11 @@ subagents:
 
 條目可以只寫名稱：`triggers: [timer]`，已安裝的套件提供的觸發器也可以。`channel`、`custom` 和 `package` 只寫名稱不夠。
 
+沒有寫 `name` 時，KT 用型別和類別組成 id：`timer_builtin`，第二個是 `timer_builtin_2`。清單裡有兩個條目的 `name` 相同時，只有最後一個會運作；`kt doctor`、對話上方的一行字和日誌都會說出來。
+
 各型別常見選項：
 
-- `timer`：`interval` (秒)、`immediate` (bool，預設 `false`)。
+- `timer`：`interval` (秒，預設 `60`)、`immediate` (bool，預設 `false`)。
 - `context`：`debounce_ms` (int，預設 `100`)，做 debounce 的 context-update 觸發器。
 - `channel`：`channel` (名稱)、`filter_sender` (選用)。
 
@@ -405,11 +451,12 @@ subagents:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `enabled` | bool | `true` | 開啟自動壓縮；關閉後仍可手動執行 `/compact`。 |
-| `max_tokens` | int | profile 預設 | 目標 token 上限。 |
+| `max_tokens` | int | 模型的 `max_context` | 視窗大小，下面的比例都以它計算。 |
 | `threshold` | float | `0.8` | 達到 `max_tokens` 多少比例時啟動壓縮。 |
 | `at_most` | int | 無 | 這個 Token 數小於視窗比例時，到這個數就開始壓縮；`target` 也改以它計算比例。 |
 | `target` | float | `0.5` | 壓縮後的目標比例；預算允許時近期回合仍原樣保留。 |
 | `keep_recent_turns` | int | `8` | 原樣保留的回合數。 |
+| `cooldown_seconds` | float | `30` | 兩次自動壓縮之間最短隔幾秒。 |
 | `compact_model` | str | 設定裡的 | 撰寫摘要的模型。沒有寫時用設定裡**壓縮用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再沒有就用生物自己的；`inherit` 一律是生物自己的。 |
 
 ### 輸出接線
@@ -424,10 +471,11 @@ subagents:
 | `with_content` | bool | `true` | 設 `false` 時，事件 `content` 為空 (只是 metadata ping)。 |
 | `prompt` | str \| null | `null` | 接收端 prompt override 的模板。沒設時依 `with_content` 用預設模板。 |
 | `prompt_format` | `simple` \| `jinja` | `"simple"` | `simple` 用 `str.format_map`；`jinja` 用 `prompt.template` 渲染 (支援條件式 / filter)。 |
+| `allow_self_trigger` | bool | `false` | 目標是生物自己時也送達。 |
 
 模板變數 (兩種格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
-來源的回合被外掛停止或被中斷時，不論用哪個模板，結果後面都會接一行說明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常結束的回合沒有這行。
+來源的回合失敗、被外掛停止或被中斷時，不論用哪個模板，結果後面都會接一行說明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常結束的回合沒有這行。接成一圈的生物不會一直互相喚醒：因為自己通報過的失敗而再次失敗的生物，不會再通知別人。
 
 簡寫：裸字串等同於 `{to: <str>, with_content: true}`：
 
@@ -450,19 +498,19 @@ output_wiring:
 
 ### 終止
 
-任何非零門檻都會生效。輸出含有關鍵字時，關鍵字比對會停下代理。
+任何非零門檻都會生效，從生物啟動時算起。達到其中一個時，生物結束並說明是哪一個；重新啟動後從零算起。輸出含有關鍵字時，關鍵字比對會停下代理。
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `max_turns` | int | `0` | |
-| `max_tokens` | int | `0` | |
+| `max_turns` | int | `0` | 總共幾個回合。 |
+| `max_tokens` | int | `0` | 啟動以來所有模型呼叫的輸入與輸出 token，含子代理與壓縮。每次模型呼叫之前檢查，所以最後一次可能超過。 |
 | `max_duration` | float | `0` | 秒，不含等待人回答的時間。 |
-| `idle_timeout` | float | `0` | 無事件秒數。 |
+| `idle_timeout` | float | `0` | 只在等待的秒數：沒有回合、沒有背景工作或子代理在執行、沒有等你回答的問題、沒有在等服務恢復，也沒有暫停。 |
 | `keywords` | list[str] | `[]` | 區分大小寫的 substring 比對。 |
 
 ### 生物 config 裡的 MCP server
 
-每隻代理自己的 MCP server。代理啟動時連線。在 `~/.kohakuterrarium/mcp_servers.yaml` 有一份全域目錄 (由 `kt config mcp` 管理) 用的是同一套 schema；代理在各自 config 裡宣告要用哪些。
+這隻生物自己的 MCP server，啟動時連線。`~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄（由 `kt config mcp` 管理）用同一套 schema，每隻生物也都會得到裡面的 server；這裡有同樣 `name` 的條目時，以這裡的為準。
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
@@ -472,6 +520,8 @@ output_wiring:
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
+| `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
+| `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
 
 ### 外掛
 
@@ -483,6 +533,7 @@ output_wiring:
 | `class` 或 `class_name` | str |（無）| 要 instantiate 的類別。外掛兩個 key 都接受（見 `bootstrap/plugins.py`）；其他模組一律用 `class`。 |
 | `description` | str |（無）| 自由格式 metadata。 |
 | `options` | dict | `{}` | 外掛專屬選項。 |
+| `enabled` | bool | `true` | `false` 載入外掛但先不啟用。 |
 
 沒有 `module` 的項目，或裸字串，指的是內建外掛，沒有的話才是已安裝套件裡的外掛。
 
@@ -493,28 +544,39 @@ output_wiring:
 ```yaml
 history:
   embedding:
-    provider: model2vec       # 或 sentence-transformer、api
+    provider: model2vec       # auto、model2vec、sentence-transformer、api 或 none
     model: "@best"            # preset 別名或 HuggingFace 路徑
 ```
 
-Provider 選項：
+| 欄位 | 型別 | 預設 | 說明 |
+|---|---|---|---|
+| `provider` | str | `"auto"` | `model2vec`（不用 torch）、`sentence-transformer`（torch，品質較高）、`api`（OpenAI 相容的 embedding endpoint）或 `none`（只比對文字）。`auto` 依序用 `model2vec`、`sentence-transformer` 中已安裝的第一個，都沒有就是 `none`。 |
+| `model` | str | 依 provider | `model2vec` 是 `@multilingual-best`，`sentence-transformer` 是 `@base`，`api` 是 `text-embedding-3-small`。 |
+| `dimensions` | int | 模型的值 | 較短的向量（`sentence-transformer`、`api`）。 |
+| `device` | str | `"cpu"` | 模型在哪裡執行（`sentence-transformer`）。 |
+| `base_url` | str | `https://api.openai.com/v1` | Endpoint（`api`）。 |
+| `api_key_env` | str | `"OPENAI_API_KEY"` | 裝 key 的環境變數（`api`）。 |
+| `api_key` | str |（無）| Key 本身（`api`）。 |
 
-- `model2vec` (預設，不用 torch)。
-- `sentence-transformer` (torch，品質較高)。
+已經有向量的工作階段沿用建立向量時的設定。
 
 寫在 `memory:` 底下的 `embedding` 是這個區塊的舊位置，讀法相同；同一個設定檔兩處都寫時以 `history:` 為準；無論寫在哪一處，生物自己的設定都優先於它繼承的設定。
 
-Preset 別名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`、`@nomic`、`@gemma`。
+Preset 別名：
+
+- `model2vec`：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`。
+- `sentence-transformer`：`@tiny`、`@small`、`@base`、`@nomic`、`@gemma`、`@multilingual`。
 
 ### 繼承規則
 
-`base_config` 走前面路徑解析規則。合併用一套規則套在所有欄位上：
+`base_config` 走前面路徑解析規則。留空（`null`）的 key 保留繼承值。合併用一套規則套在所有欄位上：
 
 - **純量**：子層覆寫。
 - **Dict** (`controller`、`input`、`output`、`history`、`compact`…)：淺層合併；子層 key 在頂層覆寫父層。
 - **以 identity 為 key 的 list** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 聯集。撞名時**子層勝出**並原地取代 base 條目 (保留 base 順序)。沒 `name` 的項目會串接。
 - **其他 list**：子層取代父層。
 - **Prompt 檔**：`system_prompt_file` 沿繼承鏈串接；行內 `system_prompt` 最後附上。
+- **`reasoning_effort`**：子層在模型上寫了檔位 (`llm: <model>@reasoning=max`) 時，不繼承父層的值。
 
 兩個可以退出預設行為的指令：
 
@@ -674,9 +736,9 @@ terrarium:
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `name` | str |（無）| 生態瓶名稱。 |
+| `name` | str | `"terrarium"` | 生態瓶名稱。 |
 | `max_creatures` | int | `0` | 圖裡最多有多少隻生物，超過就拒絕生成。`0`：不限。 |
-| `root` | object | `null` | 選用的 inline agent 設定，被提升為圖中面向使用者的特權節點，帶標準的 `report_to_root` 接線。 |
+| `root` | object | `null` | 選用的 inline agent 設定，被提升為圖中面向使用者的特權節點，帶標準的 `report_to_root` 接線。也接受 `output_log` 與 `output_log_size`，和一般生物一樣。 |
 | `creatures` | list | `[]` | 跑在生態瓶裡的生物。 |
 | `channels` | dict | `{}` | 共享頻道宣告。 |
 
@@ -692,6 +754,8 @@ terrarium:
 | `output_log` | bool | `false` | 把生物最近說的和做的留在記憶體裡，給把 KT 當成函式庫使用的程式讀：[`creature.get_log_entries()` 與 `creature.get_log_text()`](python.md)。記錄留在生物執行的地方，resume 之後從空的開始。 |
 | `output_log_size` | int | `100` | 記錄保留幾筆，超過時最舊的先丟掉。一筆是一段文字或一個活動，例如一次工具呼叫。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物回合結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
+
+配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，或 `output_wiring` 的目標不是任何生物的名稱。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
 
 頻道條目欄位：
 
@@ -753,13 +817,6 @@ runtime:
     initial_backoff_s: 2.0
     max_backoff_s: 300.0          # 必須 >= initial_backoff_s
     jitter: 0.1                   # 在 [0, 1] 內
-  retention:
-    terminal_days: 90
-    acknowledged_delivery_days: 30
-    superseded_delivery_days: 7
-    dead_letter_days: 90
-    progress_max_count: 500
-    progress_max_age_days: 90
 registrations:                    # 省略：這兩項；寫出：只有寫到的
   generic:                        # 一個註冊項以它的穩定 name 為鍵
     enabled: true
@@ -787,12 +844,6 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 | `retry.max_attempts` | int ≥ 1 | `5` | 死信之前的投遞嘗試次數。 |
 | `retry.initial_backoff_s` / `retry.max_backoff_s` | number ≥ 0 | `2.0` / `300.0` | 指數退避邊界（`max` ≥ `initial`）。 |
 | `retry.jitter` | number 0–1 | `0.1` | 退避抖動比例。 |
-| `retention.terminal_days` | int ≥ 0 | `90` | 一個終態 Drive 在可被退休之前保留的天數。 |
-| `retention.acknowledged_delivery_days` | int ≥ 0 | `30` | 已確認投遞的保留。 |
-| `retention.superseded_delivery_days` | int ≥ 0 | `7` | 被作廢投遞的保留。 |
-| `retention.dead_letter_days` | int ≥ 0 | `90` | 死信的保留。 |
-| `retention.progress_max_count` | int ≥ 1 | `500` | 每個 Drive 保留的最大進度記錄數。 |
-| `retention.progress_max_age_days` | int ≥ 0 | `90` | 保留進度記錄的最大年齡。 |
 
 ### `registrations`：已安裝不等於已啟用
 
@@ -858,6 +909,7 @@ Drive 記錄保持按使用者隔離。
 ```yaml
 version: 3
 default_model: <preset name>
+compact_model: <preset name>   # 選用：壓縮用的模型
 
 # 選用：依 subagent 最終名稱精確匹配的預設模型 selector。
 subagent_models:
@@ -872,10 +924,17 @@ child_models:
 
 backends:
   <provider-name>:
-    backend_type: openai | anthropic | codex  # transport 實作
+    backend_type: openai | anthropic | codex | grok-subscription  # 預設 openai
     base_url: str
     api_key_env: str
+    api_dialect: str                    # generic | gemini | anthropic | opencode-go
+    provider_name: str                  # 檢查供應商原生工具時使用的身份
+    provider_native_tools: [str, ...]   # 自動加入的供應商原生工具
     subscription: true | false          # 由固定方案支付 token 時設定
+    parallel: true | false              # 能不能同時收到生物自己以外的請求
+
+outage:                                 # 見「服務沒有回應時」
+  <provider-name>: {enabled: bool, tries: int, first_wait: float}
 
 presets:
   <preset-name>:
@@ -887,6 +946,13 @@ presets:
     reasoning_effort: str      # none | minimal | low | medium | high | xhigh
     service_tier: str          # priority | flex
     extra_body: dict
+    retry_policy: dict         # 選用，見「OpenAI 相容的重試」
+    api_dialect: str           # 選用，沒寫時用 backend 的
+    provider_native_tools: [str, ...]  # 選用，沒寫時用 backend 的
+    background: true | false   # 選用，在生物旁邊做事的小模型
+    context_window: int        # 選用，模型的視窗大小，只供顯示
+    context_aliases:           # 選用，給 @context=<name> 用的名稱
+      <name>: int
     variation_groups:          # 選用，見 Variation selector
       <group>:
         <option>:
@@ -912,7 +978,10 @@ presets:
 
 - `openai`：OpenAI-compatible `/chat/completions` endpoint。
 - `anthropic`：透過官方 `anthropic` Python package 存取 Anthropic-compatible Messages API endpoint (Claude、MiniMax 的 `/anthropic/v1/messages`，以及相容 proxy)。此 package 須為 1.x 版本。1.x 不再接受 `temperature`、`top_p`、`top_k` 參數，因此 provider 會把它們放進 `extra_body` 送出；對會拒絕這些參數的 Claude 模型 (Opus 4.7 及之後、Sonnet 5 及之後、Fable、Mythos) 則完全不送。
-- `codex`：ChatGPT 訂閱 Codex OAuth。
+- `codex`：OpenAI Responses API。沒有 `base_url` 時用 ChatGPT 訂閱的 Codex OAuth 登入；寫了 `base_url`（自訂的 OpenAI Responses 相容 endpoint）則改用 API key，不用 OAuth。只看 `base_url` 決定。
+- `grok-subscription`：Grok 訂閱，用它自己的登入。
+
+套件可以加入更多型別（[自訂 LLM 後端](../guides/packages.md#自訂-llm-後端-llm_backends)）。
 
 舊值 `codex-oauth` 為了向後相容仍會被接受，讀取時會正規化為 `codex`。
 
@@ -936,7 +1005,7 @@ presets:
 
 兩個選填的標記說明外掛可以怎麼在生物旁邊使用模型（[外掛 hook](plugin-hooks.md)）：preset 上的 `background: true` 讓它成為該供應商做這類工作的小模型，`background: false` 則排除它。backend 上的 `parallel: false` 表示它的伺服器不該同時收到另一個請求；沒寫時，本機或私人網路上的伺服器視為如此。
 
-內建 provider 名稱 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 不能刪除；它們的 base URL 與 `api_key_env` 由內建預設值寫死。每隻代理仍然可以用 `controller.base_url` / `controller.api_key_env` 覆寫。
+內建的 provider（`codex`、`grok-subscription`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`、`deepseek`、`qwen`、`opencode-go`、`minimax`）不能刪除。`backends:` 底下同名的項目會整個取代內建的那一筆，所以要寫齊它的欄位，包括 `backend_type`。生物的 `controller.base_url` 與 `controller.api_key_env` 不會改變 provider：它們只用於沒有任何 preset 描述的 inline `model`。
 
 `subagent_models` 讓使用者不用修改上游生物套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
 
@@ -967,7 +1036,17 @@ child_models:
 
 直接建立 `OpenAIProvider` 時，沒寫 `retry_policy` 就以 `max_retries` 作為預算；明確的規則優先。預設允許三次重試。`max_retries=0` 或 `retry_policy={"max_retries": 0}` 停用重試。溢出恢復是另一回事：它可能先壓縮或去掉一輪工具，再送出較小的請求。
 
-這些說的是 `OpenAIProvider`；LiteLLM 與原生 Anthropic 用戶端有自己的重試行為。
+原生 Anthropic 用戶端用同一套規則，也照 `Retry-After` 等待。Codex 用戶端用同一套規則，但只用它的退避時間。LiteLLM 有自己的重試方式。
+
+`retry_policy` 寫在 controller 區塊或 preset 上。沒寫的欄位用預設值：
+
+| 欄位 | 型別 | 預設 | 說明 |
+|---|---|---|---|
+| `max_retries` | int | `3` | 第一次之後再試幾次。`0`：不重試。 |
+| `base_delay` | float | `1.0` | 第一次重試前等幾秒；之後每次加倍。 |
+| `max_delay` | float | `30.0` | 最久等幾秒。 |
+| `jitter` | float | `0.25` | 每次等待隨機增減的比例。 |
+| `retry_classes` | list[str] | `[rate_limit, server, transient]` | 會重試的失敗種類。其他種類是 `user_error`、`overflow`、`oversize`、`content` 與 `unknown`。 |
 
 ### 服務沒有回應時
 
@@ -1039,7 +1118,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 ## MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-全域 MCP registry，用來替代每隻代理的 `mcp_servers:`。
+全域 MCP registry。除了自己的 `mcp_servers:` 之外，每隻生物都會得到這些 server。
 
 ```yaml
 - name: sqlite
@@ -1050,7 +1129,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: "${MCP_API_KEY}" }
+  headers: { Authorization: "Bearer ${MCP_API_KEY}" }
 ```
 
 欄位：
@@ -1063,6 +1142,8 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
+| `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
+| `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
 
 ---
 
@@ -1116,6 +1197,9 @@ framework_hints:
   framework.execution_model: "..."
 llm_presets:
   - name: my_preset
+    provider: openrouter
+    model: vendor/some-model
+    max_context: 200000
 python_dependencies:
   - requests>=2.28.0
 ```
@@ -1125,20 +1209,26 @@ python_dependencies:
 | `name` | str | 套件名稱；會裝在 `~/.kohakuterrarium/packages/<name>/`。 |
 | `version` | str | Semver。 |
 | `description` | str | 自由格式。 |
-| `creatures` | list | `[{name}]`：`creatures/<name>/` 下的生物 config。 |
-| `terrariums` | list | `[{name}]`：`terrariums/<name>/` 下的生態瓶 config。 |
+| `framework` | str | 作者測試過這個套件的 KT 版本。 |
+| `creatures` | list | `[{name, path?, description?}]`：生物 config，沒寫 `path` 時在 `creatures/<name>/` 下。 |
+| `terrariums` | list | `[{name, path?, description?}]`：生態瓶 config，沒寫 `path` 時在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具類別。 |
 | `plugins` | list | `[{name, module, class}]`：提供的外掛。 |
 | `io` | list | `[{name, module, class}]`：提供的輸入／輸出模組，以套件名稱解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的觸發器類別。 |
+| `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用)。 |
+| `llm_backends` | list | 加入一種 `backend_type` 的 [LLM 後端](../guides/packages.md#自訂-llm-後端-llm_backends)。 |
+| `ui` | dict | 網頁介面的部分。見 [UI 擴充](../guides/ui-extensions.md)。 |
 | `skills` | list | `[{name, path, description?}]`：提供的 skill。 |
 | `commands` | list | `[{name, module, class, override?}]`：控制器的 `##name##` 指令。 |
 | `user_commands` | list | `[{name, module, class}]`：給使用者的斜線指令。 |
 | `drive_registrations` | list | `[{name, kind, module, class, description?}]`：確定性的 [Drive](../concepts/multi-agent/drive.md) kind/策略註冊項。在這裡被發現但 **在 [`drive-settings.yaml`](#drive-設定-drive-settingsyaml) 裡啟用之前是惰性的**；目錄掃描列出它們而不 import 模組。 |
 | `prompts` / `templates` | list | `[{name, path}]`：給 Jinja `{% include %}` 重用的提示詞片段。 |
-| `framework_hints` | dict[str,str] | 套件層對框架提示文字的覆寫。 |
-| `llm_presets` | list | `[{name}]`：提供的 LLM preset (實際值在套件裡)。 |
+| `framework_hints` | dict[str,str] | 套件層對框架提示文字的覆寫。`framework_hint_overrides` 是它的另一個名稱。 |
+| `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，欄位與 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字串。 |
+
+條目裡的 `class` 也可以寫成 `class_name`，`chat_apps` 除外。
 
 安裝模式：
 

@@ -24,7 +24,7 @@ tags:
 | 搜索说过的话 | **历史** → **查看** → **搜索** | | `kt search <session> <文字>` |
 | 复制成新的会话 | | `/fork` | |
 | 把对话写成文件 | **历史** → **查看** → **导出** | `/export` | |
-| 删除 | **历史** → 会话的菜单（`···`）→ **删除** | 启动画面 | |
+| 删除 | **历史** → 会话的菜单（`···`）→ **删除**；勾选那里的方框，会一并删除它的图片和视频 | 启动画面 | |
 | 把会话放在别的文件夹 | | | `KT_SESSION_DIR`，或这一次加 `--session <文件>` |
 | 这一次不保存 | | | `--no-session` |
 | 选择那一行摘要由谁撰写 | 设置 → **生物运行** → **会话摘要** | | |
@@ -37,13 +37,13 @@ tags:
 |---|---|---|
 | 它回答完了 | 这一轮结束了；没有工作时生物不会自己继续 | 再写给它，或给它一个一直做下去的 [goal](goal.md) |
 | 有按钮的问题 | 它[改东西前先询问](asking-before-changes.md)，或有事要问你 | 回答它 |
-| 说明何时再试 | 模型的服务没有回应 | [不必做什么，它会自己接着做](models-and-keys.md#模型没有回答时) |
+| “…再试一次”和时间 | 模型的服务没有回应 | [不必做什么，它会自己接着做](models-and-keys.md#模型没有回答时) |
 | 红色的错误 | 模型拒绝了：密钥不对、额度用完、没有这个模型 | 修好或换一个模型，再发一次消息 |
 | **已停止**和原因 | 到了[上限](cost.md#在上限停下来)，或它一直重复同一个调用而没有进展 | 写给它，说说换什么做法；或改掉上限 |
 | 输入框上方有**继续** | 它还在做的时候 KT 结束了 | 按**继续**，或写给它 |
 | 会话只在**历史**里 | 它被结束了，或 KT 关掉了 | **恢复** |
 
-问 Gems 或管理 KT 的外部代理，它们看到的是同样的原因。
+问 Gems 或管理 KT 的外面的 Agent，它们看到的是同样的原因。
 
 ## `.kohakutr` 文件
 
@@ -58,6 +58,9 @@ tags:
 | `subagents` | 按父 Agent + 名称 + 运行编号索引的子代理对话快照 |
 | `jobs` | 工具与子代理的任务记录 |
 | `messages` | 每个 Agent 与分支保存的对话，切成共用的段（用于快速恢复） |
+| `conversation` | 每个 Agent 最新保存的对话由哪些消息组成 |
+| `event_paths` | 每个事件所在的分支 |
+| `turn_rollup` | 每一轮的 token 与花费 |
 | `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`；向量由 `kt embedding` 创建） |
 
 事件数据是追加式的，版本管理走 KohakuVault 的自动打包。二进制产物
@@ -122,7 +125,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 
 正常完成并干净关闭的单一生物会话，在恢复后的默认输出是 `NoneOutput`、没有连接具名或次要的输出、也没有需要历史事件的输出接线时，可以从当前的 checkpoint 直接恢复。这条路径保留存下的文字对话与已完成的同步工具输出，然后走一般的请求与事件写入 API。存下的工具不会再次运行。
 
-有压缩或上下文截断、待处理工作、多模态消息、设置了插件、可恢复的触发器、MCP server 或生态瓶的会话，由较旧写入端产生的文件，以及 metadata 不支持或不一致的 checkpoint，都使用一般的恢复路径。
+有压缩或上下文截断、待处理工作、多模态消息、设置了插件或默认插件、设置或可恢复的触发器、启动触发器、MCP server 或生态瓶的会话，由较旧写入端产生的文件，以及 metadata 不支持或不一致的 checkpoint，都使用一般的恢复路径。
 
 写入端在 checkpoint 旁准备一小笔接续记录，关闭时确定事件计数已干净保存才发布。记录不含第二份消息。它区分对话已套用到的位置与最后一个事件的位置：同一轮里的插件 hook 计时记录可以跟在 checkpoint 之后，而不改变对话。附加有意义的事件、取代历史快照，或事件索引失效，都会使它不能重用。每次可写入的打开都会先取走磁碟上的记录再修改；只读视图会保留它。所以，可写入地打开查看而没有产生新的可用 checkpoint 时，下一次恢复走一般路径。
 
@@ -247,9 +250,11 @@ kt resume graph_1a2b        # 用文件名，或文件名的一部分
 kt resume ~/backup/run.kohakutr
 ```
 
+[工作节点](laboratory.md)上的会话会通过这台电脑上运行中的 KT 在那个工作节点上继续；列表会写出它的机器。加上 `--here` 就在这台电脑上继续。
+
 会话会连同所有生物、频道与接线一起恢复。没有指定 `--mode` 时在 ktui 里打开。
 
-旗标与 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆盖工作目录。
+旗标与 `kt run` 相同：`--mode`（`cli`、`plain`、`tui`、`ktui`）、`--llm`、`--log-level`、`--log-stderr`。`--pwd <dir>` 改在另一个文件夹工作；原来的文件夹不见又没有 `--pwd` 时，`kt resume` 会询问。`--missing-images` 决定怎么处理[不见的图片](#疑难排解)。
 
 图合并之后，恢复已退役的来源文件会沿着它记录的接续者，到当前的图与最新的对话。那张图已在同一个引擎里运行时，恢复直接返回它，不重建生物。已在运行的会话一律原样返回：请求里写的其他文件夹或模型不会改变任何事；请在运行中的会话上修改。查看历史与明确的分叉仍使用你选的文件。接续者不见了、合并的 checkpoint 没完成，或后来的拆分有歧义时，恢复会以错误停止；请明确选择当前的会话，不要重新打开过时的历史。封存合并过的运行时，要保留被参照的接续文件。
 
@@ -325,14 +330,20 @@ Resume 按保存会话执行 singleflight：两个浏览器同时请求时只执
 
 ## 项目
 
-项目就是一个工作文件夹。会话历史页按项目把已存与运行中的会话分组，一个仓库的历史
-集中在一处：
+项目就是一个工作文件夹。侧边栏的**项目**把它们列出来，下面是各自运行中和已保存的会话，
+一个仓库的历史集中在一处。**历史**页列出所有会话，最近用过的在前；**按项目分组**会改成按项目排列，
+筛选器则只显示一个项目。
 
 - 每个不同的会话文件夹 (`pwd`) 都是一个**发现的**项目，不额外存储。位于已知项目
   文件夹的子文件夹中的会话属于该项目；项目嵌套时，最深的那个优先。
 - **添加文件夹**、改名、置顶或隐藏会让它成为**已存的**项目。已存项目保存在配置目录的
   `projects.json`（开启多用户认证时每个用户一份 `users/<id>/projects.json`）。
 - **忘记**只删除已存记录。会话保留；仍有会话的文件夹会再次以发现的项目出现。
+- **顺序：**置顶的在前，接着是最近用过的。把项目拖到你要的位置；之后新的项目会排在最前面。
+  项目里的会话也可以这样拖。
+- **把会话移到另一个项目：**拖过去就好，它的生物从此在那个文件夹工作。运行中的会等这一轮
+  结束才移动。其他机器上的、有[外部生物](external-creatures.md)的、生物在不同文件夹的，以及
+  沙箱锁住文件夹的会话不能移动。
 - 没有文件夹的会话（较旧的会话、各生物使用不同文件夹的生态瓶）列为**未归类**。
 
 远程 worker 节点上的文件夹与本机同一路径是不同的项目。端点与
@@ -390,8 +401,8 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 ```python
 from kohakuterrarium import Terrarium
 
-# Autosession: every graph gets <session_dir>/<graph_id>.kohakutr
-# automatically (merge/split children land there too).
+# Autosession：每张图在 session_dir 得到一个文件。单独加入的生物以自己的 id 命名，
+# 配方、合并与分割的图以图命名。
 engine = Terrarium(session_dir="runs/")
 
 # Per-creature control via session=:
@@ -413,10 +424,12 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 ### 恢复
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`：
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none", ...)`：
   建一个新引擎并接入已保存的会话。
-- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
+- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None, io="none", ...)`：
   恢复进运行中的引擎；返回新的 `graph_id`。
+
+两者也接受 `workspace_overrides` 与 `missing_images`，见 [Python API](../reference/python.md#terrarium-引擎)。
 
 恢复会重建会话保存的图，每只生物使用自己的工作目录；不会对你的进程做 `os.chdir`。目录失效时怎么替换，见 [CLI 恢复](#cli-恢复)。
 
@@ -495,7 +508,7 @@ compact:
 
 | 参数 | 默认 | 备注 |
 |---|---|---|
-| `limit` | `20` | 页面大小 |
+| `limit` | `20` | 页面大小，最多 `500` |
 | `offset` | `0` | 页面位移 |
 | `search` | `""` | 标题、摘要、第一条消息、最近一次往来、路径和生物里的字；每个词都要有，打出开头就够 |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
@@ -503,6 +516,7 @@ compact:
 | `status` | (无) | 精确比对 (`running`、`paused`…) |
 | `config_type` | (无) | 精确比对 (`agent`、`terrarium`) |
 | `node_id` | (无) | 精确比对，依运行该会话的 lab 节点筛选 |
+| `project` | (无) | [项目](../reference/http.md#项目-projects)的 id；`none` 是没有项目的会话 |
 | `refresh` | `false` | 列表前先做增量 reconcile，只重读 `(mtime, size)` 变过的文件 |
 | `full_rescan` | `false` | 强制重读每个文件 (手动改过磁碟上的 `.kohakutr` 之后用) |
 

@@ -81,6 +81,7 @@ class FolderScope:
             "private": [str(path) for path in private],
             "everywhere": everywhere,
         }
+        self.everywhere = everywhere
         self._outside: Refusal = "" if everywhere else "outside"
         closed = _resolved(private)
         self._private = _marks(closed)

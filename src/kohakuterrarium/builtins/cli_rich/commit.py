@@ -19,7 +19,10 @@ from kohakuterrarium.builtins.cli_rich.blocks.message import AssistantMessageBlo
 from kohakuterrarium.builtins.cli_rich.blocks.tool import ToolCallBlock
 from kohakuterrarium.builtins.cli_rich.live_region import render_to_ansi
 from kohakuterrarium.builtins.cli_rich.runtime import spawn
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_service_error,
+)
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.llm.message import content_display_text
@@ -35,6 +38,9 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# Clear scrollback, move home, then clear the visible screen.
+_CLEAR = "\x1b[3J\x1b[H\x1b[2J"
+
 
 class ScrollbackCommitter:
     """Commit Rich output to terminal scrollback without corrupting the live area."""
@@ -49,6 +55,9 @@ class ScrollbackCommitter:
         self._capture_target: str | None = None
         self._captures: dict[str, list[tuple[str, tuple]]] = {}
         self._replaying: bool = False
+        # What the next write brings to the terminal, all at once.
+        self._unwritten: list[str] = []
+        self._write_waits: bool = False
 
     def set_capture_target(self, creature_id: str | None) -> None:
         """Capture subsequent commits under a creature, or disable capture."""
@@ -176,6 +185,13 @@ class ScrollbackCommitter:
             self._raw_ansi("\n")
             self._last_was_blank = True
 
+    def new_page(self) -> None:
+        """Clear the terminal; what was not written yet belongs to the page before."""
+        self._unwritten.clear()
+        self._pending_block_close = False
+        self._raw_ansi(_CLEAR)
+        self._last_was_blank = True
+
     def ansi(self, ansi: str) -> None:
         if not ansi:
             return
@@ -186,36 +202,38 @@ class ScrollbackCommitter:
         """Write ANSI without mutating the public blank-line tracker."""
         if not ansi:
             return
-
-        def _emit() -> None:
-            try:
-                _write_safe(sys.stdout, ansi)
-                if not ansi.endswith("\n"):
-                    _write_safe(sys.stdout, "\n")
-                sys.stdout.flush()
-            except Exception as e:
-                logger.exception("scrollback write failed", error=str(e))
-
+        self._unwritten.append(ansi if ansi.endswith("\n") else f"{ansi}\n")
         if self.app.app is None:
             # Before Application startup, stdout already maps to real scrollback.
-            _emit()
-            return
-        try:
-            spawn(self._run_in_terminal(_emit))
-        except Exception as e:
-            logger.exception("commit failed", error=str(e))
+            self._write_out()
+        elif not self._write_waits:
+            self._write_waits = True
+            spawn(self._write_above())
 
-    async def _run_in_terminal(self, fn) -> None:
+    def _write_out(self) -> None:
+        """Bring everything unwritten to the terminal."""
+        self._write_waits = False
+        text = "".join(self._unwritten)
+        self._unwritten.clear()
+        try:
+            _write_safe(sys.stdout, text)
+            sys.stdout.flush()
+        except Exception as e:
+            logger.exception("scrollback write failed", error=str(e))
+
+    async def _write_above(self) -> None:
+        """Write above the live area, once the terminal is free."""
         if self.app.app is None:
-            try:
-                fn()
-            except Exception as e:
-                logger.exception("scrollback emit failed", error=str(e))
+            self._write_out()
             return
         try:
-            await run_in_terminal(fn, in_executor=False)
+            await run_in_terminal(self._write_out, in_executor=False)
         except Exception as e:
             logger.exception("run_in_terminal failed", error=str(e))
+        finally:
+            # A write that failed must not keep the next one from starting.
+            if self._unwritten:
+                self._write_waits = False
 
 
 class SessionReplay:
@@ -325,7 +343,8 @@ class SessionReplay:
             error = data.get("error")
             exit_code = data.get("exit_code", 0)
             if error or exit_code not in (0, None):
-                block.set_error(str(error or output or f"exit {exit_code}"))
+                said = str(error or output or f"exit {exit_code}")
+                block.set_error(said_service_error(said, block.name))
             else:
                 block.set_done(output)
             # Match live tool separator behavior during replay.
@@ -371,7 +390,7 @@ class SessionReplay:
                 for child in parent.children:
                     if child.name == tool_name and child.status == "running":
                         if activity == "tool_error":
-                            child.set_error(detail)
+                            child.set_error(said_service_error(detail, tool_name))
                         else:
                             child.set_done(detail)
                         break
@@ -412,7 +431,12 @@ class SessionReplay:
         if etype == "processing_error":
             self._flush_text_buffer()
             kind, error = data.get("error_type") or "Error", data.get("error", "")
-            said = said_error(str(kind), str(error), returns_at=data.get("returns_at"))
+            said = said_error(
+                str(kind),
+                str(error),
+                returns_at=data.get("returns_at"),
+                refusal=data.get("refusal"),
+            )
             label, text = map(escape, said)
             self._committer.text(f"[red]✗ {label}:[/red] {text}")
             return

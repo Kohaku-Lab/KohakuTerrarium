@@ -74,6 +74,13 @@ async def test_a_window_the_next_step_asks_for_is_expected(desktop):
     assert (report.stopped, desktop.kinds()) == ("", ["click", "key"])
 
 
+async def test_a_window_that_an_open_step_brings_is_expected(desktop):
+    desktop.on["open"] = lambda desktop, step: desktop.open_window(step["text"])
+    steps = [{"do": "open", "text": "notes"}, {"do": "type", "text": "a"}]
+    report = await go(desktop, *steps)
+    assert (report.stopped, desktop.kinds()) == ("", ["open", "type"])
+
+
 async def test_go_passes_new_windows_and_reports_them(desktop):
     desktop.open_window("Old")
     old = desktop.windows[0]

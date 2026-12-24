@@ -1,8 +1,8 @@
 <template>
   <div class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab">
-    <header class="kt-v2-line shrink-0 h-[52px] flex items-center gap-3 px-5 border-b">
+    <header class="kt-v2-line kt-pane shrink-0 h-[52px] flex items-center gap-3 px-5 border-b">
       <h1 class="shrink-0 whitespace-nowrap kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.title") }}</h1>
-      <div class="lt-sm:hidden min-w-0 overflow-hidden whitespace-nowrap flex items-center gap-3 kt-text-caption text-warm-500" data-test="lab-counts">
+      <div class="tight:hidden min-w-0 overflow-hidden whitespace-nowrap flex items-center gap-3 kt-text-caption text-warm-500" data-test="lab-counts">
         <template v-if="totals.running">
           <span data-test="lab-count-running"
             ><span class="font-mono text-warm-700 dark:text-warm-200">{{ totals.running }}</span> {{ t("lab.count.runningWord") }}</span

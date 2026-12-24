@@ -22,6 +22,7 @@ from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KE
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
 
 def _max_mtime_with_wal(path: Path, *, fallback: float | None = None) -> float:
@@ -62,7 +63,21 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 11 finds words by their beginning, and Chinese, Japanese and Korean
 # ones inside a sentence.
 # Version 12 has the latest exchange of sessions that ran on another machine.
-SCHEMA_VERSION = 12
+# Version 13 has what was said first as the preview.
+# Version 14 has who is in the session now.
+SCHEMA_VERSION = 14
+
+
+def _present(meta: dict[str, Any]) -> list[str]:
+    """The names of who is in the session now; ``agents`` also has who left it."""
+    graph = meta.get(MANIFEST_KEY)
+    there = graph.get("creatures") if isinstance(graph, dict) else None
+    names = [
+        str(one.get("display_name") or one.get("name") or "")
+        for one in there or ()
+        if isinstance(one, dict)
+    ]
+    return names or list(meta.get("agents") or [])
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -91,6 +106,7 @@ class SessionIndexEntry:
     file_mtime: float
     file_size: int
 
+    # What was said first.
     preview: str
     config_path: str
     agents: list[str]
@@ -117,6 +133,7 @@ class SessionIndexEntry:
     # The sessions this one names as its team, each with its machine.
     team: dict[str, str] = field(default_factory=dict)
     migrated_from_version: int | None = None
+    creatures: list[str] = field(default_factory=list)
     title: str = ""
     summary: str = ""
     summary_source: str = ""
@@ -217,6 +234,7 @@ class SessionIndexEntry:
             migrated_from_version=(
                 (migration or {}).get("source_version") if migration else None
             ),
+            creatures=_present(meta),
             title=str(meta.get("name") or ""),
             summary=summary["text"],
             summary_source=summary["source"],
@@ -262,8 +280,9 @@ class SessionIndexEntry:
 
     @property
     def shown(self) -> str:
-        """What a list calls the session: its title, else what it is about; "" when new."""
-        said = (self.title, self.summary, self.last_user, self.preview)
+        """What a list calls the session: its title, else what it is about, else what was
+        said first in it; "" when new."""
+        said = (self.title, self.summary, self.preview)
         return next((text for text in said if text.strip()), "")
 
     @classmethod
@@ -304,6 +323,7 @@ class SessionIndexEntry:
             "merged_into",
             "team",
             "migrated_from_version",
+            "creatures",
             "title",
             "summary",
             "summary_source",

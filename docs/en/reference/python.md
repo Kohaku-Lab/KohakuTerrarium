@@ -9,10 +9,9 @@ tags:
 
 # Python API
 
-The canonical reference for the public Python surface. Every signature
-on this page is verified against source by
-`tests/unit/test_docs_python_reference.py`; if a symbol here drifts
-from the code, CI fails.
+The reference for the public Python surface.
+`tests/unit/test_docs_python_reference.py` checks most names on this page, and
+their parameters, against the source.
 
 Everything you normally need is importable from the package root:
 
@@ -32,11 +31,13 @@ kt.EngineEvent, kt.EventKind, kt.EventFilter             # engine events
 kt.ConnectionResult, kt.DisconnectionResult              # topology results
 kt.errors         # typed exception hierarchy
 kt.validate       # pre-flight validation helpers
-kt.packages       # package install / resolve facade (subpackage)
+kt.ContextSnapshot                                       # a copy of a conversation
+kt.__version__    # the version of KT
 ```
 
-`kt.compose` and `kt.testing` are imported as subpackages
-(`from kohakuterrarium.compose import agent, factory, pure`,
+`compose`, `packages`, `browser` and `testing` are subpackages that you import yourself
+(`from kohakuterrarium import packages`,
+`from kohakuterrarium.compose import agent, factory, pure`,
 `from kohakuterrarium.testing.llm import ScriptedLLM`).
 
 Narrative walkthroughs: [programmatic usage](../guides/programmatic-usage.md),
@@ -58,25 +59,36 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 - Configuration:
   - `ConfigError(KTError, ValueError)`: invalid agent / terrarium config content.
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`: config path or `@pkg` ref not found.
+  - `ClosedPathError(ConfigError, PermissionError)`: the config, or a file it names, lies in a folder closed to creatures.
 - Packages:
-  - `PackageError(KTError)`: base for package-system errors.
+  - `PackageError(KTError, RuntimeError)`: base for package-system errors.
   - `PackageRefError(PackageError, ValueError)`: malformed `@` reference.
   - `PackageNotInstalledError(PackageError, FileNotFoundError)`: `@<pkg>/...` names an uninstalled package.
   - `PackagePathNotFoundError(PackageError, FileNotFoundError)`: package exists, sub-path doesn't.
 - LLM:
   - `LLMError(KTError)`: provider construction or call failure.
   - `LLMNotConfiguredError(LLMError, ValueError)`: no usable LLM resolves (missing key, unknown profile).
-  - `UnusableResponseError(LLMError)`: the provider declined the request, or finished a response the turn cannot use (schema never matched, or no answer within the output limit); carries `reason`, `category` and `keep_text`.
+  - `ProviderMissingError(LLMNotConfiguredError)`: the model names a provider that is not set up.
+  - `UnusableResponseError(LLMError)`: the provider declined the request, or finished a response the turn cannot use (schema never matched, or no answer within the output limit); carries `reason`, `category`, `declined` and `keep_text`.
+  - `ResponseStreamError(LLMError)`: a response failed or ended without a confirmed end; `code` is `response_unconfirmed`, `response_failed` or `response_incomplete`.
+  - `ForeignAnswerError(LLMError)`: what answered at the address is not a model's service; carries `address`, `body` and `status_code`.
+  - `MediaReferenceError(LLMError)`: a picture or file that the request needs cannot be read.
 - Sessions:
   - `SessionError(KTError)`: persistence / resume failure.
   - `SessionNotResumableError(SessionError, ValueError)`: file exists but cannot be resumed.
   - `SessionNotFoundError(SessionError, NotFoundError, FileNotFoundError)`: named session doesn't exist.
+  - `SessionDamagedError(SessionNotResumableError, ConflictError)`: the file is damaged; `damage` is `repairable` when a resume can recover something, else `unreadable`.
+  - `SessionLockedError(SessionError, ConflictError, RuntimeError)`: another writer has the file open; `holder_pid` when it is known.
+  - `GraphManifestError(SessionNotResumableError)`: the saved graph cannot be used. Below it are `GraphManifestVersionError` and `GraphManifestPersistenceError`.
 - Turn execution:
   - `TurnError(KTError)`: a turn failed (provider error, unrecoverable tool crash).
   - `TurnTimeoutError(TurnError, TimeoutError)`: turn exceeded its `timeout=` budget and was cancelled.
   - `FlowStoppedError(TurnError)`: a person stopped a creature that was a step of a [pipeline](#compose), and with it the pipeline.
   - `NotDoneError(TurnError)`: `.until()` used up its rounds; `last` is the last output.
   - `AgentNotRunningError(KTError, RuntimeError)`: operation needed a started agent.
+  - `ShutdownIncompleteError(KTError, TimeoutError)`: `stop` returned before every task had settled; `report` is the `ShutdownReport`.
+  - `ConversationSealedError(KTError, RuntimeError)`: something wrote to the conversation after such a stop.
+  - `HistoryMutationConflictError(ConflictError)`: an edit, a regenerate or a change of branch cannot run now, for example during a turn; carries `code` and `data`.
 - MCP:
   - `MCPError(KTError)`: base for MCP server entry and connection failures.
   - `MCPConfigError(MCPError, ConfigError)`: invalid entry (unknown transport, unset `${VAR}`).
@@ -85,9 +97,22 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
   - `MCPTimeoutError(MCPConnectionError, TimeoutError)`: handshake did not finish within `connect_timeout`.
 - Request-shaped (used by the studio tier; the HTTP adapter maps them
   to status codes): `NotFoundError(KTError, KeyError)`,
-  `InvalidRequestError(KTError, ValueError)`, `ConflictError(KTError)`.
+  `InvalidRequestError(KTError, ValueError)`, `ConflictError(KTError)`. More precise ones:
+  `ArtifactDeletedError(NotFoundError)`, `ChannelRenameError(ConflictError)` and
+  `WorkspaceMoveError(ConflictError)` with `code`, `WorkspaceFileError(KTError)` with
+  `code`, `ProjectsFileError(KTError, RuntimeError)`, and
+  `UnansweredError(KTError, ConnectionError)` when a machine gave no answer (`machine`, `code`).
 - Plugins: `PluginToolConflictError(ConflictError, ValueError)`: a plugin
   contributed a tool whose name is already registered.
+- External creatures (a creature that another program runs): `ExternalCreatureError(KTError)`;
+  below it `ExternalCreatureUnsupportedError` (it cannot do this),
+  `ExternalBackendBindingError(ExternalCreatureError, LLMNotConfiguredError)` (its
+  provider was used as a model for another creature) and `ModelSelectionRestrictedError`
+  (it does not allow this model).
+- Output: `RendererUnavailable(KTError, RuntimeError)`: no attached output can draw the
+  renderer that was asked for.
+- `PluginBlockError`, which a plugin raises to refuse a call, is in
+  `kohakuterrarium.modules.plugin`.
 
 **Strict by default.** Programmatic constructors (`Agent.build`,
 `Agent.from_path`, `Terrarium.add_creature`, `Terrarium.apply_recipe`)
@@ -129,6 +154,9 @@ Construction:
     suppressed), `"headless"` (input suppressed AND default output
     silenced; the batch default). Explicit `input_module` /
     `output_module` win over `io`.
+  - `pwd`: the folder the creature works in; without one the folder of the
+    process. When it does not exist the creature starts all the same, and a
+    `MissingFolderWarning` names the folder.
   - `tools` / `plugins` / `subagents`: instances registered before
     the system prompt aggregates (`kt.tool` adapters, `BasePlugin`
     objects, `SubAgentConfig`s).
@@ -145,33 +173,54 @@ Lifecycle:
 - `await agent.run_forever()`: the autonomous main loop
   (input module + triggers drive the agent until the input exits).
   This is what `kt run` does; one-shot scripts use `run` instead.
+- `await agent.stop(*, grace=None, force=False) -> ShutdownReport`: without `grace` it
+  waits until everything has ended. With `grace` (seconds) it cancels what still runs
+  then, and with `force=True` at once. It raises `ShutdownIncompleteError` when it had
+  to force something or something did not end.
 - `agent.interrupt()`: cancel the active turn (non-blocking). With
   `send_now=True` the user's next message tells the model which requests that
   cut off, so that it returns to them.
+- `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`: the same, and wait
+  until the turn has ended.
+- `agent.pause()` / `agent.resume()`, read with `agent.paused`: a paused agent starts no
+  turn; what arrives waits in the queue.
 
 Turn drivers (see [Turn results & events](#turn-results--events)):
 
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`:
-  `commands=True` reads text that starts with `/` as a slash command.
+  `commands=True` reads text that starts with `/` as a slash command. A command
+  that needs no turn gives an empty result.
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, source="programmatic", raise_on_error=True) -> TurnResult`:
+  the turn, and every later turn that its background work brings back.
+  `await agent.wait_until_settled(...)` waits without sending anything, and
+  `agent.settled` says whether nothing is left.
+- `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`: a turn from a `TriggerEvent`.
 
-Runtime extension (each refreshes the live system prompt):
+Runtime extension (the model knows of each from its next request on):
 
 - `agent.add_tool(tool, origin=None)`: registry + executor + prompt in one call; idempotent on `tool_name` (a re-add replaces the tool and its origin). `origin` is a `ToolOrigin` and defaults to `runtime`.
 - `agent.set_tool_enabled(name, enabled) -> bool`: turn a tool off or on for this agent (hidden from the model, refused when called, saved with the session); returns whether the state changed. An unregistered name raises `NotFoundError`. Read with `agent.is_tool_enabled(name)` and `agent.disabled_tools`.
 - `await agent.add_plugin(plugin, *, enabled=True)`: fires the plugin's `on_load` even when added after `start()`.
 - `agent.add_subagent(config)`: register a `SubAgentConfig`; the model can call it from the next turn. A config of the same name is replaced.
 - `agent.remove_subagent(name) -> bool`: withdraw a sub-agent; its running jobs finish. Returns whether it was registered.
-- `agent.refresh_system_prompt()`: recompute the aggregated prompt by hand.
+- `await agent.add_trigger(trigger, trigger_id=None) -> str` / `await agent.remove_trigger(id_or_trigger) -> bool`: add and start a trigger, or stop and remove it.
+- `agent.set_system_prompt_section(owner, content)`: a part of the prompt that `owner` manages; empty `content` removes it. `agent.update_system_prompt(content, replace=False)` adds to the prompt, or stands instead of all of it.
+- `agent.add_slip(text, *, source, key=None, in_summary=False, meta=None, lasting=False, any_branch=False) -> str`: give the model a text with its next request that the user does not see in the conversation; `agent.withdraw_slip(id)` takes it back while it waits.
+- `agent.refresh_system_prompt()`: compose the prompt from what holds now. Once a request has carried the prompt, the model reads the difference beside its newest message, and the prompt itself changes with the next compaction.
+- `agent.get_system_prompt() -> str`: the prompt that holds now. `agent.prompt_changes() -> list[str]` names the parts that the sent prompt does not have yet.
 
 Other runtime controls:
 
 - `agent.post_event(event) -> asyncio.Future | None`: queue a `TriggerEvent` at once, from any task of the agent's loop. The future ends with the turn that took the event; `None` when the agent takes no more events.
 - `agent.waiting_events -> list[dict]`: what waits for the running (or paused) agent, oldest first: `id`, `kind`, `from`, `channel`, `preview`, `editable`.
-- `await agent.inject_input(content, source="programmatic") -> bool`: push input without consuming output.
+- `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`: push input without consuming output. `False` when the running turn takes it along instead of a turn of its own.
+- `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`: change or drop a message that still waits.
+- `await agent.regenerate_last_response(...)`, `await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`, `await agent.rewind_to(message_idx)`, `await agent.select_branch(turn_index=None, branch_id=None) -> int`: answer again on a new branch, change a message and rerun, drop what came after, go on from a recorded branch. They raise `HistoryMutationConflictError` while the agent is busy.
+- `await agent.conversation_records() -> list[ConversationRecord]`: what happened on the current branch, oldest first ([fields](plugin-hooks.md#what-a-plugin-can-ask-of-its-creature)).
 - `agent.turn_input_ids -> tuple[str, ...]`: pending ids of the fresh user inputs the running turn has claimed, oldest first; an input folded mid-turn is listed from the moment it is claimed, even if it turns out empty. `()` when no turn is running. Reruns (regenerate / edit) and inputs without a string id are left out.
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
-- `agent.attach_session_store(store)`: wire a `SessionStore` sink.
+- `agent.attach_session_store(store, *, capture_activity=True)`: wire a `SessionStore` sink.
 - `agent.set_output_handler(handler, replace_default=False)`
 - Properties: `is_running`, `tools`, `subagents`, `conversation_history`.
 
@@ -260,7 +309,8 @@ the package root). The typed observation surface returned / yielded by
 
 - `TurnResult`: outcome of one full turn:
   - `status: str`: `"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
-    `"stopped"` (a plugin ended the turn; `error` says why).
+    `"stopped"` (a plugin ended the turn; `error` says why) | `"rejected"` (the turn
+    never ran: the agent is stopped or paused).
   - `ok: bool`: property, `status == "ok"`.
   - `text: str`: concatenated assistant text.
   - `error: str | None`: failure detail when status != ok.
@@ -268,6 +318,10 @@ the package root). The typed observation surface returned / yielded by
   - `activities: list[Activity]`: every non-text event of the turn.
   - `usage: dict | None`: token usage when the provider reported it.
   - `duration_s: float`
+  - `error_details: dict`: what is known of a failure besides `error`. `refusal` is what the
+    model's service said no to: its `kind` (`key`, `credit`, `model`, `context` ...) and what it `said`.
+  - `interrupted_by_user: bool`: whether a person interrupted the turn.
+  - `correlation_id: str | None`: which event this turn answered.
 - `TextChunk`: `text: str`; one streamed piece of assistant text.
 - `Activity`: `kind: str`, `detail: str`, `metadata: dict`; a
   non-text event (`tool_start`, `tool_done`, `tool_error`,
@@ -284,16 +338,17 @@ the package root). The typed observation surface returned / yielded by
 
 Semantics worth knowing:
 
-- `run` raises `TurnError` / `TurnTimeoutError` by default (a `"stopped"` turn is
-  returned, not raised); pass
-  `raise_on_error=False` to always get the `TurnResult` and branch on
-  `result.status` yourself.
+- `run` raises `TurnTimeoutError` for `"timeout"` and `TurnError` for `"error"`; the
+  other results are returned. Pass `raise_on_error=False` to always get the
+  `TurnResult` and branch on `result.status` yourself.
 - `timeout=` actually **interrupts** the turn (the controller loop is
-  cancelled and unwound); it does not abandon a still-burning turn.
-  Time spent on a question somebody can answer does not count.
+  cancelled and unwound); it does not abandon a still-burning turn. It counts
+  from the call, the wait behind a running turn included, and cleaning up may take
+  up to ten seconds more. Time spent on a question somebody can answer does not count.
 - `run_stream` never raises mid-iteration: errors surface as
   `Activity(kind="processing_error")` and in the final
-  `TurnEnded(result)`.
+  `TurnEnded(result)`. To leave the loop early, wrap the stream in
+  `contextlib.aclosing`, so that the turn is interrupted at once.
 
 ```python
 async for ev in agent.run_stream("Refactor utils.py"):
@@ -317,19 +372,29 @@ graph.
 
 Construction:
 
-- `Terrarium(*, pwd=None, session_dir=None, data_dir=None)`: bare engine.
-  `data_dir` is where plugins of its creatures keep files that outlive a
-  session; without it they use the config directory.
-  `session_dir` turns on **autosession**: every new graph automatically
-  gets a `<session_dir>/<graph_id>.kohakutr` store (merge / split
-  children land there too).
+- `Terrarium(*, pwd=None, session_dir=None, drive_config=None, drive_registrations=None, drive_store=None, host_resources=True, data_dir=None, limits=None, served=False)`: bare engine.
+  - `session_dir` turns on **autosession**: every new graph gets a
+    `.kohakutr` file there. A creature added alone names it after its id
+    (`<creature_id>.kohakutr`); the graph of a recipe, and what a merge or a split
+    makes, after the graph (`<graph_id>.kohakutr`).
+  - `data_dir`: where plugins of its creatures keep files that outlive a
+    session; without it they use the config directory.
+  - `drive_config`, `drive_registrations`, `drive_store`: see
+    [Programmatic Drives](../guides/programmatic-drive.md). `from_recipe`, `resume` and
+    `with_creature` take them too.
+  - `host_resources=False`: its creatures may not use what belongs to the whole computer,
+    such as the installed browser ([Host-wide resources](../guides/ui-extensions.md#host-wide-resources)).
+  - `limits`: a `kohakuterrarium.utils.limits.Limits`, what an account may do. `None`: no limits.
+  - `served=True`: somebody sees what creatures ask, so a question waits for its answer.
 - `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`:
   engine with a recipe applied (`TerrariumConfig` or YAML path / `@pkg` ref);
   the arguments are those of `apply_recipe`.
-- `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`:
+- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None) -> Terrarium`:
   fresh engine + adopt a saved session (`SessionStore` or path;
-  `llm` is a selector string override). `io` as in `add_creature`; the
-  default leaves out the saved config's input.
+  `llm` is a selector string or a provider). `io` as in `add_creature`; the
+  default leaves out the saved config's input. `workspace_overrides` gives single
+  creatures another folder and does not go with `pwd` ([Sessions](../guides/sessions.md#cli-resume)).
+  `missing_images` is `"warn"`, `"ignore"` or `"error"` for pictures whose files are gone.
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`:
   engine + one creature in one call; `io` as in `add_creature`.
 - `async with Terrarium() as engine: ...`: `__aexit__` calls `shutdown()`.
@@ -340,7 +405,8 @@ Creature CRUD:
   - `config`: path / `@pkg/...` ref, `AgentConfig`, `CreatureConfig`,
     or a pre-built `Creature` (build-time kwargs raise on a pre-built one).
   - `session`: persistence control: a path mints a store at exactly
-    that file; `True` mints in the default session dir; `False`
+    that file; `True` mints in the default session dir
+    (`session_dir`, else `KT_SESSION_DIR`, else `sessions` in the config directory); `False`
     disables persistence even under autosession; a `SessionStore`
     attaches as-is; `None` (default) follows the engine (autosession /
     graph's existing store / nothing).
@@ -356,9 +422,9 @@ Creature CRUD:
     output that prints on the terminal: what `Studio` and the servers use.
   - `llm` / `strict` / `tools` / `plugins`: same contract as `Agent.build`.
   - `name`: spawn-time display-name override.
-- `await engine.remove_creature(creature, *, subtree=False)`: stop + remove; may
-  auto-split the graph. Its children and channels go to its creator;
-  `subtree=True` removes everything below it too.
+- `await engine.remove_creature(creature, *, split=True, subtree=False)`: stop + remove; may
+  auto-split the graph (`split=False` keeps it one). Its children and channels go to its
+  creator; `subtree=True` removes everything below it too.
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`:
   change how many creatures may live below it (`limit`), or below each one of its
   whole line (`first`, `ratio`). `"unlimited"` removes a limit, `"default"` clears
@@ -373,6 +439,7 @@ listener receives every send):
 - `await engine.update_channel(graph, name, *, description=None, closed=None) -> ChannelInfo`:
   `None` keeps a field. Into a closed channel only its creator's side and
   privileged creatures add members.
+- `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`: may auto-split.
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`:
   cross-graph connect auto-merges (environments union, session stores merge).
@@ -390,17 +457,19 @@ listener receives every send):
 
 Recipes and resume-into:
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`:
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`:
   `io` is `"config"` (each creature's declared input runs, except one that
   reads the terminal), `"none"`, `"hosted"` or `"headless"`, as in `add_creature`.
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph.
-- `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`:
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`:
   resume a saved session into this running engine; returns the
   `graph_id`. Saved ids are kept unless a live creature or graph has them;
   see [Ids after resuming](../guides/sessions.md#ids-after-resuming).
 - `await engine.attach_session(graph, store)`: attach a
   `SessionStore` (or mint one at a path) to a graph.
+- `engine.successor_of(graph_id) -> str | None`: the running graph that a merged one is part of now.
+- `await engine.checkpoint_graph(graph) -> bool`: save the graph as it is now.
 
 Lifecycle and output wiring:
 
@@ -414,6 +483,8 @@ Lifecycle and output wiring:
   engine minted, terminate subscribers; idempotent.
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`
 - `engine.list_output_wiring(creature) -> list[dict]`
+- `engine.set_limits(limits)` / `engine.set_host_resources(allowed)`: change what the constructor set.
+- `engine.drives`: its [Drive runtime](../guides/programmatic-drive.md), or `None` when Drives are off.
 - `await engine.wire_output_sink(creature, sink) -> str` / `await engine.unwire_output_sink(creature, sink_id) -> bool`
 
 Observability:
@@ -435,8 +506,13 @@ The engine bus carries **structure** events only; per-creature content
 
 - `EventKind` (`str` enum): `CHANNEL_MESSAGE`, `TOPOLOGY_CHANGED`,
   `SESSION_KIND_CHANGED`, `CREATURE_ADDED`, `CREATURE_STARTED`,
-  `CREATURE_STOPPED`, `OUTPUT_WIRE_ADDED`, `OUTPUT_WIRE_REMOVED`,
-  `PARENT_LINK_CHANGED`.
+  `CREATURE_STOPPED`, `CREATURE_TURN` (a turn began or ended; `payload` has
+  `is_processing` and `turn`), `OUTPUT_WIRE_ADDED`, `OUTPUT_WIRE_REMOVED`,
+  `PARENT_LINK_CHANGED`; for Drives `DRIVE_CREATED`, `DRIVE_UPDATED`, `DRIVE_ASSIGNED`, `DRIVE_UNASSIGNED`,
+  `DRIVE_STATUS_CHANGED`, `DRIVE_PROPOSAL_PENDING`, `DRIVE_PROGRESS`, `DRIVE_READY`,
+  `DRIVE_DELIVERY_ADMITTED`, `DRIVE_DELIVERY_ACKNOWLEDGED`, `DRIVE_DELIVERY_RETRYING`,
+  `DRIVE_DELIVERY_DEAD_LETTERED`, `DRIVE_REGISTRATION_CHANGED`,
+  `DRIVE_RUNTIME_RECONFIGURE_REQUIRED`, `DRIVE_ORPHANED`, `DRIVE_RETIRED`.
 - `EngineEvent`: `kind`, `creature_id`, `graph_id`, `channel`,
   `payload: dict`, `ts: float`.
 - `EventFilter(kinds=None, creature_ids=None, graph_ids=None, channels=None)`:
@@ -490,14 +566,18 @@ Turn drivers (delegate to the underlying `Agent`):
           ...
   ```
 
-- `await creature.chat(message) -> AsyncIterator[str]`: text-only
-  sugar (inject + drain); prefer `run` / `run_stream` in new code.
+- `creature.chat(message) -> AsyncIterator[str]`: text only (`async for piece in
+  creature.chat("...")`); prefer `run` / `run_stream` in new code.
+- `await creature.inject_event(event, *, correlation_id=None, timeout=None, raise_on_error=False) -> TurnResult`:
+  a turn from a `TriggerEvent`; `creature.withdraw_event(correlation_id) -> bool`
+  takes it back while its turn has not begun.
 - `await creature.inject_input(message, *, source="chat")`: push
   input without consuming output.
 
 Lifecycle / introspection:
 
 - `await creature.start()` / `await creature.stop()`: idempotent.
+- `creature.pause()` / `creature.resume()`: those of its agent.
 - `creature.get_status() -> dict`: model, provider, session_id,
   tools, subagents, pwd, channels, privilege.
 - `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`:
@@ -523,15 +603,15 @@ bumps `last_active` or flips `status`. Context-manager friendly.
 - `reader.events(agent=None) -> list[dict]`: the append-only event
   log; `None` concatenates every agent's events.
 - `reader.conversation(agent=None) -> list[dict]`: the final
-  conversation snapshot (OpenAI message dicts).
+  conversation snapshot (OpenAI message dicts); `None` is the first agent's.
 - `reader.channel_messages(channel) -> list[dict]`: one terrarium
   channel's history.
 - `reader.turns(agent=None) -> list[TurnView]`: live-branch turns
   reassembled from the event log. `TurnView`: `index`, `user_text`,
   `assistant_text`, `tool_calls: list[dict]`, `source`, `ts`.
 - `reader.search(query, *, mode="fts", k=10, agent=None) -> list[SearchResult]`:
-  full-text (or vector, if indexed) search; un-indexed sessions
-  return no hits.
+  `mode` is `"fts"` (words), `"semantic"` (vectors, when they were built),
+  `"hybrid"` (both) or `"auto"`; a session without an index returns no hits.
 - `reader.index() -> int`: build the FTS index for `search` ad hoc.
 - `reader.close()`: or use `with SessionReader(...) as r:`.
 
@@ -553,9 +633,9 @@ Persistence is an engine feature, with no manual `SessionStore` +
 - `engine.add_creature(..., session="runs/x.kohakutr")`: per-creature
   store (path | `True` | `False` | `SessionStore` | `None`).
 - `engine.apply_recipe(..., session=...)`: one store for the recipe graph.
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`:
+- `await Terrarium.resume(store_or_path, ...)`:
   fresh engine from a saved session.
-- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None) -> str`:
+- `await engine.adopt_session(store_or_path, ...) -> str`:
   resume into a running engine.
 - `await engine.shutdown()` closes every store the engine minted
   (files no longer get stuck at `status: "running"`).
@@ -563,7 +643,10 @@ Persistence is an engine feature, with no manual `SessionStore` +
 `SessionStore` (module `kohakuterrarium.session.store`, re-exported at
 the root) remains the raw layer:
 
-- `SessionStore(path)`: open read-write.
+- `SessionStore(path, *, flush_every_n_events=None, flush_every_n_seconds=None, writer_lock=False, read_only=False)`:
+  open read-write. Several events go to disk together, after so many events or
+  seconds; `None` takes the usual numbers. `writer_lock=True` refuses a second writer
+  with `SessionLockedError`.
 - `SessionStore.open_readonly(path)`: `close()` never mutates meta;
   use for every listing / preview consumer.
 - `store.close(update_status=True)`: idempotent; `update_status=True`
@@ -589,8 +672,12 @@ Install lifecycle:
   marketplace; git URLs and local paths fall through.
 - `install_package(source, editable=False, name_override=None, ref=None, *, deps="auto") -> str`:
   git URL or local directory.
-- `update_package(name, *, deps="auto") -> str`: `git pull --ff-only`
-  in place; refuses pinned installs.
+- `update_package(name, *, deps="auto") -> str`: a package from the marketplace
+  installed without a version gets the newest one; a plain git clone is
+  fast-forwarded. A package pinned to a version, an editable one and one that is no
+  git clone are refused.
+- `untried_note(name) -> str | None`: the sentence to show when the installed version
+  was not tried with this KT.
 - `uninstall_package(name) -> bool`
 
 `deps` is the Python-dependency policy: `"auto"` installs the
@@ -610,7 +697,8 @@ Reference resolution and layout:
 Manifest-slot resolvers: `resolve_package_tool`, `resolve_package_io`,
 `resolve_package_trigger`, `resolve_package_command`,
 `resolve_package_user_command`, `resolve_package_prompt`,
-`resolve_package_skills`, `get_package_framework_hints`.
+`resolve_package_skills`, `get_package_framework_hints`,
+`resolve_package_drive_registration`, `list_package_drive_registrations`.
 
 Typed errors re-exported: `PackageError`, `PackageRefError`,
 `PackageNotInstalledError`, `PackagePathNotFoundError`.
@@ -718,13 +806,14 @@ Agent wrappers:
   persistent agent (conversation accumulates across calls); async
   context manager. `config` is an `AgentConfig`, a path, or an
   `@pkg/...` ref; `llm` follows the standard selector grammar. `io` is
-  that of `Agent.build`, with `"none"` as default: a piece of a pipeline
+  that of `add_creature`, with `"none"` as default: a piece of a pipeline
   does not read the keyboard. With
   `engine=None` a private `Terrarium` is created and torn down with the
   runnable; pass a shared engine to amortize startup (closing then only
   removes the creature).
 - `factory(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentFactory`:
   ephemeral. A fresh agent per call, destroyed after.
+  Both also take the `drive_*` arguments of `Terrarium` for the private engine.
 - `step(creature) -> ResidentStep`: a creature of a terrarium. It is not
   closed, and keeps its conversation and session.
 - `.returns(kind, *, tries=3)`, on these three and on a sequence that ends with
@@ -746,7 +835,8 @@ Operators (all return a `BaseRunnable`):
 - `a | b`: fallback; on exception run `b` with the original input.
   When the fallback also fails, the primary's exception is chained as
   `__cause__`.
-- `a * N`: retry up to `N` attempts (immediate).
+- `a * N`: retry up to `N` attempts (immediate). `FlowStoppedError` passes through
+  `|` and `*`: what a person stopped is not tried again.
 - `.retry(max_attempts, *, backoff=0.0, max_backoff=30.0)`: retry
   with exponential backoff (sleep doubles per attempt, capped).
 - `.iterate(initial_input)`: async iterator feeding output back as
@@ -798,11 +888,16 @@ on the first problem; `kt doctor` is the CLI wrapper.
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`:
   full dry-run build (`strict=True`, headless IO, never started).
   `ValidationReport`: `name`, `config_path`, `model_identifier`,
-  `tools`, `plugins`, `subagents`, `warnings` (sub-agent settings that mean
-  nothing).
+  `tools`, `plugins`, `subagents`, `warnings` (what the config says and KT
+  does not use).
+- `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`: the same
+  for the whole team of a recipe, wired as it would run. `TeamReport`: `name`,
+  `config_path`, `creatures` (a `ValidationReport` each), `channels`, `warnings`.
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`:
-  the only validator that touches the network. It makes one minimal
-  LLM round-trip and returns the reply text.
+  makes one minimal LLM round-trip and returns the reply text.
+- `await validate.answers(selector, *, timeout=20.0) -> str`: sends one short request and
+  returns the first text that comes back; faster than `ping`. These two are the ones
+  that touch the network.
 
 ```python
 import kohakuterrarium as kt
@@ -824,14 +919,21 @@ Module: `kohakuterrarium.testing`.
   **Prefer direct injection**: every construction entry point accepts
   the instance via `llm=`: `Agent.build(cfg, llm=ScriptedLLM([...]))`,
   `engine.add_creature(path, llm=...)`, `compose.agent(cfg, llm=...)`.
-  Assertion surface: `call_count`, `call_log`.
+  Assertion surface: `call_count`, `call_log`,
+  `last_messages`, `last_user_message`.
   `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`.
-- `OutputRecorder` (`testing.output`): captures `chunks`, `writes`,
-  `activities`, `all_text`.
-- `EventRecorder` (`testing.events`): `record`, `of_type`,
-  `of_source`, `types_in_order`, `count`, `clear`, `assert_order`, `assert_before`.
+- `OutputRecorder` (`testing.output`): captures `writes` (whole texts), `streams`
+  (streamed pieces) and `activities`; `all_text` and `stream_text` join them.
+  `reset()` / `clear_all()`, `assert_text_contains(...)`, `assert_no_text()`,
+  `assert_activity_count(...)`.
+- `EventRecorder` (`testing.events`): `record`, `events`, `of_type`,
+  `of_source`, `types_in_order`, `sources_in_order`, `count`, `clear`, `assert_order`, `assert_before`.
 - `TestAgentBuilder` (`testing.agent`): fluent harness for unit-style
-  agent tests (`with_llm_script`, `with_builtin_tools`, `build()`).
+  agent tests (`with_llm_script`, `with_llm`, `with_builtin_tools`, `with_tool`,
+  `with_system_prompt`, `with_session`, `with_output`, `with_named_output`,
+  `with_ephemeral`, `build()`). `TestTerrariumBuilder` does the same for an engine.
+- `install_llm_seam`, `real_llm_providers`, `LLM_FACTORY_TARGETS`, `RealProviderBlocked`:
+  put `ScriptedLLM` in place of every provider of a test run.
 
 The monkeypatch seam at `bootstrap.llm.create_llm_provider` +
 `bootstrap.agent_init.create_llm_provider` remains only for paths where

@@ -51,6 +51,7 @@ function forgetTab(chat, tab) {
   chat._historyRequestSeqByTab[tab] = (chat._historyRequestSeqByTab[tab] || 0) + 1
   chat._historyMutationSeqByTab[tab] = (chat._historyMutationSeqByTab[tab] || 0) + 1
   for (const field of TAB_BUCKETS) delete chat[field][tab]
+  delete chat.composerFilesByTab?.[tab]
   if (chat.tabs.includes(tab)) chat.messagesByTab[tab] = []
   else delete chat.messagesByTab[tab]
   chat._rebuildMessageIndexes(tab)

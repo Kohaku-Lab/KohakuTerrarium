@@ -5,21 +5,22 @@ from typing import Any
 from kohakuterrarium.core.config.check.notes import CREATURE_KEYS, slips
 
 _RECIPE_KEYS = frozenset({"name", "creatures", "channels", "root", "max_creatures"})
-_MEMBER_KEYS = frozenset(
-    {"channels", "output_log", "output_log_size", "privileged", "config"}
-)
+_LOG_KEYS = frozenset({"output_log", "output_log_size"})
+_MEMBER_KEYS = _LOG_KEYS | {"channels", "privileged", "config"}
 _CHANNEL_KEYS = frozenset({"type", "description"})
 
 
-def _member_notes(place: str, entry: Any) -> list[str]:
-    """Slips in the keys that only a member of a recipe has."""
+def _member_notes(
+    place: str, entry: Any, known: frozenset[str] = _MEMBER_KEYS
+) -> list[str]:
+    """Slips in the keys that only a member of a recipe, or its root, has."""
     if not isinstance(entry, dict):
         return []
-    own = {key: entry[key] for key in entry if key not in CREATURE_KEYS}
+    own = [key for key in entry if key not in CREATURE_KEYS]
     notes = [
         note
         for key in own
-        for note in slips(place, {key: None}, _MEMBER_KEYS)
+        for note in slips(place, {key: None}, known)
         # A slip of a key every creature has is told when the creature is built.
         if not list(slips(place, {key: None}, CREATURE_KEYS))
     ]
@@ -44,6 +45,10 @@ def recipe_notes(raw: Any) -> list[str]:
     for i, entry in enumerate(listed if isinstance(listed, list) else ()):
         name = entry.get("name") if isinstance(entry, dict) else None
         notes += _member_notes(f"creatures.{name or i}", entry)
+    root = recipe.get("root")
+    notes += _member_notes("root", root, _LOG_KEYS)
+    if isinstance(root, dict) and root.get("name", "root") != "root":
+        notes.append("`root.name` has no effect: the root is always called `root`")
     channels = recipe.get("channels")
     for name, channel in channels.items() if isinstance(channels, dict) else ():
         notes += slips(f"channels.{name}", channel, _CHANNEL_KEYS)

@@ -15,6 +15,7 @@ from kohakuterrarium.core.agent.mcp import (
     register_tools_for_servers,
 )
 from kohakuterrarium.core.agent.mcp_start import McpStart
+from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.compact.manager import (
     CompactConfig,
@@ -68,6 +69,7 @@ class AgentStartupMixin:
         self._wire_completion_callbacks()
 
         self._running = True
+        self.ended_itself = False
         self._paused = False
         self._stopped = False
         self._shutdown_event.clear()
@@ -101,6 +103,7 @@ class AgentStartupMixin:
         if self._termination_checker:
             self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)
             self._termination_checker.start()
+            self._watch_idle()
 
         self._loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)
 
@@ -177,6 +180,8 @@ class AgentStartupMixin:
             }
             if extra:
                 meta.update(extra)
+            if activity_type == "token_update" and self._termination_checker:
+                self._termination_checker.count_job_tokens(sa_job_id, meta)
             self.output_router.notify_activity(
                 f"subagent_{activity_type}",
                 f"[{sa_name}] [{tool_name}] {detail}",
@@ -184,6 +189,7 @@ class AgentStartupMixin:
             )
 
         self.subagent_manager._on_tool_activity = _on_sa_tool_activity
+        self.subagent_manager.on_note = lambda note: tell_note(self.output_router, note)
 
     def _inject_mcp_tools_into_prompt(self) -> None:
         """Offer the connected servers: their meta-tools and the prompt section."""

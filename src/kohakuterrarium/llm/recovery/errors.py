@@ -5,6 +5,7 @@ Share retry policy, error classification, backoff, and overflow reduction.
 
 import asyncio
 import random
+import re
 import time
 from dataclasses import dataclass, field
 from email.utils import mktime_tz, parsedate_tz
@@ -12,6 +13,7 @@ from enum import Enum
 from typing import Any
 
 from kohakuterrarium.errors import (
+    ForeignAnswerError,
     LLMNotConfiguredError,
     MediaReferenceError,
     UnusableResponseError,
@@ -19,6 +21,12 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_SAID_CHARS = 300
+_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_HIDDEN = re.compile(r"<(script|style)\b.*?</\1>", re.IGNORECASE | re.DOTALL)
+_TAG = re.compile(r"</?[A-Za-z!][^<>]*>")
+_CODE = re.compile(r"^Error code: \d{3}(?: - |$)")
 
 
 class ErrorClass(Enum):
@@ -86,6 +94,28 @@ class RetryPolicy:
         return cls(**kwargs)
 
 
+# The account has nothing left to spend.
+NO_CREDIT = (
+    "insufficient_quota",
+    "insufficient_credit",
+    "insufficient credit",
+    "insufficient_balance",
+    "insufficient balance",
+    "billing_hard_limit",
+    "billing_error",
+    "credit balance",
+    "credit_balance",
+    "requires more credits",
+    "payment required",
+)
+# An allowance is used up: it comes back later, or the user raises it.
+SPENT = (
+    "usage_limit",
+    "usage limit",
+    "spend_limit",
+    "spend limit",
+    "key limit exceeded",
+)
 _OVERFLOW_MARKERS = (
     "context_length_exceeded",
     "context length",
@@ -190,6 +220,8 @@ def classify_openai_error(exc: BaseException) -> ErrorClass:
     """Classify SDK and compatible-provider errors without exact class coupling."""
     if isinstance(exc, (LLMNotConfiguredError, MediaReferenceError)):
         return ErrorClass.USER_ERROR
+    if isinstance(exc, ForeignAnswerError) and exc.status_code is None:
+        return ErrorClass.USER_ERROR
     if isinstance(exc, UnusableResponseError):
         return ErrorClass.OVERFLOW if exc.context_overflow else ErrorClass.USER_ERROR
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
@@ -222,6 +254,8 @@ def classify_openai_error(exc: BaseException) -> ErrorClass:
         message, _CONTENT_MARKERS
     ):
         return ErrorClass.CONTENT
+    if _contains_any(f"{code} {message}", (*NO_CREDIT, *SPENT)):
+        return ErrorClass.USER_ERROR
     if (
         status == 429
         or _contains_any(code, _RATE_LIMIT_MARKERS)
@@ -261,6 +295,35 @@ def names_passing_fault(exc: BaseException) -> bool:
 def provider_error_text(exc: BaseException) -> str:
     """The provider's own refusal text, including a non-JSON response body."""
     return " ".join(_error_fragments(exc, error_payload(exc)))
+
+
+def own_words(exc: BaseException) -> str:
+    """What the service said, without the wrapping of a client library."""
+    payload = error_payload(exc)
+    body = getattr(exc, "body", None)
+    said = next(
+        (
+            value
+            for value in (
+                payload.get("message"),
+                payload.get("detail"),
+                payload.get("error"),
+                body,
+            )
+            if isinstance(value, str) and value.strip()
+        ),
+        "",
+    )
+    return said_words(said or str(exc))
+
+
+def said_words(said: str) -> str:
+    """``said`` in one line, without the wrapping of a client library or a web page."""
+    said = _CODE.sub("", said)
+    if title := _TITLE.search(said):
+        said = title[1]
+    said = " ".join(_TAG.sub(" ", _HIDDEN.sub(" ", said)).split())
+    return said if len(said) <= _SAID_CHARS else f"{said[: _SAID_CHARS - 1]}…"
 
 
 def _contains_any(text: str, needles: tuple[str, ...]) -> bool:
@@ -308,9 +371,9 @@ def _error_fragments(exc: BaseException, body: dict[str, Any]) -> list[str]:
     # Proxy rejections answer with HTML pages, which newer SDKs keep only in ``body``.
     if raw := _raw_body_text(exc):
         pieces.append(raw)
-    for key in ("message", "code", "type"):
+    for key in ("message", "detail", "error", "code", "type"):
         value = body.get(key)
-        if value:
+        if value and not isinstance(value, (dict, list)):
             pieces.append(str(value))
     return pieces
 

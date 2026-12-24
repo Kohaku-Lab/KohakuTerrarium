@@ -54,10 +54,16 @@ export function readLocalPref(key) {
   return value == null ? null : value
 }
 
+/** Keep `value` in this browser, `null` drops it; false when the browser has no room for it. */
 export function writeLocalPref(key, value) {
-  if (!hasLocalStorage()) return
-  if (value == null) localStorage.removeItem(key)
-  else localStorage.setItem(key, String(value))
+  if (!hasLocalStorage()) return false
+  try {
+    if (value == null) localStorage.removeItem(key)
+    else localStorage.setItem(key, String(value))
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function readLocalJsonPref(key, fallback) {
@@ -71,8 +77,7 @@ export function readLocalJsonPref(key, fallback) {
 }
 
 export function writeLocalJsonPref(key, value) {
-  if (value == null) writeLocalPref(key, null)
-  else writeLocalPref(key, JSON.stringify(value))
+  return writeLocalPref(key, value == null ? null : JSON.stringify(value))
 }
 
 function prefValuesEqual(a, b) {
@@ -142,6 +147,14 @@ async function flushPendingNow() {
   // in `pending` (flushPendingNow no-ops when in flight) — pick them
   // up now instead of waiting for the next user action.
   if (pending.size > 0) scheduleBackendFlush()
+}
+
+/** Send none of the values that are still on their way: they are for a server this page leaves. */
+export function dropUnsentPrefs() {
+  clearTimeout(saveTimer)
+  saveTimer = null
+  pending.clear()
+  firstPendingAt = 0
 }
 
 function flushOnHide() {
@@ -254,8 +267,9 @@ export async function getHybridPref(key, fallback = null, opts = {}) {
 
 export function setHybridPref(key, value, opts = {}) {
   const { json = false } = opts
-  if (json) writeLocalJsonPref(key, value)
-  else writeLocalPref(key, value)
+  const kept = json ? writeLocalJsonPref(key, value) : writeLocalPref(key, value)
+  // Without room for the new value the old one must not be read in its place.
+  if (!kept) writeLocalPref(key, null)
   if (backendWriteDisabled) {
     // Keep the in-memory cache coherent — it's the read fallback
     // when localStorage is unavailable.

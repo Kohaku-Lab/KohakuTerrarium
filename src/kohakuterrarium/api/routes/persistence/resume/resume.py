@@ -25,6 +25,7 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     who_returns,
     without_ended,
 )
+from kohakuterrarium.api.routes.persistence.resume.managers import opens_for_managers
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     record_before,
@@ -435,7 +436,7 @@ async def _resume_session(
     # A team that comes back by itself is not resumed again by who asks for it.
     async with one_team_at_a_time(service):
         with record_of(service).gathers():
-            return await _resume_team(
+            answer = await _resume_team(
                 session_name,
                 request,
                 req,
@@ -451,6 +452,10 @@ async def _resume_session(
                 by_itself,
                 left_out,
             )
+        # What the first members hear waited for the others.
+        if record_of(service).unheard:
+            await hear_again(service)
+        return answer
 
 
 async def _file_in_use(path: Path, session_dir: Path) -> Path:
@@ -620,6 +625,27 @@ def _without(
             images.get(sid) or req.image_repair_confirmation
         )
     return req.model_copy(update=changes)
+
+
+@opens_for_managers
+async def _open_for_manager(
+    service: TerrariumService, path: Path, node: str | None, work: WorkFolders
+) -> None:
+    """Resume a saved session on ``node``, or with its team where that was."""
+    session_dir = service.mirror.folder.parent
+    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    await when_open(
+        lambda: _resume_session(
+            normalize_session_stem(path),
+            object(),
+            ResumeRequest(on_node=node),
+            path,
+            session_dir,
+            lambda: service,
+            work,
+            service,
+        )
+    )
 
 
 @rejoins_teams

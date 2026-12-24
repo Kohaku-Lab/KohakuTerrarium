@@ -138,6 +138,11 @@ constrained to the versions the running release already ships. Pass
 `--no-deps` to skip them; a failed dependency install raises a
 `PackageError` instead of being downgraded to a warning.
 
+When a KT that brings its own Python comes with a newer one, it installs these
+libraries again at its first start, for every package that was not installed with
+`--no-deps`. Without a network it starts without them, says so, and tries again at the next start;
+`kt doctor` tries at once.
+
 ### Further manifest slots
 
 Beyond `tools`, `plugins`, and `llm_presets`, a package can contribute:
@@ -230,6 +235,22 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external` (or `none`) means the backend handles its own
   sign-in: KohakuTerrarium never asks for, stores or checks an API key for
   it, and `kt login <name>` only prints a notice.
+- An error may say what it is in an attribute `refusal`, a dict. The chat, the
+  terminal and the first run then show a heading and what helps, in the
+  language of the user:
+
+  ```python
+  error = LLMNotConfiguredError("my-program is not signed in")
+  error.refusal = {"kind": "sign_in", "command": "my-program login"}
+  raise error
+  ```
+
+  `kind` is `sign_in` (with the `command` to run in a terminal), `program` (it is
+  missing, too old or does not start), `credit`, `limit`, `model` or another
+  kind of `kohakuterrarium.utils.refusal.OF_A_MODEL`. `said` holds the
+  words of the service, `note` those of the package. An error without it is judged by
+  its `status_code` and its text. When a limit comes back is read from
+  `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}`.
 - Listing installed backend types reads the manifest. Requesting a model catalog
   loads the provider class and calls the optional async hook with its configured
   `LLMBackend`. It needs no chat instance. Return stable inference IDs and any
@@ -500,6 +521,7 @@ This lets a creature inside one package reference extensions declared in another
 - **`@my-pack/...` fails to resolve.** `kt list` to confirm the package is installed. For editable installs, check the `.link` file points at an existing directory.
 - **`kt update my-pack` says "skipped".** Editable and non-git packages can't be updated through `kt update`. Edit the source (editable) or reinstall (copy).
 - **`kt update` refuses with "installed at pinned version".** You asked for that exact version at install time. Run `kt install @my-pack@<newversion>`, or `kt install @my-pack` for the newest.
+- **"has no such repository, or it is private".** Check the address. For a private one, sign in to Git on the computer that runs KT, for example with `gh auth login`. In a terminal Git may ask for the login; for the page and the app it never waits for one.
 - **`kt update` refuses with "local modifications".** Something (often a Studio editor) changed files inside the installed package. Commit or discard them, or reinstall.
 - **`python_dependencies` didn't install.** Confirm `kt install` had permission to install packages in the current environment (use a virtualenv or `pip install --user`). In a launcher-managed install the dependencies go to `runtime/package-deps/<abi>` under the config directory when the interpreter's site-packages is read-only or part of a macOS app; make sure that config directory is writable. A package that needs a different version of a library the release ships fails with a `PackageError` naming the conflict.
 - **Package tool shadows a builtin.** An entry without `type: package` is the built-in tool. Add `type: package`, or rename your tool.

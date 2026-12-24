@@ -150,7 +150,7 @@ class PluginManager(
         ``by_hand`` is False where no user asked for it: a restored or an
         inherited selection.
         """
-        self._default_on.discard(name)
+        self._set_default_on(name, False)
         if name in self._disabled:
             self._disabled.discard(name)
             self._needs_load.add(name)
@@ -251,6 +251,7 @@ class PluginManager(
                     "description": getattr(p, "description", ""),
                     "schema": schema or {},
                     "options": values or {},
+                    "standing": p.standing() if hasattr(p, "standing") else "",
                 }
             )
         return out
@@ -304,14 +305,22 @@ class PluginManager(
 
     def collect_prompt_contributions(self, context: PluginContext) -> list[str]:
         """Collect runtime prompt prose in plugin priority order."""
+        return [text for _, text in self.named_prompt_contributions(context)]
+
+    def named_prompt_contributions(
+        self, context: PluginContext
+    ) -> list[tuple[str, str]]:
+        """Runtime prompt prose beside the name of its plugin, in priority order."""
         return self._collect_text("get_prompt_content", context)
 
     def collect_presentation_contributions(self, context: PluginContext) -> list[str]:
         """Collect ``## Presenting your answer`` parts in plugin priority order."""
-        return self._collect_text("presentation_contribution", context)
+        return [
+            text for _, text in self._collect_text("presentation_contribution", context)
+        ]
 
-    def _collect_text(self, hook: str, context: PluginContext) -> list[str]:
-        out: list[str] = []
+    def _collect_text(self, hook: str, context: PluginContext) -> list[tuple[str, str]]:
+        out: list[tuple[str, str]] = []
         for plugin in self._applicable_plugins():
             method = getattr(plugin, hook, None)
             if not callable(method):
@@ -327,7 +336,7 @@ class PluginManager(
                 )
                 continue
             if content:
-                out.append(content)
+                out.append((getattr(plugin, "name", "?"), content))
         return out
 
     def collect_commands(self) -> list[tuple[BasePlugin, dict[str, Any]]]:

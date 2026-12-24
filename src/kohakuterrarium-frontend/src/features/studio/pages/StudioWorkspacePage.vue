@@ -68,7 +68,7 @@
             </div>
             <div v-if="c.error" class="kt-text-caption text-coral mt-2 flex items-center gap-1">
               <div class="i-carbon-warning kt-text-micro" />
-              <span class="truncate">{{ c.error }}</span>
+              <span class="truncate">{{ inPageLanguage(c, "error") }}</span>
             </div>
           </div>
         </div>
@@ -94,7 +94,7 @@
               </div>
               <div class="kt-text-caption text-warm-500">({{ (ws.modulesByKind[kind] || []).length }})</div>
             </div>
-            <ul v-if="(ws.modulesByKind[kind] || []).length" class="flex flex-col gap-1">
+            <ul v-if="(ws.modulesByKind[kind] || []).length" class="list-none flex flex-col gap-1">
               <li v-for="m in ws.modulesByKind[kind]" :key="`${m.source}:${m.name}`">
                 <button class="w-full text-left px-2 py-1.5 rounded flex items-center gap-2" :class="isEditable(m) ? 'hover:bg-warm-100 dark:hover:bg-warm-800 cursor-pointer' : 'cursor-default opacity-80'" :title="isEditable(m) ? m.name : t('studio.dashboard.readOnlyModule', { source: sourceLabel(m) })" @click="isEditable(m) && openModule(kind, m.name)">
                   <div :class="[isEditable(m) ? 'i-carbon-document' : m.source && m.source.startsWith('package:') ? 'i-carbon-package' : 'i-carbon-document-attachment', 'text-warm-500 kt-text-body shrink-0']" />
@@ -130,6 +130,7 @@ import NewModuleDialog from "@/features/studio/dashboard/NewModuleDialog.vue"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { creatureAPI, manifestAPI } from "@/features/studio/api/api"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 

@@ -21,6 +21,7 @@ from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.windows import package
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
+from kohakuterrarium.computer.windows.screen import WindowsScreen
 from tests.helpers.fake_reader import serve_wheels, write_package, write_reader
 
 # Answers like the hand, without any window.
@@ -35,6 +36,8 @@ for line in sys.stdin:
         said["left"] = []
     if asked["op"] == "picture":
         said["data"] = "%s"
+    if asked["op"] == "view":
+        said |= {"number": 1, "data": None if asked["seen"] == 1 else "%s"}
     if asked["op"] == "words":
         word = {"text": "Save", "x": 7, "y": 8, "width": 30, "height": 9}
         said["words"] = [{**word, "parts": [word]}]
@@ -66,11 +69,14 @@ def place(tmp_path, monkeypatch, started, broken):
     here = SimpleNamespace(platform="win32", version_info=(3, 13))
     monkeypatch.setattr(reader_package, "sys", here)
 
+    monkeypatch.setattr(module, "runtime_there", lambda python: True)
     serve_wheels(monkeypatch, broken)
 
     async def start(folder: Path, environment):
         started.append((folder, environment))
-        return await HandConnection.start([sys.executable, "-c", HAND % PNG], folder)
+        return await HandConnection.start(
+            [sys.executable, "-c", HAND % (PNG, PNG)], folder
+        )
 
     return WindowsPlace(tmp_path / "windows", start)
 
@@ -100,6 +106,21 @@ async def test_without_the_reader_it_works_and_can_get_it(place, broken, missing
     assert await place.state() == PlaceState(READY) and place.features.words
 
 
+async def test_without_the_runtime_of_microsoft_it_works_and_says_where_it_is(
+    place, monkeypatch
+):
+    monkeypatch.setattr(module, "runtime_there", lambda python: False)
+    # the reader is what is missing first; the runtime alone would not help
+    assert (await place.state()).status == CAN_SET_UP
+    await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "runtime_missing")
+    assert state.detail.startswith("https://aka.ms/")
+    assert not place.features.words and state.detail in place.features.about
+    monkeypatch.setattr(module, "runtime_there", lambda python: True)
+    assert await place.state() == PlaceState(READY) and place.features.words
+
+
 async def test_the_driver_is_needed(place, broken):
     broken.add("cua_driver")
     with pytest.raises(PlaceUnavailableError):
@@ -115,7 +136,11 @@ async def test_it_is_not_there_elsewhere(place, monkeypatch):
     assert (state.status, state.reason) == (NOT_HERE, "not_windows")
 
 
-async def test_two_screens_of_a_desk_share_one_hand(place, started, tmp_path):
+@pytest.mark.parametrize("follows", [False, True])
+async def test_two_screens_of_a_desk_share_one_hand(
+    place, started, tmp_path, monkeypatch, follows
+):
+    monkeypatch.setattr(WindowsScreen, "follows", follows)
     desk = Desk("s", "painter", tmp_path)
     screen, viewer = await place.open(desk), await place.open(desk)
     assert len(started) == 1 and screen.size == (1600, 1000)

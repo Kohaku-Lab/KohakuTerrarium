@@ -9,6 +9,11 @@ The agent's output router calls into this module:
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_service_error,
+    said_subagent_error,
+)
+
 from kohakuterrarium.builtins.kt_ui.terminal import TEXT_PROFILE, TerminalUiRenderer
 from kohakuterrarium.builtins.terminal_attention import set_attention
 from kohakuterrarium.core.compact.shown import writer_words
@@ -325,7 +330,7 @@ class RichCLIOutput(BaseOutputModule):
 
         if activity_type == "subagent_tool_error":
             tool_name = metadata.get("tool", "") or name_from_label
-            error_text = metadata.get("detail", "") or ""
+            error_text = said_service_error(metadata.get("detail") or "", tool_name)
             self.app.on_subagent_tool_error(
                 parent_id=job_id, tool_name=tool_name, error=error_text
             )
@@ -397,8 +402,12 @@ class RichCLIOutput(BaseOutputModule):
             return
 
         if activity_type in ("tool_error", "subagent_error"):
-            error_text = metadata.get("error") or detail
-            self.app.on_tool_error(job_id=job_id, error=str(error_text))
+            error_text = str(metadata.get("error") or detail)
+            if activity_type == "subagent_error":
+                error_text = said_subagent_error(error_text)
+            else:
+                error_text = said_service_error(error_text, job_id.rsplit("_", 1)[0])
+            self.app.on_tool_error(job_id=job_id, error=error_text)
             return
 
         if activity_type == "token_usage":
@@ -430,6 +439,7 @@ class RichCLIOutput(BaseOutputModule):
                 error_type=error_type,
                 error=str(error_msg),
                 returns_at=metadata.get("returns_at"),
+                refusal=metadata.get("refusal"),
             )
             return
 

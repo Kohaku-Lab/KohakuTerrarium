@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.tools.arguments import (
     int_arg,
     text_arg,
 )
+from kohakuterrarium.builtins.tools.waiting import tell_waiting
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -26,6 +27,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.screen.control import USER_HOLDS, waits_told
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.scope import Access
 from kohakuterrarium.utils.logging import get_logger
@@ -139,6 +141,11 @@ class BrowserTool(BaseTool):
         session = None
         try:
             call = self.call_for(args, context)
+            waits_told.set(
+                lambda waits: tell_waiting(
+                    self.tool_name, context, USER_HOLDS if waits else ""
+                )
+            )
             session = await service.prepare(context)
             result = await self.run(session, call, context)
         except ArgumentError as exc:

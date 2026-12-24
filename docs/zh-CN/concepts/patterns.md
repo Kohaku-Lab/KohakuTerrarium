@@ -75,7 +75,7 @@ terrarium:
 
 ## 3. 用 agent-in-plugin 做无缝记忆
 
-**怎么组成：** 一个 `pre_llm_call` plugin 会跑一个小型 retrieval agent。retrieval agent 会搜寻 session store（或外部向量数据库）中和当前上下文相关的事件，整理命中结果，再把它们以前置 system messages 的方式插入。外层生物不用调用任何 tool，prompt 就会悄悄变得更丰富。
+**怎么组成：** 一个 `pre_llm_call` plugin 会跑一个小型 retrieval agent。retrieval agent 会搜寻 session store（或外部向量数据库）中和当前上下文相关的事件，整理命中结果，再把它们加在最新消息后面。外层生物不用调用任何 tool，prompt 就会悄悄变得更丰富。
 
 **为什么能这样用：** 生物本身不需要决定“我现在要不要检索某些东西”，plugin 会固定替它做，而 LLM 每一轮都看得到结果。
 

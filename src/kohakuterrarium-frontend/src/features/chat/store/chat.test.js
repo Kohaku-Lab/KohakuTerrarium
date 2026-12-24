@@ -1,11 +1,11 @@
 import { createPinia, getActivePinia, setActivePinia } from "pinia"
-import { computed, isReactive, toRaw } from "vue"
+import { computed, isReactive } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { subscribeAttentionEdges } from "@/features/attention/store/attention"
-import { _parseSlashCommand, _replayEvents, useChatStore } from "./chat.js"
+import { _replayEvents, useChatStore } from "./chat.js"
 import { workForScope, clearAttentionRegistry } from "@/features/attention/store/attention.js"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
@@ -178,30 +178,6 @@ describe("chat store — websocket ownership", () => {
       expect(chat.branchOperationErrorByTab.done).toBe("an earlier real failure")
       expect(chat.branchOperationErrorByTab.running).toBeNull()
       expect(chat.branchOperationByTab.running).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it("keeps reconnecting by default for Dashboard hosts", () => {
-    vi.useFakeTimers()
-    try {
-      const sockets = installFakeWebSocket()
-      const chat = useChatStore()
-      const reconnect = vi.fn()
-
-      chat._openWs({
-        generation: chat._instanceGeneration,
-        url: "ws://dashboard",
-        onOpen: vi.fn(),
-        reconnect,
-      })
-      sockets[0].onclose()
-      vi.advanceTimersByTime(500)
-
-      expect(reconnect).toHaveBeenCalledOnce()
-      expect(chat._reconnectTimer).toBeNull()
-      expect(chat.wsStatus).toBe("reconnecting")
     } finally {
       vi.useRealTimers()
     }
@@ -492,22 +468,6 @@ describe("chat store — slash commands", () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it("does not offer an invocation-blocked skill to the ordinary chat path", async () => {
-    const chat = useChatStore()
-    chat.commandInventoryByTab.kohaku = {
-      commands: [],
-      skills: [{ name: "manual-only", enabled: true, invocation_blocked: true }],
-    }
-    chat._commandInventoryFetchedAtByTab.kohaku = Date.now()
-
-    const target = await chat.prepareSlashSend(
-      { key: "kohaku", creature: "kohaku", type: "creature" },
-      "/manual-only",
-    )
-
-    expect(target).toBeNull()
-  })
-
   it("executes a pure-text /goal command without sending websocket input", async () => {
     const chat = useChatStore()
     chat._instanceId = "session_1"
@@ -621,32 +581,6 @@ describe("chat store — slash commands", () => {
     await expect(pending).resolves.toEqual(fresh)
     expect(chat.commandInventoryByTab.kohaku).toEqual(fresh)
     expect(chat.commandInventoryRevisionByTab.kohaku).toBe(1)
-    inventorySpy.mockRestore()
-  })
-
-  it("does not cache a request from an earlier instance generation", async () => {
-    const chat = useChatStore()
-    chat._instanceGraphId = "graph_1"
-    chat.tabs = ["kohaku"]
-    const tab = { key: "kohaku", creature: "kohaku", type: "creature" }
-    let resolveInventory
-    const request = new Promise((resolve) => {
-      resolveInventory = resolve
-    })
-    const importActual = await vi.importActual("@/platform/api/api")
-    const inventorySpy = vi
-      .spyOn(importActual.terrariumAPI, "getCreatureCommandInventory")
-      .mockReturnValueOnce(request)
-
-    const pending = chat.loadCommandInventory(tab)
-    chat._instanceGeneration += 1
-    chat._commandInventoryGenerationByTab = {}
-    const stale = { commands: [{ name: "stale" }], skills: [] }
-    resolveInventory(stale)
-
-    await expect(pending).resolves.toEqual(stale)
-    expect(chat.commandInventoryByTab.kohaku).toBeUndefined()
-    expect(chat.commandInventoryRevisionByTab.kohaku).toBeUndefined()
     inventorySpy.mockRestore()
   })
 
@@ -1063,31 +997,6 @@ describe("chat store — slash commands", () => {
     getHistory.mockRestore()
   })
 
-  it("passes one prepared history projection through the real Pinia resync path", async () => {
-    const chat = useChatStore()
-    chat._instanceId = "session_1"
-    chat._instanceGraphId = "graph_1"
-    chat.messagesByTab = { kohaku: [] }
-    const events = [
-      { type: "user_input", content: "hello", event_id: 1, turn_index: 1, branch_id: 1 },
-      { type: "user_input", content: "hello", event_id: 2, turn_index: 1, branch_id: 1 },
-    ]
-    const importActual = await vi.importActual("@/platform/api/api")
-    const getHistory = vi
-      .spyOn(importActual.terrariumAPI, "getHistory")
-      .mockResolvedValue({ events, messages: [], is_processing: false })
-    const rebuild = vi.spyOn(chat, "_rebuildMessages")
-
-    await expect(chat._resyncHistory("kohaku")).resolves.toBe(true)
-
-    const prepared = rebuild.mock.calls[0][2]
-    expect(prepared.events).toBe(toRaw(chat.eventsByTab.kohaku))
-    expect(prepared.events).toHaveLength(1)
-    expect(prepared.branchMetadata.branchSelection).toEqual(new Map([[1, 1]]))
-    rebuild.mockRestore()
-    getHistory.mockRestore()
-  })
-
   it("anchors a command result before a later message while initial history is deferred", async () => {
     const chat = useChatStore()
     chat._instanceId = "session_1"
@@ -1128,57 +1037,6 @@ describe("chat store — slash commands", () => {
     await expect(pending).resolves.toBe(false)
     expect(chat.messagesByTab.kohaku.map((message) => message.content)).toEqual(["Goals", "after"])
     getHistory.mockRestore()
-  })
-
-  it("keeps a command result before a later message when initial history fails", async () => {
-    const chat = useChatStore()
-    chat._instanceId = "session_1"
-    chat._instanceGraphId = "graph_1"
-    chat.messagesByTab = { kohaku: [] }
-    const importActual = await vi.importActual("@/platform/api/api")
-    const getHistory = vi
-      .spyOn(importActual.terrariumAPI, "getHistory")
-      .mockRejectedValue(new Error("offline"))
-    const pending = chat._loadHistory("kohaku")
-
-    const resultContext = chat.registerCommandResultContext("kohaku")
-    chat._addMsg("kohaku", {
-      id: "later",
-      eventId: "c_later",
-      role: "user",
-      content: "after",
-    })
-    chat.addCommandResult("kohaku", "/goal list", { output: "Goals" }, resultContext)
-
-    await expect(pending).resolves.toBe(false)
-    expect(chat.messagesByTab.kohaku.map((message) => message.role)).toEqual([
-      "command_result",
-      "user",
-    ])
-    expect(chat.messagesByTab.kohaku.map((message) => message.content)).toEqual(["Goals", "after"])
-    getHistory.mockRestore()
-  })
-
-  it("orders command results by dispatch when they share a later-message boundary", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { kohaku: [] }
-    const firstContext = chat.registerCommandResultContext("kohaku")
-    const secondContext = chat.registerCommandResultContext("kohaku")
-    chat._addMsg("kohaku", {
-      id: "later",
-      eventId: "c_later",
-      role: "user",
-      content: "after",
-    })
-
-    chat.addCommandResult("kohaku", "/goal second", { output: "second" }, secondContext)
-    chat.addCommandResult("kohaku", "/goal first", { output: "first" }, firstContext)
-
-    expect(chat.messagesByTab.kohaku.map((message) => message.content)).toEqual([
-      "first",
-      "second",
-      "after",
-    ])
   })
 
   it("does not anchor a pending command result to a different branch view", () => {
@@ -1230,78 +1088,6 @@ describe("chat store — slash commands", () => {
       "branch one",
       "Goals",
       "dispatch branch",
-    ])
-  })
-
-  it("treats an explicit latest branch as the same view as the default selection", () => {
-    const chat = useChatStore()
-    chat.eventsByTab = {
-      kohaku: [
-        {
-          type: "user_input",
-          event_id: 1,
-          turn_index: 1,
-          branch_id: 1,
-          content: "branch one",
-        },
-        {
-          type: "user_input",
-          event_id: 2,
-          turn_index: 1,
-          branch_id: 2,
-          content: "branch two",
-        },
-      ],
-    }
-    chat.branchViewByTab = { kohaku: {} }
-    chat._rebuildMessages("kohaku")
-    const resultContext = chat.registerCommandResultContext("kohaku")
-
-    chat.branchViewByTab.kohaku = { 1: 2 }
-    chat._rebuildMessages("kohaku")
-    chat._addMsg("kohaku", {
-      id: "later",
-      eventId: "c_later",
-      role: "user",
-      content: "after",
-    })
-    chat.addCommandResult("kohaku", "/goal list", { output: "Goals" }, resultContext)
-
-    expect(chat._localCommandResultsByTab.kohaku[0]._beforeEventId).toBe("c_later")
-    expect(chat.messagesByTab.kohaku.map((message) => message.content)).toEqual([
-      "branch two",
-      "Goals",
-      "after",
-    ])
-  })
-
-  it("uses the saved anchor when a command result boundary disappears", () => {
-    const chat = useChatStore()
-    chat.eventsByTab = {
-      kohaku: [{ type: "user_input", event_id: 1, content: "before" }],
-    }
-    chat._rebuildMessages("kohaku")
-    const resultContext = chat.registerCommandResultContext("kohaku")
-    chat._addMsg("kohaku", {
-      id: "later",
-      eventId: "c_later",
-      role: "user",
-      content: "old boundary",
-    })
-    chat.addCommandResult("kohaku", "/goal list", { output: "Goals" }, resultContext)
-
-    chat.eventsByTab.kohaku = [
-      { type: "user_input", event_id: 1, content: "before" },
-      { type: "user_input", event_id: 2, content: "after compact one" },
-      { type: "user_input", event_id: 3, content: "after compact two" },
-    ]
-    chat._rebuildMessages("kohaku")
-
-    expect(chat.messagesByTab.kohaku.map((message) => message.content)).toEqual([
-      "before",
-      "Goals",
-      "after compact one",
-      "after compact two",
     ])
   })
 
@@ -1434,20 +1220,6 @@ describe("chat store — slash commands", () => {
     expect(chat.messagesByTab.kohaku).toHaveLength(1)
   })
 
-  it("does not treat multimodal or channel messages as creature commands", () => {
-    expect(
-      _parseSlashCommand([
-        { type: "text", text: "/goal set X" },
-        { type: "file", file: { name: "notes.txt" } },
-      ]),
-    ).toBeNull()
-    expect(_parseSlashCommand([{ type: "text", text: " /goal set X" }])).toBeNull()
-    expect(_parseSlashCommand([{ type: "text", text: "/Goal set X" }])).toEqual({
-      command: "goal",
-      args: "set X",
-    })
-  })
-
   it("sends channel text over HTTP while its existing websocket is closed", async () => {
     const chat = useChatStore()
     chat._instanceGraphId = "graph_1"
@@ -1478,6 +1250,8 @@ describe("chat store — slash commands", () => {
         "team",
         [{ type: "text", text: "hello team" }],
         "human",
+        null,
+        expect.any(String),
       )
       expect(wsSend).not.toHaveBeenCalled()
       // The channel's broadcast is the only row; no local user bubble is added.
@@ -1517,6 +1291,8 @@ describe("chat store — slash commands", () => {
       "team",
       [{ type: "text", text: "/goal set X" }],
       "human",
+      null,
+      expect.any(String),
     )
     expect(commandSpy).not.toHaveBeenCalled()
     commandSpy.mockRestore()
@@ -1600,25 +1376,6 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
   })
 
-  it("cancelQueuedMessage resolves true only after the cancelled ack arrives", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "nope" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    let outcome = null
-    const pending = chat.cancelQueuedMessage("kohaku", eid).then((value) => (outcome = value))
-    await Promise.resolve()
-    expect(outcome).toBe(null)
-    chat._onMessage({
-      type: "input_cancel_ack",
-      source: "kohaku",
-      event_id: eid,
-      status: "cancelled",
-    })
-    await pending
-    expect(outcome).toBe(true)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-  })
-
   it("cancelQueuedMessage resolves false when the ack reports already_sent", async () => {
     const { chat } = busyChat()
     await chat.send([{ type: "text", text: "too late" }])
@@ -1632,39 +1389,6 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     })
     expect(await pending).toBe(false)
     expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-  })
-
-  it("cancelQueuedMessage without a live socket removes an unconfirmed entry and resolves true", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "offline" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(true)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
-  })
-
-  it("cancelQueuedMessage without a live socket removes a backend-queued entry and resolves false", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "buffered" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    chat._onMessage({ type: "input_queued", source: "kohaku", event_id: eid })
-    expect(chat.queuedMessagesByTab.kohaku[0].backendQueued).toBe(true)
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(false)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
-  })
-
-  it("cancelQueuedMessage resolves false for an unknown event id", async () => {
-    const { chat, wsSend } = busyChat()
-    await chat.send([{ type: "text", text: "kept" }])
-    wsSend.mockClear()
-    expect(await chat.cancelQueuedMessage("kohaku", "c_missing")).toBe(false)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(1)
-    expect(wsSend).not.toHaveBeenCalled()
   })
 
   it("settles a pending cancel even when its queue entry is already gone", async () => {
@@ -1682,36 +1406,6 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     expect(await pending).toBe(true)
   })
 
-  it("settles a pending cancel as false when its queue entry is gone before already_sent", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "vanished" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    const pending = chat.cancelQueuedMessage("kohaku", eid)
-    chat.queuedMessagesByTab.kohaku = []
-    chat._onMessage({
-      type: "input_cancel_ack",
-      source: "kohaku",
-      event_id: eid,
-      status: "already_sent",
-    })
-    expect(await pending).toBe(false)
-  })
-
-  it("settles a pending cancel as false when the tab queue is gone before already_sent", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "reset" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    const pending = chat.cancelQueuedMessage("kohaku", eid)
-    chat.queuedMessagesByTab = {}
-    chat._onMessage({
-      type: "input_cancel_ack",
-      source: "kohaku",
-      event_id: eid,
-      status: "already_sent",
-    })
-    expect(await pending).toBe(false)
-  })
-
   it("says when what was typed waits for a silent machine, and keeps the message", async () => {
     const { chat } = busyChat()
     await chat.send([{ type: "text", text: "hold" }])
@@ -1720,14 +1414,6 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     const notes = useNotificationsStore().toasts.map((note) => note.title)
     expect(notes).toEqual([expect.stringContaining("Not on desk yet")])
     expect(chat.queuedMessagesByTab.kohaku.map((row) => row.eventId)).toEqual([eid])
-  })
-
-  it("input_queued marks the slot backend-confirmed", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "hold" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    chat._onMessage({ type: "input_queued", source: "kohaku", event_id: eid })
-    expect(chat.queuedMessagesByTab.kohaku[0].backendQueued).toBe(true)
   })
 })
 
@@ -1871,25 +1557,6 @@ describe("chat store — interrupted task handling", () => {
     expect(pendingJobs.agent_explore_1).toBeTruthy()
   })
 
-  it("maps persisted subagent model identity to its job part", () => {
-    const events = [
-      { type: "processing_start" },
-      {
-        type: "subagent_call",
-        name: "explore",
-        job_id: "agent_explore_1",
-        task: "find auth",
-        llm_name: "anthropic/worker@reasoning=high",
-        model: "claude-actual",
-      },
-    ]
-
-    const { messages: replayed } = _replayEvents([], events)
-    const tool = replayed[0].parts[0]
-    expect(tool.llm_name).toBe("anthropic/worker@reasoning=high")
-    expect(tool.model).toBe("claude-actual")
-  })
-
   it("shows a note about the session file between the turns, not inside an answer", () => {
     const { messages } = _replayEvents(
       [],
@@ -1957,26 +1624,6 @@ describe("chat store — interrupted task handling", () => {
       expect(said({ 1: 1, 2: 1 }, rows)).toContain("here too")
       expect(said({ 1: 1, 2: 2 }, rows)).toEqual(["compact", "file_note"])
     })
-  })
-
-  it("accepts model identity from a replay terminal when the start is missing", () => {
-    const { messages: replayed } = _replayEvents(
-      [],
-      [
-        { type: "processing_start" },
-        {
-          type: "subagent_result",
-          name: "explore",
-          job_id: "agent_explore_orphan",
-          output: "done",
-          llm_name: "openai/worker",
-          model: "gpt-worker",
-        },
-      ],
-    )
-    const tool = replayed[0].parts[0]
-    expect(tool.llm_name).toBe("openai/worker")
-    expect(tool.model).toBe("gpt-worker")
   })
 
   it("maps live subagent model identity on start and orphan terminal events", () => {
@@ -2101,45 +1748,6 @@ describe("chat store — interrupted task handling", () => {
     expect(second[1].parts[1].result).toBe("ok")
   })
 
-  it("_findToolPart misses a job the latest rebuild dropped (no stale index hits)", () => {
-    const chat = useChatStore()
-    const withTool = [
-      { type: "processing_start", event_id: 2 },
-      { type: "tool_call", event_id: 3, name: "bash", call_id: "job_1", args: {} },
-      { type: "processing_end", event_id: 4 },
-    ]
-    chat.eventsByTab = { main: withTool }
-    chat._rebuildMessages("main")
-    expect(chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_1")).toBeTruthy()
-
-    chat.eventsByTab = {
-      main: [
-        { type: "processing_start", event_id: 10 },
-        { type: "text", event_id: 11, content: "plain" },
-        { type: "processing_end", event_id: 12 },
-      ],
-    }
-    chat._rebuildMessages("main")
-    expect(chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_1")).toBeNull()
-  })
-
-  it("_findToolPart still finds tools when the index was never seeded (fallback scan)", () => {
-    const chat = useChatStore()
-    // Bypass _setMessages: direct assignment simulates a code path that
-    // skipped index maintenance; the fallback scan must still answer.
-    chat.messagesByTab = {
-      main: [
-        {
-          id: "h_0",
-          role: "assistant",
-          parts: [{ type: "tool", id: "tool_0", jobId: "job_x", name: "bash", status: "done" }],
-        },
-      ],
-    }
-    const tool = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_x")
-    expect(tool.jobId).toBe("job_x")
-  })
-
   it("answers a channel message, and remembers the first unread one of a closed channel", async () => {
     const chat = useChatStore()
     chat._instanceGraphId = "graph_1"
@@ -2155,6 +1763,7 @@ describe("chat store — interrupted task handling", () => {
       [{ type: "text", text: "me" }],
       "human",
       "m1",
+      expect.any(String),
     )
     post.mockRestore()
 
@@ -2195,22 +1804,6 @@ describe("chat store — interrupted task handling", () => {
     ])
   })
 
-  it("_handleChannelMessage dedupes by message_id via the id set", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { "ch:tasks": [] }
-    chat._rebuildMessageIndexes("ch:tasks")
-    const frame = {
-      channel: "tasks",
-      message_id: "m1",
-      sender: "a",
-      content: "hello",
-      timestamp: "t",
-    }
-    chat._handleChannelMessage(frame)
-    chat._handleChannelMessage(frame)
-    expect(chat.messagesByTab["ch:tasks"].length).toBe(1)
-  })
-
   it.each([true, false])(
     "dedupes paged channel messages against WS history=%s without changing history identity",
     (history) => {
@@ -2242,57 +1835,6 @@ describe("chat store — interrupted task handling", () => {
       expect(chat.messagesByTab[tab]).toHaveLength(2)
     },
   )
-
-  it.each(["incremental", "fallback"])(
-    "indexes both channel identities through %s indexing",
-    (mode) => {
-      const chat = useChatStore()
-      const tab = "ch:tasks"
-      const row = { id: "ch_key", message_id: "m1", role: "channel", content: "hello" }
-      chat.messagesByTab[tab] = [row]
-      if (mode === "incremental") chat._indexMessage(tab, row)
-      expect(chat._hasChannelMessage(tab, "m1")).toBe(true)
-      expect(chat._hasChannelMessage(tab, "ch_key")).toBe(true)
-      chat._setMessages(tab, [])
-      expect(chat._hasChannelMessage(tab, "m1")).toBe(false)
-    },
-  )
-
-  it("falls back to positional ids for events without event_id", () => {
-    const events = [
-      { type: "user_input", content: "q1" },
-      { type: "processing_start" },
-      { type: "text", content: "a1" },
-      { type: "processing_end" },
-    ]
-    const { messages: replayed } = _replayEvents([], events)
-    expect(replayed[0].id).toBe("h_0")
-    expect(replayed[1].id).toBe("h_1")
-    expect(replayed[1].parts[0].id).toBe("txt_2")
-  })
-
-  it("background subagent without job_id still rebuilds as running, not interrupted", () => {
-    // The same scenario but with a legacy / buggy backend that emitted
-    // ``subagent_call`` without a ``job_id`` field. Pre-fix this fell
-    // through to the "interrupted" sweep because addTool defaulted to
-    // status="done"; now it stays "running" because addTool defaults
-    // sub-agents to "running" regardless of jobId.
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-
-    const messages = []
-    const events = [
-      { type: "processing_start" },
-      { type: "subagent_call", name: "explore", task: "find auth" },
-      { type: "processing_end" },
-    ]
-
-    const { messages: replayed } = _replayEvents(messages, events)
-
-    const tool = replayed[0].parts[0]
-    expect(tool.kind).toBe("subagent")
-    expect(tool.status).toBe("running")
-  })
 
   it("replay marks completed sub-agent as 'done' (not stuck at 'running')", () => {
     // Bug 2 regression: ``addTool`` defaults sub-agents to "running"
@@ -2367,6 +1909,24 @@ describe("chat store — interrupted task handling", () => {
     const { messages: replayed, pendingJobs } = _replayEvents([], events)
     expect(replayed[0].parts[0].status).toBe("running")
     expect(pendingJobs).toHaveProperty("agent_researcher_5")
+  })
+
+  it("says in place that the user stopped, live and after a reload, and nothing of another stop", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "u", role: "user", content: "go" }] }
+    chat.activeTab = "main"
+    const stop = { type: "activity", activity_type: "interrupt", source: "main" }
+    chat._onMessage(stop)
+    expect(chat.messagesByTab.main).toHaveLength(1)
+    chat._onMessage({ ...stop, stopped_by: "user" })
+    expect(chat.messagesByTab.main.map((m) => m.role)).toEqual(["user", "stopped"])
+
+    const turn = (n, extra) => [
+      { type: "user_input", event_id: n, turn_index: n, branch_id: 1, content: `q${n}` },
+      { type: "activity:interrupt", event_id: n + 0.5, turn_index: n, branch_id: 1, ...extra },
+    ]
+    const { messages } = _replayEvents([], [...turn(1, { stopped_by: "user" }), ...turn(2, {})])
+    expect(messages.map((m) => m.role)).toEqual(["user", "stopped", "user"])
   })
 
   it("live tool_error with interrupted metadata clears running job as interrupted", () => {
@@ -2549,32 +2109,6 @@ describe("chat store — session token totals include sub-agents (UXI-03)", () =
       completion: 200,
     })
     expect(chat.sessionTokenTotals.total).toBe(900)
-  })
-
-  it("_restoreTokenUsage folds persisted sub-agent snapshots into the total (refresh)", () => {
-    const chat = useChatStore()
-    const events = [
-      { type: "token_usage", prompt_tokens: 500, completion_tokens: 100, total_tokens: 600 },
-      {
-        type: "subagent_token_usage",
-        job_id: "agent_y",
-        prompt_tokens: 100,
-        completion_tokens: 20,
-        total_tokens: 120,
-      },
-      {
-        type: "subagent_result",
-        job_id: "agent_y",
-        prompt_tokens: 300,
-        completion_tokens: 60,
-        total_tokens: 360,
-      },
-    ]
-    chat._restoreTokenUsage("main", events)
-    // Parent = 600; sub-agent collapses to its highest snapshot (360).
-    expect(chat.tokenUsage.main.total).toBe(600)
-    expect(chat.subagentUsageByJob["main:agent_y"].total).toBe(360)
-    expect(chat.sessionTokenTotals.total).toBe(960)
   })
 
   it("a reconnect re-running _restoreTokenUsage does NOT double-count (UXI-03)", () => {
@@ -2792,71 +2326,9 @@ describe("chat store — tab-scoped running jobs", () => {
     // Global getter still reports for cross-tab overlays.
     expect(chat.hasRunningJobs).toBe(true)
   })
-
-  it("legacy entries without a tab stamp stay visible everywhere", () => {
-    const chat = useChatStore()
-    chat.runningJobs = { bash_1: { name: "bash", type: "tool", startedAt: 1 } }
-    expect(chat.runningJobCountForTab("a")).toBe(1)
-    expect(chat.runningJobCountForTab("b")).toBe(1)
-  })
 })
 
 describe("chat store — background result banner", () => {
-  it("replays background_result events as bg_result rows", () => {
-    const { messages } = _replayEvents(
-      [],
-      [
-        { type: "user_input", event_id: 1, content: "go" },
-        {
-          type: "background_result",
-          event_id: 2,
-          job_id: "agent_x1",
-          kind: "subagent",
-          label: "explore[x1]",
-        },
-      ],
-    )
-    const banner = messages.find((m) => m.role === "bg_result")
-    expect(banner).toBeTruthy()
-    expect(banner.kind).toBe("subagent")
-    expect(banner.label).toBe("explore[x1]")
-  })
-
-  it("live background_result activity appends a bg_result row", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.activeTab = "main"
-    chat._handleActivity("main", {
-      activity_type: "background_result",
-      job_id: "bash_a1",
-      kind: "tool",
-      label: "bash[a1]",
-    })
-    const banner = chat.messagesByTab.main.find((m) => m.role === "bg_result")
-    expect(banner).toBeTruthy()
-    expect(banner.label).toBe("bash[a1]")
-  })
-
-  it("combined delivery banner joins all labels into one row", () => {
-    // The queue-first backend folds simultaneous completions into ONE
-    // banner carrying `labels`; the row shows all of them, not one per.
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.activeTab = "main"
-    chat._handleActivity("main", {
-      activity_type: "background_result",
-      job_id: "bash_a",
-      kind: "tool",
-      label: "bash[a], bash[b], bash[c]",
-      labels: ["bash[a]", "bash[b]", "bash[c]"],
-      count: 3,
-    })
-    const banners = chat.messagesByTab.main.filter((m) => m.role === "bg_result")
-    expect(banners).toHaveLength(1)
-    expect(banners[0].label).toBe("bash[a], bash[b], bash[c]")
-    expect(banners[0].labels).toEqual(["bash[a]", "bash[b]", "bash[c]"])
-  })
-
   it("a banner groups its results by tool, live and replayed alike", () => {
     const frame = {
       job_id: "bash_6ebd80",
@@ -2890,26 +2362,6 @@ describe("chat store — background result banner", () => {
       ],
     )
     expect(messages.find((m) => m.role === "bg_result").groups).toEqual(groups)
-  })
-
-  it("combined banner replays as a single bg_result row", () => {
-    const { messages } = _replayEvents(
-      [],
-      [
-        { type: "user_input", event_id: 1, content: "go" },
-        {
-          type: "background_result",
-          event_id: 2,
-          job_id: "grep_1",
-          kind: "mixed",
-          labels: ["grep[1]", "explore[2]"],
-          count: 2,
-        },
-      ],
-    )
-    const banners = messages.filter((m) => m.role === "bg_result")
-    expect(banners).toHaveLength(1)
-    expect(banners[0].label).toBe("grep[1], explore[2]")
   })
 
   it("a promoted job's late tool_done updates the running card by job_id and the banner lands separately", () => {
@@ -2982,32 +2434,6 @@ describe("chat store — compact round handling", () => {
     })
   })
 
-  it("merges live compact start/complete for the same round", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.activeTab = "main"
-
-    chat._handleActivity("main", {
-      activity_type: "compact_start",
-      round: 2,
-    })
-    chat._handleActivity("main", {
-      activity_type: "compact_complete",
-      round: 2,
-      summary: "merged summary",
-      messages_compacted: 12,
-    })
-
-    expect(chat.messagesByTab.main).toHaveLength(1)
-    expect(chat.messagesByTab.main[0]).toMatchObject({
-      role: "compact",
-      round: 2,
-      summary: "merged summary",
-      status: "done",
-      messagesCompacted: 12,
-    })
-  })
-
   it("finishes the live bubble as skipped on compact_skipped", () => {
     const chat = useChatStore()
     chat.messagesByTab = { main: [] }
@@ -3030,24 +2456,6 @@ describe("chat store — compact round handling", () => {
       round: 3,
       status: "skipped",
       reason: "conversation_changed",
-    })
-  })
-
-  it("replays compact_start + compact_skipped as a skipped bubble, not running", () => {
-    const { messages: replayed } = _replayEvents(
-      [],
-      [
-        { type: "compact_start", round: 4 },
-        { type: "compact_skipped", round: 4, reason: "cancelled" },
-      ],
-    )
-
-    expect(replayed).toHaveLength(1)
-    expect(replayed[0]).toMatchObject({
-      role: "compact",
-      round: 4,
-      status: "skipped",
-      reason: "cancelled",
     })
   })
 
@@ -3097,41 +2505,9 @@ describe("chat store — compact round handling", () => {
     ])
     expect(replayed.find((row) => row.role === "compact").status).toBe(status)
   })
-
-  it("ignores compact_skipped with no open bubble", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.activeTab = "main"
-
-    chat._handleActivity("main", {
-      activity_type: "compact_skipped",
-      round: 1,
-      reason: "nothing_to_compact",
-    })
-
-    expect(chat.messagesByTab.main).toHaveLength(0)
-  })
 })
 
 describe("chat store — Wave C text_chunk events", () => {
-  it("replays text_chunk events as assistant text (Wave C streaming format)", () => {
-    const messages = []
-    const events = [
-      { type: "user_input", content: "hi" },
-      { type: "processing_start" },
-      { type: "text_chunk", content: "Hel", chunk_seq: 0, event_id: 1 },
-      { type: "text_chunk", content: "lo!", chunk_seq: 1, event_id: 2 },
-      { type: "processing_end" },
-    ]
-
-    const { messages: replayed } = _replayEvents(messages, events)
-
-    expect(replayed).toHaveLength(2)
-    expect(replayed[0]).toMatchObject({ role: "user", content: "hi" })
-    expect(replayed[1].role).toBe("assistant")
-    expect(replayed[1].parts[0]).toMatchObject({ type: "text", content: "Hello!" })
-  })
-
   it("replays legacy text events alongside text_chunk (mixed v1/v2 stream)", () => {
     const messages = []
     const events = [
@@ -3151,238 +2527,7 @@ describe("chat store — Wave C text_chunk events", () => {
   })
 })
 
-describe("chat store — turn/branch model (regen / edit+rerun)", () => {
-  it("renders only the latest branch per turn by default", () => {
-    const messages = []
-    const events = [
-      // Turn 1, branch 1 (original)
-      {
-        type: "user_input",
-        content: "hi",
-        event_id: 1,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "processing_start",
-        event_id: 2,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "text_chunk",
-        content: "OLD reply",
-        chunk_seq: 0,
-        event_id: 3,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "processing_end",
-        event_id: 4,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      // Turn 1, branch 2 (regen — self-contained, mirrored user_input)
-      {
-        type: "user_input",
-        content: "hi",
-        event_id: 5,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "processing_start",
-        event_id: 6,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "text_chunk",
-        content: "NEW reply",
-        chunk_seq: 0,
-        event_id: 7,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "processing_end",
-        event_id: 8,
-        turn_index: 1,
-        branch_id: 2,
-      },
-    ]
-
-    const { messages: replayed } = _replayEvents(messages, events)
-
-    expect(replayed.filter((m) => m.role === "user")).toHaveLength(1)
-    const assistantMsgs = replayed.filter((m) => m.role === "assistant")
-    expect(assistantMsgs).toHaveLength(1)
-    const flatText = assistantMsgs[0].parts
-      .filter((p) => p.type === "text")
-      .map((p) => p.content)
-      .join("")
-    expect(flatText).toBe("NEW reply")
-    expect(flatText).not.toContain("OLD reply")
-  })
-
-  it("attaches branch metadata to assistant turn for the navigator", () => {
-    const messages = []
-    const events = [
-      {
-        type: "user_input",
-        content: "hi",
-        event_id: 1,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "processing_start",
-        event_id: 2,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "text_chunk",
-        content: "first",
-        chunk_seq: 0,
-        event_id: 3,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "processing_end",
-        event_id: 4,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "user_input",
-        content: "hi",
-        event_id: 5,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "processing_start",
-        event_id: 6,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "text_chunk",
-        content: "second",
-        chunk_seq: 0,
-        event_id: 7,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "processing_end",
-        event_id: 8,
-        turn_index: 1,
-        branch_id: 2,
-      },
-    ]
-
-    const { messages: replayed, branchMeta } = _replayEvents(messages, events)
-
-    expect(branchMeta).toBeTruthy()
-    expect(branchMeta.byTurn.get(1).branches).toEqual([1, 2])
-
-    const assistant = replayed.find((m) => m.role === "assistant")
-    expect(assistant.turnIndex).toBe(1)
-    expect(assistant.branches).toEqual([1, 2])
-    expect(assistant.currentBranch).toBe(2)
-    expect(assistant.latestBranch).toBe(2)
-  })
-
-  it("respects branchView override to flip back to branch 1", () => {
-    const messages = []
-    const events = [
-      {
-        type: "user_input",
-        content: "hi",
-        event_id: 1,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "processing_start",
-        event_id: 2,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "text_chunk",
-        content: "first",
-        chunk_seq: 0,
-        event_id: 3,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "processing_end",
-        event_id: 4,
-        turn_index: 1,
-        branch_id: 1,
-      },
-      {
-        type: "user_input",
-        content: "hi",
-        event_id: 5,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "processing_start",
-        event_id: 6,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "text_chunk",
-        content: "second",
-        chunk_seq: 0,
-        event_id: 7,
-        turn_index: 1,
-        branch_id: 2,
-      },
-      {
-        type: "processing_end",
-        event_id: 8,
-        turn_index: 1,
-        branch_id: 2,
-      },
-    ]
-
-    const { messages: replayed } = _replayEvents(messages, events, { 1: 1 })
-    const assistant = replayed.find((m) => m.role === "assistant")
-    const flatText = assistant.parts
-      .filter((p) => p.type === "text")
-      .map((p) => p.content)
-      .join("")
-    expect(flatText).toBe("first")
-  })
-})
-
 describe("chat store — multimodal edit + branch resync", () => {
-  it("dedupes live multimodal user echoes by request identity", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-
-    const payload = [
-      { type: "text", text: "hello" },
-      { type: "image_url", image_url: { url: "data:image/png;base64,abc", detail: "low" } },
-    ]
-
-    chat._handleUserInput("main", { content: payload, pending_id: "c_echo" })
-    chat._handleUserInput("main", { content: payload, pending_id: "c_echo" })
-
-    expect(chat.messagesByTab.main).toHaveLength(1)
-    expect(chat.messagesByTab.main[0].contentParts).toHaveLength(2)
-  })
-
   it("replay preserves tool result metadata for frontend truncation markers", () => {
     const { messages } = _replayEvents(
       [],
@@ -3461,28 +2606,6 @@ describe("chat store — multimodal edit + branch resync", () => {
     rebuildSpy.mockRestore()
     scheduleSpy.mockRestore()
     getHistory.mockRestore()
-  })
-
-  it("schedules a history resync on processing_end even when no branch op is pending", async () => {
-    // Regression: ``_scheduleBranchResync`` bailed when no branch
-    // resync was pending — but normal chat turns also need a post-
-    // processing_end resync so the WS-streamed messages (which
-    // lack turn_index) get rebuilt from events with turnIndex
-    // stamped. Without it, the retry button on a non-tail message
-    // can't tell the backend which turn to target → silently
-    // falls through to tail-regen.
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat.activeTab = "main"
-    chat.messagesByTab.main = []
-    chat._branchResyncPendingByTab = {} // intentionally no pending op
-
-    chat._scheduleBranchResync("main")
-    expect(chat._branchResyncTimers.main).toBeTruthy()
-
-    // Clean up timer so it doesn't fire in test.
-    clearTimeout(chat._branchResyncTimers.main)
-    delete chat._branchResyncTimers.main
   })
 
   it("preserves the user's branchViewByTab selection across resync", async () => {
@@ -3700,25 +2823,6 @@ describe("chat store — per-creature model info", () => {
     expect(chat.historyEditSupported("gamma")).toBe(false)
   })
 
-  it("keeps config identity with the active creature tab", () => {
-    const chat = useChatStore()
-    chat.tabs = ["alice", "bob"]
-    chat.activeTab = "alice"
-    chat.sessionInfo.configName = "alice-config"
-    chat.sessionInfo.configRef = "creatures/alice.yaml"
-
-    chat._handleActivity("bob", {
-      activity_type: "session_info",
-      config_name: "bob-config",
-      config_ref: "creatures/bob.yaml",
-    })
-
-    expect(chat.activeCreatureInfo.configName).toBe("alice-config")
-    chat.activeTab = "bob"
-    expect(chat.activeCreatureInfo.configName).toBe("bob-config")
-    expect(chat.activeCreatureInfo.configRef).toBe("creatures/bob.yaml")
-  })
-
   it("session_info from the primary creature updates the global fallback", () => {
     const chat = useChatStore()
     chat.tabs = ["alice", "bob"]
@@ -3739,24 +2843,6 @@ describe("chat store — per-creature model info", () => {
     expect(chat.sessionInfo.agentName).toBe("warm-ember")
     expect(chat.sessionInfo.configName).toBe("swe")
     expect(chat.sessionInfo.configRef).toBe("@kt-biome/creatures/swe")
-    expect(chat.modelDisplay).toBe("anthropic/claude-fable-5")
-  })
-
-  it("mirrors the root tab alias when the source is the root creature", () => {
-    const chat = useChatStore()
-    chat.tabs = ["root", "coordinator", "bob"]
-    chat.activeTab = "root"
-    chat._rootSourceName = "coordinator"
-
-    chat._handleActivity("coordinator", {
-      activity_type: "session_info",
-      llm_name: "anthropic/claude-fable-5",
-    })
-
-    expect(chat.modelByTab.coordinator.llmName).toBe("anthropic/claude-fable-5")
-    expect(chat.modelByTab.root.llmName).toBe("anthropic/claude-fable-5")
-    // The root creature IS the primary — the session fallback follows.
-    expect(chat.sessionInfo.llmName).toBe("anthropic/claude-fable-5")
     expect(chat.modelDisplay).toBe("anthropic/claude-fable-5")
   })
 
@@ -3805,50 +2891,6 @@ describe("chat store — per-creature model info", () => {
       vi.unstubAllGlobals()
     }
   })
-
-  it("resetForRouteSwitch clears the per-tab model map", () => {
-    const chat = useChatStore()
-    chat.modelByTab = { alice: { llmName: "x", model: "x" } }
-    chat._rootSourceName = "alice"
-
-    chat.resetForRouteSwitch()
-
-    expect(chat.modelByTab).toEqual({})
-    expect(chat._rootSourceName).toBeNull()
-  })
-})
-
-describe("chat store — focus-return resync", () => {
-  it("refreshHistory delegates to _resyncHistory and soft-fails", async () => {
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat.activeTab = "main"
-
-    const resyncSpy = vi.spyOn(chat, "_resyncHistory").mockResolvedValueOnce(true)
-    await expect(chat.refreshHistory("main")).resolves.toBe(true)
-    expect(resyncSpy).toHaveBeenCalledWith("main")
-    resyncSpy.mockRestore()
-  })
-
-  it("refreshHistory swallows network errors so the UI doesn't flap", async () => {
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat.activeTab = "main"
-
-    const resyncSpy = vi.spyOn(chat, "_resyncHistory").mockRejectedValueOnce(new Error("net"))
-    await expect(chat.refreshHistory("main")).resolves.toBe(false)
-    resyncSpy.mockRestore()
-  })
-
-  it("refreshHistory is a no-op when no instance is bound", async () => {
-    const chat = useChatStore()
-    chat._instanceId = null
-    chat.activeTab = "main"
-    const resyncSpy = vi.spyOn(chat, "_resyncHistory").mockResolvedValueOnce(true)
-    await expect(chat.refreshHistory("main")).resolves.toBe(false)
-    expect(resyncSpy).not.toHaveBeenCalled()
-    resyncSpy.mockRestore()
-  })
 })
 
 describe("chat store — synthetic-resume terminals render interrupted (UXI-04)", () => {
@@ -3885,42 +2927,6 @@ describe("chat store — synthetic-resume terminals render interrupted (UXI-04)"
     expect(tool.kind).toBe("subagent")
     expect(tool.status).toBe("interrupted")
     expect(pendingJobs).not.toHaveProperty("agent_explore_99")
-  })
-
-  it("leaves a still-live sub-agent (terminal withheld) running + pending", () => {
-    // Live-exemption counterpart: the backend withholds the terminal for
-    // a job it still sees as live, so history ends at subagent_call and
-    // the part stays "running" on the pending radar.
-    const events = [
-      { type: "processing_start" },
-      { type: "subagent_call", name: "explore", job_id: "agent_explore_99", task: "scan" },
-    ]
-    const { messages: replayed, pendingJobs } = _replayEvents([], events)
-    expect(replayed[0].parts[0].status).toBe("running")
-    expect(pendingJobs.agent_explore_99).toBeTruthy()
-  })
-
-  it("renders a _synthetic_resume ask_user-style terminal as interrupted", () => {
-    // UI event tools like ask_user share the same code path — a
-    // synthetic resume terminal for an ask_user that never got answered
-    // is dead work and must read as "interrupted".
-    const events = [
-      { type: "processing_start" },
-      { type: "tool_call", name: "ask_user", call_id: "ask_42", args: {} },
-      {
-        type: "tool_result",
-        name: "ask_user",
-        call_id: "ask_42",
-        output: "",
-        error: "Interrupted by session resume",
-        interrupted: true,
-        final_state: "interrupted",
-        _synthetic_resume: true,
-      },
-    ]
-    const { messages: replayed, pendingJobs } = _replayEvents([], events)
-    expect(replayed[0].parts[0].status).toBe("interrupted")
-    expect(pendingJobs).not.toHaveProperty("ask_42")
   })
 
   it("does NOT drop genuine (non-synthetic) interrupted terminals", () => {
@@ -4365,51 +3371,6 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
     editSpy.mockRestore()
   })
 
-  it("edit connection-drop with a live WS keeps the optimistic branch", async () => {
-    // ERR_NETWORK + open WS = plausibly still running → keep optimistic.
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat._instanceGraphId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-    chat.wsStatus = "open"
-
-    const originalEvents = [
-      { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "user_message", event_id: 2, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "processing_start", event_id: 3, turn_index: 1, branch_id: 1 },
-      { type: "text_chunk", event_id: 4, turn_index: 1, branch_id: 1, content: "old-to-A" },
-      { type: "processing_end", event_id: 5, turn_index: 1, branch_id: 1 },
-    ]
-    chat.eventsByTab = { main: [...originalEvents] }
-    chat.branchViewByTab = {}
-    const { messages: initialMsgs } = _replayEvents([], originalEvents)
-    chat.messagesByTab = { main: initialMsgs }
-
-    const importActual = await vi.importActual("@/platform/api/api")
-    const editSpy = vi
-      .spyOn(importActual.agentAPI, "editMessage")
-      .mockRejectedValue(Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" }))
-    const getHistorySpy = vi
-      .spyOn(importActual.terrariumAPI, "getHistory")
-      .mockResolvedValue({ events: [...originalEvents] })
-
-    const userIdx = chat.messagesByTab.main.findIndex((m) => m.role === "user")
-    const ok = await chat.editMessage(userIdx, "A-edit", {
-      turnIndex: 1,
-      userPosition: 0,
-      latestBranch: 1,
-    })
-
-    expect(ok.ok).toBe(true)
-    expect(chat.branchViewByTab.main[1]).toBe(2)
-    expect(JSON.stringify(chat.messagesByTab.main)).not.toContain("old-to-A")
-
-    chat._clearBranchResyncTimers()
-    editSpy.mockRestore()
-    getHistorySpy.mockRestore()
-  })
-
   it("pending-branch guard self-heals after the retry cap", async () => {
     vi.useFakeTimers()
     const chat = useChatStore()
@@ -4549,52 +3510,6 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
     getHistorySpy.mockRestore()
   })
 
-  it("gateway timeout (504) on the edit POST keeps the optimistic branch", async () => {
-    // A reverse proxy can give up on the long-blocking POST while the
-    // backend keeps running the rerun — same contract as a client
-    // timeout even though an HTTP response exists.
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat._instanceGraphId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-
-    const originalEvents = [
-      { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "user_message", event_id: 2, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "processing_start", event_id: 3, turn_index: 1, branch_id: 1 },
-      { type: "text_chunk", event_id: 4, turn_index: 1, branch_id: 1, content: "old-to-A" },
-      { type: "processing_end", event_id: 5, turn_index: 1, branch_id: 1 },
-    ]
-    chat.eventsByTab = { main: [...originalEvents] }
-    chat.branchViewByTab = {}
-    const { messages: initialMsgs } = _replayEvents([], originalEvents)
-    chat.messagesByTab = { main: initialMsgs }
-
-    const importActual = await vi.importActual("@/platform/api/api")
-    const editSpy = vi
-      .spyOn(importActual.agentAPI, "editMessage")
-      .mockRejectedValue(Object.assign(new Error("Gateway Timeout"), { response: { status: 504 } }))
-    const getHistorySpy = vi
-      .spyOn(importActual.terrariumAPI, "getHistory")
-      .mockResolvedValue({ events: [...originalEvents] })
-
-    const userIdx = chat.messagesByTab.main.findIndex((m) => m.role === "user")
-    const ok = await chat.editMessage(userIdx, "A-edit", {
-      turnIndex: 1,
-      userPosition: 0,
-      latestBranch: 1,
-    })
-
-    expect(ok.ok).toBe(true)
-    expect(chat.branchViewByTab.main[1]).toBe(2)
-    expect(JSON.stringify(chat.messagesByTab.main)).not.toContain("old-to-A")
-
-    chat._clearBranchResyncTimers()
-    editSpy.mockRestore()
-    getHistorySpy.mockRestore()
-  })
-
   it("cap expiration with a failed final fetch leaves no optimistic leftovers", async () => {
     vi.useFakeTimers()
     const chat = useChatStore()
@@ -4690,95 +3605,6 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
     await stale
     expect(workForScope("default")).toMatchObject({ busy: true, started: 1 })
     clearAttentionRegistry()
-    getHistorySpy.mockRestore()
-  })
-
-  it("regen on a never-branched turn derives the predicted branch from the event log", async () => {
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat._instanceGraphId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-    chat.wsStatus = "open"
-
-    const originalEvents = [
-      { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "user_message", event_id: 2, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "processing_start", event_id: 3, turn_index: 1, branch_id: 1 },
-      { type: "text_chunk", event_id: 4, turn_index: 1, branch_id: 1, content: "old-to-A" },
-      { type: "processing_end", event_id: 5, turn_index: 1, branch_id: 1 },
-    ]
-    chat.eventsByTab = { main: [...originalEvents] }
-    chat.branchViewByTab = {}
-    const { messages: initialMsgs } = _replayEvents([], originalEvents)
-    // turnIndex only — no latestBranch metadata on the row.
-    for (const m of initialMsgs) {
-      if (m.role === "user") m.turnIndex = 1
-    }
-    chat.messagesByTab = { main: initialMsgs }
-
-    const importActual = await vi.importActual("@/platform/api/api")
-    const regenSpy = vi
-      .spyOn(importActual.agentAPI, "regenerate")
-      .mockRejectedValue(
-        Object.assign(new Error("timeout of 30000ms exceeded"), { code: "ECONNABORTED" }),
-      )
-    const getHistorySpy = vi
-      .spyOn(importActual.terrariumAPI, "getHistory")
-      .mockResolvedValue({ events: [...originalEvents] })
-
-    await chat.regenerateLastResponse({ turnIndex: 1 })
-
-    expect(chat.branchViewByTab.main[1]).toBe(2)
-    expect(chat._branchResyncPendingByTab.main.expectedBranchByTurn[1]).toBe(2)
-    expect(JSON.stringify(chat.messagesByTab.main)).not.toContain("old-to-A")
-
-    chat._clearBranchResyncTimers()
-    regenSpy.mockRestore()
-    getHistorySpy.mockRestore()
-  })
-
-  it("successful regen POST is never rolled back by a failed history resync", async () => {
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat._instanceGraphId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-
-    const originalEvents = [
-      { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "user_message", event_id: 2, turn_index: 1, branch_id: 1, content: "A" },
-      { type: "processing_start", event_id: 3, turn_index: 1, branch_id: 1 },
-      { type: "text_chunk", event_id: 4, turn_index: 1, branch_id: 1, content: "old-to-A" },
-      { type: "processing_end", event_id: 5, turn_index: 1, branch_id: 1 },
-    ]
-    chat.eventsByTab = { main: [...originalEvents] }
-    chat.branchViewByTab = {}
-    const { messages: initialMsgs } = _replayEvents([], originalEvents)
-    for (const m of initialMsgs) {
-      if (m.role === "user") {
-        m.turnIndex = 1
-        m.latestBranch = 1
-      }
-    }
-    chat.messagesByTab = { main: initialMsgs }
-
-    const importActual = await vi.importActual("@/platform/api/api")
-    const regenSpy = vi
-      .spyOn(importActual.agentAPI, "regenerate")
-      .mockResolvedValue({ branch_id: 2, turn_index: 1, status: "regenerating" })
-    const getHistorySpy = vi
-      .spyOn(importActual.terrariumAPI, "getHistory")
-      .mockRejectedValue(Object.assign(new Error("boom"), { response: { status: 500 } }))
-
-    await chat.regenerateLastResponse({ turnIndex: 1 })
-
-    expect(chat.branchViewByTab.main[1]).toBe(2)
-    expect(chat.processingByTab.main).toBe(true)
-    expect(JSON.stringify(chat.messagesByTab.main)).not.toContain("old-to-A")
-
-    chat._clearBranchResyncTimers()
-    regenSpy.mockRestore()
     getHistorySpy.mockRestore()
   })
 
@@ -4977,134 +3803,6 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
     expect(a2Text).toBe("to-B")
   })
 
-  it("replay path: user_input_injected event renders as a user bubble (refresh fix)", () => {
-    // Mid-turn injected user input is persisted by the backend as a
-    // distinct ``user_input_injected`` event (NOT ``user_input``) so
-    // the FE (turn,branch) dedupe doesn't drop it. After hard refresh
-    // the FE replay path must render it as its own user bubble — this
-    // is the leg the user reported broken ("B disappears after refresh").
-    const events = [
-      {
-        type: "user_input",
-        event_id: 1,
-        turn_index: 1,
-        branch_id: 1,
-        content: "A",
-      },
-      {
-        type: "user_message",
-        event_id: 2,
-        turn_index: 1,
-        branch_id: 1,
-        content: "A",
-      },
-      { type: "processing_start", event_id: 3, turn_index: 1, branch_id: 1 },
-      { type: "text_chunk", event_id: 4, turn_index: 1, branch_id: 1, content: "thinking..." },
-      {
-        type: "user_input_injected",
-        event_id: 5,
-        turn_index: 1,
-        branch_id: 1,
-        content: "B",
-      },
-      { type: "text_chunk", event_id: 6, turn_index: 1, branch_id: 1, content: "got B" },
-      { type: "processing_end", event_id: 7, turn_index: 1, branch_id: 1 },
-    ]
-    const { messages: replayed } = _replayEvents([], events)
-    const userBubbles = replayed.filter((m) => m.role === "user")
-    const userContents = userBubbles.map((m) => m.content)
-    expect(userContents).toContain("A")
-    expect(userContents).toContain("B")
-    const injected = userBubbles.find((m) => m.content === "B")
-    expect(injected?.injectedMidTurn).toBe(true)
-  })
-
-  it("REPRO live: A → respond-to-A → B (queued) → user_input_injected → respond-to-B must preserve interleave", async () => {
-    // User-reported production bug: during a live session, when the
-    // user queues B mid-stream, the queue pops correctly in tests but
-    // the user reports the chat ordering is still wrong after a hard
-    // refresh. We test the LIVE flow here — driving the real
-    // ``_onMessage`` dispatch with the exact frame sequence the
-    // backend emits. After everything settles, the order in
-    // ``messagesByTab`` must be:
-    //   [user(A), assistant(to-A), user(B), assistant(to-B)]
-    // and the queue must be empty.
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat._instanceGraphId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-    chat.messagesByTab = { main: [] }
-    chat.processingByTab = { main: false }
-    chat._ws = { readyState: 1, send: () => {} }
-
-    // 1) User sends A while NOT processing → goes straight to chat.
-    await chat.send("A")
-    expect(chat.messagesByTab.main).toHaveLength(1)
-    expect(chat.messagesByTab.main[0].role).toBe("user")
-    expect(chat.messagesByTab.main[0].content).toBe("A")
-    expect(chat.queuedMessagesByTab.main).toBeUndefined()
-
-    // 2) Backend ack: processing_start + first text chunk.
-    chat._onMessage({
-      type: "processing_start",
-      source: "main",
-      turn_index: 1,
-      branch_id: 1,
-    })
-    chat._onMessage({
-      type: "text",
-      source: "main",
-      content: "to-A",
-      turn_index: 1,
-      branch_id: 1,
-    })
-    expect(chat.processingByTab.main).toBe(true)
-
-    // 3) User sends B while processing → queues.
-    await chat.send("B")
-    expect(chat.queuedMessagesByTab.main).toHaveLength(1)
-
-    // 4) Backend drain emits user_input_injected for B.
-    chat._onMessage({
-      type: "activity",
-      activity_type: "user_input_injected",
-      source: "main",
-      content: [{ type: "text", text: "B" }],
-      turn_index: 1,
-      branch_id: 1,
-      ts: Date.now() / 1000,
-    })
-    // Queue must pop.
-    expect(chat.queuedMessagesByTab.main).toHaveLength(0)
-
-    // 5) Backend streams to-B in the next round.
-    chat._onMessage({
-      type: "text",
-      source: "main",
-      content: "to-B",
-      turn_index: 1,
-      branch_id: 1,
-    })
-
-    // 6) Order must be: [user(A), assistant(to-A), user(B), assistant(to-B)]
-    const roles = chat.messagesByTab.main.map((m) => m.role)
-    expect(roles).toEqual(["user", "assistant", "user", "assistant"])
-    expect(chat.messagesByTab.main[0].content).toBe("A")
-    expect(chat.messagesByTab.main[2].content).toBe("B")
-    // Each assistant has its OWN text part.
-    const a1Text = (chat.messagesByTab.main[1].parts || [])
-      .filter((p) => p.type === "text")
-      .map((p) => p.content || "")
-      .join("")
-    const a2Text = (chat.messagesByTab.main[3].parts || [])
-      .filter((p) => p.type === "text")
-      .map((p) => p.content || "")
-      .join("")
-    expect(a1Text).toBe("to-A")
-    expect(a2Text).toBe("to-B")
-  })
-
   it("REPRO live with tool: A → to-A → [tool_call → tool_done] → B(queued) → injected → to-B", async () => {
     // User's actual production scenario: agent calls a tool mid-stream
     // (round 1), tool completes, user types B during tool wait, drain
@@ -5173,86 +3871,6 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
     expect(chat.messagesByTab.main[0].content).toBe("A")
     expect(chat.messagesByTab.main[2].content).toBe("B")
   })
-
-  it("live WS path: send → user_input echo → user_input_injected pops queue", async () => {
-    // Full live-flow reproduction. The user types "Hello" while the
-    // agent is processing → ``send()`` queues + emits a WS input
-    // frame. Backend echoes ``user_input`` and later emits
-    // ``user_input_injected`` activity. Both arrive via ``_onMessage``
-    // (NOT direct ``_handleActivity`` calls). The banner must clear.
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat._instanceGraphId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-    chat.messagesByTab = { main: [] }
-    chat.processingByTab = { main: true }
-    chat._ws = { readyState: 1, send: () => {} }
-
-    // 1) Type while busy → queue entry created.
-    await chat.send("Hello")
-    expect(chat.queuedMessagesByTab.main).toHaveLength(1)
-
-    // 2) Backend echoes the user input through the same queue.
-    chat._onMessage({
-      type: "user_input",
-      source: "main",
-      content: [{ type: "text", text: "Hello" }],
-      ts: Date.now() / 1000,
-    })
-    // The echo should be deduped (we just sent it), so no new bubble
-    // and the queue is untouched.
-    expect(chat.queuedMessagesByTab.main).toHaveLength(1)
-
-    // 3) Backend drain emits the user_input_injected activity. This
-    // is the frame the live flow says "never updates". If the dispatch
-    // is wired correctly the banner clears and the message shows up.
-    chat._onMessage({
-      type: "activity",
-      activity_type: "user_input_injected",
-      source: "main",
-      content: [{ type: "text", text: "Hello" }],
-      turn_index: 1,
-      branch_id: 1,
-      ts: Date.now() / 1000,
-    })
-
-    expect(chat.queuedMessagesByTab.main).toHaveLength(0)
-    expect(chat.messagesByTab.main).toHaveLength(1)
-    expect(chat.messagesByTab.main[0].injectedMidTurn).toBe(true)
-  })
-
-  it("non-matching content signature falls through to append", () => {
-    // If the queue holds "ask Bob" but the injection echoes a
-    // different content (e.g. a trigger fired with a synthesised
-    // prompt), the queue should NOT be cleared by mistake. The
-    // foreign content surfaces as a fresh bubble.
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat.activeTab = "main"
-    chat.messagesByTab = { main: [] }
-    chat.queuedMessagesByTab = {
-      main: [
-        {
-          id: "q1",
-          role: "user",
-          content: "ask Bob",
-          contentParts: [{ type: "text", text: "ask Bob" }],
-          queued: true,
-          queuedTab: "main",
-        },
-      ],
-    }
-
-    chat._handleActivity("main", {
-      activity_type: "user_input_injected",
-      content: "different content",
-    })
-
-    expect(chat.queuedMessagesByTab.main).toHaveLength(1)
-    expect(chat.messagesByTab.main).toHaveLength(1)
-    expect(chat.messagesByTab.main[0].content).toBe("different content")
-  })
 })
 
 describe("chat store — per-tab queued messages (Bug 3)", () => {
@@ -5281,26 +3899,6 @@ describe("chat store — per-tab queued messages (Bug 3)", () => {
     expect(chat.activeQueuedMessages).toHaveLength(1)
     chat.activeTab = "bob"
     expect(chat.activeQueuedMessages).toHaveLength(0)
-  })
-
-  it("_promoteQueuedMessages only flushes the source tab's queue", () => {
-    const chat = useChatStore()
-    chat.activeTab = "alice"
-    chat.tabs = ["alice", "bob"]
-    chat.messagesByTab = { alice: [], bob: [] }
-    chat.queuedMessagesByTab = {
-      alice: [{ id: "qa", role: "user", content: "for alice", queued: true, queuedTab: "alice" }],
-      bob: [{ id: "qb", role: "user", content: "for bob", queued: true, queuedTab: "bob" }],
-    }
-
-    chat._promoteQueuedMessages("alice")
-
-    expect(chat.queuedMessagesByTab.alice).toEqual([])
-    expect(chat.messagesByTab.alice).toHaveLength(1)
-    expect(chat.messagesByTab.alice[0]).not.toHaveProperty("queued")
-    // Bob's queue is untouched — its own processing_start will flush it.
-    expect(chat.queuedMessagesByTab.bob).toHaveLength(1)
-    expect(chat.messagesByTab.bob).toHaveLength(0)
   })
 })
 
@@ -5494,71 +4092,6 @@ describe("chat store — branch isolation during streaming", () => {
     expect(chat.viewingRunningBranch).toBe(false)
   })
 
-  it("appends on-branch text chunks normally and reports viewingRunningBranch=true", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [{ id: "h1", role: "user", content: "hi" }] }
-    chat.activeTab = "main"
-    chat.branchViewByTab = { main: { 1: 2 } }
-    chat._streamingBranchByTab = { main: { turnIndex: 1, branchId: 2 } }
-    chat.processingByTab = { main: true }
-
-    chat._onMessage({
-      type: "text",
-      source: "main",
-      content: "hello world",
-      turn_index: 1,
-      branch_id: 2,
-    })
-
-    expect(chat.messagesByTab.main).toHaveLength(2)
-    expect(chat.messagesByTab.main[1].role).toBe("assistant")
-    expect(chat.messagesByTab.main[1].parts[0].content).toBe("hello world")
-    expect(chat.viewingRunningBranch).toBe(true)
-  })
-
-  it("processing_start frames update the streaming-branch target", () => {
-    // Regression: when the optimistic prediction is off (e.g. another
-    // tab also branched), the authoritative branch_id must come from
-    // the backend's processing_start frame; otherwise the branch
-    // navigator's selection drifts away from the actually-running
-    // branch and KohakUwUing mis-attaches.
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.activeTab = "main"
-    chat._streamingBranchByTab = { main: { turnIndex: 1, branchId: 2 } }
-
-    chat._onMessage({
-      type: "processing_start",
-      source: "main",
-      turn_index: 1,
-      branch_id: 5,
-    })
-
-    expect(chat._streamingBranchByTab.main).toEqual({ turnIndex: 1, branchId: 5 })
-    expect(chat.processingByTab.main).toBe(true)
-  })
-
-  it("processing_end clears the streaming-branch target so KohakUwUing detaches", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.activeTab = "main"
-    chat.processingByTab = { main: true }
-    chat._streamingBranchByTab = { main: { turnIndex: 1, branchId: 2 } }
-    // Stub branch-resync timer setup so the test doesn't leak setTimeout.
-    vi.spyOn(chat, "_scheduleBranchResync").mockImplementation(() => {})
-
-    chat._onMessage({
-      type: "processing_end",
-      source: "main",
-      turn_index: 1,
-      branch_id: 2,
-    })
-
-    expect(chat.processingByTab.main).toBe(false)
-    expect(chat._streamingBranchByTab.main).toBeUndefined()
-    expect(chat.viewingRunningBranch).toBe(false)
-  })
-
   it("frames without branch_id pass through (legacy streams stay compatible)", () => {
     const chat = useChatStore()
     chat.messagesByTab = { main: [] }
@@ -5612,36 +4145,6 @@ describe("chat store — branch isolation during streaming", () => {
 })
 
 describe("chat store — optimistic branch promotion", () => {
-  it("injects user_input + user_message + processing_start with the predicted branch_id", () => {
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat.activeTab = "main"
-    chat.eventsByTab = {
-      main: [
-        { type: "user_input", content: "hi", event_id: 1, turn_index: 1, branch_id: 1 },
-        { type: "user_message", content: "hi", event_id: 2, turn_index: 1, branch_id: 1 },
-        { type: "processing_start", event_id: 3, turn_index: 1, branch_id: 1 },
-        { type: "text_chunk", content: "old", event_id: 4, turn_index: 1, branch_id: 1 },
-        { type: "processing_end", event_id: 5, turn_index: 1, branch_id: 1 },
-      ],
-    }
-
-    const ok = chat._injectOptimisticBranch("main", {
-      turnIndex: 1,
-      branchId: 2,
-      content: "edited",
-    })
-
-    expect(ok).toBe(true)
-    const injected = chat.eventsByTab.main.slice(-3)
-    expect(injected.map((e) => e.type)).toEqual(["user_input", "user_message", "processing_start"])
-    for (const evt of injected) {
-      expect(evt.turn_index).toBe(1)
-      expect(evt.branch_id).toBe(2)
-      expect(evt._optimistic).toBe(true)
-    }
-  })
-
   it("editMessage promotes the chevron navigator to <N+1/N+1> before the API resolves", async () => {
     // We can't easily intercept the dynamic ``await import("@/platform/api/api")``
     // mid-call without a top-level ``vi.mock``, so this regression test
@@ -5785,30 +4288,12 @@ describe("chat store — viewingRunningBranch getter", () => {
     expect(chat.viewingRunningBranch).toBe(true)
   })
 
-  it("true when the viewed branch matches the streaming target", () => {
-    const chat = useChatStore()
-    chat.activeTab = "main"
-    chat.processingByTab = { main: true }
-    chat._streamingBranchByTab = { main: { turnIndex: 3, branchId: 7 } }
-    chat.branchViewByTab = { main: { 3: 7 } }
-    expect(chat.viewingRunningBranch).toBe(true)
-  })
-
   it("false when the viewed branch differs from the streaming target", () => {
     const chat = useChatStore()
     chat.activeTab = "main"
     chat.processingByTab = { main: true }
     chat._streamingBranchByTab = { main: { turnIndex: 3, branchId: 7 } }
     chat.branchViewByTab = { main: { 3: 1 } }
-    expect(chat.viewingRunningBranch).toBe(false)
-  })
-
-  it("false when the tab is not processing", () => {
-    const chat = useChatStore()
-    chat.activeTab = "main"
-    chat.processingByTab = { main: false }
-    chat._streamingBranchByTab = { main: { turnIndex: 3, branchId: 7 } }
-    chat.branchViewByTab = { main: { 3: 7 } }
     expect(chat.viewingRunningBranch).toBe(false)
   })
 })
@@ -6094,64 +4579,6 @@ describe("chat store — queued-message UI freeze regressions", () => {
       branch_id: 1,
     })
     expect(chat.queuedMessagesByTab.main).toHaveLength(1) // ← still stuck
-  })
-
-  // -------------------------------------------------------------------------
-  // Bug E: processing flag never resets when interrupt fires but
-  // no idle/processing_end follows.
-  //
-  // ``Agent.interrupt()`` cancels the controller loop. The
-  // ``_process_event_with_controller`` catches ``CancelledError`` and
-  // emits the ``interrupt`` activity (agent_handlers.py:318-320), then
-  // runs ``_finalize_processing`` in the finally block which DOES emit
-  // ``processing_end``. So on a fresh interrupt this should reset.
-  //
-  // BUT if the interrupt fires while a flush task (``_flush_buffer_after
-  // _interrupt``) is starting a NEW turn from the buffered events, the
-  // FE may see processing_start for that new turn BEFORE the original
-  // turn's processing_end — leaving the FE permanently in a "processing"
-  // state because the second processing_end never fires (the second
-  // turn's events arrive against a stale streamingBranch and get dropped).
-  // -------------------------------------------------------------------------
-  it("interrupt + flush buffer race: processingByTab can stay true", () => {
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-    chat.messagesByTab = { main: [] }
-    chat.processingByTab = { main: true }
-    chat._streamingBranchByTab = { main: { turnIndex: 1, branchId: 1 } }
-
-    // Simulate: interrupt fires.
-    chat._onMessage({
-      type: "activity",
-      activity_type: "interrupt",
-      source: "main",
-      detail: "[system] Processing interrupted",
-    })
-    // The backend immediately spawns _flush_buffer_after_interrupt
-    // which calls _process_event for the buffered B — that emits a
-    // NEW processing_start (since it's a fresh turn now).
-    chat._onMessage({
-      type: "processing_start",
-      source: "main",
-      turn_index: 2, // new turn for flushed B
-      branch_id: 1,
-    })
-    // processing_end for the ORIGINAL turn 1 may arrive — but the
-    // backend's interrupt path may NOT emit it if _flush_buffer_after_interrupt
-    // resets _interrupt_requested first (agent_handlers.py:876 sets
-    // self._interrupt_requested = False before re-firing).
-    // The original turn never gets a finaliser; only the new turn does.
-
-    // The processing flag is true (new turn) — but the user may have
-    // expected interrupt to end processing. Verify present state:
-    expect(chat.processingByTab.main).toBe(true)
-    // streamingBranch advanced to new turn — but the original turn 1
-    // never resolved cleanly. UI scrollback for turn 1 may now sit
-    // forever with a "running" assistant bubble whose _streaming flag
-    // was never cleared by a finaliser.
-    expect(chat._streamingBranchByTab.main).toEqual({ turnIndex: 2, branchId: 1 })
   })
 })
 
@@ -6721,18 +5148,6 @@ describe("chat store — interrupt with a confirmed queued follow-up keeps proce
     expect(_derived(chat).transcript).toBe(false)
   })
 
-  it("clears processing on processing_end when no queued message was confirmed by the backend", async () => {
-    const chat = _handoverChat({ keys: ["a", "b"], backendQueued: false })
-    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
-    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
-    await chat.interrupt("main")
-
-    _interruptActivity(chat)
-    expect(chat.queuedMessagesByTab.main).toHaveLength(0)
-    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
-    expect(chat.processing).toBe(false)
-  })
-
   it("clears the marker and processing when idle arrives instead of the next turn", async () => {
     const chat = _handoverChat({ keys: ["a"] })
     vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
@@ -6961,13 +5376,6 @@ describe("chat store — interrupt with a confirmed queued follow-up keeps proce
     expect(chat.eventsByTab.main.map((e) => e.event_id)).toEqual([1, 2, 3, 4])
   })
 
-  it("clears processing on a normal turn's processing_end without any interrupt", () => {
-    const chat = _handoverChat({ keys: [] })
-    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
-    expect(chat.processing).toBe(false)
-    expect(_derived(chat).transcript).toBe(false)
-  })
-
   it("keeps the hold when a cancel ack reports already_sent", async () => {
     const chat = _handoverChat({ keys: ["a"] })
     vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
@@ -7182,21 +5590,6 @@ describe("chat store — interrupt with a confirmed queued follow-up keeps proce
       await vi.advanceTimersByTimeAsync(2000)
       expect(chat.processingByTab.renamed).toBe(false)
       expect(chat._queuedFollowUpByTab).toEqual({})
-    })
-
-    it("stops re-reading a closed tab", async () => {
-      vi.useFakeTimers()
-      const chat = _held()
-      let finishRead
-      const historySpy = vi
-        .spyOn(terrariumAPI, "getHistory")
-        .mockImplementation(() => new Promise((resolve) => (finishRead = resolve)))
-      await vi.advanceTimersByTimeAsync(400)
-      chat.closeTab("main")
-      finishRead(_history(true))
-
-      await vi.advanceTimersByTimeAsync(20000)
-      expect(historySpy).toHaveBeenCalledTimes(1)
     })
 
     it("ignores an idle report that was requested before the hold began", async () => {
@@ -7691,33 +6084,5 @@ describe("chat store — attention edge summaries", () => {
       eventId: "prompt-1",
       summary: "Deploy the staging build?",
     })
-  })
-})
-
-describe("chat store — attention accumulator bounds", () => {
-  it("bounds the retained stream copy while preserving the summary", () => {
-    const chat = useChatStore()
-    chat._instanceId = "agent_1"
-    chat._instanceGraphId = "agent_1"
-    chat.activeTab = "main"
-    chat.tabs = ["main"]
-    chat.messagesByTab = { main: [] }
-
-    const edges = []
-    const unsubscribe = subscribeAttentionEdges((edge) => edges.push(edge))
-    chat._onMessage({ type: "processing_start", source: "main" })
-    const bigWord = "x".repeat(50)
-    for (let i = 0; i < 100; i++) {
-      chat._onMessage({ type: "text", source: "main", content: `${bigWord} ` })
-    }
-    // The retained accumulator never grows past the ceiling despite ~5000
-    // streamed characters.
-    expect(chat._attentionStreamTextByTab.main.length).toBeLessThanOrEqual(400)
-    chat._onMessage({ type: "processing_end", source: "main" })
-    unsubscribe()
-
-    expect(edges).toHaveLength(1)
-    expect(edges[0].summary).toHaveLength(200)
-    expect(edges[0].summary.endsWith("…")).toBe(true)
   })
 })

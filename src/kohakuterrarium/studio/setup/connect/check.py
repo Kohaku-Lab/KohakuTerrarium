@@ -16,7 +16,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     provider_default,
 )
 from kohakuterrarium.llm.profiles.types import LLMPreset
-from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.connect.address import NO_KEY
 from kohakuterrarium.studio.setup.connect.request import Target
 from kohakuterrarium.studio.setup.memory import suggested_model
@@ -41,7 +41,13 @@ SMALL_CONTEXT = 32_000
 
 # Failures of the model list that say nothing about whether a model answers.
 _TYPE_MODEL = action("choose_model", says="type_model")
-_LIST_ONLY = ("unknown", "service_down", "model_unavailable", "rate_limited")
+_LIST_ONLY = (
+    "unknown",
+    "service_down",
+    "model_unavailable",
+    "rate_limited",
+    "limit_used",
+)
 
 
 @dataclass(frozen=True)

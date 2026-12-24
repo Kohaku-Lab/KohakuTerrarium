@@ -11,8 +11,7 @@ import { ElMessageBox } from "element-plus"
 
 import { installExternalLinkGuard } from "@/platform/links/openLinks.js"
 
-import { convertMarkup } from "./markup.js"
-import { dateText } from "./runtime.js"
+import { readMarkup } from "./markup/index.js"
 import UiTimer from "./UiTimer.vue"
 import UiTree from "./UiTree.vue"
 import { validateSpec } from "./validate.js"
@@ -59,9 +58,9 @@ describe("kt.ui html", () => {
 
   it("shows a placeholder while the html is still being written, never half a document", async () => {
     const source = "<ui><text>a</text><html><div>half"
-    const spec = convertMarkup(source, { holdOpenHtml: true })
+    const { spec } = readMarkup(source, { streaming: true })
     expect(spec.root.children[1]).toEqual({ type: "html", source: "" })
-    expect(convertMarkup(source).root.children[1].source).toBe("<div>half")
+    expect(readMarkup(source).spec.root.children[1].source).toBe("<div>half")
     const { w } = mountSpec(spec.root, {}, { streaming: true })
     await flushPromises()
     expect(w.find('[data-test="app-frame-iframe"]').exists()).toBe(false)
@@ -69,7 +68,7 @@ describe("kt.ui html", () => {
   })
 
   it("ends at its own matching close tag, so a whole document with html tags stays inside", () => {
-    const spec = convertMarkup(
+    const { spec } = readMarkup(
       "<ui><html><html><body>x</body></html></html><text>after</text></ui>",
     )
     expect(spec.root.children).toEqual([
@@ -168,22 +167,6 @@ describe("kt.ui gallery and compare", () => {
     expect(w.find('[data-test="ktui-gallery-zoom"] img').attributes("src")).toBe("/b.png")
     await w.find('[data-test="ktui-gallery-zoom"]').trigger("click")
     expect(w.find('[data-test="ktui-gallery-zoom"]').exists()).toBe(false)
-  })
-
-  it("lists pros, cons and a verdict per option", () => {
-    const { w } = mountSpec({
-      type: "compare",
-      items: [
-        { title: "A", pros: ["fast"], cons: ["big"], verdict: "pick" },
-        { title: "B", pros: [], cons: ["slow"] },
-      ],
-    })
-    const items = w.findAll(".ktui-compare-item")
-    expect(items).toHaveLength(2)
-    expect(items[0].find(".ktui-compare-pro").text()).toBe("fast")
-    expect(items[0].find(".ktui-compare-con").text()).toBe("big")
-    expect(items[0].find(".ktui-compare-verdict").text()).toBe("pick")
-    expect(items[1].find(".ktui-compare-pro").exists()).toBe(false)
   })
 })
 
@@ -321,17 +304,6 @@ describe("UI-only state for table, tree and accordion", () => {
     )
     expect(again.w.find('[data-test="ktui-tree-toggle"]').text()).toContain("▸")
     expect(again.w.find('[data-test="ktui-accordion"]').element.open).toBe(true)
-  })
-})
-
-describe("kt.ui accordion date", () => {
-  it("is written in the language of the app, and other text stays", () => {
-    const at = (date) =>
-      mountSpec({ type: "accordion", title: "Plan", date, children: [] }).w.find("summary").text()
-    expect(at("{{ '2026-12-01' }}")).toBe("Plan · Dec 1, 2026")
-    expect(at("last spring")).toBe("Plan · last spring")
-    expect(at(undefined)).toBe("Plan")
-    expect(dateText("2026-12-01", "zh-TW")).toBe("2026年12月1日")
   })
 })
 

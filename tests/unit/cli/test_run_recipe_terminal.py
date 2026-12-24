@@ -95,7 +95,7 @@ async def test_a_person_talks_to_the_root(tmp_path, keyboard, terminal, capsys):
     assert await _run(_recipe(tmp_path / "r", root={})) == 0
     out = capsys.readouterr()
     assert "OK" in out.out
-    assert "talking to root" in out.err and "--mode tui" in out.err
+    assert "root" in out.err and "kt ui" in out.err
     assert len(keyboard.readers) == 2 and len(set(map(id, keyboard.readers))) == 1
 
 
@@ -184,7 +184,7 @@ async def test_a_recipe_something_wakes_runs_as_it_is(
     path = _recipe(tmp_path / "r", root=root, worker=worker)
     assert await goes_on(_run(path))
     assert keyboard.readers == []
-    assert "--mode" not in capsys.readouterr().err
+    assert "kt ui" not in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -198,7 +198,7 @@ async def test_nothing_reads_in_the_background_or_when_told_not_to(
     path = _recipe(tmp_path / "r", root={})
     assert await goes_on(_run(path, io_mode=io_mode))
     assert keyboard.readers == []
-    assert "--mode" not in capsys.readouterr().err
+    assert "kt ui" not in capsys.readouterr().err
 
 
 async def test_a_creature_configured_without_input_gets_only_the_hint(
@@ -208,7 +208,7 @@ async def test_a_creature_configured_without_input_gets_only_the_hint(
     path = _recipe(tmp_path / "r", worker={"input": {"type": "none"}})
     assert await goes_on(_run(path))
     assert keyboard.readers == []
-    assert "add --mode tui to talk to it" in capsys.readouterr().err
+    assert "kt ui" in capsys.readouterr().err
 
 
 async def test_a_recipe_with_an_input_of_its_own_runs_as_it_is(

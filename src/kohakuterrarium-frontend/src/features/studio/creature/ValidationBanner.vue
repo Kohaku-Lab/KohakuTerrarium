@@ -7,13 +7,14 @@
     <ul class="flex flex-col gap-0.5 pl-5 list-disc">
       <li v-for="(e, i) in errors" :key="i" class="kt-text-caption">
         <span v-if="e.field" class="font-mono opacity-80">{{ e.field }}:</span>
-        {{ e.message }}
+        {{ inPageLanguage(e, "message") }}
       </li>
     </ul>
   </div>
 </template>
 
 <script setup>
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()

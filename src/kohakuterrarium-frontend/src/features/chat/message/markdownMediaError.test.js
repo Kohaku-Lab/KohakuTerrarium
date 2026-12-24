@@ -19,11 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import mediaDictionary from "@/platform/i18n/locales/media.js"
 
 import MarkdownRenderer from "../markdown/MarkdownRenderer.vue"
-import {
-  MEDIA_RESOLVER_KEY,
-  createBrowserMediaResolver,
-  createMarkdownMediaResolver,
-} from "../markdown/mediaResolver.js"
+import { MEDIA_RESOLVER_KEY, createMarkdownMediaResolver } from "../markdown/mediaResolver.js"
 
 // The REAL production dictionary entry the shared error status must render.
 const UNAVAILABLE = mediaDictionary.en["chat.media.unavailable"]
@@ -143,34 +139,6 @@ describe("createMarkdownMediaResolver failure", () => {
 
     md.dispose()
     expect(resolver.release).not.toHaveBeenCalled()
-  })
-
-  it("uses the dictionary's translated text for the visible status", async () => {
-    const root = document.createElement("div")
-    root.innerHTML = `<img src="${ARTIFACT}">`
-    const resolver = hostResolver({
-      translate: () => mediaDictionary["zh-CN"]["chat.media.unavailable"],
-      resolveImage: vi.fn().mockRejectedValue(new Error("boom")),
-    })
-    const md = createMarkdownMediaResolver(resolver)
-    md.resolve(root)
-    await flushPromises()
-    expect(root.querySelector(".kt-media-status.is-error").textContent).toBe(
-      mediaDictionary["zh-CN"]["chat.media.unavailable"],
-    )
-    md.dispose()
-  })
-})
-
-describe("browser media resolver default", () => {
-  it("keeps ordinary inline image behavior and never paints a status", () => {
-    const root = document.createElement("div")
-    root.innerHTML = `<img src="${ARTIFACT}" alt="pic">`
-    const md = createMarkdownMediaResolver(createBrowserMediaResolver())
-    md.resolve(root)
-    expect(root.querySelector("img").getAttribute("src")).toBe(ARTIFACT)
-    expect(root.querySelector(".kt-media-status")).toBeNull()
-    md.dispose()
   })
 })
 

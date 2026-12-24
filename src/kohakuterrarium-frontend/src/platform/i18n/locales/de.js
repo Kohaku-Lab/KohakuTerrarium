@@ -255,7 +255,7 @@ export default {
   "settings.prefs.desktopAttentionHint": "Markiert das inaktive kt-app-Fenster.",
   "settings.desktop.terminalTitle": "Terminalbefehl",
   "settings.desktop.terminalHint":
-    "Führt kt, kt-cli und kt-tui in jedem Terminal mit der Laufzeit dieser App aus.",
+    "Führt kt, kt-ui, kt-cli und kt-tui in jedem Terminal mit der Laufzeit dieser App aus.",
   "settings.desktop.terminalLocation": "Installiert in {dir}",
   "settings.desktop.terminalReopen": "Öffne ein neues Terminal, damit die Änderung wirksam wird.",
   "settings.desktop.terminalFailed": "Der Terminalbefehl konnte nicht geändert werden.",
@@ -264,6 +264,8 @@ export default {
   "settings.desktop.keychainTitle": "API-Schlüssel im System-Schlüsselbund speichern",
   "settings.desktop.keychainHint":
     "Die Schlüssel der Anbieter wandern aus der Schlüsseldatei nach {backend}. Beim Ausschalten kommen sie zurück.",
+  "settings.desktop.keychainLocked":
+    "{variable} ist in der Umgebung von KT gesetzt und bestimmt das. Um hier zu wählen, die Variable entfernen und KT neu starten.",
   "settings.desktop.keychainFailed":
     "Die Schlüssel konnten nicht verschoben werden. Es wurde nichts geändert.",
   "desktop.openFailed": "{path} konnte nicht geöffnet werden: {reason}",
@@ -348,6 +350,9 @@ export default {
   "settings.mcp.args": "Argumente (durch Leerzeichen getrennt)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "Server hinzufügen",
+  "settings.mcp.nameTaken":
+    "Es gibt bereits einen Server mit diesem Namen; beim Speichern wird er ersetzt.",
+  "settings.mcp.replace": "Ersetzen",
   "settings.mcp.added": 'MCP-Server "{name}" hinzugefügt',
   "settings.mcp.addFailed": "Hinzufügen des MCP-Servers fehlgeschlagen",
   "settings.mcp.removed": 'MCP-Server "{name}" entfernt',
@@ -370,6 +375,9 @@ export default {
   "settings.mcp.usageNone": "Wird von keiner installierten Kreatur oder Terrarium referenziert.",
   "settings.mcp.saved": ({ name }) => `MCP-Server "${name}" gespeichert`,
   "settings.mcp.saveFailed": "Speichern des MCP-Servers fehlgeschlagen",
+  "settings.mcp.newer":
+    "Dieser Server wurde anderswo geändert, seit du ihn geöffnet hast. Speichern überschreibt diese Änderung.",
+  "settings.mcp.loadNewer": "Neuere Einstellungen laden",
   "settings.mcp.removeFailed": "Entfernen fehlgeschlagen",
   "settings.mcp.transportStdio": "stdio (Subprozess)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP (empfohlen für Remote)",
@@ -707,14 +715,19 @@ export default {
       : `${count} Fehler – vor dem Speichern beheben`,
 
   "studio.picker.title": "Arbeitsbereich-Ordner wählen",
-  "studio.picker.up": "Up",
-  "studio.picker.roots": "Startordner",
-  "studio.picker.chooseRoot": "Startordner wählen",
-  "studio.picker.allowedRoots": "Erlaubte Startordner",
+  "studio.picker.up": "Nach oben",
+  "studio.picker.open": "{name} öffnen",
+  "studio.picker.roots": "Orte",
+  "studio.picker.chooseRoot": "Wähle, wo du suchst",
+  "studio.picker.allowedRoots": "Hier beginnen",
   "studio.picker.selectHighlighted": "Markierten Ordner wählen",
   "studio.picker.loading": "Ordner werden geladen…",
-  "studio.picker.noRoots": "Keine Startordner verfügbar.",
-  "studio.picker.noSubdirs": "Hier gibt es keine Unterordner.",
+  "studio.picker.noRoots": "Es gibt keinen Ordner, um zu beginnen.",
+  "studio.picker.noSubdirs": "Hier sind keine Ordner.",
+  "studio.picker.typePath": "Pfad eingeben oder einfügen",
+  "studio.picker.newFolder": "Neuer Ordner",
+  "studio.picker.folderName": "Name des neuen Ordners",
+  "studio.picker.makeFolder": "Anlegen",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Formular",
@@ -1078,7 +1091,7 @@ export default {
   "workspaceResume.cancel": "Abbrechen",
   "workspaceResume.chooseFolder": "Ordner wählen",
   "workspaceResume.remotePathHint":
-    "Gib einen vorhandenen Ordner auf {node} ein. Er wird vor dem Fortsetzen geprüft.",
+    "{node} listet seine Ordner nicht auf. Gib den Pfad eines vorhandenen Ordners dort ein.",
   "workspaceResume.remotePathPlaceholder": "Absoluter Ordnerpfad auf dieser Maschine",
 
   "common.clear": "Leeren",
@@ -1106,7 +1119,8 @@ export default {
   "settings.desc.desktop": "Fenster, Start, Tastenkürzel und Terminal-Anbindung der Desktop-App.",
   "settings.desc.providers": "API-Schlüssel, Anmeldung mit einem Abo und eigene Anbieter.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
-  "settings.desc.mcp": "MCP-Server, die Kreaturen aufrufen können.",
+  "settings.desc.mcp":
+    "MCP-Server, die Kreaturen aufrufen können. Laufende Kreaturen behalten die Server, mit denen sie gestartet sind.",
   "settings.desc.runtime":
     "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",
@@ -1139,8 +1153,8 @@ export default {
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.package.updates":
     "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
-  "software.package.noSource": "{manager} kennt unsere Paketquelle noch nicht.",
-  "software.package.addSource": "So fügst du sie hinzu",
+  "software.package.noSource":
+    "{manager} kennt unsere Paketquelle noch nicht. Füge sie einmal hinzu; danach wird KT zusammen mit deinem System aktualisiert:",
   "software.status.unknown": "Noch nicht geprüft",
   "software.status.checked": "Geprüft {time}",
   "software.action.check": "Nach Updates suchen",
@@ -1190,9 +1204,9 @@ export default {
   "shell.rail.closeChat": "Chat schließen",
   "shell.rail.openInspector": "Inspektor öffnen",
   "shell.rail.closeInspector": "Inspektor schließen",
-  "shell.rail.detachAll": "Alle Tabs lösen",
+  "shell.rail.detachAll": "Ihre Tabs schließen",
   "shell.rail.endConversation": "Sitzung beenden",
-  "shell.rail.endConfirm": "Diese Sitzung beenden? Der gespeicherte Verlauf bleibt erhalten.",
+  "shell.rail.endConfirm": "Diese Sitzung beenden? Du kannst sie später im Verlauf fortsetzen.",
   "shell.rail.endError": "Die Sitzung konnte nicht beendet werden",
   "shell.rail.commandPalette": "Suche und Befehle (Cmd/Strg+K)",
   "shell.rail.themeToLight": "Zum hellen Modus wechseln",
@@ -1401,6 +1415,7 @@ export default {
   "graph.group.expand": "Gruppe ausklappen",
   "graph.empty.title": "Nichts anzuzeigen",
   "graph.empty.hint": "Starte eine Sitzung oder wähle in der Werkzeugleiste Beispieldaten.",
+  "graph.empty.drawing": "Der Graph wird gezeichnet…",
   "graph.empty.noChannels": "Keine Kanäle in dieser Sitzung.",
   "graph.empty.noWires": "Keine Ausgabeverbindungen.",
   "graph.layoutFailed": "Anordnen fehlgeschlagen: {error}",
@@ -1450,8 +1465,6 @@ export default {
   "graph.edgeStyle.orthogonal": "Linien: rechtwinklig",
   "graph.edgeStyle.straight": "Linien: gerade",
   "graph.edgeStyle.curved": "Linien: gebogen",
-  "graph.summary.layout":
-    "Anordnung {name} · {crossings} Kreuzungen · {hits} durch Knoten · {labels} überlappende Beschriftungen",
   "graph.menu.more": "Weitere Aktionen",
   "graph.menu.newChannelFrom": "Neuer Kanal von hier…",
   "graph.menu.newCreatureWired": "Neue Kreatur, von hier verbunden…",
@@ -1493,8 +1506,7 @@ export default {
   "graph.confirm.removeCreatureBody":
     "{name} stoppt und verlässt die Sitzung, samt Verbindungen; Kanäle bleiben.",
   "graph.confirm.interruptsTurn": "Die laufende Runde wird abgebrochen.",
-  "graph.confirm.privileged":
-    "Das ist ein privilegierter Knoten; die von ihm geführten Kreaturen verlieren ihre Leitung.",
+  "graph.confirm.privileged": "Diese Kreatur darf den ganzen Graphen ändern.",
   "graph.confirm.removeChannel": "Kanal {name} entfernen?",
   "graph.confirm.removeChannelBody": ({ n, name }) =>
     `${n === 1 ? "1 Kreatur wird" : `${n} Kreaturen werden`} von ${name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.`,
@@ -1532,6 +1544,8 @@ export default {
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+  "graph.asks.count": ({ n }) => (n === 1 ? "1 wartet auf dich" : `${n} warten auf dich`),
+  "graph.asks.next": "Chat der nächsten Kreatur öffnen, die auf dich wartet",
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":
@@ -1634,7 +1648,6 @@ export default {
   "settings.drive.records": "Einträge:",
   "settings.drive.section.limits": "Zeitplanung und Grenzen",
   "settings.drive.section.retry": "Wiederholen und Warten",
-  "settings.drive.section.retention": "Aufbewahrung",
   "settings.drive.section.budgets": "Größengrenzen (Bytes)",
   "settings.drive.field.dispatcherConcurrency": "Gleichzeitige Zustellungen",
   "settings.drive.field.maxActivePerCreature": "Aktive je Kreatur, höchstens",
@@ -1644,12 +1657,6 @@ export default {
   "settings.drive.field.initialBackoff": "Erste Wartezeit (s)",
   "settings.drive.field.maxBackoff": "Längste Wartezeit (s)",
   "settings.drive.field.jitter": "Streuung (0–1)",
-  "settings.drive.field.terminalDays": "Beendete (Tage)",
-  "settings.drive.field.deadLetterDays": "Unzustellbare (Tage)",
-  "settings.drive.field.ackedDeliveryDays": "Bestätigte Zustellungen (Tage)",
-  "settings.drive.field.supersededDeliveryDays": "Ersetzte Zustellungen (Tage)",
-  "settings.drive.field.progressMaxCount": "Fortschrittseinträge, höchstens",
-  "settings.drive.field.progressMaxAgeDays": "Fortschritt aufbewahren (Tage)",
   "settings.drive.field.specMaxBytes": "Beschreibung, max. Bytes",
   "settings.drive.field.presentationMaxBytes": "Darstellung, max. Bytes",
   "settings.drive.field.metadataMaxBytes": "Metadaten, max. Bytes",
@@ -1753,6 +1760,7 @@ export default {
   "lab.rail.projects.loadFailed": "Die Sitzungen konnten nicht geladen werden.",
   "lab.rail.projects.missing": "Ordner nicht gefunden",
   "lab.rail.projects.onNode": "auf {node}",
+  "lab.rail.projects.alsoOnNode": "auch auf {node}",
   "lab.rail.projects.running": "{n} aktiv",
   "lab.rail.projects.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
   "lab.new.title": "Neue Sitzung",
@@ -1807,6 +1815,8 @@ export default {
   "lab.history.summaryPrompt":
     "Zusammenfassung in einer Zeile (leer: wird automatisch geschrieben)",
   "lab.history.regenerate": "Zusammenfassung neu erstellen",
+  "lab.history.summaryRefused":
+    "Das Modell hat die Zusammenfassung nicht geschrieben, darum hat KT sie dem Gespräch entnommen.",
   "lab.history.saved": "Gespeichert",
   "lab.history.summary.user": "von dir geschrieben",
   "lab.history.summary.llm": "vom Modell geschrieben",

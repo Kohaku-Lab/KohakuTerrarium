@@ -256,7 +256,6 @@ Catalog helpers are read/management operations shared by CLI and HTTP.
 
 ```python
 packages = studio.catalog.packages.list()
-remote = studio.catalog.packages.remote()
 scanned = studio.catalog.packages.scan()
 
 pkg_name = studio.catalog.packages.install(

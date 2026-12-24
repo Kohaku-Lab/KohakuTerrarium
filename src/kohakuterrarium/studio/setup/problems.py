@@ -3,8 +3,10 @@
 import re
 import socket
 import ssl
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 from urllib.request import getproxies
 
@@ -14,8 +16,16 @@ from kohakuterrarium.errors import (
     UnusableResponseError,
 )
 from kohakuterrarium.llm.endpoint import is_local_endpoint
-from kohakuterrarium.llm.recovery.errors import provider_error_text
-from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.llm.profiles import companies as providers
+from kohakuterrarium.llm.recovery.errors import NO_CREDIT, SPENT, provider_error_text
+from kohakuterrarium.llm.recovery.outage import told_time
+from kohakuterrarium.llm.recovery.refusal import (
+    BAD_KEY,
+    NO_MODEL,
+    REGION,
+    stated_refusal,
+)
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.texts import message, text
 
 _DETAIL_LIMIT = 600
@@ -27,34 +37,17 @@ _SECRETS = re.compile(
     r"\b(sk-[\w-]{6,}|AIza[\w-]{6,}|xai-[\w-]{6,}|eyJ[\w.-]{10,})|(?i:(?<=bearer )\S+)"
 )
 
-_NO_CREDIT = (
-    "insufficient_quota",
-    "insufficient credits",
-    "insufficient balance",
-    "credit balance",
-    "exceeded your current quota",
-    "requires more credits",
-)
-_BAD_KEY = (
-    "invalid_api_key",
-    "incorrect api key",
-    "api key not valid",
-    "invalid x-api-key",
-    "invalid api key",
-)
-_NO_MODEL = (
-    "model_not_found",
-    "model not found",
-    "does not exist",
-    "not supported when using codex",
-    "is not a valid model",
-    "not_found_error",
-)
-_REGION = (
-    "unsupported_country",
-    "user location is not supported",
-    "not available in your",
-)
+_NO_CREDIT = (*NO_CREDIT, "exceeded your current quota")
+# The problem behind what an error of a package states about itself.
+_STATED = {
+    "program": "program_failed",
+    "key": "key_rejected",
+    "credit": "no_credit",
+    "limit": "limit_used",
+    "busy": "rate_limited",
+    "model": "model_unavailable",
+    "region": "region",
+}
 
 
 @dataclass(frozen=True)
@@ -136,6 +129,17 @@ def explain(
             actions = ["edit_key", *_page("key_page", known.key_page), "other_way"]
         case "sign_in_expired":
             actions = ["new_code", "other_way"]
+        case "signed_out":
+            command = next(s["command"] for s in map(stated_refusal, chain) if s)
+            values = {"program": known.name}
+            actions = [action("copy_command", command=command), "retry", "other_way"]
+        case "program_failed":
+            values = {"program": known.name}
+            actions = program_actions(provider)
+        case "limit_used":
+            values = {"provider": known.name, "until": _until(chain)}
+            cause = "cause_until" if values["until"] else "cause"
+            actions = ["retry", "other_way"]
         case "no_credit":
             values = {"provider": known.name}
             page = known.billing_page or known.key_page
@@ -185,19 +189,26 @@ def _name(
     status = next((s for s in map(_status, chain) if s), 0)
     if any(isinstance(e, ConfigError) for e in chain):
         return "config_damaged"
+    if stated := next(filter(None, map(stated_refusal, chain)), None):
+        if stated["kind"] == "sign_in":
+            return "signed_out" if stated.get("command") else "sign_in_expired"
+        if named := _STATED.get(stated["kind"]):
+            return named
     if any(isinstance(e, LLMNotConfiguredError) for e in chain):
         return "sign_in_expired" if signed_in else "key_rejected"
     if any(isinstance(e, UnusableResponseError) for e in chain):
         return "no_text"
-    if _has(raw, _REGION):
+    if _has(raw, REGION):
         return "region"
+    if _has(raw, SPENT):
+        return "limit_used"
     if status == 402 or _has(raw, _NO_CREDIT):
         return "no_credit"
     if status == 429:
         return "rate_limited"
-    if status in (401, 403) or _has(raw, _BAD_KEY):
+    if status in (401, 403) or _has(raw, BAD_KEY):
         return "sign_in_expired" if signed_in else "key_rejected"
-    if asked_model and (status == 404 or (status and _has(raw, _NO_MODEL))):
+    if asked_model and (status == 404 or (status and _has(raw, NO_MODEL))):
         return "model_unavailable"
     if status >= 500:
         return "service_down"
@@ -255,6 +266,22 @@ def _wait_seconds(chain: list[BaseException]) -> int:
     return _DEFAULT_WAIT
 
 
+def _until(chain: list[BaseException]) -> str:
+    """When the service said that it answers again, in the time of this computer."""
+    times = (told_time(error, time.time()) for error in chain)
+    until = next(filter(None, times), None)
+    return f"{datetime.fromtimestamp(until):%Y-%m-%d %H:%M}" if until else ""
+
+
+def program_actions(provider: str) -> list[Any]:
+    """What helps when the program of ``provider`` is missing, too old or broken."""
+    program = PROGRAMS.get(provider)
+    if program is None:
+        return ["retry", "other_way"]
+    update = action("copy_command", command=program.update, says="update_command")
+    return [action("program_page", url=program.page), update, "retry", "other_way"]
+
+
 def _has(raw: str, markers: tuple[str, ...]) -> bool:
     return any(marker in raw for marker in markers)
 
@@ -286,4 +313,12 @@ def _action_view(entry: dict[str, Any], lang: str) -> dict[str, Any]:
     return shown
 
 
-__all__ = ["Problem", "SetupProblem", "action", "explain", "problem", "without_secrets"]
+__all__ = [
+    "Problem",
+    "SetupProblem",
+    "action",
+    "explain",
+    "problem",
+    "program_actions",
+    "without_secrets",
+]

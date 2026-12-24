@@ -6,23 +6,24 @@ screen.
 """
 
 from kohakuterrarium.builtins.kt_ui.fallback import render_fallback
-from kohakuterrarium.builtins.kt_ui.markup import MarkupError, check_block
-from kohakuterrarium.builtins.kt_ui.markup_lex import split_message
-from kohakuterrarium.builtins.kt_ui.spec import SpecError
+from kohakuterrarium.builtins.kt_ui.markup import (
+    may_have_markup,
+    read_block,
+    split_message,
+)
+from kohakuterrarium.builtins.kt_ui.salvage import drawable
 
 PLACEHOLDER = "\n_… building UI …_\n"
-MAX_ERROR_CHARS = 200
 
 
 def _block_text(source: str) -> str:
-    try:
-        validated = check_block(source)
-    except (MarkupError, SpecError) as exc:
-        reason = str(exc)
-        if len(reason) > MAX_ERROR_CHARS:
-            reason = reason[: MAX_ERROR_CHARS - 1] + "…"
-        return f"\n_[UI block could not be shown: {reason}]_\n"
-    body = render_fallback(validated)
+    reading = read_block(source)
+    validated = drawable(reading.spec)
+    if validated is None:
+        # too large, or nested too deeply: as it was written
+        body = source if "root" in reading.spec else ""
+    else:
+        body = render_fallback(validated)
     if not body:
         return ""
     fence = "~~~" if "```" in body else "```"
@@ -35,10 +36,10 @@ def inline_ui_text(text: str, *, final: bool = True) -> str:
     While streaming (``final=False``) a block that has not closed yet shows a
     short placeholder instead of its partial tags.
     """
-    if "<ui" not in text:
+    if not may_have_markup(text):
         return text
     parts: list[str] = []
-    for segment in split_message(text):
+    for segment in split_message(text, final=final):
         if segment["kind"] == "markdown":
             parts.append(segment["text"])
         elif not segment["closed"] and not final:

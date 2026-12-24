@@ -22,7 +22,6 @@ from kohakuterrarium.core.tools.dispatch import (
     tool_background_handle,
 )
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
-from kohakuterrarium.core.budget import BudgetExhausted
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import (
     EventEnvelope,
@@ -269,12 +268,14 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         controller.round_begun_at = None
         while True:
             if self._interrupt_requested:
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
                 break
 
             if await self._stopped_by_plugin(controller):
+                break
+
+            if self._tokens_used_up():
+                await controller.take_pending_events()
                 break
 
             self._reset_output_state()
@@ -301,13 +302,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             # Check interrupt after LLM turn (before waiting for tools)
             if self._interrupt_requested:
                 self._cancel_handles(round_result.handles)
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
                 break
 
             # Termination check
-            if self._check_termination(round_result.text_output):
+            if self._check_termination(
+                round_result.text_output, unfinished=bool(round_result.handles)
+            ):
                 break
 
             # Flush before collecting results (TUI renders text first)
@@ -659,55 +660,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             },
         )
 
-    def _check_termination(self, round_text: list[str]) -> bool:
-        """Check if termination conditions are met. Returns True to stop.
-
-        Consumes one slot from the shared :class:`IterationBudget` per
-        parent turn. When the counter hits zero the
-        ``BudgetExhausted`` raised by ``budget.consume`` is translated
-        into a termination with reason ``"Iteration budget exhausted"``
-        so the outer run-loop exits cleanly.
-        """
-        if not self._termination_checker:
-            budget = getattr(self, "iteration_budget", None)
-            if budget is None:
-                return False
-        else:
-            self._termination_checker.record_turn()
-            budget = getattr(self, "iteration_budget", None)
-
-        budget_exhausted = False
-        if budget is not None:
-            try:
-                budget.consume(1)
-            except BudgetExhausted as exc:
-                logger.info(
-                    "Agent terminated: iteration budget exhausted",
-                    budget_total=budget.total,
-                    agent_name=self.config.name,
-                )
-                if self._termination_checker is not None:
-                    self._termination_checker.force_terminate(
-                        f"Iteration budget exhausted ({exc})"
-                    )
-                budget_exhausted = True
-                self._running = False
-                return True
-
-        if self._termination_checker is None:
-            return budget_exhausted
-
-        last_output = "".join(round_text)
-        if self._termination_checker.should_terminate(last_output=last_output):
-            logger.info(
-                "Agent terminated",
-                reason=self._termination_checker.reason,
-                turns=self._termination_checker.turn_count,
-            )
-            self._running = False
-            return True
-        return False
-
     async def _collect_and_push_feedback(
         self,
         controller: Controller,
@@ -860,8 +812,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         all_round_text: list[str],
         *,
         publish_content: bool = True,
+        failure: str = "",
     ) -> None:
-        """Finalize: flush output, notify processing end."""
+        """Finalize: flush output, notify processing end; ``failure`` is why it failed."""
         await self._flush_output()
 
         # Channel-triggered event notification
@@ -933,7 +886,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # resolver is responsible for never raising back into this path;
         # we still wrap defensively so a buggy resolver can't break the
         # creature's main loop.
-        await self._emit_output_wiring(event, publish_content=publish_content)
+        await self._emit_output_wiring(
+            event, publish_content=publish_content, failure=failure
+        )
 
     def _maybe_trigger_compact(self, controller: Controller) -> None:
         """Fire auto-compact if the last LLM call hit the threshold.

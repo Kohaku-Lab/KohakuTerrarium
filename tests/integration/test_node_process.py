@@ -474,7 +474,7 @@ class TestNodeProcessIntegration:
 
             # A package finds the creatures there; a page that uses the engine runs there.
             seen = get("/api/ext/look/look")
-            assert seen == {"pid": first_pid, "names": ["Walk"]}
+            assert seen == {"pid": first_pid, "names": ["alice"]}
             old = "/api/ext/old"
             assert get(f"{old}/look") == {**seen, "user": None}
             sent = client.post(
@@ -736,6 +736,25 @@ class TestNodeProcessIntegration:
             assert gone.status_code == 200, gone.text
             assert not file.exists() and not client.get("/api/sessions/active").json()
 
+            # A recipe says there too what it connects to nothing.
+            team = tmp_path / "team"
+            team.mkdir()
+            (team / "terrarium.yaml").write_text(
+                "terrarium:\n  creatures:\n    - {name: carol, output_wiring: [bobb],"
+                " base_config: ../bob}\n    - {name: bob, base_config: ../bob}\n"
+            )
+            made = client.post(
+                "/api/sessions/active/terrariums", json={"config_path": str(team)}
+            )
+            assert made.status_code == 200, made.text
+            url = f"/api/sessions/active/{made.json()['terrarium_id']}"
+            [note] = [
+                n
+                for c in client.get(url).json()["creatures"]
+                for n in c["config_notes"]
+            ]
+            assert note["of_recipe"] and "'bobb'" in note["text"]
+
     def test_an_accounts_process_ends_while_nobody_needs_it(
         self, world, tmp_path, monkeypatch, caplog
     ):
@@ -790,7 +809,8 @@ class TestNodeProcessIntegration:
             # Both ask the server that runs in the loop of the first.
             ben.portal = ann.portal
             sid, cid = begin(ann, "ann", tmp_path / "alice")
-            begin(ben, "ben", timed)
+            timed_sid, _ = begin(ben, "ben", timed)
+            his_id = ben.get("/api/auth/me").json()["id"]
             hers, his = node_of(ann), node_of(ben)
             # A page that runs beside the creatures of one account sees only those.
             seen = [one.get("/api/ext/old/look").json() for one in (ann, ben)]
@@ -889,6 +909,20 @@ class TestNodeProcessIntegration:
             assert stopped["next_try"] == int(clock.now() + 3600)
             assert ann.post("/api/node/start").json()["next_try"] is None
             _until(lambda: hers.keeper.status.state == "ready")
+
+            # The process of an account ends with its being active, and is there again,
+            # with its sessions, before anybody asks for it.
+            account, pid = f"/api/auth/users/{his_id}", his.keeper.status.pid
+            assert ann.patch(account, json={"is_active": False}).status_code == 200
+            _until(lambda: not psutil.pid_exists(pid))
+            assert app.state.scopes.peek(his_id) is None
+            assert ann.patch(account, json={"is_active": True}).status_code == 200
+            back = _until(lambda: app.state.scopes.peek(his_id))
+            _until(back.has_creatures)
+            login = {"username": "ben", "password": "secret"}
+            assert ben.post("/api/auth/login", json=login).status_code == 200
+            rows = _until(lambda: ben.get("/api/sessions/active").json())
+            assert timed_sid in [row["session_id"] for row in rows]
             ben.close()
         _reset_migration_state_for_tests()
 

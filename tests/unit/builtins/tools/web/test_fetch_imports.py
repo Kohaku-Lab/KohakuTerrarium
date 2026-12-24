@@ -26,5 +26,10 @@ def test_web_fetch_import_does_not_load_optional_extractors():
     )
     loaded = set(json.loads(result.stdout))
 
-    assert "crawl4ai" not in loaded
-    assert "trafilatura" not in loaded
+    heavy = {
+        "trafilatura",
+        "lxml",
+        "playwright",
+        "kohakuterrarium.browser.program.here",
+    }
+    assert not heavy & loaded

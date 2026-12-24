@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/platform/api/api", () => ({ sessionAPI: { listActive: vi.fn() } }))
 
+import { historyRow } from "@/features/history/list/historyRows"
 import { tabTitle } from "@/features/shell/tabs/kinds/tabTitle"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -53,11 +54,21 @@ describe("the name of a session tab", () => {
     expect(name.value).toBe("helper")
   })
 
-  it("follows a new name", () => {
+  it("is the name History gives it, also when that is its summary", () => {
     const name = shownOn({ target: ID, config_name: "guide" })
-    useInstancesStore().list = [{ id: ID, config_name: "guide 2" }]
-    expect(name.value).toBe("guide 2")
-    useConversationsStore().rows = [{ runtime_id: ID, title: "First steps" }]
-    expect(name.value).toBe("First steps")
+    const row = { runtime_id: ID, config_name: "guide", summary: "Sort the **mail**" }
+    useConversationsStore().rows = [row]
+    expect(name.value).toBe("Sort the mail")
+    expect(historyRow({ name: "s", summary: row.summary }).label).toBe(name.value)
+    const said = { preview: "Hello,\n**sort** it" }
+    useConversationsStore().rows = [{ ...row, summary: "", ...said }]
+    expect(name.value).toBe("Hello, sort it")
+    expect(historyRow({ name: "s", ...said }).label).toBe(name.value)
+    useConversationsStore().rows = [{ ...row, title: "Post" }]
+    expect(name.value).toBe("Post")
+    // What woke a Gem is no summary of its session.
+    const gem = { kept_by: { kind: "gem", id: "r" }, summary_source: "heuristic" }
+    useConversationsStore().rows = [{ ...row, ...gem, ...said }]
+    expect(name.value).toBe("guide")
   })
 })
