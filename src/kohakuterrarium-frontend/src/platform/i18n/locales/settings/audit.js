@@ -122,7 +122,7 @@ export default {
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
     "audit.lab.unencrypted.meaning":
-      "中間網路上的其他人讀得到傳輸的內容：laboratory 的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
+      "中間網路上的其他人讀得到傳輸的內容：實驗室的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
     "audit.approvals.off.title": "新的工作階段裡，生物要改東西時不會先問",
     "audit.approvals.off.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.creatures.free.title": "這些正在跑的生物不問就改東西",
@@ -191,7 +191,7 @@ export default {
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
-      "中间网络上的其他人能读到传输的内容：laboratory 的 token、对话和模型登录信息。在 VPN 里则没有影响。",
+      "中间网络上的其他人能读到传输的内容：实验室的 token、对话和模型登录信息。在 VPN 里则没有影响。",
     "audit.approvals.off.title": "新的会话里，生物要改动时不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.creatures.free.title": "这些正在运行的生物不问就改动",
@@ -267,7 +267,7 @@ export default {
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
     "audit.lab.unencrypted.title": "暗号化なしで接続しているマシン",
     "audit.lab.unencrypted.meaning":
-      "途中のネットワークにいる人が、laboratory のトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
+      "途中のネットワークにいる人が、ラボのトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
     "audit.approvals.off.title": "新しいセッションでは、クリーチャーが変更の前に確認しません",
     "audit.approvals.off.meaning": "確認なしでファイルを変更し、コマンドを実行します。",
     "audit.creatures.free.title": "実行中のクリーチャーのうち、確認せずに変更するもの",
@@ -343,7 +343,7 @@ export default {
       "가입이 열려 있습니다. 초대 링크를 쓰면 누가 들어올지 직접 정할 수 있습니다.",
     "audit.lab.unencrypted.title": "암호화 없이 연결된 기기",
     "audit.lab.unencrypted.meaning":
-      "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
+      "중간 네트워크에 있는 다른 사람이 랩 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
     "audit.approvals.off.title": "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
     "audit.approvals.off.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
     "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 크리처",
@@ -419,7 +419,7 @@ export default {
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",
     "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
     "audit.lab.unencrypted.meaning":
-      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Laboratory, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
+      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
     "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
     "audit.approvals.off.meaning":
       "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",
