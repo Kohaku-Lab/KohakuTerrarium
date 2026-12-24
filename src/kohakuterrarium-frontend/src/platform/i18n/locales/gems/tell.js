@@ -1,8 +1,8 @@
 // Texts for how a Gem tells the user something: notifications and chat apps.
 export default {
   en: {
-    "gems.setup.step4": "How it tells you",
-    "gems.setup.step4About":
+    "gems.setup.step3": "How it tells you",
+    "gems.setup.step3About":
       "It only comes to you with a result. When it finds nothing, it stays quiet.",
     "gems.tell.where": "Where results reach you",
     "gems.tell.diary": "Its diary",
@@ -32,6 +32,7 @@ export default {
     "gems.tell.quiet_from": "Quiet hours begin",
     "gems.tell.quiet_to": "Quiet hours end",
     "gems.tell.quietHint": "It goes on working. Results ring when these hours are over.",
+    "gems.tell.quietAlready": "From {from} to {to} nothing rings; you hear of it afterwards.",
     "gems.tell.noQuietHint": "Results ring at once, at night too.",
     "gems.tell.deviceOff": "Notifications are off on this device.",
     "gems.tell.deviceOn": "Turn on here",
@@ -74,8 +75,8 @@ export default {
     "gems.chat.typing": "Show that it is typing",
   },
   "zh-TW": {
-    "gems.setup.step4": "它怎麼告訴你",
-    "gems.setup.step4About": "做出結果才會找你，什麼都沒找到就不出聲。",
+    "gems.setup.step3": "它怎麼告訴你",
+    "gems.setup.step3About": "做出結果才會找你，什麼都沒找到就不出聲。",
     "gems.tell.where": "結果出現在哪裡",
     "gems.tell.diary": "它的日記",
     "gems.tell.always": "一定會寫",
@@ -101,6 +102,7 @@ export default {
     "gems.tell.quiet_from": "安靜時間開始",
     "gems.tell.quiet_to": "安靜時間結束",
     "gems.tell.quietHint": "它照常工作，結果等這段時間過了再通知你。",
+    "gems.tell.quietAlready": "{from} 到 {to} 之間不會響，過了再告訴你。",
     "gems.tell.noQuietHint": "有結果就馬上通知，晚上也一樣。",
     "gems.tell.deviceOff": "這台裝置的通知還沒打開。",
     "gems.tell.deviceOn": "在這台裝置打開",
@@ -142,8 +144,8 @@ export default {
     "gems.chat.typing": "顯示「正在輸入」",
   },
   "zh-CN": {
-    "gems.setup.step4": "它怎么告诉你",
-    "gems.setup.step4About": "做出结果才会找你，什么都没找到就不出声。",
+    "gems.setup.step3": "它怎么告诉你",
+    "gems.setup.step3About": "做出结果才会找你，什么都没找到就不出声。",
     "gems.tell.where": "结果出现在哪里",
     "gems.tell.diary": "它的日记",
     "gems.tell.always": "一定会写",
@@ -168,6 +170,7 @@ export default {
     "gems.tell.quiet_from": "安静时间开始",
     "gems.tell.quiet_to": "安静时间结束",
     "gems.tell.quietHint": "它照常工作，结果等这段时间过了再通知你。",
+    "gems.tell.quietAlready": "{from} 到 {to} 之间不会响，过了再告诉你。",
     "gems.tell.noQuietHint": "有结果就马上通知，晚上也一样。",
     "gems.tell.deviceOff": "这台设备的通知还没打开。",
     "gems.tell.deviceOn": "在这台设备打开",
@@ -209,8 +212,8 @@ export default {
     "gems.chat.typing": "显示“正在输入”",
   },
   ja: {
-    "gems.setup.step4": "お知らせの届け方",
-    "gems.setup.step4About": "成果があるときだけ知らせます。何も見つからなければ静かです。",
+    "gems.setup.step3": "お知らせの届け方",
+    "gems.setup.step3About": "成果があるときだけ知らせます。何も見つからなければ静かです。",
     "gems.tell.where": "成果が届く場所",
     "gems.tell.diary": "日記",
     "gems.tell.always": "常に記録",
@@ -241,6 +244,7 @@ export default {
     "gems.tell.quiet_from": "控える時間の始まり",
     "gems.tell.quiet_to": "控える時間の終わり",
     "gems.tell.quietHint": "この間も作業は続けます。成果はこの時間が終わってから知らせます。",
+    "gems.tell.quietAlready": "{from} から {to} までは鳴らさず、そのあとで知らせます。",
     "gems.tell.noQuietHint": "成果があれば、夜でもすぐに知らせます。",
     "gems.tell.deviceOff": "このデバイスでは通知がオフです。",
     "gems.tell.deviceOn": "このデバイスでオンにする",
@@ -284,8 +288,8 @@ export default {
     "gems.chat.typing": "「入力中」を表示",
   },
   ko: {
-    "gems.setup.step4": "알리는 방법",
-    "gems.setup.step4About": "결과가 있을 때만 알립니다. 찾은 것이 없으면 조용합니다.",
+    "gems.setup.step3": "알리는 방법",
+    "gems.setup.step3About": "결과가 있을 때만 알립니다. 찾은 것이 없으면 조용합니다.",
     "gems.tell.where": "결과를 알리는 곳",
     "gems.tell.diary": "일기",
     "gems.tell.always": "항상 기록",
@@ -314,6 +318,7 @@ export default {
     "gems.tell.quiet_from": "방해 금지 시작",
     "gems.tell.quiet_to": "방해 금지 종료",
     "gems.tell.quietHint": "이 시간에도 일은 계속합니다. 결과는 이 시간이 지나면 알립니다.",
+    "gems.tell.quietAlready": "{from}부터 {to}까지는 울리지 않고 그 뒤에 알립니다.",
     "gems.tell.noQuietHint": "결과가 나오면 밤에도 바로 알립니다.",
     "gems.tell.deviceOff": "이 기기의 알림이 꺼져 있습니다.",
     "gems.tell.deviceOn": "이 기기에서 켜기",
@@ -356,8 +361,8 @@ export default {
     "gems.chat.typing": "‘입력 중’ 표시",
   },
   de: {
-    "gems.setup.step4": "Wie es dir Bescheid sagt",
-    "gems.setup.step4About":
+    "gems.setup.step3": "Wie es dir Bescheid sagt",
+    "gems.setup.step3About":
       "Es meldet sich nur mit einem Ergebnis. Findet es nichts, bleibt es still.",
     "gems.tell.where": "Wo Ergebnisse ankommen",
     "gems.tell.diary": "Sein Tagebuch",
@@ -391,6 +396,7 @@ export default {
     "gems.tell.quiet_to": "Ende der Ruhezeit",
     "gems.tell.quietHint":
       "Es arbeitet weiter. Ergebnisse meldet es, wenn die Ruhezeit vorbei ist.",
+    "gems.tell.quietAlready": "Von {from} bis {to} klingelt nichts, danach erfährst du es.",
     "gems.tell.noQuietHint": "Ergebnisse melden sich sofort, auch nachts.",
     "gems.tell.deviceOff": "Auf diesem Gerät sind Benachrichtigungen aus.",
     "gems.tell.deviceOn": "Auf diesem Gerät einschalten",

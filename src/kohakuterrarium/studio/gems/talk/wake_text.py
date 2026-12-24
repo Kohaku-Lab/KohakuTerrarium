@@ -5,7 +5,7 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.rhythm.plan import LOOK, MORNING
+from kohakuterrarium.studio.gems.rhythm.plan import FIRST, LOOK, MORNING
 from kohakuterrarium.studio.gems.rhythm.times import local, say_rule, say_time, zone_of
 from kohakuterrarium.studio.manage.look import cut
 from kohakuterrarium.studio.manage.record.entries import work_lines
@@ -15,6 +15,13 @@ LATE_S = 20 * 60
 NEWS_SHOWN = 20
 # Wakes for nothing in particular.
 _FREE = {MORNING, LOOK}
+_FIRST = """
+This is your first wake, and your user is probably looking at your page. Look around and
+do a first piece of work if there is one. End your turn with two or three sentences to
+them, in the language they use: what you found here, by its name, and what comes next.
+Where there is no project and no session yet, say nothing of what is missing and nothing
+of KT's own records: say what you will do once there is something, and ask for one thing,
+the folder of a project to begin with. They can write it into your list on that page."""
 _HAPPENED = {
     "asks": "{creature} asks, answer with kt_send to {question}",
     "hands_in": "{creature} hands in {question} for the user to decide; what you send to "
@@ -61,7 +68,9 @@ def wake_text(
         lines += [_news_line(entry) for entry in news[-NEWS_SHOWN:]]
     lines.append("\nYour list:")
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
-    if not news and _FREE.issuperset(reasons):
+    if FIRST in reasons:
+        lines.append(_FIRST)
+    elif not news and _FREE.issuperset(reasons):
         lines.append(
             "\nNothing has come in, so this time is your own. Look closely at one part of "
             "a project you have not been through yet; your memory says which you have. "
