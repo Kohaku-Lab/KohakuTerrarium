@@ -4,86 +4,31 @@ Ready-to-use tools, sub-agents, inputs, outputs, terminal UIs, and user
 commands that ship with the framework. Agents reference these by name in
 their `config.yaml`.
 
-## Tools (30 registered names across 21 implementation files)
+| Folder | What is in it |
+| --- | --- |
+| `tools/` | the tools: files, shell, Python, notebooks, web, browser, computer, pictures, canvas, questions; see `tools/README.md` |
+| `subagents/` | `explore`, `critic`, `fork`, `summarize`, `memory_read`, `memory_write`; see `subagents/README.md` |
+| `plugins/` | `browser`, `budget`, `compact.auto`, `computer`, `gems`, `goal`, `permgate`, `persistent`, `repeat_guard`, `sandbox`, `ui.apps`, `ui.declarative`, `ui.view` |
+| `inputs/` | `cli`, `tui`, `none` (triggers only) |
+| `outputs/` | `stdout`, `tui`, `tts`, `none` |
+| `user_commands/` | the slash commands; see `user_commands/README.md` |
+| `command_words/` | what those commands say, in six languages |
+| `kt_ui/` | the `kt.ui` format: inline markup, its check, expressions, the text a terminal shows |
+| `cli_rich/` | the inline interface, the default of `kt run`; see `cli_rich/README.md` |
+| `ktui/` | KohakuTUI, the full-screen interface; see `ktui/README.md` |
+| `tui/` | the older full-screen interface; see `tui/README.md` |
 
-Core general-purpose tools:
+Not here: the graph tools (`send_channel`, `group_*`) are in `terrarium/tools/`, the MCP
+meta-tools in `mcp/tools.py`, the triggers a creature may set up in `modules/trigger/`.
 
-| Name                                           | Description                                                                               |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `bash`                                         | Execute shell commands (auto-detects platform shell)                                      |
-| `python`                                       | Execute Python code via subprocess                                                        |
-| `read`                                         | Read file contents with optional line range                                               |
-| `write`                                        | Create or overwrite files                                                                 |
-| `edit`                                         | Single-diff edit of a file                                                                |
-| `multi_edit`                                   | Atomic or policy-driven batch of ordered search/replace edits on one file                 |
-| `glob`                                         | Find files by glob pattern                                                                |
-| `grep`                                         | Search file contents with regex and type filtering                                        |
-| `tree`                                         | List directory structure with frontmatter summaries                                       |
-| `memory`                                       | The creature's notes, which return word for word after compaction (`scratchpad`: former form) |
-| `ask`                                          | Ask the user, or hand in finished work, waiting for the answer or not                     |
-| `send_message`                                 | Send a message to a named channel                                                         |
-| `info`                                         | Load full documentation for a tool or sub-agent on demand                                 |
-| `stop_task`                                    | Cancel a running background tool, sub-agent, or trigger by id                             |
-| `add_timer` / `watch_channel` / `add_schedule` | Setup-able trigger tools (opt-in via `type: trigger`): see `modules/trigger/callable.py` |
-| `search_history`                                | FTS5 + semantic search over the current session's event log                               |
-| `web_fetch`                                    | Fetch and clean a web page (the page itself → an empty browser → jina)                       |
-| `web_search`                                   | DuckDuckGo web search (optional dep)                                                      |
+## Finding a built-in part
 
-Graph management tools live in `terrarium/tools/`, not here:
-`send_channel`, `group_send`, `group_status`, `group_add_node`,
-`group_remove_node`, `group_control_node`, `group_channel`, `group_wire`. Every creature has them; what a call may do depends on whose
-creature or channel it touches.
-
-MCP meta-tools (registered from `mcp/tools.py`): `mcp_list`, `mcp_call`,
-`mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`;
-see `../mcp/README.md`.
-
-## Sub-agents (10)
-
-| Name           | Description                                             |
-| -------------- | ------------------------------------------------------- |
-| `explore`      | Search and explore codebase (read-only)                 |
-| `plan`         | Create implementation plans (read-only)                 |
-| `worker`       | Implement code changes, fix bugs, refactor (read-write) |
-| `critic`       | Review and critique code, plans, or outputs             |
-| `summarize`    | Summarize long content into concise summaries           |
-| `research`     | Research topics using files and web access              |
-| `coordinator`  | Coordinate multiple agents via channels                 |
-| `memory_read`  | Search and retrieve from memory                         |
-| `memory_write` | Store information to memory (can create files)          |
-
-## Inputs and Outputs
-
-**Inputs:** `cli` (blocking and non-blocking), `tui` (shared TUI session),
-`none` (trigger-only, no input). Audio/ASR examples live under `examples/` and
-can be loaded explicitly as custom modules.
-
-**Outputs:** `stdout` (plain and prefixed), `tui` (shared TUI session),
-`tts` (console TTS with config).
-
-## Subpackages
-
-| Package          | Purpose                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------- |
-| `tools/`         | 21 tool implementation files, 30 registered tool names                                            |
-| `subagents/`     | 10 sub-agent configs                                                                              |
-| `inputs/`        | CLI, TUI registry, None input modules                                                             |
-| `outputs/`       | Stdout, TTS output modules                                                                        |
-| `tui/`           | Full-screen Textual terminal UI (session, input, output, widgets)                                 |
-| `cli_rich/`      | Inline rich CLI app (prompt_toolkit + rich): see `cli_rich/README.md`                            |
-| `user_commands/` | Slash commands (`/help`, `/clear`, `/compact`, `/model`, `/plugin`, `/regen`, `/status`, `/exit`) |
-
-## Catalogs
-
-Tool and sub-agent registration logic lives in catalog modules at the
-builtins root:
-
-| File                  | Purpose                                                                         |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `tool_catalog.py`     | `register_builtin`, `get_builtin_tool`, `list_builtin_tools`, `is_builtin_tool` |
-| `subagent_catalog.py` | `get_builtin_subagent_config`, `list_builtin_subagents`                         |
-
-## Usage
+| Module | What it holds |
+| --- | --- |
+| `tool_catalog.py` | `register_builtin`, `get_builtin_tool`, `list_builtin_tools`, `is_builtin_tool` |
+| `tool_manifest.py` | where the code of each tool is, so that only the tools used are imported |
+| `subagent_catalog.py` | `get_builtin_subagent_config`, `list_builtin_subagents` |
+| `plugin_catalog.py` | the plugins, and the ones a creature has by default |
 
 ```python
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
@@ -93,25 +38,15 @@ tool = get_builtin_tool("bash")
 config = get_builtin_subagent_config("explore")
 ```
 
-## Adding Custom Builtins
+## Adding a built-in tool
 
-```python
-from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+1. The class in `tools/`, with `@register_builtin("name")` on a `BaseTool`.
+2. Its place in `tool_manifest.py`.
+3. Its text in `../builtin_skills/tools/<name>.md`.
 
-@register_builtin("my_tool")
-class MyTool(BaseTool):
-    @property
-    def tool_name(self) -> str: return "my_tool"
-    @property
-    def description(self) -> str: return "Does something useful"
-    async def execute(self, args: dict) -> ToolResult:
-        return ToolResult(output="done")
-```
+A tool of your own needs none of this: `@kohakuterrarium.tool` on a function, or a class
+named in the config.
 
 ## See also
 
-- `tools/README.md`: per-file breakdown of tool implementations
-- `cli_rich/README.md`: rich inline CLI architecture
-- `user_commands/README.md`: slash command layer and UI payloads
-- `../modules/tool/`: `BaseTool`, `ToolResult`, `ExecutionMode`
+- `../modules/README.md`: the base classes
