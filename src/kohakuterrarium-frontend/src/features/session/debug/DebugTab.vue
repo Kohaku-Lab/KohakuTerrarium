@@ -34,7 +34,7 @@
         <EventDetail v-else mode="prompt" :prompt-text="promptFor === promptTarget ? promptText : ''" :previous-text="promptFor === promptTarget ? previousPrompt : ''" :prompt-target="promptTarget" :prompt-fetched-at="promptFetchedAt" :prompt-loading="promptLoading" :prompt-error="promptError" @refresh="loadPrompt" />
       </div>
       <div v-else class="kt-v2-panel flex-1 min-h-0">
-        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : noneText" @select="selectedKey = $event" />
+        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : t(`debug.none.${view}`)" @select="selectedKey = $event" />
       </div>
     </template>
   </div>
@@ -78,7 +78,7 @@
     </div>
     <div v-else class="flex-1 min-h-0 flex">
       <div v-show="!narrow || !selectedRow" class="kt-v2-panel kt-v2-edge flex-1 min-w-0" :class="narrow ? '' : 'border-r'">
-        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : noneText" @select="selectedKey = $event" />
+        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : t(`debug.none.${view}`)" @select="selectedKey = $event" />
       </div>
       <div v-if="!narrow || selectedRow" class="kt-v2-canvas flex flex-col min-h-0" :class="narrow ? 'flex-1 min-w-0' : 'w-[44%] min-w-80 shrink-0'">
         <button v-if="narrow" type="button" class="kt-v2-line shrink-0 h-9 px-3 flex items-center gap-1.5 border-0 border-b kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" data-test="v2-debug-back" @click="selectedKey = null"><span class="i-carbon-arrow-left" />{{ t(`debug.${view}`) }}</button>
@@ -104,7 +104,6 @@ import TouchPage from "@/features/shell/touch/TouchPage.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useLogStream } from "@/features/session/live/useLogStream"
 import { useAccessStore } from "@/platform/hosts/access"
-import { useAuthStore } from "@/platform/hosts/auth"
 import { terrariumAPI } from "@/platform/api/api"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
@@ -131,11 +130,8 @@ const narrow = useNarrow(rootEl, 40)
 const logs = useLogStream({ autoConnect: false })
 
 const access = useAccessStore()
-const auth = useAuthStore()
 const views = computed(() => VIEWS.filter((v) => access.isOpen(v.id)))
 const view = computed(() => (access.isOpen(ctx.debugView.value) ? ctx.debugView.value : "events"))
-/** Only administrators see the lines of the server; others would wait for them in vain. */
-const noneText = computed(() => t(`debug.none.${view.value === "logs" && !auth.mayChangeHost ? "logsOwn" : view.value}`))
 const query = ref("")
 const kind = ref("")
 const source = ref("")

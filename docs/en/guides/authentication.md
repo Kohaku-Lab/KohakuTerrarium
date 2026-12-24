@@ -370,8 +370,7 @@ when creating it, or in the invitation, and can change it later in the account l
 |---|---|---|
 | Folders | all of them | its own work folder, its own Studio project and the folders you name |
 | Commands, terminal, code of its own | yes | no |
-| The log of the own creatures, environment variables | yes | no |
-| The log of the server, which tells what everybody does | administrators only | no |
+| Server logs, environment variables | yes | no |
 | [Computer use](computer-use.md#accounts), the [shared browser](browser.md#multi-user-hosts) and its logins | administrators only | no |
 
 A trusted account can in effect read everything on the host, because its creatures
