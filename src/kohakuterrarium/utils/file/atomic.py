@@ -30,14 +30,34 @@ def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
         if keep_access and path.exists():
             _replace_keeping_access(name, path)
         else:
-            _replace(name, path)
+            replace_file(name, path)
     except BaseException:
         Path(name).unlink(missing_ok=True)
         raise
 
 
-def _replace(source: str, target: Path) -> None:
-    """Rename over ``target``; Windows refuses for a moment while somebody reads it."""
+def write_user_file(path: Path, data: bytes) -> None:
+    """Replace a file of the user's own work with ``data`` (requires blocking).
+
+    It keeps its access; a new one gets that of any file the user makes.
+    """
+    new = not path.exists()
+    if new:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    try:
+        write_atomic(path, data, keep_access=True)
+    except BaseException:
+        if new:
+            path.unlink(missing_ok=True)
+        raise
+
+
+def replace_file(source: str | Path, target: Path) -> None:
+    """Rename over ``target``; Windows refuses for a moment while somebody reads it.
+
+    Requires blocking.
+    """
     for _ in range(PATIENCE):
         try:
             os.replace(source, target)
@@ -63,7 +83,7 @@ def _replace_keeping_access(source: str, target: Path) -> None:
             except PermissionError:
                 pass
         os.chmod(source, stat.S_IMODE(old.st_mode))
-    _replace(source, target)
+    replace_file(source, target)
 
 
 def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
@@ -98,4 +118,11 @@ def read_json(path: Path) -> Any:
         return None
 
 
-__all__ = ["open_to_read", "read_json", "write_atomic", "write_json"]
+__all__ = [
+    "open_to_read",
+    "read_json",
+    "replace_file",
+    "write_atomic",
+    "write_json",
+    "write_user_file",
+]

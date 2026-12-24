@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.atomic import open_to_read, write_user_file
 
 if TYPE_CHECKING:
     from ruamel.yaml import YAML
@@ -54,7 +55,7 @@ def load_creature_file(path: Path) -> dict:
     Empty files return ``{}``; missing files propagate ``FileNotFoundError``,
     ones that are no YAML mapping raise ``InvalidConfig``.
     """
-    with path.open("r", encoding="utf-8") as f:
+    with open_to_read(path, encoding="utf-8") as f:
         data = _parsed(f)
     move_former_embedding(data)
     return data if data is not None else {}
@@ -66,11 +67,7 @@ def save_creature_file(path: Path, data: dict[str, Any]) -> None:
     Comments absent from ``data`` are not preserved; existing documents should
     use :func:`save_creature_merged` when comment retention matters.
     """
-    y = _yaml()
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with tmp.open("w", encoding="utf-8", newline="\n") as f:
-        y.dump(data, f)
-    tmp.replace(path)
+    write_user_file(path, _text(data).encode("utf-8"))
 
 
 def save_creature_merged(path: Path, incoming: dict) -> None:
@@ -79,21 +76,22 @@ def save_creature_merged(path: Path, incoming: dict) -> None:
     Mappings merge recursively, while lists and scalars are replaced. Missing
     files begin as empty round-trip mappings.
     """
-    y = _yaml()
-    doc = _parsed(path.read_text(encoding="utf-8")) if path.exists() else None
-    doc = _merged(doc, incoming)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with tmp.open("w", encoding="utf-8", newline="\n") as f:
-        y.dump(doc, f)
-    tmp.replace(path)
+    doc = None
+    if path.exists():
+        with open_to_read(path, encoding="utf-8") as f:
+            doc = _parsed(f)
+    save_creature_file(path, _merged(doc, incoming))
 
 
 def merge_yaml_text(text: str, incoming: dict) -> str:
     """``text`` with the patch ``incoming`` merged in, comments kept."""
-    y = _yaml()
-    doc = _merged(_parsed(text), incoming)
+    return _text(_merged(_parsed(text), incoming))
+
+
+def _text(data: dict) -> str:
+    """``data`` as the YAML text of a creature config."""
     out = io.StringIO()
-    y.dump(doc, out)
+    _yaml().dump(data, out)
     return out.getvalue()
 
 
