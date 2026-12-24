@@ -277,7 +277,7 @@ startup_trigger:
 termination:
   max_turns: 20
   max_duration: 300          # 秒
-  idle_timeout: 60           # 多少秒沒有事件
+  idle_timeout: 60           # 只在等待的秒數
   keywords: ["DONE", "SHUTDOWN"]
 ```
 

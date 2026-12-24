@@ -84,11 +84,11 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `auth_mode` | str | `""` | 空 (自動)、`codex-oauth` 等。 |
 | `api_key_env` | str | `""` | 裝 key 的環境變數，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
 | `base_url` | str | `""` | Endpoint URL，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
-| `temperature` | float | `0.7` | Sampling temperature。 |
+| `temperature` | float | 模型的值 | Sampling temperature。寫在這裡的值一定算數，`0` 也是。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
-| `reasoning_effort` | str | `"medium"` | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接讀取；其他 provider 請用 `extra_body` (見 [Provider 專屬 `extra_body` 說明](#provider-專屬-extra_body-說明))。 |
-| `service_tier` | str | `null` | `priority`、`flex`。 |
+| `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接讀取；其他 provider 請用 `@reasoning=` 選項或 `extra_body` (見 [Provider 專屬 `extra_body` 說明](#provider-專屬-extra_body-說明))。 |
+| `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
 | `tool_doc_mode`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format` | | | 對映頂層同名欄位。 |
 
@@ -100,7 +100,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 2. 否則用 `controller.llm` (preset 名稱 + 可選的 `@group=option` selector)。
 3. 否則用 `controller.model`：依 model id 對內建與使用者 preset registry 做比對。`controller.provider` 用來消除跨 backend 的碰撞；`name@group=option` 形式的 selector 也會被拆出來。
 4. 如果 `llm` 跟 `model` 都沒設，fallback 到 `llm_profiles.yaml` 的 `default_model`。
-5. Profile 解析完成後，控制器的 `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 會疊加上去。`extra_body` 是深層合併，其他覆寫是純量取代。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 由較特定的一方決定：先是使用者替這隻生物或這個工作階段選的選項 (`--llm`、`/model`、模型選單)，再來是 controller 區塊寫的值，再來是 config 自己的 selector 或已儲存的預設模型帶來的值，最後是模型自己的預設。選模型時沒選某個值，就照 config 的；生物執行中切換模型時，只有 `temperature` 與 `reasoning_effort` 如此，其他值留給原本的模型。`extra_body` 是深層合併，其他都是取代。
 
 ### Variation selector
 
@@ -290,7 +290,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
 | `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；其餘的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；其餘的 key 留在 `config.extra`。 |
 
 工具類型：
 
@@ -334,7 +334,7 @@ subagents:
   - critic
 ```
 
-對內建名稱，以及帶 `module` 與 `config` 的條目，寫出的每個欄位會取代 preset 或模組裡的同一欄位，其餘保持不變。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它後面；`tools`、`plugins` 這類清單會取代整個清單。留空的欄位不改變任何東西；`model:` 留空表示使用父代理的模型。
+對內建名稱，以及帶 `module` 與 `config` 的條目，寫出的每個欄位會取代 preset 或模組裡的同一欄位，其餘保持不變。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它後面；`tools`、`plugins` 這類清單會取代整個清單。留空的欄位不改變任何東西；`model:` 留空表示使用父代理的模型。模組裡的物件自己寫的相對 prompt 檔，先在生物的資料夾找，再到模組旁邊與它上層的資料夾找，直到有 config 的那一層。
 
 沒有意義的欄位會在生物載入時的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
 
@@ -450,14 +450,14 @@ output_wiring:
 
 ### 終止
 
-任何非零門檻都會生效。輸出含有關鍵字時，關鍵字比對會停下代理。
+任何非零門檻都會生效，從生物啟動時算起。達到其中一個時，生物結束並說明是哪一個；重新啟動後從零算起。輸出含有關鍵字時，關鍵字比對會停下代理。
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `max_turns` | int | `0` | |
-| `max_tokens` | int | `0` | |
+| `max_turns` | int | `0` | 總共幾個回合。 |
+| `max_tokens` | int | `0` | 啟動以來所有模型呼叫的輸入與輸出 token，含子代理與壓縮。每次模型呼叫之前檢查，所以最後一次可能超過。 |
 | `max_duration` | float | `0` | 秒，不含等待人回答的時間。 |
-| `idle_timeout` | float | `0` | 無事件秒數。 |
+| `idle_timeout` | float | `0` | 只在等待的秒數：沒有回合、沒有背景工作或子代理在執行、沒有等你回答的問題、沒有在等服務恢復，也沒有暫停。 |
 | `keywords` | list[str] | `[]` | 區分大小寫的 substring 比對。 |
 
 ### 生物 config 裡的 MCP server
@@ -676,7 +676,7 @@ terrarium:
 |---|---|---|---|
 | `name` | str |（無）| 生態瓶名稱。 |
 | `max_creatures` | int | `0` | 圖裡最多有多少隻生物，超過就拒絕生成。`0`：不限。 |
-| `root` | object | `null` | 選用的 inline agent 設定，被提升為圖中面向使用者的特權節點，帶標準的 `report_to_root` 接線。 |
+| `root` | object | `null` | 選用的 inline agent 設定，被提升為圖中面向使用者的特權節點，帶標準的 `report_to_root` 接線。也接受 `output_log` 與 `output_log_size`，和一般生物一樣。 |
 | `creatures` | list | `[]` | 跑在生態瓶裡的生物。 |
 | `channels` | dict | `{}` | 共享頻道宣告。 |
 

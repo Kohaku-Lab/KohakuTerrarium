@@ -638,8 +638,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
   `max_active_per_creature 8`) or `registration:<name> on|off` (e.g.
   `registration:generic on`).
 - `apply`: validate that the saved settings resolve; reports
-  `applied_live` / `restart_required` / `rejected` (a running server
-  picks up a valid file on restart).
+  `restart_required` / `rejected` (a running server picks up a valid file
+  on restart, or with **Apply** in Settings).
 
 ---
 

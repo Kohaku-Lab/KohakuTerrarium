@@ -313,7 +313,7 @@ startup_trigger:
 termination:
   max_turns: 20
   max_duration: 300          # seconds
-  idle_timeout: 60           # seconds without events
+  idle_timeout: 60           # seconds in which it only waits
   keywords: ["DONE", "SHUTDOWN"]
 ```
 

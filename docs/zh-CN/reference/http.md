@@ -882,7 +882,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available"}]}`。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields"}]}`。`model_fields` 列出发往它的请求会带 `max_output`、`temperature`、`reasoning_effort`、`service_tier` 之中的哪些。
 
 #### `GET /api/settings/native-tools`
 
@@ -1411,7 +1411,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `backend_type` | str | 否 | `"openai"` |
 | `base_url` | str | 否 | `""` |
-| `api_key_env` | str | 否 | `""` |
+| `api_key_env` | str 或 null | 否 | `null`：保留已保存的值，`backend_type` 改变时除外 |
 | `provider_name` | str | 否 | `""` |
 | `provider_native_tools` | list[str] | 否 | `[]` |
 
