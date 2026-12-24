@@ -89,7 +89,7 @@ def list_triggers(
             "trigger_id": info.trigger_id,
             "trigger_type": info.trigger_type,
             "running": info.running,
-            "created_at": info.created_at.isoformat(),
+            "created_at": info.created_at.astimezone().isoformat(),
         }
         for info in tm.list()
     ]

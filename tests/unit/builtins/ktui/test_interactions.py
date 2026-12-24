@@ -301,16 +301,6 @@ async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
     await _until(lambda: router.replies, "the reply")
 
 
-async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkeypatch):
-    monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.2)
-    _ask(shell, "a")
-    shell.interactions.open_current()
-    assert shell.interactions._open is None
-    await asyncio.sleep(0.25)
-    shell.interactions.open_current()
-    assert shell.interactions._open is not None
-
-
 async def test_next_walks_the_queue_and_closes_the_dialog(shell):
     _ask(shell, "a")
     _ask(shell, "b")

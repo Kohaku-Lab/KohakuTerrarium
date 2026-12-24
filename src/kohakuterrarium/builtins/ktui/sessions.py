@@ -8,12 +8,13 @@ the shell, and the launcher (``terrarium/engine/cli/ktui.py``) resumes it in a n
 import asyncio
 import os
 import time
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.format import age, one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import many, say
@@ -89,21 +90,32 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
     parts = [saved for part in row.parts if (saved := known.of(part))]
     if not parts:
         name = normalize_session_stem(path)
-        return Entry(name=name, about=where, kind=_age(seconds), action=str(path))
+        return Entry(name=name, about=where, kind=age(seconds), action=str(path))
     saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
     agents = [name for one in parts for name in one.creatures or one.agents]
     who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
-    said = (who, turns if about else say("nothing said yet"), where)
+    said = (to_decide(parts), who, turns if about else say("nothing said yet"), where)
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return Entry(
         name=one_line(about, 60) or normalize_session_stem(path),
         about=" · ".join(p for p in said if p),
-        kind=_age(seconds),
+        kind=age(seconds),
         action=str(path),
         words=_words(saved),
+    )
+
+
+def to_decide(sessions: Iterable[SessionIndexEntry]) -> str:
+    """How many questions of ``sessions``, a team, wait for the user, in words; "" for none."""
+    return count_to_decide(sum(len(one.questions) for one in sessions))
+
+
+def count_to_decide(count: int) -> str:
+    return (
+        many(count, "{n} for you to decide", "{n} for you to decide") if count else ""
     )
 
 
@@ -180,17 +192,6 @@ def why_not_here(path: str) -> str:
 def damaged_line(path: str, damage: str = UNREADABLE) -> str:
     """The sentence about a damaged file, with its name."""
     return say(SENTENCES[damage], name=Path(path).name)
-
-
-def _age(seconds: float) -> str:
-    for ago, size in (
-        (say("{n}d ago"), 86400),
-        (say("{n}h ago"), 3600),
-        (say("{n}m ago"), 60),
-    ):
-        if seconds >= size:
-            return say(ago, n=int(seconds // size))
-    return say("just now")
 
 
 class Sessions:

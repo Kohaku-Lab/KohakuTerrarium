@@ -37,6 +37,7 @@ from kohakuterrarium.builtins.ktui.servers import (
 from kohakuterrarium.builtins.ktui.sessions import (
     damage_in,
     damaged_line,
+    count_to_decide,
     recent_sessions,
     session_dir,
     why_not_here,
@@ -80,7 +81,8 @@ def _running_items(sessions: list[dict]) -> list[dict]:
             )
         node = s.get("node_id") or HOST_NODE
         where = "" if node == HOST_NODE else say("on {machine}", machine=node)
-        about = (names or "—", where, s["session_id"])
+        asks = count_to_decide(s.get("to_decide") or 0)
+        about = (asks, names or "—", where, s["session_id"])
         items.append(
             {
                 "label": str(s.get("name") or s["session_id"]),

@@ -18,10 +18,14 @@ from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 from kohakuterrarium.skills.user_slash import typed_line
+from kohakuterrarium.studio.sessions.questions import since_asked_in
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view import CreatureView
+
+logger = get_logger(__name__)
 
 # lets a prompt say what is typed in it, with a KohakuTUI that can
 REPORTS_DRAFT = (
@@ -194,6 +198,33 @@ def shown_message(text: str) -> str:
         return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
     return f"{found['title']}{by}\n→ {text[found.end():]}"
+
+
+async def since_asked(
+    version: str, view: "CreatureView", shell: "KtuiShell"
+) -> Component | None:
+    """What became of the work that a proposal hands in, when there is something to tell."""
+    entry = shell.entries.get(view.creature_id)
+    ask = getattr(getattr(entry, "creature", None), "questions_since", None)
+    store = getattr(getattr(entry, "agent", None), "session_store", None)
+    try:
+        if ask is not None:
+            found = await ask()
+        elif store is not None:
+            found = await since_asked_in(store)
+        else:
+            return None
+    except Exception as exc:  # noqa: BLE001 - the question is shown without it
+        logger.debug("What became of a proposal is not known", error=str(exc))
+        return None
+    match found.get(version) or {}:
+        case {"in": branch}:
+            return Text(
+                f"✓ {say('Already in {branch}', branch=branch)}", tone="success"
+            )
+        case {"gone": name}:
+            return Text(f"· {say('{name} is gone', name=name)}", tone="attention")
+    return None
 
 
 async def whole(

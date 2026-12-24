@@ -162,6 +162,8 @@ class UserCommand:
         """That it runs, and what stops it."""
         if self._stops:
             return say("stopping {name}", name=self.title)
+        if self.job.away:
+            return self.job.where
         last = self.shell.last_command(self.entry) is self
         how = say("{keys} stops it", keys="esc esc" if last else "ctrl+b")
         return f"{say('running {time}', time=clock(self.job.took()))} · {how}"

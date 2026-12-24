@@ -225,7 +225,7 @@ class Pending:
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
             job.now(asks=asks)
-            self.view.render("tool_asks", job.job_id, asks)
+            self.view.tell_wait(job)
 
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
