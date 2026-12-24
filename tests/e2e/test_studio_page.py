@@ -13,7 +13,7 @@ import json
 import pytest
 
 from tests.e2e._kt import Kt
-from tests.helpers.waiting import wait_until_sync
+from tests.helpers.waiting import not_in_use, wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -82,7 +82,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         # A save the disk refuses is said, and nothing typed is lost.
         config, kept = mine / "config.yaml", mine / "kept"
-        config.rename(kept)
+        wait_until_sync(not_in_use(lambda: config.rename(kept)), what="the file")
         config.mkdir()
         about.fill("Helps us all.")
         save = page.get_by_role("button", name="Save", exact=True)

@@ -15,7 +15,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.helpers.fake_model_server import Answer, fake_model_server
-from tests.helpers.waiting import wait_until_sync
+from tests.helpers.waiting import not_in_use, wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -70,8 +70,9 @@ def test_a_person_goes_on_after_their_provider_said_no(tmp_path, browser):
         key = row.locator("input")
         key.fill("sk-right", timeout=SHOWN)
         key.press("Enter")
+        keys = kt.home / "kt" / "api_keys.yaml"
         wait_until_sync(
-            lambda: "sk-right" in (kt.home / "kt" / "api_keys.yaml").read_text("utf-8"),
+            not_in_use(lambda: "sk-right" in keys.read_text("utf-8")),
             what="the new key",
         )
 

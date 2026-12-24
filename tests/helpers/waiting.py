@@ -98,6 +98,21 @@ def wait_until_sync(
         time.sleep(interval)
 
 
+def not_in_use(action: Callable[[], Any]) -> Callable[[], Any]:
+    """``action`` for :func:`wait_until_sync`: False while a process has its file open.
+
+    Windows neither reads nor renames a file that is being written.
+    """
+
+    def attempt() -> Any:
+        try:
+            return action()
+        except PermissionError:
+            return False
+
+    return attempt
+
+
 class LoopProbe:
     """A task that ticks every ``interval`` seconds; ``ticks`` counts the ticks so far.
 
