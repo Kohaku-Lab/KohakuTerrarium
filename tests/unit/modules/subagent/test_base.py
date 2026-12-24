@@ -480,7 +480,7 @@ class TestNativeMode:
             text = messages[1]["content"]
         assert "video.mp4" in text
         assert "x" * 32 in text and "x" * 100 not in text
-        assert "tool output truncated to 32 bytes" in text
+        assert "output truncated: " in text
         if mode == "bracket":
             assert (
                 text.index("echoed: before")
@@ -553,8 +553,8 @@ class TestNativeMode:
             if message.get("role") == "tool"
         )
         assert tool_message["content"].startswith("[large]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in tool_message["content"]
-        assert "68 bytes omitted" in tool_message["content"]
+        assert "output truncated: " in tool_message["content"]
+        assert "68 of 100 bytes left out" in tool_message["content"]
         assert "x" * 100 not in tool_message["content"]
 
     async def test_text_tool_output_honors_configured_byte_cap(self):
@@ -587,8 +587,8 @@ class TestNativeMode:
         user_message = sa.conversation.to_messages()[-2]
         assert user_message["role"] == "user"
         assert user_message["content"].startswith("[large]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in user_message["content"]
-        assert "68 bytes omitted" in user_message["content"]
+        assert "output truncated: " in user_message["content"]
+        assert "68 of 100 bytes left out" in user_message["content"]
         assert "x" * 100 not in user_message["content"]
 
     async def test_bash_raw_output_cleanup_matches_truncation(self, tmp_path):
@@ -653,7 +653,7 @@ class TestNativeMode:
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert f"Full output saved to {raw_path.as_posix()}" in tool_message["content"]
+        assert raw_path.as_posix() in tool_message["content"]
 
         raw_path.write_text("failed", encoding="utf-8")
         sa = SubAgent(
@@ -670,7 +670,7 @@ class TestNativeMode:
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert tool_message["content"] == "[bash] Error: boom"
+        assert tool_message["content"] == "[bash] Error: boom\nfailed"
 
         raw_path.write_text("x" * 100, encoding="utf-8")
         sa = SubAgent(
@@ -681,13 +681,14 @@ class TestNativeMode:
         )
         result = await sa.run("run a large failing command")
         assert result.success is True
-        assert raw_path.exists() is False
+        assert raw_path.exists() is True
         tool_message = next(
             message
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert tool_message["content"] == "[bash] Error: boom"
+        assert tool_message["content"].startswith("[bash] Error: boom\nx")
+        assert raw_path.as_posix() in tool_message["content"]
 
     async def test_legacy_string_tool_output_honors_configured_byte_cap(self):
         class _LegacyStringTool(BaseTool):
@@ -718,7 +719,7 @@ class TestNativeMode:
         assert result.success is True
         user_message = sa.conversation.to_messages()[-2]
         assert user_message["content"].startswith("[legacy]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in user_message["content"]
+        assert "output truncated: " in user_message["content"]
         assert "x" * 100 not in user_message["content"]
 
     async def test_native_turn_applies_plugin_tool_visibility(self):

@@ -349,16 +349,17 @@ class Executor(ExecutorContextMixin):
             made_of = None
             if isinstance(result.metadata, dict):
                 made_of = result.metadata.pop(MADE_OF, None)
-            max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
             if result.error is not None:
-                result.error = cut_error(result.error, max_output)
+                result.error = cut_error(result.error, tool)
             normalized, metadata = normalize_tool_result(
                 tool,
                 result,
-                max_output=max_output,
                 job_id=job_id,
                 artifact_store=self._artifact_store,
             )
+            whole = metadata.get("raw_output_path")
+            if whole and (guard := getattr(context, "path_guard", None)):
+                guard.allow_session_path(whole)
             if made_of:
                 urls = [kept["url"] for kept in metadata.get("artifacts") or []]
                 await keep_generated(self._agent, urls, **made_of)
@@ -429,8 +430,7 @@ class Executor(ExecutorContextMixin):
             return self._refuse(job_id, str(block), "", is_direct)
 
         except (Exception, SystemExit) as e:
-            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
-            error = cut_error(fault_text(e), limit)
+            error = cut_error(fault_text(e), tool)
             logger.error("Tool execution failed", job_id=job_id, error=error[:500])
 
             self.job_store.update_status(

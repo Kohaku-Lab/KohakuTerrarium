@@ -828,10 +828,7 @@ class TestOutputNormalisation:
         ex.register_tool(_BashLikeTool(max_output=10))
         jid = await ex.submit("bash", {"msg": "x" * 1000})
         result = await ex.wait_for(jid)
-        assert (
-            "Full output saved to /tmp/kohakuterrarium-bash/bash_1.log" in result.output
-        )
-        assert "use read to view it" in result.output
+        assert "/tmp/kohakuterrarium-bash/bash_1.log" in result.output
 
     @pytest.mark.parametrize(
         ("exit_code", "error"),

@@ -1862,7 +1862,7 @@ class TestCoreIntegration:
             assert "elided" in convo7
             # The huge tool's output was byte-capped — the truncation
             # note landed and the full 5000-char blob did not.
-            assert "truncated to 100 bytes" in convo7
+            assert "output truncated: " in convo7
             assert "A" * 5000 not in convo7
             # The executor's job_store recorded the truncation metadata.
             huge_status = next(

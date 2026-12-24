@@ -21,7 +21,7 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 ### Shell 与脚本
 
- **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr，并在达到上限时截断。直接执行。
+ **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr；输出很长时给出开头与较长的结尾，并写明存有全部内容的文件（`max_output`）。直接执行。
 
 - 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）。
 - 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的回合送达；给了

@@ -34,6 +34,14 @@ class DefaultTimeout(float):
     """A time limit nobody asked for; an asked-for limit is an ordinary number."""
 
 
+class DefaultSize(int):
+    """A limit on output nobody asked for, in bytes; it also holds for tokens."""
+
+
+# About 25,000 tokens of English.
+DEFAULT_MAX_OUTPUT = DefaultSize(96 * 1024)
+
+
 @dataclass
 class ToolConfig:
     """Configure execution limits, environment, and background notification."""
@@ -42,7 +50,7 @@ class ToolConfig:
     # Seconds after which a call without a time limit of its own moves to the
     # background; 0 keeps it in its turn, where the default limit ends it.
     background_after: float = 60.0
-    max_output: int = 256 * 1024
+    max_output: int = DEFAULT_MAX_OUTPUT
     working_dir: str | None = None
     env: dict[str, str] = field(default_factory=dict)
     notify_controller_on_background_complete: bool = True

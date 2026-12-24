@@ -28,7 +28,8 @@ config under `tools:` by bare name.
 **`bash`**: Run a shell command. Uses `bash` by default on every platform
 (Git Bash on Windows). Pass `type="..."` to select another supported shell:
 `bash`, `zsh`, `sh`, `fish`, `pwsh`, or `powershell`. Captures stdout and
-stderr, truncated to a cap. Direct execution.
+stderr. Of a long output the beginning and, mostly, the end are given, with the
+name of the file that holds all of it (`max_output`). Direct execution.
 
 - Args: `command` (required), `type` (shell, default `bash`),
   `timeout` (seconds).

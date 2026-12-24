@@ -12,6 +12,7 @@ from typing import Any, TextIO
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.tools.output_size import beginning, output_size
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -34,7 +35,8 @@ logger = get_logger(__name__)
 
 MAX_DEFAULT_LINES = 2000
 MAX_LINE_CHARS = 2000
-MAX_TEXT_BYTES = 250 * 1024
+# Of the answer, room for the remark on how to go on.
+_REMARK_BYTES = 300
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
@@ -66,12 +68,13 @@ def _lines_of(path: Path, start: int, stop: int) -> _Lines:
     return _Lines(kept, total, encoding)
 
 
-def _page(lines: _Lines, first: int, most_bytes: int, whole: bool) -> tuple[str, int]:
+def _page(lines: _Lines, first: int, limit: int, whole: bool) -> tuple[str, int]:
     """The numbered ``lines`` that fit, and how many those are.
 
     Very long lines are cut unless they are to be shown ``whole``.
     """
     rows: list[str] = []
+    room = limit - min(_REMARK_BYTES, limit // 4)
     size = 0
     for number, line in enumerate(lines.kept, start=first):
         text = shown(line.rstrip("\n\r"))
@@ -80,12 +83,12 @@ def _page(lines: _Lines, first: int, most_bytes: int, whole: bool) -> tuple[str,
                 f"{text[:MAX_LINE_CHARS]} ... (the first {MAX_LINE_CHARS} of "
                 f"{len(text)} characters; offset={number}, limit=1 shows all)"
             )
-        row = f"{number:6}→{text}"
-        size += len(row.encode("utf-8", "replace")) + 1
-        if 0 < most_bytes < size:
+        row = f"{number}\t{text}"
+        size += output_size(f"{row}\n", limit)
+        if 0 < room < size:
             if rows:
                 break
-            row = row.encode("utf-8", "replace")[:most_bytes].decode("utf-8", "ignore")
+            row = beginning(row, room, limit)
             row += f" ... (cut here, {len(text)} characters; python can show the rest)"
         rows.append(row)
     return "\n".join(rows), len(rows)
@@ -183,13 +186,15 @@ class ReadTool(BaseTool):
             return ToolResult(error=not_text(file_path))
 
         first = max(offset, 1)
-        most_bytes = int(self.config.extra.get("max_output_bytes", MAX_TEXT_BYTES))
+        most = self.config.max_output
+        if "max_output_bytes" in self.config.extra:
+            most = int(self.config.extra["max_output_bytes"])
         try:
             # Taken before reading: a change meanwhile then counts as not read.
             mtime_ns = os.stat(file_path).st_mtime_ns
             stop = first - 1 + (limit or MAX_DEFAULT_LINES)
             lines = await asyncio.to_thread(_lines_of, file_path, first - 1, stop)
-            page, count = _page(lines, first, most_bytes, limit == 1)
+            page, count = _page(lines, first, most, limit == 1)
             remarks = _remarks(lines, first, count)
             output = "\n\n".join(part for part in (page, remarks) if part)
 

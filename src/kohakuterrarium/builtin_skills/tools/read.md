@@ -7,8 +7,8 @@ tags: [file, io]
 
 # read
 
-Returns text with `line->content` numbering, images for direct inspection, or
-per-page text plus rendered images for PDFs.
+Returns text with the number of each line and a tab before it, images for direct
+inspection, or per-page text plus rendered images for PDFs.
 
 ## Arguments
 
@@ -22,8 +22,8 @@ per-page text plus rendered images for PDFs.
 
 - Reading a file is what unlocks `write` and `multi_edit` on it; both refuse
   otherwise, and refuse again if the file changed since you read it.
-- One call gives 2000 lines or 250KB of text; the end of the output says which
-  `offset` goes on. Images may have 20MB.
+- One call gives 2000 lines or about 25,000 tokens; the end of the output says
+  which `offset` goes on. Images may have 20MB.
 - PDFs over 20 pages require an explicit offset/limit range.
 - A path that is not there is answered with the files of that name.
 - Binary files are rejected; open them with a library through `python`.
@@ -40,8 +40,8 @@ per-page text plus rendered images for PDFs.
 ### Output format
 
 ```
-     1->first line content
-     2->second line content
+1	first line content
+2	second line content
 ```
 
 ### PDF paging

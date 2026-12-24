@@ -69,7 +69,7 @@ The error names every edit that failed, with the closest place in the file:
 ```text
 Nothing was changed.
 edit[1]: old is not in the file; with other spaces, as it stands there:
-    40→    def size(self):
+40	    def size(self):
 ```
 
 ### Edge cases
