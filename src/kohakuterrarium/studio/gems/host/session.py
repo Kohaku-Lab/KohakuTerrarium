@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.plugin import DESK_KEY, GemsPlugin
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, SessionLockedError
+from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio._runtime import as_engine
@@ -145,6 +146,9 @@ class GemSession:
             await asyncio.to_thread(keep, path, self.keeper)
             try:
                 session = await resume_session(self._service, saved, restore_runs=False)
+            except (SessionLockedError, SessionNotReadyError):
+                # Its past is there, only somebody else has the file open for now.
+                raise
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
                 logger.exception("The session of a Gems cannot be loaded", gem=path)
                 self._replaced = f"its session could not be loaded ({exc})"

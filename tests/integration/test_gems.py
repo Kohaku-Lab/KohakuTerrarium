@@ -20,6 +20,10 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.looks import own_looks
 from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol
+from kohakuterrarium.session.occupancy.registry import (
+    register_open_store,
+    unregister_open_store,
+)
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
@@ -45,6 +49,20 @@ from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_lif
 from tests.helpers.old_sessions import start_in_old_format
 
 pytestmark = pytest.mark.timeout(180)
+
+
+class _JustOpening:
+    """A store of a session file that is opened until somebody else asks for it."""
+
+    def __init__(self, path: str) -> None:
+        self.path, self.met = path, False
+        register_open_store(path, self)
+
+    @property
+    def is_ready(self) -> bool:
+        self.met = True
+        unregister_open_store(self.path, self)
+        return False
 
 
 class TestGemsIntegration:
@@ -175,6 +193,26 @@ class TestGemsIntegration:
         assert life.ruby.gem.state.session_path == own_file
         assert _file_in_use(life) == f"{own_file}-v{FORMAT_VERSION}"
         assert live_sessions().rows() == [], "in either format it is not listed"
+
+        # Somebody reads its session just as it is loaded, then another program has it
+        # open: it keeps its conversation, and goes on in it once it can.
+        written = _file_in_use(life)
+        await life.end()
+        reader = _JustOpening(written)
+        await life.begin()
+        await life.settled()
+        assert reader.met and life.ruby.gem.state.session_path == own_file
+        assert life.ruby.session.id
+        await life.end()
+        holder = SessionStore(written, writer_lock=True)
+        await life.begin()
+        life.ruby.wake_now()
+        await life.settled()
+        assert life.wakes()[-1]["outcome"] == "failed"
+        holder.close(update_status=False)
+        await life.pass_time(6 * 60)
+        assert life.wakes()[-1]["outcome"] == "done"
+        assert life.ruby.gem.state.session_path == own_file
 
         # Three days off are one wake, which says how late it is.
         await life.end()

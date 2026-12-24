@@ -18,6 +18,7 @@ from kohakuterrarium.session.machines import is_of_worker, take_from_worker
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
@@ -75,7 +76,8 @@ async def resume_session(
     creatures that may not resume in their saved folder. A session that a worker ran
     before belongs to this computer from then on, under the same id. One that runs
     already, here or on a worker, stays as it is and is the answer. Who asks for a
-    file while it is being resumed hears how far that is and gets its session.
+    file while it is being resumed hears how far that is and gets its session. A file
+    that somebody else is just opening is waited for.
     """
     path = Path(path)
     # Reject missing paths before the resume layer can create an empty SQLite
@@ -83,7 +85,7 @@ async def resume_session(
     if not path.exists() and not discover_versions(path):
         raise SessionNotFoundError(f"Session not found: {path}")
     async with one_resume(path):
-        path = await asyncio.to_thread(resolve_resume_path, path)
+        path = await once_open(lambda: asyncio.to_thread(resolve_resume_path, path))
         if (running := await running_session(service, path)) is not None:
             return running
         return await _resume_from(
@@ -148,7 +150,7 @@ async def resume_on_node(
                 return session_handle(as_engine(service), running[0]).to_dict()
             if request.get("from_worker"):
                 await _refuse_running(as_engine(service), file)
-            return await _resume(service, **request)
+            return await once_open(lambda: _resume(service, **request))
 
 
 async def _refuse_running(engine: Any, file: Path) -> None:

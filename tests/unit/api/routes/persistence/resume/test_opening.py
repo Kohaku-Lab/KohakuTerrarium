@@ -13,9 +13,9 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
-from kohakuterrarium.api.routes.persistence.resume import opening
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.resume import opening
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
