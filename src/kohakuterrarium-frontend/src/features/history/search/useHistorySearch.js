@@ -4,6 +4,8 @@ import { sessionAPI } from "@/platform/api/api"
 
 // Seconds a search waits for the history to be read before it answers with what is.
 const WAIT_SECONDS = 1
+// Seconds of one request to read on; a saved session is opened anew for each.
+const READ_SECONDS = 3
 // Between two requests to read on: nobody searches yet, or somebody waits.
 const IDLE_PAUSE_MS = 1000
 const PAUSE_MS = 300
@@ -82,7 +84,7 @@ export function useHistorySearch(sessionName) {
         do {
           await pause(PAUSE_MS)
           if (mine !== latest) return
-          left = await sessionAPI.prepareSearch(name, WAIT_SECONDS)
+          left = await sessionAPI.prepareSearch(name, READ_SECONDS)
           if (mine !== latest) return
           reading.value = percentOf(left) ?? reading.value
         } while (left?.total && results.value.length)

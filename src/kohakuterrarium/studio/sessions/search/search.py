@@ -45,7 +45,7 @@ logger = get_logger(__name__)
 # How long one request goes on indexing a saved session nobody waits for, and how
 # long at least with a model, which it loads each time.
 SAVED_SLICE = 0.5
-MODEL_SLICE = 3.0
+MODEL_SLICE = 5.0
 
 
 def _live_store_for_path(
