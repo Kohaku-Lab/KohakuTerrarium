@@ -457,6 +457,11 @@ class BasePlugin(UIOwnerMixin):
         """Return the schema used to validate and render runtime options."""
         return {}
 
+    @classmethod
+    def current_options(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """``values`` in today's names; override it to read an option of before."""
+        return dict(values)
+
     def _options_dict(self) -> dict[str, Any]:
         """Return an option store even for subclasses that skip base initialization."""
         opts = getattr(self, "options", None)
@@ -473,7 +478,9 @@ class BasePlugin(UIOwnerMixin):
         """Validate and merge option overrides before refreshing derived state."""
         schema = type(self).option_schema()
         cleaned = validate_plugin_options(
-            getattr(self, "name", "?"), values or {}, schema or {}
+            getattr(self, "name", "?"),
+            self.current_options(values or {}),
+            schema or {},
         )
         opts = self._options_dict()
         for key, value in cleaned.items():

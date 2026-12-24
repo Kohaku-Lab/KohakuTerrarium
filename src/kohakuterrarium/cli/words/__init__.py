@@ -12,7 +12,6 @@ from kohakuterrarium.cli.words import (
     check,
     errors,
     link,
-    notes,
     packages,
     run,
     serve,
@@ -20,6 +19,7 @@ from kohakuterrarium.cli.words import (
     tunnel,
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
+from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.session import machine_words
 from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.utils.deferred import deferred
@@ -46,11 +46,14 @@ def speaker(words: Table) -> Callable[..., str]:
 
 
 def told(reason: str, known: Table, say: Callable[..., str]) -> str:
-    """A finished English sentence in the language of the user when ``known`` has it."""
+    """A finished English sentence in the language of the user.
+
+    It is looked up in ``known``, then among what can be wrong with a config file.
+    """
     for sentence in sorted(known, key=len, reverse=True):
         if (values := values_of(sentence, reason)) is not None:
             return say(sentence, **values)
-    return reason
+    return config_words.translated(reason)
 
 
 HELP: Table = commands.WORDS | daily.WORDS | gem.WORDS | running.WORDS | server.WORDS
@@ -62,7 +65,6 @@ WORDS: Table = (
     | errors.WORDS
     | link.WORDS
     | machine_words.WORDS
-    | notes.WORDS
     | packages.WORDS
     | run.WORDS
     | serve.WORDS

@@ -138,13 +138,8 @@ export default {
   "settings.moduleField.network.doc":
     "Netzwerkzugriff für unterstützte Web- und Unterprozessoperationen überschreiben.",
   "settings.moduleField.syscall.label": "Unterprozessfähigkeiten",
-  "settings.moduleField.syscall.doc": "Fähigkeitsmarkierung für Unterprozessoperationen.",
-  "settings.moduleField.env.label": "Umgebungsvariablen",
-  "settings.moduleField.env.doc":
-    "Wird nur vermerkt: Befehle erhalten alle Umgebungsvariablen, egal was hier gewählt ist.",
-  "settings.moduleField.tmp.label": "Temporäres Verzeichnis",
-  "settings.moduleField.tmp.doc":
-    "Wird nur vermerkt: Befehle nutzen das temporäre Verzeichnis des Systems.",
+  "settings.moduleField.syscall.doc":
+    "Welche Befehle die Kreatur ausführen darf. „Dateisystem“ erlaubt sie, außer wenn das Schreiben von Dateien verweigert ist; „Shell“ erlaubt sie immer.",
   "settings.moduleField.fs_deny.label": "Gesperrte Pfade",
   "settings.moduleField.fs_deny.doc": "Diese Pfade auch bei umfassenderem Dateizugriff sperren.",
   "settings.moduleField.network_allowlist.label": "Erlaubte Hosts",
@@ -216,11 +211,6 @@ export default {
   "settings.moduleValue.pure": "Reine Berechnung",
   "settings.moduleValue.fs": "Dateisystem",
   "settings.moduleValue.shell": "Shell",
-  "settings.moduleValue.any": "Beliebig",
-  "settings.moduleValue.filtered": "Gefiltert",
-  "settings.moduleValue.inherit": "Übernehmen",
-  "settings.moduleValue.private": "Privat",
-  "settings.moduleValue.shared": "Gemeinsam",
   "settings.moduleValue.require": "Erforderlich",
   "settings.moduleValue.modal": "Dialog",
   "settings.moduleValue.chat": "Chat",

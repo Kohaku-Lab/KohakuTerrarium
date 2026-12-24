@@ -77,7 +77,7 @@ The recipe object is unchanged — recipes never carry Drive fields (see
 Applying the same recipe to two engines can yield different Drive
 capabilities because the engine arguments differ, not the recipe.
 
-`DriveRuntimeConfig` is where the scheduler / retry / retention / payload
+`DriveRuntimeConfig` is where the scheduler / retry / payload
 limits live; every field and its default is in the
 [configuration reference](../reference/configuration.md#runtime-fields).
 

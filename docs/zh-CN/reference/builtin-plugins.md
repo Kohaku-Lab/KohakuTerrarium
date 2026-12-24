@@ -58,9 +58,7 @@ plugins:
 | `profile` | enum | `PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL` | `WORKSPACE` | 能力配置文件。 |
 | `fs_read` / `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | 来自 profile | 文件读 / 写范围覆盖。 |
 | `network` | enum | `default` / `deny` / `allow` | 来自 profile | 网络访问覆盖。 |
-| `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | 来自 profile | 子进程能力等级。 |
-| `env` | enum | `default` / `filtered` / `inherit` | 来自 profile | 只会记录：命令会得到全部环境变量。 |
-| `tmp` | enum | `default` / `private` / `shared` | 来自 profile | 只会记录：命令使用系统的临时目录。 |
+| `syscall` | enum | `default` / `pure` / `fs` / `shell` | 来自 profile | 可以运行哪些命令：`pure` = 一律不行，`fs` = `fs_write=deny` 时不行，`shell` = 一律可以。 |
 | `fs_deny` | list[str] | 路径 | `[]` | 在内置列表之外再拒绝的路径（支持环境变量展开）。 |
 | `network_allowlist` | list[str] | 主机名 | `[]` | `network=allow` 时的允许列表。空列表 = 网络允许时全允许。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子进程的核心写入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支持时启用，`require`＝不支持时拒绝启动，`off`＝只做规则检查。 |
@@ -71,13 +69,13 @@ plugins:
 
 ### 各配置文件的内容
 
-| Profile     | fs_read | fs_write   | network | syscall | env      |
-|-------------|---------|------------|---------|---------|----------|
-| `PURE`      | deny    | deny       | deny    | pure    | filtered |
-| `READ_ONLY` | broad   | deny       | deny    | fs      | filtered |
-| `WORKSPACE` | broad   | workspace  | allow   | fs      | filtered |
-| `NETWORK`   | deny    | deny       | allow   | pure    | filtered |
-| `SHELL`     | broad   | workspace  | allow   | shell   | filtered |
+| Profile     | fs_read | fs_write   | network | syscall |
+|-------------|---------|------------|---------|---------|
+| `PURE`      | deny    | deny       | deny    | pure    |
+| `READ_ONLY` | broad   | deny       | deny    | fs      |
+| `WORKSPACE` | broad   | workspace  | allow   | fs      |
+| `NETWORK`   | deny    | deny       | allow   | pure    |
+| `SHELL`     | broad   | workspace  | allow   | shell   |
 
 ### 行为
 
@@ -146,7 +144,7 @@ plugins:
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 配置文件运行命令。会在沙箱外运行工作的启动器（`open`、`osascript`、`launchctl` 与 LaunchServices / Apple Events 服务）会被拒绝；连到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）与 iTerm2 控制 socket 的连接也一样，因为它们会运行不受限制的命令。这是一份拒绝列表：其他本机 unix socket 仍连得到，因为默认全部拒绝也会切断 DNS（`mDNSResponder`）与 `ssh-agent`。
   - **Linux** 使用 Landlock（核心 5.13 以上并启用 Landlock，Ubuntu、Debian、Fedora 与 Arch 的现行核心都是；不需要 root 或额外包），由一个在命令之前启动的小程序套用。Landlock 只能授予权限，所以可写目录里的 `fs_deny` 路径，是改为授予它旁边的条目来排除的。因此，被拒绝路径的上层目录里不能直接创建新的东西（`fs_write=broad` 加上默认的拒绝列表时，这包括家目录本身），而且可写目录与 `fs_write_allow` 的路径在命令启动时必须存在。命令带着 `no_new_privs` 运行，所以 `sudo` 等 setuid 程序无法取得权限。`truncate(2)` 从核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目录的改名或链接一律被拒绝。Landlock 不管 metadata，所以对用户拥有的文件仍可运行 `chmod`、`chown` 与修改扩展属性（内容与目录条目仍受保护）。Linux 上不拒绝启动器与控制 socket：命令仍能通过 socket 使用 `systemd-run --user`、Docker 或 tmux。
 
-  核心不限制读取与网络，所以密钥仍读得到。`env` 选项会被记录，但不会删除变量，所以服务器环境里的 API 密钥每个命令都看得到。这项限制针对意外的损害（弄错目标的 `rmtree`、不该有的 `open`）；它不是防止程序刻意逃脱的边界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登录一次。那样启动的工作不受限制；不可信任的程序请用另一个用户或在虚拟机里运行。共享的 `/tmp` 仍可写，所以生物仍可能损坏其他进程放在那里的暂存文件；在工作区里创建的硬链接也能用来写入原文件。代理连得到本机 API，所以请设置 `locked: true`，让它无法关掉沙箱。命令在自己的进程分组里运行，超时或取消会结束整棵进程树。其他平台（Windows）在 `auto` 下不受限制地运行；要改成拒绝，用 `require`。
+  核心不限制读取与网络，所以密钥仍读得到。命令会得到服务器的全部环境变量（包括 API 密钥）与系统的临时目录。这项限制针对意外的损害（弄错目标的 `rmtree`、不该有的 `open`）；它不是防止程序刻意逃脱的边界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登录一次。那样启动的工作不受限制；不可信任的程序请用另一个用户或在虚拟机里运行。共享的 `/tmp` 仍可写，所以生物仍可能损坏其他进程放在那里的暂存文件；在工作区里创建的硬链接也能用来写入原文件。代理连得到本机 API，所以请设置 `locked: true`，让它无法关掉沙箱。命令在自己的进程分组里运行，超时或取消会结束整棵进程树。其他平台（Windows）在 `auto` 下不受限制地运行；要改成拒绝，用 `require`。
 - **`backend=audit`**：违规会通过 agent logger 记录而不抛出。适合
   在新 workload 上做第一轮发现。
 - **热重设**：调用插件的 `refresh_options()` 会重建内部能力结构；
@@ -439,12 +437,12 @@ plugins:
 
 ## `ui.declarative`
 
-行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、标签页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
+行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、标签页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup/`。
 
 ### 行为
 
 - 连着的客户端报告 `kt.ui` 时（发送 `client_hello` 后的网页界面、Rich CLI 与 TUI），插件在 `## Presenting your answer` 加入行内组件的部分：各组件何时使用、写法、常用组件的属性与一个示例。较少用的组件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名称；`info("ui:<name>")` 返回它们的属性与示例。模型不能调用 `info` 时，每个组件都会完整写出。无头的生物不会得到这个部分。
-- 无法转换或验证的块会画成错误框；下一次模型请求带一条注记，写明是哪个块与它的错误，并附上错误提到的每个组件的属性（与一个示例）。
+- 块的读法很宽容，一个错误只影响它所在的部分（见[块可以怎么写](../guides/chat-widgets.md#块可以怎么写)）。有部分没有送达用户，或块没有 `</ui>` 时，下一次模型请求会带一条注记说明，并附上相关组件的属性（与一个示例）。
 - 按钮或表单的 `send` 会把文字作为用户的下一条消息发送。
 
 这个插件没有选项（旧的 `default_surface` 选项会被接受并忽略）。见[聊天小工具指南](../guides/chat-widgets.md#行内-ui)。

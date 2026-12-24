@@ -1293,7 +1293,7 @@ updates, health. The guides explain what they are for:
 |---|---|
 | `/api/configs/creatures`, `/api/configs/terrariums` | `/api/catalog/creatures-scan`, `/api/catalog/terrariums-scan` |
 | `/api/configs/…` | `/api/catalog/…` for `models`, `commands` and `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`; `/api/registry/remote` is `/api/catalog/registry` |
+| `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
 | `/api/studio/…` | `/api/catalog/…` for `creatures`, `modules`, `skills`, `templates`, `validate` and `workspace` |
 | `/api/studio/module_schema`, `/api/studio/workspace/manifest/sync` | `/api/catalog/schema`, `/api/catalog/manifest/sync` |

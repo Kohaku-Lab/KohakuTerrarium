@@ -64,7 +64,7 @@ Reuse an existing creature as the base:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high      # Codex; elsewhere: llm: <model>@reasoning=high
+  reasoning_effort: high
 tools:
   - name: my_tool          # new tool, appended
     type: custom
@@ -324,13 +324,13 @@ use `max_iterations` on the creature and sub-agent `budget_*` options.
 
 ## Session key
 
-Multiple creatures can share the same `Session` (memory + channels) by setting `session_key`:
+Creatures that you build with `Agent.build` in one program share the same `Session` (memory notes + channels) when they name the same `session_key`:
 
 ```yaml
 session_key: shared_workspace
 ```
 
-Default is the creature's `name`. Inside a terrarium, each creature gets a private `Session` and a shared `Environment`; see [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md).
+Without it a creature has a `Session` of its own, and so does every creature of `kt run`, the web page and the app, whatever its key. Inside a terrarium, each creature gets a private `Session` and a shared `Environment`; see [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md).
 
 ## Framework commands
 

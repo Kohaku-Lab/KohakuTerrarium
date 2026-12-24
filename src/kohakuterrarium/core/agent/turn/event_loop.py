@@ -606,7 +606,7 @@ class AgentEventLoopMixin:
         primary = events[0]
         self._clear_rerun_execution_error(primary)
         self._bind_deferred_model()
-        await self._renew_refused_model()
+        await self._renew_model_access()
         self._prepare_processing_cycle(primary, controller)
         # The controller turns this batch into one user message; declare the
         # branch it is written on so a later compaction can attribute its text.

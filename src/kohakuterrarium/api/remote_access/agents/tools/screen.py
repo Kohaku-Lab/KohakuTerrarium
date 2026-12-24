@@ -99,6 +99,8 @@ class AgentScreen:
     async def stop(self) -> None:
         """Shut its desks down; what is on them stays for the next use."""
         sessions, self._sessions = list(self._sessions.values()), {}
+        for session in sessions:
+            session.closed = True
         results = await asyncio.gather(
             *(session.stop() for session in sessions), return_exceptions=True
         )

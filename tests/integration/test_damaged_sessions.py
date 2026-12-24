@@ -486,8 +486,10 @@ def _an_older_kt_writes(path, words, turn):
     os.utime(path, (past, past + turn))
 
 
-async def test_words_an_older_kt_adds_become_a_session_of_their_own(tmp_path):
+@pytest.mark.parametrize("stem", ["s", "[a] s"])
+async def test_words_an_older_kt_adds_become_a_session_of_their_own(tmp_path, stem):
     path = await _new_session(tmp_path, 3)
+    path = path.rename(tmp_path / f"{stem}.kohakutr")
     team = [{"sid": "s", "on_node": "w1"}, {"sid": "other", "on_node": "w2"}]
     with _store(path) as store:
         store.meta["cluster_members"] = team

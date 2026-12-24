@@ -27,6 +27,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from kohakuterrarium.launcher.trust import windows_context
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -227,7 +228,11 @@ def _pull_native(target: Path) -> None:
 def _import_dulwich():
     try:
         from dulwich import porcelain  # noqa: PLC0415  — lazy by design
+        from urllib3.util import ssl_ as urllib3_ssl  # noqa: PLC0415
 
+        # Dulwich connects through urllib3, which makes its contexts from this.
+        if (kind := windows_context()) is not None:
+            urllib3_ssl.SSLContext = kind
         return porcelain
     except ImportError as exc:
         raise RuntimeError(

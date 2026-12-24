@@ -28,6 +28,7 @@ from kohakuterrarium.core.config.load import (
 )
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
@@ -836,6 +837,11 @@ class Creature:
             "parent_creature_id": self.parent_creature_id,
             "spawn": spawn_facts(self),
             "recipe_root_id": self.recipe_root_id,
+            # what its config says and KT cannot use, in the languages of the page
+            "config_notes": [
+                {"text": note, "said": in_all_languages(note)}
+                for note in getattr(agent, "config_notes", ())
+            ],
             "capabilities": creature_capabilities(agent),
             **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),

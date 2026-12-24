@@ -9,9 +9,9 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.bootstrap.packaged import from_package
-from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.core.config.check.creature import TRIGGERS_WITH_NEEDS
-from kohakuterrarium.core.config.check.notes import close_to
+from kohakuterrarium.core.config.check.notes import close_to, shared_names
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import (
@@ -165,6 +165,22 @@ def _load_trigger(
         return None
 
 
+def _trigger_ids(entries: list[Any]) -> list[Any]:
+    """The id of each trigger: its name, else its kind, numbered from the second on."""
+    taken = {entry.name for entry in entries if is_name(entry.name)}
+    ids = []
+    for entry in entries:
+        made = kind = f"{entry.type}_{entry.class_name or 'builtin'}"
+        number = 1
+        while made in taken:
+            number += 1
+            made = f"{kind}_{number}"
+        if not entry.name:
+            taken.add(made)
+        ids.append(entry.name or made)
+    return ids
+
+
 def init_triggers(
     config: AgentConfig,
     trigger_manager: TriggerManager,
@@ -174,17 +190,17 @@ def init_triggers(
     strict: bool = False,
 ) -> None:
     """Register configured triggers for later manager-controlled startup."""
-    for trigger_config in config.triggers:
+    for note in shared_names(entry.name for entry in config.triggers):
+        # The notes of a config file are told already.
+        if not any(known.endswith(note) for known in config.notes):
+            config_note(note, agent_name=config.name)
+    ids = _trigger_ids(config.triggers)
+    for trigger_config, trigger_id in zip(config.triggers, ids):
         trigger = create_trigger(trigger_config, session, loader, strict=strict)
         if trigger:
             name = trigger_config.name
             if name and not is_name(name):
                 raise ConfigError(wrong_kind("triggers: name", name, A_NAME))
-            # Explicit names provide stable identity across inheritance and resume.
-            trigger_id = (
-                trigger_config.name
-                or f"{trigger_config.type}_{trigger_config.class_name or 'builtin'}"
-            )
             # Direct registration is safe because startup occurs later.
             trigger_manager._triggers[trigger_id] = trigger
             trigger_manager._created_at[trigger_id] = datetime.now()

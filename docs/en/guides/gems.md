@@ -86,6 +86,12 @@ creatures, channels and wires), `kt_set` (change a setting you asked for),
 next time).
 Besides them it has the tools of the creature it is made from.
 
+When other [machines](laboratory.md) have joined, it can start a session on one of them:
+"run the tests on gpu-box, in /srv/app". The folder is one of that machine. A creature from
+an installed package must be installed there too; the files of any other are sent along.
+Without your word for it, a session starts on this computer, and one of a project on
+another machine starts there.
+
 Nothing in a Gems waits for you. Tool approval is off in its own session and in
 those it starts; if you switch the `permgate` plugin on in one of them, it stays
 on. A question that you do not answer within 30 minutes closes, and the creature
@@ -285,7 +291,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
-| `compact_at` | 100000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. 0: only when its model needs it. |
+| `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
 | `longest_collect_seconds` | 300 | up to this one. |

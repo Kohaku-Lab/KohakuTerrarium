@@ -139,7 +139,8 @@ class Setup:
         why = self.missing()
         chosen = not why.startswith(NO_MODEL_CHOSEN)
         title = self._text("ktui.notice" if chosen else "view.title", reason=why)
-        about = self._text("view.intro")
+        back = await asyncio.to_thread(self._flow.way_back, self._lang)
+        about = "\n".join(filter(None, (self._text("view.intro"), back)))
         asking = asyncio.create_task(
             self._shell.interactions.ask(
                 title,

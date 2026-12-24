@@ -130,13 +130,8 @@ export default {
   "settings.moduleField.network.doc":
     "Override network access for supported web and subprocess operations.",
   "settings.moduleField.syscall.label": "Subprocess capabilities",
-  "settings.moduleField.syscall.doc": "Capability marker for subprocess operations.",
-  "settings.moduleField.env.label": "Environment variables",
-  "settings.moduleField.env.doc":
-    "Recorded only: commands get every environment variable, whatever is chosen here.",
-  "settings.moduleField.tmp.label": "Temporary directory",
-  "settings.moduleField.tmp.doc":
-    "Recorded only: commands use the temporary directory of the system.",
+  "settings.moduleField.syscall.doc":
+    "Which commands the creature may run. “Filesystem” allows them unless file writing is denied; “Shell” always allows them.",
   "settings.moduleField.fs_deny.label": "Blocked paths",
   "settings.moduleField.fs_deny.doc": "Deny these paths even when broader file access is allowed.",
   "settings.moduleField.network_allowlist.label": "Allowed hosts",
@@ -207,11 +202,6 @@ export default {
   "settings.moduleValue.pure": "Pure computation",
   "settings.moduleValue.fs": "Filesystem",
   "settings.moduleValue.shell": "Shell",
-  "settings.moduleValue.any": "Any",
-  "settings.moduleValue.filtered": "Filtered",
-  "settings.moduleValue.inherit": "Inherit",
-  "settings.moduleValue.private": "Private",
-  "settings.moduleValue.shared": "Shared",
   "settings.moduleValue.require": "Required",
   "settings.moduleValue.modal": "Dialog",
   "settings.moduleValue.chat": "Chat",

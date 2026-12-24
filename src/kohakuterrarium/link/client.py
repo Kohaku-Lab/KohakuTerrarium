@@ -95,7 +95,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
                                       somebody `who` names
     kt-link send QUESTION "text"      answer a creature that asks, by the question's id
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
-                                      name; --name is the title, --project where it works
+                                      name; --name is the title, --project where it works,
+                                      --machine the other machine it runs on
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
 
@@ -844,8 +845,9 @@ def spawn_cmd(args: argparse.Namespace) -> None:
     if my_place(args.as_name).load().get("whole_kt"):
         title = args.name or " ".join(task.split())[:60]
         values = {"with": args.config, "task": task, "title": title}
-        if args.project:
-            values["project"] = args.project
+        for name in ("project", "machine"):
+            if given := getattr(args, name):
+                values[name] = given
         _run_tool(args, "kt_start", values)
         return
     values: dict[str, Any] = {"config_path": args.config, "task": task}
@@ -969,6 +971,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--name")
     sub.add_argument("--channel", action="append", help="channel it joins")
     sub.add_argument("--project", help="in the whole KT: project or folder it works in")
+    sub.add_argument("--machine", help="in the whole KT: other machine it runs on")
     add("status", status_cmd, "List the sessions joined from this machine.")
     add("leave", leave_cmd, "Give your place back.")
     add("skill", skill_cmd, "Print the instructions for an agent.")

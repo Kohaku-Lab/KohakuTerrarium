@@ -4,7 +4,8 @@ same functions as ``kt config``, kt-cli's settings and the web settings page:
 * **Providers**: add (name, backend type, base URL, key variable), edit, delete (built-in
   ones are read only); signing in is ``sign_in.py``.
 * **Models**: add or edit a preset (name, provider, model id, context and output sizes,
-  temperature, reasoning effort), delete one of yours, make one the default.
+  and what its provider sends of output size, temperature, reasoning effort and service
+  tier), delete one of yours, make one the default.
 * **MCP servers**: add, edit, delete.
 * **Goals**: create a goal drive for the focused creature.
 
@@ -12,6 +13,7 @@ Each entry opens a menu of its actions, then a form (``forms.py``).
 """
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -22,6 +24,7 @@ from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.presets.groups import REASONING_ORDER
+from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fields
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.llm.profiles.resolve import (
@@ -126,7 +129,7 @@ async def _check_model(values: dict[str, str]) -> dict[str, str]:
     """Why the answers of the model form are not taken, by field."""
     wrong = {k: say("is needed") for k in ("name", "model") if not values[k].strip()}
     for size in ("max_context", "max_output"):
-        if not values[size].strip().isdecimal():
+        if not values.get(size, "0").strip().isdecimal():
             wrong[size] = say("takes a whole number")
     return wrong | _check_number(values, "temperature", say("takes a number"))
 
@@ -138,7 +141,7 @@ async def _check_server(values: dict[str, str]) -> dict[str, str]:
 
 def _check_number(values: dict[str, str], name: str, why: str) -> dict[str, str]:
     try:
-        _number(values[name])
+        _number(values.get(name, ""))
     except ValueError:
         return {name: why}
     return {}
@@ -385,6 +388,16 @@ class ConfigEdit:
             if choice != "edit":
                 return
         backends = load_backends()
+
+        def sent(field: str) -> Callable[[dict[str, str]], bool]:
+            """Whether the chosen provider sends ``field``; one that is gone may."""
+
+            def when(values: dict[str, str]) -> bool:
+                backend = backends.get(values["provider"])
+                return backend is None or field in model_fields(backend.backend_type)
+
+            return when
+
         values = await shell.forms.ask(
             say("Edit model") if preset else say("Add model"),
             [
@@ -414,11 +427,13 @@ class ConfigEdit:
                 },
                 {
                     "name": "max_output",
+                    "when": sent("max_output"),
                     "label": say("Max output"),
                     "value": str(preset.max_output if preset else 65536),
                 },
                 {
                     "name": "temperature",
+                    "when": sent("temperature"),
                     "label": say("Temperature"),
                     "value": (
                         ""
@@ -429,10 +444,18 @@ class ConfigEdit:
                 },
                 {
                     "name": "reasoning_effort",
+                    "when": sent("reasoning_effort"),
                     "label": say("Reasoning effort"),
                     "control": "select",
                     "options": EFFORTS,
                     "value": preset.reasoning_effort if preset else "",
+                },
+                {
+                    "name": "service_tier",
+                    "when": sent("service_tier"),
+                    "label": say("Service tier"),
+                    "value": preset.service_tier if preset else "",
+                    "hint": "default / priority / flex",
                 },
             ],
             _check_model,
@@ -440,15 +463,18 @@ class ConfigEdit:
         if not values:
             return
         new, to = values["name"].strip(), values["provider"]
+        given = {k: values[k].strip() for k in MODEL_FIELDS if k in values}
+        if "max_output" in given:
+            given["max_output"] = int(given["max_output"])
+        if "temperature" in given:
+            given["temperature"] = _number(given["temperature"])
         updated = replace(
             preset or LLMPreset(new, ""),
             name=new,
             model=values["model"].strip(),
             provider=to,
             max_context=int(values["max_context"]),
-            max_output=int(values["max_output"]),
-            temperature=_number(values["temperature"]),
-            reasoning_effort=values["reasoning_effort"],
+            **given,
         )
         if backends[to].backend_type != "openai":
             updated.api_dialect = None

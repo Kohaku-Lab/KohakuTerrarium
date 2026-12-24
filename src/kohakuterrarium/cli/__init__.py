@@ -6,6 +6,7 @@ import sys
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.launcher.trust import trust_as_windows_does
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -45,12 +46,14 @@ def _show_version(verbose: bool) -> int:
 
 def _start() -> int:
     """``kt`` alone."""
+    trust_as_windows_does()
     mark_startup("dispatch_selected", surface="ktui", command="start")
     return start_cli(lambda: build_parser().print_help())
 
 
 def _run(args: argparse.Namespace) -> int:
     """Run the command that ``args`` names."""
+    trust_as_windows_does()
     mark_startup("dispatch_selected", surface=args.command, command=args.command)
     if args.command in WORKS_IN_HOME_DIR and (home := getattr(args, "home_dir", "")):
         os.environ["KT_CONFIG_DIR"] = home
@@ -76,6 +79,7 @@ def main() -> int:
         # the terminal front doors parse the rest themselves (their --help included)
         return _run(argparse.Namespace(command=argv[0], argv=argv[1:]))
     if argv[0] == "link" and argv[1:] and argv[1] not in LINK_USER_COMMANDS:
+        trust_as_windows_does()
         return guest_side(argv[1:])
     args = build_parser(argv[0]).parse_args(argv)
     mark_startup("parser_ready", surface="cli")

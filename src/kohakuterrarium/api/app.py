@@ -89,7 +89,6 @@ from kohakuterrarium.api.routes.catalog import marketplace as catalog_marketplac
 from kohakuterrarium.api.routes.catalog import models as catalog_models
 from kohakuterrarium.api.routes.catalog import modules as catalog_modules
 from kohakuterrarium.api.routes.catalog import packages as catalog_packages
-from kohakuterrarium.api.routes.catalog import registry as catalog_registry
 from kohakuterrarium.api.routes.catalog import schema as catalog_schema
 from kohakuterrarium.api.routes.catalog import server_info as catalog_server_info
 from kohakuterrarium.api.routes.catalog import skills as catalog_skills
@@ -427,9 +426,6 @@ def create_app(
     app.include_router(
         catalog_packages.router, prefix="/api/registry", tags=["registry"]
     )
-    app.include_router(
-        catalog_registry.router, prefix="/api/registry/remote", tags=["registry"]
-    )
     # Extensions — aggregated view of plugin / tool / trigger / etc.
     # modules contributed by installed packages. Pure read-only over
     # ``packages.walk.list_packages``; no separate state.
@@ -551,13 +547,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         catalog_packages.router, prefix="/api/catalog/packages", tags=["catalog"]
     )
-    app.include_router(
-        catalog_registry.router, prefix="/api/catalog/registry", tags=["catalog"]
-    )
     # Marketplace — TerrariumMarket-backed browse + install + source mgmt.
-    # Separate from /api/catalog/registry (which is the legacy bundled
-    # static index) — this one hits live remote sources via
-    # ``packages/marketplace/marketplace.py``.
     app.include_router(
         catalog_marketplace.router,
         prefix="/api/catalog/marketplace",

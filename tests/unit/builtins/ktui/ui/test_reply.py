@@ -108,10 +108,12 @@ class TestReplyStream:
         reply.feed("ifornia> is not a tag\n")
         assert "<california> is not a tag" in _live(app)
 
-    def test_a_streaming_block_shows_what_arrived_and_a_broken_one_says_why(self, app):
+    def test_a_streaming_block_shows_what_arrived_and_an_empty_part_says_so_at_the_end(
+        self, app
+    ):
         reply = _reply(app)
         reply.feed(
-            '<ui>\n<nope/>\n<stat label="Users">42</stat>\n<kv fields={[{label: "a"'
+            '<ui>\n<tree/>\n<stat label="Users">42</stat>\n<kv fields={[{label: "a"'
         )
         screen = _live(app)
         assert "Users  42" in screen and "building UI" in screen, screen
@@ -119,32 +121,20 @@ class TestReplyStream:
         reply.feed(", value: 1}]}/>\n</ui>")
         reply.close()
         screen = _live(app)
-        assert "▲ nope left out: there is no such component" in screen, screen
+        assert "▲ tree left out" in screen, screen
         assert "Users  42" in screen and "building UI" not in screen, screen
 
-    def test_malformed_markup_rejects_the_block(self, app):
-        reply = _reply(app)
-        reply.feed("<ui>\n<card><text>x</card>\n</ui>\n\nafter")
-        reply.close()
-        screen = _live(app)
-        assert "UI block could not be shown: mismatched" in screen, screen
-        assert "after" in screen
+    def test_a_block_that_is_never_closed_does_not_take_the_rest_of_the_reply(self):
+        text = '<ui>\n<card title="Plan"><text>x\n<stat label="N" value=7>\n\nAfter **that**.\n\n## More\n'
+        whole = _played(text, len(text))
+        assert whole == _played(text, 1) == _played(text, 7)
+        assert whole[-3:] == ["  After that.", "", "  More"], whole
+        assert any("Plan" in line for line in whole), whole
 
-    def test_one_wrong_prop_of_any_component_leaves_the_rest(self):
-        app = App(backend="test", size=(90, 200), interrupt="event").start()
-        try:
-            wrong = "\n".join(f'<{name} nonsense="1"></{name}>' for name in COMPONENTS)
-            reply = _reply(app)
-            reply.feed(f"<ui>\n<text>first</text>\n{wrong}\n<text>last</text>\n")
-            reply.feed('<each items="[1, 2]"><badge tone="odd">x</badge></each>\n</ui>')
-            reply.close()
-            screen = _live(app)
-            assert "first" in screen and "last" in screen, screen
-            for name in COMPONENTS:
-                assert f"▲ {name} left out: it has no “nonsense”" in screen, name
-            assert screen.count("tone cannot be “odd”") == 1, "once, not per entry"
-        finally:
-            app.stop()
+    def test_a_reply_that_is_cut_in_another_way_at_its_end_leaves_nothing_behind(self):
+        """The block opens like a control and turns out to be nothing but words."""
+        text = "<ui>\nJust words\n\nmore"
+        assert _played(text, 5) == _played(text, len(text))
 
     def test_ui_markup_in_a_code_fence_stays_text(self, app):
         reply = _reply(app)
@@ -395,18 +385,18 @@ CATALOGUE = [
 STATE = '<state n={4} pick="a" name="" on={false}/>'
 
 
-def _sources() -> list[tuple[str, str, bool]]:
+def _sources() -> list[tuple[str, str]]:
     fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
     cases = [
-        (f"catalogue {i}", f"<ui>\n{STATE}\n{body}\n</ui>", True)
+        (f"catalogue {i}", f"<ui>\n{STATE}\n{body}\n</ui>")
         for i, body in enumerate(CATALOGUE)
     ]
     cases += [
-        (f"example {name}", f"<ui>\n{STATE}\n{body}\n</ui>", True)
+        (f"example {name}", f"<ui>\n{STATE}\n{body}\n</ui>")
         for name, body in EXAMPLES.items()
     ]
-    cases += [(c["name"], c["source"], "error" not in c) for c in fixtures["convert"]]
-    cases += [(c["name"], c["text"], True) for c in fixtures["split"]]
+    cases += [(c["name"], c["source"]) for c in fixtures["convert"]]
+    cases += [(c["name"], c["text"]) for c in fixtures["split"]]
     return cases
 
 
@@ -414,7 +404,7 @@ def test_every_component_and_fixture_draws_live_streamed_and_whole():
     app = App(backend="test", size=(70, 400), interrupt="event").start()
     try:
         ctx = UiContext(UiHost(), lambda text: None, lambda: True, lambda: (1, 1))
-        for name, source, valid in _sources():
+        for name, source in _sources():
             for chunk in (5, len(source)):
                 cell = app.transcript.add(Cell(role="assistant"))
                 reply = ReplyStream(app, cell, ctx)
@@ -423,8 +413,7 @@ def test_every_component_and_fixture_draws_live_streamed_and_whole():
                 reply.close()
                 app.sync()
                 screen = "\n".join(app.screen())
-                failed = "could not be shown" in screen
-                assert failed == (not valid), f"{name}: {screen[-600:]}"
+                assert "Traceback" not in screen, f"{name}: {screen[-600:]}"
                 if name.startswith(("catalogue", "example")):
                     assert (
                         "</" not in screen and "/>" not in screen

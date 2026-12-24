@@ -2,7 +2,8 @@
 
 The plugin is on for every creature and shows nothing until the user chooses a
 place in the settings. It owns one ``ComputerSession`` per place, opened at the
-first use and shut down with the creature.
+first use and shut down with the creature; the same one goes on when the creature
+starts again, since a panel of the user may show it.
 """
 
 import asyncio
@@ -114,15 +115,21 @@ class ComputerPlugin(BasePlugin):
                 f"there is no place {place!r} here; there are {', '.join(places)}"
             )
         key = (place, self._desk_key())
-        if key not in self._sessions:
-            self._sessions[key] = open_session(self.known()[place], self._desk())
+        session = self._sessions.get(key)
+        if session is None:
+            session = open_session(self.known()[place], self._desk())
+            self._sessions[key] = session
+        elif not session.running:
+            session.desk = self._desk()
         self._follow()
-        return self._sessions[key]
+        return session
 
     # ── plugin hooks ─────────────────────────────────────────────────
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
+        for session in self._sessions.values():
+            session.closed = False
 
     async def on_session_attach(self) -> None:
         """The creature came to another session, by a merge, a split or a resume."""
@@ -230,7 +237,9 @@ class ComputerPlugin(BasePlugin):
 
     async def _stop(self) -> None:
         """Shut every desk down; one of an unsaved session could never be found again."""
-        sessions, self._sessions = self._sessions, {}
+        sessions = dict(self._sessions)
+        for session in sessions.values():
+            session.closed = True
         results = await asyncio.gather(
             *(
                 (

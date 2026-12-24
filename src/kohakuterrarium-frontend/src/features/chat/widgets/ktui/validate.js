@@ -9,152 +9,19 @@
  */
 
 import { freeNames, parse } from "./expr.js"
+import { isTemplate } from "./markup/entries.js"
+import { COMMON, COMPONENTS, own } from "./markup/words.js"
 
-const GAP = ["none", "sm", "md", "lg"]
-const TONE = ["neutral", "info", "tip", "success", "warning", "danger"]
-const INPUT = { bind: "var!", label: "text" }
-export const ICONS = [
-  "check",
-  "close",
-  "warning",
-  "info",
-  "error",
-  "help",
-  "star",
-  "heart",
-  "time",
-  "calendar",
-  "user",
-  "users",
-  "settings",
-  "search",
-  "link",
-  "download",
-  "upload",
-  "document",
-  "folder",
-  "code",
-  "chart",
-  "lightning",
-  "rocket",
-  "idea",
-  "lock",
-  "flag",
-  "location",
-  "email",
-  "chat",
-  "money",
-]
 export const MAX_HTML_BYTES = 48 * 1024
-const WHOLE_TEMPLATE = /^\s*\{\{(?:(?!\}\})[\s\S])*\}\}\s*$/
 const OUTWARD_URL = /^https?:\/\/[^\s<>"']+$/i
-
-/** type → {prop: kind}; a ``!`` suffix marks a required prop, ``|a|b`` lists enum choices. */
-const COMPONENTS = {
-  stack: {
-    direction: "enum|column|row",
-    gap: `enum|${GAP.join("|")}`,
-    wrap: "bool",
-    align: "enum|start|center|end|stretch",
-    children: "children!",
-  },
-  grid: { columns: "num", gap: `enum|${GAP.join("|")}`, children: "children!" },
-  card: { title: "text", subtitle: "text", children: "children!" },
-  section: { title: "text", children: "children!" },
-  tabs: { children: "tabs!" },
-  tab: { label: "text!", children: "children" },
-  divider: {},
-  accordion: { title: "text!", date: "text", open: "bool", children: "children!" },
-  text: { value: "text!", size: "enum|sm|md|lg", muted: "bool" },
-  heading: { value: "text!", level: "num" },
-  badge: { value: "text!", tone: `enum|${TONE.join("|")}` },
-  stat: {
-    label: "text",
-    value: "text!",
-    hint: "text",
-    tone: `enum|${TONE.join("|")}`,
-    trend: "value",
-  },
-  callout: { value: "text!", title: "text", tone: `enum|${TONE.join("|")}` },
-  quote: { value: "text!", cite: "text" },
-  steps: { items: "value!", current: "num" },
-  timeline: { items: "value!" },
-  progress: {
-    value: "num!",
-    max: "num",
-    label: "text",
-    tone: `enum|${TONE.join("|")}`,
-    style: "enum|bar|ring",
-  },
-  tree: { items: "value!", open: "bool" },
-  kv: { fields: "value!" },
-  list: { items: "value!", ordered: "bool" },
-  table: { columns: "value", rows: "value", src: "text", sortable: "bool", filter: "bool" },
-  image: { src: "text!", alt: "text", width: "num" },
-  code: { value: "text!", lang: "text" },
-  chart: {
-    kind: "enum!|bar|stacked|line|area|pie|scatter|radar|heatmap|gauge",
-    labels: "value",
-    series: "value",
-    src: "text",
-    x: "text",
-    y: "value",
-    title: "text",
-    height: "num",
-    min: "num",
-    max: "num",
-  },
-  diagram: { source: "text!", title: "text" },
-  html: { source: "literal!", title: "text", height: "num" },
-  math: { value: "literal!", display: "bool" },
-  link: { href: "url!", label: "text", style: "enum|link|button" },
-  icon: {
-    name: `enum!|${ICONS.join("|")}`,
-    label: "text",
-    size: "enum|sm|md|lg",
-    tone: `enum|${TONE.join("|")}`,
-  },
-  gallery: { items: "value!", columns: "num" },
-  compare: { items: "value!" },
-  copy: { value: "text!", label: "text" },
-  timer: { mode: "enum|countdown|stopwatch", seconds: "num", label: "text", autostart: "bool" },
-  quiz: { question: "text!", options: "value!", answer: "literal!", explain: "text" },
-  number: { ...INPUT, min: "num", max: "num", step: "num" },
-  slider: { ...INPUT, min: "num!", max: "num!", step: "num" },
-  text_input: { ...INPUT, placeholder: "text", multiline: "bool" },
-  select: { ...INPUT, options: "value!" },
-  radio: { ...INPUT, options: "value!" },
-  toggle: { ...INPUT },
-  checkbox: { ...INPUT },
-  date: { ...INPUT },
-  rating: { ...INPUT, max: "num" },
-  button: {
-    label: "text!",
-    style: "enum|primary|secondary|danger",
-    set: "setmap",
-    send: "text",
-    message: "text",
-    data: "value",
-    disabled: "bool",
-  },
-  form: { children: "children!", send: "text", message: "text", submit: "text", data: "value" },
-  each: { items: "expr!", as: "text", child: "child!" },
-}
-const COMMON = { type: "text", visible: "bool", alt: "text" }
 const LAYOUTS = ["inline", "page", "line"]
 const TOP_LEVEL = new Set(["version", "title", "layout", "state", "computed", "root"])
 const TEMPLATE = /\{\{([\s\S]*?)\}\}/g
 const MAX_ERRORS = 20
 
-function kindOf(spec) {
-  const [head, ...choices] = spec.split("|")
-  return { kind: head.replace(/!$/, ""), required: head.endsWith("!"), choices }
-}
-
 /** ``{kind, required}`` of ``prop`` on a ``type`` node, or null when the prop is unknown. */
 export function propKind(type, prop) {
-  const spec = { ...COMMON, ...(COMPONENTS[type] || {}) }[prop]
-  return spec ? kindOf(spec) : null
+  return own({ ...COMMON, ...own(COMPONENTS, type) }, prop) ?? null
 }
 
 class Checker {
@@ -186,13 +53,13 @@ class Checker {
     if (depth > 24) return this.error(path, "nested too deeply")
     if (!node || typeof node !== "object" || Array.isArray(node))
       return this.error(path, "must be a component")
-    const props = COMPONENTS[node.type]
+    if (node.type === "left_out") return
+    const props = own(COMPONENTS, node.type)
     if (!props) return this.error(`${path}.type`, `unknown component '${node.type}'`)
     const all = { ...COMMON, ...props }
     for (const key of Object.keys(node))
       if (!(key in all)) this.error(`${path}.${key}`, `unknown prop for ${node.type}`)
-    for (const [key, spec] of Object.entries(all)) {
-      const { kind, required, choices } = kindOf(spec)
+    for (const [key, { kind, required, choices }] of Object.entries(all)) {
       if (!(key in node)) {
         if (required) this.error(`${path}.${key}`, "is required")
         continue
@@ -219,6 +86,7 @@ class Checker {
         return this.node(path, value, new Set([...scope, name, "index"]), depth + 1)
       }
       case "enum":
+        if (isTemplate(value)) return this.templates(path, value, scope)
         if (!choices.includes(value)) this.error(path, `must be one of ${choices.join(", ")}`)
         return
       case "var":
@@ -238,6 +106,7 @@ class Checker {
         }
         return
       case "text":
+      case "name":
         if (typeof value !== "string") return this.error(path, "must be a string")
         return this.templates(path, value, scope)
       case "literal":
@@ -246,7 +115,7 @@ class Checker {
       case "url": {
         if (typeof value !== "string") return this.error(path, "must be a string")
         this.templates(path, value, scope)
-        if (WHOLE_TEMPLATE.test(value)) return
+        if (isTemplate(value)) return
         const fixed = value.split("{{", 1)[0]
         const ok = fixed === value ? OUTWARD_URL.test(value) : /^https?:\/\//i.test(fixed)
         if (!ok) this.error(path, "must be an http:// or https:// link")
@@ -257,8 +126,13 @@ class Checker {
           this.error(path, "must be true, false or a template")
         return this.templates(path, value, scope)
       case "num":
+      case "int":
         if (typeof value !== "number" && typeof value !== "string")
           this.error(path, "must be a number or a template")
+        return this.templates(path, value, scope)
+      case "list":
+        if (!Array.isArray(value) && !isTemplate(value))
+          return this.error(path, "must be an array or a template")
         return this.templates(path, value, scope)
       default:
         return this.templates(path, value, scope)

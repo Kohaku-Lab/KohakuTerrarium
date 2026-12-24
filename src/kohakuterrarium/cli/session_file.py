@@ -97,11 +97,15 @@ def row_of(file: Path) -> "Row | None":
     return row_in(root, file) if root.exists() else None
 
 
-def called(file: Path) -> str:
-    """What a sentence calls the session at ``file``: its title, short, or its name."""
-    title = shown_title(file)
-    title = title if len(title) <= 60 else title[:59] + "…"
-    return title or normalize_session_stem(file)
+def called(row: "Row") -> str:
+    """What a sentence calls a session: the title of its first part that has one, short,
+    or its name."""
+    return _title_of(row) or normalize_session_stem(row.path)
+
+
+def _title_of(row: "Row") -> str:
+    title = next(filter(None, map(shown_title, row.parts)), "")
+    return title if len(title) <= 60 else title[:59] + "…"
 
 
 def shown_title(file: Path) -> str:
@@ -157,8 +161,7 @@ def _described(row: "Row") -> str:
     file, meta = row.path, _meta(row.path)
     source = Path(meta.get("config_path") or "").name
     used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
-    title = next(filter(None, map(shown_title, row.parts)), "")
-    title = title if len(title) <= 60 else title[:59] + "…"
+    title = _title_of(row)
     damage = getattr(read_entry_from_disk(file), "damage", "")
     said = say(ROWS[damage]) if damage else ""
     machine = ", ".join(row.machines)

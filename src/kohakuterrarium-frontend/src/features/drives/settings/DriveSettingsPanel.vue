@@ -101,16 +101,6 @@
             <NumberField v-model="store.draft.runtime.retry.jitter" :label="t('settings.drive.field.jitter')" :min="0" :max="1" :step="0.05" />
           </div>
         </el-collapse-item>
-        <el-collapse-item :title="t('settings.drive.section.retention')" name="retention">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <NumberField v-model="store.draft.runtime.retention.terminal_days" :label="t('settings.drive.field.terminalDays')" :min="0" />
-            <NumberField v-model="store.draft.runtime.retention.dead_letter_days" :label="t('settings.drive.field.deadLetterDays')" :min="0" />
-            <NumberField v-model="store.draft.runtime.retention.acknowledged_delivery_days" :label="t('settings.drive.field.ackedDeliveryDays')" :min="0" />
-            <NumberField v-model="store.draft.runtime.retention.superseded_delivery_days" :label="t('settings.drive.field.supersededDeliveryDays')" :min="0" />
-            <NumberField v-model="store.draft.runtime.retention.progress_max_count" :label="t('settings.drive.field.progressMaxCount')" :min="1" />
-            <NumberField v-model="store.draft.runtime.retention.progress_max_age_days" :label="t('settings.drive.field.progressMaxAgeDays')" :min="0" />
-          </div>
-        </el-collapse-item>
         <el-collapse-item :title="t('settings.drive.section.budgets')" name="budgets">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <NumberField v-model="store.draft.runtime.spec_max_bytes" :label="t('settings.drive.field.specMaxBytes')" :min="1" :step="1024" />
