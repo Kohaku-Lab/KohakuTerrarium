@@ -41,7 +41,6 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.machines import MIRROR_FOLDER
-from kohakuterrarium.studio.persistence.raw_file import raw_file
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -49,6 +48,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
+raw_file = deferred("kohakuterrarium.studio.persistence.raw_file:raw_file")
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
 router = APIRouter()

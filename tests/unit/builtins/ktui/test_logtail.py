@@ -30,7 +30,7 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
             assert _in_a_thread(lambda: logging.shutdown([weakref.ref(tail)]))
         print("a stray print")
         # a program that a plugin starts writes to the error output it inherits
-        said = "import os; os.write(2, '中文 from a child'.encode())"
+        said = "import os; os.write(2, '中文 from a child\\n'.encode())"
         subprocess.run([sys.executable, "-c", said], stdout=subprocess.PIPE, check=True)
         for _ in range(100):
             if len(tail.snapshot(10)) == 4:

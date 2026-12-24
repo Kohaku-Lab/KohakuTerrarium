@@ -8,17 +8,23 @@ import importlib
 import threading
 from typing import Any
 
-from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.utils.deferred import lazy_exports
 
-_BUILTIN_INPUTS: dict[str, type] = {
-    "cli": CLIInput,
-    "cli_nonblocking": NonBlockingCLIInput,
-    "none": NoneInput,
-}
+_CLI = "kohakuterrarium.builtins.inputs.cli"
+_TUI = "kohakuterrarium.builtins.tui.input"
+__getattr__, __dir__ = lazy_exports(
+    __name__, {"CLIInput": _CLI, "NonBlockingCLIInput": _CLI, "TUIInput": _TUI}
+)
+
+_BUILTIN_INPUTS: dict[str, type] = {"none": NoneInput}
 
 _BUILTIN_INPUT_FACTORIES: dict[str, Any] = {}
-_LAZY_INPUTS = {"tui": ("kohakuterrarium.builtins.tui.input", "TUIInput")}
+_LAZY_INPUTS = {
+    "cli": (_CLI, "CLIInput"),
+    "cli_nonblocking": (_CLI, "NonBlockingCLIInput"),
+    "tui": (_TUI, "TUIInput"),
+}
 _INPUTS_LOCK = threading.Lock()
 
 
@@ -79,15 +85,6 @@ def create_builtin_input(name: str, options: dict[str, Any] | None = None) -> An
         return cls(**options)
 
     raise ValueError(f"Unknown builtin input type: {name}")
-
-
-def __getattr__(name: str):
-    if name != "TUIInput":
-        raise AttributeError(name)
-    module_name, class_name = _LAZY_INPUTS["tui"]
-    value = getattr(importlib.import_module(module_name), class_name)
-    globals()[name] = value
-    return value
 
 
 __all__ = [

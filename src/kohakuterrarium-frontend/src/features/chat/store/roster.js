@@ -41,10 +41,7 @@ export function releaseRoster(chat, pinia) {
 
 function forgetTab(chat, tab) {
   const baseDraft = draftKeyFor(chat._instanceId, tab)
-  if (baseDraft) {
-    writeLocalPref(baseDraft, null)
-    for (const gid of Object.keys(chat.groups)) writeLocalPref(`${baseDraft}.${gid}`, null)
-  }
+  if (baseDraft) writeLocalPref(baseDraft, null)
   useMemoryStore().forget(chat._instanceId, tab)
   usePearlStore(scopeOfStoreId(chat.$id)).forget(tab)
   chat.memoryRevision++

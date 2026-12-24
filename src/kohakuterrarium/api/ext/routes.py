@@ -11,9 +11,11 @@ from kohakuterrarium.api.ext.policy import (
     dev_overrides,
     slot_enabled,
 )
-from kohakuterrarium.packages.marketplace.marketplace import tried_with
 from kohakuterrarium.packages.slots.ui import get_package_ui, list_package_ui
 from kohakuterrarium.studio.identity import ui_extensions
+from kohakuterrarium.utils.deferred import deferred
+
+tried_with = deferred("kohakuterrarium.packages.marketplace.marketplace:tried_with")
 
 router = APIRouter()
 
