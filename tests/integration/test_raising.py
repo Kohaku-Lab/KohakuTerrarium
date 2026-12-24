@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
@@ -137,6 +138,26 @@ def test_a_change_acts_in_the_running_trial(studio):
     prompt.write_text("You are a fish.", encoding="utf-8")
     assert studio.say("trial", "And now?") == "You are a fish. (3)"
 
+    # A page that is connected is let go, so that it speaks to what was loaded.
+    found = studio.raising()["trial"]
+    sid, cid = found["session_id"], found["creature_id"]
+    with studio.client.websocket_connect(
+        f"/ws/sessions/{sid}/creatures/{cid}/chat"
+    ) as ws:
+        prompt.write_text("You are a frog.", encoding="utf-8")
+        assert studio.raising()["trial"]["session_id"] == sid
+        with pytest.raises(WebSocketDisconnect):
+            while True:
+                ws.receive_json()
+    prompt.write_text("You are a fish.", encoding="utf-8")
+
+    # It goes on in another folder, also in the next conversation.
+    pond = studio.root / "pond"
+    pond.mkdir()
+    assert studio.raising()["trial"]["apart"]
+    there = studio.raising("/works-in", folder=str(pond))["trial"]
+    assert (there["works_in"], there["apart"]) == (str(pond), False)
+
     # A config KT cannot read is told, and the last good one goes on.
     config = studio.folder() / "config.yaml"
     good = config.read_text(encoding="utf-8")
@@ -162,6 +183,12 @@ def test_a_change_acts_in_the_running_trial(studio):
 
     studio.raising("/start-over", kind="trial")
     assert studio.say("trial", "Hello") == "You are a bird. (1)"
+    assert studio.raising()["trial"]["works_in"] == str(pond)
+
+    # Deleted, it leaves its conversation to History.
+    sid = studio.raising()["trial"]["session_id"]
+    studio.ask("DELETE", f"/studio/creatures/{studio.name}?confirm=true")
+    assert sid not in [row["session_id"] for row in studio.ask("GET", "/sessions/open")]
 
 
 def test_the_keeper_builds_a_creature(studio):

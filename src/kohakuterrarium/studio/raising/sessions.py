@@ -28,6 +28,7 @@ from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, Keeper
 from kohakuterrarium.studio.raising.record import Raised, Records
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
 from kohakuterrarium.studio.sessions.stop import marks
+from kohakuterrarium.terrarium.creature.ops import agent_working_dir
 from kohakuterrarium.terrarium.session.autosession import default_session_dir
 from kohakuterrarium.utils.logging import get_logger
 
@@ -118,6 +119,7 @@ class Raising:
         if keeper is None or not is_at_work(keeper):
             async with place.lock:
                 await self._take(place, record, files)
+        works_in = self._trial_folder(place, record)
         return {
             "files": files,
             "trial": {
@@ -125,7 +127,9 @@ class Raising:
                 # Another one after every time the trial took its files again.
                 "revision": record.taken,
                 "current": record.taken == files,
-                "works_in": str(self._trial_folder(place, record)),
+                "works_in": str(works_in),
+                # Whether that is the folder Studio made for it.
+                "apart": place.records.is_work_folder(works_in),
                 "fault": self._fault(place, files),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
@@ -141,6 +145,8 @@ class Raising:
         return told[1] if told is not None and told[0] == files else ""
 
     def _trial_folder(self, place: _Place, record: Raised) -> Path:
+        if (trial := self.live(record.trial)) is not None:
+            return Path(agent_working_dir(trial.agent))
         chosen = record.works_in or self._works_in
         return Path(chosen or place.records.work_folder(self.folder))
 
@@ -234,21 +240,33 @@ class Raising:
         record.taken = files
         await asyncio.to_thread(place.records.save)
 
+    async def work_in(self, folder: str) -> None:
+        """Have the trial work in another folder; its conversation goes on."""
+        if not await asyncio.to_thread(Path(folder).is_dir):
+            raise InvalidRequestError(f"There is no folder {folder}")
+        place, record = await self.place(), await self.record()
+        async with place.lock:
+            if (trial := self.live(record.trial)) is not None:
+                if is_at_work(trial):
+                    raise ConflictError("The creature is at work in its trial")
+                await self.service.set_working_dir(trial.creature_id, folder)
+            elif record.trial:
+                # Its session has the folder it last worked in.
+                trial = await self._load(place, record, TRIAL)
+                await self.service.set_working_dir(trial.creature_id, folder)
+            record.works_in = folder
+            await asyncio.to_thread(place.records.save)
+
     # ── ending them ──────────────────────────────────────────────
 
-    async def start_over(self, kind: str, *, works_in: str | None = None) -> None:
-        """End the conversation, which History keeps; the next message begins one.
-
-        ``works_in`` is the folder the trial works in from then on.
-        """
+    async def start_over(self, kind: str) -> None:
+        """End the conversation, which History keeps; the next message begins one."""
         place, record = await self.place(), await self.record()
-        if works_in and not await asyncio.to_thread(Path(works_in).is_dir):
-            raise InvalidRequestError(f"There is no folder {works_in}")
         async with place.lock:
+            if kind == TRIAL:
+                record.works_in = str(self._trial_folder(place, record))
             await self._end(getattr(record, kind))
             setattr(record, kind, "")
-            if works_in is not None:
-                record.works_in = works_in
             place.faults.pop(str(self.folder), None)
             await asyncio.to_thread(place.records.save)
 

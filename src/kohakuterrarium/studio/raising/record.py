@@ -89,6 +89,10 @@ class Records:
         mark = hashlib.sha256(_key(folder).encode()).hexdigest()[:8]
         return self.home / "trials" / f"{path.name}-{mark}"
 
+    def is_work_folder(self, folder: str | Path) -> bool:
+        """Whether ``folder`` is one that was made for a trial."""
+        return Path(folder).parent == self.home / "trials"
+
 
 def _key(folder: str | Path) -> str:
     return os.path.normcase(os.path.abspath(folder))

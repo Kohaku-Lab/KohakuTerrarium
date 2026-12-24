@@ -55,11 +55,13 @@ class KeeperDesk:
         except KTError as exc:
             return "\n".join([*lines, "", f"KT cannot load it: {exc}"])
         await self._raising.open("trial")
-        fault = (await self._raising.look())["trial"]["fault"]
-        if fault:
+        trial = (await self._raising.look())["trial"]
+        if fault := trial["fault"]:
             return "\n".join([*lines, "", f"KT cannot load it: {fault}"])
         agent = await self._trial_agent()
         lines += ["", f"Name: {config.name}", f"Model: {agent.llm_identifier()}"]
+        apart = " (made for the trial)" if trial["apart"] else " (chosen by the user)"
+        lines.append(f"The trial works in: {trial['works_in']}{apart}")
         lines.append(_listed("Tools", agent.registry.list_tools()))
         lines.append(
             _listed("Sub-agents", agent.subagent_manager.list_subagents() or [])
