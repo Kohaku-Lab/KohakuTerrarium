@@ -46,6 +46,8 @@ Or go through one capability at a time:
    a creature in one folder that `kt install` installs.
 7. [First Package in Studio](first-package-in-studio.md): a creature with a
    tool of its own, made in the page and taken to another computer.
+8. [Share a package](sharing-a-package.md): give it to others from a git
+   address, publish the next version, list it in the marketplace.
 
 ## Once you're running on a server
 

@@ -10,23 +10,15 @@ from ctypes import wintypes
 from dataclasses import dataclass
 from functools import cache
 
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
-
 Point = tuple[float, float]
 
 LOOK_EVERY_S = 0.004
 # The seat is the cause of a move at most this long after something was done in it.
 WITHIN_S = 0.5
-# How late Windows usually tells of the user's input, beside the time between two looks.
-LATE_S = 0.06
-# Later than that, only so small a step within this time of the user's own moves is theirs.
-SMALL_PX, IN_HAND_S = 2, 0.5
+# Whoever used the mouse or the keyboard this short ago may have moved the pointer.
+AT_REST_S = 0.5
 # So near to a place used in the seat, the pointer is at it.
 AT_PX = 2.5
-# No hand moves a pointer so far between two looks that are this close together.
-JUMP_PX, JUMP_S = 400.0, 0.03
 _PER_MONITOR = -4
 
 
@@ -42,18 +34,15 @@ class Look:
 class Rule:
     """Tells a pointer that the seat moved from one that a hand moved.
 
-    The seat moved it when no input of the user comes with the move, when it jumps, and
-    when it ends at the place used last in the seat. A step of a pixel or two within the
-    user's own movement, whose input Windows tells late, is only counted in ``late``.
+    The seat moved it when the user touches nothing and it goes to the place used last in
+    the seat. While they use the mouse or the keyboard, every move is theirs.
     """
 
     def __init__(self, screen: tuple[int, int], seat: tuple[int, int]) -> None:
         self._scale = screen[0] / seat[0], screen[1] / seat[1]
-        self._last: Look | None = None
+        self._last: Point | None = None
         self._acted_until = -math.inf
         self._place: Point | None = None
-        self._by_hand = -math.inf
-        self.late = 0
 
     def begins(self, place: Point | None = None) -> None:
         """Something is being done in the seat, at ``place`` when it has one."""
@@ -64,28 +53,12 @@ class Rule:
         self._acted_until = at + WITHIN_S
 
     def is_moved_by_seat(self, look: Look) -> bool:
-        last, self._last = self._last, look
-        if last is None or look.pointer == last.pointer:
+        last, self._last = self._last, look.pointer
+        if last is None or look.pointer == last or look.at > self._acted_until:
             return False
-        between = look.at - last.at
-        has_input = look.input_age <= LATE_S + between
-        in_hand = look.at - self._by_hand <= IN_HAND_S
-        if has_input:
-            self._by_hand = look.at
-        if look.at > self._acted_until:
+        if look.input_age < AT_REST_S:
             return False
-        if self._is_at_place(look.pointer) and not self._is_at_place(last.pointer):
-            return True
-        if between <= JUMP_S and math.dist(last.pointer, look.pointer) > JUMP_PX:
-            return True
-        if has_input:
-            return False
-        step = max(abs(a - b) for a, b in zip(look.pointer, last.pointer))
-        if step > SMALL_PX or not in_hand:
-            return True
-        self.late += 1
-        logger.info("An input was told late", step=step, age_ms=look.input_age * 1000)
-        return False
+        return self._is_at_place(look.pointer) and not self._is_at_place(last)
 
     def _is_at_place(self, pointer: Point) -> bool:
         """At the place itself, or where it lies on a screen of another size."""

@@ -11,7 +11,7 @@
         <div class="font-medium text-warm-700 dark:text-warm-300">{{ t("settings.desktop.trayTitle") }}</div>
         <div class="kt-text-caption text-warm-400 mt-0.5">{{ t("settings.desktop.trayHint") }}</div>
       </div>
-      <el-switch :model-value="settings.closeToTray === true" @change="(value) => shell.patch({ closeToTray: value })" />
+      <el-switch :aria-label="t('settings.desktop.trayTitle')" :model-value="settings.closeToTray === true" @change="(value) => shell.patch({ closeToTray: value })" />
     </div>
 
     <div v-if="terminal.showTerminal.value" class="flex items-start justify-between gap-3" data-first-run="terminal">
@@ -21,7 +21,7 @@
         <div v-if="terminal.error.value" class="mt-0.5 kt-text-caption text-coral" data-first-run-terminal-error>{{ terminal.error.value }}</div>
         <div v-else-if="terminal.justChanged.value && terminal.terminalEnabled.value" class="mt-0.5 kt-text-caption text-iolite dark:text-iolite-light" data-first-run-terminal-reopen>{{ t("settings.desktop.terminalReopen") }}</div>
       </div>
-      <el-switch :model-value="terminal.terminalEnabled.value" :loading="terminal.busy.value" @change="terminal.setTerminal" />
+      <el-switch :aria-label="t('settings.desktop.terminalTitle')" :model-value="terminal.terminalEnabled.value" :loading="terminal.busy.value" @change="terminal.setTerminal" />
     </div>
 
     <div v-if="autostart !== null" class="flex items-start justify-between gap-3" data-first-run="autostart">
@@ -29,7 +29,7 @@
         <div class="font-medium text-warm-700 dark:text-warm-300">{{ t("settings.desktop.autostartTitle") }}</div>
         <div class="kt-text-caption text-warm-400 mt-0.5">{{ t("settings.desktop.autostartHint") }}</div>
       </div>
-      <el-switch :model-value="autostart" @change="setLogin" />
+      <el-switch :aria-label="t('settings.desktop.autostartTitle')" :model-value="autostart" @change="setLogin" />
     </div>
 
     <div class="flex justify-between gap-2">

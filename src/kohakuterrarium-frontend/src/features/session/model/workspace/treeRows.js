@@ -28,14 +28,15 @@ export function canExpand(node) {
   return (node.children || []).length > 0
 }
 
-/** Visible rows [{node, depth}] under `root` (root itself excluded), in display order. */
+/** Visible rows [{node, depth, at, of}], the `at`th of its folder's `of`, under `root` (root itself excluded), in display order. */
 export function flattenTree(root, expanded) {
   const rows = []
   const walk = (node, depth) => {
-    for (const child of sortedChildren(node)) {
-      rows.push({ node: child, depth })
+    const children = sortedChildren(node)
+    children.forEach((child, i) => {
+      rows.push({ node: child, depth, at: i + 1, of: children.length })
       if (child.type === "directory" && expanded.has(child.path)) walk(child, depth + 1)
-    }
+    })
   }
   if (root) walk(root, 0)
   return rows

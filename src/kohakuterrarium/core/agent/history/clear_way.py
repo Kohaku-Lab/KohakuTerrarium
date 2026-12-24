@@ -372,29 +372,20 @@ class AgentClearWayMixin:
         ``interrupt_settling``, so the clear flow must wait them out."""
         if not getattr(self, "_interrupt_finalizers", ()):
             return
-        wakeup = getattr(self, "_interrupt_fence_wakeup", None)
+        wakeup = self._interrupt_fence_wakeup
         deadline = asyncio.get_running_loop().time() + _SETTLE_TIMEOUT_S
         while self._interrupt_finalizers:
-            error = getattr(self, "_interrupt_finalizer_error", None)
-            if error:
-                raise HistoryMutationConflictError(
-                    "Interrupted job settlement failed while clearing the way",
-                    code="interrupt_settling",
-                )
             remaining = deadline - asyncio.get_running_loop().time()
             if remaining <= 0:
                 raise HistoryMutationConflictError(
                     "Interrupted job settlement failed while clearing the way",
                     code="interrupt_settling",
                 )
-            if wakeup is not None:
-                wakeup.clear()
-                try:
-                    await asyncio.wait_for(wakeup.wait(), timeout=remaining)
-                except asyncio.TimeoutError:
-                    pass
-            else:
-                await asyncio.sleep(min(remaining, 0.05))
+            wakeup.clear()
+            try:
+                await asyncio.wait_for(wakeup.wait(), timeout=remaining)
+            except asyncio.TimeoutError:
+                pass
 
     async def _settle_compaction(self) -> None:
         """Cancel a running compaction round; wait only for an active splice.

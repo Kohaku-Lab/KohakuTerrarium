@@ -2,12 +2,29 @@
 
 import asyncio
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 from kohakuterrarium.link import client as link_client
 
 CLIENT = str(Path(link_client.__file__))
+
+
+def kt_link(machine: "Machine", *words: str) -> str:
+    """What ``kt-link`` says there; it has to do what it is asked."""
+    done = subprocess.run(
+        [sys.executable, CLIENT, *words],
+        cwd=machine.folder,
+        env=machine.env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stdout
+    return done.stdout
 
 
 class Machine:

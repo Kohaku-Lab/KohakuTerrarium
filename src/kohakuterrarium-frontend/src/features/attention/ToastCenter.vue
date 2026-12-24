@@ -1,5 +1,5 @@
 <template>
-  <div ref="stack" class="fixed right-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-2 z-[9999] pointer-events-none" :style="{ bottom }">
+  <div ref="stack" role="status" class="fixed right-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-2 z-[9999] pointer-events-none" :style="{ bottom }">
     <div v-for="t in notifications.toasts.slice(-6)" :key="t.id" class="min-w-64 max-w-96 rounded-lg border border-solid px-3 py-2 kt-text-caption shadow-lg backdrop-blur bg-white/95 dark:bg-warm-900/95 pointer-events-auto flex items-start gap-2" :class="levelBorder(t.level)">
       <div :class="levelIcon(t.level)" class="kt-text-emphasis shrink-0 mt-0.5" />
       <div class="flex-1 min-w-0">
@@ -11,7 +11,7 @@
         </div>
       </div>
       <button v-for="action in t.actions" :key="action.label" type="button" class="shrink-0 font-medium text-iolite dark:text-iolite-light hover:underline max-sm:min-h-11 max-sm:-my-3.5 max-sm:px-2" data-test="toast-action" @click="act(t, action)">{{ action.label }}</button>
-      <button class="text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 shrink-0" :title="i18n.t('toast.dismiss')" @click="notifications.dismiss(t.id)">
+      <button class="text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 shrink-0" :title="i18n.t('toast.dismiss')" :aria-label="i18n.t('toast.dismiss')" @click="notifications.dismiss(t.id)">
         <div class="i-carbon-close kt-text-caption" />
       </button>
     </div>
