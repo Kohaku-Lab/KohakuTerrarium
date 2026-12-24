@@ -385,7 +385,7 @@ class GenericDriveRegistration:
     name = "generic"
     kind = "generic"
     schema_version = 1
-    description = "Opaque-spec drive with manual terminal proposals."
+    description = "Does what you write in it until the creature reports it done."
 
     def __init__(self, *, spec_max_bytes: int | None = None) -> None:
         # Without an explicit cap, runtime configuration remains authoritative;

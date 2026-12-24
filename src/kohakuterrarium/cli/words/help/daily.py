@@ -109,8 +109,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     # kt doctor, kt login
     "Also check this creature or recipe: a folder, or @package/creatures/name": (
-        "也檢查這個生物或配方：資料夾，或 @套件/creatures/名稱",
-        "也检查这个生物或配方：文件夹，或 @包/creatures/名称",
+        "也檢查這隻生物或配方：資料夾，或 @套件/creatures/名稱",
+        "也检查这只生物或配方：文件夹，或 @包/creatures/名称",
         "このクリーチャーかレシピも確認：フォルダー、または @パッケージ/creatures/名前",
         "이 크리처나 레시피도 점검: 폴더 또는 @패키지/creatures/이름",
         "Auch diese Kreatur oder dieses Rezept prüfen: ein Ordner oder @paket/creatures/name",

@@ -80,7 +80,7 @@ export default {
       "Claude Code、Codex 或任何能跑命令的 Agent 都能以共生者的身份加入：它仍在自己的程序里运行，你和你的生物可以在这里和它说话。",
     "guests.rights": "它能做什么",
     "guests.normal": "普通",
-    "guests.normal.hint": "和每个生物说话、使用频道；可以加入并管理自己的生物。",
+    "guests.normal.hint": "和每只生物说话、使用频道；可以加入并管理自己的生物。",
     "guests.privileged": "特权",
     "guests.privileged.hint": "还能改动整张图，和你自己加入的生物相同。",
     "guests.create": "创建邀请",

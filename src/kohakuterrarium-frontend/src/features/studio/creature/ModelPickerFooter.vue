@@ -10,7 +10,7 @@
 
     <div class="flex flex-col gap-2 p-1 max-h-[60vh]">
       <div class="flex items-center gap-2">
-        <input v-model="search" type="text" :placeholder="t('studio.model.search')" class="flex-1 px-2 py-1 kt-text-body rounded bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite" />
+        <input v-model="search" type="text" :placeholder="t('switcher.search')" class="flex-1 px-2 py-1 kt-text-body rounded bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite" />
         <button class="kt-text-caption text-warm-500 hover:text-warm-700 px-2 py-1" :disabled="loading" @click="fetchModels({ force: true })">
           {{ t("studio.model.refresh") }}
         </button>
@@ -52,7 +52,7 @@
           <div class="kt-text-micro text-warm-500 font-mono truncate">{{ m.model }} · {{ m.provider }}</div>
         </button>
         <div v-if="!loading && !filtered.length" class="kt-text-caption text-warm-500 italic p-2 text-center">
-          {{ t("studio.model.noMatch") }}
+          {{ t("switcher.noPresetMatch") }}
         </div>
       </div>
     </div>

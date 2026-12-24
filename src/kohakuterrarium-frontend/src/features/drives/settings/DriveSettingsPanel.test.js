@@ -261,7 +261,9 @@ describe("DriveSettingsPanel — i18n", () => {
     })
     driveSettingsAPI.status.mockResolvedValue({
       registrations: [
-        _reg("generic", { description: "Opaque-spec drive with manual terminal proposals." }),
+        _reg("generic", {
+          description: "Does what you write in it until the creature reports it done.",
+        }),
         _reg("custom", { description: "Custom server description." }),
       ],
       runtime: _runtime({ enabled: true }),

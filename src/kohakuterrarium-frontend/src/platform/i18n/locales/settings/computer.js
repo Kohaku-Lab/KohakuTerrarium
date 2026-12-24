@@ -211,7 +211,7 @@ export default {
       "每隻生物在容器裡有自己的桌面，與你的檔案分開。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一樣的桌面但不需要 Docker，跑在專屬的小型 Linux 系統裡。你自己的 WSL 系統不會被動到。",
-    "computer.place.linux.direct.hint": "在螢幕旁多一個看不見的螢幕，直接用那台電腦上的程式。",
+    "computer.place.linux.direct.hint": "在你的螢幕旁多一個看不見的螢幕，直接用那台電腦上的程式。",
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
@@ -363,7 +363,7 @@ export default {
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一样的桌面但不需要 Docker，跑在专属的小型 Linux 系统里。你自己的 WSL 系统不会被动到。",
-    "computer.place.linux.direct.hint": "在屏幕旁多一个看不见的屏幕，直接用那台电脑上的程序。",
+    "computer.place.linux.direct.hint": "在你的屏幕旁多一个看不见的屏幕，直接用那台电脑上的程序。",
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":

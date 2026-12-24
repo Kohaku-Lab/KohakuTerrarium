@@ -308,7 +308,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "tools": ("工具", "工具", "ツール", "도구", "Werkzeuge"),
     "sub-agents": (
         "子代理",
-        "子智能体",
+        "子代理",
         "サブエージェント",
         "하위 에이전트",
         "Sub-Agenten",

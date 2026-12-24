@@ -24,7 +24,7 @@ export default {
     "overlays.resetPosition": "重置位置",
     "overlays.showOnDesktop": "在桌面显示（独立于此窗口之外）",
     "overlays.retryDesktop": "重试桌面模式",
-    "overlays.empty": "已安装的扩展均未提供悬浮窗。",
+    "overlays.empty": "已安装的扩展都没有提供悬浮窗。",
     "overlays.desktopConfirmTitle": "在桌面显示",
     "overlays.desktopConfirm":
       "来自 {pkg} 的“{label}”将在桌面上绘制独立的置顶窗口，并且在本应用退到后台时也能保持显示。允许吗？",
@@ -41,7 +41,7 @@ export default {
     "overlays.resetPosition": "重設位置",
     "overlays.showOnDesktop": "在桌面顯示（獨立於此視窗之外）",
     "overlays.retryDesktop": "重試桌面模式",
-    "overlays.empty": "已安裝的擴充功能均未提供懸浮視窗。",
+    "overlays.empty": "已安裝的擴充功能都沒有提供懸浮視窗。",
     "overlays.desktopConfirmTitle": "在桌面顯示",
     "overlays.desktopConfirm":
       "來自 {pkg} 的「{label}」將在桌面上繪製獨立的置頂視窗，並在本應用程式退到背景時也能保持顯示。允許嗎？",

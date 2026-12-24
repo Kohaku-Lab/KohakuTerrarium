@@ -108,7 +108,7 @@ export default {
     "machine.startSlow":
       "{machine} 啟動這個工作階段花了很久。它可能還會啟動；啟動後就會出現在清單裡。",
     "machine.addSlow":
-      "{machine} 加入這個生物花了很久。它可能還會加入；加入後就會出現在工作階段裡。",
+      "{machine} 加入這隻生物花了很久。它可能還會加入；加入後就會出現在工作階段裡。",
     "machine.lost":
       "{machine} 還沒回應，連線就中斷了。如果 {machine} 回來後沒有任何改變，請再試一次。",
     "machine.slow": "{machine} 很久沒有回應。這件事可能還會完成；如果沒有，請晚點再試。",
@@ -118,10 +118,10 @@ export default {
     "machine.lineBroke": "與 {machine} 的連線中斷了",
     "lab.history.status.away": "機器不在線",
     "lab.history.status.awayOn": "{machine} 不在線",
-    "lab.history.status.awayHint": "執行此工作階段的機器沒有連線",
+    "lab.history.status.awayHint": "執行這個工作階段的機器沒有連線",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
-    "machine.rerunThen": "{machine} 不在線上，它回來後才能儲存並重新執行。",
+    "machine.rerunThen": "{machine} 不在線，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回來後就會送達。伺服器會一直保留，重新啟動也不會遺失。",
@@ -173,7 +173,7 @@ export default {
     "machine.keptAsOf": "截至 {time} 的內容，{machine} 不在線。",
     "machine.keptThere": "這些訊息在 {machine} 上，它回來後就會顯示。",
     "machine.removed": "這個工作階段的生物都已移除。",
-    "machine.partAway": "{machine} 不在線上。{names} 之後在那裡做的事，等它回來才會顯示。",
+    "machine.partAway": "{machine} 不在線。{names} 之後在那裡做的事，等它回來才會顯示。",
     "machine.partGone": "在 {machine} 上執行的部分已不再保存在這裡。",
   },
   "zh-CN": {
@@ -192,7 +192,7 @@ export default {
     "machine.addCutOff":
       "添加生物途中，与 {machine} 的连接断开了。如果已经添加，{machine} 回来后它就会出现在会话里。",
     "machine.startSlow": "{machine} 启动这个会话花了很久。它可能还会启动；启动后就会出现在列表里。",
-    "machine.addSlow": "{machine} 添加这个生物花了很久。它可能还会添加；添加后就会出现在会话里。",
+    "machine.addSlow": "{machine} 添加这只生物花了很久。它可能还会添加；添加后就会出现在会话里。",
     "machine.lost":
       "{machine} 还没回应，连接就断开了。如果 {machine} 回来后没有任何改变，请再试一次。",
     "machine.slow": "{machine} 很久没有回应。这件事可能还会完成；如果没有，请晚点再试。",
@@ -202,7 +202,7 @@ export default {
     "machine.lineBroke": "与 {machine} 的连接断开了",
     "lab.history.status.away": "机器不在线",
     "lab.history.status.awayOn": "{machine} 不在线",
-    "lab.history.status.awayHint": "运行此会话的机器没有连接",
+    "lab.history.status.awayHint": "运行这个会话的机器没有连接",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
     "machine.rerunThen": "{machine} 不在线，它回来后才能保存并重新运行。",

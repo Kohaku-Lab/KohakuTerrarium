@@ -16,7 +16,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "installierte Pakete",
     ),
     "terminal shims": (
-        "終端機命令",
+        "終端機指令",
         "终端命令",
         "ターミナルのコマンド",
         "터미널 명령",

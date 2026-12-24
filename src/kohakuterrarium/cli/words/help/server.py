@@ -65,8 +65,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "lab-host: Adresse und Port für die Maschinen (Standard 127.0.0.1:8100)",
     ),
     "lab-host: the token machines need (default: one the host makes and shows)": (
-        "lab-host：機器需要的 token（預設：主機自己產生並顯示）",
-        "lab-host：机器需要的 token（默认：主机自己生成并显示）",
+        "lab-host：機器需要的 權杖（預設：主機自己產生並顯示）",
+        "lab-host：机器需要的 令牌（默认：主机自己生成并显示）",
         "lab-host：マシンに必要なトークン（既定：ホストが作って表示）",
         "lab-host: 머신에 필요한 토큰(기본값: 호스트가 만들어 표시)",
         "lab-host: das Token für die Maschinen (Standard: eins, das der Host erzeugt und zeigt)",

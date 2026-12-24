@@ -70,7 +70,7 @@ WORDS = {
     ),
     "sub-agent": (
         "子代理",
-        "子智能体",
+        "子代理",
         "サブエージェント",
         "하위 에이전트",
         "Sub-Agent",
@@ -362,7 +362,7 @@ WORDS = {
     ),
     "sub-agent {name}": (
         "子代理 {name}",
-        "子智能体 {name}",
+        "子代理 {name}",
         "サブエージェント {name}",
         "하위 에이전트 {name}",
         "Sub-Agent {name}",

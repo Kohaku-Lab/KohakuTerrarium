@@ -56,7 +56,7 @@ export default {
     "memory.away":
       "{machine} 不在線。這裡是這台電腦上有的筆記，留給以後工作階段的筆記在 {machine} 上。",
     "memory.notSaved": "沒有儲存：{machine} 不在線。",
-    "memory.noCreature": "選擇一個生物來查看它的記憶。",
+    "memory.noCreature": "選擇一隻生物來查看它的記憶。",
     "memory.add": "新增筆記",
     "memory.name": "名稱，例如 plan",
     "memory.text": "要記住的內容",
@@ -67,7 +67,7 @@ export default {
     "memory.deleted": "已刪除 {name}",
     "memory.undo": "復原",
     "memory.more": "顯示全部",
-    "memory.less": "收合",
+    "memory.less": "收起",
     "memory.by.user": "你",
     "memory.by.creature": "生物自己",
     "memory.by.code": "程式",
@@ -87,7 +87,7 @@ export default {
     "memory.share": "分享給團隊",
     "memory.team.title": "團隊共用",
     "memory.team.hint":
-      "這個關係圖裡的每個生物都有這些筆記，也都能改。有改動時，其他生物會知道是哪一則。",
+      "這個關係圖裡的每隻生物都有這些筆記，也都能改。有改動時，其他生物會知道是哪一則。",
     "memory.kept.files": "這些是檔案，在生物執行的那台電腦上。你可以自己打開、複製或刪除：",
     "memory.kept.project": "為這個專案保留：{name}",
     "memory.kept.creature": "為 {name} 保留，每個專案都有",
@@ -103,7 +103,7 @@ export default {
     "memory.away":
       "{machine} 不在线。这里是这台电脑上有的笔记，留给以后会话的笔记在 {machine} 上。",
     "memory.notSaved": "没有保存：{machine} 不在线。",
-    "memory.noCreature": "选择一个生物来查看它的记忆。",
+    "memory.noCreature": "选择一只生物来查看它的记忆。",
     "memory.add": "新建笔记",
     "memory.name": "名称，例如 plan",
     "memory.text": "要记住的内容",
@@ -134,7 +134,7 @@ export default {
     "memory.share": "分享给团队",
     "memory.team.title": "团队共用",
     "memory.team.hint":
-      "这个关系图里的每个生物都有这些笔记，也都能改。有改动时，其他生物会知道是哪一条。",
+      "这个关系图里的每只生物都有这些笔记，也都能改。有改动时，其他生物会知道是哪一条。",
     "memory.kept.files": "这些是文件，在生物运行的那台电脑上。你可以自己打开、复制或删除：",
     "memory.kept.project": "为这个项目保留：{name}",
     "memory.kept.creature": "为 {name} 保留，每个项目都有",

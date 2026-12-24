@@ -242,7 +242,7 @@ WORDS = {
     ),
     "The model of the sub-agent {name}": (
         "子代理 {name} 的模型",
-        "子智能体 {name} 的模型",
+        "子代理 {name} 的模型",
         "サブエージェント {name} のモデル",
         "하위 에이전트 {name}의 모델",
         "Das Modell des Sub-Agent {name}",
@@ -598,7 +598,7 @@ WORDS = {
         "MCP-Server hinzufügen",
     ),
     "Transport": ("傳輸方式", "传输方式", "接続方式", "전송 방식", "Transport"),
-    "Command": ("命令", "命令", "コマンド", "명령", "Befehl"),
+    "Command": ("指令", "命令", "コマンド", "명령", "Befehl"),
     "stdio: the program to run": (
         "stdio：要執行的程式",
         "stdio：要运行的程序",

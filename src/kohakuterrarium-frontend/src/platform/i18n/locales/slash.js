@@ -26,7 +26,7 @@ export default {
     "chat.slash.group.more": "来自扩展",
   },
   "zh-TW": {
-    "chat.slash.error": "無法載入命令與技能",
+    "chat.slash.error": "無法載入指令與技能",
     "chat.slash.opens": "在應用程式中開啟",
     "chat.slash.group.used": "最常用",
     "chat.slash.group.talk": "對話",

@@ -151,7 +151,7 @@ export default {
     "trigger.kind.timer": "計時器",
     "trigger.kind.schedule": "排程",
     "trigger.kind.channel": "頻道",
-    "trigger.kind.context": "情境變化",
+    "trigger.kind.context": "上下文變化",
     "chat.row.queued": "排隊中",
     "chat.row.editHint": "Ctrl/Cmd+Enter 重新執行 · Esc 取消",
     "chat.row.saveRerun": "儲存並重新執行",
@@ -199,17 +199,17 @@ export default {
     "chat.fileNote.notSaved":
       "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
     "chat.fileNote.newElsewhere":
-      "這個生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
+      "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
-      "這個生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
+      "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
     "chat.fileNote.folderGone":
-      "工作資料夾 {folder} 不在了。在它回來或換一個之前，這個生物的檔案操作和指令都會失敗。",
-    "chat.fileNote.mcpMissing": "這個生物現在沒有 MCP 伺服器「{server}」可用。",
+      "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
+    "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
@@ -233,12 +233,12 @@ export default {
       "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.seconds":
       "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
-    "chat.stopped.max_turns": "生物已結束：到了 {count} 個回合的上限",
-    "chat.stopped.max_tokens": "生物已結束：到了 {limit} 個 token 的上限",
+    "chat.stopped.max_turns": "生物已結束：到了 {count} 輪的上限",
+    "chat.stopped.max_tokens": "生物已結束：到了 {limit} 個 Token 的上限",
     "chat.stopped.max_duration": "生物已結束：到了工作 {seconds} 秒的上限",
     "chat.stopped.idle_timeout": "生物已結束：{seconds} 秒內沒有任何事發生",
     "chat.stopped.keyword": "生物已結束：它說了「{keyword}」",
-    "chat.stopped.max_iterations": "生物已結束：模型呼叫的預算用完了",
+    "chat.stopped.max_iterations": "生物已結束：模型呼叫的額度用完了",
   },
   "zh-CN": {
     "chat.noModel.title": "还没有连接模型",
@@ -313,17 +313,17 @@ export default {
     "chat.fileNote.notSaved":
       "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",
     "chat.fileNote.newElsewhere":
-      "这个生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
+      "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
-      "这个生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
+      "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
     "chat.fileNote.folderGone":
-      "工作文件夹 {folder} 不在了。在它回来或换一个之前，这个生物的文件操作和命令都会失败。",
-    "chat.fileNote.mcpMissing": "这个生物现在没有 MCP 服务器“{server}”可用。",
+      "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
+    "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
@@ -336,23 +336,23 @@ export default {
     "chat.row.messagesCleared": "{count} 条消息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成的图片",
-    "chat.row.subagentResult": "子智能体结果 · {label}",
+    "chat.row.subagentResult": "子代理结果 · {label}",
     "chat.row.toolResult": "工具结果 · {label}",
     "chat.row.stopped": "已停止",
     "chat.row.error": "错误",
     "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
     "chat.stopped.budget.model_calls":
-      "模型调用已达上限 {count} 次（会话的「设置」→ 工具与插件 → budget）",
+      "模型调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.tool_calls":
-      "工具调用已达上限 {count} 次（会话的「设置」→ 工具与插件 → budget）",
+      "工具调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.seconds":
-      "运行时间已达上限 {count} 秒（会话的「设置」→ 工具与插件 → budget）",
-    "chat.stopped.max_turns": "生物已结束：到了 {count} 个回合的上限",
-    "chat.stopped.max_tokens": "生物已结束：到了 {limit} 个 token 的上限",
+      "运行时间已达上限 {count} 秒（会话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.max_turns": "生物已结束：到了 {count} 轮的上限",
+    "chat.stopped.max_tokens": "生物已结束：到了 {limit} 个 Token 的上限",
     "chat.stopped.max_duration": "生物已结束：到了工作 {seconds} 秒的上限",
     "chat.stopped.idle_timeout": "生物已结束：{seconds} 秒内没有任何事发生",
     "chat.stopped.keyword": "生物已结束：它说了“{keyword}”",
-    "chat.stopped.max_iterations": "生物已结束：模型调用的预算用完了",
+    "chat.stopped.max_iterations": "生物已结束：模型调用的额度用完了",
   },
   ja: {
     "chat.noModel.title": "モデルがつながっていません",

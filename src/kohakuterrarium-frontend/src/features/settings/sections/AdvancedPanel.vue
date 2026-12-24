@@ -50,7 +50,7 @@
           {{ t("advanced.newFileHint") }}
         </p>
         <p v-if="dirty" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-2">
-          {{ t("advanced.unsaved") }}
+          {{ t("registry.editUnsaved") }}
         </p>
       </template>
       <template #footer>
@@ -129,7 +129,7 @@ async function save() {
 }
 
 function onDialogClose(done) {
-  if (dirty.value && !window.confirm(t("advanced.discardConfirm"))) {
+  if (dirty.value && !window.confirm(t("registry.editDiscardConfirm"))) {
     return
   }
   if (typeof done === "function") done()

@@ -157,8 +157,6 @@ export default {
   "advanced.newFileHint": "このファイルはまだ存在しません — 保存すると作成されます。",
   "advanced.saved": ({ name }) => `${name} を保存しました`,
   "advanced.notExist": "（未作成）",
-  "advanced.unsaved": "未保存の変更",
-  "advanced.discardConfirm": "未保存の変更を破棄しますか？",
   "about.installWrapper": "（wrapper 管理の venv）",
   "about.installUser": "（ユーザーインストール）",
   "about.runtime": "ランタイム",
@@ -576,7 +574,6 @@ export default {
   "chat.attachmentTooLarge": "{name} は {size} で、添付の上限 {limit} を超えています。",
   "chat.attachmentNotImage": "{name} は認識できる画像ではありません。",
   "chat.disconnected": "切断されました。再接続しています…",
-  "chat.dropToAttach": "ここにファイルをドロップして添付",
   "chat.queueShowMore": "ほか {count} 件が待機中",
   "chat.showEarlier": "以前のメッセージを {count} 件表示",
   "chat.queueCollapse": "少なく表示",
@@ -1070,7 +1067,6 @@ export default {
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.pickerTitle": "モデルを選択",
-  "studio.model.search": "モデルまたはプロバイダーを検索…",
   "studio.model.refresh": "再読み込み",
   "studio.model.letUserChoose": "ユーザーが選択（既定値を継承）",
   "studio.model.letUserChooseHint":
@@ -1079,7 +1075,6 @@ export default {
   "studio.model.orPick": "または特定のプリセットを選択",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "（利用不可）",
-  "studio.model.noMatch": "一致するモデルはありません。",
 
   // ─── Module options dialog ──────────────────────────────────
   "studio.moduleOptions.module": "モジュールパス",
@@ -1844,7 +1839,6 @@ export default {
   "lab.session.open": "チャットを開く",
   "lab.session.chat": "チャット",
   "lab.session.noSummary": "要約はまだありません",
-  "lab.recentPanel.resize": "ドラッグで幅を変更・ダブルクリックで元に戻す",
   "lab.recentPanel.collapse": "最近のセッションを隠す",
   "lab.recentPanel.expand": "最近のセッションを表示",
   "lab.recentRow.viewHistory": "履歴を見る",

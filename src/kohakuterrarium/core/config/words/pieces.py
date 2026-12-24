@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     # the places
     "the file": ("這個檔案", "这个文件", "このファイル", "이 파일", "Die Datei"),
-    "the config": ("這份設定", "这份设置", "この設定", "이 설정", "Die Konfiguration"),
+    "the config": ("這份設定", "这份配置", "この設定", "이 설정", "Die Konfiguration"),
     "an output_wiring entry": (
         "`output_wiring` 的一項",
         "`output_wiring` 的一项",
@@ -13,7 +13,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "a creature config": (
         "生物的設定",
-        "生物的设置",
+        "生物的配置",
         "クリーチャーの設定",
         "크리처 설정",
         "Die Konfiguration einer Kreatur",
@@ -161,7 +161,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "the folder of another creature": (
         "另一隻生物的資料夾",
-        "另一个生物的文件夹",
+        "另一只生物的文件夹",
         "別のクリーチャーのフォルダー",
         "다른 크리처의 폴더",
         "der Ordner einer anderen Kreatur",

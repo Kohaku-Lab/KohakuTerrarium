@@ -21,7 +21,7 @@ export default {
     "settings.outage.saved": "已儲存",
   },
   "zh-CN": {
-    "settings.outage.title": "服务没有响应时",
+    "settings.outage.title": "服务没有回应时",
     "settings.outage.hint":
       "模型的服务停摆、过载或连不上时，生物会等待，然后自己接着做。等待会越来越久：第一次的 1、2、4、10、20 倍。密钥错误或额度用完时不会等。",
     "settings.outage.on": "等待并重试",

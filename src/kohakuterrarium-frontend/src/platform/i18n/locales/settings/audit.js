@@ -146,7 +146,7 @@ export default {
       "在 {address}，機器要有通行碼才進得來。之後生物可以在那裡執行，帶著它們的對話和需要的模型登入。別台機器上現在有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
     "audit.lab.unencrypted.meaning":
-      "中間網路上的其他人讀得到傳輸的內容：實驗室的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
+      "中間網路上的其他人讀得到傳輸的內容：實驗室的權杖、對話和模型登入資訊。在 VPN 裡則沒有影響。",
     "audit.approvals.off.title": "新的工作階段裡，生物要改東西時不會先問",
     "audit.approvals.off.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.creatures.free.title": "這些正在跑的生物不問就改東西",
@@ -194,9 +194,9 @@ export default {
     "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
-    "audit.reach.agents.title": "外面的 agent 能使用这台电脑",
+    "audit.reach.agents.title": "外面的 Agent 能使用这台电脑",
     "audit.reach.agents.meaning":
-      "在 {address}，只有你允许过的 agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
+      "在 {address}，只有你允许过的 Agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
     "audit.reach.home.title": "你自己网络里配对过的设备能使用这台电脑",
     "audit.reach.home.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
@@ -227,7 +227,7 @@ export default {
       "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
-      "中间网络上的其他人能读到传输的内容：实验室的 token、对话和模型登录信息。在 VPN 里则没有影响。",
+      "中间网络上的其他人能读到传输的内容：实验室的令牌、对话和模型登录信息。在 VPN 里则没有影响。",
     "audit.approvals.off.title": "新的会话里，生物要改动时不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.creatures.free.title": "这些正在运行的生物不问就改动",

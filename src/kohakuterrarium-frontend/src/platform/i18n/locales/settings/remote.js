@@ -262,7 +262,7 @@ export default {
     "remote.pair.show": "顯示 QR code",
     "remote.devices.title": "已配對的裝置",
     "remote.device.unknown": "未知的裝置",
-    "remote.device.connected": "連線中",
+    "remote.device.connected": "目前已連線",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
     "remote.ask.later": "之後仍可到設定的「在外面使用」回答。",
@@ -303,7 +303,7 @@ export default {
   },
   "zh-CN": {
     "settings.section.remote": "在外面使用",
-    "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 agent 使用这台电脑。",
+    "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 Agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
       "要自己打开才会打开。KT 重新启动后，你自己的域名和 ngrok 会自动再打开，其他的不会。",
@@ -313,7 +313,7 @@ export default {
     "remote.state.waiting": "目前连不到，KT 会自己再试。",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
     "remote.shared":
-      "kt mcp-serve 也开着这个网址，所以 agent 或设备可能连到两者中的任何一个。要停止那一个，请执行：{command}",
+      "kt mcp-serve 也开着这个网址，所以 Agent 或设备可能连到两者中的任何一个。要停止那一个，请执行：{command}",
     "remote.shared.ngrok":
       "kt mcp-serve 也开着这个网址，而 ngrok 只会把它连到两者中的一个。要停止那一个，请执行：{command}",
     "remote.reason.tunnel_ended": "已关闭：隧道程序结束了，请重新打开。",
@@ -405,7 +405,7 @@ export default {
     "remote.pair.show": "显示二维码",
     "remote.devices.title": "已配对的设备",
     "remote.device.unknown": "未知的设备",
-    "remote.device.connected": "连接中",
+    "remote.device.connected": "当前已连接",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
     "remote.ask.later": "之后仍可到设置的“在外面使用”回答。",

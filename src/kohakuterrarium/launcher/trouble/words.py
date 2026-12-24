@@ -77,7 +77,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     NOT_WRITABLE: (
         "KohakuTerrarium 無法寫入 {folder}。請讓你的帳號可以寫入這個資料夾，再試一次。",
-        "KohakuTerrarium 无法写入 {folder}。请让你的账户可以写入这个文件夹，再试一次。",
+        "KohakuTerrarium 无法写入 {folder}。请让你的账号可以写入这个文件夹，再试一次。",
         "KohakuTerrarium は {folder} に書き込めません。お使いのアカウントで書き込めるように"
         "してから、もう一度試してください。",
         "KohakuTerrarium이 {folder}에 쓸 수 없습니다. 사용 중인 계정에 쓰기 권한을 준 뒤 "

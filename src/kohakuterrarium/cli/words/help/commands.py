@@ -4,7 +4,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "usage: ": ("用法：", "用法：", "使い方: ", "사용법: ", "Aufruf: "),
     "positional arguments": ("參數", "参数", "引数", "인수", "Argumente"),
     "options": ("選項", "选项", "オプション", "옵션", "Optionen"),
-    "commands": ("命令", "命令", "コマンド", "명령", "Befehle"),
+    "commands": ("指令", "命令", "コマンド", "명령", "Befehle"),
     "show this help message and exit": (
         "顯示這份說明",
         "显示这份说明",
@@ -27,15 +27,15 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Version und Laufzeitumgebung von KohakuTerrarium zeigen",
     ),
     "Show additional details for commands that support verbose output": (
-        "顯示更多細節（命令支援時）",
+        "顯示更多細節（指令支援時）",
         "显示更多细节（命令支持时）",
         "詳しく表示（対応するコマンドのみ）",
         "더 자세히 표시(지원하는 명령만)",
         "Mehr Einzelheiten zeigen, wo der Befehl das kann",
     ),
     "Run a creature": (
-        "啟動一個生物",
-        "启动一个生物",
+        "啟動一隻生物",
+        "启动一只生物",
         "クリーチャーを動かす",
         "크리처 실행",
         "Eine Kreatur starten",
@@ -77,7 +77,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Invite an agent outside KT (Claude Code, Codex, ...) into a session": (
         "邀請 KT 外面的 agent（如 Claude Code、Codex）加入工作階段",
-        "邀请 KT 外面的 agent（如 Claude Code、Codex）加入会话",
+        "邀请 KT 外面的 Agent（如 Claude Code、Codex）加入会话",
         "KT の外のエージェント（Claude Code、Codex など）をセッションに招待",
         "KT 밖의 에이전트(Claude Code, Codex 등)를 세션에 초대",
         "Einen Agenten außerhalb von KT (Claude Code, Codex, ...) in eine Sitzung einladen",
@@ -97,8 +97,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Verfügbare Kreaturen auflisten",
     ),
     "Show creature info": (
-        "顯示一個生物的資料",
-        "显示一个生物的资料",
+        "顯示一隻生物的資料",
+        "显示一只生物的资料",
         "クリーチャーの情報を表示",
         "크리처 정보 표시",
         "Angaben zu einer Kreatur zeigen",
@@ -300,7 +300,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium aktualisieren",
     ),
     "Remove the kt commands and the launcher runtime the installer put here": (
-        "移除安裝程式放在這裡的 kt 命令和執行環境",
+        "移除安裝程式放在這裡的 kt 指令和執行環境",
         "移除安装程序放在这里的 kt 命令和运行环境",
         "インストーラーが入れた kt コマンドと実行環境を削除",
         "설치 프로그램이 넣은 kt 명령과 실행 환경 제거",

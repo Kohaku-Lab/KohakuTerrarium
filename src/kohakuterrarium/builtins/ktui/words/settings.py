@@ -14,7 +14,7 @@ WORDS = {
     "display": ("顯示", "显示", "表示", "표시", "Anzeige"),
     "models": ("模型", "模型", "モデル", "모델", "Modelle"),
     "asking": ("詢問", "询问", "確認", "묻기", "Nachfragen"),
-    "spawning": ("生成", "生成", "生成", "생성", "Erzeugen"),
+    "spawning": ("衍生", "派生", "生成", "생성", "Erzeugen"),
     "your models": (
         "你的模型",
         "你的模型",
@@ -89,15 +89,15 @@ WORDS = {
         "Ob Kreaturen fragen, bevor sie einen Befehl ausführen oder etwas ändern.",
     ),
     "Spawned creatures": (
-        "生成的生物",
-        "生成的生物",
+        "衍生的生物",
+        "派生的生物",
         "生成されたクリーチャー",
         "생성된 크리처",
         "Erzeugte Kreaturen",
     ),
     "How many may live below one that a creature made. Privileged ones have no limit.": (
-        "由生物生成的每個生物，底下最多能有幾個。特權生物不限。",
-        "由生物生成的每个生物，下面最多能有几个。特权生物不限。",
+        "由生物衍生的每隻生物，底下最多能有幾隻。特權生物不限。",
+        "由生物派生的每只生物，下面最多能有几只。特权生物不限。",
         "クリーチャーが作ったクリーチャーの配下に何体まで置けるか。特権クリーチャーは無制限です。",
         "크리처가 만든 크리처 아래에 몇 개까지 둘 수 있는지. 특권 크리처는 제한이 없습니다.",
         "Wie viele unter einer leben dürfen, die eine Kreatur erzeugt hat. Privilegierte haben keine Grenze.",
@@ -154,7 +154,7 @@ WORDS = {
         "Aufteilung, Farben und Hinweise dieses Terminals.",
     ),
     "KT deletes its own old log files; sessions are not touched.": (
-        "KT 會刪掉自己的舊記錄檔，不會動到工作階段。",
+        "KT 會刪掉自己的舊日誌檔案，不會動到工作階段。",
         "KT 会删除自己的旧日志文件，不会动到会话。",
         "KT は自分の古いログファイルを削除します。セッションには触れません。",
         "KT는 자신의 오래된 로그 파일을 삭제합니다. 세션은 건드리지 않습니다.",
@@ -176,7 +176,7 @@ WORDS = {
         "이 세션의 비용. 모델 제조사의 가격표에 따릅니다.",
         "Diese Sitzung, nach den Preislisten der Modellhersteller.",
     ),
-    "Packages": ("套件", "软件包", "パッケージ", "패키지", "Pakete"),
+    "Packages": ("套件", "包", "パッケージ", "패키지", "Pakete"),
     "Installed with `kt install`.": (
         "用 `kt install` 安裝的。",
         "用 `kt install` 安装的。",
@@ -455,8 +455,8 @@ WORDS = {
         "warte, bis die Kreatur untätig ist",
     ),
     "this creature has no folder to switch": (
-        "這個生物沒有可以更換的資料夾",
-        "这个生物没有可以更换的文件夹",
+        "這隻生物沒有可以更換的資料夾",
+        "这只生物没有可以更换的文件夹",
         "このクリーチャーには切り替えられるフォルダーがありません",
         "이 크리처에는 바꿀 폴더가 없습니다",
         "diese Kreatur hat keinen Ordner zum Wechseln",
@@ -609,8 +609,8 @@ WORDS = {
         "Bei Abschluss benachrichtigen",
     ),
     "a notification when a turn ends": (
-        "回合結束時通知",
-        "回合结束时通知",
+        "一輪結束時通知",
+        "一轮结束时通知",
         "ターンが終わると通知します",
         "턴이 끝나면 알림",
         "eine Mitteilung, wenn ein Zug endet",
@@ -740,7 +740,7 @@ WORDS = {
         "ist eine ganze Zahl von Tagen oder 0",
     ),
     "log files: {kept}": (
-        "記錄檔：{kept}",
+        "日誌檔案：{kept}",
         "日志文件：{kept}",
         "ログファイル：{kept}",
         "로그 파일: {kept}",

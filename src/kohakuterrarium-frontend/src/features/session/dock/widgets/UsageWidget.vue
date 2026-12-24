@@ -17,7 +17,7 @@
       <CostAmount class="text-right kt-text-body" :cost="totals.cost" />
     </div>
 
-    <div v-if="!shares.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.usage.empty") }}</div>
+    <div v-if="!shares.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("set.cost.empty") }}</div>
     <div v-for="r in shares" :key="r.key" class="px-3 py-2 flex flex-col gap-1 hover:bg-warm-100 dark:hover:bg-warm-800/60">
       <div class="flex items-center gap-2 kt-text-body">
         <span class="truncate flex-1 text-warm-800 dark:text-warm-100 font-medium">{{ r.label }}</span>

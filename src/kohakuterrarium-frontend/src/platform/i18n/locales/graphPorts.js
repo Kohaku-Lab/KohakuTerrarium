@@ -44,7 +44,7 @@ export default {
     "graph.join.wire": "{target} 會收到 {source} 的答案",
     "graph.join.bridge": "新頻道：{source} 說，{target} 聽",
     "graph.join.sessions": "{a} 和 {b} 會併成一個工作階段",
-    "graph.join.pick": "再點它要接到的連接埠",
+    "graph.join.pick": "再點它要接到的連接點",
     "graph.join.new.say": "新頻道，{name} 在裡面說話",
     "graph.join.new.give": "新生物，會收到 {name} 的答案",
     "graph.line.send": "{name} 在 #{channel} 說話",

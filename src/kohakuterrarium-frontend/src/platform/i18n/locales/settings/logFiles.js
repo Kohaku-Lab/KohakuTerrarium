@@ -8,11 +8,11 @@ export default {
     "settings.logs.all": "All log files are kept",
   },
   "zh-TW": {
-    "settings.logs.title": "記錄檔",
+    "settings.logs.title": "日誌檔案",
     "settings.logs.keep": "幾天後刪除",
     "settings.logs.hint":
-      "KohakuTerrarium 會刪掉自己的舊記錄檔，從最後一行算起。不會動到工作階段。0 表示全部保留。",
-    "settings.logs.all": "所有記錄檔都會保留",
+      "KohakuTerrarium 會刪掉自己的舊日誌檔案，從最後一行算起。不會動到工作階段。0 表示全部保留。",
+    "settings.logs.all": "所有日誌檔案都會保留",
   },
   "zh-CN": {
     "settings.logs.title": "日志文件",

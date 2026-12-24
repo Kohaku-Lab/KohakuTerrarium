@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     # Names of facts
     "address": ("位址", "地址", "アドレス", "주소", "Adresse"),
-    "process": ("行程", "进程", "プロセス", "프로세스", "Prozess"),
+    "process": ("程序", "进程", "プロセス", "프로세스", "Prozess"),
     "log": ("日誌", "日志", "ログ", "로그", "Protokoll"),
     "since": ("開始時間", "开始时间", "開始", "시작", "seit"),
     "version": ("版本", "版本", "バージョン", "버전", "Version"),
@@ -37,7 +37,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Er läuft noch als KT {running}, installiert ist {installed}. Zum Umstieg: {command}",
     ),
     "It was started for a command and stops by itself when nobody uses it. To make it stay: {command}": (
-        "它是某個命令順便啟動的，沒人使用就會自己停止。要讓它留著：{command}",
+        "它是某個指令順便啟動的，沒人使用就會自己停止。要讓它留著：{command}",
         "它是某个命令顺便启动的，没人使用就会自己停止。要让它留着：{command}",
         "コマンドのために始まったもので、使われなくなると自分で止まります。残すには: {command}",
         "명령 때문에 시작된 서버라 아무도 쓰지 않으면 스스로 멈춥니다. 계속 두려면: {command}",
@@ -72,7 +72,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "von anderen Geräten: {url}",
     ),
     "WARNING: no login is set. Anyone who can reach this address can run commands on this computer. See the authentication guide, or use --host 127.0.0.1.": (
-        "注意：沒有設定登入。能連到這個位址的人都能在這台電腦上執行命令。請看驗證說明，或改用 --host 127.0.0.1。",
+        "注意：沒有設定登入。能連到這個位址的人都能在這台電腦上執行指令。請看驗證說明，或改用 --host 127.0.0.1。",
         "注意：没有设置登录。能连到这个地址的人都能在这台电脑上执行命令。请看认证说明，或改用 --host 127.0.0.1。",
         "注意: ログインが設定されていません。このアドレスにつながる人は誰でも、このコンピューターでコマンドを実行できます。認証のガイドを読むか、--host 127.0.0.1 を使ってください。",
         "주의: 로그인이 설정되어 있지 않습니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 인증 안내를 보거나 --host 127.0.0.1을 쓰세요.",
@@ -107,8 +107,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "andere Maschinen kommen dazu mit: {command}",
     ),
     "the token is kept in {path}": (
-        "token 存在 {path}",
-        "token 保存在 {path}",
+        "權杖存在 {path}",
+        "令牌保存在 {path}",
         "トークンの保存先: {path}",
         "토큰이 저장된 곳: {path}",
         "das Token liegt in {path}",
@@ -143,14 +143,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Er ist nicht innerhalb von {seconds} Sekunden fertig geworden und wird jetzt beendet.",
     ),
     "The KT server (process {pid}) did not end.": (
-        "KT 伺服器（行程 {pid}）沒有結束。",
+        "KT 伺服器（程序 {pid}）沒有結束。",
         "KT 服务器（进程 {pid}）没有结束。",
         "KT サーバー（プロセス {pid}）は終了しませんでした。",
         "KT 서버(프로세스 {pid})가 종료되지 않았습니다.",
         "Der KT-Server (Prozess {pid}) ist nicht beendet.",
     ),
     "The KT server has stopped (process {pid}).": (
-        "KT 伺服器已停止（行程 {pid}）。",
+        "KT 伺服器已停止（程序 {pid}）。",
         "KT 服务器已停止（进程 {pid}）。",
         "KT サーバーを停止しました（プロセス {pid}）。",
         "KT 서버를 중지했습니다(프로세스 {pid}).",
@@ -193,14 +193,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Es ist nicht klar, ob der KT-Server läuft.",
     ),
     "The server that was recorded has ended; its process id {pid} now belongs to another process{since}, which is left alone.": (
-        "記錄裡的伺服器已經結束；它的行程編號 {pid} 現在屬於另一個程式{since}，不會動它。",
+        "記錄裡的伺服器已經結束；它的程序編號 {pid} 現在屬於另一個程式{since}，不會動它。",
         "记录里的服务器已经结束；它的进程号 {pid} 现在属于另一个程序{since}，不会动它。",
         "記録にあるサーバーは終了しています。プロセス番号 {pid} は別のプログラムのもの{since}で、何もしません。",
         "기록된 서버는 끝났습니다. 프로세스 번호 {pid}은(는) 지금 다른 프로그램의 것{since}이라 건드리지 않습니다.",
         "Der vermerkte Server ist beendet; seine Prozessnummer {pid} gehört jetzt einem anderen Programm{since}, das in Ruhe gelassen wird.",
     ),
     "Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it is left alone. If it is, end it with: {command}": (
-        "無法確定行程 {pid}{since} 是不是 KohakuTerrarium 伺服器，所以不會動它。如果是，用這個結束：{command}",
+        "無法確定程序 {pid}{since} 是不是 KohakuTerrarium 伺服器，所以不會動它。如果是，用這個結束：{command}",
         "无法确定进程 {pid}{since} 是不是 KohakuTerrarium 服务器，所以不会动它。如果是，用这个结束：{command}",
         "プロセス {pid}{since} が KohakuTerrarium サーバーかどうかわからないため、何もしません。サーバーであれば終了するには: {command}",
         "프로세스 {pid}{since}이(가) KohakuTerrarium 서버인지 알 수 없어 건드리지 않습니다. 서버가 맞다면 이렇게 종료하세요: {command}",

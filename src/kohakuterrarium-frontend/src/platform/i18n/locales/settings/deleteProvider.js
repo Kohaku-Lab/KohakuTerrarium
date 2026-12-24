@@ -50,7 +50,7 @@ export default {
     "deleteProvider.choose": "以下项目现在没有可用的模型，请另选一个：",
     "deleteProvider.follows": "以下项目会改回使用生物自己的模型：",
     "deleteProvider.use.default": "默认模型（{model}）",
-    "deleteProvider.use.subagent": "子智能体 {name}（{model}）",
+    "deleteProvider.use.subagent": "子代理 {name}（{model}）",
     "deleteProvider.use.child": "子生物：{name}（{model}）",
     "deleteProvider.use.compact": "压缩用的模型（{model}）",
     "deleteProvider.use.summary": "会话摘要（{model}）",

@@ -12,7 +12,7 @@
       <span class="i-carbon-information mt-0.5 shrink-0" />
       <span>
         {{ t("extensions.madeForOther", { pkg, version: findPackage(pkg).version }) }}
-        <button type="button" class="text-iolite hover:underline" @click="openLibrary">{{ t("extensions.openLibrary") }}</button>
+        <button type="button" class="text-iolite hover:underline" @click="openLibrary">{{ t("setup.library") }}</button>
       </span>
     </p>
     <FrameHost v-if="contribution.isolation === 'frame'" :pkg="pkg" :contribution="contribution" :owner="owner" :inline="inline" />

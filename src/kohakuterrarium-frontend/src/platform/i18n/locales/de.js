@@ -159,8 +159,6 @@ export default {
   "advanced.newFileHint": "Diese Datei existiert noch nicht — Speichern erstellt sie.",
   "advanced.saved": ({ name }) => `${name} gespeichert`,
   "advanced.notExist": "(nicht erstellt)",
-  "advanced.unsaved": "Ungespeicherte Änderungen",
-  "advanced.discardConfirm": "Ungespeicherte Änderungen verwerfen?",
   "about.installWrapper": "(wrapper-verwaltetes venv)",
   "about.installUser": "(Benutzerinstallation)",
   "about.runtime": "Laufzeit",
@@ -611,7 +609,6 @@ export default {
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.pickerTitle": "Modell wählen",
-  "studio.model.search": "Modell oder Anbieter suchen…",
   "studio.model.refresh": "Neu laden",
   "studio.model.letUserChoose": "Beim Start wählen lassen (Standard übernehmen)",
   "studio.model.letUserChooseHint":
@@ -620,7 +617,6 @@ export default {
   "studio.model.orPick": "Oder eine bestimmte Vorgabe wählen",
   "studio.model.userDefault": "Standard",
   "studio.model.notAvailable": "(nicht verfügbar)",
-  "studio.model.noMatch": "Keine passenden Modelle.",
 
   // ─── Module options dialog ──────────────────────────────────
   "studio.moduleOptions.module": "Modulpfad",
@@ -1010,7 +1006,6 @@ export default {
     "{name} ist {size} groß, mehr als die {limit}, die ein Anhang haben darf.",
   "chat.attachmentNotImage": "{name} ist kein erkanntes Bild.",
   "chat.disconnected": "Verbindung getrennt – wird neu verbunden…",
-  "chat.dropToAttach": "Dateien zum Anhängen ablegen",
   "chat.queueShowMore": "+{count} weitere warten",
   "chat.showEarlier": ({ count }) =>
     `${count} ${count === 1 ? "frühere Nachricht" : "frühere Nachrichten"} zeigen`,
@@ -1892,7 +1887,6 @@ export default {
   "lab.session.open": "Chat öffnen",
   "lab.session.chat": "Chat",
   "lab.session.noSummary": "Noch keine Zusammenfassung",
-  "lab.recentPanel.resize": "Ziehen ändert die Breite · Doppelklick setzt sie zurück",
   "lab.recentPanel.collapse": "Letzte Sitzungen ausblenden",
   "lab.recentPanel.expand": "Letzte Sitzungen zeigen",
   "lab.recentRow.viewHistory": "Verlauf ansehen",

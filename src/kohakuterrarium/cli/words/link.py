@@ -38,7 +38,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Paste this into your chat with the agent, and add what you want from it": (
         "把這段貼到你和 agent 的對話裡，再加上你想請它做的事",
-        "把这段贴到你和 agent 的对话里，再加上你想请它做的事",
+        "把这段贴到你和 Agent 的对话里，再加上你想请它做的事",
         "これをエージェントとの会話に貼り付け、頼みたいことを書き添えてください",
         "이것을 에이전트와의 대화에 붙여 넣고 부탁할 일을 덧붙이세요",
         "Füge das in deinen Chat mit dem Agenten ein und schreib dazu, was er tun soll",
@@ -52,7 +52,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "For an agent on another machine: --at http://ADDRESS:PORT": (
         "agent 在另一台機器上時：--at http://位址:連接埠",
-        "agent 在另一台机器上时：--at http://地址:端口",
+        "Agent 在另一台机器上时：--at http://地址:端口",
         "別のマシンのエージェントには: --at http://アドレス:ポート",
         "다른 머신의 에이전트에는: --at http://주소:포트",
         "Für einen Agenten auf einer anderen Maschine: --at http://ADRESSE:PORT",

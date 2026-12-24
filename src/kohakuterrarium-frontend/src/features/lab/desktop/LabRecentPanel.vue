@@ -1,6 +1,6 @@
 <template>
   <aside ref="panelEl" class="kt-v2-panel kt-v2-edge shrink-0 border-l flex flex-col min-h-0" :style="collapsed ? null : { width: `${width}px` }" :class="[collapsed ? 'w-12' : '', floating ? 'absolute inset-y-0 right-0 z-5 max-w-full shadow-lg' : 'relative']" data-test="lab-recent">
-    <div v-if="!collapsed" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="t('lab.recentPanel.resize')" data-test="lab-recent-grip" @pointerdown="startDrag" @dblclick="resetWidth" />
+    <div v-if="!collapsed" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="t('shell.rail.resize')" data-test="lab-recent-grip" @pointerdown="startDrag" @dblclick="resetWidth" />
     <template v-if="collapsed">
       <div class="flex flex-col items-center gap-1 py-2">
         <button type="button" class="w-8 h-8 rounded-md flex items-center justify-center text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.expand')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-open" /></button>

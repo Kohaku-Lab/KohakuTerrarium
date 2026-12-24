@@ -10,14 +10,14 @@ export default {
   "zh-TW": {
     "split.one": "{names} 現在自成一個工作階段",
     "split.some": "{names} 現在自成一個工作階段",
-    "split.more": "另外 {n} 個",
-    "split.open": "打開",
+    "split.more": "另外 {n} 隻",
+    "split.open": "開啟",
     "split.close": "關閉",
   },
   "zh-CN": {
     "split.one": "{names} 现在自成一个会话",
     "split.some": "{names} 现在自成一个会话",
-    "split.more": "另外 {n} 个",
+    "split.more": "另外 {n} 只",
     "split.open": "打开",
     "split.close": "关闭",
   },

@@ -112,14 +112,14 @@ export default {
     "gems.chat.connect": "連接",
     "gems.chat.connectTo": "連接 {app}",
     "gems.chat.connecting": "連接中…",
-    "gems.chat.token": "機器人的 token",
+    "gems.chat.token": "機器人的權杖（token）",
     "gems.chat.state.connected": "已連接",
     "gems.chat.state.connecting": "連接中",
     "gems.chat.state.problem": "沒有連上",
     "gems.chat.refused.app_missing":
       "已經沒有安裝帶來這個聊天軟體（{app}）的套件。到資源庫再裝一次。",
     "gems.chat.refused.no_connection": "連不上（{error}）。KT 會自己再試。",
-    "gems.chat.refused.token_gone": "金鑰庫裡已經沒有這個 token。再貼一次。",
+    "gems.chat.refused.token_gone": "金鑰庫裡已經沒有這個權杖。再貼一次。",
     "gems.chat.refused.no_answer":
       "聊天軟體沒有回應（{error}）。看看這台電腦有沒有連上網路，再試一次。",
     "gems.chat.check": "再檢查一次",
@@ -179,14 +179,14 @@ export default {
     "gems.chat.connect": "连接",
     "gems.chat.connectTo": "连接 {app}",
     "gems.chat.connecting": "连接中…",
-    "gems.chat.token": "机器人的 token",
+    "gems.chat.token": "机器人的令牌（token）",
     "gems.chat.state.connected": "已连接",
     "gems.chat.state.connecting": "连接中",
     "gems.chat.state.problem": "没有连上",
     "gems.chat.refused.app_missing":
       "已经没有安装带来这个聊天软件（{app}）的包。到资源库再装一次。",
     "gems.chat.refused.no_connection": "连不上（{error}）。KT 会自己再试。",
-    "gems.chat.refused.token_gone": "密钥库里已经没有这个 token。再粘贴一次。",
+    "gems.chat.refused.token_gone": "密钥库里已经没有这个令牌。再粘贴一次。",
     "gems.chat.refused.no_answer":
       "聊天软件没有回应（{error}）。看看这台电脑有没有连上网络，再试一次。",
     "gems.chat.check": "再检查一次",

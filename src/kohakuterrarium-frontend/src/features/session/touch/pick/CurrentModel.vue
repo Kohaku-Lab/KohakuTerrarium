@@ -28,7 +28,7 @@
         <div class="flex flex-wrap gap-x-2 gap-y-3 py-2">
           <button v-for="count in draft.suggestions.value" :key="count" type="button" class="kt-choice" :aria-pressed="draft.pinned.value && draft.value.value === count" :disabled="busy" :data-test="`model-context-${count}`" @click="draft.pick(count)">{{ formatContext(count) }}</button>
         </div>
-        <p v-if="draft.invalid.value" class="m-0 pt-2 text-[13px] text-coral-shadow dark:text-coral-light" role="alert">{{ t("touch.model.contextInvalid") }}</p>
+        <p v-if="draft.invalid.value" class="m-0 pt-2 text-[13px] text-coral-shadow dark:text-coral-light" role="alert">{{ t("switcher.contextInvalid") }}</p>
         <p v-else-if="draft.exceeds.value" class="m-0 pt-2 text-[13px] text-amber-shadow dark:text-amber-light" role="status" data-test="model-context-over">{{ t("touch.model.contextOver", { size: formatContext(draft.window.value) }) }}</p>
         <p v-else class="m-0 pt-2 text-[13px] text-warm-600 dark:text-warm-400">{{ t("touch.model.contextHint") }}</p>
       </form>
