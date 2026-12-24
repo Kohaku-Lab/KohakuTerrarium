@@ -17,7 +17,13 @@ vi.mock("@/platform/desktop/hostBridge", async (importOriginal) => ({
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { fileNoteText } from "@/features/chat/message/row/fileNoteText.js"
+import { activeSection } from "@/features/settings/store/settingsNav"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useI18n } from "@/platform/i18n/i18n"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
 
 beforeEach(() => {
   const values = new Map()
@@ -827,3 +833,58 @@ it.each([
     expect(w.find('[data-testid="tool-promote"]').exists()).toBe(offered)
   },
 )
+
+describe("a call that a service refused", () => {
+  const NO_KEY = "No key for DeepSeek is saved.\nRun: kt config key set deepseek"
+  const DENIED = "notes (MCP) does not let KT in without a valid sign-in.\nHTTP 401 from notes"
+  const block = (name, error, expanded = true) =>
+    mountBlock(
+      { type: "tool", id: "j1", name, kind: "tool", status: "error", result: `ERROR: ${error}` },
+      expanded,
+    )
+  const open = (row) => row.find("[data-action=refused-open]")
+
+  it.each([
+    ["web_search", NO_KEY, "providers", "options of web_search"],
+    ["image_gen", "Nobody is signed in to ChatGPT.", "providers", "Sign in"],
+    ["mcp_call", DENIED, "mcp", "HTTP 401 from notes"],
+  ])("leads from %s to the settings that help", async (name, error, section, said) => {
+    const row = block(name, error)
+    expect(row.text()).toContain(said)
+    expect(row.text()).not.toMatch(/ERROR|chat\.refused|kt config/)
+    await open(row).trigger("click")
+    expect(activeSection.value).toBe(section)
+  })
+
+  it.each([
+    ["web_fetch", "example.com has no such page. It said: HTTP 404", "HTTP 404"],
+    ["web_search", "DuckDuckGo gets too many requests.", "DuckDuckGo gets too many requests"],
+  ])("offers no button where the settings do not help: %s", (name, error, said) => {
+    const row = block(name, error)
+    expect(row.text()).toContain(said)
+    expect(open(row).exists()).toBe(false)
+  })
+
+  it("sends somebody who may not change the settings to whoever runs this KT", () => {
+    useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+    const row = block("web_search", NO_KEY)
+    expect(row.text()).toContain("whoever runs this KT")
+    expect(open(row).exists()).toBe(false)
+  })
+
+  it("is told in the language of the user, closed and in the notes of a session", async () => {
+    await loadLocale("de")
+    useLocaleStore().locale = "de"
+    const { t } = useI18n()
+    const title = (kind, service) => t(`chat.refused.title.${kind}`, { service })
+    expect(block("web_search", NO_KEY, false).text()).toContain(title("no_key", "DeepSeek"))
+    const missing = fileNoteText(t, { kind: "mcp_missing", server: "notes", error: DENIED })
+    expect(missing).toContain(title("denied", "notes (MCP)"))
+    const picture = { kind: "picture_left_out", count: 1, service: "acme", said: "Invalid image." }
+    expect(fileNoteText(t, picture)).toContain(
+      t("chat.refused.said", { service: "acme", said: "Invalid image." }),
+    )
+    expect(fileNoteText(t, { ...picture, subagent: "explore" })).toContain("explore")
+    useLocaleStore().locale = "en"
+  })
+})

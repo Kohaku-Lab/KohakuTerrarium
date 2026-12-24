@@ -20,6 +20,7 @@ from kohakuterrarium.errors import LLMError
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity
 from kohakuterrarium.llm.profiles.compact_model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -104,7 +105,8 @@ class SummaryWriting:
         self.used: dict[str, Any] = {}
         # The chosen model that could not do it, and why.
         self.failed: dict[str, str] = {}
-        # Provider and API model of the chosen one, once it is built.
+        # The chosen one, once it is built, with its provider and API model.
+        self._chosen: Any = None
         self._tried = ("", "")
 
     async def write(self, text: str, configured: str | None) -> str:
@@ -121,7 +123,9 @@ class SummaryWriting:
             except Exception as exc:
                 if self._tried[1] and self._tried == identity(self._own):
                     raise
-                self.failed = {"model": chosen, "error": _in_short(exc)}
+                refusal = refusal_of(exc, self._chosen) if self._chosen else None
+                why = refusal.plain() if refusal else _in_short(exc)
+                self.failed = {"model": chosen, "error": why}
                 logger.warning(
                     "The model for compactions failed; the creature's own writes",
                     model=chosen,
@@ -132,7 +136,7 @@ class SummaryWriting:
 
     async def _by_chosen(self, name: str, text: str) -> str:
         writer = chosen_writer(name, self._answer, self._window, self._own)
-        self._tried = identity(writer.llm)
+        self._chosen, self._tried = writer.llm, identity(writer.llm)
         try:
             summary = await self._by(writer, text)
         finally:

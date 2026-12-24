@@ -175,7 +175,8 @@ so a stalled embedder does not prevent history reads, event persistence, or grap
 shutdown. `fts` never loads or calls an embedder. `auto` and `hybrid` answer with
 keywords if a model operation fails or takes too long; the tool result says so.
 Explicit `semantic` tool calls return an error instead. The Studio live-search
-adapter falls back from semantic to FTS and includes a `warning` field.
+adapter falls back from semantic to FTS and includes a `warning` field, which the page
+shows above the results: that the search goes by words only, and why.
 
 A search waits up to 30 seconds for indexing, then answers from what is indexed
 and says how much that is. Indexing goes on in the background, also when the

@@ -1814,6 +1814,8 @@ export default {
   "lab.history.summaryPrompt":
     "Zusammenfassung in einer Zeile (leer: wird automatisch geschrieben)",
   "lab.history.regenerate": "Zusammenfassung neu erstellen",
+  "lab.history.summaryRefused":
+    "Das Modell hat die Zusammenfassung nicht geschrieben, darum hat KT sie dem Gespräch entnommen.",
   "lab.history.saved": "Gespeichert",
   "lab.history.summary.user": "von dir geschrieben",
   "lab.history.summary.llm": "vom Modell geschrieben",

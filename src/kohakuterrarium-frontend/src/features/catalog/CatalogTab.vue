@@ -123,6 +123,7 @@ import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
+import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { relativeTime } from "@/platform/time/relativeTime"
@@ -330,7 +331,8 @@ async function onUpdate(pkg) {
     else ElMessage.success([t("library.update.done", { name: pkg.name }), ...(r?.message || "").split("\n").slice(1)].join(" · "))
     await loadInstalled()
   } catch (err) {
-    ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
+    const message = saidOfUpdate(t, err?.response?.data?.detail || err?.message || String(err))
+    ElMessage.error({ message, customClass: "whitespace-pre-line" })
   } finally {
     const cleared = new Set(updatingSet.value)
     cleared.delete(pkg.name)
@@ -343,7 +345,7 @@ async function onUpdateAll() {
   updatingAll.value = true
   try {
     const r = await registryAPI.updateAll()
-    const lines = (r.messages || []).join("\n")
+    const lines = (r.messages || []).map((line) => saidOfUpdate(t, line)).join("\n")
     await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line" } }).catch(() => {})
     await loadInstalled()
   } catch (err) {

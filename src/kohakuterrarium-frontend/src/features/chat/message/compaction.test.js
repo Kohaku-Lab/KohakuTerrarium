@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  SKIP_REASONS,
-  readSummary,
-  rowFor,
-  skippedReason,
-  writerOf,
-  writerWords,
-} from "./compaction"
+import { SKIP_REASONS, readSummary, rowFor, skippedReason, writerOf } from "./compaction"
+import { writerWords } from "./row/compactWriter.js"
 import { translate } from "@/platform/i18n/i18n"
 
 const NOTES = "\n\n[Your memory at this point: your notes.]\n\n## plan\nSTEP\n\n[End of memory]"

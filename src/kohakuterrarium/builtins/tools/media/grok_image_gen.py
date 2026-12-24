@@ -3,12 +3,14 @@
 from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.llm.grok.auth import XAI_HOST
+from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.llm.grok.auth import XAI_HOST, GrokAuthError
 from kohakuterrarium.llm.grok.image_gen import (
     DEFAULT_GROK_IMAGE_MODEL,
     GROK_IMAGE_MODEL_SUGGESTIONS,
     GrokImageClient,
 )
+from kohakuterrarium.llm.grok.media import GrokMediaError, said_no
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
 
@@ -99,11 +101,11 @@ class GrokImageGenTool(BaseTool):
         effective.setdefault("model", self.model)
         action = str(effective.pop("action", "generate"))
         source = content_digest(str(effective.get("image_url") or ""))
-        parts = (
-            await self.client.edit(effective)
-            if action == "edit"
-            else await self.client.generate(effective)
-        )
+        ask = self.client.edit if action == "edit" else self.client.generate
+        try:
+            parts = await ask(effective)
+        except (GrokMediaError, GrokAuthError, LLMNotConfiguredError) as exc:
+            return ToolResult(error=said_no(exc))
         return ToolResult(
             output=parts,
             metadata={

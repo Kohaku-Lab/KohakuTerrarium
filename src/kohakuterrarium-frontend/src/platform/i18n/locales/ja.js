@@ -1775,6 +1775,7 @@ export default {
   "lab.history.editSummary": "要約を編集…",
   "lab.history.summaryPrompt": "1 行の要約（空欄なら自動で書きます）",
   "lab.history.regenerate": "要約を作り直す",
+  "lab.history.summaryRefused": "モデルが要約を書けなかったため、KT が会話から作りました。",
   "lab.history.saved": "保存しました",
   "lab.history.summary.user": "自分で記入",
   "lab.history.summary.llm": "モデルが作成",
