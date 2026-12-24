@@ -110,7 +110,9 @@ class TestGemsIntegration:
         assert manager._compact_count == 1
         # Every display hears what the conversation is measured against now.
         assert ruby.session.creature.get_status()["context_limit"] == 900
-        told = SessionStore(own_file).get_events("Ruby")
+        store = SessionStore(own_file)
+        told = store.get_events("Ruby")
+        store.close(update_status=False)
         sizes = [e["context_limit"] for e in told if "context_limit" in e]
         assert sizes[-2:] == [100_000, 900]
         life.host.change("ruby", {"settings": {"compact_at": 0}})
