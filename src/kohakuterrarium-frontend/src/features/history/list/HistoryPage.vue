@@ -28,7 +28,7 @@
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />
         </el-select>
-        <button type="button" :class="[GHOST, grouped ? '!border-iolite text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
+        <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
       </div>
@@ -219,6 +219,9 @@ function toggle(key) {
 .history-when,
 .history-actions {
   margin-top: 0.375rem;
+}
+.history-project {
+  --el-component-size-small: 2rem;
 }
 @container (max-width: 27rem) {
   .history-word {

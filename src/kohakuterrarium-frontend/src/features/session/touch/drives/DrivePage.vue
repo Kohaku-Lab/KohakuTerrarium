@@ -41,7 +41,7 @@
         </template>
       </template>
 
-      <button type="button" :class="[ROW, 'mt-4 text-warm-600 dark:text-warm-400']" :aria-expanded="detailed" data-test="drive-details" @click="detailed = !detailed"><span class="i-carbon-chevron-right w-5 shrink-0 transition-transform" :class="{ 'rotate-90': detailed }" />{{ t("touch.ask.details") }}</button>
+      <button type="button" :class="[ROW, 'mt-4 !text-warm-600 dark:!text-warm-400']" :aria-expanded="detailed" data-test="drive-details" @click="detailed = !detailed"><span class="i-carbon-chevron-right w-5 shrink-0 transition-transform" :class="{ 'rotate-90': detailed }" />{{ t("touch.ask.details") }}</button>
       <DriveDetail v-if="detailed" readonly :names="names" class="kt-drive-raw !h-auto" :record="record" :detail="detail" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" @replay="actions.onReplay" />
     </div>
   </TouchPage>

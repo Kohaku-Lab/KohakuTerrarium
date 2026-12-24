@@ -16,7 +16,7 @@
         <span class="kt-v2-b mt-0.5 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="modelValue === r.path ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
         <span class="min-w-0 flex-1">
           <span class="block text-[13px] font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
-          <span v-if="r.description" class="block text-[11px] text-warm-500 line-clamp-2">{{ r.description }}</span>
+          <span v-if="r.description" class="text-[11px] text-warm-500 line-clamp-2">{{ r.description }}</span>
           <span class="block text-[10px] font-mono text-warm-400 truncate">{{ r.path }}</span>
         </span>
       </button>
