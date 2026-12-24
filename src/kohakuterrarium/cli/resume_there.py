@@ -5,17 +5,19 @@ like ``kt attach``. Leaving ktui leaves the session running.
 """
 
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.session_file import called, session_dir
 from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     typed_session,
 )
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 if TYPE_CHECKING:
@@ -52,7 +54,7 @@ def resume_there(
     None when no KT runs here and this computer has a part of the team: that part can
     go on without the others.
     """
-    name, machine = called(row.path), ", ".join(row.machines)
+    name, machine = called(row), ", ".join(row.machines)
     found, refused = _servers.reach_servers()
     server = _best(row, found)
     if server is None and row.here is not None:
@@ -119,9 +121,9 @@ def _go_on(
     try:
         with _servers.ask(url, None) as http:
             session_id = _resumed(http, row, pwd, missing_images)
-            if llm:
-                _use_model(http, session_id, llm)
-    except (NotRepaired, KeyboardInterrupt) as exc:
+            if llm and (refused := _use_model(http, session_id, llm)):
+                print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
+    except (NotRepaired, KeyboardInterrupt, EOFError) as exc:
         if isinstance(exc, NotRepaired):
             return exc.code
         print(say("\nInterrupted"))
@@ -139,7 +141,7 @@ def _resumed(
     missing_images: "MissingImagesPolicy | None",
 ) -> str:
     """Have the server resume the session, asking what it needs; the id it runs under."""
-    body: dict[str, Any] = {"pwd": pwd} if pwd else {}
+    body: dict[str, Any] = {"pwd": _whole(pwd)} if pwd else {}
     if len(row.parts) == 1:
         body["on_node"] = row.machines[0]
     path = f"/api/sessions/{quote(row.names[0], safe='')}/resume"
@@ -159,8 +161,9 @@ def _resumed(
                     known[member] = confirmation
                     if confirmation is None:
                         del known[member]
-            case "workspace_replacement_required" if not pwd:
-                body["pwd"] = _other_folder(detail)
+            case "workspace_replacement_required" | "unresolved" if not pwd:
+                if not _replace_folders(http, path, body):
+                    raise _NotResumed(_servers.refusal(answer))
             case _:
                 raise _NotResumed(_servers.refusal(answer))
 
@@ -173,27 +176,68 @@ def _detail(answer: Any) -> dict[str, Any]:
     return detail if isinstance(detail, dict) else {}
 
 
-def _other_folder(detail: dict[str, Any]) -> str:
-    """The folder on the machine to work in, as the one it had is gone there."""
-    print(reason(detail["message"]))
-    if not sys.stdin.isatty():
+def _replace_folders(http: Any, path: str, body: dict[str, Any]) -> bool:
+    """Ask for a folder in place of each one that is gone, and put it into ``body`` for the
+    creatures that worked there; False when none is gone."""
+    answer = http.post(f"{path}/preflight", json=body)
+    if not answer.is_success:
+        raise _NotResumed(_servers.refusal(answer))
+    checked = answer.json()
+    parts = [one for one in checked["members"] if "sid" in one] or [checked]
+    gone = [(part, gap) for part in parts for gap in part["gaps"]]
+    for part, gap in gone:
+        sid, node = part.get("sid"), part.get("on_node") or body.get("on_node")
+        folder = _other_folder(str(gap.get("saved_pwd") or ""), node)
+        if gap["gap_id"] == "legacy":
+            given = body.setdefault("member_pwd_overrides", {}) if sid else body
+            given[sid or "pwd"] = folder
+            continue
+        key = "member_workspace_overrides" if sid else "workspace_overrides"
+        given = body.setdefault(key, {})
+        given = given.setdefault(sid, {}) if sid else given
+        given[gap["gap_id"]] = folder
+    return bool(gone)
+
+
+def _other_folder(saved: str, node: str | None) -> str:
+    """The folder on ``node`` to work in, as ``saved`` is gone there."""
+    if node in (None, HOST_NODE):
+        print(say("The folder of this session is gone: {path}", path=saved))
+    elif saved:
+        gone = "The working folder is not there on {node}: {named}"
+        print(say(gone, node=node, named=saved))
+    else:
+        print(say("No working folder is known on {node}", node=node))
+    if not is_terminal(sys.stdin):
         raise _NotResumed(say("Name another folder of that machine with --pwd."))
     entered = input(say("Go on in which folder? (Enter leaves) ")).strip()
     if not entered:
         print(say("Resume cancelled."))
         raise NotRepaired(0)
-    return entered
+    return _whole(entered)
 
 
-def _use_model(http: Any, session_id: str, model: str) -> None:
-    """Give every creature of the running session ``model``."""
-    creatures = http.get(f"/api/sessions/active/{session_id}/creatures").json()
-    for one in creatures:
+def _whole(folder: str) -> str:
+    """The whole path of ``folder``, which may be one of another system: a part of a path
+    would be looked for where the KT of that machine was started."""
+    kinds = (PurePosixPath, PureWindowsPath)
+    if any(kind(folder).is_absolute() for kind in kinds):
+        return folder
+    return str(Path(folder).resolve())
+
+
+def _use_model(http: Any, session_id: str, model: str) -> str:
+    """Give every creature of the running session ``model``; why not, "" when it has it."""
+    answer = http.get(f"/api/sessions/active/{session_id}/creatures")
+    if not answer.is_success:
+        return _servers.refusal(answer)
+    for one in answer.json():
         creature = quote(str(one.get("creature_id") or one.get("agent_id")), safe="")
         at = f"/api/sessions/{session_id}/creatures/{creature}/model"
         answer = http.post(at, json={"model": model})
         if not answer.is_success:
-            raise _NotResumed(_servers.refusal(answer))
+            return _servers.refusal(answer)
+    return ""
 
 
 __all__ = ["resume_there"]

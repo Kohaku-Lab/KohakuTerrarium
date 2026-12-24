@@ -310,6 +310,8 @@ function _mapSession(data) {
     // An agent outside KT that visits the session: `{last_seen, waiting}`.
     guest: c.guest || null,
     look: c.look || "",
+    // What its config says and KT cannot use: `{text, said}`, English and translations.
+    config_notes: c.config_notes || [],
     model: c.model || "",
     llm_name: c.llm_name || "",
     // Model-selection flags of a package backend bound to the creature's class.

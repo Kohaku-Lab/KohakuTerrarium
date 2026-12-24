@@ -109,7 +109,9 @@ provider keys out of `api_keys.yaml` into it. Each key is written and read back 
 file is emptied, so a failure leaves everything as it was; turning the switch off moves
 the keys back. The installed app ships with the needed library; with pip, install
 `kohakuterrarium[keychain]`. If the keychain later becomes unavailable the app falls back
-to the key file and your environment variables instead of failing.
+to the key file and your environment variables instead of failing. `KT_SECRET_STORE`
+(`file` or `keychain`) in the environment of KT decides the place itself; the switch is
+then locked and names the variable.
 
 ## Session windows
 
@@ -263,6 +265,17 @@ Release builds are not signed with a paid developer certificate.
   Privacy & Security** and choose **Open Anyway** once.
 
 Release assets list SHA-256 sums so you can verify the download.
+
+## Uninstalling
+
+Remove the app the way your system removes apps. On Windows its uninstaller also takes
+away the terminal commands and the releases the app unpacked, unless the one-line
+installer put commands of its own there; elsewhere that is the folder
+`~/.kohakuterrarium/runtime/versions`.
+
+Your sessions, settings, keys and packages stay in `~/.kohakuterrarium`, also when the
+Windows uninstaller deletes "the application data": that is only what the window itself
+remembers. Installed again, the app finds them. To remove them too, delete that folder.
 
 ## `kt app` on Linux
 

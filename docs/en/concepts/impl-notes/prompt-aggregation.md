@@ -82,17 +82,20 @@ provider-side prompt caching sees a stable prefix:
 | 6 | Plugin contributions | a registered plugin returns content |
 | 7 | `## Skills` | the skill registry is non-empty |
 | 8 | `## Working with the group` | the creature is in a graph with channels or wires |
-| 9 | `## Your team` | the creature shares its graph with others |
-| 10 | `## Untrusted content` | `include_hints_in_prompt` |
-| 11 | `## Calling functions` | `tool_format != "native"` |
-| 12 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
-| 13 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
-| 14 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
+| 9 | `## Your place in the group` | as 8: its name, channels and output wires |
+| 10 | `## Your team` | the creature shares its graph with others |
+| 11 | `## Untrusted content` | `include_hints_in_prompt` |
+| 12 | `## Calling functions` | `tool_format != "native"` |
+| 13 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
+| 14 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
+| 15 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
 
-Sections 8 and 9 are rendered by `terrarium/runtime_prompt.py` into a
+Sections 8 to 10 are rendered by `terrarium/runtime_prompt.py` into a
 sentinel-bounded block and composed again on every topology change, so they cannot
-go stale. A solo creature costs zero bytes for both; the moment it is wired, the
-block appears.
+go stale. A solo creature costs zero bytes for them; the moment it is wired, the
+block appears. They do not repeat what the descriptions of the group tools say, and
+what changes with each channel or wire stands in a section of its own, so that such a
+change is told without the rest.
 
 ### Changes during a conversation
 

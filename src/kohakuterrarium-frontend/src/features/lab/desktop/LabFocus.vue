@@ -6,6 +6,7 @@
       <button v-for="s in sessions" :key="s.id" type="button" class="shrink-0 h-7 px-2.5 rounded-lg flex items-center gap-1.5 kt-text-body" :class="s.id === session.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :aria-current="s.id === session.id ? 'true' : undefined" :data-test="`lab-focus-chip-${s.id}`" @click="$emit('focus', s.id)">
         <CreatureMark v-if="s.outage" state="outage" />
         <span v-else-if="s.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine" />
+        <CreatureMark v-else-if="s.counts.asks" state="waiting" />
         <span v-else class="w-2 h-2 rounded-full" :class="statusStyle(s.status).dot" />
         {{ s.name }}
       </button>

@@ -329,10 +329,10 @@ def test_an_html_view_is_offered_in_a_browser_only_when_a_server_has_it(app):
     alone = Desk(app)
     alone.write(HTML)
     assert not alone.nodes and NO_BROWSER in alone.screen()
-    served = Desk(app, web="http://127.0.0.1:8001/?tabs=attach%3As1&active=0")
+    served = Desk(app, web="http://127.0.0.1:8001/?open=session/s1")
     served.write(HTML)
     served.use(0, "select", "x")
-    assert served.opened == ["http://127.0.0.1:8001/?tabs=attach%3As1&active=0"]
+    assert served.opened == ["http://127.0.0.1:8001/?open=session/s1"]
 
 
 def test_the_browser_gets_the_session_a_server_runs():
@@ -341,7 +341,7 @@ def test_the_browser_gets_the_session_a_server_runs():
         engine=SimpleNamespace(keeps_running=True, session=session)
     )
     page = KtuiShell._web_page(served)
-    assert page == "http://127.0.0.1:8001/?tabs=attach%3Ateam%201&active=0"
+    assert page == "http://127.0.0.1:8001/?open=session/team%201"
     here = SimpleNamespace(engine=SimpleNamespace(session=session))
     assert KtuiShell._web_page(here) is None
 

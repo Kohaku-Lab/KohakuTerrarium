@@ -193,7 +193,7 @@ class TestLink:
             assert (await user("remove", "claude"))[1] == "claude is out.\n"
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
             assert stand_in.returncode == 1
-            assert b"Ask the user for a new invitation" in out
+            assert b"you need a new invitation" in out
             assert len(engine.list_creatures()) == 2
             assert (await user("list"))[1] == "Nobody was invited.\n"
         finally:

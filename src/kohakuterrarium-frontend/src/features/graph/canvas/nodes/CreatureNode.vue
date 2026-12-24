@@ -4,13 +4,13 @@
 
     <CardFigure :creature="c" :dimmed="!!data.dimmed" :open="!!data.open" />
     <div v-if="lod === 'far'" class="kt-graph-head h-full flex items-center gap-2 px-3 min-w-0">
-      <span class="w-3.5 h-3.5 rounded-full shrink-0" :class="status.dot" />
+      <StatusSign :creature="c" large />
       <span data-words class="text-2xl font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-      <span v-if="c.full" class="i-carbon-warning-alt text-2xl text-amber shrink-0 ml-auto" :title="t('graph.team.fullHint', { used: c.below })" />
+      <span v-if="c.full" class="i-carbon-group text-2xl text-amber shrink-0 ml-auto" :title="t('graph.team.fullHint', { used: c.below })" />
     </div>
     <div v-else class="kt-graph-head h-full flex flex-col justify-center gap-1 pl-3 pr-4 min-w-0">
       <div class="flex items-center gap-1.5 min-w-0">
-        <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" :title="statusLabel" />
+        <StatusSign :creature="c" />
         <span data-words class="kt-graph-text-name font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
         <span v-if="c.privileged" data-words class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
         <GuestMark v-if="c.guest" data-words class="text-xs" />
@@ -42,10 +42,11 @@ import { useVueFlow } from "@vue-flow/core"
 
 import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import StatusSign from "@/features/graph/canvas/nodes/StatusSign.vue"
 import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import CardFigure from "@/features/looks/graph/CardFigure.vue"
-import { lodForZoom, shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import { ASKS_FRAME, asksUser, lodForZoom, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
@@ -72,6 +73,7 @@ const statusLabel = computed(() => statusText(c.value))
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40 shadow-md"
   if (props.data.lit) return "border-iolite/60 shadow-md"
+  if (asksUser(c.value)) return `${ASKS_FRAME} shadow-sm`
   if (c.value.privileged) return "border-iolite/40 shadow-sm"
   return "border-warm-200 dark:border-warm-700 shadow-sm"
 })

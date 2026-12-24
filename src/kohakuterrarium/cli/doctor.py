@@ -31,6 +31,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.packages.locations import shown_name
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,14 +46,6 @@ COMPILED_PACKAGES = (
     "PIL._imaging",
     "tokenizers",
 )
-
-
-def _warned(warning: str) -> str:
-    """A warning in the user's language; one of a config file begins with its path."""
-    path, colon, note = warning.partition(": ")
-    if (whole := told(warning, WORDS, say)) != warning or not colon:
-        return whole
-    return f"{path}: {told(note, WORDS, say)}"
 
 
 def _check(label: str, fn) -> tuple[bool, str]:
@@ -79,7 +72,7 @@ def _compiled_packages() -> str:
         except ImportError as exc:
             broken.append(f"{name}: {exc}")
     if broken:
-        raise ImportError("; ".join(broken))
+        raise ImportError("; ".join([*broken, *filter(None, [missing_cpp_runtime()])]))
     return ", ".join(loaded)
 
 
@@ -186,7 +179,7 @@ def doctor_cli(
         print(line)
         all_ok = all_ok and ok
     for warning in warnings:
-        print(f" ! {_warned(warning)}")
+        print(f" ! {told(warning, WORDS, say)}")
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))

@@ -75,14 +75,11 @@ async def count_running_jobs(service: Any) -> int:
 
 @node_op("creatures.reload_credentials")
 async def reload_credentials(service: Any) -> int:
-    """Let every model of this node read its key again; how many changed."""
+    """Let the creatures of this node read their keys again; how many got another."""
     rotated = 0
     for creature in service.engine.list_creatures():
-        llm = getattr(getattr(creature, "agent", None), "llm", None)
-        if llm is None:
-            continue
         try:
-            rotated += bool(llm.reload_credentials())
+            rotated += creature.agent.reload_credentials()
         except Exception as exc:  # noqa: BLE001 - the others still reload
             logger.exception(
                 "model did not reload its credentials",

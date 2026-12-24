@@ -118,13 +118,15 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     parts.stops_with("remote access", app.state.remote_access.shut_down)
     if has_accounts:
 
+        changes = account_changes(app)
+
         async def follow_accounts() -> None:
             await asyncio.to_thread(app.state.missing_admin.look)
-            await take_over(app)
+            await take_over(app, changes.take_back())
             for keeper in keepers.values():
                 keeper.look()
 
-        watching = await watch_accounts(account_changes(app), follow_accounts)
+        watching = await watch_accounts(changes, follow_accounts)
         parts.ends("accounts", watching)
         if runs_separate() and (minutes := load_settings().idle_minutes):
             idle = end_idle_nodes(app.state.scopes, minutes * 60)

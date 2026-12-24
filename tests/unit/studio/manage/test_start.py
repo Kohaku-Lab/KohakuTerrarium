@@ -67,7 +67,8 @@ async def test_mistakes_are_said_and_start_nothing(desk, tmp_path):
         ({"task": "x"}, "'title'"),
         ({"with": "nobody"}, "no creature or team 'nobody'"),
         ({"project": "nowhere"}, "no project or folder 'nowhere'"),
-        ({"machine": "moon"}, "no 'machine'"),
+        ({"planet": "moon"}, "no 'planet'"),
+        ({"machine": "moon"}, "no machine 'moon'"),
     ]
     for args, words in wrong:
         args = args if args == {"task": "x"} else {"task": "x", "title": "x", **args}

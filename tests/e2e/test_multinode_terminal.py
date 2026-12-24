@@ -4,13 +4,16 @@ The host and the worker are real ``kt`` processes with homes of their own. ktui 
 this process on emulated screens, everything it shows comes from the server. The person sees
 the session with its machine, goes on with it there from ktui, from ``kt resume`` and with
 ``kt attach``, and renames it. A session that runs is deleted from the launcher. While the machine is away, or no KT runs, one sentence says so,
-and the session can go on on the host instead.
+and the session can go on on the host instead. Where a folder is gone, another one is asked
+for, and only who worked there moves.
 """
 
 import asyncio
+import shutil
 import sys
 from collections.abc import Awaitable, Callable
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
@@ -219,3 +222,82 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         line for line in host.run("resume").stdout.splitlines() if "Pier plan" in line
     ]
     assert "on desk" not in row
+
+
+def test_a_team_goes_on_though_a_folder_is_gone_on_one_machine(
+    tmp_path, monkeypatch, capsys
+):
+    kts = {name: Kt(tmp_path / name, ["Noted."] * 9) for name in ("host", "desk")}
+    host, desk = kts.values()
+    door = f"127.0.0.1:{free_port()}"
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
+    join = ("--host", f"ws://{door}", "--token", TOKEN, "--name", "desk")
+    left, new = tmp_path / "left", tmp_path / "new"
+    left.mkdir(), new.mkdir()
+
+    async def leaves(screen: Screen) -> None:
+        await screen.shows("message ")
+        screen.enter("/exit")
+
+    with host.serve("--dev", *lab) as server, desk.start("lab-client", *join):
+
+        def start(name: str, node: str, pwd: Path) -> dict:
+            folder = tmp_path / name
+            folder.mkdir()
+            (folder / "config.yaml").write_text(
+                f"name: {name}\nsystem_prompt: You help.\n", encoding="utf-8"
+            )
+            body = {"config_path": str(folder), "pwd": str(pwd), "on_node": node}
+            return server.post("/api/sessions/active/creature", body)
+
+        def running() -> str:
+            [session] = server.get("/api/sessions/active")
+            return session["session_id"]
+
+        def works_in(name: str) -> str:
+            at = f"/api/sessions/{running()}/creatures/{name}/working-dir"
+            return server.get(at)["pwd"]
+
+        def stop() -> None:
+            server.http.delete(f"/api/sessions/active/{running()}").raise_for_status()
+
+        def resume(*given, **options) -> None:
+            with _at_the_terminal(leaves):
+                assert resume_cli(TITLE, *given, "INFO", **options) == 0
+            assert f'Resuming "{TITLE}" on desk' in capsys.readouterr().err
+
+        for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+            monkeypatch.setenv(name, host.env[name])
+        monkeypatch.setenv("KT_SERVER_URL", server.url)
+        monkeypatch.setenv("LC_ALL", "C.UTF-8")
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"], what="desk to join"
+        )
+        solo = start("solo", "_host", host.work)["session_id"]
+        bay = start("bay", "desk", left)["session_id"]
+        ids = {
+            one["name"]: one["creature_id"]
+            for session in (solo, bay)
+            for one in server.get(f"/api/sessions/active/{session}/creatures")
+        }
+        server.post(
+            f"/api/sessions/topology/{solo}/connect",
+            {"sender": ids["solo"], "receiver": ids["bay"], "channel": "quay"},
+        )
+        title = f"/api/sessions/{running()}/title"
+        server.http.put(title, json={"title": TITLE}).raise_for_status()
+        stop()
+        shutil.rmtree(left)
+
+        asked = []
+        monkeypatch.setattr("builtins.input", lambda q: asked.append(q) or str(new))
+        resume(None)
+        assert len(asked) == 1
+        assert (works_in("bay"), works_in("solo")) == (str(new), str(host.work))
+        stop()
+
+        # A folder named from here is that one, not one beside the KT of the machine; a
+        # model there is not keeps nobody out of what runs by then.
+        resume(".", llm="nobody/has-this")
+        assert works_in("bay") == str(Path.cwd())
+        stop()

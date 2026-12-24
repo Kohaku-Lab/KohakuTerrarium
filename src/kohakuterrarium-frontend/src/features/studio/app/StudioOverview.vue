@@ -56,7 +56,7 @@
               <span class="flex items-center gap-2 min-w-0">
                 <span :class="CREATURE_ICON" class="text-iolite shrink-0" />
                 <span class="kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-                <span v-if="c.error" class="i-carbon-warning text-coral shrink-0" :title="c.error" />
+                <span v-if="c.error" class="i-carbon-warning text-coral shrink-0" :title="inPageLanguage(c, 'error')" />
               </span>
               <span class="kt-text-caption text-warm-500 line-clamp-2 min-h-[2lh]">{{ c.description || "—" }}</span>
               <span class="flex items-center gap-1.5 min-w-0 kt-text-caption">
@@ -114,6 +114,7 @@ import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { starterAPI } from "@/features/studio/api/api"
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

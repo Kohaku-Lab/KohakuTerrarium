@@ -69,6 +69,8 @@ def _attention(here: Here) -> str:
 
 def _desktop(here: Here) -> str:
     place = "system keychain" if secret_store.active() else "key file"
+    if variable := secret_store.locked_by():
+        place += f" (set by {variable} in the environment of KT, so not on the page)"
     told = any(key.startswith(page.DESKTOP_KEY) for key in here.prefs)
     rest = "the app has told its values" if told else "the app has not told its values"
     return f"API keys are in the {place}; {rest}"

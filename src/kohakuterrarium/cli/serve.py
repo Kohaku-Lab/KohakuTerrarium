@@ -321,16 +321,18 @@ def _spawn_server_process(
         "stdout": log_file,
         "stderr": log_file,
     }
-    if sys.platform == "win32":
-        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
-    else:
-        kwargs["start_new_session"] = True
-
     try:
-        proc = subprocess.Popen(cmd, **kwargs)
+        if sys.platform != "win32":
+            return subprocess.Popen(cmd, start_new_session=True, **kwargs).pid
+        # Out of the job of a remote login, which ends everything in it, where it lets go.
+        alone = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB
+        try:
+            return subprocess.Popen(cmd, creationflags=alone, **kwargs).pid
+        except PermissionError:
+            flags = subprocess.CREATE_NO_WINDOW
+            return subprocess.Popen(cmd, creationflags=flags, **kwargs).pid
     finally:
         log_file.close()
-    return proc.pid
 
 
 def _wait_until_bound(pid: int, timeout: float = 30.0) -> str:

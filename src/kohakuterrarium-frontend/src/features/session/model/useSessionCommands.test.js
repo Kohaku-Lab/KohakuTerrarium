@@ -126,9 +126,9 @@ describe("session commands", () => {
     expect(press("1")).toBe(false)
   })
 
-  it("offers a phone only its tabs, without keys", () => {
+  it("offers a phone its tabs and the invitation, without keys", () => {
     shell({ phone: true })
-    expect(labels()).toHaveLength(5)
+    expect(labels()).toHaveLength(6)
     expect(labels()).not.toContain("Go to Workspace")
     expect(usePaletteStore().commands.some((c) => c.shortcut)).toBe(false)
   })

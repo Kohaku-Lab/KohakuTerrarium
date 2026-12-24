@@ -66,6 +66,8 @@ PLATFORM_OPTIONAL = {
     "termios",
     "winreg",
     "watchfiles",
+    # What dulwich connects through.
+    "urllib3",
 }
 
 
