@@ -111,8 +111,7 @@ describe("ConversationRail busy marks", () => {
     }
     expect(await offers("claude")).toEqual([])
     ;(await offers("alice"))[0].click()
-    await flushPromises()
-    expect(from).toHaveBeenCalledExactlyOnceWith("g1", "a")
+    await vi.waitFor(() => expect(from).toHaveBeenCalledExactlyOnceWith("g1", "a"))
     wrapper.unmount()
   })
   it("marks an agent busy while its turn waits on its own background jobs", () => {
