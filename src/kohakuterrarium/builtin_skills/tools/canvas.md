@@ -55,6 +55,43 @@ chat or full screen, so build it responsive. The result names what will not load
 There is no `fetch`, and `alert`, `confirm` and `prompt` show nothing.
 `localStorage` holds up to 48 KB and is kept with the page like `kt.state`.
 
+### How much is enough
+
+Name the one question a page answers; its first screen answers it.
+
+- Each table, chart and large number answers a question this user asks next
+  ("Which shop throws away the most?"). One without, or a second with the same,
+  goes. What only proves an answer goes into a closed `<details>`.
+- Strike a sentence that says what the screen shows ("This page shows", "Tap a
+  jar to sort"), unless somebody would be stuck without it.
+- Each fact stands in one place, where the eye already is; the same in other words
+  is the same. What the numbers cannot tell is said once.
+- Only what was asked for: no export, setting, limit or promise ("saved in this
+  browser") on top. One good default instead of a choice.
+- Where nothing is yet, only the first field stands there. An answer stands above
+  what one puts in.
+- Name keys only under `@media (pointer: fine)`, a tap only under `(pointer: coarse)`.
+
+Usually enough: for a tool a heading, what goes in and what comes out; for a report
+the answer in a sentence, up to three numbers, one or two charts, one table, what
+to do now; for a game the board, the score and the start.
+
+### How a page looks
+
+- The heading names the thing ("Book a table"). No slogan, small capitals, 01/02
+  before headings, dots between facts, arrows or emoji as icons.
+- Grounds and words come from the theme variables, without gradient or glow. A
+  colour says something: `--kt-accent` is what one presses or has chosen. A state
+  has its word too.
+- One filled button for each decision. Corners: 8px for what one presses, 12px for a
+  card, no pills for choices. A card is for a thing that could stand elsewhere, and
+  has no coloured bar.
+- 16px to read, 14px to work with, never under 12px, in `--kt-font`. Numbers of a
+  column end at the right, with `tabular-nums`. A finger needs 44px.
+- Words begin at few left edges; gaps inside a thing are smaller than around it.
+- Do it and offer undo; ask only before what cannot be brought back.
+- Empty, loading and failed have their words.
+
 ### Bridge (inside a page)
 
 | Call | Meaning |

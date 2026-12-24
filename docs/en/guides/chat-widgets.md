@@ -265,6 +265,9 @@ Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 Check boxes, fields and scroll bars follow the ground the page paints: light on a
 light one, also in the dark theme. A page that sets `color-scheme` decides itself.
 
+How much belongs on a page and how it looks is told to the creature in the documentation of `canvas`
+(`info` on `canvas`): one question for each page, table and chart, each fact in one place, no slogans.
+
 A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
 tool call returns the first matching message instead, or a script error the
