@@ -17,6 +17,7 @@ from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
 
@@ -305,7 +306,8 @@ class BaseTool(UIOwnerMixin):
         """Declare runtime-mutable options for an ordinary local tool."""
         return {}
 
-    # Unsafe tools share a serial lock while safe tools may remain parallel.
+    # False: a call waits for the direct ones written before it in the same answer that
+    # are not safe either. Calls in the background hold back nobody.
     is_concurrency_safe: bool = True
 
     # A call only reads, talks to the user or the group, or keeps the agent's own
@@ -413,8 +415,8 @@ class BaseTool(UIOwnerMixin):
 
     @property
     def execution_mode(self) -> ExecutionMode:
-        """Default to background execution."""
-        return ExecutionMode.BACKGROUND
+        """Whether the turn waits for the result, which is the default."""
+        return ExecutionMode.DIRECT
 
     async def execute(
         self, args: dict[str, Any], context: ToolContext | None = None
@@ -436,8 +438,8 @@ class BaseTool(UIOwnerMixin):
             if inspect.isawaitable(result):
                 result = await result
             return _as_result(type(self).__name__, result)
-        except Exception as e:
-            return ToolResult(error=str(e), metadata=refusal_metadata(e))
+        except (Exception, SystemExit) as e:
+            return ToolResult(error=fault_text(e), metadata=refusal_metadata(e))
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
@@ -472,7 +474,7 @@ class ToolInfo:
 
     tool_name: str
     description: str
-    execution_mode: ExecutionMode = ExecutionMode.BACKGROUND
+    execution_mode: ExecutionMode = ExecutionMode.DIRECT
     documentation: str = ""
     _tool: "Tool | None" = None
 

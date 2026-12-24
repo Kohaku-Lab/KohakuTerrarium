@@ -7,7 +7,7 @@ same functions as ``kt config``, kt-cli's settings and the web settings page:
   and what its provider sends of output size, temperature, reasoning effort and service
   tier), delete one of yours, make one the default.
 * **MCP servers**: add, edit, delete.
-* **Goals**: create a goal drive for the focused creature.
+* **Drives**: create a drive with a goal for the focused creature.
 
 Each entry opens a menu of its actions, then a form (``forms.py``).
 """

@@ -27,6 +27,13 @@
     <WithComputer v-if="asksForChat && serverStart.canOffer" v-model="withComputer" class="-mt-1.5" :hint="startHint" />
     <AppStays v-if="way" v-model="withComputer" :way="way" :offers="asksForChat" />
     <slot />
+    <div v-if="stickersHere()?.stickers.length" class="flex flex-col gap-1.5">
+      <label class="flex items-center gap-2 cursor-pointer"
+        ><span :class="[LABEL, 'flex-1']">{{ t("stickers.gems") }}</span
+        ><el-switch v-model="draft.settings.stickers" data-test="gem-stickers"
+      /></label>
+      <span :class="HINT">{{ t("stickers.gemsHint") }}</span>
+    </div>
     <div class="flex flex-col gap-1.5">
       <label class="flex items-center gap-2 cursor-pointer"
         ><span :class="[LABEL, 'flex-1']">{{ t("gems.tell.quiet") }}</span
@@ -50,6 +57,7 @@ import AppStays from "@/features/gems/stay/AppStays.vue"
 import WithComputer from "@/features/gems/stay/WithComputer.vue"
 import { useStays } from "@/features/gems/stay/stays"
 import DeviceNotices from "@/features/gems/tell/DeviceNotices.vue"
+import { loadStickers, stickersHere } from "@/features/stickers/store"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -72,7 +80,10 @@ const startHint = computed(() => {
   const { computer } = serverStart.state
   return computer ? t("gems.stay.serverHintThere", { computer }) : t("gems.stay.serverHint")
 })
-onMounted(() => props.asksForChat && serverStart.follow())
+onMounted(() => {
+  loadStickers()
+  if (props.asksForChat) serverStart.follow()
+})
 const hasQuiet = computed(() => draft.value.settings.quiet_from !== draft.value.settings.quiet_to)
 
 function setQuiet(on) {

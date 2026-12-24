@@ -15,7 +15,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.builtins.prompt_line import prompt_line
@@ -165,16 +165,16 @@ def run_agent_cli(
         tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if not path.exists():
-        print(say("There is nothing at {path}.", path=agent_path))
+        print(say("There is nothing at {path}.", path=agent_path), file=sys.stderr)
         tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if task is not None:
         refusal = _task_refusal(task, str(path), io_mode)
         if refusal:
-            _print_error(refusal, sys.stderr)
+            _print_error(refusal)
             return 2
     elif task_foreground:
-        _print_error("--task-foreground needs --task or --task-file", sys.stderr)
+        _print_error("--task-foreground needs --task or --task-file")
         return 2
 
     try:
@@ -201,7 +201,7 @@ def run_agent_cli(
         print(say("\nInterrupted"))
         return 0
     except Exception as exc:
-        _print_error(exc, sys.stderr if task is not None else sys.stdout)
+        _print_error(exc)
         if log_stderr != "on":
             # it is on the terminal already; the log file gets the traceback too
             disable_stderr_logging()
@@ -209,8 +209,8 @@ def run_agent_cli(
         return 1
 
 
-def _print_error(error: object, to: TextIO | None = None) -> None:
-    print(say("Error: {error}", error=reason(error)), file=to)
+def _print_error(error: object) -> None:
+    print(say("Error: {error}", error=reason(error)), file=sys.stderr)
 
 
 def _warn(text: str) -> None:
@@ -271,7 +271,7 @@ async def _run_task(
         return 0
     if result.status == "timeout":
         limit = "No answer within {seconds} s (--task-timeout)."
-        _print_error(say(limit, seconds=f"{timeout or 0:g}"), sys.stderr)
+        _print_error(say(limit, seconds=f"{timeout or 0:g}"))
         return TASK_TIMED_OUT
     kind, text = said_error(
         "",
@@ -279,7 +279,7 @@ async def _run_task(
         refusal=result.error_details.get("refusal"),
         script=True,
     )
-    _print_error(f"{kind}\n{text}" if kind else text, sys.stderr)
+    _print_error(f"{kind}\n{text}" if kind else text)
     return TASK_FAILED
 
 

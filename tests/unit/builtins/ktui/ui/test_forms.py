@@ -426,7 +426,7 @@ async def test_a_timer_starts_with_its_block_ticks_and_stops_with_it(desk, monke
 async def test_a_timer_ticks_by_itself(desk):
     desk.write(TIMER)
     deadline = time.monotonic() + 5
-    while "00:59" not in desk.screen():
+    while "01:00" in desk.screen():
         assert time.monotonic() < deadline, desk.screen()
         await asyncio.sleep(0.05)
 

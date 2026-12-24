@@ -67,6 +67,9 @@ class _FakeExecutor:
     def background_note(self, jid):
         return f" Note on {jid}."
 
+    def let_go_later(self, jid):
+        """Nothing here waits for another call."""
+
 
 class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
     def __init__(self):

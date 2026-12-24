@@ -29,7 +29,6 @@ import copy
 import json
 import re
 import time
-from collections import deque
 from contextlib import closing
 from pathlib import Path
 from typing import Callable
@@ -39,7 +38,8 @@ from PIL import Image
 
 import kohakuterrarium.core.agent.history.message_history as branch_history
 import kohakuterrarium.core.compact.writing as compact_writing
-import kohakuterrarium.core.jobs.serial_lock as serial_lock
+import kohakuterrarium.core.jobs.call_order as call_order
+import kohakuterrarium.core.jobs.executor as executor_module
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -2240,7 +2240,7 @@ class TestCoreIntegration:
             # budget's walltime counts model time only.
             monkeypatch.setattr(agent.output_router, "emit_and_wait", real_ask)
             frames: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("solo", frames, deque(maxlen=200), agent=agent)
+            web = StreamOutput("solo", frames, agent=agent)
             agent.output_router.add_secondary(web)
             patient_cfg = SubAgentConfig(
                 name="patient",
@@ -3354,10 +3354,11 @@ class TestCoreIntegration:
             await resumed.stop()
             store.close()
 
-        # A command without a time limit moves to the background and keeps the lock:
-        # a write that waits too long says which job to wait for or stop.
-        monkeypatch.setattr(serial_lock, "SHOW_AFTER_SECONDS", 0.05)
+        # A command without a time limit moves to the background: the call behind it
+        # in the same answer starts then, and one of a later answer at once.
+        monkeypatch.setattr(call_order, "SHOW_AFTER_SECONDS", 0.05)
         build = "while [ ! -f go ]; do sleep 0.05; done; echo built"
+        behind = {"path": "behind.txt", "content": "hi"}
         note = {"path": "note.txt", "content": "hi"}
         workspace = tmp_path / "long_command"
         workspace.mkdir()
@@ -3378,12 +3379,12 @@ class TestCoreIntegration:
                         [
                             NativeToolCall(
                                 "build", "bash", json.dumps({"command": build})
-                            )
+                            ),
+                            NativeToolCall("behind", "write", json.dumps(behind)),
                         ],
                         [NativeToolCall("early", "write", json.dumps(note))],
                         "waiting for the build",
-                        [NativeToolCall("later", "write", json.dumps(note))],
-                        "built and written",
+                        "built",
                     ],
                 ),
                 io="headless",
@@ -3391,7 +3392,6 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = builder.agent
-            agent.executor.lock_wait_seconds = 0.5
             waits = []
             notify = agent.output_router.notify_activity
 
@@ -3410,19 +3410,19 @@ class TestCoreIntegration:
             }
             (job_id,) = agent._active_handles
             assert f"running in background as job {job_id}" in answers["build"]
-            assert f'stop_task(job_id="{job_id}")' in answers["build"]
-            assert f"job {job_id} (bash: while" in answers["early"]
-            assert not (workspace / "note.txt").exists()
+            assert agent.executor.get_status(job_id).is_running
+            assert (workspace / "behind.txt").exists()
+            assert (workspace / "note.txt").exists()
             assert waits == [job_id, ""]
             (workspace / "go").touch()
-            await wait_until(lambda: (workspace / "note.txt").exists(), timeout=15)
-            await wait_until(lambda: agent.llm.call_count == 5, timeout=15)
+            await wait_until(lambda: agent.llm.call_count == 4, timeout=15)
             assert "built" in str(agent.llm.call_log[3])
             recorded = agent.session_store.get_events("builder")
             assert not [e for e in recorded if "tool_waiting" in e["type"]]
 
-        # A server never ends: every edit behind it is answered, none is lost, and
-        # each of the tools gets past the lock when the creature asks for it.
+        # A server in the background never ends and holds back no other tool, in its
+        # own answer or later. Commands of one answer keep their order, also when the
+        # user writes meanwhile and all of them go on in the background.
         notebook = {
             "cells": [
                 {
@@ -3468,7 +3468,12 @@ class TestCoreIntegration:
                 if path.suffix == ".txt"
             }
 
-        serve = {"command": "echo ready; while true; do sleep 0.05; done"}
+        def command(call_id, text, **more):
+            args = json.dumps({"command": text, **more})
+            return NativeToolCall(call_id, "bash", args)
+
+        serve = "echo ready; while true; do sleep 0.05; done"
+        wait_for_go = "while [ ! -f go ]; do sleep 0.05; done"
         async with Terrarium(session_dir=tmp_path / "saved") as engine:
             developer = await engine.add_creature(
                 AgentConfig(
@@ -3476,7 +3481,7 @@ class TestCoreIntegration:
                     system_prompt="plain",
                     tool_format="native",
                     tools=[
-                        ToolConfigItem(name="bash", options={"background_after": 0.3}),
+                        ToolConfigItem(name="bash"),
                         *(ToolConfigItem(name=name) for name, _ in edits[:-1]),
                         ToolConfigItem(name="read"),
                     ],
@@ -3488,10 +3493,17 @@ class TestCoreIntegration:
                             NativeToolCall(f"r{i}", "read", json.dumps({"path": name}))
                             for i, name in enumerate(("a.txt", "b.txt", "n.ipynb"))
                         ],
-                        [NativeToolCall("serve", "bash", json.dumps(serve))],
-                        calls("early"),
-                        calls("again", allow_concurrent=True),
+                        [
+                            command("serve", serve, run_in_background=True),
+                            *calls("beside"),
+                        ],
+                        [command("old", "echo ran", allow_concurrent=True)],
                         "all changed",
+                        [
+                            command("one", f"{wait_for_go}; echo one >> order.log"),
+                            command("two", "echo two >> order.log"),
+                        ],
+                        "I see",
                     ],
                 ),
                 io="headless",
@@ -3499,48 +3511,56 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = developer.agent
-            agent.executor.lock_wait_seconds = 0.5
-            unchanged = contents()
-            at_the_fourth_request = []
-            chat = agent.llm.chat
-
-            async def watched(messages, **kwargs):
-                if agent.llm.call_count == 3:
-                    at_the_fourth_request.append(contents())
-                async for chunk in chat(messages, **kwargs):
-                    yield chunk
-
-            monkeypatch.setattr(agent.llm, "chat", watched)
             turn = await developer.run("change them", timeout=60)
             assert turn.text == "all changed"
             (server,) = agent._active_handles
-            answers = {
-                m["tool_call_id"]: m["content"]
-                for m in agent.controller.conversation.to_messages()
-                if m.get("tool_call_id")
-            }
-            for name, _ in edits:
-                early = answers[f"early_{name}"]
-                assert "Not started." in early and f"job {server} (bash:" in early
-                assert "allow_concurrent=true" in early
-                assert "Not started." not in answers[f"again_{name}"]
-            ended = [
-                event.get("final_state")
+            assert agent.executor.get_status(server).is_running
+            ended = {
+                event["call_id"]: event.get("final_state")
                 for event in agent.session_store.get_events("developer")
                 if event["type"] == "tool_result"
-            ]
-            assert ended.count("not_started") == len(edits) and "error" not in ended
-            assert at_the_fourth_request == [unchanged]
+            }
+            assert len(ended) == 3 + len(edits) + 1
+            assert not {"not_started", "error"} & set(ended.values())
             assert contents() == dict.fromkeys(
                 ("a.txt", "b.txt", "c.txt", "d.txt"), "new"
             )
             changed = json.loads((workspace / "n.ipynb").read_text(encoding="utf-8"))
             assert "".join(changed["cells"][0]["source"]) == "new"
-            # The server still runs and still holds the lock until it is stopped.
+
+            def running():
+                return agent.executor.job_store.get_running_jobs()
+
+            work = asyncio.create_task(developer.run("two steps", timeout=60))
+            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await agent.inject_input("how is it going?")
+            await wait_until(lambda: agent.llm.call_count >= 6, timeout=15)
+            assert not (workspace / "order.log").exists()
+            (workspace / "go").touch()
+            await work
+            order = workspace / "order.log"
+            await wait_until(
+                lambda: order.exists() and "two" in order.read_text(), timeout=15
+            )
+            assert order.read_text().split() == ["one", "two"]
+
+            # The one before never ends: the order holds for a while only.
+            monkeypatch.setattr(executor_module, "ORDER_AFTER_MESSAGE", 0.2)
+            await wait_until(
+                lambda: set(agent._active_handles) == {server}
+                and not agent.is_processing,
+                timeout=15,
+            )
+            endless = command("endless", serve, timeout=0)
+            behind = command("after", "echo after > after.log")
+            agent.llm.plan = [[endless, behind], "I see that too"]
+            agent.llm.call_count = 0
+            work = asyncio.create_task(developer.run("serve again", timeout=60))
+            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await agent.inject_input("and now?")
+            await wait_until((workspace / "after.log").exists, timeout=15)
+            await work
             assert agent.executor.get_status(server).is_running
-            assert await agent.executor.cancel(server)
-            await agent.executor.wait_for(server, timeout=15)
-            assert not agent.executor._serial_lock.locked()
 
         # Bounded stop: a cooperative cleanup that never finishes returns at
         # the deadline, reports honestly, and cannot write history late.

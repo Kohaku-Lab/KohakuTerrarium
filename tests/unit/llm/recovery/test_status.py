@@ -1,7 +1,6 @@
 """Model recovery status delivery through the real controller output path."""
 
 import asyncio
-from collections import deque
 from types import SimpleNamespace
 
 import pytest
@@ -26,10 +25,9 @@ pytestmark = pytest.mark.real_llm_provider
 
 async def test_controller_recovery_is_transient_and_preserves_text(provider):
     queue = asyncio.Queue()
-    log = deque()
     controller = Controller(provider, ControllerConfig(), registry=Registry())
     output = StreamOutput(
-        "worker", queue, log, agent=SimpleNamespace(_turn_index=4, _branch_id=2)
+        "worker", queue, agent=SimpleNamespace(_turn_index=4, _branch_id=2)
     )
     controller.output_router = OutputRouter(output)
     provider._client.responses.connection.scripts = [
@@ -53,16 +51,14 @@ async def test_controller_recovery_is_transient_and_preserves_text(provider):
     assert all(frame["type"] != "activity" for frame in frames)
     assert controller._last_assistant_content == "answer"
     assert events
-    assert not log
 
 
 async def test_attach_snapshot_and_end_clear_recovery_without_history():
     queue = asyncio.Queue()
-    log = deque()
     agent = SimpleNamespace(
         _turn_index=4, _branch_id=2, config=SimpleNamespace(model="m")
     )
-    output = StreamOutput("worker", queue, log, agent=agent)
+    output = StreamOutput("worker", queue, agent=agent)
     agent.output_router = OutputRouter(output)
     creature = SimpleNamespace(agent=agent, name="worker")
     payload = {
@@ -76,7 +72,6 @@ async def test_attach_snapshot_and_end_clear_recovery_without_history():
     )
     snapshot = session_info_frame(creature)["model_recovery"]
     assert snapshot == {**payload, "turn_index": 4, "branch_id": 2}
-    assert not log
     await agent.output_router.on_processing_end()
     assert session_info_frame(creature)["model_recovery"]["phase"] is None
 

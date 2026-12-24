@@ -26,6 +26,14 @@ for comes first. The row is there while something is open.
 Gems and outside agents that manage KT can answer plain questions for you. What is handed in for a yes is
 always yours to decide: what they say to it stands on the card under their name, and the card stays open.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui, terminal |
+|---|---|---|
+| See all that waits for you, in every session | **For you to decide** in the left column | |
+| Answer one | The card in the chat, beside it or in that list | The card in the chat |
+| Say whether creatures ask before they change something | See [Asking before changes](asking-before-changes.md) | The same page |
+
 ## Look and talk to a place
 
 The card opens beside the chat with everything there is to look at: diffs, files, pictures, links and

@@ -22,7 +22,9 @@ class ToolCallAccumulator:
         call_id = delta_field(delta, "id") or ""
         index = delta_field(delta, "index")
         slot = self._ids.get(call_id) if call_id else None
-        if slot is None:
+        if slot is not None and self._is_another(slot, index, delta):
+            slot = None
+        if slot is None and call_id not in self._ids:
             candidate = self._candidate(index, position, batch_size, call_id)
             if candidate is not None:
                 existing_id = self.calls[candidate]["id"]
@@ -52,6 +54,19 @@ class ToolCallAccumulator:
             if arguments:
                 call["arguments"] += arguments
         return slot
+
+    def _is_another(self, slot: int, index: int | None, delta: Any) -> bool:
+        """Whether a delta with the id of ``slot`` begins a second call of that id."""
+        if index is None or slot in self._indexes.get(index, ()):
+            return False
+        call = self.calls[slot]
+        named = delta_field(delta_field(delta, "function"), "name")
+        return bool(
+            named
+            and call["name"]
+            and any(slot in slots for slots in self._indexes.values())
+            and (not call["arguments"] or _complete(call))
+        )
 
     def _candidate(
         self, index: int | None, position: int, batch_size: int, call_id: str

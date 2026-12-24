@@ -34,7 +34,7 @@ class Board:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
 
-    async def open(self, jobs_only: bool = False, section: str | None = None) -> None:
+    async def open(self, section: str | None = None) -> None:
         """The board; ``section`` (a segment of the active row) opens on that section."""
         shell = self.shell
         match section:
@@ -46,17 +46,14 @@ class Board:
                     say("ctrl+x cancels the newest queued message"), "info"
                 )
                 return
-        items = self.items(jobs_only)
+        items = self.items()
         if not items:
-            self.shell.app.notify(
-                say("nothing running") if jobs_only else say("nothing active"), "info"
-            )
+            self.shell.app.notify(say("nothing running"), "info")
             return
-        title = say("Jobs") if jobs_only else say("Agents · jobs · approvals")
         choice = await self.shell.panel(
             Picker(
                 items=items,
-                title=title,
+                title=say("Creatures · jobs · approvals"),
                 sidebar=True,
                 max_visible=8,
                 section=say(section) if section else None,
@@ -80,10 +77,10 @@ class Board:
                 cid, _, job_id = rest.partition(":")
                 await self.job(cid, job_id)
 
-    def items(self, jobs_only: bool) -> list[dict]:
+    def items(self) -> list[dict]:
         shell = self.shell
         items: list[dict] = []
-        if shell.multi and not jobs_only:
+        if shell.multi:
             for cid, entry in shell.entries.items():
                 view = entry.view
                 running = shell.is_busy(entry)
@@ -106,8 +103,6 @@ class Board:
         for cid, entry in shell.entries.items():
             # newest first; finished ones stay listed so their trace can still be read
             for trace in reversed(list(entry.view.traces.items.values())):
-                if jobs_only and not trace.running:
-                    continue
                 items.append(
                     {
                         "label": board_label(trace),
@@ -128,18 +123,15 @@ class Board:
                         "group": say("jobs"),
                     }
                 )
-        if not jobs_only:
-            for pending in shell.interactions.items:
-                items.append(
-                    {
-                        "label": f"! {pending.title}",
-                        "detail": say(
-                            "{name} · waiting for you", name=pending.view.name
-                        ),
-                        "value": f"ask:{pending.id}",
-                        "group": say("approvals"),
-                    }
-                )
+        for pending in shell.interactions.items:
+            items.append(
+                {
+                    "label": f"! {pending.title}",
+                    "detail": say("{name} · waiting for you", name=pending.view.name),
+                    "value": f"ask:{pending.id}",
+                    "group": say("approvals"),
+                }
+            )
         return items
 
     def segments(self) -> list[dict]:

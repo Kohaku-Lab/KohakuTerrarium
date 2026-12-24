@@ -240,7 +240,7 @@ metadata 使用端或實際恢復操作，也不提供跨程序安全保證。�
 
 ```bash
 kt resume --last            # 最近的工作階段
-kt resume                   # 互動選擇 (顯示最近 10 個)
+kt resume                   # 最近 10 個；按 Enter 選最新的
 kt resume 購物清單         # 用標題，或標題的一部分
 kt resume graph_1a2b        # 用檔名，或檔名的一部分
 kt resume ~/backup/run.kohakutr
@@ -375,6 +375,8 @@ kt resume --last
 在 [ktui](ktui.md) 裡，按兩次 Esc 會停止正在執行的這一輪，按一次 Ctrl+C 也會。離開時會儲存工作階段，並印出恢復它的指令。被強制結束 (SIGKILL) 時會跳過最後一次儲存，但事件是發生時就寫入的，幾乎都已經在磁碟上。
 
 ## 複製或封存工作階段
+
+整個 KT，包括專案、Gems 和設定：[備份與搬家](back-up-and-move.md)。
 
 ```bash
 # 備份

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
     from kohakuterrarium.builtins.ktui.view_state import Job
 
-NOTHING = "nothing runs"
+NOTHING = "no tool or sub-agent is running"
 # the newest calls of a sub-agent
 CALLS = 8
 
