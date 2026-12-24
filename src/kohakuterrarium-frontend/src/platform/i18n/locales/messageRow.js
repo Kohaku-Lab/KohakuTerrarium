@@ -1,6 +1,11 @@
 // Texts of one row of the conversation: where it came from, its edit form, its versions.
 export default {
   en: {
+    "chat.noModel.title": "No model is connected",
+    "chat.noModel.text": "Connect one, then send the message again. The conversation is kept.",
+    "chat.noModel.ask":
+      "Ask whoever runs this KT to connect one, then send the message again. The conversation is kept.",
+    "chat.noModel.open": "Connect a model",
     "chat.row.inboundFrom": "Inbound from {name}",
     "chat.row.inboundCount": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.you": "You",
@@ -73,6 +78,10 @@ export default {
     "chat.stopped.repeat_refused": "The same call was refused {count} times ({tool})",
   },
   "zh-TW": {
+    "chat.noModel.title": "還沒有接上模型",
+    "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
+    "chat.noModel.ask": "請管理這個 KT 的人接上一個，再把訊息送一次。對話都還在。",
+    "chat.noModel.open": "接上模型",
     "chat.row.inboundFrom": "來自 {name}",
     "chat.row.inboundCount": "{count} 則訊息",
     "chat.row.you": "你",
@@ -140,6 +149,10 @@ export default {
     "chat.stopped.repeat_refused": "同一個呼叫被拒絕了 {count} 次（{tool}）",
   },
   "zh-CN": {
+    "chat.noModel.title": "还没有接上模型",
+    "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
+    "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
+    "chat.noModel.open": "接上模型",
     "chat.row.inboundFrom": "来自 {name}",
     "chat.row.inboundCount": "{count} 条消息",
     "chat.row.you": "你",
@@ -206,6 +219,12 @@ export default {
     "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
   },
   ja: {
+    "chat.noModel.title": "モデルがつながっていません",
+    "chat.noModel.text":
+      "モデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。",
+    "chat.noModel.ask":
+      "この KT を管理している人にモデルをつないでもらい、メッセージをもう一度送ってください。会話はそのまま残っています。",
+    "chat.noModel.open": "モデルをつなぐ",
     "chat.row.inboundFrom": "{name} から受信",
     "chat.row.inboundCount": "メッセージ {count} 件",
     "chat.row.you": "あなた",
@@ -275,6 +294,11 @@ export default {
     "chat.stopped.repeat_refused": "同じ呼び出しが {count} 回拒否されました（{tool}）",
   },
   ko: {
+    "chat.noModel.title": "연결된 모델이 없습니다",
+    "chat.noModel.text": "모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
+    "chat.noModel.ask":
+      "이 KT를 관리하는 사람에게 모델 연결을 부탁한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
+    "chat.noModel.open": "모델 연결",
     "chat.row.inboundFrom": "{name}에서 받음",
     "chat.row.inboundCount": "메시지 {count}개",
     "chat.row.you": "나",
@@ -344,6 +368,12 @@ export default {
     "chat.stopped.repeat_refused": "같은 호출이 {count}번 거부되었습니다({tool})",
   },
   de: {
+    "chat.noModel.title": "Kein Modell ist verbunden",
+    "chat.noModel.text":
+      "Verbinde eins und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+    "chat.noModel.ask":
+      "Bitte wer dieses KT betreibt, eins zu verbinden, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+    "chat.noModel.open": "Modell verbinden",
     "chat.row.inboundFrom": "Eingang von {name}",
     "chat.row.inboundCount": ({ count }) => `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.you": "Du",

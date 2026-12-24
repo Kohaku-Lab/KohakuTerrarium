@@ -74,8 +74,7 @@ def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry
     if saved is None:
         name = normalize_session_stem(path)
         return Entry(name=name, kind=_age(seconds), action=str(path))
-    said = (saved.title, saved.summary, saved.last_user, saved.preview)
-    about = next((text for text in said if text.strip()), "")
+    about = saved.shown
     who = saved.terrarium_name or ", ".join(saved.agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
     return Entry(

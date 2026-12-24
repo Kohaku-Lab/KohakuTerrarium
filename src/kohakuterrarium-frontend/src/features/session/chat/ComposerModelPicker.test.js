@@ -90,15 +90,16 @@ describe("ComposerModelPicker", () => {
     const chat = reactive({ activeTab: "worker", _rootSourceName: null, modelByTab: {} })
     const { wrapper } = mountPicker(chat, INSTANCE)
     await flushPromises()
-    expect(pill(wrapper).text()).toContain("codex/other")
+    expect(pill(wrapper).text()).toContain("other")
+    expect(pill(wrapper).attributes("title")).toBe("codex/other")
 
     chat.activeTab = "boss"
     await flushPromises()
-    expect(pill(wrapper).text()).toContain("codex/current")
+    expect(pill(wrapper).text()).toContain("current")
 
     chat.modelByTab.boss = { llmName: "codex/live@reasoning=high" }
     await flushPromises()
-    expect(pill(wrapper).text()).toContain("codex/live")
+    expect(pill(wrapper).text()).toContain("live")
     expect(pill(wrapper).text()).toContain("reasoning=high")
   })
 
@@ -114,7 +115,7 @@ describe("ComposerModelPicker", () => {
     const chat = reactive({ activeTab: "root", _rootSourceName: "boss", modelByTab: {} })
     const { wrapper, refresh } = mountPicker(chat, INSTANCE)
     await flushPromises()
-    expect(pill(wrapper).text()).toContain("codex/current")
+    expect(pill(wrapper).text()).toContain("current")
 
     await pill(wrapper).trigger("click")
     await wrapper
@@ -131,7 +132,8 @@ describe("ComposerModelPicker", () => {
     expect(chat.modelByTab.root.llmName).toBe("codex/other")
     expect(chat.modelByTab.boss.llmName).toBe("codex/other")
     expect(refresh).toHaveBeenCalledTimes(1)
-    expect(pill(wrapper).text()).toContain("codex/other")
+    expect(pill(wrapper).text()).toContain("other")
+    expect(pill(wrapper).attributes("title")).toBe("codex/other")
   })
 
   it("prefills the context field from the open creature's live length and window", async () => {

@@ -21,7 +21,7 @@
       <div class="flex items-center gap-1.5 min-w-0 text-[11px]">
         <span class="whitespace-nowrap" :class="[status.text, c.status === 'away' ? 'truncate shrink-0 max-w-[75%]' : 'shrink-0']">{{ statusLabel }}</span>
         <span class="text-warm-300 dark:text-warm-600">·</span>
-        <span class="font-mono text-warm-500 truncate">{{ c.guest ? t("guests.mark") : c.model || c.configName || "—" }}</span>
+        <span class="font-mono text-warm-500 truncate">{{ c.guest ? t("guests.mark") : nameOfModel(c.model) || c.configName || "—" }}</span>
         <FullBadge :creature="c" class="ml-auto" />
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
@@ -45,8 +45,10 @@ import { lodForZoom, shownStatus, statusStyle } from "@/features/graph/graphThem
 import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useI18n } from "@/platform/i18n/i18n"
 
+const nameOfModel = useModelNames()
 const props = defineProps({
   id: { type: String, required: true },
   data: { type: Object, required: true },

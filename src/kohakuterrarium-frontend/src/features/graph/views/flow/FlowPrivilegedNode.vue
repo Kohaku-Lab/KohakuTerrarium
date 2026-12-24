@@ -14,7 +14,7 @@
         </div>
         <div class="text-[11px] truncate">
           <span :class="status.text">{{ statusText(c) }}</span
-          ><span class="text-warm-400"> · {{ c.model || c.configName }}</span>
+          ><span class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span>
         </div>
       </div>
     </div>
@@ -30,8 +30,10 @@ import GuestMark from "@/design/GuestMark.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useI18n } from "@/platform/i18n/i18n"
 
+const nameOfModel = useModelNames()
 const props = defineProps({
   id: { type: String, required: true },
   data: { type: Object, required: true },

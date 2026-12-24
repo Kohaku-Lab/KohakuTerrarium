@@ -12,7 +12,11 @@ vi.mock("@/platform/api/api", () => ({
   packagesAPI: { list: vi.fn(async () => []) },
   registryAPI: {},
   extensionsAPI: { list: vi.fn(async () => []) },
-  configAPI: { listCreatures: vi.fn(async () => []), listTerrariums: vi.fn(async () => []) },
+  configAPI: {
+    getModels: vi.fn(async () => []),
+    listCreatures: vi.fn(async () => []),
+    listTerrariums: vi.fn(async () => []),
+  },
   sessionAPI: {},
   settingsAPI: { getProfiles: vi.fn(async () => null), getBackends: vi.fn(async () => null) },
   statsAPI: {},

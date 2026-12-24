@@ -14,6 +14,8 @@ from kohakuterrarium.cli._config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
 )
+from kohakuterrarium.cli.words import say, serve as sentences, told
+from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred
@@ -149,18 +151,32 @@ def _find_server(state: dict, pid: int) -> Match:
 def explain_mismatch(pid: int, found: Match) -> str:
     """Say what became of a recorded server whose process id names something else."""
     created = created_at(pid)
-    since = f" (started {created.astimezone():%Y-%m-%d %H:%M:%S})" if created else ""
+    since = say(" (started {time})", time=_clock(created)) if created else ""
     if found is Match.OTHER:
-        return (
-            f"The server that was recorded has ended; its process id {pid} now belongs "
-            f"to another process{since}, which is left alone."
+        return say(
+            "The server that was recorded has ended; its process id {pid} now belongs "
+            "to another process{since}, which is left alone.",
+            pid=pid,
+            since=since,
         )
     by_hand = f"taskkill /PID {pid} /T /F" if sys.platform == "win32" else f"kill {pid}"
-    return (
-        f"Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it "
-        f"is left alone. If it is, end it with: {by_hand}\n"
-        f"If it is not, delete {state_path()}"
+    unclear = say(
+        "Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it "
+        "is left alone. If it is, end it with: {command}",
+        pid=pid,
+        since=since,
+        command=by_hand,
     )
+    return f"{unclear}\n{say('If it is not, delete {path}', path=state_path())}"
+
+
+def _clock(at: datetime) -> str:
+    """A time as the clock of this computer shows it."""
+    return f"{at.astimezone():%Y-%m-%d %H:%M:%S}"
+
+
+def _print_facts(*rows: tuple[str, object]) -> None:
+    print("\n".join(facts((say(name), value) for name, value in rows)))
 
 
 def _write_started_state(
@@ -318,7 +334,7 @@ def _apply_host_layered_config(args: argparse.Namespace) -> None:
 def _print_notes(state: dict) -> None:
     """Print what the running server says about who can reach it."""
     for note in state.get("notes") or []:
-        print(f"  {note}")
+        print(f"  {told(note, sentences.WORDS, say)}")
 
 
 def _use_home_dir(args: argparse.Namespace) -> None:
@@ -368,7 +384,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         with start_lock():
             return _start_in_background(args)
     except StartBusy as e:
-        print(e)
+        print(say(str(e)))
         return 1
 
 
@@ -378,15 +394,20 @@ def _start_in_background(args: argparse.Namespace) -> int:
     if runtime["alive"]:
         state = runtime["state"]
         require_scripted_server(loopback_url(str(state.get("url", ""))))
-        print("KohakuTerrarium web daemon is already running")
+        print(say("The KT server is running already."))
         if state.get("idle_exit"):
             print(
-                "  (started on demand: it stops by itself once unused; "
-                "`kt serve restart` makes it stay)"
+                say(
+                    "It was started for a command and stops by itself when nobody uses "
+                    "it. To make it stay: {command}",
+                    command="kt serve restart",
+                )
             )
-        print(f"  pid:  {runtime['pid']}")
-        print(f"  url:  {state.get('url', '')}")
-        print(f"  log:  {state.get('log_path', log_path())}")
+        _print_facts(
+            ("address", state.get("url")),
+            ("process", runtime["pid"]),
+            ("log", state.get("log_path", log_path())),
+        )
         return 0
 
     if runtime["found"] is Match.UNKNOWN:
@@ -415,25 +436,29 @@ def _start_in_background(args: argparse.Namespace) -> int:
     )
     status = _wait_until_bound(pid)
     if status == "dead":
-        print("Failed to start KohakuTerrarium web daemon — subprocess exited.")
-        print(f"Check log: {log_path()}")
+        print(say("The KT server did not start; its log says why."))
+        _print_facts(("log", log_path()))
         _remove_runtime_files()
         return 1
 
     state = _load_state()
     if status == "slow":
         # A live subprocess that has not published a port is still a valid cold start.
-        print("KohakuTerrarium web daemon starting (still booting)")
-        print(f"  pid:  {pid}")
-        print(f"  url:  {state.get('url', '') or f'http://{args.host}:{args.port}'}")
-        print(f"  log:  {log_path()}")
-        print("  note: run 'kt serve status' in a few seconds to confirm.")
+        print(
+            say(
+                "The KT server is still starting. Look again in a few seconds: {command}",
+                command="kt serve status",
+            )
+        )
+        _print_facts(
+            ("address", state.get("url") or f"http://{args.host}:{args.port}"),
+            ("process", pid),
+            ("log", log_path()),
+        )
         return 0
 
-    print("KohakuTerrarium web daemon started")
-    print(f"  pid:  {pid}")
-    print(f"  url:  {state.get('url', '')}")
-    print(f"  log:  {log_path()}")
+    print(say("The KT server runs in the background now."))
+    _print_facts(("address", state.get("url")), ("process", pid), ("log", log_path()))
     _print_notes(state)
     return 0
 
@@ -449,27 +474,28 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
         if runtime["found"] is Match.OTHER:
             print(explain_mismatch(pid, runtime["found"]))
         _remove_runtime_files()
-        print("KohakuTerrarium web daemon is not running.")
+        print(say("The KT server is not running."))
         return 0
 
     try:
         _ask_to_end(runtime["state"], pid)
     except OSError as e:
-        print(f"Failed to stop daemon: {e}")
+        print(say("The KT server could not be stopped: {error}", error=e))
         return 1
 
     if not _has_ended(runtime["state"], pid, float(args.timeout), tell=True):
-        print(f"It did not end within {args.timeout:g} seconds, so it is ended now.")
+        late = "It did not end within {seconds} seconds, so it is ended now."
+        print(say(late, seconds=f"{args.timeout:g}"))
         try:
             _end_at_once(pid)
         except OSError:
             pass
         if not _has_ended(runtime["state"], pid, KILLED_WITHIN_SECONDS):
-            print(f"Daemon pid {pid} did not stop.")
+            print(say("The KT server (process {pid}) did not end.", pid=pid))
             return 1
 
     _remove_runtime_files()
-    print(f"Stopped daemon pid {pid}.")
+    print(say("The KT server has stopped (process {pid}).", pid=pid))
     return 0
 
 
@@ -501,11 +527,9 @@ def _has_ended(state: dict, pid: int, seconds: float, tell: bool = False) -> boo
     while True:
         ended = _find_server(state, pid).ended
         if tell and (names := ", ".join(_load_state().get("ending") or [])):
-            print(
-                f"Stopped {names} at work and saved the work so far."
-                if ended
-                else f"Waiting for {names} to stop and save the work so far."
-            )
+            stopped = "Stopped {names} at work and saved the work so far."
+            waiting = "Waiting for {names} to stop and save the work so far."
+            print(say(stopped if ended else waiting, names=names))
             tell = False
         if ended or time.monotonic() >= deadline:
             return ended
@@ -518,36 +542,43 @@ def serve_status_cli() -> int:
     state = runtime["state"]
     pid = runtime["pid"]
     if not pid:
-        print("KohakuTerrarium web daemon: stopped")
-        print(f"  log: {log_path()}")
+        print(say("The KT server is not running."))
+        print("  " + say("Start it: {command}", command="kt serve start"))
         _print_at_login()
         return 0
 
     if not runtime["alive"]:
-        ended = runtime["found"].ended
-        print(f"KohakuTerrarium web daemon: {'stale state' if ended else 'unknown'}")
-        print(f"  previous pid: {pid}")
+        ended = "The KT server is not running. The last one ended without notice."
+        unclear = "It is not clear whether the KT server is running."
+        print(say(ended if runtime["found"].ended else unclear))
         if runtime["found"] is not Match.GONE:
-            print(f"  {explain_mismatch(pid, runtime['found'])}")
-        if state.get("url"):
-            print(f"  url:          {state['url']}")
-        print(f"  log:          {state.get('log_path', log_path())}")
+            print(explain_mismatch(pid, runtime["found"]))
+        _print_facts(
+            ("address", state.get("url")),
+            ("process", pid),
+            ("log", state.get("log_path", log_path())),
+        )
         return 1
 
-    print("KohakuTerrarium web daemon: running")
-    print(f"  pid:          {pid}")
-    if state.get("url"):
-        print(f"  url:          {state['url']}")
-    if state.get("started_at"):
-        print(f"  started at:   {state['started_at']}")
-    if state.get("version"):
-        print(f"  version:      {state['version']}")
-    if state.get("git_commit"):
-        print(f"  git commit:   {state['git_commit']}")
-    print(f"  log:          {state.get('log_path', log_path())}")
+    print(say("The KT server is running."))
+    _print_facts(
+        ("address", state.get("url")),
+        ("process", pid),
+        ("since", _since(state)),
+        ("version", state.get("version")),
+        ("source code", state.get("git_commit")),
+        ("log", state.get("log_path", log_path())),
+    )
     _print_notes(state)
     _print_at_login()
     return 0
+
+
+def _since(state: dict) -> str:
+    try:
+        return _clock(datetime.fromisoformat(state["started_at"]))
+    except (KeyError, TypeError, ValueError):
+        return ""
 
 
 def _print_at_login() -> None:
@@ -558,9 +589,9 @@ def _print_at_login() -> None:
 def serve_logs_cli(args: argparse.Namespace) -> int:
     """Print or follow the managed daemon log."""
     if not log_path().exists():
-        print(f"Log file not found: {log_path()}")
+        print(say("There is no log yet: {path}", path=log_path()))
         return 1
-    print(f"Log file: {log_path()}")
+    _print_facts(("log", log_path()))
     with open(log_path(), encoding="utf-8", errors="replace") as f:
         if args.follow:
             while True:
@@ -633,5 +664,4 @@ def serve_cli(args: argparse.Namespace) -> int:
     if sub == "at-login":
         _use_home_dir(args)
         return serve_at_login_cli(args)
-    print("Usage: kt serve [start|stop|restart|status|logs|at-login|tunnel]")
     return 0

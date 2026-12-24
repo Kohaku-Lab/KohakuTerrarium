@@ -89,7 +89,7 @@ class Board:
                 view = entry.view
                 running = shell.is_busy(entry)
                 extra = say("{n} new", n=view.unread) if view.unread else ""
-                what = view.usage.model or say("model ?")
+                what = shell.models.called(view.usage.model) or say("model ?")
                 if guest_of(entry.creature) is not None:
                     running, what = False, say("outside KT")
                 icon, _, state = resting(entry)

@@ -76,7 +76,7 @@ When you close the window, the server stops.
 ```bash
 kt serve start                  # detached daemon
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
-kt serve status                 # running/stopped/stale, PID, URL, uptime
+kt serve status                 # whether it runs, address, process id
 kt serve logs --follow          # tail the daemon log
 kt serve logs --lines 200
 kt serve stop                   # ends in order, and is ended after 30 s
@@ -95,7 +95,7 @@ State files, under `KT_CONFIG_DIR` when it is set (`--home-dir` moves the server
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-`kt serve status` reports `stale` when these files are left over from a server that has ended, for example after a crash or a reboot. `kt serve start`, `stop` and `restart` remove them.
+`kt serve status` says that the last server ended without notice when these files are left over, for example after a crash or a reboot. `kt serve start`, `stop` and `restart` remove them.
 
 The system may have given the old process id to another program by then. `kt serve` compares when the process was created and never ends a program that is not its server. When it cannot tell, `status` reports `unknown`, and `stop`, `start` and `restart` leave the process alone and print its id with the command that ends it.
 
@@ -169,8 +169,8 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 ## Troubleshooting
 
 - **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.
-- **`kt serve status` says `stale`.** The server ended without cleaning up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
-- **`kt serve status` says `unknown`.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
+- **`kt serve status` says the last server ended without notice.** It could not clean up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
+- **`kt serve status` says it is not clear whether the server is running.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
 - **Two instances fighting for port 8001.** `kt web` auto-increments; `kt serve` fails if the configured port is taken. Use `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
 - **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.

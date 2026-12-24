@@ -181,7 +181,7 @@ class TestRecordedServer:
         process.record(**state())
         assert serve.serve_status_cli() == 1
         out = capsys.readouterr().out
-        assert "stale state" in out and "belongs to another process" in out
+        assert "ended without notice" in out and "belongs to another process" in out
 
         assert _stop() == 0
         out = capsys.readouterr().out
@@ -234,7 +234,7 @@ class TestRecordedServer:
         assert serve.serve_status_cli() == 0
         assert _stop() == 0
         assert process.wait(10) is not None
-        assert f"Stopped daemon pid {process.pid}" in capsys.readouterr().out
+        assert f"has stopped (process {process.pid})" in capsys.readouterr().out
         assert not serve.state_path().exists()
 
     @pytest.mark.parametrize("soon", [True, False], ids=["at once", "later"])
@@ -260,7 +260,7 @@ class TestRecordedServer:
     ):
         process.record()
         assert serve.serve_status_cli() == 1
-        assert "daemon: unknown" in capsys.readouterr().out
+        assert "not clear whether" in capsys.readouterr().out
         assert _stop() == 1
         out = capsys.readouterr().out
         by_hand = "taskkill /PID" if sys.platform == "win32" else "kill"

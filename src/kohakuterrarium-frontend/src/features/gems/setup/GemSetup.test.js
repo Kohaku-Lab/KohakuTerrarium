@@ -244,6 +244,14 @@ it("says in an app without a tray that KT goes on without its window", async () 
   expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gem sleeps.*Quit\?/))
 })
 
+it("speaks of no branch where no project is in a git folder", async () => {
+  const offered = await gems.options()
+  gems.options.mockResolvedValue({ ...offered, git: false })
+  await open()
+  await step(2)
+  expect(part("gem-ideas-branch").text()).toBe("Beside the project; your files stay as they are")
+})
+
 it("names the branch after the Gem", async () => {
   await open()
   await part("gem-name").setValue("Red Ruby")

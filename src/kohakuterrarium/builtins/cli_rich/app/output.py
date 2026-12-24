@@ -17,6 +17,7 @@ from typing import Any
 from rich.markup import escape
 from rich.panel import Panel
 
+from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.terminal_attention import set_attention
 from kohakuterrarium.core.compact.shown import skipped_words
 
@@ -176,7 +177,8 @@ class AppOutputMixin:
     def on_processing_error(self, error_type: str, error: str) -> None:
         """Surface a processing error as a red notice in scrollback."""
         self._flush_assistant_message()
-        self.committer.text(f"[red]✗ {escape(error_type)}:[/red] {escape(error)}")
+        kind, text = map(escape, said_error(error_type, error))
+        self.committer.text(f"[red]✗ {kind}:[/red] {text}")
         self._invalidate()
 
     def on_interrupt_notice(self, detail: str = "") -> None:

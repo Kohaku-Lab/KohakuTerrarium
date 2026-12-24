@@ -3,7 +3,7 @@
     <template v-if="ready">
       <WhoPart v-model:draft="draft" :creatures="choices.creatures" :models="choices.models" :standard="choices.standard" />
       <p class="m-0" :class="HINT" data-test="gem-reach">{{ t(reachText(choices.everywhere)) }}</p>
-      <CarePart v-model:draft="draft" :projects="choices.projects" />
+      <CarePart v-model:draft="draft" :projects="choices.projects" :git="choices.git" />
       <DayPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
       <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat" @begun="$emit('chat-begun')" /></TellPart>
       <div class="flex items-center gap-2">

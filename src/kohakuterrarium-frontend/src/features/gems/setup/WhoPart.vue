@@ -15,7 +15,7 @@
     <div class="flex flex-col gap-1.5">
       <span :class="LABEL">{{ t("gems.setup.model") }}</span>
       <el-select v-model="draft.model" filterable :empty-values="[null, undefined]" :aria-label="t('gems.setup.model')" data-test="gem-model">
-        <el-option value="" :label="standard ? t('gems.setup.standardModel', { name: standard }) : t('gems.setup.noModel')" />
+        <el-option value="" :label="standard ? t('gems.setup.standardModel', { name: nameOfModel(standard) }) : t('gems.setup.noModel')" />
         <el-option v-for="name in models" :key="name" :value="name" :label="name" />
       </el-select>
       <span v-if="!standard && !draft.model && !draft.creature" :class="HINT" data-test="gem-no-model"
@@ -36,6 +36,7 @@
 import { computed } from "vue"
 
 import { HINT, LABEL, LINK } from "@/features/gems/setup/words"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { connectModel } from "@/features/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -47,6 +48,7 @@ defineProps({
 })
 const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
+const nameOfModel = useModelNames()
 
 const SIZES = [50_000, 100_000, 200_000]
 // One set elsewhere stays in the list; 0 is as much as the model holds.

@@ -5,9 +5,10 @@ from kohakuterrarium.studio.gems.record.model import Gem
 _IDEAS = {
     "branch": """\
 - Changes you thought of yourself go to a branch of their own, `gem/{slug}`, in a git
-  worktree next to the project, never into the files the user works in. When a change is
-  ready and checked, tell the user what it does and where it is. What the user asked
-  you for goes where the user wants it.""",
+  worktree next to the project, never into the files the user works in. Where there is no
+  git, change a copy next to the project. When a change is ready and checked, tell the
+  user what it does and where it is. What the user asked you for goes where the user
+  wants it.""",
     "in_place": """\
 - Changes you thought of yourself may go straight into the project. Look at the state of
   the files first, keep each change small, and tell the user what you changed.""",

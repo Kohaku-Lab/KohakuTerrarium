@@ -66,9 +66,11 @@ def entry(item: WorkItem, settings: GemSettings) -> dict[str, Any]:
     return {**item.to_dict(), "wake_text": text}
 
 
-def options(*, everywhere: bool) -> dict[str, Any]:
-    """What the setup can offer; ``everywhere``: whether a Gem may read any file."""
+def options(*, everywhere: bool, git: bool) -> dict[str, Any]:
+    """What the setup can offer; ``everywhere``: whether a Gem may read any file, ``git``:
+    whether a project of this machine is in a git folder."""
     return {
+        "git": git,
         "everywhere": everywhere,
         "rhythms": [
             {"id": name, "slots": list(plan.SLOTS[name]), "about": RHYTHM[name]}

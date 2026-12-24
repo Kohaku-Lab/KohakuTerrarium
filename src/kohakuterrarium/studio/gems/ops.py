@@ -41,7 +41,8 @@ async def rows(host: GemHost) -> list[dict[str, Any]]:
 
 @hosts.op("options")
 async def options(host: GemHost) -> dict[str, Any]:
-    return view.options(everywhere=host.engine.limits is None)
+    git = await asyncio.to_thread(host.looks_after_git)
+    return view.options(everywhere=host.engine.limits is None, git=git)
 
 
 @hosts.op("create")

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.cli.setup.attempt import print_problem, run_attempt
-from kohakuterrarium.cli.setup.prompts import Prompts
+from kohakuterrarium.cli.setup.prompts import Left, Prompts
 from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.studio.setup.connect.address import is_near
 from kohakuterrarium.studio.setup.connect.choice import (
@@ -71,7 +71,7 @@ class Dialog:
     def choose_creature(self) -> str:
         """Ask how to begin; the creature to start with, empty for the tutorial.
 
-        Asks again when the ready-made creatures cannot be fetched.
+        Raises :class:`Left` for "later". Asks again when the ready-made creatures cannot be fetched.
         """
         view = asyncio.run(self._flow.view(self._lang))
         start = view["start"]
@@ -83,11 +83,15 @@ class Dialog:
             view["texts"][name]["text"] for name in ("tutorial_title", "tutorial")
         ]
         options.append("\n     ".join(lessons))
+        later = [self._prompts.text(name) for name in ("ktui.later", "cli.later_start")]
+        options.append("\n     ".join(later))
         while True:
             self._prompts.say()
             number = self._prompts.pick(start["title"]["text"], options)
             if number == len(start["options"]):
                 return ""
+            if number > len(start["options"]):
+                raise Left
             picked = start["options"][number]["id"]
             if picked != "ready" or start["available"]:
                 return asyncio.run(self._flow.choose_start(picked))
@@ -116,8 +120,12 @@ class Dialog:
         say()
         say(f"  {len(sources) + 1}. {texts['demo_title']['text']}")
         say(f"     {texts['demo']['text']}")
+        say(f"  {len(sources) + 2}. {self._prompts.text('ktui.later')}")
+        say(f"     {self._prompts.text('cli.later_connect')}")
         say()
-        number = self._prompts.choose([*sources, DEMO])
+        number = self._prompts.choose([*sources, DEMO, None])
+        if number > len(sources):
+            raise Left
         return DEMO if number == len(sources) else self._request(sources[number])
 
     def _request(self, source: dict[str, Any]) -> ConnectRequest | None:

@@ -687,12 +687,25 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _type(app, server.base_url)
             await _until(lambda: "Do creatures ask before" in screen(), "the question")
             assert "queued · who are you" in screen()
-            app.inject({"key": "right"}, {"key": "enter"})
+            assert screen().count("Yes, ask me first") == 1
+            app.inject({"key": "down"}, {"key": "enter"})
             await _until(lambda: "hello from the server" in screen(), "the answer")
             assert not approvals.asks()
             assert "queued" not in screen() and "F2 to answer" not in screen()
             asked = [body["messages"][-1]["content"] for body in server.chats]
             assert "who are you" in str(asked[-1])
+
+            shell.composing.suggest("What can you do?")
+            await _until(lambda: "What can you do?" in screen(), "the suggestion")
+            await _type(app, "just this")
+            await _until(lambda: len(server.chats) > len(asked), "the second message")
+            assert server.chats[-1]["messages"][-1]["content"] == "just this"
+            shell.composing.suggest("What can you do?")
+            await _type(app, "")
+            await _until(
+                lambda: ("What can you do?" in str(server.chats[-1]["messages"][-1])),
+                "the suggestion as it was",
+            )
             shell.exit()
             await asyncio.wait_for(run, 10)
 

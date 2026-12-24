@@ -250,6 +250,8 @@ TEXTS: dict[str, str] = {
     "cli.address": "アドレス: ",
     "cli.code": "コード: ",
     "cli.invalid": "番号のどれかを入力してください。",
+    "cli.later_connect": "kt setup でもう一度開きます",
+    "cli.later_start": "始めたくなったら kt と入力してください",
     "cli.leave": "セットアップをやめる",
     "cli.left": "セットアップはまだ終わっていません。続けるには: kt setup",
     "cli.already": "KT はすでに {model} で動いています。もう一度セットアップしますか？",

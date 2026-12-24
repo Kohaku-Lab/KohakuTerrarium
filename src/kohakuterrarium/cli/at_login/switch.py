@@ -4,9 +4,13 @@ import argparse
 import os
 import sys
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.running_server import start_options
 from kohakuterrarium.utils.config_dir import config_path
+
+_ON = "kt serve at-login on"
+_OFF = "kt serve at-login off"
 
 
 def serve_at_login_cli(args: argparse.Namespace) -> int:
@@ -14,8 +18,11 @@ def serve_at_login_cli(args: argparse.Namespace) -> int:
     start = ServerStart(config_path())
     if start.entries is None:
         print(
-            "This account of this system starts nothing at login. With root, a service "
-            "does the same: kt service install --host",
+            say(
+                "This account of this system starts nothing at login. With root, a "
+                "service does the same: {command}",
+                command="kt service install --host",
+            ),
             file=sys.stderr,
         )
         return 1
@@ -30,9 +37,10 @@ def serve_at_login_cli(args: argparse.Namespace) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     if args.at_login_action == "on" and (command := start.entries.to_outlive_logout()):
-        print(
+        ends = (
             "It ends when you log out. To let it run on, and start with the computer:"
         )
+        print(say(ends))
         print(f"  {command}")
     return 0
 
@@ -43,18 +51,25 @@ def at_login_line(start: ServerStart | None = None) -> str:
     if start.entries is None:
         return ""
     if start.entries.read(start.name) is None:
-        return "KT does not start at login. Switch it on: kt serve at-login on"
+        off = "KT does not start at login. Switch it on: {command}"
+        return say(off, command=_ON)
     if gone := start.missing():
-        return (
-            f"The start at login points to nothing, {gone} is not there any more. "
-            "Switch it on again: kt serve at-login on"
+        return say(
+            "The start at login points to nothing, {path} is not there any more. "
+            "Switch it on again: {command}",
+            path=gone,
+            command=_ON,
         )
     if not start.is_on():
-        return f"The start at login is {start.entries.SWITCHED_OFF}."
+        return say(f"The start at login is {start.entries.SWITCHED_OFF}.")
     options = " ".join(start.options())
-    return (
-        f"KT starts whenever you log in{f', with {options}' if options else ''}. "
-        "Switch it off: kt serve at-login off"
+    if not options:
+        always = "KT starts whenever you log in. Switch it off: {command}"
+        return say(always, command=_OFF)
+    return say(
+        "KT starts whenever you log in, with {options}. Switch it off: {command}",
+        options=options,
+        command=_OFF,
     )
 
 

@@ -43,7 +43,6 @@ ANSWERS = {
     "deny": "Deny",
     "never_ask": "Allow everything, never ask again",
 }
-CHOOSE_HINT = "↑↓ choose · enter answers"
 
 
 @dataclass
@@ -161,7 +160,7 @@ class Pending:
             dock="input",
             items=_answers(self.options(), clipped),
             title=titled,
-            placeholder=say(CHOOSE_HINT),
+            placeholder=" ",
             esc=say("later"),
         )
 

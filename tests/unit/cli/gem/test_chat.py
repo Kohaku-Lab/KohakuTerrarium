@@ -40,6 +40,42 @@ LINK = {
 }
 
 
+@pytest.mark.parametrize(
+    ("problem", "words"),
+    [
+        (
+            {
+                "text": "The chat app did not answer (ConnectError). Look whether this "
+                "computer is online, then try again.",
+                "key": "no_answer",
+                "values": {"error": "ConnectError"},
+            },
+            "有沒有連上網路",
+        ),
+        (
+            {"text": "Discord does not know it.", "key": "token", "values": {"n": "3"}},
+            "不認得這個 token，第 3 次",
+        ),
+    ],
+    ids=["the words of KT", "the words of the package"],
+)
+def test_what_a_chat_app_refuses_is_said_in_the_language_of_the_user(
+    server, typed, capsys, problem, words
+):
+    _asked, answers = server
+    app = {**APP, "errors_i18n": {"zh-TW": {"token": "不認得這個 token，第 {n} 次"}}}
+    refused = {"detail": problem["text"], "problem": problem}
+    answers[CHAT] = (200, {"apps": [app], "links": []})
+    answers[f"{CHAT}/links"] = (400, refused)
+    prefer("zh-TW")
+    try:
+        assert run("connect", "ruby") == 1
+    finally:
+        prefer(None)
+    said = capsys.readouterr().err
+    assert words in said and problem["text"] not in said
+
+
 @pytest.fixture
 def typed(monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO(" secret \n"))
@@ -149,4 +185,4 @@ def test_who_is_heard(server, capsys):
     assert run("chat", "ruby", "--hear", "Eve") == 1
     assert "--place" in capsys.readouterr().err
     assert run("chat", "ruby", "--place", "#work", "--hear", "Bob") == 1
-    assert "There are: Eve" in capsys.readouterr().err
+    assert "Those who did: Eve" in capsys.readouterr().err

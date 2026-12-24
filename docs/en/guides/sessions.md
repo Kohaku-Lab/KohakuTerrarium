@@ -287,7 +287,8 @@ supported operating conditions.
 ```bash
 kt resume --last            # most recent session
 kt resume                   # interactive picker (10 most-recent shown)
-kt resume my-agent_20240101 # by name prefix
+kt resume "Shopping list"  # by title, or a part of it
+kt resume my-agent_20240101 # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
 ```
 
@@ -756,7 +757,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
   rather than replacing them automatically.
 - **Compaction runs forever / OOMs.** The summary is written by the creature's own heavy model. Choose a cheap **Model for compaction** in Settings → **Models**.
 - **Resume errors with `tool not registered`.** The creature config changed (a tool was removed) but the conversation still references it. Manually edit `config.yaml` to re-add the tool, or start a fresh session.
-- **`kt resume` can't find a session I just saw.** Sessions are resolved by prefix against filenames in `~/.kohakuterrarium/sessions/`. If you renamed the file or moved it, pass the full path.
+- **`kt resume` can't find a session I just saw.** Sessions are found by their title or file name in `~/.kohakuterrarium/sessions/`. If you moved the file, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.
 - **Large `.kohakutr` files.** The event log is append-only; long sessions grow. Archive old ones or split work across sessions. Compaction shrinks the live conversation but keeps the full event history for search.
 - **Sub-agent output missing from resume.** Sub-agent conversations are saved when the sub-agent completes. If the parent was interrupted mid-sub-agent, the latest snapshot is whatever was persisted at the last checkpoint.

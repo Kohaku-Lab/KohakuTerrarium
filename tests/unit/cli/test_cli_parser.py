@@ -69,13 +69,16 @@ def test_a_command_gets_the_arguments_it_takes(monkeypatch):
     assert calls == [("@x", True, "y", False)]
 
 
-def test_an_unknown_command_is_answered_with_all_the_known_ones(monkeypatch, capsys):
+def test_an_unknown_command_is_answered_with_the_nearest_and_where_all_are(
+    monkeypatch, capsys
+):
     monkeypatch.setattr("sys.argv", ["kt", "lsit"])
     with pytest.raises(SystemExit) as stopped:
         cli.main()
     assert stopped.value.code == 2
     said = capsys.readouterr().err
-    assert "lsit" in said and "list" in said and "marketplace" in said
+    assert "lsit" in said and "kt list" in said and "kt --help" in said
+    assert "marketplace" not in said
 
 
 @pytest.mark.parametrize("argv", [["--version"], ["--version", "list"]])

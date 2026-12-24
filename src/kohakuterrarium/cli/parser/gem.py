@@ -16,7 +16,7 @@ def add_gem_subparser(subparsers: Any) -> None:
         "gem", help="Creatures that look after your whole KT and wake by themselves"
     )
     parser.add_argument(
-        "--json", action="store_true", help="Print what the server says"
+        "--json", action="store_true", help="Print the answer as JSON for programs"
     )
     sub = parser.add_subparsers(dest="gem_command")
 
@@ -30,7 +30,7 @@ def add_gem_subparser(subparsers: Any) -> None:
         dest="folders",
         help="Pay special attention to this folder; it sees all others too",
     )
-    new.add_argument("--model", help="Model preset; default: your default model")
+    new.add_argument("--model", help="Its model (default: your default model)")
     new.add_argument("--creature", help="Creature it is made from")
     new.add_argument("--rhythm", choices=RHYTHMS, help="How its days run")
 

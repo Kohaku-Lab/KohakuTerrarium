@@ -55,10 +55,10 @@ WORDS = [
     "Which room is it?",
     "The meeting is in room 4.",
     "Save the agenda",
-    "→ Allow once",
+    "Allow once",
     "That step is over.",
     "Save the budget",
-    "→ Deny",
+    "Deny",
     "That step is over.",
 ]
 CUT = ["Did you get this?", "Yes, I got it."]

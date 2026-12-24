@@ -7,6 +7,7 @@ events and Textual widgets.
 
 from textual.widgets import Markdown
 
+from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
 from kohakuterrarium.builtins.tui.tool_args import (
     format_args_detail,
@@ -267,7 +268,8 @@ def _build_turn_widgets(
             widgets.append(SystemNotice(file_note_text(data), command="Session"))
 
         elif step_type == "processing_error":
-            text = f"{data.get('error_type') or 'Error'}: {data.get('error', '')}"
+            kind = data.get("error_type") or "Error"
+            text = ": ".join(said_error(kind, str(data.get("error", ""))))
             widgets.append(SystemNotice(text, command="Processing Error", error=True))
 
     return widgets, current_subagent, sa_pending_tools

@@ -23,6 +23,7 @@ import sys
 from typing import Callable
 
 from kohakuterrarium.cli.entry.first import first_session, plain_session, ready_session
+from kohakuterrarium.cli.parser.base import Parser
 from kohakuterrarium.cli.select.args import (
     add_attach_args,
     add_resume_like_args,
@@ -53,27 +54,34 @@ resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 
 
+RENDERERS = {
+    "inline": "In the flow of the terminal, this once",
+    "hybrid": "In the flow of the terminal, with pages in full screen, this once",
+    "fullscreen": "In full screen, this once",
+}
+
+
 def remembered_renderer() -> str:
     return load_config().renderer
 
 
 def _renderer_flags(parser: argparse.ArgumentParser) -> None:
     group = parser.add_mutually_exclusive_group()
-    for name in ("inline", "hybrid", "fullscreen"):
+    for name in RENDERERS:
         group.add_argument(
             f"--{name}",
             dest="renderer",
             action="store_const",
             const=name,
-            help=f"draw {name} for this run (default: the remembered renderer)",
+            help=RENDERERS[name],
         )
 
 
 def parse(argv: list[str], prog: str = "kt-ui") -> argparse.Namespace:
     verb = argv[0] if argv and argv[0] in ("resume", "attach") else ""
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog=f"{prog} {verb}".strip(),
-        description="KohakuTerrarium in ktui. Omit everything for the launcher.",
+        description="Talk to creatures in the terminal. Without anything else it shows what there is to go on with and to start.",
     )
     if verb == "resume":
         add_resume_like_args(parser)
@@ -81,12 +89,16 @@ def parse(argv: list[str], prog: str = "kt-ui") -> argparse.Namespace:
         add_attach_args(parser)
     else:
         add_run_like_args(parser)
-        parser.add_argument("--url", default=None, help="KT server for the launcher")
+        parser.add_argument(
+            "--url",
+            default=None,
+            help="Address of a KT server whose sessions are shown too",
+        )
         parser.add_argument(
             "--daemon",
             action="store_true",
-            help="run the session in the background KT server (started when needed): "
-            "/exit detaches and it keeps working; kt-ui attach comes back",
+            help="Run the session in the KT server in the background: it goes on "
+            "after /exit, and kt attach comes back to it",
         )
     _renderer_flags(parser)
     ns = parser.parse_args(argv[1:] if verb else argv)

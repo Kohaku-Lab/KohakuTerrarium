@@ -203,6 +203,8 @@ TEXTS: dict[str, str] = {
     "cli.address": "地址：",
     "cli.code": "代码：",
     "cli.invalid": "请输入其中一个编号。",
+    "cli.later_connect": "输入 kt setup 可以再打开",
+    "cli.later_start": "想开始时输入 kt",
     "cli.leave": "离开设置",
     "cli.left": "设置还没完成。要继续请运行：kt setup",
     "cli.already": "KT 已经可以用 {model}。要重新设置吗？",

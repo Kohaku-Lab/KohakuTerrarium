@@ -19,6 +19,7 @@ from kohakuterrarium.cli.run import _looks_like_recipe
 from kohakuterrarium.cli.serve import serve_stop_cli
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.cli.version import get_package_version
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.packages.resolve import resolve_package_path
 
 
@@ -104,10 +105,9 @@ def daemon_cli(ns: argparse.Namespace, ref: str) -> int:
         return 1
     if note:
         print(note)
-    print(f"Started {ref} in the background (session {session_id}).")
-    print(
-        f"Leave with /exit and it keeps running; come back with: kt-ui attach {session_id}"
-    )
+    print(say("{name} runs in the background now.", name=ref))
+    stays = "/exit leaves it running. Come back with: {command}"
+    print(say(stays, command=f"kt attach {session_id}"))
     return attach_cli(session_id, url, None, getattr(ns, "renderer", None))
 
 

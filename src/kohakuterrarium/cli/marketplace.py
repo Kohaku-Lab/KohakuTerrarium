@@ -14,6 +14,8 @@ needed for that.
 import json
 import sys
 
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
     MarketplaceError,
@@ -25,12 +27,13 @@ def _render_table(rows: list[dict[str, str]], cols: list[str]) -> None:
     """Plain-text aligned-column table.  ``cols`` is the column order."""
     if not rows:
         return
-    widths = {c: max(len(c), max(len(r.get(c, "")) for r in rows)) for c in cols}
-    header = "  ".join(c.upper().ljust(widths[c]) for c in cols)
-    print(header)
-    print("  ".join("-" * widths[c] for c in cols))
-    for r in rows:
-        print("  ".join(r.get(c, "").ljust(widths[c]) for c in cols))
+    lines = [{c: say(c) for c in cols}, *rows]
+    widths = {c: max(cells(line.get(c, "")) for line in lines) for c in cols}
+    lines.insert(1, {c: "-" * widths[c] for c in cols})
+    for line in lines:
+        shown = (line.get(c, "") for c in cols)
+        padded = (s + " " * (w - cells(s)) for s, w in zip(shown, widths.values()))
+        print("  ".join(padded).rstrip())
 
 
 def list_sources_cli(args) -> int:  # noqa: ARG001 — kept for dispatcher signature
@@ -104,7 +107,7 @@ def search_cli(args) -> int:
         return 0
 
     if not results:
-        print("No matches.")
+        print(say("Nothing fits."))
         return 0
 
     rows = []
@@ -124,7 +127,8 @@ def search_cli(args) -> int:
         )
     _render_table(rows, ["name", "version", "tags", "author", "description"])
     print()
-    print(f"{len(results)} package(s).  `kt install @<name>` to install.")
+    first = results[0].name
+    print(say("Install one with: {command}", command=f"kt install @{first}"))
     return 0
 
 
