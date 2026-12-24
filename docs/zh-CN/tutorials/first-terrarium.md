@@ -10,9 +10,9 @@ tags:
 
 你想让两只生物协同工作：writer 先写，reviewer 再给出意见。你还想亲眼看到消息如何在它们之间来回流动。
 
-完成这篇教程后，你会得到一个生态瓶配置：其中包含两只生物、多个 channels，可以在 TUI 中运行，消息会从一个传到另一个。
+完成这篇教程后，你会得到一个生态瓶配置：其中包含两只生物、多个 channels，可以在终端界面里运行，消息会从一个传到另一个。
 
-**前置条件** ： 先看过 [第一只生物](first-creature.md)。你还需要安装好 `kt-biome`，并且已经能用 `kt run` 运行单只生物。
+**前置条件** ： 先看过 [第一只生物](first-creature.md)。你还需要安装好 `kt-biome`，并且已经能用 `kt ui` 启动单只生物。
 
 生态瓶是**运行时引擎**：它持有频道图、生物生命周期、输出接线、以及在图变化时跟着走的拓扑 + session 记账。它本身不执行 LLM、也没有推理回圈，LLM 与推理都活在它内部的生物里。完整契约请参阅 [生态瓶概念](../concepts/multi-agent/terrarium.md)。
 
@@ -75,22 +75,22 @@ terrarium:
 ## 第 3 步：运行起来
 
 ```bash
-kt run terrariums/writer-team.yaml --mode tui
+kt ui terrariums/writer-team.yaml
 ```
 
-TUI 打开后，每只生物都有一个标签页，每个 channel 也有一个 `#channel` 标签页。在生物的标签页输入 `/channels`，会打印它监听与可发送的 channel，可以快速确认接线符合预期。
+ktui 里每只生物、每个 channel 各是一个对话，用 `alt+↑` 与 `alt+↓` 切换。在生物的对话输入 `/channels`，会打印它监听与可发送的 channel，可以快速确认接线符合预期。
 
 ## 第 4 步：给团队一个任务
 
-打开 `#tasks` 标签页，输入需求：
+切换到 `tasks` channel，或用 `ctrl+k` 找到它，输入需求：
 
 ```text
 write a one-paragraph product description for a smart kettle
 ```
 
-在 channel 标签页输入的内容，会以 `human` 的身份发送到该 channel。writer 会被唤醒，写出草稿并发送到 `review`；reviewer 随后被唤醒，给出修改意见并发到 `feedback`；writer 再次被唤醒并继续修改。
+在 channel 里输入的内容，会以 `human` 的身份发送到该 channel。writer 会被唤醒，写出草稿并发送到 `review`；reviewer 随后被唤醒，给出修改意见并发到 `feedback`；writer 再次被唤醒并继续修改。
 
-你可以在 channel 标签页中查看原始消息流，也可以在生物标签页中查看各自的推理过程。
+channel 里看得到原始消息流，生物的对话里看得到各自的推理过程。
 
 ## 第 5 步：把交接改成更稳妥的输出路由
 
@@ -138,7 +138,7 @@ terrarium:
 - reviewer 仍然使用 channel，因为“通过还是修改”本身就是条件分支，输出路由不会自动分支。
 - 没有人监听 `approved`，来回就在这里结束。如果把通过的结论发到 `feedback`，writer 会再被唤醒，它的下一轮又会送到 reviewer，永远停不下来。
 
-再运行一次，并在 `#tasks` 再给一次任务：writer 不必记得调用 `send_channel`，草稿也会到达 reviewer，完成的文字会出现在 `#approved` 标签页。
+再运行一次，并在 `tasks` 再给一次任务：writer 不必记得调用 `send_channel`，草稿也会到达 reviewer，完成的文字会出现在 `approved` channel。
 
 ## 第 6 步：如果需要交互入口，再加 root（可选）
 
@@ -154,9 +154,9 @@ terrarium:
     # 第 5 步的 writer 与 reviewer
 ```
 
-在生态瓶 yaml 旁边新建一份 `prompts/root.md`。这里主要写委派风格和团队口吻即可；框架会自动补上一段团队拓扑说明，把有哪些生物、有哪些 channels 写进去，同时还会强制注入[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等），让 root 可以从图内管理团队。
+在生态瓶 yaml 旁边新建一份 `prompts/root.md`。这里主要写委派风格和团队口吻即可；框架会自动补上一段团队拓扑说明，把有哪些生物、有哪些 channels 写进去。每只生物都有管理自己团队的[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特权节点，能用在整张图上。
 
-这样一来，TUI 主标签页挂载的就是 root。你直接和 root 对话，再由 root 去驱动 writer 和 reviewer。更完整的模式说明请参阅 [特权节点概念](../concepts/multi-agent/privileged-node.md)。
+这样一来，ktui 一打开就是 root。你直接和 root 对话，再由 root 去驱动 writer 和 reviewer。更完整的模式说明请参阅 [特权节点概念](../concepts/multi-agent/privileged-node.md)。
 
 ## 你学到了什么
 
