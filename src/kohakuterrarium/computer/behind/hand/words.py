@@ -5,8 +5,13 @@ from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.behind.hand.serving import HandError
 from kohakuterrarium.computer.shared import reader
-from kohakuterrarium.computer.windows.hand.hand import NO_WORDS, HandError
+
+NO_WORDS = (
+    "what reads words was missing when this desk started; if it was set up since, it "
+    "works from the next start of the session. Until then look at the picture"
+)
 
 
 class WordReader:

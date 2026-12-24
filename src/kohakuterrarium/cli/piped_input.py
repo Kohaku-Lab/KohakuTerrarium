@@ -8,13 +8,12 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.cli.recipe_terminal import wakes_itself_later
-from kohakuterrarium.cli.task_end import OnlyServers
+from kohakuterrarium.cli.task.rest import TeamAtRest
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.modules.tool.base import has_interactive_responder
-from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
@@ -34,9 +33,6 @@ open_engine_commands = deferred(
 )
 
 _POLL_S = 0.2
-# How long a message between two creatures may be on its way.
-_DELIVERY_S = 0.1
-_WAIT_NOTICE_S = 3600.0
 
 
 def stdin_is_piped() -> bool:
@@ -70,31 +66,37 @@ class WaitNotes(BaseOutputModule):
             print(returns_line(metadata["returns_at"]), file=sys.stderr)
 
 
-class TaskNotes(WaitNotes):
-    """Names on stderr what the session says beside the answer as well."""
-
-    def on_activity_with_metadata(
-        self, activity_type: str, detail: str, metadata: dict[str, Any] | None
-    ) -> None:
-        super().on_activity_with_metadata(activity_type, detail, metadata)
-        if activity_type == FILE_NOTE:
-            print(detail, file=sys.stderr)
-
-
-class _Notes(WaitNotes):
-    """Names on stderr the failed turns of an agent and the questions nobody can answer
-    as well."""
+class QuestionNotes(WaitNotes):
+    """Names on stderr the questions of ``agent`` that nobody can answer as well."""
 
     def __init__(self, agent: "Agent") -> None:
         super().__init__()
+        self.agent = agent
+        self.asked: list[str] = []
+        agent.output_router.add_secondary(self)
+
+    async def emit(self, event: OutputEvent) -> None:
+        if event.interactive and not has_interactive_responder(
+            self.agent.output_router
+        ):
+            question = legacy_fallback(event.type, event.payload)
+            self.asked.append(question)
+            nobody = "Nobody is here to answer: {question}"
+            print(say(nobody, question=question), file=sys.stderr)
+        await super().emit(event)
+
+
+class TurnNotes(QuestionNotes):
+    """Names on stderr the failed turns of ``agent`` as well."""
+
+    def __init__(self, agent: "Agent") -> None:
         self.failed = False
         self.worked = False
-        self._router = agent.output_router
-        shown = self._router.default_output
+        shown = agent.output_router.default_output
         # Plain output shows a question but takes no answer.
         if getattr(shown, "supports_interactive", None) is None:
             shown.supports_interactive = False
-        self._router.add_secondary(self)
+        super().__init__(agent)
 
     async def on_processing_start(self) -> None:
         self.worked = True
@@ -115,13 +117,6 @@ class _Notes(WaitNotes):
             detail = f"{kind}\n{text}"
         self.on_activity(activity_type, detail)
 
-    async def emit(self, event: OutputEvent) -> None:
-        if event.interactive and not has_interactive_responder(self._router):
-            asked = legacy_fallback(event.type, event.payload)
-            nobody = "Nobody is here to answer: {question}"
-            print(say(nobody, question=asked), file=sys.stderr)
-        await super().emit(event)
-
 
 class PipedRun:
     """Follows a creature that reads standard input until its team has nothing left to do.
@@ -129,15 +124,12 @@ class PipedRun:
     Make it before the creature reads its first line.
     """
 
-    def __init__(
-        self, engine: "Terrarium", focus: "Creature", takes_task: bool = False
-    ) -> None:
-        self._takes_task = takes_task
+    def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
         self._engine = engine
         self._focus = focus
-        self._servers: dict[str, OnlyServers] = {}
+        self._rest = TeamAtRest(engine)
         self._notes = {
-            member.creature_id: _Notes(member.agent)
+            member.creature_id: TurnNotes(member.agent)
             for member in engine.list_creatures()
         }
 
@@ -163,7 +155,7 @@ class PipedRun:
             if focus.input_finished:
                 if getattr(focus.agent.input, "_exit_requested", False):
                     break
-                await self._work_done()
+                await self._rest.wait(self._tell_wait)
                 if not self._woken_later():
                     break
             await asyncio.sleep(_POLL_S)
@@ -173,35 +165,9 @@ class PipedRun:
             why = say("The input cannot be read: {error}", error=unread)
             print(say("Error: {error}", error=why), file=sys.stderr)
         elif not (notes.worked or getattr(focus.agent.input, "heard", True)):
-            empty = "Standard input was empty. The creature is asked what is piped in."
-            if self._takes_task:
-                empty = "Standard input was empty. The creature is asked what is piped in, or --task."
+            empty = "Standard input was empty. The creature is asked what is piped in, or --task."
             print(say(empty), file=sys.stderr)
         return int(notes.failed or bool(unread) or focus.status == "error")
-
-    async def _work_done(self) -> None:
-        """Wait out the turns and background jobs of every creature.
-
-        A server that only waits for requests is not waited for.
-        """
-        while True:
-            for member in self._engine.list_creatures():
-                agent = member.agent
-                enough = self._servers.setdefault(
-                    member.creature_id, OnlyServers(agent)
-                )
-                await agent.wait_until_settled(
-                    on_wait=self._tell_wait,
-                    wait_notice_every=_WAIT_NOTICE_S,
-                    enough=enough,
-                )
-            await asyncio.sleep(_DELIVERY_S)
-            if all(
-                member.agent.settled_but_for(self._servers[member.creature_id].jobs)
-                for member in self._engine.list_creatures()
-                if member.creature_id in self._servers
-            ):
-                return
 
     @staticmethod
     def _tell_wait(jobs: list[str]) -> None:

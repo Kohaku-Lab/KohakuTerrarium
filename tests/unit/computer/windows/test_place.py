@@ -19,7 +19,7 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.shared import reader_package
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.windows import package
+from kohakuterrarium.computer.behind import package
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
 from tests.helpers.fake_reader import serve_wheels, write_package, write_reader

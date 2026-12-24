@@ -98,7 +98,7 @@ def test_version_wins_over_a_command(monkeypatch, capsys, argv):
     "line",
     [
         "run agent --session s.kohakutr --no-session",
-        "run agent --task go --task-file x",
+        "resume s --task go --task-background-wait=-1",
         "run agent --task-background-wait=-1",
         "run agent --task-background-wait=nan",
         "run agent --task-background-wait=soon",

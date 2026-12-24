@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.limits import limits_of
 
 translations = deferred("kohakuterrarium.builtins.command_words:translations")
@@ -84,24 +85,6 @@ def _command_origin(provenance: Any) -> str | None:
     return str(origin) if origin is not None else None
 
 
-def _skill_description_i18n(skill: Any) -> dict[str, str]:
-    frontmatter = getattr(skill, "frontmatter", None)
-    if not isinstance(frontmatter, dict):
-        return {}
-    raw = frontmatter.get("description_i18n")
-    if not isinstance(raw, dict):
-        return {}
-    localized: dict[str, str] = {}
-    for locale, text in raw.items():
-        if not isinstance(locale, str) or not isinstance(text, str):
-            continue
-        key = locale.strip()
-        value = text.strip()
-        if key and value:
-            localized[key] = value
-    return localized
-
-
 def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
     """The commands and skills a client offers for a creature.
 
@@ -132,7 +115,7 @@ def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
             enabled=bool(skill.enabled),
             invocation_blocked=bool(skill.invocation_blocked),
             user_invocable=bool(getattr(skill, "user_invocable", True)),
-            description_i18n=_skill_description_i18n(skill),
+            description_i18n=other_languages(getattr(skill, "frontmatter", None)),
         )
         for skill in sorted(skills, key=lambda item: item.name)
     )

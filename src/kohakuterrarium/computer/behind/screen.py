@@ -1,4 +1,4 @@
-"""The screen of one creature on Windows: its own windows and nothing else."""
+"""The screen of one creature: its own windows on the user's desktop and nothing else."""
 
 import base64
 from typing import Any
@@ -8,13 +8,13 @@ from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Wor
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.words import words_of
-from kohakuterrarium.computer.windows.browser import NOT_FREE, DeskBrowser
+from kohakuterrarium.computer.behind.browser import NOT_FREE, DeskBrowser
 from kohakuterrarium.errors import KTError
 
 NONE_SEEN = -1
 
 
-class WindowsScreen:
+class DeskScreen:
     """The ``Screen`` of a desk; all connections to it share one hand."""
 
     note = ""
@@ -32,9 +32,7 @@ class WindowsScreen:
         self.at_work: AtWork | None = None
 
     @classmethod
-    async def connect(
-        cls, hand: HandConnection, browser: DeskBrowser
-    ) -> "WindowsScreen":
+    async def connect(cls, hand: HandConnection, browser: DeskBrowser) -> "DeskScreen":
         size = await hand.ask("size")
         return cls(hand, (size["width"], size["height"]), browser)
 

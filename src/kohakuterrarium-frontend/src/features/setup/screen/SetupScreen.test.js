@@ -263,6 +263,14 @@ describe("SetupScreen", () => {
     expect(sessions.lessons).toHaveBeenLastCalledWith({ demo: false })
   })
 
+  it("offers the lessons no more to who has been through them", async () => {
+    const answered = { ...ownerView().approvals, answered: true }
+    const over = { connected: true, model: "m/x", approvals: answered, lessons_over: true }
+    const screen = await open(ownerView(over))
+    expect(at(screen, "setup-start-ready").exists()).toBe(true)
+    expect(at(screen, "setup-start-tutorial").exists()).toBe(false)
+  })
+
   it("goes back to the tab that asked for a model once the questions are answered", async () => {
     const openTab = vi.spyOn(useTabsStore(), "openTab").mockImplementation(() => {})
     const gem = { kind: "gem", id: "gem" }

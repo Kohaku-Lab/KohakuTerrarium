@@ -138,6 +138,18 @@ A plugin that your package had and has no more stays in the manifest for the con
 name it: `replaced_by: <the plugin to use now>` on its entry. Such a creature starts, the
 user reads what to use, and no list offers the old one.
 
+Under `description_i18n` a `description`, of the package or of one entry, is said in other
+languages; the page and `kt-ui` show the one of the user:
+
+```yaml
+creatures:
+  - name: researcher
+    description: Looks things up and names its sources
+    description_i18n:
+      zh-TW: 查資料並附上來源
+      de: Schlägt nach und nennt Quellen
+```
+
 Python modules resolve by dotted path (`my_pack.tools.my_tool:MyTool`). Configs resolve via `@my-pack/creatures/researcher`.
 
 A creature, of this package or of another one, uses what the manifest lists by its `name`
