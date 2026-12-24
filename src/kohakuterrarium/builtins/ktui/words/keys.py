@@ -597,6 +597,13 @@ WORDS = {
         "초안 지우기, 없으면 즉시 중지. 대기 중 두 번: 나가기",
         "Entwurf leeren, sonst sofort stoppen; zweimal im Leerlauf: beenden",
     ),
+    "leave (in an empty input)": (
+        "離開（輸入框是空的時候）",
+        "离开（输入框是空的时候）",
+        "終了（入力欄が空のとき）",
+        "나가기(입력란이 비어 있을 때)",
+        "beenden (bei leerer Eingabe)",
+    ),
     "these keys (? in an empty input, /keys)": (
         "這份按鍵清單（空的輸入框按 ?，或 /keys）",
         "这份按键列表（空的输入框按 ?，或 /keys）",

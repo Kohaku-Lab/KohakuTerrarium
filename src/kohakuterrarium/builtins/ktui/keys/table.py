@@ -84,7 +84,7 @@ def _when(word: str, test: Callable[[KeyState], bool]) -> Hint:
 
 
 def _empty(s: KeyState) -> bool:
-    return s.typing and not (s.draft or s.picking)
+    return s.empty
 
 
 def _drafting(s: KeyState) -> bool:
@@ -551,6 +551,7 @@ KEYS = (
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
     ),
+    Key("ctrl+d", "leave (in an empty input)", EVERYWHERE, (("ctrl+d", "leave"),)),
     Key(
         "F1",
         "these keys (? in an empty input, /keys)",

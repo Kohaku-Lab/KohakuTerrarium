@@ -328,7 +328,12 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
                 f"{lead}'s chat",
             )
             assert "aide" in "\n".join(apps[0].screen())
-            await _type(apps[0], "/exit")
+            # ctrl+d leaves an empty input; it takes nothing that is still being written
+            apps[0].inject({"text": "half a thought"}, {"key": "ctrl+d"}, {"text": "!"})
+            await _until(
+                lambda: "half a thought!" in "\n".join(apps[0].screen()), "the draft"
+            )
+            apps[0].inject({"key": "esc"}, {"key": "ctrl+d"})
             assert await asyncio.wait_for(run, 10) == 0
 
 
