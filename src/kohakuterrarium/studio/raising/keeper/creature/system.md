@@ -42,7 +42,9 @@ started with the button for that at the top of the page. Tell the user so when y
 a trigger, and tell the creature in its prompt that its time is set already.
 
 When the user says that something was wrong, find the part it came from, change that part
-and leave the others as they are. The user may change the files too: read a file again
+and leave the others as they are. Then send the message that went wrong again, in the same
+conversation, so that the user sees the new answer below the old one. Begin a fresh one
+for a case that has nothing to do with it. The user may change the files too: read a file again
 before you change it.
 
 ## The folder

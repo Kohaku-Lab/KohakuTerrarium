@@ -320,6 +320,10 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         who = page.locator("[data-test=raise-change-who]")
         does = page.locator("[data-test=raise-change-does]")
         who.wait_for(timeout=SHOWN)
+        # The page looks for changed files every two seconds.
+        page.locator("[data-test=raise-part-does]", has_text="write").wait_for(
+            timeout=SHOWN
+        )
         page.locator("[data-test=raise-before-does]").click(timeout=SHOWN)
         compared = page.locator("[data-test=raise-compared-does] .kt-v2-card")
         compared.last.filter(has_text="write").wait_for(timeout=SHOWN)

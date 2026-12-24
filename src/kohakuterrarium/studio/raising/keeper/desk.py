@@ -17,6 +17,12 @@ SECTION = "raising.keeper"
 RESULT_CHARS = 600
 
 
+_IN_USE = (
+    "The creature is answering the user right now, and takes changed files when it is "
+    "done. Try again when it has answered."
+)
+
+
 class KeeperDesk:
     """The way of the keeper to its creature.
 
@@ -91,6 +97,8 @@ class KeeperDesk:
 
     async def say(self, text: str, *, fresh: bool) -> ToolResult:
         """Give the trial one message, and tell what it did and answered."""
+        if (await self._raising.look())["trial"]["busy"]:
+            return ToolResult(error=_IN_USE)
         if fresh:
             await self._raising.start_over("trial")
         creature = await self._raising.open("trial")
@@ -100,10 +108,7 @@ class KeeperDesk:
                 error=f"KT cannot load the changed creature: {trial['fault']}"
             )
         if not trial["current"]:
-            return ToolResult(
-                error="The user is trying the creature right now, so it still has its "
-                "old files. Try again when it has answered."
-            )
+            return ToolResult(error=_IN_USE)
         result = await creature.run(text, raise_on_error=False)
         lines = [f"[{_call(one)}]" for one in result.tool_calls]
         lines.append(result.text.strip() or "(it said nothing)")
