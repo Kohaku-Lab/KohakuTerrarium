@@ -57,6 +57,26 @@ def test_no_traffic_of_the_browser_goes_past_the_proxy():
     }
 
 
+def test_what_the_user_set_reaches_the_browser():
+    options = BrowserOptions.from_mapping(
+        {"headless": False, "viewport": "1024x700", "profile_dir": "/tmp/profile"}
+    )
+    plan = plan_launch(options, PROXY)
+    assert plan.persistent and plan.profile_dir == "/tmp/profile"
+    assert not plan_launch(BrowserOptions(), PROXY).persistent
+    given = plan.launch_kwargs(Candidate("one", executable_path="/x", channel="chrome"))
+    assert (given["executable_path"], given["channel"]) == ("/x", "chrome")
+    # Ctrl+C belongs to KT, which closes the browser itself.
+    assert given["headless"] is given["handle_sigint"] is False
+    assert given["timeout"] == plan.timeout_s * 1000 > 1000
+    assert plan.context_kwargs() == {
+        "viewport": {"width": 1024, "height": 700},
+        "device_scale_factor": 1.0,
+        "accept_downloads": True,
+        "service_workers": "allow",
+    }
+
+
 async def test_only_a_windows_loop_without_subprocesses_is_refused():
     check_event_loop()
     selector = asyncio.SelectorEventLoop()

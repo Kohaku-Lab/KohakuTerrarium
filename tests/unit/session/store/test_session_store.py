@@ -323,6 +323,26 @@ def test_lists_runs_and_finds_exact_job_id(store):
     assert store.find_subagent_run("missing", parent="p") is None
 
 
+def test_what_was_never_saved_is_absent(store):
+    assert store.load_job("j") is None
+    assert store.load_subagent_meta("p", "explore", 0) is None
+    assert store.load_subagent_conversation("p", "explore", 0) is None
+
+
+def test_a_run_is_told_only_with_its_conversation(store):
+    """Whoever reads the metadata of a run in another process reads both."""
+    written = []
+
+    class Noted(type(store.subagents)):
+        def __setitem__(self, key, value):
+            written.append(key)
+            super().__setitem__(key, value)
+
+    store.subagents.__class__ = Noted
+    store.save_subagent("p", "explore", 0, {"task": "t"}, conv_json="[]")
+    assert written == ["p:explore:0:conversation", "p:explore:0:meta"]
+
+
 def test_an_unreadable_row_costs_only_itself(store, open_store, damage):
     _say(store, "bad", "good")
     for text in ("bad", "good"):

@@ -16,6 +16,8 @@ from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
 from kohakuterrarium.testing.external import ScriptedExternalCreature
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits, under
 
 from tests.unit._fakes.package_backend import (
     install_harness_package,
@@ -69,6 +71,10 @@ async def test_a_bound_model_builds_its_class_and_never_a_provider(kt_home):
     assert type(chosen) is ScriptedExternalCreature
     plain = Agent(AgentConfig(name="a"), llm=ScriptedLLM(["x"]), **silent())
     assert type(plain) is Agent
+    with pytest.raises(ExternalBackendBindingError, match="not a model of a backend"):
+        ScriptedExternalCreature(
+            AgentConfig(name="a", llm_profile="fakeh/h-2"), **silent()
+        )
 
 
 @pytest.mark.parametrize(
@@ -87,6 +93,16 @@ def test_a_lenient_build_with_a_broken_binding_keeps_the_history_reachable(kt_ho
         agent = Agent(AgentConfig(name="a"), llm="fakeh/h-1", strict=False, **silent())
     assert type(agent) is Agent and isinstance(agent.llm, DeferredLLMProvider)
     assert "runs its own creature" in agent.llm.reason
+
+
+def test_an_account_that_may_not_run_commands_gets_no_harness(kt_home):
+    install_harness_package(kt_home)
+    bound = AgentConfig(name="a", llm_profile="fakeh/h-1")
+    with under(Limits(FolderScope)):
+        with pytest.raises(ExternalBackendBindingError, match="runs commands"):
+            Agent(bound, **silent())
+        with real_llm_providers():
+            assert type(Agent(bound, strict=False, **silent())) is Agent
 
 
 @pytest.mark.parametrize(
