@@ -470,6 +470,17 @@ Same fields as `add`, pre-filled from the current entry.
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+What a creature does [while the service of a provider does not
+answer](configuration.md#while-a-service-does-not-answer). Without a name it lists the
+providers you can use, with a name alone that provider. `--tries 0` has no end, `default` brings
+the defaults back. A change holds from the next fault on, for running creatures too.
+
 #### `kt config provider delete`
 
 ```

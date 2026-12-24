@@ -91,6 +91,10 @@ on. A question that you do not answer within 30 minutes closes, and the creature
 decides by itself. Approvals asked in your own sessions stay yours: a Gems neither
 sees nor answers them.
 
+While the service of its model does not answer, a Gems tries again without end, every ten
+minutes after the first tries, unless you switched waiting off for that
+[provider](models-and-keys.md#when-the-model-does-not-answer).
+
 Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
 in its prompt, not a lock.
 

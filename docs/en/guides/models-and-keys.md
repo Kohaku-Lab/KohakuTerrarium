@@ -22,6 +22,7 @@ is already there.
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
 | Delete a provider; each place asks whether its presets go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
+| Choose what happens [when a service does not answer](#when-the-model-does-not-answer) | Settings → **Providers** | | `kt config provider outage` |
 | Save a model as a preset | Settings → **Models** | `ctrl+k` → **Your models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → the preset → **Set as default** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
@@ -60,6 +61,15 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
 - **No model set.** Choose a default model, or start with `--llm`.
 - **The provider refuses the key.** Enter it again and send the message again: an open session uses
   the new key and keeps its conversation.
+- **The service is down, overloaded or out of reach.** The creature waits and goes on by itself:
+  after 30 seconds, then 1, 2, 5 and every 10 minutes, up to 20 times. A line at the end of the
+  chat says when it asks again, with **Try now** and **Stop trying** (`alt+t` and `alt+x` in ktui).
+  A message of yours goes at once. A sub-agent waits in the same way. When it has given up,
+  **Continue** goes on from there. Whether it waits, how often and how soon is set per provider
+  under **When a service does not answer** in Settings → **Providers**, or with
+  `kt config provider outage`; for one creature in
+  [its config](../reference/configuration.md#while-a-service-does-not-answer).
+- **No credit or quota left.** Nothing is tried again, unless the provider says when it returns.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real
   request, which the provider charges.
 

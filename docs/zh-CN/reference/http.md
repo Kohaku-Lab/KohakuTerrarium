@@ -554,6 +554,10 @@ job 不存在时返回 404。
 让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的回合时为 `false`。
 
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
+
+结束生物对模型服务的等待。Body `{"stop": bool}`：`false`（默认）立刻再问一次，`true` 不再尝试。Response：`{"waited": bool}`，没有在等时为 `false`。等待期间，生物的 `turn` 带有 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、总共几次（0：没有上限），以及在等的子代理，没有则为空字符串。聊天 socket 以 `service_outage` frame 发送同样的内容，等待结束时为 `null`。
+
 ## Gems
 
 调用者账号的 [Gems](../guides/gems.md)。开启账号时，未登录得到 401。
@@ -882,6 +886,13 @@ Response：`{"status": "removed", "provider"}`。
 
 - Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`)。
 - Response：`{"status": "saved", "name"}`。
+
+#### `PUT /api/settings/backends/{name}/outage`
+
+修改供应商的[服务没有响应时](configuration.md#服务没有响应时)怎么做。Admin。
+
+- Body：`enabled`、`tries`（0 表示没有上限）、`first_wait`（秒）中的任何几项；`{}` 回到默认值。
+- Response：`{"name", "outage": {"enabled", "tries", "first_wait"}}`。`GET /api/settings/backends` 的每一行都有同样的 `outage`。
 
 #### `DELETE /api/settings/backends/{name}`
 

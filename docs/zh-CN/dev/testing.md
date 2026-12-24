@@ -171,6 +171,7 @@ llm = ScriptedLLM([
 - `match: str | None`：设置后，只有最后一条用户消息中包含
   该子串时才会使用这条。
 - `delay_per_chunk: float`：每个 chunk 之间等待多久。
+- `breaks: bool`：说完这段回答后连接中断。
 - `chunk_size: int`：每次 yield 多少个字符，默认 10。
 
 运行结束后，常看的字段有：
