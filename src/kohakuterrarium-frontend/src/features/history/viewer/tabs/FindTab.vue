@@ -53,7 +53,9 @@
             </div>
             <SaidHere class="kt-text-body text-warm-700 dark:text-warm-300 line-clamp-3" :text="partOf(r.content)" :search="asked" />
           </button>
-          <button v-if="inChat(r) && r.round != null" type="button" class="kt-tap-around absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded border-0 bg-transparent kt-text-body text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('sessionViewer.find.trace')" :aria-label="t('sessionViewer.find.trace')" data-test="find-trace" @click="openTurn(r)"><span class="i-carbon-chart-line" /></button>
+          <span v-if="inChat(r) && r.round != null" class="absolute top-1 right-1"
+            ><button type="button" class="kt-tap-around w-6 h-6 flex items-center justify-center rounded border-0 bg-transparent kt-text-body text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('sessionViewer.find.trace')" :aria-label="t('sessionViewer.find.trace')" data-test="find-trace" @click="openTurn(r)"><span class="i-carbon-chart-line" /></button
+          ></span>
         </div>
       </div>
     </div>
