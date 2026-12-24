@@ -52,6 +52,7 @@ from kohakuterrarium.terrarium.drive.snapshot.saved import (
 from kohakuterrarium.terrarium.drive.store.migration import (
     _migrate_same_file_drives,
     _parse_schema_version,
+    alone_while_made,
     drive_sidecar_family,
     drive_sidecar_path,
 )
@@ -463,6 +464,10 @@ class SqliteDriveRepository(BaseDriveRepository):
         if self._read_only:
             self._open_conn_readonly()
             return
+        with alone_while_made(self._path):
+            self._open_conn_writable()
+
+    def _open_conn_writable(self) -> None:
         hold = FileHold(self._path)
         conn = sqlite3.connect(
             self._path, check_same_thread=False, isolation_level=None
@@ -473,7 +478,6 @@ class SqliteDriveRepository(BaseDriveRepository):
         self._validate_existing_schema(conn)
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(DRIVE_SCHEMA)
-        # A merge or split opens a graph's store beside its own repository.
         conn.execute(
             "INSERT OR IGNORE INTO drive_meta(key, value) VALUES('schema_version', ?)",
             (str(DRIVE_SCHEMA_VERSION),),
