@@ -106,7 +106,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | Key | Does |
 | --- | --- |
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
-| `n`, `a` | A new channel, a new creature. |
+| `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
 | `m`, `t` | The creature's model; stop it or start it again. |
 | `e` | Change the channel, or how many creatures this one may spawn. |
 | `x` | Remove the creature or the channel. |

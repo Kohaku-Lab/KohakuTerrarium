@@ -2008,8 +2008,10 @@ class TestKtuiWorkflow:
             app.inject({"key": "n"})
             await says("enter create")
             app.inject({"text": "sum"}, {"key": "enter"})
-            await says("other is not on #sum.")
-            assert "sum" in graph.channels
+            await says("other sends to and listens to #sum.")
+            everybody = set(graph.creature_ids)
+            for edges in (graph.send_edges, graph.listen_edges):
+                assert {cid for cid in edges if "sum" in edges[cid]} == everybody
             for _ in range(3):
                 app.inject({"key": "u"})
             await _until(
@@ -2485,10 +2487,11 @@ class TestKtuiWorkflow:
         app.inject({"key": "n"})
         await _until(lambda: "enter create" in screen(), "the field for a name")
         app.inject({"text": "ops"}, {"key": "enter"})
-        await _until(lambda: "alice is not on #ops." in screen(), "the new channel")
-        app.inject({"key": "s"})
-        await _until(lambda: "ops" in wired()[0], "alice sends in the server")
-        assert "ops" not in wired()[1]
+        both = "alice sends to and listens to #ops."
+        await _until(lambda: both in screen(), "the new channel, everybody on it")
+        app.inject({"key": "l"})
+        await _until(lambda: "ops" not in wired()[1], "alice is deaf in the server")
+        assert "ops" in wired()[0]
         await _until(lambda: "alice sends to #ops" in screen(), "and here")
         redrawn.clear()
         await session.drop()
@@ -2504,7 +2507,9 @@ class TestKtuiWorkflow:
         assert growth(engine.get_creature(cid)) == Growth(True, None, 5, 5, 0.25)
         await _until(lambda: "at most 5 below each" in screen(), "the limits there")
         app.inject({"key": "u"})
-        await _until(lambda: "ops" not in wired()[0], "undone in the server")
+        await _until(lambda: "ops" in wired()[1], "undone in the server")
+        app.inject({"key": "u"})
+        await _until(lambda: "ops" not in wired()[0], "the channel taken back")
         await _invite_an_outside_agent(shell, app, url)
         app.inject({"key": "alt+1"})
         await _until(lambda: "back again" in screen(), "the conversation")
