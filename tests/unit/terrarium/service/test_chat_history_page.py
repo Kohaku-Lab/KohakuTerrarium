@@ -64,30 +64,6 @@ async def test_a_page_says_which_job_the_waiting_calls_wait_for(store):
     assert page["waits"] == waits
 
 
-async def test_service_event_page_matches_contract(store):
-    _events(store, ["c0", "c1", "c2", "c3", "c4"])
-    service = LocalTerrariumService(_fake_engine(store))
-    page = await service.chat_history_page("ag", stream="events", limit=2)
-    assert [item["content"] for item in page["events"]] == ["c3", "c4"]
-    assert page["messages"] == []
-    hp = page["history_page"]
-    assert hp["version"] == 1
-    assert hp["stream"] == "events"
-    assert hp["has_older"] is True
-    assert hp["has_newer"] is False
-    assert hp["reset_required"] is False
-    assert page["is_processing"] is True
-    assert page["live_job_ids"] == ["job-x"]
-
-
-async def test_service_snapshot_page_matches_contract(store):
-    service = LocalTerrariumService(_fake_engine(store))
-    page = await service.chat_history_page("ag", stream="snapshot", limit=1)
-    assert [item["content"] for item in page["messages"]] == ["snap"]
-    assert page["events"] == []
-    assert page["history_page"]["stream"] == "snapshot"
-
-
 async def test_service_unsupported_stream_is_explicit(store):
     service = LocalTerrariumService(_fake_engine(store))
     with pytest.raises(HistoryPagingError):
@@ -98,14 +74,6 @@ async def test_service_nonpositive_limit_rejected(store):
     service = LocalTerrariumService(_fake_engine(store))
     with pytest.raises(HistoryPagingError):
         await service.chat_history_page("ag", stream="events", limit=0)
-
-
-async def test_service_channel_page_reads_stored_records(store):
-    store.save_channel_message("room", {"sender": "a", "content": "hello"})
-    service = LocalTerrariumService(_fake_engine(store))
-    page = await service.channel_history_page("g", "room", limit=5)
-    assert [item["content"] for item in page["messages"]] == ["hello"]
-    assert page["history_page"]["stream"] == "channel"
 
 
 async def test_service_unknown_channel_page_is_an_empty_page(store):

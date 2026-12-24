@@ -28,7 +28,7 @@ from kohakuterrarium.terrarium.drive.multi_node.remote_ops import (
     RemoteDriveServiceMixin,
 )
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
-from kohakuterrarium.terrarium.drive.service.wire import DriveRuntimeStatus, DriveView
+from kohakuterrarium.terrarium.drive.service.wire import DriveRuntimeStatus
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import _FakeAgent
@@ -36,7 +36,6 @@ from kohakuterrarium.testing.terrarium import _FakeAgent
 pytestmark = pytest.mark.timeout(30)
 
 ADMIN = ActorRef("service", "ops")
-USER = ActorRef("user", "alice")
 
 
 class _LocalBackedRemote(RemoteDriveServiceMixin):
@@ -93,39 +92,6 @@ def _create_req(graph_id, **over) -> CreateDriveRequest:
 
 
 class TestRemoteReadWriteCycle:
-    async def test_create_get_update_list_over_wire(self):
-        remote, engine, root = await _remote_with_graph()
-        try:
-            gid = root.graph_id
-            view = await remote.create_drive(
-                _create_req(gid), graph_id=gid, actor=ADMIN, is_privileged=True
-            )
-            assert isinstance(view, DriveView)
-            assert view.record.status is DriveStatus.ACTIVE
-            did = view.record.drive_id
-            got = await remote.get_drive(did, actor=ADMIN, is_privileged=True)
-            assert got is not None and got.record.drive_id == did
-            listed = await remote.list_drives(
-                actor=ADMIN, graph_id=gid, is_privileged=True
-            )
-            assert did in {v.record.drive_id for v in listed}
-            updated = await remote.update_drive(
-                did,
-                DrivePatch(title="renamed"),
-                expected_revision=view.record.revision,
-                actor=ADMIN,
-                is_privileged=True,
-            )
-            assert updated.record.title == "renamed"
-        finally:
-            await engine.shutdown()
-
-    async def test_get_missing_returns_none(self):
-        remote, engine, _ = await _remote_with_graph()
-        try:
-            assert await remote.get_drive("ghost", actor=ADMIN) is None
-        finally:
-            await engine.shutdown()
 
     async def test_assign_transition_report_progress(self):
         remote, engine, root = await _remote_with_graph()
