@@ -195,5 +195,3 @@ def test_emit_forwards_the_target_user():
     plugin.ui_emit("x", 1, user_id=7)
     plugin.ui_emit("x", 1)
     assert seen == [7, None]
-
-
