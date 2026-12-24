@@ -8,13 +8,14 @@ import asyncio
 import os
 import shutil
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import error_text
+from kohakuterrarium.errors import ConflictError, error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.protocols import LabRegistrar
@@ -126,6 +127,8 @@ class TerrariumSessionAdapter:
         self._resume_tokens: dict[str, tuple[str, str, float]] = {}
         # Resume token → job, while the job runs.
         self._resuming: dict[str, str] = {}
+        # The session ids that are being adopted.
+        self._adopting: set[str] = set()
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info("lab adapter registered", namespace=self.NAMESPACE)
 
@@ -567,6 +570,20 @@ class TerrariumSessionAdapter:
             self._resuming[resume_token] = job.job_id
         return {"job": job.snapshot()}
 
+    @contextmanager
+    def _only_one(self, graph_id: str | None) -> Iterator[None]:
+        """Refuse a session that runs here already: a second copy would part from it."""
+        if graph_id is None:
+            yield
+            return
+        if graph_id in self._engine._topology.graphs or graph_id in self._adopting:
+            raise ConflictError(f"Session {graph_id} runs on this machine already")
+        self._adopting.add(graph_id)
+        try:
+            yield
+        finally:
+            self._adopting.discard(graph_id)
+
     async def _adopt(self, local: Path, body: dict[str, Any]) -> dict[str, Any]:
         """Run the session of ``local`` here, as ``body`` asks for it."""
         if self._prepare_model is not None:
@@ -576,7 +593,10 @@ class TerrariumSessionAdapter:
             await self._prepare_compactions()
         ids = self._engine._recipe_identities
         try:
-            with ids.avoiding(body.get("taken_ids", [])):
+            with (
+                self._only_one(body.get("graph_id")),
+                ids.avoiding(body.get("taken_ids", [])),
+            ):
                 sid = await self._engine.adopt_session(
                     local,
                     pwd=body.get("pwd_override"),

@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.machines import MACHINE_KEYS, TEAM_KEY, given_to
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.held import check_in_use
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
@@ -70,8 +71,10 @@ def persist_remote_workspace_meta(
 ) -> RemoteMirrorSnapshot:
     """Publish worker workspace/lifecycle state to its controller mirror.
 
-    ``ends`` counts the events the session had when it was sent to the worker.
+    ``ends`` counts the events the session had when it was sent to the worker. Raises
+    :class:`SessionLockedError` when the session was opened elsewhere since then.
     """
+    check_in_use(path)
     updates = {
         key: worker_meta[key]
         for key in (
