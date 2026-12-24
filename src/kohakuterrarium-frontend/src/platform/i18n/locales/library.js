@@ -32,6 +32,7 @@ export default {
     "library.refreshed": "Marketplace refreshed {time}",
     "library.empty.browse": "No marketplace matches",
     "library.empty.installed": "No installed packages match",
+    "library.empty.none": "No packages installed yet",
     "library.empty.load":
       "Click refresh to load the marketplace, or use Install from source for a git URL or local path.",
     "library.empty.otherTag": "Try a different search term or clear the tag filter.",
@@ -160,6 +161,7 @@ export default {
     "library.refreshed": "市集重新整理於 {time}",
     "library.empty.browse": "市集沒有符合的套件",
     "library.empty.installed": "沒有符合的已安裝套件",
+    "library.empty.none": "還沒有安裝套件",
     "library.empty.load": "按重新整理載入市集，或用「從來源安裝」填入 git 網址或本機路徑。",
     "library.empty.otherTag": "換個搜尋字詞，或清除標籤篩選。",
     "library.empty.first": "到市集挑選並按安裝，或用「從來源安裝」填入 git 網址或本機路徑。",
@@ -283,6 +285,7 @@ export default {
     "library.refreshed": "市场刷新于 {time}",
     "library.empty.browse": "市场没有匹配的包",
     "library.empty.installed": "没有匹配的已安装包",
+    "library.empty.none": "还没有安装包",
     "library.empty.load": "点击刷新加载市场，或用“从来源安装”填入 git 网址或本地路径。",
     "library.empty.otherTag": "换个搜索词，或清除标签筛选。",
     "library.empty.first": "到市场挑选并点击安装，或用“从来源安装”填入 git 网址或本地路径。",
@@ -406,6 +409,7 @@ export default {
     "library.refreshed": "マーケットプレイスの再読み込み：{time}",
     "library.empty.browse": "マーケットプレイスに該当なし",
     "library.empty.installed": "該当するインストール済みパッケージなし",
+    "library.empty.none": "インストール済みのパッケージはまだありません",
     "library.empty.load":
       "「再読み込み」を押してマーケットプレイスを読み込むか、「ソースからインストール」で git の URL やローカルパスを指定してください。",
     "library.empty.otherTag": "別の言葉で検索するか、タグの絞り込みを解除してください。",
@@ -535,6 +539,7 @@ export default {
     "library.refreshed": "마켓플레이스 새로고침: {time}",
     "library.empty.browse": "마켓플레이스에 일치하는 것이 없음",
     "library.empty.installed": "일치하는 설치된 패키지 없음",
+    "library.empty.none": "설치된 패키지가 아직 없음",
     "library.empty.load":
       "새로고침을 눌러 마켓플레이스를 불러오거나, ‘소스에서 설치’로 git URL이나 로컬 경로를 넣으세요.",
     "library.empty.otherTag": "다른 검색어를 쓰거나 태그 필터를 지워 보세요.",
@@ -666,6 +671,7 @@ export default {
     "library.refreshed": "Marktplatz neu geladen: {time}",
     "library.empty.browse": "Nichts Passendes im Marktplatz",
     "library.empty.installed": "Kein installiertes Paket passt",
+    "library.empty.none": "Noch kein Paket installiert",
     "library.empty.load":
       "Mit „Neu laden“ den Marktplatz laden oder über „Aus Quelle installieren“ eine git-URL oder einen lokalen Pfad angeben.",
     "library.empty.otherTag": "Einen anderen Suchbegriff versuchen oder den Tag-Filter löschen.",

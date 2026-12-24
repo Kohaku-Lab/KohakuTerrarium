@@ -237,7 +237,10 @@ const currentList = computed(() => {
   })
 })
 
-const emptyTitle = computed(() => (activeTab.value === "browse" ? t("library.empty.browse") : t("library.empty.installed")))
+const emptyTitle = computed(() => {
+  if (activeTab.value === "browse") return t("library.empty.browse")
+  return t(installed.value.length ? "library.empty.installed" : "library.empty.none")
+})
 const emptyHint = computed(() => {
   if (activeTab.value === "browse") {
     if (marketplace.packages.length === 0) return t("library.empty.load")
