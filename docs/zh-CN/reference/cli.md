@@ -712,7 +712,7 @@ kt web [flags]
 
 ### `kt app`
 
-跑原生桌面版本 (需要 pywebview)。
+在桌面窗口里打开 KT（需要 pywebview：`pip install "kohakuterrarium[desktop]"`）。
 
 ```
 kt app [--port 8001] [--log-level ...]

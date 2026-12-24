@@ -801,6 +801,7 @@ export default {
   "studio.frame.discard": "放弃",
   "studio.frame.back": "返回",
   "studio.frame.unsaved": "未保存",
+  "studio.frame.notSaved": "还没有保存，你的修改都还在：{reason}",
 
   "studio.common.loading": "加载中…",
   "studio.common.error": "错误",

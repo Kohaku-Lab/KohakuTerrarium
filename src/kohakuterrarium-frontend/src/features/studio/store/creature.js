@@ -25,6 +25,11 @@ function cloneJSON(obj) {
   return obj == null ? obj : JSON.parse(JSON.stringify(obj))
 }
 
+/** What a save writes of a draft. */
+function contentOf({ config, prompts }) {
+  return { config, prompts: prompts || {} }
+}
+
 function equalDeep(a, b) {
   return JSON.stringify(a) === JSON.stringify(b)
 }
@@ -83,6 +88,8 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref(null)
+  /** Why the last save failed; the draft is still there. */
+  const refusal = ref(null)
   const validationErrors = ref([])
   const validationWarnings = ref([])
 
@@ -205,6 +212,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     name.value = creatureName
     loading.value = true
     error.value = null
+    refusal.value = null
     validationErrors.value = []
     validationWarnings.value = []
     try {
@@ -230,6 +238,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     draft.value = null
     name.value = ""
     error.value = null
+    refusal.value = null
     validationErrors.value = []
     validationWarnings.value = []
   }
@@ -423,28 +432,33 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
   async function save() {
     if (!draft.value || !name.value) return { ok: false, errors: [] }
     saving.value = true
-    error.value = null
+    refusal.value = null
     validationErrors.value = []
     validationWarnings.value = []
+    const [of, folder] = [name.value, saved.value?.path]
+    const elsewhere = () => name.value !== of || saved.value?.path !== folder
+    const sent = cloneJSON(contentOf(draft.value))
     try {
-      const res = await validateAPI.creature(draft.value.config)
+      const res = await validateAPI.creature(sent.config)
+      if (elsewhere()) return { ok: false, errors: [] }
       validationWarnings.value = res?.warnings || []
       if (!res?.ok) {
         validationErrors.value = res?.errors || []
         return { ok: false, errors: validationErrors.value }
       }
-      const fresh = withNamedEntries(
-        await creatureAPI.save(name.value, {
-          config: draft.value.config,
-          prompts: draft.value.prompts || {},
-        }),
-      )
+      const fresh = withNamedEntries(await creatureAPI.save(of, sent))
+      if (elsewhere()) return { ok: true }
+      const typed = !equalDeep(sent, contentOf(draft.value))
       saved.value = fresh
-      draft.value = cloneJSON(fresh)
-      clearLocalDraft()
+      // Edited during the save: those edits stay, unsaved.
+      if (typed) schedulePersist()
+      else {
+        draft.value = cloneJSON(fresh)
+        clearLocalDraft()
+      }
       return { ok: true }
     } catch (e) {
-      error.value = e
+      if (!elsewhere()) refusal.value = e
       return { ok: false, error: e }
     } finally {
       saving.value = false
@@ -455,6 +469,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     if (!saved.value) return
     draft.value = cloneJSON(saved.value)
     clearLocalDraft()
+    refusal.value = null
     validationErrors.value = []
     validationWarnings.value = []
   }
@@ -465,6 +480,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     loading,
     saving,
     error,
+    refusal,
     validationErrors,
     validationWarnings,
     saved,

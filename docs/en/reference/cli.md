@@ -819,7 +819,7 @@ kt web [flags]
 
 ### `kt app`
 
-Run the native desktop build (requires pywebview).
+Open KT in a desktop window (needs pywebview: `pip install "kohakuterrarium[desktop]"`).
 
 ```
 kt app [--port 8001] [--log-level ...]
