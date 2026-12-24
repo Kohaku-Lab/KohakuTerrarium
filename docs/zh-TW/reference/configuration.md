@@ -67,7 +67,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `skills` | list[str] | `[]` | 否 | 要打開的套件 skill。套件的 skill 沒列在這裡就是停用；`"*"` 打開找到的所有套件 skill。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | system prompt 裡 skill 索引的位元組上限。 |
 | `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 這隻生物對內建框架提示文字的覆寫。 |
-| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自動得到的工具：目前 backend 的提供者原生工具與 MCP meta-tool。 |
+| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自動得到的工具：目前 backend 的供應商原生工具與 MCP meta-tool。 |
 | `max_iterations` | int \| null | `null` | 否 | 父控制器與繼承它的子代理共用的次數預算。 |
 
 ### Controller 區塊
@@ -215,7 +215,7 @@ controller:
 
 因位元組大小被拒絕的請求（任何 HTTP 413，包括代理的 HTML 頁面；「payload too large」、「request_too_large」、「message too big」）會先把學到的上限降到被拒絕大小的 3/4，把圖片壓縮到它以下再重試；只要請求還在變小，最多三次。學到的上限之後適用於這個 provider、它的子代理與它的其他模型的每個請求，即使 `request_max_bytes: 0`。
 
-之後仍被拒絕，或因內容被拒絕（無效、不支援或過多的圖片，超過長度的欄位）的請求，會在有任何輸出之前移除被拒絕的內容再重試：先是最新一則帶圖片的訊息裡的圖片，再來是所有圖片，最後是最新一輪工具。移除處放入一則附有提供者錯誤的註記，存下的對話也做同樣的修改，所以之後的回合不會再送出它。經過這一切仍因大小被拒絕時，退到上下文壓縮。
+之後仍被拒絕，或因內容被拒絕（無效、不支援或過多的圖片，超過長度的欄位）的請求，會在有任何輸出之前移除被拒絕的內容再重試：先是最新一則帶圖片的訊息裡的圖片，再來是所有圖片，最後是最新一輪工具。移除處放入一則附有供應商錯誤的註記，存下的對話也做同樣的修改，所以之後的回合不會再送出它。經過這一切仍因大小被拒絕時，退到上下文壓縮。
 
 OpenAI 與 Codex 的 provider 逾時預設是 **300 秒**，或傳給 provider Python 建構式的 `timeout`。在這裡設定 `open_timeout` 或 `ping_timeout` 只覆寫對應的連線期限。這些是連線與心跳的設定，不是完成生成的期限：有回應的 WebSocket 可以繼續生成更久；上游的生成期限仍然適用。
 
@@ -296,7 +296,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 - `trigger`：把一個通用 trigger 類別暴露成 LLM 可呼叫的 setup 工具。`name` 必須與 trigger 的 `setup_tool_name` 相符。出廠 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
 - `custom` / `package`：從 `module` + `class` 載入類別。
 
-提供者原生工具依目前 backend 的 `provider_native_tools` 宣告自動加入。生物不需要在 `tools:` 列出這種工具，除非要覆寫它的選項。內建的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
+供應商原生工具依目前 backend 的 `provider_native_tools` 宣告自動加入。生物不需要在 `tools:` 列出這種工具，除非要覆寫它的選項。內建的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
 
 簡寫：
 
@@ -957,14 +957,14 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 直連的 Anthropic provider 在串流與非串流請求之前都會準備內嵌圖片，包括工具結果裡的圖片。支援的靜態圖片會縮到 2000×2000 像素以內，並朝每張 512,000 位元組壓縮。完整的 JSON 請求超過 28 MB 時，provider 會降低每張圖片的目標，但保留每個圖片區塊。準備好的副本會快取；來源檔案與存下的對話不變。
 
-壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成提供者的大小錯誤。
+壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成供應商的大小錯誤。
 
 若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `bootstrap/llm.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
 
 自訂 backend 還可以宣告：
 
-- `provider_name`：檢查提供者原生工具是否支援這個 backend 時使用的身分。
-- `provider_native_tools`：要自動加入使用這個 backend 的生物的內建提供者原生工具。
+- `provider_name`：檢查供應商原生工具是否支援這個 backend 時使用的身分。
+- `provider_native_tools`：要自動加入使用這個 backend 的生物的內建供應商原生工具。
 
 所有附帶的 preset 請看 [builtins.md：LLM presets](builtins.md#llm-presets)；每個 preset 的 group 與 option 目錄見 [builtins.md：Variation groups](builtins.md#variation-groups)；在 controller config 裡怎麼選特定 variation 見 [Variation selector](#variation-selector)。
 

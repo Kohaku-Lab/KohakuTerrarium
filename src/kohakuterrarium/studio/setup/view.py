@@ -23,6 +23,7 @@ def build(
     creature = start.creature(state)
     folder = start.start_folder(here)
     host = platform.node() or "localhost"
+    connected = readiness.connected(state)
     practiced = start.practice_folder()
     practice = folder == practiced
     ask = "ask" if approvals.asks() else "free"
@@ -31,7 +32,7 @@ def build(
         "language": language(lang),
         "host_name": host,
         "needed": readiness.needed(state),
-        "connected": readiness.connected(state),
+        "connected": connected,
         "fresh": state.begun and not (state.first_answer or state.dismissed),
         "step": _step(state),
         "model": model,
@@ -57,7 +58,9 @@ def build(
         },
         "texts": {
             "title": message("view.title", lang),
-            "intro": message("view.intro", lang),
+            "intro": message(
+                "view.intro.connected" if connected else "view.intro", lang
+            ),
             "host": message("view.host", lang, host=host),
             "found": message("view.found", lang),
             "other": message(

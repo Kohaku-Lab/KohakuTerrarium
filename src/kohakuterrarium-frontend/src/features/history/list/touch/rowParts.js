@@ -3,7 +3,6 @@
 import { groupByProject, whenLabel } from "@/features/history/list/historyRows"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 
-const HOST = "_host"
 const DAY_MS = 86400000
 
 /** The moment a list sorted by `sort` goes by. */
@@ -57,16 +56,6 @@ export function projectSections(rows, sort, t, size, now = new Date()) {
     }
   }
   return sections
-}
-
-/** The machine a session is on or last ran on, all of a team; "" for the computer of the server. */
-export function machineOf(row) {
-  if (row.parts?.length) {
-    const nodes = row.parts.map((part) => part.node_id)
-    return nodes.filter((one) => one && one !== HOST).join(", ")
-  }
-  const node = row.live?.node_id || row.node
-  return node === HOST ? "" : node
 }
 
 function creatureStatus({ turn, paused }) {

@@ -14,7 +14,6 @@ from typing import Any, Literal
 from urllib.parse import unquote
 
 from kohakuterrarium.session.machines import MIRROR_FOLDER
-from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.artifact_use import (
@@ -23,6 +22,7 @@ from kohakuterrarium.studio.persistence.artifact_use import (
     remove_gone_on,
     session_files_in,
 )
+from kohakuterrarium.studio.persistence.known_as import creature_in, known_as
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     resolve_session_path,
@@ -57,7 +57,7 @@ class Leftover:
     name: str
     folders: list[Path]
     files: list[Path] = field(default_factory=list)
-    title: str = ""
+    called: dict[str, str] = field(default_factory=dict)
     maybe_shown: bool = False
 
     def describe(self) -> dict[str, Any]:
@@ -67,7 +67,9 @@ class Leftover:
             "id": self.id,
             "kind": self.kind,
             "name": self.name,
-            "title": self.title,
+            "title": "",
+            "creature": creature_in(self.name),
+            **self.called,
             "files": len(self.files),
             "bytes": sum(stat.st_size for stat in stats),
             "last_changed": max((stat.st_mtime for stat in stats), default=None),
@@ -152,8 +154,11 @@ def _in_folder(folder: Path, prefix: str) -> Iterator[Leftover]:
             yield Leftover(prefix + name, "deleted_session", name, folders, files)
         elif len(folders) > 1 and _went_on_in_newer(endings):
             files = files_gone_on(older, newer)
-            title = _title(resolve_session_path(name, folder, partial=False))
-            yield Leftover(prefix + name, "before_upgrade", name, [older], files, title)
+            path = resolve_session_path(name, folder, partial=False)
+            called = known_as(path) if path is not None else {}
+            yield Leftover(
+                prefix + name, "before_upgrade", name, [older], files, called
+            )
 
 
 def _session_files(folder: Path) -> dict[str, list[str]]:
@@ -198,16 +203,6 @@ def _named_in(path: Path) -> set[str]:
         return {unquote(name) for text in events for name in _SHOWN.findall(text)}
     finally:
         store.close(update_status=False)
-
-
-def _title(path: Path | None) -> str:
-    if path is None:
-        return ""
-    try:
-        return str(read_session_meta(path, keys=("name",)).get("name") or "")
-    except Exception as exc:  # noqa: BLE001 - the row has the session's id too
-        logger.info("a session has no readable title", path=str(path), error=str(exc))
-        return ""
 
 
 def _kind(path: Path) -> str:

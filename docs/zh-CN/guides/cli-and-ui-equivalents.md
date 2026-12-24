@@ -23,14 +23,14 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt config provider list/add/edit/delete` | 设置 → **提供者** | ✅ |
+| `kt config provider list/add/edit/delete` | 设置 → **供应商** | ✅ |
 | `kt config llm list/show/add/edit/delete` | 设置 → **自定义模型** | ✅ |
 | `kt config llm default <name>` | 设置 → 自定义模型 → 预设编辑器 → **设为默认** | ✅ |
 | `kt model list/show/default` | 设置 → **自定义模型**（`config llm *` 的别名） | ✅ |
-| `kt config key list/set` | 设置 → 提供者 → 内联密钥字段 | ✅ |
-| `kt config key delete` | 设置 → 提供者 → 已保存密钥旁的垃圾桶 | ✅ |
-| `kt login codex` | 设置 → 提供者 → Codex 行 → **登录** | ✅ |
-| `kt login <openai/anthropic/...>` | 设置 → 提供者 → 内联密钥字段（这些提供方使用 API 密钥，无 OAuth） | ✅ |
+| `kt config key list/set` | 设置 → 供应商 → 内联密钥字段 | ✅ |
+| `kt config key delete` | 设置 → 供应商 → 已保存密钥旁的垃圾桶 | ✅ |
+| `kt login codex` | 设置 → 供应商 → Codex 行 → **登录** | ✅ |
+| `kt login <openai/anthropic/...>` | 设置 → 供应商 → 内联密钥字段（这些供应商使用 API 密钥，无 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 设置 → **MCP 服务器** | ✅ |
 | `kt config mcp edit` | 设置 → MCP 服务器 → 行 **编辑** 按钮 → 弹窗 | ✅ |
 | `kt config spawn show/set` | 设置 → **生物运行** → 生成生物的空间 | ✅ |
@@ -83,18 +83,18 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | 设置 → **站点**（仅 lab-host 模式可见） | ⚠️（host 进程仍需通过 CLI / `kt service` 启动） |
-| `kt client` / `kt lab-client` | 设置 → 站点 → **启动客户端…** 写出精确命令 | ⚠️（你需将其粘贴到 worker 主机的终端） |
-| 断开 worker | 设置 → 站点 → 行的菜单 → **断开连接** | ✅ |
-| 封锁 worker | 设置 → 站点 → 行的菜单 → **封锁** | ✅ |
-| 解除封锁 worker | 设置 → 站点 → 被封锁 worker 的行 → **解除封锁** | ✅ |
-| 轮换配对令牌 | 设置 → 站点 → **轮换配对令牌** | ✅ |
+| `kt host` / `kt serve start --mode lab-host` | 设置 → **机器**（仅 lab-host 模式可见） | ⚠️（host 进程仍需通过 CLI / `kt service` 启动） |
+| `kt client` / `kt lab-client` | 设置 → 机器 → **启动客户端…** 写出精确命令 | ⚠️（你需将其粘贴到 worker 主机的终端） |
+| 断开 worker | 设置 → 机器 → 行的菜单 → **断开连接** | ✅ |
+| 封锁 worker | 设置 → 机器 → 行的菜单 → **封锁** | ✅ |
+| 解除封锁 worker | 设置 → 机器 → 被封锁 worker 的行 → **解除封锁** | ✅ |
+| 轮换配对令牌 | 设置 → 机器 → **轮换配对令牌** | ✅ |
 
 ## 部署 / 系统服务
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt service install/uninstall/status/edit` | 设置 → **站点**，worker 的开关 | 🔧 其余故意为之：systemd 单元安装需要在服务器上以 root 运行。运维使用 CLI 或 Ansible / Docker。 |
+| `kt service install/uninstall/status/edit` | 设置 → **机器**，worker 的开关 | 🔧 其余故意为之：systemd 单元安装需要在服务器上以 root 运行。运维使用 CLI 或 Ansible / Docker。 |
 
 ## 另见
 

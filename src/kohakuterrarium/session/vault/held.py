@@ -1,6 +1,7 @@
 """Rows of a session file kept in memory while the file cannot be written."""
 
 import threading
+import time
 from collections.abc import Callable, Iterator
 from itertools import islice
 from typing import Any
@@ -42,6 +43,8 @@ class HeldWrites:
         self._closed = False
         # Why rows wait in memory; None while they are written directly.
         self.failure: Exception | None = None
+        # When the first of these rows began to wait (time.time()).
+        self.since: float | None = None
 
     def table(self, raw: Any, *, buffers: bool = False) -> "HeldTable":
         """``raw`` as a table of this file; one that ``buffers`` always waits for a commit."""
@@ -54,6 +57,7 @@ class HeldWrites:
         with self._lock:
             if self.failure is None:
                 logger.warning("Session file cannot be written", error=str(error))
+                self.since = time.time()
             self.failure = error
             self._arm()
         self._told(error)
@@ -98,7 +102,7 @@ class HeldWrites:
                     continue
                 for table in self._tables:
                     table.direct()
-                self.failure = None
+                self.failure = self.since = None
                 self._disarm()
                 return
 

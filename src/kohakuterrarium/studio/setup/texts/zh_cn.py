@@ -139,6 +139,7 @@ TEXTS: dict[str, str] = {
     "action.use_port": "改用端口 {port}",
     "view.title": "接上模型",
     "view.intro": "KT 需要一个会回答的模型，其他都准备好了。",
+    "view.intro.connected": "KT 已经接上模型，要再接其他的也可以。",
     "view.host": "你正在设置 {host} 上的 KT。",
     "view.found": "在这台电脑上找到",
     "view.other": "其他方式",

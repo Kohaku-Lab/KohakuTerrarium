@@ -28,7 +28,7 @@
         <p v-if="progress.agent" class="text-[11px] text-warm-400 font-mono">{{ t("indexBuild.workingOn") }} {{ progress.agent }}</p>
       </div>
 
-      <p v-if="error" class="text-[12px] text-coral">{{ error }}</p>
+      <p v-if="error" class="text-[12px] text-coral-shadow dark:text-coral-light">{{ error }}</p>
       <p v-if="terminal === 'ok'" class="text-[12px] text-iolite">
         {{ t("indexBuild.successMsg", { blocks: indexedBlocks }) }}
       </p>

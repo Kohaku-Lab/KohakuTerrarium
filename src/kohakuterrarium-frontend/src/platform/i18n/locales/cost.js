@@ -20,7 +20,7 @@ export default {
     "cost.unpriced": "有 {n} 個權杖不知道價格",
     "cost.rates": "{model}：每百萬權杖輸入 {input}、快取 {cached}、輸出 {output} 美元",
     "cost.noRates": "{model}：價格未知",
-    "cost.readOn": "價格取自各模型廠商的價目頁，{date} 讀取。",
+    "cost.readOn": "價格取自各模型供應商的價目頁，{date} 讀取。",
   },
   "zh-CN": {
     "cost.subscription": "包含在订阅里",
@@ -31,7 +31,7 @@ export default {
     "cost.unpriced": "有 {n} 个令牌不知道价格",
     "cost.rates": "{model}：每百万令牌输入 {input}、缓存 {cached}、输出 {output} 美元",
     "cost.noRates": "{model}：价格未知",
-    "cost.readOn": "价格取自各模型厂商的价目页，{date} 读取。",
+    "cost.readOn": "价格取自各模型供应商的价目页，{date} 读取。",
   },
   ja: {
     "cost.subscription": "サブスクリプションに含まれます",

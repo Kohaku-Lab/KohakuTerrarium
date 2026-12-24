@@ -53,6 +53,36 @@ beforeEach(() => {
   })
 })
 
+it("calls a session by its words, else by its creature and date, never by its id", async () => {
+  server = [
+    row("0/deleted", { name: "deleted_1a2b3c4d", creature: "deleted" }),
+    row("0/none", { name: "graph_1a2b3c4d5e6f", creature: "" }),
+  ]
+  const last_active = "2026-12-20T10:00:00Z"
+  old = [
+    {
+      id: "a",
+      name: "ann_1a2b3c4d",
+      title: "Fix the lamp",
+      creature: "ann",
+      bytes: 1,
+      last_active,
+    },
+    { id: "b", name: "bob_1a2b3c4d", title: "", creature: "bob", bytes: 1, last_active },
+  ]
+  const wrapper = await show()
+  await press(wrapper, "stored-list", 0)
+  await press(wrapper, "stored-list", 1)
+  const rows = wrapper.findAll('[data-test="stored-item"]')
+  const says = [/^deleted · .*1970/, /1970/, /^Fix the lamp/, /^bob · .*2026/]
+  expect(rows).toHaveLength(says.length)
+  rows.forEach((one, at) => {
+    expect(one.text()).toMatch(says[at])
+    expect(one.text() + one.find("button").attributes("aria-label")).not.toContain("1a2b3c4d")
+    expect(one.find("[title]").attributes("title")).toContain("1a2b3c4d")
+  })
+})
+
 const deletable = (wrapper) =>
   wrapper.findAll('[data-test="stored-one"]').map((button) => !button.element.disabled)
 

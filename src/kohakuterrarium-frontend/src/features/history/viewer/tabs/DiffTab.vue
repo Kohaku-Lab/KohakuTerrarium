@@ -15,7 +15,7 @@
 
     <!-- Body -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <div v-if="error" class="card p-4 text-coral text-sm">{{ error }}</div>
+      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light text-sm">{{ error }}</div>
       <div v-else-if="loading" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.diff.loading") }}</div>
       <div v-else-if="!result" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.diff.empty") }}</div>
 
@@ -40,7 +40,7 @@
 
         <!-- B only -->
         <div v-if="result.b_only.length" class="card p-3 flex flex-col gap-2">
-          <div class="text-[11px] uppercase tracking-wider text-coral">
+          <div class="text-[11px] uppercase tracking-wider text-coral-shadow dark:text-coral-light">
             {{ t("sessionViewer.diff.removed") }} <span class="text-warm-400">({{ result.b.session_name }})</span>
           </div>
           <DiffList :rows="result.b_only" tone="remove" />

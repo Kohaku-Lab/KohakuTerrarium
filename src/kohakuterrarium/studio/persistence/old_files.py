@@ -26,6 +26,7 @@ from kohakuterrarium.studio.persistence.artifact_use import (
     files_gone_on,
     remove_gone_on,
 )
+from kohakuterrarium.studio.persistence.known_as import NAMING_KEYS, known_as
 from kohakuterrarium.studio.persistence.store import (
     files_beside,
     held_for_deletion,
@@ -63,7 +64,7 @@ class OldFiles:
         return {
             "id": self.id,
             "name": self.name,
-            "title": str(self.meta.get("name") or ""),
+            **known_as(self.current, self.meta),
             "bytes": sum(map(_size, family)),
             "last_active": str(self.meta.get("last_active") or ""),
         }
@@ -119,7 +120,7 @@ def _look_at(one: OldFiles) -> bool:
     """Set why the files have to stay; False when nothing is known of them."""
     try:
         one.meta = read_session_meta(
-            one.current, keys=(SOURCE_KEY, "name", "last_active")
+            one.current, keys=(SOURCE_KEY, "last_active", *NAMING_KEYS)
         )
     except Exception as exc:  # noqa: BLE001 - one session does not hide the others
         logger.info("session not read", path=str(one.current), error=str(exc))

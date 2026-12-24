@@ -149,6 +149,7 @@ TEXTS: dict[str, str] = {
     # View
     "view.title": "Connect a model",
     "view.intro": "KT needs one model that answers. Everything else is ready.",
+    "view.intro.connected": "KT already has a model. You can connect another one here.",
     "view.host": "You are setting up KT on {host}.",
     "view.found": "Found on this computer",
     "view.other": "Other ways",

@@ -56,7 +56,7 @@ WORDS = {
     ),
     "List models or switch: /model [name]": "列出模型或切換：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
-        "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …"
+        "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 供應商原生工具）。/module enable|disable|set|edit|reset <name> …"
     ),
     "List plugins or toggle enable/disable": "列出外掛或切換啟用／停用",
     "Regenerate the last assistant response with current settings": (
@@ -66,7 +66,7 @@ WORDS = {
         "檢查遺失的歷史圖片並確認替換"
     ),
     "Open the interactive settings overlay (keys, providers, models, MCP)": (
-        "開啟互動式設定面板（金鑰、提供者、模型、MCP）"
+        "開啟互動式設定面板（金鑰、供應商、模型、MCP）"
     ),
     "List / enable / disable / show procedural skills": "列出／啟用／停用／檢視流程性技能",
     "Spawn a new creature from a recipe (privileged focus only)": (
@@ -79,7 +79,7 @@ WORDS = {
         "顯示生物目前生效的系統提示（唯讀）。"
     ),
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
-        "檢視或覆寫本工作階段的提供者原生工具選項（例如 /tool_options <tool> <option>=<value>）"
+        "檢視或覆寫本工作階段的供應商原生工具選項（例如 /tool_options <tool> <option>=<value>）"
     ),
     "List active triggers (read-only).": "列出作用中的觸發器（唯讀）。",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
@@ -304,7 +304,7 @@ WORDS = {
     "Plugins": "外掛",
     "Enabled": "已啟用",
     "Disabled": "已停用",
-    "Native tools": "提供者原生工具",
+    "Native tools": "供應商原生工具",
     "Edit: {commands}": "編輯：{commands}",
     "Turn a tool off / on: {commands}": "停用／啟用工具：{commands}",
     "{n} opt": "{n} 個選項",
@@ -341,13 +341,13 @@ WORDS = {
         "選一個外掛來切換，或用 /plugin enable|disable <name>"
     ),
     "Tip: /module covers plugins + provider-native tools in one surface.": (
-        "提示：/module 可以一起管理外掛與提供者原生工具。"
+        "提示：/module 可以一起管理外掛與供應商原生工具。"
     ),
     "This creature does not expose native_tool_options.": (
         "這個生物沒有提供 native_tool_options。"
     ),
     "Tool {name!r} is not a registered provider-native tool on this creature.": (
-        "{name!r} 不是這個生物的提供者原生工具。"
+        "{name!r} 不是這個生物的供應商原生工具。"
     ),
     "Reset {name} options.": "已重設 {name} 的選項。",
     "Cleared {name} options.": "已清除 {name} 的選項。",
@@ -357,7 +357,7 @@ WORDS = {
     "No registry available.": "這裡沒有工具清單。",
     "(defaults)": "（預設）",
     "No provider-native tools with editable options on this creature.": (
-        "這個生物沒有選項可改的提供者原生工具。"
+        "這個生物沒有選項可改的供應商原生工具。"
     ),
     "Edit with: /tool_options <tool> key=value …  (or --reset)": (
         "修改：/tool_options <tool> key=value …（或 --reset）"

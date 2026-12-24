@@ -2,7 +2,7 @@
   <button type="button" class="min-w-0 h-9 px-2 rounded-lg flex items-center gap-1 text-xs text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="agent ? t('phone.modelFor', { name: agent }) : t('phone.modelTitle')" data-test="phone-model-chip" @click="ctx.openSheet('model', { agent })">
     <span class="i-carbon-chip shrink-0" />
     <span v-if="agent" class="shrink-0 max-w-[6rem] max-[379px]:hidden truncate text-warm-700 dark:text-warm-200">{{ agent }}</span>
-    <span v-if="agent" class="shrink-0 max-[379px]:hidden text-warm-400">·</span>
+    <span v-if="agent" class="shrink-0 max-[379px]:hidden text-warm-500">·</span>
     <span class="min-w-0 truncate font-mono">{{ agent ? bareModelName(model) || t("phone.noModel") : t("phone.pickModel") }}</span>
     <span class="i-carbon-chevron-down shrink-0 text-warm-400" />
   </button>
