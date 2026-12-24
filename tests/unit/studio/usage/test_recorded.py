@@ -92,6 +92,15 @@ def test_only_the_days_asked_for_and_today_alone(tmp_path):
     assert spent([tmp_path], NOW, 60).total().tokens == 1111
 
 
+def test_looking_leaves_no_file_beside_a_session(tmp_path):
+    path = _busy(tmp_path).close()
+    before = {file.name for file in tmp_path.iterdir() if path.stem in file.name}
+    assert spent([tmp_path], NOW).total().tokens
+    assert before == {
+        file.name for file in tmp_path.iterdir() if path.stem in file.name
+    }
+
+
 def test_a_session_of_another_machine_counts(tmp_path):
     alone = _busy(tmp_path).close()
     tokens = spent([tmp_path], NOW).total().tokens
