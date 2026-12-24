@@ -98,6 +98,7 @@ export default {
   "sessions.resumeFailed": "Fortsetzen fehlgeschlagen: {message}",
   "sessions.deleteConfirm": 'Sitzung "{name}" löschen?',
   "sessions.deleted": "Sitzung gelöscht",
+  "sessions.deletedNamed": "Sitzung „{name}“ wurde gelöscht",
   "sessions.deleteFailed": "Löschen fehlgeschlagen: {message}",
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",

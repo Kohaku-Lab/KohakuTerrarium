@@ -3592,6 +3592,7 @@ terrarium:
         monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
         monkeypatch.setattr(ws_changes, "SETTLE_SECONDS", 30.0)
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
+        kinds.append("saved_sessions")
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
             frame = ws.receive_json()
