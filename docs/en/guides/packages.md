@@ -29,7 +29,7 @@ Concept primer: [boundaries](../concepts/boundaries.md). Packages are how the fr
 
 ## The official pack: `kt-biome`
 
-The first package most people install is `kt-biome`, the showcase pack containing `swe`, `reviewer`, `researcher`, `ops`, `creative`, `general`, `root` creatures, terrariums like `swe_team` and `deep_research`, and a handful of plugins.
+The first package most people install is `kt-biome`, the showcase pack containing the creatures `swe`, `researcher` and `general`, the terrariums `swe_team`, `deep_research` and `adaptive_team`, and a handful of plugins and tools.
 
 ```bash
 kt install @kt-biome
@@ -64,9 +64,9 @@ plugins:
     class: MyGuard
 
 io:
-  - name: discord_input
-    module: my_pack.io.discord
-    class: DiscordInput
+  - name: mail_input
+    module: my_pack.io.mail
+    class: MailInput
 
 triggers:
   - name: webhook
@@ -89,8 +89,8 @@ user_commands:
     class: DeployCommand
 
 prompts:
-  - name: git-safety
-    path: prompts/git-safety.md
+  - name: house-rules
+    path: prompts/house-rules.md
 
 framework_hints:
   framework.execution_model: |
@@ -98,6 +98,9 @@ framework_hints:
 
 llm_presets:
   - name: my-custom-model
+    provider: openrouter
+    model: qwen/qwen3-8b
+    max_context: 40960
 
 python_dependencies:
   - httpx>=0.27
@@ -110,14 +113,14 @@ Folder layout:
 my-pack/
   kohaku.yaml
   creatures/researcher/config.yaml
-  terrariums/research_team/config.yaml
-  prompts/git-safety.md
+  terrariums/research_team/terrarium.yaml
+  prompts/house-rules.md
   skills/repo-surgery/SKILL.md
   my_pack/                     # installable python package
     __init__.py
     tools/my_tool.py
     plugins/my_guard.py
-    io/discord.py
+    io/mail.py
     triggers/webhook.py
     commands/handoff.py
     user_commands/deploy.py
@@ -135,12 +138,12 @@ constrained to the versions the running release already ships. Pass
 `--no-deps` to skip them; a failed dependency install raises a
 `PackageError` instead of being downgraded to a warning.
 
-### Newer manifest slots
+### Further manifest slots
 
-Beyond `tools`, `plugins`, and `llm_presets`, packages can now contribute:
+Beyond `tools`, `plugins`, and `llm_presets`, a package can contribute:
 
 - `io:`: package-resolved input/output module classes
-- `chat_apps:`: chat apps through which a Gem is reached ([Custom modules](custom-modules.md#chat-apps), new in 3.0)
+- `chat_apps:`: chat apps through which a Gem is reached ([Custom modules](custom-modules.md#chat-apps))
 - `triggers:`: package-resolved trigger classes
 - `skills:`: procedural skill bundles (`SKILL.md`) discoverable by creatures
 - `commands:`: controller `##name##` commands
@@ -208,7 +211,7 @@ class MyProvider(BaseLLMProvider):
         return [DiscoveredModel(id=row["id"], name=row.get("name", "")) for row in rows]
 
     @classmethod
-    def doctor(cls) -> str:          # optional: shown by `kt doctor`
+    def doctor(cls) -> str:          # optional: shown by `kt doctor --llm my-transport/my-model`
         return "ready"
 ```
 
@@ -317,9 +320,9 @@ loaders: `Agent.build(...)`, `engine.add_creature(...)`,
 `Terrarium.from_recipe(...)`, `compose.agent(...)`,
 `Studio.sessions.start_creature(...)`. A reference to an uninstalled
 package raises `kt.errors.PackageNotInstalledError` (naming the
-package and the `kt install` hint); a malformed reference (bare `@`,
-path traversal outside the package root) raises
-`kt.errors.PackageRefError`.
+package and the `kt install` hint); a path that leaves the package raises
+`kt.errors.PackageRefError`. `@/creatures/x`, without a package name, is
+a creature of your own project, the one Studio edits.
 
 ## Programmatic API: `kohakuterrarium.packages`
 
@@ -469,12 +472,12 @@ tools:
     type: package          # resolved through the `tools:` list in kohaku.yaml
 ```
 
-The same pattern now applies to package-declared I/O and triggers:
+The same goes for I/O and triggers that a package declares:
 
 ```yaml
 input:
   type: package
-  name: discord_input
+  name: mail_input
 
 triggers:
   - type: package
@@ -484,7 +487,7 @@ triggers:
 Prompt fragments are resolved from Jinja includes:
 
 ```md
-{% include "git-safety" %}
+{% include "house-rules" %}
 ```
 
 and controller/user commands are discovered from the package manifest rather
@@ -499,7 +502,7 @@ This lets a creature inside one package reference extensions declared in another
 - **`kt update` refuses with "installed at pinned version".** You asked for that exact version at install time. Run `kt install @my-pack@<newversion>`, or `kt install @my-pack` for the newest.
 - **`kt update` refuses with "local modifications".** Something (often a Studio editor) changed files inside the installed package. Commit or discard them, or reinstall.
 - **`python_dependencies` didn't install.** Confirm `kt install` had permission to install packages in the current environment (use a virtualenv or `pip install --user`). In a launcher-managed install the dependencies go to `runtime/package-deps/<abi>` under the config directory when the interpreter's site-packages is read-only or part of a macOS app; make sure that config directory is writable. A package that needs a different version of a library the release ships fails with a `PackageError` naming the conflict.
-- **Package tool shadows a builtin.** Built-in tools are resolved first. Rename the package tool if you want yours to win.
+- **Package tool shadows a builtin.** An entry without `type: package` is the built-in tool. Add `type: package`, or rename your tool.
 
 ## See also
 
