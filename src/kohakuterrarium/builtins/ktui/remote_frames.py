@@ -124,6 +124,15 @@ class FrameDispatch:
                 if isinstance(frame.get("result"), list):
                     frame["result"] = await self.inline_parts(frame["result"])
                 self._activity(creature, out, frame)
+                running = frame.get("processing")
+                if isinstance(running, bool) and running != agent.processing:
+                    # a turn began or ended while the link came up
+                    agent.processing = running
+                    await (
+                        out.on_processing_start()
+                        if running
+                        else out.on_processing_end()
+                    )
             case "image":
                 meta = dict(frame.get("meta") or {})
                 if frame.get("detail"):

@@ -21,6 +21,8 @@ LogFiles = Callable[[], Iterable[tuple[str, Path]]]
 Send = Callable[[dict[str, Any]], Awaitable[None]]
 
 _DAY = 86400
+# Lines of several threads stand in the file at most this many seconds out of order.
+_SWAPPED_SECONDS = 60
 _FIRST_BYTES = 32_768
 _FIRST_LINES = 200
 _LOOK_SECONDS = 0.25
@@ -52,15 +54,17 @@ def _day_times(stamps: list[str], ends: float) -> list[float]:
     end = datetime.fromtimestamp(ends)
     midnight = end.replace(hour=0, minute=0, second=0, microsecond=0)
     # The file may have been touched right after midnight.
-    after, days = (end - midnight).total_seconds() + 1, 0
+    after, days = int((end - midnight).total_seconds()) + 1, 0
     times: list[float | None] = []
     for stamp in reversed(stamps):
         clock = _clock(stamp)
         if clock is None:
             times.append(None)
             continue
-        if clock > after:
+        if clock > after + _SWAPPED_SECONDS:
             days += 1
+        elif clock > after:
+            clock = after
         after = clock
         times.append(midnight.timestamp() - days * _DAY + clock)
     known = 0.0

@@ -3,7 +3,7 @@
   <p v-else-if="keptLine" class="m-0 mb-1.5 flex items-center gap-2 text-xs text-warm-500" role="status" data-test="kept-as-of"><span class="shrink-0 i-carbon-cloud-offline" />{{ keptLine }}</p>
   <div v-else-if="cutOff" class="kt-tap mb-1.5 flex items-center gap-2 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30 text-xs" role="status" data-test="turn-cut-off">
     <span class="i-carbon-warning-alt text-amber shrink-0" />
-    <span class="min-w-0 text-amber-shadow dark:text-amber-light">{{ t("node.turnCutOff") }}</span>
+    <span class="min-w-0 text-amber-shadow dark:text-amber-light">{{ t("node.goOnAsk") }}</span>
     <button type="button" class="ml-auto shrink-0 px-2.5 py-0.5 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="asking" data-test="turn-go-on" @click="goOn">{{ t("node.goOn") }}</button>
   </div>
 </template>

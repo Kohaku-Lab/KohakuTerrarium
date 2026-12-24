@@ -54,6 +54,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     "Everything that could still be read is here."
                 )
             ]
+        case "cut_off":
+            said = [say("This turn was cut off before it was done.")]
         case "not_saved":
             said = [
                 say(

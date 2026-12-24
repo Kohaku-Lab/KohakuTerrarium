@@ -34,6 +34,7 @@ export function fileNoteText(t, note) {
   if (note.kind === "damaged") {
     return t(note.from_old ? "chat.fileNote.damagedWithOld" : "chat.fileNote.damaged")
   }
+  if (note.kind === "cut_off") return t("node.turnCutOff")
   if (note.kind === "not_saved") return t("chat.fileNote.notSaved", { error: note.error || "" })
   const parts = []
   if (note.entries) parts.push(t("chat.fileNote.entries", { count: note.entries }))

@@ -356,7 +356,7 @@ class WorkerSessionAttacher:
         self._catching_up = asyncio.get_running_loop().create_task(complete_all())
 
     async def finish(self, within: float = _LAST_EVENTS_SECONDS) -> None:
-        """Give waiting events ``within`` seconds to be sent, then close.
+        """Give what waits to be sent ``within`` seconds, then close.
 
         What is left is sent by :meth:`catch_up` at the next start.
         """
@@ -367,7 +367,8 @@ class WorkerSessionAttacher:
         async def arrive() -> None:
             sending = [tee.finish() for tee in self._graph_tees.values()]
             ending = [one.task for one in self._ending.values()]
-            if waiting := [*filter(None, sending), *ending]:
+            # those of an earlier run that wait for their turn too
+            if waiting := [*filter(None, [*sending, self._catching_up]), *ending]:
                 await asyncio.gather(*waiting, return_exceptions=True)
                 await mirror_ends(self._node, next(iter(self._graph_tees), "none"))
 
