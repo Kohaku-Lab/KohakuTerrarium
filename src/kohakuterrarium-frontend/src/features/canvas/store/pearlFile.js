@@ -37,7 +37,8 @@ export async function pearlFile({ scope, pearl_id, kind, title }, version, pictu
   await hosts.ready()
   const html = buildPageFile({
     html: page.html,
-    hosts: [...(page.allowed_hosts || []), ...hosts.of(pearl_id)],
+    hosts: page.allowed_hosts,
+    openHosts: hosts.of(pearl_id),
     title: page.title,
     init: {
       widgetId: pearl_id,

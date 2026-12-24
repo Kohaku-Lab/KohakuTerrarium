@@ -21,7 +21,7 @@
     <div v-if="failureLines.length" class="app-frame-error" role="alert" data-test="app-frame-error">
       <button type="button" class="app-frame-error-line" :title="t('app.scriptError', { error: failureLines[0] })" :aria-expanded="failuresOpen" data-test="app-frame-error-toggle" @click="failuresOpen = !failuresOpen">
         <span class="i-carbon-warning-alt app-frame-error-icon" />
-        <span class="app-frame-error-text">{{ failureLines[0] }}</span>
+        <span class="app-frame-error-text" :class="{ 'is-whole': blocked.length }">{{ failureLines[0] }}</span>
         <span v-if="failureLines.length > 1 && !failuresOpen" class="app-frame-error-more" data-test="app-frame-error-more">+{{ failureLines.length - 1 }}</span>
         <span v-if="errorNote && !failuresOpen && !blocked.length" class="app-frame-error-note" data-test="app-frame-error-note">{{ errorNote }}</span>
       </button>
@@ -145,16 +145,16 @@ function initPayload() {
 }
 
 function srcdocFor(html, init, pointable = false) {
-  const own = cleanHosts(props.allowedHosts || (props.host ? spec.value.allowed_hosts : []))
-  const hosts = [...own, ...pageHosts.of(props.widget?.id), ...allowedHere]
-  return buildSrcdoc({ html, hosts, init, theme: theme.value, bridge: withBridge.value, pointable })
+  const hosts = props.allowedHosts || (props.host ? spec.value.allowed_hosts : [])
+  const openHosts = [...pageHosts.of(props.widget?.id), ...allowedHere]
+  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable })
 }
 
 // The hosts allowed for a page that has no id to keep them by.
 const allowedHere = []
 const pageHosts = usePageHostsStore()
 
-/** Let the page load from the hosts it wanted, or all pages from now on, and run it again. */
+/** Let the page load from the hosts it wanted and send to them, or all pages from now on, and run it again. */
 async function allow(always) {
   const hosts = cleanHosts(blocked.value)
   const page = props.widget?.id
@@ -187,11 +187,11 @@ const bridge = createAppBridge({
   getWidget: () => props.widget,
   host: props.host,
   getInit: initPayload,
-  onError: (message, line, sent, from) => {
+  onError: (message, line, sent, from, quiet) => {
     // The line above the page says it in the user's words.
     if (message === NOT_SENT && (props.host?.awayAt || props.host?.wake)) return
     props.host?.pageErrors?.failed({ message, line, sent })
-    if (message === NEEDS_CLICK) return
+    if (message === NEEDS_CLICK || quiet) return
     showFailure({ message, line, from })
   },
   onUnsent: () => {
@@ -543,7 +543,8 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload, pictu
   unicode-bidi: plaintext;
   white-space: nowrap;
 }
-[aria-expanded="true"] > .app-frame-error-text {
+[aria-expanded="true"] > .app-frame-error-text,
+.app-frame-error-text.is-whole {
   white-space: normal;
   overflow-wrap: anywhere;
 }

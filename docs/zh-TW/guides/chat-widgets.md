@@ -232,12 +232,12 @@ plugins:
   和 `prompt` 不會顯示任何東西。
 - `<img src="photos/lake.png">` 會顯示生物工作資料夾裡的圖片，條件是檔名出現在頁面或它的 `data` 裡。頁面只拿到那張圖片，
   不能讀取或列出檔案。
-- Content-Security-Policy 放在應用自己的標記之前。`connect-src` 永遠是 `'none'`：應用不能 fetch、不能打開 WebSocket，也
-  不能送 beacon。應用自己宣告的政策只能讓它更嚴格。
+- Content-Security-Policy 放在應用自己的標記之前。`connect-src` 只有使用者在頁面上方允許的主機：
+  沒有允許時，應用不能 fetch、不能打開 WebSocket，也不能送 beacon。應用自己宣告的政策只能讓它更嚴格。
 - `allowed_hosts` 開放從列出的主機載入腳本、樣式、字型與圖片。預設集有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
   Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。清單可以混合預設集與主機名稱：`[common, cdn.example.org]`。
   這些主機幾乎提供任何公開套件，所以清單放寬的是能執行哪些程式碼，而不是資料該送到哪裡。使用者可以在頁面
-  上方再允許其他主機，只給這個頁面或給所有頁面；從一台主機載入東西時，網址本身就能告訴它一些內容。
+  上方再允許其他主機，只給這個頁面或給所有頁面；之後頁面可以從那裡載入、請求資料，也能送資料過去。
 - 頁面沒有指定顏色、或用了 `--kt-*` 名稱的文字，在元素自己的底色上看不清楚時，淺底上會變深，深底上會變淺。
 
 ### 修改珍珠

@@ -156,7 +156,7 @@ class CanvasTool(BaseTool):
             network = (
                 "Scripts, styles and fonts load only from "
                 + ", ".join(self.allowed_hosts)
-                + " (pin versions); there is no other network."
+                + " (pin versions)."
             )
         else:
             network = "There is no network: inline every script and style."

@@ -422,7 +422,7 @@ plugins:
 
 | Option | 類型 | 預設 | 用途 |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | 網頁可以從哪些主機載入腳本、樣式、字型與圖片：預設集名稱（`common`、`fonts`、`tailwind`）與主機名稱。`[]` = 沒有網路。`connect-src` 一律是 `'none'`。 |
+| `allowed_hosts` | str / list[str] | `common` | 網頁可以從哪些主機載入腳本、樣式、字型與圖片：預設集名稱（`common`、`fonts`、`tailwind`）與主機名稱。`[]` = 沒有。資料只能向使用者在網頁上方允許的主機請求。 |
 | `default_surface` | `canvas` / `chat` | `canvas` | 新的網頁在哪裡打開。 |
 | `max_document_kb` | int | 256 | 網頁、文件或程式碼的大小上限。 |
 

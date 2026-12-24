@@ -566,7 +566,7 @@ and `src/kohakuterrarium/builtins/tools/canvas/tool.py`.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | Hosts a page may load scripts, styles, fonts and images from: preset names (`common`, `fonts`, `tailwind`) and bare host names. `[]` = no network. `connect-src` is always `'none'`. |
+| `allowed_hosts` | str / list[str] | `common` | Hosts a page may load scripts, styles, fonts and images from: preset names (`common`, `fonts`, `tailwind`) and bare host names. `[]` = none. Data is requested only from hosts that the user allows above a page. |
 | `default_surface` | `canvas` / `chat` | `canvas` | Where a new page opens. |
 | `max_document_kb` | int | 256 | Largest page, document or code. |
 

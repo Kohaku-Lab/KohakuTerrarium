@@ -126,9 +126,16 @@ export function createAppBridge({
         const line = Number.isInteger(params.line) && params.line > 0 ? params.line : 0
         const from = typeof params.host === "string" ? params.host.slice(0, 253) : ""
         // A page goes on without what did not load, so whoever waits for it still does.
-        const sent = !empty && !from && Boolean(getWidget()?.awaiting)
+        const quiet = params.quiet === true
+        const sent = !empty && !from && !quiet && Boolean(getWidget()?.awaiting)
         if (sent) host.send(APP_ERROR, { message, line }, "app")
-        onError?.(message, line, sent, from && { host: from, closed: params.closed !== false })
+        onError?.(
+          message,
+          line,
+          sent,
+          from && { host: from, closed: params.closed !== false },
+          quiet,
+        )
         break
       }
       default:

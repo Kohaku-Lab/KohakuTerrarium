@@ -232,12 +232,12 @@ plugins:
   和 `prompt` 不会显示任何东西。
 - `<img src="photos/lake.png">` 会显示生物工作文件夹里的图片，条件是文件名出现在页面或它的 `data` 里。页面只拿到那张图片，
   不能读取或列出文件。
-- Content-Security-Policy 放在应用自己的标记之前。`connect-src` 永远是 `'none'`：应用不能 fetch、不能打开 WebSocket，也
-  不能送 beacon。应用自己声明的政策只能让它更严格。
+- Content-Security-Policy 放在应用自己的标记之前。`connect-src` 只有用户在页面上方允许的主机：
+  没有允许时，应用不能 fetch、不能打开 WebSocket，也不能送 beacon。应用自己声明的政策只能让它更严格。
 - `allowed_hosts` 开放从列出的主机加载脚本、样式、字体与图片。预设有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
   Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。列表可以混合预设与主机名称：`[common, cdn.example.org]`。
   这些主机几乎提供任何公开包，所以列表放宽的是能运行哪些代码，而不是数据该送到哪里。用户可以在页面
-  上方再允许其他主机，只给这个页面或给所有页面；从一台主机加载东西时，网址本身就能告诉它一些内容。
+  上方再允许其他主机，只给这个页面或给所有页面；之后页面可以从那里加载、请求数据，也能发送数据过去。
 - 页面没有指定颜色、或用了 `--kt-*` 名称的文字，在元素自己的底色上看不清楚时，浅底上会变深，深底上会变浅。
 
 ### 修改珍珠

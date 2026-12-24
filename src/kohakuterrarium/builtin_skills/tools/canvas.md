@@ -7,8 +7,8 @@ tags: [interaction, ui, media]
 
 # canvas
 
-Makes, changes and reads pearls: what is on the canvas beside the chat. Every
-change is a version the user can go back to.
+Makes, changes and reads pearls: what is on the canvas beside the chat.
+Every change is a version.
 
 ## Arguments
 
@@ -16,7 +16,7 @@ change is a version the user can go back to.
 | --- | --- | --- | --- |
 | action | string | yes | `make`, `edit` or `read` |
 | kind | string | no | To make: `page`, `doc`, `code`, `image` |
-| title | string | no | To make: the name the user sees |
+| title | string | no | To make: its name |
 | content | string | no | The whole text |
 | path | string | no | Local file instead; an image needs it |
 | pearl | string | no | Id `make` returned |
@@ -24,14 +24,13 @@ change is a version the user can go back to.
 | edits | array | no | `{find, replace}`; each `find` matches once |
 | data | object | no | Page: JSON it reads as `kt.data` |
 | surface | string | no | Page: `canvas` or `chat` |
-| wait_for | array | no | Page: message names to wait for |
+| wait_for | array | no | Page: messages to wait for |
 | timeout_s | number | no | Bound the wait |
 
 ## Behavior
 
 - When a newer version exists, `edits` that still fit are applied to it.
-  Otherwise nothing changes and you get it: repeat the change on that one.
-- A page made while nobody looks waits in the session.
+  Otherwise you get it: repeat on that one.
 - `read` without `pearl` lists what there is.
 - `wait_for` returns the first matching `kt.send` message or a script error;
   with `edit` it may stand alone.
@@ -39,6 +38,8 @@ change is a version the user can go back to.
 ## Limits
 
 - A page loads only from the allowed hosts; of files only `<img>` pictures.
+- Live data: `fetch` it in the page on a timer (https, any origin, no key).
+  The user allows the host once, above the page.
 - Edit your team's pearls; if privileged, any.
 
 ## Reference
@@ -50,9 +51,11 @@ The same file again is the next version of its pearl.
 
 ### A page
 
-One self-contained HTML document. It shows in a side pane of about 400px, in the
+One self-contained HTML document. Made while nobody looks, it waits in the
+session. It shows in a side pane of about 400px, in the
 chat or full screen, so build it responsive. The result names what will not load.
-There is no `fetch`, and `alert`, `confirm` and `prompt` show nothing.
+`fetch` and `WebSocket` reach the hosts the user has allowed; until then a request
+fails, so say in the page what is missing. `alert`, `confirm` and `prompt` show nothing.
 `localStorage` holds up to 48 KB and is kept with the page like `kt.state`.
 
 ### Bridge (inside a page)

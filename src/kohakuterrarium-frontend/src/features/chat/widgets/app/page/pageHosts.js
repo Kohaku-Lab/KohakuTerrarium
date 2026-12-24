@@ -1,5 +1,5 @@
 /**
- * The hosts that the user lets pages load from, besides those their creature may use:
+ * The hosts that the user lets pages load from and send to, besides those their creature may use:
  * `always` for every page, `pages` for one, by its id. Kept on the server, for
  * every device of the user.
  */

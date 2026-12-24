@@ -29,7 +29,9 @@ PAGE = """<!doctype html><html><head><style>
 <img id="tile" src="https://tiles.example/1.png">
 <button id="own" style="background: #fff; color: #eee">Own</button>
 <button id="theme" style="background: #fff; color: var(--kt-fg)">Theme</button> <a href="https://example.org/more">More</a>
+<p id="now">waiting</p>
 <script>
+const URL = "https://weather.example/now", parent = document.body
 const count = document.getElementById("count")
 const show = () => { count.textContent = localStorage.getItem("count") || "0" }
 document.getElementById("add").onclick = () => {
@@ -37,9 +39,10 @@ document.getElementById("add").onclick = () => {
 document.getElementById("copy").onclick = () => navigator.clipboard.writeText("the total")
 document.getElementById("export").onclick = () => {
   const link = document.createElement("a"); link.download = "count.csv"
-  link.href = URL.createObjectURL(new Blob(["count"])); link.click() }
+  link.href = window.URL.createObjectURL(new Blob(["count"])); link.click() }
 document.getElementById("unnamed").src = "photos/sec" + "ret.png"
-show(); fetch("https://weather.example/now").catch(() => {})
+show()
+fetch(URL).then((got) => got.text()).then((text) => { now.textContent = text }, () => {})
 </script></body></html>"""
 
 
@@ -91,6 +94,12 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
             "https://tiles.example/**",
             lambda route: route.fulfill(body=tile, content_type="image/png"),
         )
+        context.route(
+            "https://weather.example/now",
+            lambda route: route.fulfill(
+                body="18 degrees", headers={"Access-Control-Allow-Origin": "*"}
+            ),
+        )
         page = context.new_page()
         page.goto(f"{server.url}/?open=pearl/{at}")
         frame = page.frame_locator("[data-test=app-frame-iframe]")
@@ -126,8 +135,8 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
         assert frame.locator("#tile").evaluate("one => one.naturalWidth") == 0
         trouble.get_by_role("button", name="Allow here").click()
         is_drawn(frame, "#tile")
-        # What a page would ask of the network stays closed.
-        trouble.get_by_text("weather.example").wait_for(timeout=SHOWN)
+        # One press opened every host the page wanted, for requests too.
+        frame.locator("#now", has_text="18 degrees").wait_for(timeout=SHOWN)
         assert trouble.get_by_role("button", name="Allow here").count() == 0
         with page.expect_download() as download:
             frame.locator("#export").click()
@@ -163,6 +172,7 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
         small.locator("#count", has_text=re.compile("^2$")).wait_for(timeout=SHOWN)
         is_drawn(small, "#tile")
         is_drawn(small)
+        small.locator("#now", has_text="18 degrees").wait_for(timeout=SHOWN)
         shelf.locator(".pearl-tile").click()
         shelf.locator("[data-test=app-frame-iframe]").wait_for(timeout=SHOWN)
         shelf.close()
