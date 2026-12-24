@@ -13,6 +13,7 @@ import { DEFAULT_LAYERS, LAYER_IDS, projectGraph } from "@/features/graph/model/
 import { generateSampleSnapshot } from "@/features/graph/model/data/sample"
 import { DEFAULT_ASPECT } from "@/features/graph/model/layout/auto"
 import { DEFAULT_PRIVILEGED_LINKS, PRIVILEGED_LINK_MODES } from "@/features/graph/model/views/flow"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import {
   getHybridPrefSync,
   readLocalJsonPref,
@@ -75,6 +76,7 @@ export function useGraphViewStore(key = "default") {
 
 function setupView(key) {
   const live = useGraphLiveStore()
+  const { nameOf } = useSessionNames()
   const saved = { ...defaultPrefs(), ...(getHybridPrefSync(PREFS_KEY, null, { json: true }) || {}) }
 
   const sessionId = ref(readLocalJsonPref(SCOPES_KEY, {})?.[key] || null)
@@ -132,7 +134,17 @@ function setupView(key) {
   const sampleModel = computed(() =>
     sample.value ? buildGraphModel(generateSampleSnapshot(sample.value)) : null,
   )
-  const model = computed(() => sampleModel.value || live.model)
+  // One text, so a new list with the same names leaves the graph as it is.
+  const names = computed(() =>
+    JSON.stringify(live.model.sessions.map((s) => nameOf(s.id, { given: [s.name] }) || s.name)),
+  )
+  /** The live graph, with its sessions called as in every list. */
+  const named = computed(() => {
+    const called = JSON.parse(names.value)
+    const sessions = live.model.sessions.map((s, i) => ({ ...s, name: called[i] }))
+    return { ...live.model, sessions }
+  })
+  const model = computed(() => sampleModel.value || named.value)
   const index = computed(() => indexModel(model.value))
   const isSample = computed(() => !!sample.value)
 
