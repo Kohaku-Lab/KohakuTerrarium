@@ -1,0 +1,200 @@
+"""Integration test for ``studio/node/browser.py``: the user opens the browser in Settings.
+
+A real :class:`Terrarium` with saved sessions runs creatures whose configs say
+nothing about browsers, one that names the plugin, and one that wants an empty
+browser each time. The user works through the routes behind the settings page. The
+sites are a loopback server, the browser a real Chromium; the LLM is the only seam.
+
+Skips when Playwright or its Chromium is missing.
+"""
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.identity.browser import router
+from kohakuterrarium.studio.node import operations
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from tests.helpers.browser_site import FixtureSite, browsers_env
+from tests.helpers.waiting import wait_until
+from tests.integration.test_browser import LIMIT_S, Creature, StepLLM, within
+
+pytestmark = [pytest.mark.xdist_group("browser"), pytest.mark.timeout(120)]
+
+URL = "/api/settings/browser"
+CONFIG = """\
+name: {name}
+system_prompt: You look things up.
+controller:
+  model: scripted
+  tool_format: native
+input:
+  type: none
+output:
+  type: stdout
+{more}"""
+NAMED = "plugins:\n  - name: browser\n"
+FRESH = NAMED + "    options: {fresh: true}\n"
+LINKS = '<title>Site</title><a href="/other" target="_blank" rel="noopener">Other</a>'
+
+
+class Reader(StepLLM):
+    """Remembers which tools it was offered at the last answer."""
+
+    offered: set[str] = set()
+
+    async def chat(self, messages, **kwargs):
+        self.offered = {tool.name for tool in kwargs.get("tools") or []}
+        async for piece in super().chat(messages, **kwargs):
+            yield piece
+
+
+@pytest.fixture
+def site():
+    """Greets who comes with the cookie of its login page, a stranger without."""
+    site = FixtureSite()
+
+    def welcome(handler) -> None:
+        known = "member=yes" in (handler.headers.get("Cookie") or "")
+        body = f"<title>Home</title><p>{'Welcome back' if known else 'Who is it'}</p>"
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/html")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body.encode())
+
+    site.routes["/home"] = welcome
+    site.html("/login", LINKS, **{"Set-Cookie": "member=yes; Max-Age=90000"})
+    site.html("/other", "<title>Other</title>")
+    yield site
+    site.close()
+
+
+class House:
+    """One run of KT with its creatures and the settings page of the user."""
+
+    def __init__(self, engine: Terrarium) -> None:
+        self.engine = engine
+        app = FastAPI()
+        app.include_router(router, prefix="/api/settings")
+        service = LocalTerrariumService(engine)
+        app.dependency_overrides[get_service] = lambda: service
+        transport = httpx.ASGITransport(app)
+        self.http = httpx.AsyncClient(transport=transport, base_url="http://kt")
+
+    async def ask(self, method: str, path: str = "", **body):
+        answer = await self.http.request(method, URL + path, json=body or None)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    async def move_in(self, folder, name: str, more: str = "") -> Creature:
+        home = folder / name
+        home.mkdir()
+        (home / "config.yaml").write_text(CONFIG.format(name=name, more=more))
+        llm = Reader()
+        handle = await self.engine.add_creature(str(home), llm=llm, pwd=str(folder))
+        return Creature(handle.agent, llm)
+
+    async def close(self) -> None:
+        await self.http.aclose()
+        await within(self.engine.shutdown(), "shutdown")
+
+
+async def has_browser(creature: Creature) -> bool:
+    """What the next answer of the model finds, in the tools and in the prompt."""
+    result = await within(creature.agent.run("go on"), "a turn")
+    assert result.ok, result.error
+    prompt = creature.llm.call_log[-1][0]["content"]
+    tools = "browser_navigate" in creature.llm.offered
+    assert tools == ("## Browser pages" in prompt)
+    return tools
+
+
+async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
+    """closed, only who names it has it → opened for the creatures that run → one signs
+    in, another is known there, the third starts empty → a window without an opener is
+    the asker's → one gets a sandbox and leaves the shared browser → KT restarts and the
+    login is there → it is forgotten → one creature keeps the browser by hand, closed
+    for the others → and after a restart too."""
+    pytest.importorskip("playwright.async_api")
+    for name, value in browsers_env().items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    operations.load()
+    sessions = str(tmp_path / "sessions")
+    house = House(Terrarium(session_dir=sessions))
+    plain = await house.move_in(tmp_path, "plain")
+    named = await house.move_in(tmp_path, "named", NAMED)
+    fresh = await house.move_in(tmp_path, "fresh", FRESH)
+
+    before = await house.ask("GET")
+    if not before["program"]["chromium"]:
+        await house.close()
+        pytest.skip("no Chromium for Playwright")
+    assert (before["open"], before["logins"]["used"]) == (False, False)
+    assert [await has_browser(one) for one in (plain, named)] == [False, True]
+
+    assert (await house.ask("PUT", open=True))["open"] is True
+    assert await has_browser(plain)
+
+    # One signs in; the other works in the same browser and is known there.
+    signed_in = await plain.call("browser_navigate", url=site.url("/login"))
+    assert "Welcome back" in await named.call(
+        "browser_navigate", url=site.url("/home")
+    ), signed_in
+    assert "Who is it" in await fresh.call("browser_navigate", url=site.url("/home"))
+    pids = [
+        (await one.agent.plugins.get_plugin("browser").session.process_ids())[0]
+        for one in (plain, named, fresh)
+    ]
+    assert pids[0] == pids[1] != pids[2]
+
+    # A window that its page asked for belongs to who works on that page.
+    await plain.call(
+        "browser_act", actions=[{"kind": "click", "name": "Other", "role": "link"}]
+    )
+    assert "/other" in await plain.call("browser_tabs", action="list")
+    tabs = await named.call("browser_tabs", action="list")
+    assert "/home" in tabs and "/other" not in tabs and "/login" not in tabs
+
+    # A creature whose sandbox starts to limit the network leaves the shared browser
+    # by itself, and the others stay.
+    await within(agent_toggle_plugin(named.agent, "sandbox"), "toggle")
+    plugins = named.agent.plugins
+    plugins.get_plugin("sandbox").set_options({"network": "deny"})
+    session = plugins.get_plugin("browser").session
+    await wait_until(lambda: session.state != "ready", timeout=LIMIT_S, what="leaving")
+    refused = await named.call("browser_navigate", url=site.url("/home"))
+    assert "Welcome back" not in refused and "denied" in refused
+    assert "/other" in await plain.call("browser_tabs", action="list")
+
+    await house.close()
+    house = House(Terrarium(session_dir=sessions))
+    plain = await house.move_in(tmp_path, "plain2")
+    assert "Welcome back" in await plain.call("browser_navigate", url=site.url("/home"))
+
+    # Forgetting the logins closes the browser and leaves nothing of them.
+    assert (await house.ask("DELETE", "/logins"))["logins"]["used"] is False
+    assert "Who is it" in await plain.call("browser_navigate", url=site.url("/home"))
+
+    # Closed again: gone, except for who has it by hand.
+    other = await house.move_in(tmp_path, "other")
+    assert await has_browser(other)
+    await house.ask("PUT", open=False)
+    assert not await has_browser(other) and not await has_browser(plain)
+    for on in (False, True):
+        await within(agent_toggle_plugin(plain.agent, "browser"), "toggle")
+        assert plain.agent.plugins.is_enabled("browser") is on
+    assert await has_browser(plain)
+    path = plain.agent.session_store.path
+    await house.close()
+
+    llm = Reader()
+    engine = await Terrarium.resume(str(path), llm=llm, pwd=str(tmp_path))
+    (handle,) = engine.list_creatures()
+    house = House(engine)
+    assert await has_browser(Creature(handle.agent, llm))
+    await house.close()

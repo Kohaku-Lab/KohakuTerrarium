@@ -22,7 +22,7 @@ from kohakuterrarium.browser import proxy as proxy_module
 from kohakuterrarium.browser.errors import BrowserClosedError, NavigationBlockedError
 from kohakuterrarium.browser.launch import Candidate
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.builtins.plugin_catalog import is_default_on, lookup_plugin
+from kohakuterrarium.builtins.plugin_catalog import lookup_plugin
 from kohakuterrarium.builtins.plugins.browser.plugin import (
     DOWNLOADS_DIR,
     PROMPT,
@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.plugins.browser.plugin import (
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.plugin.base import PluginBlockError
@@ -199,12 +200,11 @@ async def sandboxed(tmp_path, sandbox_options, disabled=False, **options):
 
 
 class TestCatalogAndConstruction:
-    def test_catalog_entry_is_registered_and_off_by_default(self):
+    def test_catalog_entry_is_registered(self):
         assert lookup_plugin("browser") == {
             "module": "kohakuterrarium.builtins.plugins.browser.plugin",
             "class": "BrowserPlugin",
         }
-        assert not is_default_on("browser")
 
     def test_import_and_construction_load_no_playwright_and_start_nothing(self):
         script = (
@@ -231,7 +231,7 @@ class TestCatalogAndConstruction:
 
     def test_schema_covers_every_browser_option(self):
         schema = BrowserPlugin.option_schema()
-        assert set(schema) == {f.name for f in fields(BrowserOptions)}
+        assert set(schema) == {f.name for f in fields(BrowserOptions)} | {"use"}
         options = BrowserPlugin().get_options()
         assert options["viewport"] == "1280x800"
         assert options["headless"] is True
@@ -1132,10 +1132,10 @@ class TestThroughTheAgent:
         bare = await kt.Agent.build(
             _cfg(tmp_path), llm=ScriptedLLM(["x"]), pwd=str(tmp_path)
         )
-        assert not bare.plugins.is_enabled("browser"), "catalog entry stays off"
         assert "## Browser pages" not in bare.get_system_prompt()
         assert "page_content" not in bare.get_system_prompt()
-        assert not [n for n in bare.registry.list_tools() if n.startswith("browser_")]
+        offered = visible_tool_names(bare.registry, bare._visible_catalog())
+        assert not [n for n in offered if n.startswith("browser_")]
         plugin, driver = scripted_plugin()
         agent = await kt.Agent.build(
             _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin], pwd=str(tmp_path)

@@ -63,14 +63,25 @@ _PLUGINS: dict[str, dict[str, str]] = {
 
 # Catalog plugins discovered enabled. The ui.* pair gates itself on the attached
 # clients' renderers; repeat_guard adds no prompt or tool, only a block message;
-# persistent adds its prompt and tool only while the user has the mode on, and
-# computer only once the user chose a place to work in.
+# persistent adds its prompt and tool only while the user has the mode on, browser
+# and computer only once the user opened them in the settings.
 _DEFAULT_ON: frozenset[str] = frozenset(
-    {"computer", "persistent", "repeat_guard", "ui.apps", "ui.declarative"}
+    {
+        "browser",
+        "computer",
+        "persistent",
+        "repeat_guard",
+        "ui.apps",
+        "ui.declarative",
+    }
 )
 
 # Those of them that a selection saved by KohakuTerrarium 2 could not name.
-NEW_SINCE_2: frozenset[str] = frozenset({"computer", "persistent"})
+NEW_SINCE_2: frozenset[str] = frozenset({"browser", "computer", "persistent"})
+
+# Those that used to be off until somebody turned them on: on in an older
+# selection, they were chosen; off, nobody had turned them off.
+ONCE_OPT_IN: frozenset[str] = frozenset({"browser"})
 
 # Plugin packs are syntactic sugar for opting into multiple plugins by
 # name. Budget is intentionally NOT bundled into any default pack — it
