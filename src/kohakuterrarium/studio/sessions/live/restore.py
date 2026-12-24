@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.persistence.resume import resume_session
@@ -140,6 +141,21 @@ def _held_elsewhere(path: str) -> bool:
     return False
 
 
+def _runs_now(row: dict | None) -> bool:
+    return row is not None and row.get("boot_id") == run_state.BOOT_ID
+
+
+def _running() -> set[str]:
+    """The sessions that run in this process now, whoever opened them."""
+    return {session_key(r["path"]) for r in live_sessions().rows() if _runs_now(r)}
+
+
+def _forget_unless_running(path: str) -> None:
+    """Drop the row of ``path``, another name of a session that has a row of its own."""
+    if not _runs_now(live_sessions().get(path)):
+        live_sessions().remove(path)
+
+
 async def restore_live_sessions(
     service_for_dir: ServiceForDir,
     refusal_for: RefusalFor | None = None,
@@ -150,7 +166,8 @@ async def restore_live_sessions(
     """Restore the rows an earlier boot left, every one or those of ``rows``.
 
     ``service_for_dir`` maps a row's session dir to its service; ``nudge`` is the one
-    of :func:`restore_row`.
+    of :func:`restore_row`. Of several rows of one session, which may name files of
+    different formats, one is restored; a session that runs already is left alone.
     """
     outcomes = []
     seen: set[str] = set()
@@ -175,10 +192,10 @@ async def restore_live_sessions(
                 {"path": row["path"], "status": "failed", "error": str(exc)}
             )
             continue
-        key = path_key(target)
-        if key in seen:
-            if path_key(row["path"]) != key:
-                registry.remove(row["path"])
+        key = session_key(target)
+        if key in seen or key in _running():
+            if path_key(row["path"]) != path_key(target):
+                _forget_unless_running(row["path"])
             outcomes.append({"path": row["path"], "status": "merged"})
             continue
         seen.add(key)
