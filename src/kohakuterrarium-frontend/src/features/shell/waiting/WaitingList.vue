@@ -11,7 +11,9 @@
       </button>
       <template v-for="item in group.items" :key="item.key">
         <div v-if="isAsked(item.message)" class="mx-3 mb-3" :data-test="`waiting-question-${item.key}`">
-          <p class="m-0 kt-text-caption text-warm-600 dark:text-warm-400"><PromptTitle :item="item" /></p>
+          <p class="m-0 flex gap-2 kt-text-caption text-warm-600 dark:text-warm-400">
+            <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
+          </p>
           <UIEventBlock :message="item.message" @reply="({ actionId, values }) => $emit('answer', item, actionId, values)" />
         </div>
         <PromptCard v-else-if="item.message" class="mx-3 mb-3" :item="item" @read="$emit('read', item)" @answer="(id, values) => $emit('answer', item, id, values)" />
@@ -27,11 +29,12 @@ import { computed } from "vue"
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { isAsked } from "@/features/questions/model"
+import { whenLabel } from "@/features/history/list/historyRows"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptCard from "@/features/shell/waiting/PromptCard.vue"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
-import { bySession } from "@/features/shell/waiting/model"
+import { askedAt, bySession } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 

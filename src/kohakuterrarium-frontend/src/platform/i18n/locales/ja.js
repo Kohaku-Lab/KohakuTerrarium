@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "並べ替え",
   "settings.oauth.login": "ログイン",
@@ -629,7 +631,8 @@ export default {
   "graph.channel.latest": "最新: {sender} から",
   "graph.channel.postPlaceholder": "自分としてこのチャンネルに投稿…",
   "graph.channel.noMembers": "このチャンネルにつながっているクリーチャーはいません。",
-  "graph.group.counts": "クリーチャー {n} · 作業中 {busy}",
+  "graph.group.counts": ({ n, busy }) =>
+    counted([n, `クリーチャー ${n}`], [busy, `作業中 ${busy}`]),
   "graph.group.collapse": "グループを折りたたむ",
   "graph.group.expand": "グループを開く",
   "graph.empty.title": "表示するものがありません",
@@ -758,8 +761,13 @@ export default {
   "graph.section.wires": "出力の配線",
   "graph.section.lineage": "派生",
   "graph.section.members": "メンバー",
-  "graph.summary.counts":
-    "クリーチャー {creatures} · 作業中 {busy} · チャンネル {channels} · 配線 {wires}",
+  "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
+    counted(
+      [creatures, `クリーチャー ${creatures}`],
+      [busy, `作業中 ${busy}`],
+      [channels, `チャンネル ${channels}`],
+      [wires, `配線 ${wires}`],
+    ),
   "graph.asks.count": "あなたの返事待ち {n}",
   "graph.asks.next": "返事を待っている次のクリーチャーのチャットを開く",
   "graph.summary.sample": "サンプルデータ",
@@ -1818,10 +1826,7 @@ export default {
   "lab.running": "実行中",
   "lab.recent": "最近",
   "lab.nothingRunning": "実行中のものはありません",
-  "lab.count.runningWord": "件実行中",
-  "lab.count.creaturesWord": "体のクリーチャー",
   "lab.count.workingWord": "体作業中",
-  "lab.count.machinesWord": "台のマシン",
   "lab.count.creatures": "{n} 体のクリーチャー",
   "lab.count.working": "{n} 体作業中",
   "lab.count.machines": "{n} 台のマシン",
@@ -1846,7 +1851,6 @@ export default {
   "lab.hero.hint":
     "1 体のクリーチャーでも、チャンネルで話し合うチームでも始められます。クリーチャーはあとから自分のチームを増やせます。",
   "lab.stats.open": "統計を開く",
-  "lab.stats.saved": "保存済み {n} 件",
   "lab.stats.disk": "ディスク {n}",
   "studioApp.nav.overview": "概要",
   "studioApp.nav.new": "新規",

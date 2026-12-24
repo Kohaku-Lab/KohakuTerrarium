@@ -55,8 +55,9 @@ describe("graph projection", () => {
     expect(p.stats).toMatchObject({ creatures: 3, channels: 1, wires: 1, busy: 1, hosts: 2 })
   })
 
-  it("counts who waits for the user apart from who works", () => {
+  it("counts who waits for the user and who failed apart from who works", () => {
     const waits = { turn: { state: "waiting" } }
+    const stands = { turn: { state: "idle", questions: [{ id: "q", wait: true }] } }
     const asking = buildGraphModel({
       graphs: [
         {
@@ -66,15 +67,18 @@ describe("graph projection", () => {
             creature("asks", { is_processing: true, home_node: "w1", ...waits }),
             creature("rests", { home_node: "w1", ...waits }),
             creature("stopped", { running: false, home_node: "w1", ...waits }),
+            creature("stands", { home_node: "w2", ...stands }),
+            creature("failed", { home_node: "w2", turn: { state: "failed" } }),
           ],
         },
       ],
     })
     const p = projectGraph(asking, { sessionId: "g" })
-    expect(p.stats).toMatchObject({ creatures: 4, busy: 1, asks: 2 })
-    expect(p.groups.map((g) => [g.key, g.busy, g.asks])).toEqual([
-      ["_host", 1, 0],
-      ["w1", 0, 2],
+    expect(p.stats).toMatchObject({ creatures: 6, busy: 1, asks: 3 })
+    expect(p.groups.map((g) => [g.key, g.busy, g.asks, g.failed])).toEqual([
+      ["_host", 1, 0, 0],
+      ["w1", 0, 2, 0],
+      ["w2", 0, 1, 1],
     ])
   })
 

@@ -7,21 +7,23 @@
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
       <span class="flex-1 min-w-0 truncate kt-text-caption text-warm-500" :title="beside" data-test="lab-tile-name">{{ beside }}</span>
       <span v-if="startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>
-      <span v-if="session.counts.error" class="shrink-0 kt-text-micro px-1.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light">{{ t("lab.session.errors", { n: session.counts.error }) }}</span>
+      <button v-if="failed.length" type="button" class="shrink-0 kt-text-micro px-1.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:underline" :title="failed.join(', ')" data-test="lab-tile-failed" @click.stop="waiting.show({ sessionId: session.id, who: failed[0] })">{{ t("lab.session.errors", { n: failed.length }) }}</button>
       <span class="shrink-0 flex items-center gap-1.5 kt-text-caption font-mono text-warm-500" :title="countsTitle" data-test="lab-tile-counts">
         <span class="flex items-center gap-0.5"><span class="i-carbon-bot kt-text-body" />{{ session.size }}</span>
         <span v-if="session.counts.busy" class="flex items-center gap-0.5 text-aquamarine-shadow dark:text-aquamarine-light"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ session.counts.busy }}</span>
-        <span v-if="session.hosts.length > 1" class="flex items-center gap-0.5"><span class="i-carbon-bare-metal-server kt-text-body" />{{ session.hosts.length }}</span>
       </span>
+      <span v-if="!session.counts.busy && digest?.lastActive" class="shrink-0 kt-text-caption text-warm-500" data-test="lab-tile-when">{{ whenLabel(digest.lastActive, t) }}</span>
       <button type="button" class="shrink-0 h-7 px-2 rounded-md flex items-center gap-1 kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10" :title="t('lab.session.open')" data-test="lab-tile-open" @click.stop="$emit('open', session)"><span class="i-carbon-chat" />{{ t("lab.session.chat") }}</button>
       <button type="button" class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('lab.session.more')" data-test="lab-tile-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </header>
     <div class="shrink-0 flex items-start gap-1 pl-1.5 pr-3 min-w-0" :style="{ height: `${TILE.summary}px` }" data-test="lab-tile-summary">
       <button v-if="session.savedName" type="button" class="shrink-0 w-5 h-[18px] flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :aria-expanded="open" :title="open ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="lab-tile-expand" @click.stop="open = !open"><span :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" /></button>
       <span v-else class="shrink-0 w-5" />
-      <WaitingLine v-if="asks.length" :asks="asks" :name="name" class="kt-text-body leading-[18px]" @pick="waiting.show" />
-      <p v-else-if="digest?.summary" class="m-0 min-w-0 kt-text-body leading-[18px] text-warm-800 dark:text-warm-100 break-words line-clamp-2" :title="digest.summary" data-test="lab-tile-text">{{ digest.summary }}</p>
-      <p v-else class="m-0 kt-text-caption leading-[18px] text-warm-400">{{ t("lab.session.noSummary") }}</p>
+      <div class="min-w-0">
+        <p v-if="digest?.summary" class="m-0 kt-text-body leading-[18px] text-warm-800 dark:text-warm-100" :class="asks.length ? 'truncate' : 'break-words line-clamp-2'" :title="digest.summary" data-test="lab-tile-text">{{ digest.summary }}</p>
+        <p v-else-if="!asks.length" class="m-0 kt-text-caption leading-[18px] text-warm-400">{{ t("lab.session.noSummary") }}</p>
+        <WaitingLine v-if="asks.length" :asks="asks" :name="name" class="max-w-full kt-text-body leading-[18px]" @pick="waiting.show" />
+      </div>
     </div>
     <div v-if="open" class="kt-v2-line shrink-0 border-t px-3 py-2.5 cursor-auto" data-test="lab-tile-quote" @click.stop>
       <HistoryQuote :session-key="session.savedName" :limit="2" />
@@ -38,6 +40,7 @@ import { computed, ref, toRef } from "vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import { statusStyle } from "@/features/session/model/creatureStatus"
 import { TILE, nameBeside } from "@/features/lab/model/labSessions"
+import { whenLabel } from "@/features/history/list/historyRows"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
 import { asksOf } from "@/features/shell/waiting/asks"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
@@ -49,8 +52,9 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One running session: its name (who is in it, where the summary is its name), status and counts in the head; what it is
- * about (its saved summary), or who waits for the user, under it, with a
+ * One running session: its name (who is in it, where the summary is its name), status, counts, a failure that leads to its creature, and
+ * when a resting one was last active in the head; what it is
+ * about (its saved summary) and who asks the user what under it, with a
  * chevron that quotes its latest messages; its graph in miniature,
  * `graphHeight` px high (0 shows none) and drawn only near the visible part of
  * `scroller`. Click or Enter looks inside; Chat opens its chat tab; ⋯ or
@@ -74,7 +78,8 @@ const beside = computed(() => nameBeside(props.session, props.digest?.summary))
 const conversations = useConversationsStore()
 const startedBy = computed(() => conversations.liveRows.find((row) => row.runtime_id === props.session.id)?.started_by || "")
 const waiting = useWaiting()
-const asks = computed(() => asksOf(waiting.items.value, props.session.id))
+const asks = computed(() => asksOf(waiting.all.value, props.session.id))
+const failed = computed(() => (props.session.creatures || []).filter((c) => c.status === "error").map((c) => c.name))
 const countsTitle = computed(() => [t("lab.count.creatures", { n: props.session.size }), props.session.counts.busy ? t("lab.count.working", { n: props.session.counts.busy }) : "", props.session.counts.away ? t("machine.countAway", { n: props.session.counts.away }) : "", props.session.hosts.length > 1 ? t("lab.count.machines", { n: props.session.hosts.length }) : ""].filter(Boolean).join(" · "))
 
 function openMenu(anchor) {

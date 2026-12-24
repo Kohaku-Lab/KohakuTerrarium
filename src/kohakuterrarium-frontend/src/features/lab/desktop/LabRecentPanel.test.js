@@ -246,7 +246,7 @@ describe("LabRecentPanel", () => {
       sessions: [{ name: "plain_cd34", terrarium_name: "plain", agents: ["a"] }],
     })
     await flushPromises()
-    expect(w.find("[data-test='lab-stat-saved']").text()).toContain("39")
+    expect(w.find("[data-test='lab-recent']").text()).toContain("39")
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
   })
 

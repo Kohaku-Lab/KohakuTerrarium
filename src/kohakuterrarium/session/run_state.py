@@ -1,10 +1,10 @@
 """Crash-tolerant run records: what each creature was doing, per process boot.
 
 ``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at,
-boot_id, left_to_user?, failed?}; ``state`` is ``started`` / ``active`` (beat every
-:data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. The ``state`` table writes
-straight to SQLite (WAL, no cache), so the last record survives a killed
-process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id, updated_at,
+boot_id, left_to_user?, stands?, failed?, service_failed?}; ``state`` is ``started`` /
+``active`` (beat every :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. The
+``state`` table writes straight to SQLite (WAL, no cache), so the last record
+survives a killed process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id, updated_at,
 hosted_at} is the session's own record. A graceful shutdown :func:`freeze`\\ s the store
 before its creatures stop, so records keep what was happening at shutdown
 rather than the teardown's ``idle`` / ``stopped``.
@@ -108,11 +108,13 @@ def write_run(
     *,
     turn_id: Any = None,
     failed: bool | None = None,
+    service_failed: bool = False,
     now: float | None = None,
 ) -> dict | None:
     """Write ``agent``'s run record; returns it, or None while frozen.
 
-    ``failed`` says whether the turn ended with an error; None keeps what is known.
+    ``failed`` says whether the turn ended with an error, ``service_failed`` whether the
+    service of its model gave it; without ``failed`` what is known of both is kept.
     """
     if is_frozen(store):
         return None
@@ -127,8 +129,12 @@ def write_run(
         "ended_at": now if state in (IDLE, STOPPED) else None,
         "boot_id": BOOT_ID,
     }
-    if not turn_started and (prev.get("failed") if failed is None else failed):
-        record["failed"] = True
+    known = {"failed": failed, "service_failed": failed and service_failed}
+    if failed is None:
+        known = {} if turn_started else prev
+    for name in ("failed", "service_failed"):
+        if known.get(name):
+            record[name] = True
     store.state[f"{RUN_PREFIX}{agent}"] = record
     return record
 
@@ -141,6 +147,16 @@ def leave_to_user(store: Any, agent: str) -> None:
     record = read_run(store, agent)
     if record is not None and not is_frozen(store):
         store.state[f"{RUN_PREFIX}{agent}"] = {**record, "left_to_user": True}
+
+
+def leave_standing(store: Any, agent: str) -> None:
+    """End the turn of ``agent`` that was cut off while it stood still for the user's answer.
+
+    The next turn starts a new record without the note.
+    """
+    record = write_run(store, agent, IDLE)
+    if record is not None:
+        store.state[f"{RUN_PREFIX}{agent}"] = {**record, "stands": True}
 
 
 def is_open(record: Any) -> bool:
@@ -267,6 +283,7 @@ class RunTracker:
         self._submit = submit
         self._in_turn = False
         self._failed = False
+        self._service_failed = False
         self._last_beat = 0.0
 
     def rebind(self, store: Any, agent: str) -> None:
@@ -280,6 +297,7 @@ class RunTracker:
     def turn_started(self, turn_id: Any = None) -> None:
         self._in_turn = True
         self._failed = False
+        self._service_failed = False
         self._last_beat = time.monotonic()
         self._write(STARTED, turn_id=turn_id)
 
@@ -292,13 +310,14 @@ class RunTracker:
         self._last_beat = now
         self._write(ACTIVE)
 
-    def turn_failed(self) -> None:
-        """An error came up in the open turn."""
+    def turn_failed(self, by_service: bool = False) -> None:
+        """An error came up in the open turn, ``by_service`` when its model's service gave it."""
         self._failed = self._in_turn
+        self._service_failed = self._in_turn and by_service
 
     def turn_ended(self) -> None:
         self._in_turn = False
-        self._write(IDLE, failed=self._failed)
+        self._write(IDLE, failed=self._failed, service_failed=self._service_failed)
 
     def stopped(self) -> None:
         self._in_turn = False

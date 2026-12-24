@@ -27,7 +27,7 @@ import {
   promptSummary,
   waitLine,
 } from "./approval"
-import { openCount, waitingItems } from "./model"
+import { askedAt, isPatient, openCount, waitingItems } from "./model"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
@@ -227,6 +227,16 @@ describe("what waits", () => {
     const items = waitingItems({ targets: [{ scope: "s", tab: "root" }], rows, chatOf })
     expect(items).toHaveLength(3)
     expect(openCount(items)).toBe(1 + 3 + 1)
+  })
+
+  it("keeps a question that a creature stands still for since a restart, with its time", () => {
+    const asked = { creature: "coder", id: "q", text: "Which?", wait: true, asked_at: 60 }
+    const live = { ...row("g1", []), is_live: true, questions: [asked] }
+    const of = (one) => waitingItems({ targets: [], rows: [one], chatOf })
+    const [item] = of(live)
+    expect([isPatient(item), askedAt(item)]).toEqual([false, new Date(60_000)])
+    expect(isPatient(of({ ...live, is_live: false })[0])).toBe(true)
+    expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
   })
 
   it("counts only questions that can still be answered", () => {

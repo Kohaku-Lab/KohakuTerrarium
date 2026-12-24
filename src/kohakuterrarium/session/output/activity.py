@@ -14,7 +14,11 @@ from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
-from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, fails_turn
+from kohakuterrarium.modules.output.router.turn import (
+    OUTAGE_ACTIVITY,
+    fails_turn,
+    is_of_service,
+)
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
     PICTURE_LEFT_OUT,
@@ -465,7 +469,7 @@ class SessionActivityMixin:
 
     def _handle_processing_error(self, name: str, detail: str, metadata: dict) -> None:
         if fails_turn("processing_error", metadata):
-            self._run.turn_failed()
+            self._run.turn_failed(is_of_service(metadata))
         self._record(
             "processing_error",
             {

@@ -106,4 +106,5 @@ it("says of a last turn that went wrong, running or not, but first that it was i
   expect(said({ live: {} })).toBe("history.failed")
   expect(said({ status: "" })).toBe("history.failed")
   expect(said({ status: "crashed" })).toBe("history.interrupted")
+  expect(standingOf({ live: {}, failed: true }).dot).toBe("bg-coral")
 })

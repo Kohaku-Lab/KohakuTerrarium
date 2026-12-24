@@ -42,7 +42,7 @@ export function openBeside(messages, questions, make) {
   const known = new Map(messages.filter(isAsked).map((message) => [message.eventId, message]))
   for (const { id, payload } of questions) {
     const message = known.get(id)
-    if (message && payload.wait === false) patchQuestion(message, { left_open: true })
+    if (message) message.payload = { ...message.payload, wait: payload.wait !== false }
   }
   return questions.filter(({ id }) => !known.has(id)).map(make)
 }

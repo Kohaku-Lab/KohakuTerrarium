@@ -29,7 +29,7 @@ from kohakuterrarium.session.output.hook_times import HookTimes
 from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.saving import SavingWatchMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
-from kohakuterrarium.session.run_state import RunTracker, note_cut_off
+from kohakuterrarium.session.run_state import RunTracker, is_frozen, note_cut_off
 from kohakuterrarium.session.store.records.resume_point import stage_point
 from kohakuterrarium.session.store.records.snapshot import compact_state
 from kohakuterrarium.session.output.text_buffer import (
@@ -424,7 +424,9 @@ class SessionOutput(
         self._flush_text_segment()
         self._write_hook_times()
         self._record("processing_end", {})
-        self._submit_store_write(self._store.touch)
+        # A turn that the end of its server cuts off is no use of the session.
+        if not is_frozen(self._store):
+            self._submit_store_write(self._store.touch)
         self._run.turn_ended()
         # _record flushed the open text segment and queued processing_end
         # itself; drain again so the turn's final events are durable and

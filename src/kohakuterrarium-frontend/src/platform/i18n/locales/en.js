@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "Sort sessions",
 
@@ -1385,7 +1387,8 @@ export default {
   "graph.channel.latest": ({ sender }) => `Latest from ${sender}`,
   "graph.channel.postPlaceholder": "Post to this channel as you…",
   "graph.channel.noMembers": "No creature is wired to this channel.",
-  "graph.group.counts": ({ n, busy }) => `${n} creature${n === 1 ? "" : "s"} · ${busy} working`,
+  "graph.group.counts": ({ n, busy }) =>
+    counted([n, `${n} creature${n === 1 ? "" : "s"}`], [busy, `${busy} working`]),
   "graph.group.collapse": "Collapse group",
   "graph.group.expand": "Expand group",
   "graph.empty.title": "Nothing to show",
@@ -1515,7 +1518,12 @@ export default {
   "graph.section.lineage": "Lineage",
   "graph.section.members": "Members",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures} creature${creatures === 1 ? "" : "s"} · ${busy} working · ${channels} channel${channels === 1 ? "" : "s"} · ${wires} wire${wires === 1 ? "" : "s"}`,
+    counted(
+      [creatures, `${creatures} creature${creatures === 1 ? "" : "s"}`],
+      [busy, `${busy} working`],
+      [channels, `${channels} channel${channels === 1 ? "" : "s"}`],
+      [wires, `${wires} wire${wires === 1 ? "" : "s"}`],
+    ),
   "graph.asks.count": "{n} waiting for you",
   "graph.asks.next": "Open the chat of the next one that waits for you",
   "graph.summary.sample": "sample data",

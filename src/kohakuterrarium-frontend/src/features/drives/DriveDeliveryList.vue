@@ -5,7 +5,7 @@
       <div class="flex items-center gap-2">
         <span :class="[stateDisplay(d.state).icon, stateDisplay(d.state).text, 'shrink-0']" />
         <span class="font-medium" :class="stateDisplay(d.state).text">{{ words.word("delivery", d.state) }}</span>
-        <span class="text-warm-400">{{ t("delivery.attempt", { n: d.attempt }) }}</span>
+        <span v-if="d.attempt > 1" class="text-warm-400">{{ t("delivery.attempt", { n: d.attempt }) }}</span>
         <span v-if="d.reason" class="text-warm-400">· {{ words.word("reason", d.reason) }}</span>
         <span class="flex-1" />
         <span class="text-warm-400 font-mono">{{ ago(d.acknowledged_at || d.admitted_at || d.claimed_at || d.created_at) }}</span>

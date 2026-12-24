@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "Sitzungen sortieren",
   "settings.oauth.login": "Anmelden",
@@ -1428,7 +1430,10 @@ export default {
   "graph.channel.postPlaceholder": "Selbst in diesen Kanal schreiben…",
   "graph.channel.noMembers": "Mit diesem Kanal ist keine Kreatur verbunden.",
   "graph.group.counts": ({ n, busy }) =>
-    `${n === 1 ? "1 Kreatur" : `${n} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`,
+    counted(
+      [n, n === 1 ? "1 Kreatur" : `${n} Kreaturen`],
+      [busy, `${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`],
+    ),
   "graph.group.collapse": "Gruppe einklappen",
   "graph.group.expand": "Gruppe ausklappen",
   "graph.empty.title": "Nichts anzuzeigen",
@@ -1561,7 +1566,12 @@ export default {
   "graph.section.lineage": "Abstammung",
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+    counted(
+      [creatures, creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`],
+      [busy, `${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`],
+      [channels, channels === 1 ? "1 Kanal" : `${channels} Kanäle`],
+      [wires, wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`],
+    ),
   "graph.asks.count": ({ n }) => (n === 1 ? "1 wartet auf dich" : `${n} warten auf dich`),
   "graph.asks.next": "Chat der nächsten Kreatur öffnen, die auf dich wartet",
   "graph.summary.sample": "Beispieldaten",
@@ -1865,10 +1875,7 @@ export default {
   "lab.running": "Aktiv",
   "lab.recent": "Zuletzt",
   "lab.nothingRunning": "Nichts läuft",
-  "lab.count.runningWord": "aktiv",
-  "lab.count.creaturesWord": ({ n }) => (n === 1 ? "Kreatur" : "Kreaturen"),
   "lab.count.workingWord": "bei der Arbeit",
-  "lab.count.machinesWord": ({ n }) => (n === 1 ? "Maschine" : "Maschinen"),
   "lab.count.creatures": ({ n }) => (n === 1 ? "1 Kreatur" : `${n} Kreaturen`),
   "lab.count.working": "{n} bei der Arbeit",
   "lab.count.machines": ({ n }) => (n === 1 ? "1 Maschine" : `${n} Maschinen`),
@@ -1893,7 +1900,6 @@ export default {
   "lab.hero.hint":
     "Eine Kreatur oder ein Team, das über Kanäle miteinander spricht. Eine Kreatur kann später ihr eigenes Team aufbauen.",
   "lab.stats.open": "Statistik öffnen",
-  "lab.stats.saved": "{n} gespeichert",
   "lab.stats.disk": "{n} auf der Platte",
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",

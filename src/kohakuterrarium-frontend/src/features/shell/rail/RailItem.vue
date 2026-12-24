@@ -9,8 +9,9 @@
         <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
         <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
         <span v-if="turnState && !asks.length" class="flex items-center gap-2 kt-text-micro" :class="statusColor" data-test="rail-turn">
-          <span class="truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ t(statusKey) }}</span>
+          <span class="truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ turnState === "idle" && rested ? rested : t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
+          <span v-else-if="rested && turnState !== 'idle'" class="shrink-0 text-warm-500" data-test="rail-turn-ended">{{ rested }}</span>
         </span>
         <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name), away) }}</span>
       </button>
@@ -38,6 +39,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
+import { whenLabel } from "@/features/history/list/historyRows"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
 import LookPair from "@/features/looks/figure/LookPair.vue"
@@ -75,13 +77,15 @@ const chatOpen = computed(() => Boolean(surfaces.value.chat))
 const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))
 const resuming = computed(() => conversations.isResuming(props.instance.conversation_id || props.instance.id))
 
-const { state: turnState, elapsed } = useRailTurn(() => props.instance)
+const { state: turnState, elapsed, restsSince } = useRailTurn(() => props.instance)
+const rested = computed(() => whenLabel(restsSince.value, t))
 const shownName = sessionTitle.name
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
 const faces = computed(() => (looksShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
 const statusDot = computed(() => {
   if (!props.instance.is_live) return "bg-warm-400"
+  if (turnState.value === "failed") return "bg-coral"
   return (
     {
       running: "bg-aquamarine",
