@@ -6,7 +6,9 @@ from kohakuterrarium.llm.recovery.refusal import refusal_kind
 # Statuses of a request the server read and does not accept as it is.
 REFUSED_STATUSES = frozenset({400, 403, 404, 422})
 # Refusals that name another reason: the account or what was said.
-_OTHER_REASONS = frozenset({"key", "sign_in", "credit", "limit", "region", "content"})
+_OTHER_REASONS = frozenset(
+    {"key", "sign_in", "expired", "credit", "limit", "region", "content"}
+)
 
 # Kind of provider, address and model, for as long as this process runs.
 _refused: set[tuple[str, str, str]] = set()

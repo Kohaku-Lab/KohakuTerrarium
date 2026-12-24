@@ -7,7 +7,7 @@ const TITLE = "chat.refused.title."
 /** Injected by a conversation: `{model(), compact()}`, the ways out that its creature has. */
 export const AFTER_REFUSAL = Symbol("after-refusal")
 
-const FIXED_IN_SETTINGS = ["key", "sign_in", "address"]
+const FIXED_IN_SETTINGS = ["key", "sign_in", "expired", "address"]
 
 /** Whether this page has words for the refusal. */
 export const knowsRefusal = (refusal) => `${TITLE}${refusal?.kind}` in messages.en

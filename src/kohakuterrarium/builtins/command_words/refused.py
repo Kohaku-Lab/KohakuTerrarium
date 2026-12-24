@@ -7,6 +7,7 @@ from kohakuterrarium.utils.config_dir import to_run
 
 _AGAIN = "Enter it again with {command}."
 _SIGN_IN = "Sign in with {command}."
+_SIGN_IN_AGAIN = "Sign in again with {command}."
 _OUTSIDE = (
     "Sign in with this command, in a terminal on the computer where the creature "
     "works: {command}"
@@ -36,6 +37,7 @@ _SAID = "{service} said: {said}"
 _HELP = {
     "key": _AGAIN,
     "sign_in": _SIGN_IN,
+    "expired": _SIGN_IN_AGAIN,
     "program": _PROGRAM,
     "credit": _CREDIT,
     "limit": _LIMIT,
@@ -65,7 +67,7 @@ def said_refusal(
     kind, help_text, provider = refusal.kind, _HELP[refusal.kind], refusal.provider
     names = {"service": refusal.service, "model": refusal.model}
     command = setup
-    if kind in ("key", "sign_in") and provider and not setup.startswith("/"):
+    if kind in ("key", "sign_in", "expired") and provider and not setup.startswith("/"):
         command = to_run(f"kt login {provider}")
     if refusal.command:
         help_text, command = _OUTSIDE, refusal.command
@@ -120,6 +122,13 @@ _WORDS = {
         "{service} へのサインインが必要です",
         "{service}에 로그인해야 합니다",
         "{service} braucht deine Anmeldung",
+    ),
+    TITLES["expired"]: (
+        "你在 {service} 的登入已經過期",
+        "你在 {service} 的登录已经过期",
+        "{service} へのサインインの期限が切れました",
+        "{service} 로그인이 만료되었습니다",
+        "Deine Anmeldung bei {service} ist abgelaufen",
     ),
     TITLES["program"]: (
         "{service} 無法啟動",
@@ -225,6 +234,13 @@ _WORDS = {
         "{command} でサインインしてください。",
         "{command}(으)로 로그인하세요.",
         "Melde dich mit {command} an.",
+    ),
+    _SIGN_IN_AGAIN: (
+        "用 {command} 重新登入。",
+        "用 {command} 重新登录。",
+        "{command} でもう一度サインインしてください。",
+        "{command}(으)로 다시 로그인하세요.",
+        "Melde dich mit {command} neu an.",
     ),
     _OUTSIDE: (
         "在生物所在的電腦上打開終端機，用這個指令登入：{command}",

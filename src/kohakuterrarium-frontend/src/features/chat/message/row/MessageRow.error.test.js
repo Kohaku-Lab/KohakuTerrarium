@@ -83,6 +83,7 @@ describe("an error in the chat", () => {
       context: { kind: "context", service: "Acme", model: "m" },
       content: { kind: "content", service: "Acme" },
       own: { kind: "away", service: "Acme", provider: "acme", own: true },
+      expired: { kind: "expired", service: "Acme", provider: "acme" },
       outside: { kind: "sign_in", service: "Acme", provider: "acme", command: "acme login" },
       program: { kind: "program", service: "Acme", provider: "acme", note: "Acme 1.4 is too old." },
     }
@@ -109,6 +110,7 @@ describe("an error in the chat", () => {
         context: ["compact", "model"],
         content: ["model"],
         own: ["open", "model"],
+        expired: ["open", "model"],
         outside: ["copy", "model"],
         program: ["model"],
       })
@@ -116,6 +118,7 @@ describe("an error in the chat", () => {
       expect(ways.compact).toHaveBeenCalledOnce()
       expect(mounted(refusals.outside).get("[data-test=refused-command]").text()).toBe("acme login")
       expect(mounted(refusals.program).text()).toContain("Acme 1.4 is too old.")
+      expect(mounted(refusals.expired).text()).toContain("kt login acme")
       const resend = { ...refusals.outside, again: true }
       expect(mounted(resend).text()).toContain("send it again")
       await mounted(refusals.key).get("[data-action=refused-open]").trigger("click")

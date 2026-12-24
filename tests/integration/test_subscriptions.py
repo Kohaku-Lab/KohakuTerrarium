@@ -307,8 +307,11 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         # It is refused for good: the page leads to the sign-in, not to a wait.
         chatgpt.good = set()
         chatgpt.issuer.token = (400, {"error": "invalid_grant"})
+        asked = len(chatgpt.issuer.requests)
         refusal = _refusal(ws, "and now?")
-        assert (refusal["kind"], refusal["service"]) == ("sign_in", "ChatGPT")
+        assert (refusal["kind"], refusal["service"]) == ("expired", "ChatGPT")
+        assert "note" not in refusal and "said" not in refusal
+        assert len(chatgpt.issuer.requests) == asked + 1
 
     # The usage page is down: what the last answers said is shown in its place.
     chatgpt.usage = None

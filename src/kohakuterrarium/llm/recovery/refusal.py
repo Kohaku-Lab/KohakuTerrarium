@@ -33,6 +33,7 @@ from kohakuterrarium.llm.recovery.outcome import declined_by_error
 TITLES = {
     "key": "{service} does not accept the key",
     "sign_in": "{service} needs you to sign in",
+    "expired": "Your sign-in at {service} has expired",
     "program": "{service} cannot be started",
     "credit": "The account at {service} has no credit left",
     "limit": "The limit of the account at {service} is used up",

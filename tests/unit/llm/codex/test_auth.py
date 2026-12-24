@@ -14,6 +14,8 @@ import pytest
 
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.auth import CodexTokens, valid_subscription_tokens
+from kohakuterrarium.llm.recovery.errors import RetryPolicy, classify_openai_error
+from kohakuterrarium.llm.recovery.refusal import refusal_kind
 
 
 class TestCodexTokensExpiry:
@@ -217,3 +219,28 @@ async def test_an_ended_login_is_renewed_once_for_everyone_who_waits(
     logins = await asyncio.gather(*(valid_subscription_tokens() for _ in range(3)))
     assert [login.access_token for login in logins] == ["fresh"] * 3
     assert spent == ["one-time"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "kind", "retried"),
+    [
+        (400, "expired", False),
+        (401, "expired", False),
+        (403, "sign_in", False),
+        (429, "away", True),
+        (503, "away", True),
+        (httpx.ConnectError("no route"), "away", True),
+        (httpx.ReadTimeout(""), "away", True),
+    ],
+)
+def test_only_a_refused_renewal_asks_to_sign_in_again(answer, kind, retried):
+    error = answer
+    if isinstance(answer, int):
+        request = httpx.Request("POST", "https://auth.openai.com/oauth/token")
+        with pytest.raises(httpx.HTTPStatusError) as failed:
+            httpx.Response(answer, request=request).raise_for_status()
+        error = failed.value
+    fault = auth.renewal_fault(error)
+    assert refusal_kind(fault, signed_in=True) == kind
+    assert (classify_openai_error(fault) in RetryPolicy().retry_classes) is retried
+    assert "developer.mozilla.org" not in str(fault)
