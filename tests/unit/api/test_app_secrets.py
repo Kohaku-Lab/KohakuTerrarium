@@ -58,29 +58,20 @@ def test_source_mode_cannot_switch_to_shared_system_keychain(vault):
     assert vault.items == {}
 
 
-def test_status_reports_the_file_store_and_an_available_keychain(vault):
-    body = _client().get("/api/app/secret-store").json()
-
-    assert body == {
-        "mode": "file",
-        "active": False,
-        "available": True,
+@pytest.mark.parametrize("address", ["127.0.0.1", "203.0.113.9"])
+def test_switching_moves_the_keys_and_back(vault, address):
+    api_keys.save_api_key("openai", "sk-route-secret")
+    client = _client(address)
+    before = {"mode": "file", "active": False, "available": True}
+    assert client.get("/api/app/secret-store").json() == {
+        **before,
         "backend": "MemoryKeyring",
     }
-
-
-def test_switching_moves_the_keys_and_back(vault):
-    api_keys.save_api_key("openai", "sk-route-secret")
-    client = _client()
-
     on = client.post("/api/app/secret-store", json={"mode": "keychain"}).json()
-
-    assert on["mode"] == "keychain" and on["active"] is True and on["moved"] == 1
+    assert (on["mode"], on["active"], on["moved"]) == ("keychain", True, 1)
     assert vault.items[("KohakuTerrarium", "openai")] == "sk-route-secret"
-
     off = client.post("/api/app/secret-store", json={"mode": "file"}).json()
-
-    assert off["mode"] == "file" and off["active"] is False and off["moved"] == 1
+    assert (off["mode"], off["active"], off["moved"]) == ("file", False, 1)
     assert vault.items == {}
     assert api_keys.get_api_key("openai") == "sk-route-secret"
 
@@ -103,15 +94,3 @@ def test_without_a_keychain_the_switch_is_a_conflict():
 def test_an_unknown_mode_is_a_conflict(vault):
     response = _client().post("/api/app/secret-store", json={"mode": "cloud"})
     assert response.status_code == 409
-
-
-def test_the_keys_are_moved_from_another_machine_too(vault):
-    api_keys.save_api_key("openai", "sk-route-secret")
-
-    response = _client("203.0.113.9").post(
-        "/api/app/secret-store", json={"mode": "keychain"}
-    )
-
-    assert response.status_code == 200
-    assert response.json()["mode"] == "keychain"
-    assert "sk-route-secret" in str(vault.items)

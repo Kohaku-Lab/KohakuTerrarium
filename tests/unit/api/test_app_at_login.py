@@ -30,9 +30,9 @@ NONE = {
 }
 
 
-@pytest.fixture(params=sorted(SYSTEMS))
-def system(request, monkeypatch):
-    return use_system(monkeypatch, request.param)
+@pytest.fixture
+def system(monkeypatch):
+    return use_system(monkeypatch, "win32")
 
 
 @pytest.fixture
@@ -76,7 +76,9 @@ def _client(app, address="127.0.0.1"):
     return TestClient(app, client=(address, 5000), base_url="http://127.0.0.1:9123")
 
 
-def test_the_page_switches_it_as_the_server_was_started(system, serve, home):
+@pytest.mark.parametrize("name", sorted(SYSTEMS))
+def test_the_page_switches_it_as_the_server_was_started(serve, home, monkeypatch, name):
+    system = use_system(monkeypatch, name)
     here = _client(
         serve(port=9000, mode="lab-host", lab_bind="0.0.0.0:8100", lab_token="s3cret")
     )
